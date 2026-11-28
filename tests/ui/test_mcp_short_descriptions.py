@@ -15,8 +15,9 @@ ceiling, so that growth is seen.
 
 from __future__ import annotations
 
+import hashlib
 import json
-from typing import Any
+from pathlib import Path
 
 import pytest
 
@@ -29,7 +30,7 @@ from wetterdienst.ui.mcp import _SHORT_DESCRIPTION_OF, _SHORT_DESCRIPTIONS, _TOO
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
-#: the characters of the descriptions of every option of every tool, a little above what the short texts reach (22,801
+#: the characters of the descriptions of every option of every tool, a little above what the short texts reach (23,052
 #: when they were written; the REST texts are 34,378 of the same options). Raise it only for a text a model needs
 CEILING = 23_500
 
@@ -95,15 +96,27 @@ def test_every_short_text_is_a_sentence_without_the_servers_environment() -> Non
         assert text.endswith((".", "}", "`")), (tool, option, text[-20:])
 
 
-def test_the_long_descriptions_of_the_rest_document_are_not_changed_by_building_the_server() -> None:
-    """The tools are made from a copy: the REST document, which the snapshot holds, keeps the full text."""
-    before = json.dumps(restapi.app.openapi(), sort_keys=True)
+def test_a_short_text_is_read_again_when_its_rest_text_changes() -> None:
+    """Each entry holds the fingerprint of the REST text it was written against: a change fails here, to be read."""
+    for entry in _SHORT_DESCRIPTIONS:
+        for tool in entry.tools:
+            fingerprint = hashlib.sha256(_rest_description(tool, entry.option).encode()).hexdigest()[:12]
+            assert fingerprint == entry.of, (
+                f"the REST text of `{tool}.{entry.option}` changed: re-read its short text "
+                f"(and write {fingerprint} as its `of`)"
+            )
+
+
+def test_the_rest_document_keeps_the_long_descriptions_after_a_server_is_built() -> None:
+    """The tools are made from a copy: the REST document keeps the full text, which the snapshot holds."""
     build_mcp_server(restapi.app)
-    assert json.dumps(restapi.app.openapi(), sort_keys=True) == before
-    # and its text is the long one, not a short one
-    parameters: dict[str, Any] = _query_parameters("values")
-    assert "WD_TS_PLAUSIBILITY__RANGE" in parameters["plausibility_range"]["schema"]["description"]
-    assert _SHORT_DESCRIPTION_OF["values", "plausibility_range"] != _rest_description("values", "plausibility_range")
+    snapshot = json.loads((Path(__file__).parent / "openapi.snapshot.json").read_text(encoding="utf-8"))
+    for (tool, option), text in _SHORT_DESCRIPTION_OF.items():
+        rest = _rest_description(tool, option)
+        assert rest != text, (tool, option)
+        parameters = snapshot["paths"][f"/api/v1/{tool.replace('_', '-')}"]["get"]["parameters"]
+        schema = next(p for p in parameters if p["in"] == "query" and p["name"] == option)["schema"]
+        assert schema["description"] == rest, (tool, option)
 
 
 def test_the_descriptions_of_the_options_stay_under_the_ceiling() -> None:
