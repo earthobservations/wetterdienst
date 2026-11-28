@@ -781,4 +781,7 @@ def test_the_values_tool_says_what_with_metadata_adds_in_one_clause() -> None:
     # the REST API and the other tools are not touched
     route = next(op for path, op in restapi.app.openapi()["paths"].items() if path.endswith("/values"))["get"]
     assert "metadata.parameters" in route["description"]
-    assert "unit of every parameter" in tools["stations"].input_schema["properties"]["with_metadata"]["description"]
+    stations_clause = tools["stations"].input_schema["properties"]["with_metadata"]["description"]
+    assert "unit" in stations_clause
+    assert "`aggregation`" in stations_clause
+    assert "in compact" not in stations_clause

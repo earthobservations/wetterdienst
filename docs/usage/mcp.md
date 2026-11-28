@@ -136,6 +136,11 @@ gone from the tools: a client that needs a picture calls the REST API, which dra
 (`WD_RESTAPI_PLOTTING=true`, off by default, see [Charts](restapi.md#charts)), as do the command line and Python, which
 are unchanged.
 
+The options a tool takes keep their types, defaults and bounds, but the descriptions of the long ones in its input
+schema are shorter than the REST API's: what a call needs (the form of the value, an example, what is refused, what
+changes the answer) and not what the schema states already, the server's `WD_*` settings or the reasons. The REST API,
+its OpenAPI document and the command line keep the full text.
+
 A call that still sends one of the options is answered like this, so that a client written for an earlier release
 keeps working where it can. Where the tool's route took the option:
 

@@ -13,6 +13,8 @@ LLM agents -- which otherwise guess parameters and thrash -- this module adds:
 - a ``title`` and the annotations (read-only, not destructive, idempotent, open world or not) on every
   tool, which the Claude connectors directory requires and clients use to skip a confirmation (GH-3482),
 - the refusal of an argument a tool does not take, which FastMCP would drop,
+- shorter parameter descriptions in the input schemas (``_SHORT_DESCRIPTIONS``, GH-4318): the REST descriptions say
+  what the schema says already and the server's settings, and every session pays for them. The REST app keeps its own,
 - input schemas without the options that make sense on the REST API only: the size and scale of a chart image,
   `pretty` and the chart formats (html, png, jpg, svg, pdf), which a model reading JSON cannot use and which
   cost every session part of its tool list (GH-4318),
@@ -29,7 +31,9 @@ LLM agents -- which otherwise guess parameters and thrash -- this module adds:
   ``with_metadata``.
 
 The endpoint docstrings become the tool descriptions and the request-model field descriptions
-become the parameter descriptions, so those live with the endpoints in ``restapi.py`` / ``core.py``.
+become the parameter descriptions, so those live with the endpoints in ``restapi.py`` / ``core.py``. The tools'
+input schemas carry a short text for the long parameter descriptions (``_SHORT_DESCRIPTIONS``); the REST API keeps the
+full ones.
 """
 
 from __future__ import annotations
@@ -435,6 +439,307 @@ _WITH_METADATA_PARAGRAPH = re.compile(
 
 
 @dataclass(frozen=True)
+class _ShortDescription:
+    """The short description of one option, for the tools that take it with the same long text (GH-4318).
+
+    `tools` are the tools whose REST description of `option` is one text, which `text` replaces in their input
+    schemas: a tool whose meaning of the option differs has an entry of its own, or none.
+    """
+
+    option: str
+    tools: tuple[str, ...]
+    text: str
+
+
+def _short(option: str, tools: str, text: str) -> _ShortDescription:
+    """Make an entry; `tools` are the names of the tools, separated by spaces."""
+    return _ShortDescription(option, tuple(tools.split()), text)
+
+
+# what each plausibility check judges, as its REST description says (`model/plausibility_modes.py`, `ui/core.py`)
+_PLAUSIBILITY_CHECKS = {
+    "range": "a reading outside the physical range of its parameter",
+    "elevation": "a station pressure the barometric formula does not expect at its elevation",
+    "stuck": "a sensor that held one value over a period it should not have",
+    "consistency": "a reading that another parameter of the same file contradicts",
+    "floor": "a model value a little below the floor of its quantity",
+    "limits": "a reading outside the bounds `limits` sets",
+    "source": "a value the source marks as erroneous or doubtful in its own quality flag",
+    "step": "a change between consecutive readings beyond what the weather does, or a reading that jumps away and back",
+    "relations": "two readings of one file that contradict each other (a maximum below the mean, a dew point above the "
+    "air temperature), or a day of sunshine longer than the day",
+}
+
+
+def _plausibility_description(check: str) -> str:
+    """Say what the mode of a check does, as the REST description does and without the server's default.
+
+    What a forecast network does with a mode is said once, by `plausibility`.
+    """
+    hard = "sets it to 0.0" if check == "floor" else "nulls it"
+    text = f"Mode of the check `{check}` ({_PLAUSIBILITY_CHECKS[check]}): `hard` {hard}, `soft` keeps and flags it."
+    if check == "source":
+        text += " Where a source has two levels, its suspect level stays flagged even with hard."
+    if check == "relations":
+        text += " Both readings of a pair are flagged."
+    return text
+
+
+_TIMESTAMP_SHORT = (
+    "ISO 8601 date or interval, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers all it names: '2020-05' "
+    "is the month, '2020' the year, a day all its readings."
+)
+
+#: the parameter descriptions of the tools' input schemas in place of the REST ones (GH-4318). Every token of a
+#: session pays for the schemas, and the REST descriptions say what the schema says already (the enum, the default, the
+#: bounds), the reasons and the server's environment variables. A text keeps what a call needs: what the option does,
+#: the form of its value, what changes the answer and what is refused. The REST API's own OpenAPI document keeps the
+#: full text. `tests/ui/test_mcp_short_descriptions.py` holds each entry to an option the tool has, to the same long
+#: text for every tool it names, and to being shorter than it
+_SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
+    _short(
+        "provider",
+        "auth history interpolate issues stations statistics summarize values",
+        "Data provider, e.g. 'dwd'.",
+    ),
+    _short(
+        "network",
+        "auth history interpolate issues stations statistics summarize values",
+        "Network of the provider, e.g. 'observation'.",
+    ),
+    _short(
+        "parameters",
+        "history interpolate stations statistics summarize values",
+        "'resolution/dataset' (e.g. 'daily/kl') or 'resolution/dataset/parameter' (e.g. "
+        "'daily/climate_summary/temperature_air_mean_2m'); several comma-separated.",
+    ),
+    _short(
+        "periods",
+        "interpolate stations statistics summarize values",
+        "'historical', 'recent', 'now' and/or 'future'. One the datasets are not published under is skipped with a "
+        "warning (an error if none is left). Omitted: inferred from a `timestamp`, else all they publish.",
+    ),
+    _short(
+        "name",
+        "stations statistics values",
+        "Fuzzy station-name match, e.g. 'Hamburg Fuhlsbüttel'. With `timestamp`, only stations with a record in that "
+        "window are matched. A name holding the whole query as whole words comes first, then the best score.",
+    ),
+    _short(
+        "rank",
+        "stations statistics values",
+        "With latitude/longitude, the N closest stations; with `name`, at most N (default 5 for `stations`, 1 for "
+        "`values` and `statistics`).",
+    ),
+    _short(
+        "region",
+        "stations statistics values",
+        "Region as the source lists it (state, province, département), comma-separated, any case. Includes stations "
+        "filed there that lie offshore.",
+    ),
+    _short("latitude", "interpolate stations statistics summarize values", "Latitude of the reference point."),
+    _short("longitude", "interpolate stations statistics summarize values", "Longitude of the reference point."),
+    _short("distance", "stations statistics values", "Stations within this many kilometres of the point."),
+    _short("timestamp", "interpolate statistics summarize values", _TIMESTAMP_SHORT),
+    _short(
+        "timestamp",
+        "stations",
+        f"{_TIMESTAMP_SHORT} Given, only stations whose record overlaps it are listed: not one that started after it "
+        "or ended before it by more than `station_window_end_buffer`; an unpublished start or end is kept.",
+    ),
+    _short(
+        "station_window_end_buffer",
+        "stations values",
+        "Days past its published end that a station still counts for the `timestamp` window (0: the exact end, 7: a "
+        "week). Left out: 2 up to daily, 62 monthly, 732 annual. The start is exact. For `name` matching and "
+        "`stations` listings.",
+    ),
+    _short(
+        "unit_targets",
+        "interpolate summarize values",
+        "Unit per quantity, e.g. {'temperature': 'degree_fahrenheit'}; a quantity it leaves out keeps its default.",
+    ),
+    _short(
+        "convert_units",
+        "interpolate summarize values",
+        "Convert values to the unit targets: the defaults, overridden per quantity by `unit_targets`.",
+    ),
+    _short("humanize", "interpolate summarize values", "Human-readable parameter names instead of raw dataset codes."),
+    _short("shape", "values", "'long' is one row per value, 'wide' one column per parameter."),
+    _short("drop_nulls", "values", "Drop rows with null values."),
+    _short(
+        "with_metadata",
+        "history stations",
+        "Adds each parameter's unit, `aggregation` and `timestamp_position`, and what `quality_flags` holds, to the "
+        "`metadata` of the JSON or GeoJSON.",
+    ),
+    _short(
+        "with_metadata",
+        "interpolate summarize",
+        "Adds each parameter's unit, `aggregation` and `timestamp_position`, and what `quality_flags` holds, to the "
+        "`metadata` of the JSON or GeoJSON, and a `settings` block.",
+    ),
+    _short(
+        "with_stations",
+        "values",
+        "Include the metadata of the stations that have rows in the answer, one entry per dataset that has rows. A "
+        "queried station with no rows is not listed.",
+    ),
+    _short(
+        "format",
+        "values",
+        "`compact` is a text with a header, a table for each station and dataset, a row for each timestamp and the "
+        "unit in the column line, about a tenth of the JSON. Default of this tool: compact; pass json only when the "
+        "JSON is needed. One body, capped at the server's `rows`.",
+    ),
+    _short("format", "stations", "Output format. One body in every format, capped at the server's `rows`."),
+    _short(
+        "limits",
+        "values",
+        "Bounds for the check `limits`, a JSON object `{name: [low, high]}`, e.g. "
+        '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}. A key is a canonical parameter '
+        "name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins). Bounds "
+        "are in the returned unit; either may be null, not both; `low` may not exceed `high`. A value outside follows "
+        "`plausibility_limits`.",
+    ),
+    _short(
+        "plausibility",
+        "values",
+        "One mode for every plausibility check: `soft` keeps implausible values and flags them (`suspect:<check>` in "
+        "`quality_flags`), `hard` nulls them and keeps the number (`rejected:<check>,raw:<number>`). On a forecast "
+        "network every check but `floor` and `limits` is soft whatever its mode. A `plausibility_<check>` beside it "
+        "wins.",
+    ),
+    *(_short(f"plausibility_{check}", "values", _plausibility_description(check)) for check in _PLAUSIBILITY_CHECKS),
+    _short(
+        "filter",
+        "values",
+        "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, "
+        "`year`, `month`, `day`, `hour` (UTC; a daily value's own date), or a requested parameter's name (in its "
+        "unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; "
+        "`a|b` lists with = and !=. A missing value never matches; no arithmetic. `value` needs one unit, shape=long "
+        "and no parameter name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`.",
+    ),
+    _short(
+        "sort",
+        "values",
+        "Order of the answer: columns joined by commas, `-` before one for descending. Columns `value`, `timestamp`, "
+        "`year`, `month`, `day`, `hour`, `station_id`, or a requested parameter's name (ranks timestamps). Example: "
+        "`-value` (highest first), `month,day`.",
+    ),
+    _short(
+        "max_rows",
+        "values",
+        "At most this many rows of the whole answer, the first of its order (after `filter`, `sort` and `first`): for "
+        "a short answer where many rows tie. A `rows-capped` warning says how many of how many are returned.",
+    ),
+    _short(
+        "elevation",
+        "interpolate summarize",
+        "Elevation of the point in metres above sea level. Given, a quantity that falls with height (air "
+        "temperature, dew point) is brought from each station's altitude to it.",
+    ),
+    _short(
+        "interpolation_station_distance",
+        "interpolate",
+        "Maximum station distance in km per parameter, keyed by canonical parameter name, e.g. "
+        '{"temperature_air_mean_2m": 60}; overrides that parameter\'s default radius.',
+    ),
+    _short(
+        "summary_station_distance",
+        "summarize",
+        "Maximum station distance in km per parameter, keyed by canonical parameter name, e.g. "
+        '{"temperature_air_mean_2m": 60}; overrides that parameter\'s default radius.',
+    ),
+    _short(
+        "interpolation_station_distance_homogeneous",
+        "interpolate",
+        "Maximum distance (km) to a station for a parameter that varies slowly, such as air temperature. Default 40 "
+        "unless the server sets another.",
+    ),
+    _short(
+        "summary_station_distance_homogeneous",
+        "summarize",
+        "Maximum distance (km) to a station for a parameter that varies slowly, such as air temperature. Default 40 "
+        "unless the server sets another.",
+    ),
+    _short(
+        "interpolation_station_distance_heterogeneous",
+        "interpolate",
+        "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
+        "minute resolutions, 2 from daily upwards). Default 20 unless the server sets another.",
+    ),
+    _short(
+        "summary_station_distance_heterogeneous",
+        "summarize",
+        "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
+        "minute resolutions, 2 from daily upwards). Default 20 unless the server sets another.",
+    ),
+    _short(
+        "use_nearby_station_distance",
+        "interpolate",
+        "Use a nearby station's values directly when it is within this distance (km) of the target.",
+    ),
+    _short(
+        "min_gain_of_value_pairs",
+        "interpolate summarize",
+        "Minimum relative gain in value pairs required to add another interpolation station.",
+    ),
+    _short(
+        "num_additional_stations",
+        "interpolate summarize",
+        "Number of additional nearby stations to consider for interpolation.",
+    ),
+    _short(
+        "aggregate",
+        "statistics",
+        "What to compute per group, comma-separated: one to five of `count`, `mean`, `sum`, `min`, `max`, "
+        "`earliest`, `latest`. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come "
+        "with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, daily "
+        "or hourly, temperatures (degree days). Example: `mean,max`.",
+    ),
+    _short(
+        "filter",
+        "statistics",
+        "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say which "
+        "values are looked at, `value` (in its unit) which of them count; a group with values and no match has a "
+        "`count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `month=12|1|2,value>=25`.",
+    ),
+    _short(
+        "language",
+        "alerts",
+        "Language of the warnings. 'mul' gives the German fields and, in `translations`, the event, headline, "
+        "description and instruction in the other seven (3 to 5 KB more an alert).",
+    ),
+    _short(
+        "name",
+        "alerts",
+        "Only the warnings for an area of this name or warn cell id: DWD's German names, any case ('München', not "
+        "'Munich'), matched as words in every area that has them ('Hamburg' also finds 'Wentorf bei Hamburg'), or a "
+        "number such as '101002000'. With a point, both must hold.",
+    ),
+    _short(
+        "timestamp",
+        "storm_cells",
+        "Instant in ISO 8601 (UTC if no offset): the newest scan at or before it, from DWD's rolling window of about "
+        "48 hours. Without it, the newest scan.",
+    ),
+    _short(
+        "duration",
+        "kostra",
+        "Only this duration of the rain, in minutes (5 minutes to 7 days). Without it all 22, for which 22 tables of "
+        "DWD are read (2 s the first time, then from the cache): give the one you need.",
+    ),
+    _short("return_period", "kostra", "Only this return period, in years. Without it all nine."),
+)
+
+#: the same by the tool and option it is for
+_SHORT_DESCRIPTION_OF: dict[tuple[str, str], str] = {
+    (tool, entry.option): entry.text for entry in _SHORT_DESCRIPTIONS for tool in entry.tools
+}
+
+
+@dataclass(frozen=True)
 class _Route:
     """The REST route a tool is made from: its path and the options of `_REST_ONLY_ARGUMENTS` it took (GH-4318)."""
 
@@ -514,7 +819,8 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
 
     The tools are generated from the routes' parameters, and FastMCP sends a route only the ones it has, so a
     parameter left out here is neither in the input schema of the tool nor sent. `format` keeps its data formats, and
-    its description loses the offer of a chart. The REST app's own document is not touched: this is a copy.
+    its description loses the offer of a chart, and a parameter that has an entry in `_SHORT_DESCRIPTIONS` gets that
+    shorter description. The REST app's own document is not touched: this is a copy.
     """
     slim = copy.deepcopy(spec)
     for item in slim.get("paths", {}).values():
@@ -531,9 +837,21 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
                     _slim_format(parameter, tool=tool)
                 if parameter.get("in") == "query" and parameter.get("name") == "with_metadata" and tool == "values":
                     _slim_with_metadata(parameter, operation)
+                if parameter.get("in") == "query":
+                    _shorten_description(parameter, tool)
                 kept.append(parameter)
             operation["parameters"] = kept
     return slim
+
+
+def _shorten_description(parameter: dict[str, Any], tool: str | None) -> None:
+    """Give a query parameter the short description of `_SHORT_DESCRIPTIONS`, if the tool has one for it (GH-4318)."""
+    text = _SHORT_DESCRIPTION_OF.get((tool or "", parameter.get("name", "")))
+    if text is None:
+        return
+    for holder in (parameter.get("schema", {}), parameter):
+        if "description" in holder:
+            holder["description"] = text
 
 
 def _slim_with_metadata(parameter: dict[str, Any], operation: dict[str, Any]) -> None:
