@@ -524,13 +524,8 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "3cf937242eac",
         "Network of the provider, e.g. 'observation'.",
     ),
-    _short(
-        "parameters",
-        "history interpolate stations statistics summarize values",
-        "62c44e97fc08",
-        "'resolution/dataset' (e.g. 'daily/kl') or 'resolution/dataset/parameter' (e.g. "
-        "'daily/climate_summary/temperature_air_mean_2m'); several comma-separated.",
-    ),
+    # `parameters` keeps its REST text: without its "Parameters as ... multiple allowed", models sent the value
+    # unquoted three times as often (the comparison of 2026-11-28 on #4318)
     _short(
         "periods",
         "interpolate stations statistics summarize values",
