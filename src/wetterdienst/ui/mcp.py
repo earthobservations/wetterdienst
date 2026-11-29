@@ -580,16 +580,8 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         _short(f"plausibility_{check}", "values", of, _plausibility_description(check))
         for check, (of, _) in _PLAUSIBILITY_CHECKS.items()
     ),
-    _short(
-        "filter",
-        "values",
-        "539ce903eb1a",
-        "Keep the rows that meet every condition, joined by commas: column, operator, number. Columns `value`, "
-        "`year`, `month`, `day`, `hour` (UTC; a daily value's own date), or a requested parameter's name (in its "
-        "unit; a row is then a timestamp where all hold, with every parameter's rows). Operators = != < <= > >=; "
-        "`a|b` lists with = and !=. A missing value never matches; no arithmetic. `value` needs one unit, shape=long "
-        "and no parameter name. Example: `value<=-20,month=12|1|2`, `temperature_air_min_2m<0,wind_gust_max>=17.2`.",
-    ),
+    # `filter` of `values` keeps its REST text: its "No arithmetic: a difference of two parameters can't be filtered"
+    # is what a pilot showed a model needs (`tests/model/test_row_selection_names.py`), and a short one saved little
     _short(
         "sort",
         "values",
