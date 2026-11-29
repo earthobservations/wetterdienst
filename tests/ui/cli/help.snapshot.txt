@@ -316,8 +316,8 @@ Options:
                                   daily/climate_summary/precipitation_amount  [required]
   --periods TEXT                  Dataset periods, comma-separated. Inferred from the timestamp when
                                   one is given, else every period the requested datasets publish;
-                                  one they are not published under is rejected. Examples:
-                                  historical, recent, now
+                                  one they are not published under is skipped with a warning, and
+                                  none published is rejected. Examples: historical, recent, now
   --timestamp TEXT                Single date or interval in ISO 8601 format, covering everything it
                                   names: 2020-05-01 is that whole day, 2020-05 the month and 2020
                                   the year, while a date carrying a time (2020-05-01T12) is that one
@@ -338,7 +338,8 @@ Options:
                                   is brought from each station's altitude to this one, which is what
                                   tells a valley reading from a summit one. Applies to --station as
                                   well, where it is the elevation asked about rather than the
-                                  station's own.
+                                  station's own. A station of unknown elevation is left out for such
+                                  a quantity.
   --interpolation-station-distance TEXT
                                   Per-parameter maximum station distance in km as JSON, overriding
                                   the radii. Example: {"precipitation_amount":10}
@@ -634,8 +635,8 @@ Options:
                                   daily/climate_summary/precipitation_amount  [required]
   --periods TEXT                  Dataset periods, comma-separated. Inferred from the timestamp when
                                   one is given, else every period the requested datasets publish;
-                                  one they are not published under is rejected. Examples:
-                                  historical, recent, now
+                                  one they are not published under is skipped with a warning, and
+                                  none published is rejected. Examples: historical, recent, now
   --timestamp TEXT                Single date or interval in ISO 8601 format, covering everything it
                                   names: 2020-05-01 is that whole day, 2020-05 the month and 2020
                                   the year, while a date carrying a time (2020-05-01T12) is that one
@@ -662,9 +663,9 @@ Options:
                                   station of it, those not on land included. An unknown region is
                                   refused and the regions there are named. Example: Hamburg
   --name TEXT                     Select stations by fuzzy name match: the best five for `stations`,
-                                  which lists candidates, the best one for `values`, unless --rank
-                                  says, among the stations with a record in --timestamp if given.
-                                  Example: Dresden-Klotzsche
+                                  which lists candidates, the best one for `values` and
+                                  `statistics`, unless --rank says, among the stations with a record
+                                  in --timestamp if given. Example: Dresden-Klotzsche
   --name-threshold FLOAT RANGE    Minimum fuzzy-match score for --name (0 = any match, 1 = exact).
                                   Default: 0.8  [0<=x<=1]
   --latitude FLOAT                Latitude of the reference point.
@@ -777,8 +778,8 @@ Options:
                                daily/climate_summary/precipitation_amount  [required]
   --periods TEXT               Dataset periods, comma-separated. Inferred from the timestamp when
                                one is given, else every period the requested datasets publish; one
-                               they are not published under is rejected. Examples: historical,
-                               recent, now
+                               they are not published under is skipped with a warning, and none
+                               published is rejected. Examples: historical, recent, now
   --timestamp TEXT             Single date or interval in ISO 8601 format, covering everything it
                                names: 2020-05-01 is that whole day, 2020-05 the month and 2020 the
                                year, while a date carrying a time (2020-05-01T12) is that one
@@ -790,9 +791,9 @@ Options:
                                it, those not on land included. An unknown region is refused and the
                                regions there are named. Example: Hamburg
   --name TEXT                  Select stations by fuzzy name match: the best five for `stations`,
-                               which lists candidates, the best one for `values`, unless --rank
-                               says, among the stations with a record in --timestamp if given.
-                               Example: Dresden-Klotzsche
+                               which lists candidates, the best one for `values` and `statistics`,
+                               unless --rank says, among the stations with a record in --timestamp
+                               if given. Example: Dresden-Klotzsche
   --latitude FLOAT             Latitude of the reference point.
   --longitude FLOAT            Longitude of the reference point.
   --rank INTEGER               The N stations closest to --latitude/--longitude, or the N best
@@ -965,8 +966,8 @@ Options:
                                   daily/climate_summary/precipitation_amount  [required]
   --periods TEXT                  Dataset periods, comma-separated. Inferred from the timestamp when
                                   one is given, else every period the requested datasets publish;
-                                  one they are not published under is rejected. Examples:
-                                  historical, recent, now
+                                  one they are not published under is skipped with a warning, and
+                                  none published is rejected. Examples: historical, recent, now
   --timestamp TEXT                Single date or interval in ISO 8601 format, covering everything it
                                   names: 2020-05-01 is that whole day, 2020-05 the month and 2020
                                   the year, while a date carrying a time (2020-05-01T12) is that one
@@ -987,7 +988,8 @@ Options:
                                   is brought from each station's altitude to this one, which is what
                                   tells a valley reading from a summit one. Applies to --station as
                                   well, where it is the elevation asked about rather than the
-                                  station's own.
+                                  station's own. A station of unknown elevation is left out for such
+                                  a quantity.
   --summary-station-distance TEXT
                                   Per-parameter maximum station distance in km as JSON, overriding
                                   the radii. Example: {"precipitation_amount":10}
@@ -1080,8 +1082,8 @@ Options:
                                   daily/climate_summary/precipitation_amount  [required]
   --periods TEXT                  Dataset periods, comma-separated. Inferred from the timestamp when
                                   one is given, else every period the requested datasets publish;
-                                  one they are not published under is rejected. Examples:
-                                  historical, recent, now
+                                  one they are not published under is skipped with a warning, and
+                                  none published is rejected. Examples: historical, recent, now
   --timestamp TEXT                Single date or interval in ISO 8601 format, covering everything it
                                   names: 2020-05-01 is that whole day, 2020-05 the month and 2020
                                   the year, while a date carrying a time (2020-05-01T12) is that one
@@ -1107,9 +1109,9 @@ Options:
                                   station of it, those not on land included. An unknown region is
                                   refused and the regions there are named. Example: Hamburg
   --name TEXT                     Select stations by fuzzy name match: the best five for `stations`,
-                                  which lists candidates, the best one for `values`, unless --rank
-                                  says, among the stations with a record in --timestamp if given.
-                                  Example: Dresden-Klotzsche
+                                  which lists candidates, the best one for `values` and
+                                  `statistics`, unless --rank says, among the stations with a record
+                                  in --timestamp if given. Example: Dresden-Klotzsche
   --name-threshold FLOAT RANGE    Minimum fuzzy-match score for --name (0 = any match, 1 = exact).
                                   Default: 0.8  [0<=x<=1]
   --latitude FLOAT                Latitude of the reference point.
@@ -1149,11 +1151,12 @@ Options:
                                   else two days up to daily, 62 for monthly and 732 for annual
                                   [0<=x<=3660]
   --plausibility [hard|soft]      One mode for every plausibility check: soft keeps what a check
-                                  finds implausible, flagged `suspect:<check>`, hard nulls it and
-                                  keeps the number as `rejected:<check>,raw:<number>`. A check given
-                                  beside it by --plausibility-<check> wins. The suspect level of
-                                  source stays flagged. A forecast network (kind forecast) is soft
-                                  in every check but floor and limits, whatever is given. Default:
+                                  finds implausible, flagged `suspect:<check>`, hard nulls it
+                                  (floor: sets it to 0.0) and keeps the number as
+                                  `rejected:<check>,raw:<number>`. A check given beside it by
+                                  --plausibility-<check> wins. The suspect level of source stays
+                                  flagged. A forecast network (kind forecast) is soft in every check
+                                  but floor and limits, whatever is given. Default:
                                   WD_TS_PLAUSIBILITY if set, else the mode of each check
   --plausibility-range [hard|soft]
                                   What the check 'range' does to a value it finds implausible: hard

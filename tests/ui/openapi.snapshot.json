@@ -371,10 +371,10 @@
                   "type": "null"
                 }
               ],
-              "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check.",
+              "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it (`floor`: sets it to 0.0) and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check.",
               "title": "Plausibility"
             },
-            "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check."
+            "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it (`floor`: sets it to 0.0) and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check."
           },
           {
             "name": "plausibility_range",
@@ -560,10 +560,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by the mode of `plausibility.limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set.",
+              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set.",
               "title": "Limits"
             },
-            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by the mode of `plausibility.limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set."
+            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set."
           },
           {
             "name": "interpolation_station_distance",
@@ -623,10 +623,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
               "title": "Interpolation Station Distance Heterogeneous"
             },
-            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
             "name": "use_nearby_station_distance",
@@ -699,10 +699,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
               "title": "Summary Station Distance Heterogeneous"
             },
-            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
             "name": "min_gain_of_value_pairs",
@@ -1393,10 +1393,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
               "title": "Periods"
             },
-            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
             "style": "form",
             "explode": false
           },
@@ -1680,10 +1680,10 @@
                   "type": "null"
                 }
               ],
-              "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values`, the best match, as the library's `filter_by_name`).",
+              "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values` and `statistics`, the best match, as the library's `filter_by_name`).",
               "title": "Rank"
             },
-            "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values`, the best match, as the library's `filter_by_name`). Exactly one of rank or distance is required with latitude and longitude. Requires (latitude and longitude) or name.",
+            "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values` and `statistics`, the best match, as the library's `filter_by_name`). Exactly one of rank or distance is required with latitude and longitude. Requires (latitude and longitude) or name.",
             "examples": {
               "example": {
                 "value": 3
@@ -2453,10 +2453,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
               "title": "Periods"
             },
-            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
             "style": "form",
             "explode": false
           },
@@ -2780,10 +2780,10 @@
                   "type": "null"
                 }
               ],
-              "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values`, the best match, as the library's `filter_by_name`).",
+              "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values` and `statistics`, the best match, as the library's `filter_by_name`).",
               "title": "Rank"
             },
-            "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values`, the best match, as the library's `filter_by_name`). Exactly one of rank or distance is required with latitude and longitude. Requires (latitude and longitude) or name.",
+            "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values` and `statistics`, the best match, as the library's `filter_by_name`). Exactly one of rank or distance is required with latitude and longitude. Requires (latitude and longitude) or name.",
             "examples": {
               "example": {
                 "value": 3
@@ -3202,10 +3202,10 @@
                   "type": "null"
                 }
               ],
-              "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check.",
+              "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it (`floor`: sets it to 0.0) and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check.",
               "title": "Plausibility"
             },
-            "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check."
+            "description": "One mode for every plausibility check at once: `soft` keeps every value a check finds implausible and flags it (`suspect:<check>`), `hard` nulls it (`floor`: sets it to 0.0) and keeps the number (`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but `floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given beside it by `plausibility_<check>` wins. Default: the server's WD_TS_PLAUSIBILITY if set, else the mode of each check."
           },
           {
             "name": "plausibility_range",
@@ -3391,10 +3391,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by the mode of `plausibility.limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set.",
+              "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set.",
               "title": "Limits"
             },
-            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by the mode of `plausibility.limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set."
+            "description": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`. A key is a canonical parameter name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins where both name a parameter). A bound is in the unit of the values this request returns (`unit_targets`, or the source's unit with `convert_units` off), either may be null but not both, and `low` may not exceed `high`. A value outside is judged by `plausibility_limits`: hard (the default) nulls it and keeps the number as `rejected:limits,raw:<number>`, soft keeps it and flags it `suspect:limits`. A forecast network follows this mode too. Given as a JSON object, e.g. {\"temperature_air_mean_2m\": [-30, 45], \"precipitation_amount\": [null, 200]}. A name it leaves out keeps the server's WD_TS_LIMITS entry, if set."
           },
           {
             "name": "filter",
@@ -3698,10 +3698,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
               "title": "Periods"
             },
-            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
             "style": "form",
             "explode": false
           },
@@ -3879,10 +3879,10 @@
                   "type": "null"
                 }
               ],
-              "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values`, the best match, as the library's `filter_by_name`).",
+              "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values` and `statistics`, the best match, as the library's `filter_by_name`).",
               "title": "Rank"
             },
-            "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values`, the best match, as the library's `filter_by_name`). Exactly one of rank or distance is required with latitude and longitude. Requires (latitude and longitude) or name.",
+            "description": "With latitude/longitude, the N closest stations; with name, at most N stations (default 5 for `stations`, which lists candidates, and 1 for `values` and `statistics`, the best match, as the library's `filter_by_name`). Exactly one of rank or distance is required with latitude and longitude. Requires (latitude and longitude) or name.",
             "examples": {
               "example": {
                 "value": 3
@@ -4309,10 +4309,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
               "title": "Periods"
             },
-            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
             "style": "form",
             "explode": false
           },
@@ -4453,10 +4453,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Elevation of the requested point in metres above sea level. Given, a quantity that falls with height -- air temperature, dew point -- is brought from each station's altitude to this one, which is what tells a valley reading from a summit one. Interpolation and summary only.",
+              "description": "Elevation of the requested point in metres above sea level. Given, a quantity that falls with height -- air temperature, dew point -- is brought from each station's altitude to this one, which is what tells a valley reading from a summit one; a station of unknown elevation is left out for such a quantity. Interpolation and summary only.",
               "title": "Elevation"
             },
-            "description": "Elevation of the requested point in metres above sea level. Given, a quantity that falls with height -- air temperature, dew point -- is brought from each station's altitude to this one, which is what tells a valley reading from a summit one. Interpolation and summary only."
+            "description": "Elevation of the requested point in metres above sea level. Given, a quantity that falls with height -- air temperature, dew point -- is brought from each station's altitude to this one, which is what tells a valley reading from a summit one; a station of unknown elevation is left out for such a quantity. Interpolation and summary only."
           },
           {
             "name": "humanize",
@@ -4561,10 +4561,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
               "title": "Interpolation Station Distance Heterogeneous"
             },
-            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
             "name": "use_nearby_station_distance",
@@ -4855,10 +4855,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+              "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
               "title": "Periods"
             },
-            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
+            "description": "Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the requested datasets are not published under is skipped with a warning; none published is rejected. When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
             "style": "form",
             "explode": false
           },
@@ -4999,10 +4999,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Elevation of the requested point in metres above sea level. Given, a quantity that falls with height -- air temperature, dew point -- is brought from each station's altitude to this one, which is what tells a valley reading from a summit one. Interpolation and summary only.",
+              "description": "Elevation of the requested point in metres above sea level. Given, a quantity that falls with height -- air temperature, dew point -- is brought from each station's altitude to this one, which is what tells a valley reading from a summit one; a station of unknown elevation is left out for such a quantity. Interpolation and summary only.",
               "title": "Elevation"
             },
-            "description": "Elevation of the requested point in metres above sea level. Given, a quantity that falls with height -- air temperature, dew point -- is brought from each station's altitude to this one, which is what tells a valley reading from a summit one. Interpolation and summary only."
+            "description": "Elevation of the requested point in metres above sea level. Given, a quantity that falls with height -- air temperature, dew point -- is brought from each station's altitude to this one, which is what tells a valley reading from a summit one; a station of unknown elevation is left out for such a quantity. Interpolation and summary only."
           },
           {
             "name": "humanize",
@@ -5107,10 +5107,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
+              "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to.",
               "title": "Summary Station Distance Heterogeneous"
             },
-            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
+            "description": "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20. At most 200 km on the REST API and MCP, which the Python API and the CLI do not hold to."
           },
           {
             "name": "min_gain_of_value_pairs",

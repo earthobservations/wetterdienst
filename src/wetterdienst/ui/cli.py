@@ -237,7 +237,8 @@ periods_opt = click.option(
     type=click.STRING,
     help=(
         "Dataset periods, comma-separated. Inferred from the timestamp when one is given, else every "
-        "period the requested datasets publish; one they are not published under is rejected. "
+        "period the requested datasets publish; one they are not published under is skipped with a warning, "
+        "and none published is rejected. "
         "Examples: historical, recent, now"
     ),
 )
@@ -398,7 +399,8 @@ name_opt = click.option(
     type=click.STRING,
     help=(
         "Select stations by fuzzy name match: the best five for `stations`, which lists candidates, "
-        "the best one for `values`, unless --rank says, among the stations with a record in --timestamp "
+        "the best one for `values` and `statistics`, unless --rank says, among the stations with a record in "
+        "--timestamp "
         "if given. Example: Dresden-Klotzsche"
     ),
 )
@@ -465,7 +467,8 @@ def plausibility_opts(command: _CommandT) -> _CommandT:
         type=click.Choice(["hard", "soft"]),
         help=(
             "One mode for every plausibility check: soft keeps what a check finds implausible, flagged "
-            "`suspect:<check>`, hard nulls it and keeps the number as `rejected:<check>,raw:<number>`. A check "
+            "`suspect:<check>`, hard nulls it (floor: sets it to 0.0) and keeps the number as "
+            "`rejected:<check>,raw:<number>`. A check "
             "given beside it by --plausibility-<check> wins. The suspect level of source stays flagged. A forecast "
             "network (kind forecast) is soft in every "
             "check but floor and limits, whatever is given. Default: WD_TS_PLAUSIBILITY if set, else the mode of "
@@ -775,7 +778,7 @@ elevation_opt = click.option(
         "falls with height -- air temperature, dew point -- is brought from each station's "
         "altitude to this one, which is what tells a valley reading from a summit one. "
         "Applies to --station as well, where it is the elevation asked about rather than "
-        "the station's own."
+        "the station's own. A station of unknown elevation is left out for such a quantity."
     ),
 )
 use_nearby_station_distance_opt = click.option(

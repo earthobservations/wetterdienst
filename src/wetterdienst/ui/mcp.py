@@ -560,7 +560,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "limits",
         "values",
-        "150c79cf9e69",
+        "1c5514bde1e4",
         "Bounds for the check `limits`, a JSON object `{name: [low, high]}`, e.g. "
         '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}. A key is a canonical parameter '
         "name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins). Bounds "
@@ -570,11 +570,11 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "plausibility",
         "values",
-        "2034d3627626",
+        "935fff2b6a89",
         "One mode for every plausibility check: `soft` keeps implausible values and flags them (`suspect:<check>` in "
-        "`quality_flags`), `hard` nulls them and keeps the number (`rejected:<check>,raw:<number>`). On a forecast "
-        "network every check but `floor` and `limits` is soft whatever its mode. A `plausibility_<check>` beside it "
-        "wins.",
+        "`quality_flags`), `hard` nulls them (`floor`: sets them to 0.0) and keeps the number "
+        "(`rejected:<check>,raw:<number>`). On a forecast network every check but `floor` and `limits` is soft "
+        "whatever its mode. A `plausibility_<check>` beside it wins.",
     ),
     *(
         _short(f"plausibility_{check}", "values", of, _plausibility_description(check))
@@ -600,9 +600,10 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "elevation",
         "interpolate summarize",
-        "9066fe9ad22c",
+        "e0b3f13d9259",
         "Elevation of the point in metres above sea level. Given, a quantity that falls with height (air "
-        "temperature, dew point) is brought from each station's altitude to it.",
+        "temperature, dew point) is brought from each station's altitude to it; a station of unknown elevation is left "
+        "out for such a quantity.",
     ),
     _short(
         "interpolation_station_distance",
@@ -635,7 +636,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "interpolation_station_distance_heterogeneous",
         "interpolate",
-        "115b34d3946c",
+        "d3b7a221a167",
         "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
         "minute resolutions, 1.5 at 6-hourly and subdaily, 2 from daily upwards). Default 20 unless the server sets "
         "another.",
@@ -643,7 +644,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "summary_station_distance_heterogeneous",
         "summarize",
-        "115b34d3946c",
+        "d3b7a221a167",
         "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
         "minute resolutions, 1.5 at 6-hourly and subdaily, 2 from daily upwards). Default 20 unless the server sets "
         "another.",

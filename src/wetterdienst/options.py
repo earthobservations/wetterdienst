@@ -344,8 +344,8 @@ class Options(BaseSettings):
     """How the values of a request come back and how its stations are chosen.
 
     ``plausibility`` names the mode of each check that judges a value (``Options(plausibility={"range": "soft"})``,
-    ``WD_TS_PLAUSIBILITY__RANGE=soft``): a ``hard`` check nulls the value and keeps the number as
-    ``rejected:<check>,raw:<number>`` in ``quality_flags``, a ``soft`` one keeps the value and flags it
+    ``WD_TS_PLAUSIBILITY__RANGE=soft``): a ``hard`` check nulls the value (``floor``: sets it to 0.0) and keeps
+    the number as ``rejected:<check>,raw:<number>`` in ``quality_flags``, a ``soft`` one keeps the value and flags it
     ``suspect:<check>`` (GH-3676). A check that is not named keeps its mode, from the environment or its default.
     ``limits`` sets bounds of your own per parameter (``Options(limits={"temperature_air_mean_2m": (-30, 45)})``,
     ``WD_TS_LIMITS``), in the unit the request returns, which the check ``limits`` judges (GH-3687).
@@ -418,13 +418,14 @@ class Options(BaseSettings):
     # this option defines how many additional stations are used in the interpolation process independent of the gain
     # of value pairs, so if the gain is not reached anymore, there at least `num` more stations added to the list
     geo_num_additional_stations: Annotated[int, Field(ge=0)] = 3
-    # the mode of every plausibility check, `hard` (null the value, keep the number as `rejected:<check>,raw:`) or
-    # `soft` (keep the value, flag it `suspect:<check>`): the checks are the fields of `Plausibility`, set from
-    # `WD_TS_PLAUSIBILITY__<CHECK>`. A check not named keeps its default (GH-3676)
+    # the mode of every plausibility check, `hard` (null the value, `floor`: set it to 0.0, keep the number as
+    # `rejected:<check>,raw:`) or `soft` (keep the value, flag it `suspect:<check>`): the checks are the fields of
+    # `Plausibility`, set from `WD_TS_PLAUSIBILITY__<CHECK>`. A check not named keeps its default (GH-3676)
     plausibility: Plausibility = Field(
         default_factory=Plausibility,
-        description="What a plausibility check does to a value it finds implausible: `hard` nulls it and keeps the "
-        "number as `rejected:<check>,raw:<number>` in `quality_flags`, `soft` keeps it and flags it "
+        description="What a plausibility check does to a value it finds implausible: `hard` nulls it "
+        "(`floor`: sets it to 0.0) and keeps the number as "
+        "`rejected:<check>,raw:<number>` in `quality_flags`, `soft` keeps it and flags it "
         "`suspect:<check>`. One mode per check (`range`, `elevation`, `stuck`, `consistency`, `floor`, `limits`, "
         "`source`, `step`, `relations`), or a bare "
         "`soft` or `hard` for every check at once, which a check named beside it overrides; the "

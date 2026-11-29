@@ -47,7 +47,7 @@ from wetterdienst.metadata.aliases import PARAMETER_ALIASES, use_alias
 from wetterdienst.metadata.parameter_table import Aggregation  # noqa: TC001, needed at runtime by FastAPI
 from wetterdienst.metadata.unit_type import UnitType  # noqa: TC001, needed at runtime by FastAPI
 from wetterdienst.model.group_statistics import MAX_MISSING, parse_statistics
-from wetterdienst.model.limits import LIMITS_DESCRIPTION, Limit, with_aliases_resolved, with_normal_names
+from wetterdienst.model.limits import LIMITS_DESCRIPTION_REST, Limit, with_aliases_resolved, with_normal_names
 from wetterdienst.model.metadata import parse_parameters, whole_datasets_kept
 from wetterdienst.model.plausibility import CHECKS, Mode, default_mode, forecast_note, hard_means
 from wetterdienst.model.request import (
@@ -117,8 +117,8 @@ _PeriodsField = Annotated[
     list[str] | None,
     Field(
         description="Dataset periods: 'historical', 'recent', 'now' and/or 'future'. A period the "
-        "requested datasets are not published under is rejected. When omitted, inferred from the "
-        "timestamp where one is given, else every period those datasets publish.",
+        "requested datasets are not published under is skipped with a warning; none published is rejected. "
+        "When omitted, inferred from the timestamp where one is given, else every period those datasets publish.",
     ),
 ]
 # named like the station column the default is read from; `height` in these models is the image option
@@ -128,8 +128,8 @@ _ElevationField = Annotated[
         allow_inf_nan=False,
         description="Elevation of the requested point in metres above sea level. Given, a quantity "
         "that falls with height -- air temperature, dew point -- is brought from each station's "
-        "altitude to this one, which is what tells a valley reading from a summit one. "
-        "Interpolation and summary only.",
+        "altitude to this one, which is what tells a valley reading from a summit one; a station of unknown "
+        "elevation is left out for such a quantity. Interpolation and summary only.",
     ),
 ]
 _LeadTimeField = Annotated[
@@ -227,7 +227,7 @@ _RankField = Annotated[
         le=MAX_COUNT,
         description="With latitude/longitude, the N closest stations; with name, at most N stations (default "
         f"{DEFAULT_NAME_RANK_LISTING} for `stations`, which lists candidates, and {DEFAULT_NAME_RANK} for "
-        "`values`, the best match, as the library's `filter_by_name`).",
+        "`values` and `statistics`, the best match, as the library's `filter_by_name`).",
     ),
 ]
 _DistanceField = Annotated[
@@ -483,7 +483,7 @@ _PlausibilityField = Annotated[
     Mode | None,
     Field(
         description="One mode for every plausibility check at once: `soft` keeps every value a check finds "
-        "implausible and flags it (`suspect:<check>`), `hard` nulls it and keeps the number "
+        "implausible and flags it (`suspect:<check>`), `hard` nulls it (`floor`: sets it to 0.0) and keeps the number "
         "(`rejected:<check>,raw:<number>`), except on a forecast network (`kind` `forecast`), where every check but "
         "`floor` and `limits` is soft whatever the mode. The suspect level of `source` stays flagged. A check given "
         "beside it by `plausibility_<check>` wins. "
@@ -521,7 +521,7 @@ _PlausibilityRelationsField = _plausibility_field(
 _LimitsField = Annotated[
     dict[str, Limit] | None,
     Field(
-        description=LIMITS_DESCRIPTION + ' Given as a JSON object, e.g. {"temperature_air_mean_2m": [-30, 45], '
+        description=LIMITS_DESCRIPTION_REST + ' Given as a JSON object, e.g. {"temperature_air_mean_2m": [-30, 45], '
         '"precipitation_amount": [null, 200]}. A name it leaves out keeps the server\'s WD_TS_LIMITS entry, if set.'
     ),
 ]
@@ -564,7 +564,7 @@ _StationDistanceHeterogeneousField = Annotated[
         ge=0,
         description="The same for a parameter that decorrelates faster, such as precipitation, at hourly "
         "resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute "
-        "resolutions, times 2 from daily upwards. "
+        "resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. "
         "Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20.",
     ),
 ]
@@ -633,7 +633,7 @@ _RestStationDistanceHeterogeneousField = Annotated[
         le=MAX_STATION_DISTANCE,
         description="The same for a parameter that decorrelates faster, such as precipitation, at hourly "
         "resolution. Coarser resolutions scale it up and finer ones down -- times 0.75 at the minute "
-        "resolutions, times 2 from daily upwards. "
+        "resolutions, times 1.5 at 6-hourly and subdaily, times 2 from daily upwards. "
         "Default: the server's WD_TS_GEO_STATION_DISTANCE_HETEROGENEOUS if set, else 20." + _REST_BOUND,
     ),
 ]
