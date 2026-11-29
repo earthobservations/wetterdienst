@@ -512,20 +512,9 @@ _TIMESTAMP_SHORT = (
 #: full text. `tests/ui/test_mcp_short_descriptions.py` holds each entry to an option the tool has, to the same long
 #: text for every tool it names, and to being shorter than it
 _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
-    _short(
-        "provider",
-        "auth history interpolate issues stations statistics summarize values",
-        "008e7f45ee3b",
-        "Data provider, e.g. 'dwd'.",
-    ),
-    _short(
-        "network",
-        "auth history interpolate issues stations statistics summarize values",
-        "3cf937242eac",
-        "Network of the provider, e.g. 'observation'.",
-    ),
-    # `parameters` keeps its REST text: without its "Parameters as ... multiple allowed", models sent the value
-    # unquoted three times as often (the comparison of 2026-11-28 on #4318)
+    # `provider`, `network` and `parameters` keep their REST texts: with short ones (without "List valid combinations
+    # via providers", without "Parameters as ... multiple allowed"), Sonnet wrote the value of `parameters`, the key
+    # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318)
     _short(
         "periods",
         "interpolate stations statistics summarize values",
