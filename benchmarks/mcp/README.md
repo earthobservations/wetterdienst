@@ -9,21 +9,25 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the compact default of the `values` tool, the branch of
-#4483 at label `f447d110f` (merged as `55f0cc727`), run on 2026-11-27, a secret gist,
-<https://gist.github.com/gutzbenj/17d7c5874f26b799a998d37d2d1a582d>, file
-`mcpbench-results-change-feat-compact-format-values-4445-f447d110f-2026-11-27.json`** (reported on #4445): the server as
-`main` has it since. The reference before it, the baseline of `main` at label `39aa57d89` (0.200.0, JSON answers), is the
-secret gist <https://gist.github.com/gutzbenj/d0180a9e8d2d483c0a7ef69a8888b8ea>, file
-`mcpbench-results-baseline-main-0.200.0-39aa57d89-2026-11-27.json` (370 runs). The cases changed with the re-baseline of #4318 (a case dropped a forbidden
+Part 8 unless you are given another): **the comparison run of the shorter parameter descriptions, the branch of
+#4534 at label `7e87aa229`, run on 2026-11-29, a secret gist,
+<https://gist.github.com/gutzbenj/6960e0e92bc6250cabf46dfef25155cc>, file
+`mcpbench-results-change-feat-mcp-short-param-descriptions-4318-7e87aa229-2026-11-29.json`** (reported on #4318). `main`
+has that server since #4534 was merged as `2486c341e`, with one text more in its REST wording (`filter` of `values`, 38
+characters, added after the run). The reference before it, the baseline of `main` at label `fafac1fa3` (0.203.0), is the
+secret gist <https://gist.github.com/gutzbenj/5ee7a2ab2774a5aed79979d7ead41242>, file
+`mcpbench-results-baseline-main-0.203.0-fafac1fa3-2026-11-28.json` (370 runs). Before those, the compact comparison of
+#4483 (label `f447d110f`, <https://gist.github.com/gutzbenj/17d7c5874f26b799a998d37d2d1a582d>) and the baseline of
+`main` at `39aa57d89` (0.200.0, <https://gist.github.com/gutzbenj/d0180a9e8d2d483c0a7ef69a8888b8ea>), both of
+2026-11-27, were the references. The cases changed with the re-baseline of #4318 (a case dropped a forbidden
 rule, the judging of a forecast figure at the current hour changed, and a case was added) and again with the cases of
 #4445 (nine cases for the tools nobody asked about, and the prompt names all 15 tools: 37 cases that need no key, hash of
 `cases.json` and of the prompt changed), so a file of the old cases is no baseline for a run of these: `compare` refuses a file made with the old prompt (exit 4, the prompt hash differs), and for a file with the same prompt it leaves out the cases whose hash changed (the new ones have no counterpart in an old file). The last
 reference of the **old** cases is the strategy-4 comparison run of #4030, a secret gist,
 <https://gist.github.com/gutzbenj/c1e6f5f10d6716da4355230204a0cae3>, made with the server at label `11d3c1419` (it stays as the
-record of strategies 1 to 4, not as a baseline). **The baseline of 2026-11-27 is the
-reference for the schema work (#4318), the descriptions (#4319) and the table format (#4445); the
-cases and the prompt do not change after it.** **Update this line when a strategy lands** (the new comparison becomes the reference). Nothing of the benchmark is in `.claude/`: it is no skill and no slash command, and a run
+record of strategies 1 to 4, not as a baseline). **The cases and the prompt have not changed since the baseline
+of 2026-11-27; the current reference is the one for the next schema change (#4318), the descriptions (#4319) and the
+table format (#4445).** **Update this line when a strategy lands** (the new comparison becomes the reference). Nothing of the benchmark is in `.claude/`: it is no skill and no slash command, and a run
 writes nothing into the repository. The benchmark is on `main` (pull request #3544 was merged on 2026-11-19); Part 2.1 makes
 the copy you run.
 
@@ -595,14 +599,16 @@ What was decided before is applied (checked against `cases.json` on 2026-11-25):
 `wide-long-window` (the other cases keep theirs), a forecast figure stamped at the current hour of the call counts as
 valid (`LOGIC_VERSION` 18), and `interpolate-year-of-daily-values` makes `interpolate` grow.
 
-Not decided (a candidate, no change before the maintainer decides): **`observation-vienna-yesterday`**, whose `find-station`
-checkpoint accepts only `stations` calls (see "Known false failures").
+Not decided (candidates, no change before the maintainer decides): **`observation-vienna-yesterday`**, whose `find-station`
+checkpoint accepts only `stations` calls, and **`annual-potsdam`**, whose first checkpoint accepts only `values` (see "Known
+false failures").
 
 ## Known false failures of the reference baseline
 
 The first reference baseline (the clean run of 2026-11-12, `main` at `d18a37368`, cases file hash `6b5b33ac5cef`; later references
 are runs of the same cases and carry the same failure) holds one failure
-that is the case's and not the model's, and it stays in the numbers because the cases and the prompt are frozen with it:
+that is the case's and not the model's, and the baselines since the `statistics` tool hold a second. Both stay in the
+numbers because the cases and the prompt are frozen with them:
 
 - **`observation-vienna-yesterday`**: the first checkpoint `find-station` accepts only `stations` calls (by name or by point).
   A model that finds the station with `values` by name (`name=Wien`) reads the right Vienna station and answers right, and never
@@ -611,6 +617,10 @@ that is the case's and not the model's, and it stays in the numbers because the 
   from the counting and stays `false`; say in the `--note` that it is this one. Do not change `cases.json` for it: the same
   failure is in the baseline a later run is compared with. (`observation-paris-last-week` accepts `values` by name; this case
   does not.)
+- **`annual-potsdam`** (since the `statistics` tool): the first checkpoint wants a `values` call on the annual series, and
+  the models read the annual means with `statistics` over the daily values instead. It failed the headline in all 10 runs
+  of the baseline of 2026-11-28 and in every run since, with the figures within the case's tolerance. Judge it as above and
+  name it in the `--note`. A change of the case is a new baseline and waits for the maintainer.
 
 ## The tested model: what `run_subject.sh` runs, and what remains in its context
 
