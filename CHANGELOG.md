@@ -25,6 +25,11 @@ Types of changes:
   library's defaults in the schema are the same (a server may set other defaults). The tools' input
   schemas are 7,434 of 59,351 characters shorter, the descriptions of the options 7,438 of 34,378.
   REST, its OpenAPI document, the command line and Python keep the full texts (GH-4318)
+- `unit_targets` with several wrong entries is refused with every one named, each with the units of its
+  quantity (one wrong entry reads as before; same exception and status), not only the first. Its
+  description (REST, OpenAPI, `--help`, the MCP tools) names the quantities and their units, which the
+  converter's registry writes, and says that a parameter's quantity is its `unit_type` in `glossary`;
+  the tools' copy lists the common ones and is 385 characters longer in each of three tools (GH-4319)
 
 ### Fixed
 

@@ -67,6 +67,7 @@ from wetterdienst.model.row_selection import (
     read_max_rows,
 )
 from wetterdienst.model.station_ids import search_icao_id, search_wigos_id, search_wmo_id
+from wetterdienst.model.unit import UnitConverter
 from wetterdienst.options import Options, SkipThreshold, StationWindowEndBuffer, options_from_mapping
 from wetterdienst.provider.dwd.kostra.metadata import DURATIONS as KOSTRA_DURATIONS
 from wetterdienst.provider.dwd.kostra.metadata import RETURN_PERIODS as KOSTRA_RETURN_PERIODS
@@ -381,13 +382,18 @@ _ConvertUnitsField = Annotated[
         "Default: the server's WD_TS_CONVERT_UNITS if set, else true."
     ),
 ]
-_UnitTargetsField = Annotated[
-    dict[str, str] | None,
-    Field(
-        description="Custom unit targets as a mapping of quantity to unit, e.g. {'temperature': 'degree_fahrenheit'}. "
-        "A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set."
-    ),
-]
+#: what `unit_targets` says of the quantities and their units, written from the registry of the converter so that it
+#: cannot drift (GH-4319); a quantity that has one unit only (`dimensionless`, `wind_scale`) is left out
+_UNIT_TARGETS_DESCRIPTION = (
+    "Custom unit targets as a mapping of quantity to unit, e.g. "
+    "{'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. "
+    "A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, "
+    "precipitation), `time` a wave period or an offset. "
+    "A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. "
+    f"The units of each quantity: {UnitConverter().unit_choices()}. "
+    "An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
+)
+_UnitTargetsField = Annotated[dict[str, str] | None, Field(description=_UNIT_TARGETS_DESCRIPTION)]
 _SkipEmptyField = Annotated[
     bool,
     Field(

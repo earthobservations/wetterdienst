@@ -31,8 +31,9 @@ from wetterdienst.ui.mcp import _SHORT_DESCRIPTION_OF, _SHORT_DESCRIPTIONS, _TOO
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
 #: the characters of the descriptions of every option of every tool, a little above what the short texts reach (26,940
-#: when they were written; the REST texts are 34,378 of the same options). Raise it only for a text a model needs
-CEILING = 27_500
+#: when they were written; the REST texts are 34,378 of the same options). Raise it only for a text a model needs:
+#: `unit_targets` names its quantities and units, 385 characters more in each of its three tools (GH-4319)
+CEILING = 28_600
 
 
 def _rest_description(tool: str, option: str) -> str:

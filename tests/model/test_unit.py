@@ -375,6 +375,67 @@ def test_unit_converter_get_lambda_invalid(unit_converter: UnitConverter) -> Non
         unit_converter.get_lambda("degree_kelvin", "invalid")
 
 
+def test_unit_converter_target_problems_tell_every_bad_entry(unit_converter: UnitConverter) -> None:
+    """One text per bad entry, in the order given; a good entry and an empty mapping tell none (GH-4319)."""
+    assert unit_converter.target_problems({}) == []
+    assert unit_converter.target_problems({"speed": "knots", "duration": "minute"}) == []
+    problems = unit_converter.target_problems(
+        {
+            "speed": "knot",
+            "temperature": "degree_celsius",
+            "foo": "x",
+            "pressure": "meter",
+            "precipitation_intensity": "millimeter_per_second",
+        }
+    )
+    assert problems == [
+        (
+            "Unit knot not supported for type speed. Supported units are: "
+            "meter_per_second,kilometer_per_hour,knots,beaufort"
+        ),
+        "Unit type foo not supported",
+        "Unit meter not supported for type pressure. Supported units are: pascal,hectopascal,kilopascal",
+        (
+            "Unit millimeter_per_second is what a source publishes in and cannot be a target for type "
+            "precipitation_intensity"
+        ),
+    ]
+
+
+def test_unit_converter_update_targets_names_every_bad_entry_and_changes_nothing(
+    unit_converter: UnitConverter,
+) -> None:
+    """The error keeps its type and joins the texts of every bad entry; no good entry is applied (GH-4319)."""
+    with pytest.raises(ValueError, match="Unit knot not supported for type speed") as excinfo:
+        unit_converter.update_targets({"temperature": "degree_fahrenheit", "speed": "knot", "pressure": "bar"})
+    assert "Unit bar not supported for type pressure" in str(excinfo.value)
+    assert unit_converter.targets["temperature"].name == "degree_celsius"
+    # one bad entry reads as it did
+    with pytest.raises(ValueError, match=r"^Unit knot not supported for type speed\. Supported units are: [^;]*$"):
+        unit_converter.update_targets({"speed": "knot"})
+
+
+def test_unit_converter_unit_choices_are_written_from_the_registry(unit_converter: UnitConverter) -> None:
+    """The text of the units a target can be names each one the registry has, a source-only one not (GH-4319)."""
+    assert (
+        unit_converter.unit_choices(["temperature"]) == "temperature: degree_celsius, degree_kelvin, degree_fahrenheit"
+    )
+    assert unit_converter.unit_choices(["time", "duration"]) == "duration/time: second, minute, hour"
+    assert "millimeter_per_second" not in unit_converter.unit_choices(["precipitation_intensity"])
+    everything = unit_converter.unit_choices()
+    # a quantity with one unit has nothing to pick, every other quantity is written once
+    assert "dimensionless" not in everything
+    for quantity, units in unit_converter.units.items():
+        if len(units) > 1:
+            assert quantity in everything, quantity
+    # every unit named in it is a target of the quantity it stands under
+    for part in everything.split("; "):
+        quantities, names = part.split(": ")
+        for quantity in quantities.split("/"):
+            for name in names.split(", "):
+                assert unit_converter.get_unit(name, quantity).name == name
+
+
 def test_unit_converter__get_lambda(unit_converter: UnitConverter) -> None:
     """Test retrieval of lambda function (direct unit - unit target combination)."""
     lambda_ = unit_converter._get_lambda("degree_kelvin", "degree_fahrenheit")  # noqa: SLF001

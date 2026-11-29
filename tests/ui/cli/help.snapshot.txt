@@ -368,7 +368,9 @@ Options:
                                   quantity by --unit-targets. Default: WD_TS_CONVERT_UNITS if set,
                                   else true
   --unit-targets TEXT             Unit targets as a JSON map of quantity to unit. Example:
-                                  {"temperature":"degree_fahrenheit"}
+                                  {"speed":"knots","duration":"minute"}. A parameter's quantity is
+                                  its unit_type in `wetterdienst glossary`. Every wrong entry is
+                                  named in the error, with the units of its quantity
   --humanize BOOLEAN              Use canonical parameter names instead of the provider's own codes.
                                   Default: WD_TS_HUMANIZE if set, else true
   --format [json|geojson|csv|html|png|jpg|svg|pdf]
@@ -1014,7 +1016,9 @@ Options:
                                   quantity by --unit-targets. Default: WD_TS_CONVERT_UNITS if set,
                                   else true
   --unit-targets TEXT             Unit targets as a JSON map of quantity to unit. Example:
-                                  {"temperature":"degree_fahrenheit"}
+                                  {"speed":"knots","duration":"minute"}. A parameter's quantity is
+                                  its unit_type in `wetterdienst glossary`. Every wrong entry is
+                                  named in the error, with the units of its quantity
   --humanize BOOLEAN              Use canonical parameter names instead of the provider's own codes.
                                   Default: WD_TS_HUMANIZE if set, else true
   --format [json|geojson|csv|html|png|jpg|svg|pdf]
@@ -1133,7 +1137,9 @@ Options:
                                   quantity by --unit-targets. Default: WD_TS_CONVERT_UNITS if set,
                                   else true
   --unit-targets TEXT             Unit targets as a JSON map of quantity to unit. Example:
-                                  {"temperature":"degree_fahrenheit"}
+                                  {"speed":"knots","duration":"minute"}. A parameter's quantity is
+                                  its unit_type in `wetterdienst glossary`. Every wrong entry is
+                                  named in the error, with the units of its quantity
   --humanize BOOLEAN              Use canonical parameter names instead of the provider's own codes.
                                   Default: WD_TS_HUMANIZE if set, else true
   --skip-empty BOOLEAN            Skip stations whose coverage falls below --skip-threshold.

@@ -50,6 +50,7 @@ from urllib.parse import unquote
 from wetterdienst import __version__
 from wetterdienst.io.formats import COMPACT_MEDIA_TYPE
 from wetterdienst.model.plausibility_modes import hard_means
+from wetterdienst.model.unit import UnitConverter
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, MutableMapping
@@ -500,6 +501,10 @@ def _plausibility_description(check: str) -> str:
     return text
 
 
+#: the quantities whose units `unit_targets` names in the tools' schemas, those a request asks for in other units
+#: (GH-4319); the units are written from the converter's registry, the rest are told by the error of a wrong unit
+_UNIT_TARGET_QUANTITIES = ("speed", "temperature", "pressure", "duration", "time")
+
 #: the parameter descriptions of the tools' input schemas in place of the REST ones (GH-4318). Every token of a
 #: session pays for the schemas, and the REST descriptions say what the schema says already (the enum, the default, the
 #: bounds), the reasons and the server's environment variables. A text keeps what a call needs: what the option does,
@@ -517,8 +522,12 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "unit_targets",
         "interpolate summarize values",
-        "5520a493e59c",
-        "Unit per quantity, e.g. {'temperature': 'degree_fahrenheit'}; a quantity it leaves out keeps its default.",
+        "196abcf73184",
+        "Unit per quantity, e.g. {'speed': 'knots', 'duration': 'minute'}; one it leaves out keeps its default. "
+        "A parameter's quantity is its `unit_type` in `glossary`. "
+        f"Units: {UnitConverter().unit_choices(_UNIT_TARGET_QUANTITIES)}. "
+        "`duration` is sunshine and wetness, `time` a wave period. "
+        "Another quantity: the error of a wrong unit lists its units.",
     ),
     _short(
         "convert_units",
