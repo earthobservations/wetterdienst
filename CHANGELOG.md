@@ -31,10 +31,10 @@ Types of changes:
 - Six option texts of REST (the OpenAPI document), the command line and the MCP tools stated wrong
   or incomplete facts. `periods`: a period the datasets are not published under is skipped with a
   warning, and only none published is rejected. `limits`: the mode is the query parameter
-  `plausibility_limits`. `rank`: `statistics` also defaults to 1. `plausibility`: for `floor`,
-  `hard` sets the value to 0.0. `elevation` (`interpolate`, `summarize`): a station of unknown
-  elevation is left out for a quantity that falls with height. The heterogeneous radius is times
-  1.5 at 6-hourly and subdaily (GH-4535)
+  `plausibility_limits`. `rank` with `name`: `statistics` also defaults to 1. `plausibility`
+  (the Python `Options` description too): for `floor`, `hard` sets the value to 0.0. `elevation`
+  (`interpolate`, `summarize`): a station of unknown elevation is left out for a quantity that
+  falls with height. The heterogeneous radius is times 1.5 at 6-hourly and subdaily (GH-4535)
 
 ## [0.203.0] - 2026-11-28
 

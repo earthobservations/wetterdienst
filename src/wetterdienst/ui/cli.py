@@ -399,7 +399,8 @@ name_opt = click.option(
     type=click.STRING,
     help=(
         "Select stations by fuzzy name match: the best five for `stations`, which lists candidates, "
-        "the best one for `values`, unless --rank says, among the stations with a record in --timestamp "
+        "the best one for `values` and `statistics`, unless --rank says, among the stations with a record in "
+        "--timestamp "
         "if given. Example: Dresden-Klotzsche"
     ),
 )

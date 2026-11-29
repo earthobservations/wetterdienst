@@ -663,9 +663,9 @@ Options:
                                   station of it, those not on land included. An unknown region is
                                   refused and the regions there are named. Example: Hamburg
   --name TEXT                     Select stations by fuzzy name match: the best five for `stations`,
-                                  which lists candidates, the best one for `values`, unless --rank
-                                  says, among the stations with a record in --timestamp if given.
-                                  Example: Dresden-Klotzsche
+                                  which lists candidates, the best one for `values` and
+                                  `statistics`, unless --rank says, among the stations with a record
+                                  in --timestamp if given. Example: Dresden-Klotzsche
   --name-threshold FLOAT RANGE    Minimum fuzzy-match score for --name (0 = any match, 1 = exact).
                                   Default: 0.8  [0<=x<=1]
   --latitude FLOAT                Latitude of the reference point.
@@ -791,9 +791,9 @@ Options:
                                it, those not on land included. An unknown region is refused and the
                                regions there are named. Example: Hamburg
   --name TEXT                  Select stations by fuzzy name match: the best five for `stations`,
-                               which lists candidates, the best one for `values`, unless --rank
-                               says, among the stations with a record in --timestamp if given.
-                               Example: Dresden-Klotzsche
+                               which lists candidates, the best one for `values` and `statistics`,
+                               unless --rank says, among the stations with a record in --timestamp
+                               if given. Example: Dresden-Klotzsche
   --latitude FLOAT             Latitude of the reference point.
   --longitude FLOAT            Longitude of the reference point.
   --rank INTEGER               The N stations closest to --latitude/--longitude, or the N best
@@ -1109,9 +1109,9 @@ Options:
                                   station of it, those not on land included. An unknown region is
                                   refused and the regions there are named. Example: Hamburg
   --name TEXT                     Select stations by fuzzy name match: the best five for `stations`,
-                                  which lists candidates, the best one for `values`, unless --rank
-                                  says, among the stations with a record in --timestamp if given.
-                                  Example: Dresden-Klotzsche
+                                  which lists candidates, the best one for `values` and
+                                  `statistics`, unless --rank says, among the stations with a record
+                                  in --timestamp if given. Example: Dresden-Klotzsche
   --name-threshold FLOAT RANGE    Minimum fuzzy-match score for --name (0 = any match, 1 = exact).
                                   Default: 0.8  [0<=x<=1]
   --latitude FLOAT                Latitude of the reference point.

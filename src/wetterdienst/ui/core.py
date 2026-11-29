@@ -129,7 +129,7 @@ _ElevationField = Annotated[
         description="Elevation of the requested point in metres above sea level. Given, a quantity "
         "that falls with height -- air temperature, dew point -- is brought from each station's "
         "altitude to this one, which is what tells a valley reading from a summit one; a station of unknown "
-        "elevation is left out for it. Interpolation and summary only.",
+        "elevation is left out for such a quantity. Interpolation and summary only.",
     ),
 ]
 _LeadTimeField = Annotated[
