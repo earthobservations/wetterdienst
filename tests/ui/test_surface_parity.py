@@ -32,7 +32,7 @@ from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 from wetterdienst.ui import cli as cli_module
 from wetterdienst.ui import core, restapi
 from wetterdienst.ui.cli import cli
-from wetterdienst.ui.mcp import _REST_ONLY_ARGUMENTS
+from wetterdienst.ui.mcp import _REST_ONLY_ARGUMENTS, _TEXT_OR_LIST
 from wetterdienst.util import response_warnings
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
@@ -844,8 +844,13 @@ def test_every_field_of_a_request_is_an_option_and_an_mcp_argument(model: type[B
         arguments = _tools()[tool]["properties"]
         # but for the options that only the REST API needs (GH-4318): the tool is the endpoint without them
         assert set(arguments) == set(fields) - _REST_ONLY_ARGUMENTS
-        assert {name: _kind(argument) for name, argument in arguments.items()} == {
-            name: _kind(schema[name]) for name in arguments
+        # and for a list that the tool takes as a text too (`parameters`, GH-4319): the model's list is its array
+        text_or_list = {entry.option for entry in _TEXT_OR_LIST if tool in entry.tools}
+        for name in text_or_list:
+            assert {option["type"] for option in arguments[name]["anyOf"]} == {"string", "array"}, name
+            assert _kind(schema[name]) == "array", name
+        assert {name: _kind(argument) for name, argument in arguments.items() if name not in text_or_list} == {
+            name: _kind(schema[name]) for name in arguments if name not in text_or_list
         }
 
     if path is None:

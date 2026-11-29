@@ -59,7 +59,9 @@ accepts them. The tools take no `sql` or `sql_values`: they were removed, and a 
 ## The tools
 
 A tool is a route of the REST API, with the same name for each argument (written with underscores, as the query
-parameters are, see [one vocabulary](restapi.md#one-vocabulary)) and the same answer.
+parameters are, see [one vocabulary](restapi.md#one-vocabulary)) and the same answer. The tools that take `parameters` take it as a list (`["daily/kl", "daily/more_precip"]`) or as
+a text (`"daily/kl"`, `"daily/kl,daily/more_precip"`): a text is sent as it is, and gives the request the list does.
+The REST API, the command line and Python keep `parameters` a list, written comma-separated in a URL.
 
 | Tool | REST route | What it is for |
 | --- | --- | --- |

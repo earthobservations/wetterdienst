@@ -509,7 +509,9 @@ def _plausibility_description(check: str) -> str:
 _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     # `provider`, `network` and `parameters` keep their REST texts: with short ones (without "List valid combinations
     # via providers", without "Parameters as ... multiple allowed"), Sonnet wrote the value of `parameters`, the key
-    # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318)
+    # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318).
+    # `parameters` has one change, `_TEXT_OR_LIST`: its sentence is the REST one but for the list in place of
+    # "comma-separated", and its type takes a text too (GH-4319)
     # The options that select stations by place, name and window (`periods`, `name`, `rank`, `region`, `latitude`,
     # `longitude`, `distance`, `timestamp`, `station_window_end_buffer`, `with_metadata`) keep theirs too: with short
     # ones Haiku did the same about twice as often, which their REST texts brought back to main's level (two runs of
@@ -723,6 +725,45 @@ _SHORT_DESCRIPTION_OF: dict[tuple[str, str], str] = {
 
 
 @dataclass(frozen=True)
+class _TextOrList:
+    """An option that the tools take as a text or as a list, with a description that shows a list (GH-4319).
+
+    The route takes a query list (`explode=false`: one text, its items comma-separated, which is what a list is sent
+    as). The model writes it as a text where the schema says array (`"daily/kl"`, which the client refuses before the
+    server), or as a bare word. The tool's schema says string or array of strings and the description gives a list
+    in the example, where the REST text says "comma-separated". A text is sent to the route as it is, which reads
+    `daily/kl,daily/more_precip` as the two, so a text and the list give the same request.
+
+    The REST API's own document is not touched, and the sentence is that of the REST text but for its last clause:
+    with a shorter one that opened with a bare example, the model wrote the value unquoted three times as often
+    (GH-4318), so the structure of the REST text stays. `of` is the fingerprint of the REST text it was written
+    against, held by `tests/ui/test_mcp_text_or_list.py`.
+    """
+
+    option: str
+    tools: tuple[str, ...]
+    of: str
+    text: str
+
+
+_TEXT_OR_LIST: tuple[_TextOrList, ...] = (
+    _TextOrList(
+        "parameters",
+        ("history", "interpolate", "stations", "statistics", "summarize", "values"),
+        "62c44e97fc08",
+        "Parameters as 'resolution/dataset' (e.g. 'daily/kl') or 'resolution/dataset/parameter' (e.g. "
+        "'daily/climate_summary/temperature_air_mean_2m'); multiple allowed, as a list: "
+        '["daily/kl", "daily/more_precip"].',
+    ),
+)
+
+#: the same by the tool and option it is for
+_TEXT_OR_LIST_OF: dict[tuple[str, str], str] = {
+    (tool, entry.option): entry.text for entry in _TEXT_OR_LIST for tool in entry.tools
+}
+
+
+@dataclass(frozen=True)
 class _Route:
     """The REST route a tool is made from: its path and the options of `_REST_ONLY_ARGUMENTS` it took (GH-4318)."""
 
@@ -829,10 +870,30 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
 
 def _shorten_description(parameter: dict[str, Any], tool: str | None) -> None:
     """Give a query parameter the short description of `_SHORT_DESCRIPTIONS`, if the tool has one for it (GH-4318)."""
-    text = _SHORT_DESCRIPTION_OF.get((tool or "", parameter.get("name", "")))
+    key = (tool or "", parameter.get("name", ""))
+    if (listed := _TEXT_OR_LIST_OF.get(key)) is not None:
+        _accept_text_or_list(parameter, listed)
+        return
+    text = _SHORT_DESCRIPTION_OF.get(key)
     if text is None:
         return
     for holder in (parameter.get("schema", {}), parameter):
+        if "description" in holder:
+            holder["description"] = text
+
+
+def _accept_text_or_list(parameter: dict[str, Any], text: str) -> None:
+    """Make a list option of a tool one that takes a text or a list of texts, described by a list (GH-4319).
+
+    The `schema` is replaced (the array and its items become the options of an `anyOf`), `style` and `explode` stay:
+    the transport joins a list with commas and sends a text as it is.
+    """
+    schema = parameter.get("schema", {})
+    items = schema.get("items", {"type": "string"})
+    schema.pop("type", None)
+    schema.pop("items", None)
+    schema["anyOf"] = [{"type": "string"}, {"type": "array", "items": items}]
+    for holder in (schema, parameter):
         if "description" in holder:
             holder["description"] = text
 
