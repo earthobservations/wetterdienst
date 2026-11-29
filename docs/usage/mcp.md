@@ -170,6 +170,14 @@ rows is left out anyway; to leave out those below a share of the window, count e
 the window holds and drop those below the share you want, or call the REST API, which takes the options
 (`/api/v1/values?skip_empty=true`), as do the command line and Python, which are unchanged.
 
+### Descriptions of the options
+
+The options a tool takes keep their types, defaults and bounds, but the descriptions of the long ones in its input
+schema are shorter than the REST API's: what a call needs (the form of the value, an example, what is refused, what
+changes the answer) and not what the schema states already, the server's `WD_*` settings or the reasons. The defaults
+the schema shows are the library's: a server may set others (`WD_TS_*`), which an option left out then takes. The REST
+API, its OpenAPI document and the command line keep the full text.
+
 ## A forecast starts at now
 
 A forecast is the rows of a model run, and the latest MOSMIX-L or DMO run begins hours before the request: at 14:28 UTC

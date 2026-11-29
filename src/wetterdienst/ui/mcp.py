@@ -13,6 +13,8 @@ LLM agents -- which otherwise guess parameters and thrash -- this module adds:
 - a ``title`` and the annotations (read-only, not destructive, idempotent, open world or not) on every
   tool, which the Claude connectors directory requires and clients use to skip a confirmation (GH-3482),
 - the refusal of an argument a tool does not take, which FastMCP would drop,
+- shorter parameter descriptions in the input schemas (``_SHORT_DESCRIPTIONS``, GH-4318): the REST descriptions say
+  what the schema says already and the server's settings, and every session pays for them. The REST app keeps its own,
 - input schemas without the options that make sense on the REST API only: the size and scale of a chart image,
   `pretty` and the chart formats (html, png, jpg, svg, pdf), which a model reading JSON cannot use and which
   cost every session part of its tool list (GH-4318),
@@ -29,7 +31,9 @@ LLM agents -- which otherwise guess parameters and thrash -- this module adds:
   ``with_metadata``.
 
 The endpoint docstrings become the tool descriptions and the request-model field descriptions
-become the parameter descriptions, so those live with the endpoints in ``restapi.py`` / ``core.py``.
+become the parameter descriptions, so those live with the endpoints in ``restapi.py`` / ``core.py``. The tools'
+input schemas carry a short text for the long parameter descriptions (``_SHORT_DESCRIPTIONS``); the REST API keeps the
+full ones.
 """
 
 from __future__ import annotations
@@ -45,6 +49,7 @@ from urllib.parse import unquote
 
 from wetterdienst import __version__
 from wetterdienst.io.formats import COMPACT_MEDIA_TYPE
+from wetterdienst.model.plausibility_modes import hard_means
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, MutableMapping
@@ -435,6 +440,288 @@ _WITH_METADATA_PARAGRAPH = re.compile(
 
 
 @dataclass(frozen=True)
+class _ShortDescription:
+    """The short description of one option, for the tools that take it with the same long text (GH-4318).
+
+    `tools` are the tools whose REST description of `option` is one text, which `text` replaces in their input
+    schemas: a tool whose meaning of the option differs has an entry of its own, or none.
+    """
+
+    option: str
+    tools: tuple[str, ...]
+    #: the first 12 hex characters of the sha256 of the REST text this one was written against, which
+    #: `tests/ui/test_mcp_short_descriptions.py` compares with the text of each tool, so that a change to the REST text
+    #: is a reason to read the short one again
+    of: str
+    text: str
+
+
+def _short(option: str, tools: str, of: str, text: str) -> _ShortDescription:
+    """Make an entry; `tools` are the names of the tools, separated by spaces, `of` the fingerprint of the REST text."""
+    return _ShortDescription(option, tuple(tools.split()), of, text)
+
+
+# what each plausibility check judges, as its REST description says (`model/plausibility_modes.py`, `ui/core.py`), and
+# the fingerprint of that description (`_ShortDescription.of`)
+_PLAUSIBILITY_CHECKS = {
+    "range": ("ef6fceab89b6", "a reading outside the physical range of its parameter"),
+    "elevation": ("9ab1bfe1a753", "a station pressure the barometric formula does not expect at its elevation"),
+    "stuck": ("bf9e0104efa5", "a sensor that held one value over a period it should not have"),
+    "consistency": ("657a42b7083b", "a reading that another parameter of the same file contradicts"),
+    "floor": ("786f89957ea2", "a model value a little below the floor of its quantity"),
+    "limits": ("b70584a2cc97", "a reading outside the bounds `limits` sets"),
+    "source": ("52f29c8d2e91", "a value the source marks as erroneous or doubtful in its own quality flag"),
+    "step": (
+        "472a03acfb82",
+        "a change between consecutive readings beyond what the weather does, or a reading that jumps away and back",
+    ),
+    "relations": (
+        "0a5a4188d0bb",
+        (
+            "two readings of one file that contradict each other (a maximum below the mean, a dew point above the "
+            "air temperature), or a day of sunshine longer than the day"
+        ),
+    ),
+}
+
+
+def _plausibility_description(check: str) -> str:
+    """Say what the mode of a check does, as the REST description does and without the server's default.
+
+    What `hard` does is the first clause of `hard_means` (`nulls it`, for `floor` `sets it to 0.0`). What a forecast
+    network does with a mode is said once, by `plausibility`.
+    """
+    hard = hard_means(check).split(" and keeps the number")[0].replace(" the value", " it")
+    text = f"Mode of the check `{check}` ({_PLAUSIBILITY_CHECKS[check][1]}): `hard` {hard}, `soft` keeps and flags it."
+    if check == "source":
+        text += " Where a source has two levels, its suspect level stays flagged even with hard."
+    if check == "relations":
+        text += " Both readings of a pair are flagged."
+    return text
+
+
+#: the parameter descriptions of the tools' input schemas in place of the REST ones (GH-4318). Every token of a
+#: session pays for the schemas, and the REST descriptions say what the schema says already (the enum, the default, the
+#: bounds), the reasons and the server's environment variables. A text keeps what a call needs: what the option does,
+#: the form of its value, what changes the answer and what is refused. The REST API's own OpenAPI document keeps the
+#: full text. `tests/ui/test_mcp_short_descriptions.py` holds each entry to an option the tool has, to the same long
+#: text for every tool it names, and to being shorter than it
+_SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
+    # `provider`, `network` and `parameters` keep their REST texts: with short ones (without "List valid combinations
+    # via providers", without "Parameters as ... multiple allowed"), Sonnet wrote the value of `parameters`, the key
+    # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318)
+    # The options that select stations by place, name and window (`periods`, `name`, `rank`, `region`, `latitude`,
+    # `longitude`, `distance`, `timestamp`, `station_window_end_buffer`, `with_metadata`) keep theirs too: with short
+    # ones Haiku did the same about twice as often, which their REST texts brought back to main's level (two runs of
+    # 185, 2026-11-29 on #4318)
+    _short(
+        "unit_targets",
+        "interpolate summarize values",
+        "5520a493e59c",
+        "Unit per quantity, e.g. {'temperature': 'degree_fahrenheit'}; a quantity it leaves out keeps its default.",
+    ),
+    _short(
+        "convert_units",
+        "interpolate summarize values",
+        "279cf9c19a1a",
+        "Convert values to the unit targets: the defaults, overridden per quantity by `unit_targets`.",
+    ),
+    _short(
+        "humanize",
+        "interpolate summarize values",
+        "9e4f2fa2a7e1",
+        "Human-readable parameter names instead of raw dataset codes.",
+    ),
+    _short("shape", "values", "79e93ccf67ec", "'long' is one row per value, 'wide' one column per parameter."),
+    _short("drop_nulls", "values", "35f3a2b57429", "Drop rows with null values."),
+    _short(
+        "with_stations",
+        "values",
+        "000128e5d9d8",
+        "Include the metadata of the stations that have rows in the answer, one entry per dataset that has rows. A "
+        "queried station with no rows is not listed.",
+    ),
+    _short(
+        "format",
+        "values",
+        "7a4b903cacbe",
+        "`compact` is a text with a header, a table for each station and dataset, a row for each timestamp and the "
+        "unit in the column line, about a tenth of the JSON. "
+        f"Default of this tool: {VALUES_TOOL_FORMAT}; pass json only when the JSON is needed. One body: a request "
+        "estimated above the server's row limit (`rows`) is refused.",
+    ),
+    _short(
+        "format",
+        "stations",
+        "5ac1c33f132b",
+        "Output format. One body in every format: a request estimated above the server's row limit (`rows`) is "
+        "refused.",
+    ),
+    _short(
+        "limits",
+        "values",
+        "150c79cf9e69",
+        "Bounds for the check `limits`, a JSON object `{name: [low, high]}`, e.g. "
+        '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}. A key is a canonical parameter '
+        "name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins). Bounds "
+        "are in the returned unit; either may be null, not both; `low` may not exceed `high`. A value outside follows "
+        "`plausibility_limits`.",
+    ),
+    _short(
+        "plausibility",
+        "values",
+        "2034d3627626",
+        "One mode for every plausibility check: `soft` keeps implausible values and flags them (`suspect:<check>` in "
+        "`quality_flags`), `hard` nulls them and keeps the number (`rejected:<check>,raw:<number>`). On a forecast "
+        "network every check but `floor` and `limits` is soft whatever its mode. A `plausibility_<check>` beside it "
+        "wins.",
+    ),
+    *(
+        _short(f"plausibility_{check}", "values", of, _plausibility_description(check))
+        for check, (of, _) in _PLAUSIBILITY_CHECKS.items()
+    ),
+    # `filter` of `values` keeps its REST text: its "No arithmetic: a difference of two parameters can't be filtered"
+    # is what a pilot showed a model needs (`tests/model/test_row_selection_names.py`), and a short one saved little
+    _short(
+        "sort",
+        "values",
+        "8e2601055454",
+        "Order of the answer: columns joined by commas, `-` before one for descending. Columns `value`, `timestamp`, "
+        "`year`, `month`, `day`, `hour`, `station_id`, or a requested parameter's name (ranks timestamps). Example: "
+        "`-value` (highest first), `month,day`.",
+    ),
+    _short(
+        "max_rows",
+        "values",
+        "5113ffa5a328",
+        "At most this many rows of the whole answer, the first of its order (after `filter`, `sort` and `first`): for "
+        "a short answer where many rows tie. A `rows-capped` warning says how many of how many are returned.",
+    ),
+    _short(
+        "elevation",
+        "interpolate summarize",
+        "9066fe9ad22c",
+        "Elevation of the point in metres above sea level. Given, a quantity that falls with height (air "
+        "temperature, dew point) is brought from each station's altitude to it.",
+    ),
+    _short(
+        "interpolation_station_distance",
+        "interpolate",
+        "e2c9c8e60d45",
+        "Maximum station distance in km per parameter, keyed by canonical parameter name, e.g. "
+        '{"temperature_air_mean_2m": 60}; overrides that parameter\'s default radius.',
+    ),
+    _short(
+        "summary_station_distance",
+        "summarize",
+        "c6087ac87628",
+        "Maximum station distance in km per parameter, keyed by canonical parameter name, e.g. "
+        '{"temperature_air_mean_2m": 60}; overrides that parameter\'s default radius.',
+    ),
+    _short(
+        "interpolation_station_distance_homogeneous",
+        "interpolate",
+        "6846cf34e4f2",
+        "Maximum distance (km) to a station for a parameter that varies slowly, such as air temperature. Default 40 "
+        "unless the server sets another.",
+    ),
+    _short(
+        "summary_station_distance_homogeneous",
+        "summarize",
+        "6846cf34e4f2",
+        "Maximum distance (km) to a station for a parameter that varies slowly, such as air temperature. Default 40 "
+        "unless the server sets another.",
+    ),
+    _short(
+        "interpolation_station_distance_heterogeneous",
+        "interpolate",
+        "115b34d3946c",
+        "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
+        "minute resolutions, 1.5 at 6-hourly and subdaily, 2 from daily upwards). Default 20 unless the server sets "
+        "another.",
+    ),
+    _short(
+        "summary_station_distance_heterogeneous",
+        "summarize",
+        "115b34d3946c",
+        "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
+        "minute resolutions, 1.5 at 6-hourly and subdaily, 2 from daily upwards). Default 20 unless the server sets "
+        "another.",
+    ),
+    _short(
+        "use_nearby_station_distance",
+        "interpolate",
+        "216747493788",
+        "Use a nearby station's values directly when it is within this distance (km) of the target.",
+    ),
+    _short(
+        "min_gain_of_value_pairs",
+        "interpolate summarize",
+        "27f6acfc0546",
+        "Minimum relative gain in value pairs required to add another interpolation station.",
+    ),
+    _short(
+        "num_additional_stations",
+        "interpolate summarize",
+        "3fd66f7519c0",
+        "Number of additional nearby stations to consider for interpolation.",
+    ),
+    _short(
+        "aggregate",
+        "statistics",
+        "4143b34ab0dd",
+        "What to compute per group, comma-separated: one to five of `count`, `mean`, `sum`, `min`, `max`, "
+        "`earliest`, `latest`. `count` is the values that meet `filter`; `min`, `max`, `earliest` and `latest` come "
+        "with their date (`min_at`). A direction or a code has no mean or extreme; `sum` is for amounts and, daily "
+        "or hourly, temperatures (degree days). Example: `mean,max`.",
+    ),
+    _short(
+        "filter",
+        "statistics",
+        "781d39df24ab",
+        "Conditions joined by commas: column, operator, number. `year`, `month`, `day`, `hour` (UTC) say which "
+        "values are looked at, `value` (in its unit) which of them count; a group with values and no match has a "
+        "`count` of 0. Operators = != < <= > >=; a list `a|b` with = and !=. Example: `month=12|1|2,value>=25`.",
+    ),
+    _short(
+        "language",
+        "alerts",
+        "1a8f06a4073c",
+        "Language of the warnings. 'mul' gives the German fields and, in `translations`, the event, headline, "
+        "description and instruction in the other seven (3 to 5 KB more an alert).",
+    ),
+    _short(
+        "name",
+        "alerts",
+        "caf52fe83e43",
+        "Only the warnings for an area of this name or warn cell id: DWD's German names, any case ('München', not "
+        "'Munich'), matched as words in every area that has them ('Hamburg' also finds 'Wentorf bei Hamburg'), or a "
+        "number such as '101002000'. A point is the reliable way to ask about one place; with both, both must hold.",
+    ),
+    _short(
+        "timestamp",
+        "storm_cells",
+        "081b861f4513",
+        "Instant in ISO 8601 (UTC if no offset): the newest scan at or before it, from DWD's rolling window of about "
+        "48 hours. Without it, the newest scan.",
+    ),
+    _short(
+        "duration",
+        "kostra",
+        "a59514ab8024",
+        "Only this duration of the rain, in minutes (5 minutes to 7 days). Without it all 22, for which 22 tables of "
+        "DWD are read (2 s the first time, then from the cache): give the one you need.",
+    ),
+    _short("return_period", "kostra", "878512219fb8", "Only this return period, in years. Without it all nine."),
+)
+
+#: the same by the tool and option it is for
+_SHORT_DESCRIPTION_OF: dict[tuple[str, str], str] = {
+    (tool, entry.option): entry.text for entry in _SHORT_DESCRIPTIONS for tool in entry.tools
+}
+
+
+@dataclass(frozen=True)
 class _Route:
     """The REST route a tool is made from: its path and the options of `_REST_ONLY_ARGUMENTS` it took (GH-4318)."""
 
@@ -514,7 +801,8 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
 
     The tools are generated from the routes' parameters, and FastMCP sends a route only the ones it has, so a
     parameter left out here is neither in the input schema of the tool nor sent. `format` keeps its data formats, and
-    its description loses the offer of a chart. The REST app's own document is not touched: this is a copy.
+    its description loses the offer of a chart, and a parameter that has an entry in `_SHORT_DESCRIPTIONS` gets that
+    shorter description. The REST app's own document is not touched: this is a copy.
     """
     slim = copy.deepcopy(spec)
     for item in slim.get("paths", {}).values():
@@ -531,9 +819,21 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
                     _slim_format(parameter, tool=tool)
                 if parameter.get("in") == "query" and parameter.get("name") == "with_metadata" and tool == "values":
                     _slim_with_metadata(parameter, operation)
+                if parameter.get("in") == "query":
+                    _shorten_description(parameter, tool)
                 kept.append(parameter)
             operation["parameters"] = kept
     return slim
+
+
+def _shorten_description(parameter: dict[str, Any], tool: str | None) -> None:
+    """Give a query parameter the short description of `_SHORT_DESCRIPTIONS`, if the tool has one for it (GH-4318)."""
+    text = _SHORT_DESCRIPTION_OF.get((tool or "", parameter.get("name", "")))
+    if text is None:
+        return
+    for holder in (parameter.get("schema", {}), parameter):
+        if "description" in holder:
+            holder["description"] = text
 
 
 def _slim_with_metadata(parameter: dict[str, Any], operation: dict[str, Any]) -> None:
