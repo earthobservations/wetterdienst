@@ -35,7 +35,6 @@ from wetterdienst.ui.mcp import (
     _CHART_FORMATS,
     _CHART_TOOLS,
     _REST_ONLY_ARGUMENTS,
-    _SHORT_DESCRIPTION_OF,
     _TOOL_NAMES,
     _routes_of_tools,
     build_mcp_server,
@@ -782,7 +781,4 @@ def test_the_values_tool_says_what_with_metadata_adds_in_one_clause() -> None:
     # the REST API and the other tools are not touched
     route = next(op for path, op in restapi.app.openapi()["paths"].items() if path.endswith("/values"))["get"]
     assert "metadata.parameters" in route["description"]
-    # `stations` has the short text of its own entry, which says nothing of compact
-    stations_clause = tools["stations"].input_schema["properties"]["with_metadata"]["description"]
-    assert stations_clause == _SHORT_DESCRIPTION_OF["stations", "with_metadata"]
-    assert "in compact" not in stations_clause
+    assert "unit of every parameter" in tools["stations"].input_schema["properties"]["with_metadata"]["description"]

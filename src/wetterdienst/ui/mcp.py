@@ -500,11 +500,6 @@ def _plausibility_description(check: str) -> str:
     return text
 
 
-_TIMESTAMP_SHORT = (
-    "ISO 8601 date or interval, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers all it names: '2020-05' "
-    "is the month, '2020' the year, a day all its readings."
-)
-
 #: the parameter descriptions of the tools' input schemas in place of the REST ones (GH-4318). Every token of a
 #: session pays for the schemas, and the REST descriptions say what the schema says already (the enum, the default, the
 #: bounds), the reasons and the server's environment variables. A text keeps what a call needs: what the option does,
@@ -515,65 +510,10 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     # `provider`, `network` and `parameters` keep their REST texts: with short ones (without "List valid combinations
     # via providers", without "Parameters as ... multiple allowed"), Sonnet wrote the value of `parameters`, the key
     # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318)
-    _short(
-        "periods",
-        "interpolate stations statistics summarize values",
-        "eca8e9099328",
-        "'historical', 'recent', 'now' and/or 'future'. One the datasets are not published under is skipped with a "
-        "warning (an error if none is left). Omitted: inferred from a `timestamp`, else all they publish.",
-    ),
-    _short(
-        "name",
-        "stations statistics values",
-        "6a0ca909db78",
-        "Fuzzy station-name match, e.g. 'Hamburg Fuhlsbüttel'. With `timestamp`, only stations with a record in that "
-        "window are matched. A name holding the whole query as whole words comes first, then the best score.",
-    ),
-    _short(
-        "rank",
-        "stations statistics values",
-        "2e8914a878e7",
-        "With latitude/longitude, the N closest stations; with `name`, at most N (default 5 for `stations`, 1 for "
-        "`values` and `statistics`).",
-    ),
-    _short(
-        "region",
-        "stations statistics values",
-        "60f2d22497fb",
-        "Region as the source lists it (state, province, département), comma-separated, any case. Includes stations "
-        "filed there that lie offshore.",
-    ),
-    _short(
-        "latitude",
-        "interpolate stations statistics summarize values",
-        "09bd2ed64e4c",
-        "Latitude of the reference point.",
-    ),
-    _short(
-        "longitude",
-        "interpolate stations statistics summarize values",
-        "18fdc36728e0",
-        "Longitude of the reference point.",
-    ),
-    _short(
-        "distance", "stations statistics values", "bd2c7219dc8e", "Stations within this many kilometres of the point."
-    ),
-    _short("timestamp", "interpolate statistics summarize values", "65659be34664", _TIMESTAMP_SHORT),
-    _short(
-        "timestamp",
-        "stations",
-        "c8c14133ec37",
-        f"{_TIMESTAMP_SHORT} Given, only stations whose record overlaps it are listed: not one that started after it "
-        "or ended before it by more than `station_window_end_buffer`; an unpublished start or end is kept.",
-    ),
-    _short(
-        "station_window_end_buffer",
-        "stations values",
-        "4b28b64170b5",
-        "Days past its published end that a station still counts for the `timestamp` window (0: the exact end, 7: a "
-        "week). Left out: the server's buffer, by default 2 up to daily, 62 monthly, 732 annual. The start is exact. "
-        "For `name` matching and `stations` listings.",
-    ),
+    # The options that select stations by place, name and window (`periods`, `name`, `rank`, `region`, `latitude`,
+    # `longitude`, `distance`, `timestamp`, `station_window_end_buffer`, `with_metadata`) keep theirs too: with short
+    # ones Haiku did the same about twice as often, which their REST texts brought back to main's level (two runs of
+    # 185, 2026-11-29 on #4318)
     _short(
         "unit_targets",
         "interpolate summarize values",
@@ -594,20 +534,6 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short("shape", "values", "79e93ccf67ec", "'long' is one row per value, 'wide' one column per parameter."),
     _short("drop_nulls", "values", "35f3a2b57429", "Drop rows with null values."),
-    _short(
-        "with_metadata",
-        "history stations",
-        "bc1e777bed8e",
-        "Adds each parameter's unit, `aggregation` and `timestamp_position`, and what `quality_flags` holds, to the "
-        "`metadata` of the JSON or GeoJSON.",
-    ),
-    _short(
-        "with_metadata",
-        "interpolate summarize",
-        "13b4749afc08",
-        "Adds each parameter's unit, `aggregation` and `timestamp_position`, and what `quality_flags` holds, to the "
-        "`metadata` of the JSON or GeoJSON, and a `settings` block.",
-    ),
     _short(
         "with_stations",
         "values",

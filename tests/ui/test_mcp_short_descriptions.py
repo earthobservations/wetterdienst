@@ -30,9 +30,9 @@ from wetterdienst.ui.mcp import _SHORT_DESCRIPTION_OF, _SHORT_DESCRIPTIONS, _TOO
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
-#: the characters of the descriptions of every option of every tool, a little above what the short texts reach (24,100
+#: the characters of the descriptions of every option of every tool, a little above what the short texts reach (26,902
 #: when they were written; the REST texts are 34,378 of the same options). Raise it only for a text a model needs
-CEILING = 24_500
+CEILING = 27_500
 
 
 def _rest_description(tool: str, option: str) -> str:
@@ -124,5 +124,6 @@ def test_the_descriptions_of_the_options_stay_under_the_ceiling() -> None:
     mcp = sum(len(text) for text in _mcp_descriptions().values())
     rest = sum(len(_rest_description(tool, option)) for tool, option in _mcp_descriptions())
     assert mcp <= CEILING, f"the descriptions of the options are {mcp} characters, the ceiling is {CEILING}"
-    # about a third less than the REST ones, which are written for a reader of the documentation
-    assert mcp < 0.7 * rest, (mcp, rest)
+    # about a quarter less than the REST ones, which are written for a reader of the documentation; the options that
+    # select stations keep their REST texts (GH-4318)
+    assert mcp < 0.8 * rest, (mcp, rest)

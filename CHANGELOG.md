@@ -18,13 +18,13 @@ Types of changes:
 
 ### Changed
 
-- The MCP tools' parameter descriptions are shorter: the long ones (the plausibility modes,
-  `limits`, `station_window_end_buffer`, `format` and `timestamp` of `stations`, among others) say
-  what a call needs and leave out what the input schema states, the server's `WD_*` settings and
-  the reasons. The options, their types and the library's defaults in the schema are the same (a
-  server may set other defaults). The tools' input schemas are 10,274 of 59,351 characters
-  shorter, the descriptions of the options 10,278 of 34,378. REST, its OpenAPI document, the command
-  line and Python keep the full texts (GH-4318)
+- The MCP tools' parameter descriptions are shorter: the long ones (the plausibility modes, `limits`
+  and `format`, among others) say what a call needs and leave out what the input schema states, the
+  server's `WD_*` settings and the reasons. The options that select stations (`provider`, `network`,
+  `parameters`, place, name and window) keep their REST texts. The options, their types and the
+  library's defaults in the schema are the same (a server may set other defaults). The tools' input
+  schemas are 7,472 of 59,351 characters shorter, the descriptions of the options 7,476 of 34,378.
+  REST, its OpenAPI document, the command line and Python keep the full texts (GH-4318)
 
 ## [0.203.0] - 2026-11-28
 
