@@ -413,13 +413,27 @@ _COVERAGE_TAIL = "`coverage` lists all the names"
 
 
 def _label(model: _NamedModel) -> str:
-    """Write a model as it is listed: its name, and for a parameter or a resolution the source's own after a slash.
+    """Write a model as it is listed: its name, and for a parameter or a resolution the source's own in parentheses.
 
     A dataset is listed by its name alone: its source name is a path (`climate_indices/kl`) that reads as part of it.
+    The source's name is never joined to the name by a slash (`temperature_air_2m/tt_tu`): parameters are written
+    `resolution/dataset/parameter`, and a model read the pair as a path (GH-4547).
     """
     if isinstance(model, DatasetModel):
         return model.name
-    return f"{model.name}/{model.name_original}" if model.name != model.name_original else model.name
+    return f"{model.name} (source code {model.name_original})" if model.name != model.name_original else model.name
+
+
+def _label_cost(model: _NamedModel) -> int:
+    """Count what a model's label takes of the budget: as before the code was written in words, `name/code`.
+
+    The budget is what the names may take of a tool error that is cut at 1,000 characters, and the words
+    ` (source code ...)` are the reason a model reads the list right; counting them would list 4 of the 14 parameters
+    of `daily/kl` less than it did (GH-4547).
+    """
+    if isinstance(model, DatasetModel) or model.name == model.name_original:
+        return len(model.name)
+    return len(model.name) + 1 + len(model.name_original)
 
 
 def _closeness(item: str, model: _NamedModel) -> float:
@@ -445,16 +459,17 @@ def _names_text(kind: str, ranked: list[_NamedModel], budget: int) -> str:
     if budget <= 0:
         return ""
     labels = [_label(model) for model in ranked]
+    costs = [_label_cost(model) for model in ranked]
     total = len(labels)
-    if sum(len(label) + 2 for label in labels) <= budget:
+    if sum(cost + 2 for cost in costs) <= budget:
         return f" Available {kind}: {', '.join(labels)}"
     shown: list[str] = []
     used = 0
-    for label in labels[:_NAMES_SHOWN]:
-        if shown and used + len(label) + 2 > budget:
+    for label, cost in list(zip(labels, costs, strict=True))[:_NAMES_SHOWN]:
+        if shown and used + cost + 2 > budget:
             break
         shown.append(label)
-        used += len(label) + 2
+        used += cost + 2
     return f" Closest {kind}: {', '.join(shown)} ({total} in all; `coverage` lists them all)"
 
 

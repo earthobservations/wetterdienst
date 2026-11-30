@@ -37,7 +37,8 @@ def _error(parameters: str | list[str], metadata: object) -> str:
 def _listed(text: str) -> list[str]:
     """Give the names an error lists, whole (`Available parameters: ...`) or cut (`Closest parameters: ...`)."""
     listed = re.split(r"(?:Available|Closest) (?:parameters|datasets|resolutions): ", text, maxsplit=1)[1]
-    return [name.split("/")[0] for name in listed.split(" (", 1)[0].split(", ")]
+    listed = re.split(r" \(\d+ in all;", listed, maxsplit=1)[0]
+    return [re.sub(r" \(source code [^)]*\)$", "", name) for name in listed.split(", ")]
 
 
 def _timeseries_networks() -> list[tuple[str, str]]:
@@ -175,7 +176,7 @@ def test_the_whole_string_is_offered_for_a_parameter_the_dataset_does_not_have_b
     """`daily/climate_summary` has no soil temperature: the dataset of the resolution that has it is named whole."""
     text = _error("daily/climate_summary/temperature_soil_mean_0_05m", DwdObservationMetadata)
     assert "'temperature_soil_mean_0_05m'. Did you mean 'daily/temperature_soil/temperature_soil_mean_0_05m'? " in text
-    assert "Available parameters: temperature_air_min_0_05m/tgk" in text
+    assert "Available parameters: temperature_air_min_0_05m (source code tgk)" in text
 
 
 def test_a_dataset_that_is_a_typo_is_answered_with_the_whole_string_of_the_datasets_that_have_the_parameter() -> None:
@@ -202,9 +203,10 @@ def test_mosmix_names_the_closest_parameters_and_how_many_there_are() -> None:
     text = _error("hourly/large/temperatur_air_2m", DwdMosmixMetadata)
     assert len(text) < 700
     assert (
-        "'temperatur_air_2m'. Did you mean 'temperature_air_2m'? Closest parameters: temperature_air_2m/ttt, " in text
-    )
-    names = text.split("Closest parameters: ", 1)[1].split(" (", 1)[0].split(", ")
+        "'temperatur_air_2m'. Did you mean 'temperature_air_2m'? "
+        "Closest parameters: temperature_air_2m (source code ttt), "
+    ) in text
+    names = _listed(text)
     assert names[0].startswith("temperature_air")
     assert len(names) == 10
     total = len(DwdMosmixMetadata.hourly.large.parameters)
@@ -215,7 +217,7 @@ def test_ghcn_names_the_closest_parameters_and_how_many_there_are() -> None:
     """`daily/data/zzz` was 8,148 characters."""
     text = _error("daily/data/temperature_air_max_2", NoaaGhcnMetadata)
     assert len(text) < 700
-    names = text.split("Closest parameters: ", 1)[1].split(" (", 1)[0].split(", ")
+    names = _listed(text)
     assert names[0].startswith("temperature_air_max_2m")
     total = len(list(NoaaGhcnMetadata.daily.data))
     assert text.endswith(f"({total} in all; `coverage` lists them all)")
@@ -236,16 +238,16 @@ def test_a_typo_is_answered_with_the_name_it_is_closest_to_first(typo: str, firs
     text = _error(f"daily/kl/{typo}", DwdObservationMetadata)
     assert f"Did you mean '{first}'?" in text
     assert _listed(text)[0] == first
-    assert len(text) < 600
+    assert len(text) < 750
 
 
 def test_a_name_that_was_renamed_keeps_its_text_and_leads_the_names() -> None:
     """The rename texts are as they were: a client and a model read them."""
     text = _error("daily/kl/precipitation_height", DwdObservationMetadata)
     assert (
-        "'precipitation_height'. It was renamed to 'precipitation_amount'. Available parameters: precipitation_amount/"
-        in text
-    )
+        "'precipitation_height'. It was renamed to 'precipitation_amount'. "
+        "Available parameters: precipitation_amount (source code "
+    ) in text
     text = _error("hourly/temperature_air/temperature_air_mean_2m", DwdObservationMetadata)
     assert "It is named 'temperature_air_2m' here, a reading at one moment, not a mean." in text
 
@@ -315,8 +317,8 @@ def test_ten_wrong_names_keep_the_first_problems_and_count_the_others() -> None:
 
 
 def test_unknown_names_that_fit_keep_their_lists() -> None:
-    """Two names of a short dataset are told as one is."""
-    text = _error(["daily/kl/zzz", "daily/kl/yyy"], DwdObservationMetadata)
+    """Two names of a short dataset are told as one is (the 14 of `daily/kl`, twice, are over the cut of an error)."""
+    text = _error(["daily/solar/zzz", "daily/solar/yyy"], DwdObservationMetadata)
     assert text.count("Available parameters:") == 2
     assert "`coverage` lists all the names" not in text
 
@@ -551,3 +553,27 @@ def test_a_second_whole_string_goes_before_a_problem_does() -> None:
     assert "' or '" not in five
     assert "more unknown names" not in five
     assert all(f"'hourly/large/{name}'" in five for name in names[:5])
+
+
+def test_a_name_and_its_source_code_are_never_joined_by_a_slash() -> None:
+    """The case of #4415: a guess at an hourly name listed `temperature_air_2m/tt_tu`, which a model read as a path."""
+    text = _error("hourly/air_temperature/temperature_air_mean_2m", DwdObservationMetadata)
+    assert "Available parameters: " in text
+    listed = text.split("Available parameters: ", 1)[1]
+    assert "temperature_air_2m (source code tt_tu)" in listed
+    assert "humidity_relative (source code rf_tu)" in listed
+    assert "/" not in listed
+
+
+def test_the_closest_names_are_listed_without_a_slash_and_with_their_source_codes() -> None:
+    """The cut list (`Closest parameters:`) writes the codes as the whole one does."""
+    text = _error("hourly/large/temperatur_air_2m", DwdMosmixMetadata)
+    listed = text.split("Closest parameters: ", 1)[1]
+    assert "/" not in listed
+    assert "temperature_air_2m (source code ttt)" in listed
+
+
+def test_the_whole_paths_of_a_hint_keep_their_slashes() -> None:
+    """A whole `resolution/dataset/parameter` is a path and is offered as one."""
+    text = _error("hourly/climate_summary/precipitation_amount", DwdObservationMetadata)
+    assert "Did you mean 'hourly/precipitation/precipitation_amount'" in text

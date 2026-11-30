@@ -18,6 +18,9 @@ Types of changes:
 
 ### Changed
 
+- The refusal of an unknown parameter or resolution name lists each name with its source code in
+  parentheses, `temperature_air_2m (source code tt_tu)`, not as `temperature_air_2m/tt_tu`, which
+  a model read as a path. The exception and the status are the same on every surface (GH-4547)
 - The `station_ids` tool and route say in their description that they take no `provider` or
   `network`: they ask every network that lists such ids; a call that passes one is refused, as
   before (GH-4319)

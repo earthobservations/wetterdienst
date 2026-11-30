@@ -321,7 +321,7 @@ def test_a_dataset_lists_the_same_parameters_wherever_it_lists_them() -> None:
             lookup()
         # the 14 that fit, closest first, and none is a flag
         listed = str(raised.value).split("Available parameters: ", 1)[1].rstrip("'\"")
-        assert sorted(name.split("/")[0] for name in listed.split(", ")) == sorted(offered)
+        assert sorted(name.split(" (source code ")[0] for name in listed.split(", ")) == sorted(offered)
 
     # a flag asked for by name is still found, and answered as a flag where it is requested
     assert dataset["quality_wind"] is dataset.quality_wind
