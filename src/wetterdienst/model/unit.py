@@ -3,7 +3,7 @@
 """Unit converter for different unit types."""
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -453,6 +453,31 @@ class UnitConverter:
         factor = abs(self.increment_factor(source, target))
         return 4 + max(0, math.floor(-math.log10(factor)))
 
+    def target_problems(self, targets: dict[str, str]) -> list[str]:
+        """Tell what is wrong with each entry of a mapping of unit type to unit, one text per bad entry.
+
+        An entry is bad if its type is not one, its unit is not one of that type (the text lists the ones that are),
+        or the unit is one a source publishes in and no target: see `source_only_units`. The entries are told in the
+        order given, an empty list means every one is usable.
+        """
+        problems = []
+        for key, value in targets.items():
+            if key not in self.targets:
+                problems.append(f"Unit type {key} not supported")
+                continue
+            # `get_unit` first, so that a unit of some other type is reported as not belonging to this one -- with
+            # the list of units that do -- rather than as held back by policy
+            try:
+                unit = self.get_unit(value, key)
+            except InvalidEnumerationError as e:
+                problems.append(str(e))
+                continue
+            # against the resolved unit's own name rather than what the caller wrote, so that this keeps refusing
+            # what it is meant to if `get_unit` ever accepts a symbol as well
+            if (key, unit.name) in self.source_only_units:
+                problems.append(f"Unit {value} is what a source publishes in and cannot be a target for type {key}")
+        return problems
+
     def update_targets(self, targets: dict[str, str]) -> None:
         """Update the target units for each unit type.
 
@@ -460,22 +485,35 @@ class UnitConverter:
         and is not one to report values in. See `source_only_units`.
 
         Every entry is resolved before any is assigned, so a mapping carrying one unusable entry
-        leaves the targets as they were rather than applying the entries that came before it.
+        leaves the targets as they were rather than applying the entries that came before it. The
+        error names every unusable entry (`target_problems`), not the first (GH-4319).
         """
-        resolved = {}
-        for key, value in targets.items():
-            if key not in self.targets:
-                msg = f"Unit type {key} not supported"
-                raise InvalidEnumerationError(msg)
-            # after `get_unit`, so that a unit of some other type is reported as not belonging to
-            # this one -- with the list of units that do -- rather than as held back by policy
-            resolved[key] = self.get_unit(value, key)
-            # against the resolved unit's own name rather than what the caller wrote, so that this
-            # keeps refusing what it is meant to if `get_unit` ever accepts a symbol as well
-            if (key, resolved[key].name) in self.source_only_units:
-                msg = f"Unit {value} is what a source publishes in and cannot be a target for type {key}"
-                raise InvalidEnumerationError(msg)
-        self.targets.update(resolved)
+        problems = self.target_problems(targets)
+        if problems:
+            msg = "; ".join(problems)
+            raise InvalidEnumerationError(msg)
+        self.targets.update({key: self.get_unit(value, key) for key, value in targets.items()})
+
+    def unit_choices(self, quantities: Iterable[str] | None = None) -> str:
+        """Write the units a target can be, per quantity, from the registry, so that a text of them cannot drift.
+
+        Quantities with the same units are written together (`duration/time: second, minute, hour`). A unit a source
+        publishes in and no target (`source_only_units`) is left out. For `quantities` none, every quantity that has
+        a choice is written, one with a single unit (`dimensionless`, `wind_scale`) is not, as there is nothing to pick.
+        """
+        wanted = list(self.units) if quantities is None else list(quantities)
+        groups: dict[tuple[str, ...], list[str]] = {}
+        for quantity in wanted:
+            names = tuple(
+                unit.name for unit in self.units[quantity] if (quantity, unit.name) not in self.source_only_units
+            )
+            if quantities is None and len(names) < 2:
+                continue
+            groups.setdefault(names, []).append(quantity)
+        return "; ".join(
+            f"{'/'.join(sorted(group))}: {', '.join(names)}"
+            for names, group in sorted(groups.items(), key=lambda item: min(item[1]))
+        )
 
     def _get_lambda(self, unit: str, unit_target: str) -> Callable[[Any], Any]:
         if unit == unit_target:

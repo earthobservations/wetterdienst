@@ -519,8 +519,9 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "unit_targets",
         "interpolate summarize values",
-        "5520a493e59c",
-        "Unit per quantity, e.g. {'temperature': 'degree_fahrenheit'}; a quantity it leaves out keeps its default.",
+        "31a92d169612",
+        "Unit per quantity (a parameter's `unit_type` in `glossary`), e.g. {'speed': 'knots', 'duration': 'minute'}; "
+        "one left out keeps its default. A wrong unit's error lists its quantity's units.",
     ),
     _short(
         "convert_units",

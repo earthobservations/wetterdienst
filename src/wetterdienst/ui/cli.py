@@ -627,7 +627,12 @@ convert_units_opt = _bool_opt(
 unit_targets_opt = click.option(
     "--unit-targets",
     type=click.STRING,
-    help='Unit targets as a JSON map of quantity to unit. Example: {"temperature":"degree_fahrenheit"}',
+    help=(
+        "Unit targets as a JSON map of quantity to unit. "
+        'Example: {"speed":"knots","duration":"minute"}. '
+        "A parameter's quantity is its unit_type in `wetterdienst glossary`. "
+        "Every wrong entry is named in the error, with the units of its quantity"
+    ),
 )
 humanize_opt = _bool_opt(
     "--humanize",
