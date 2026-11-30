@@ -174,6 +174,11 @@ def _codes() -> list[str]:
     return [warning["code"] for warning in recorded_warnings()]
 
 
+def _without_unsurrounded(warnings: list[Any]) -> list[Any]:
+    """Leave out `point-not-surrounded`, which an interpolation from the one station of these tests carries."""
+    return [warning for warning in warnings if warning["code"] != "point-not-surrounded"]
+
+
 def _closed_and_open_rows(df: pl.DataFrame, series: Series) -> tuple[list[float | None], list[float | None]]:
     """Give the values of the date that has closed and of the one that has not."""
     closed = df.filter(pl.col("timestamp") == series.closed)["value"].to_list()
@@ -216,7 +221,8 @@ def test_an_estimate_tells_the_values_of_an_open_window_it_left_out(
 
     getattr(_request(series), estimate)(_FROST_POINT)
 
-    (warning,) = recorded_warnings()
+    # one station is no four around the point: an interpolation says so as well, in its own code (GH-4548)
+    (warning,) = _without_unsurrounded(recorded_warnings())
     assert warning["code"] == SOURCE_DATA_LEFT_OUT
     assert warning["stations"] == ["SN18700"]
     message = warning["message"]
@@ -549,6 +555,9 @@ def test_the_open_window_is_told_alike_on_every_surface(monkeypatch: pytest.Monk
         estimate,
     )
 
+    told = {surface: _without_unsurrounded(warnings) for surface, warnings in told.items() if surface != "header"} | {
+        "header": [code for code in told["header"] if code["code"] != "point-not-surrounded"]
+    }
     (warning,) = told["rest"]
     assert warning["code"] == SOURCE_DATA_LEFT_OUT
     assert warning["stations"] == ["SN18700"]

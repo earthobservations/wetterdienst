@@ -16,6 +16,15 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `interpolate` and `summarize` warn when no station of a parameter's dataset is within its distance
+  of the point, where the answer was an empty `values` with no word: `no-station-within-distance`
+  names the distance and the option that set it, the nearest station the list holds and how far it
+  is, and the option value that reaches it. An `interpolate` whose stations gave values and no
+  four surround the point (null rows) says so with `point-not-surrounded`. Other empty answers
+  are told by neither (GH-4548)
+
 ### Changed
 
 - The `station_ids` tool and route say in their description that they take no `provider` or
