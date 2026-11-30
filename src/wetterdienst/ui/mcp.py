@@ -756,7 +756,8 @@ _TEXT_OR_LIST: tuple[_TextOrList, ...] = (
         "62c44e97fc08",
         "Parameters as 'resolution/dataset' (e.g. 'daily/kl') or 'resolution/dataset/parameter' (e.g. "
         "'daily/climate_summary/temperature_air_mean_2m'); multiple allowed, as a list: "
-        '["daily/kl", "daily/more_precip"].',
+        '["daily/kl", "daily/more_precip"]. '
+        "Names differ by provider and network: list them with `coverage`.",
     ),
     _TextOrList(
         "stations",

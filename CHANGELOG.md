@@ -18,6 +18,9 @@ Types of changes:
 
 ### Changed
 
+- The MCP tools' `parameters` description now says that parameter names differ by provider and
+  network and that `coverage` lists them; the models' refused calls were mostly parameter names
+  they guessed (GH-4319).
 - An unparsable `timestamp` is refused with a text that names the value as given (quoted, so that
   an empty end shows), what is wrong (an open range such as `2020/`, more than two parts, a part
   that is no date) and the accepted forms: a year, a month, a day, a time or a closed range

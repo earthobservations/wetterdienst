@@ -458,8 +458,9 @@ def test_the_tool_definition_is_short() -> None:
     found = asyncio.run(tools())
     tool = found["statistics"]
     size = len(tool["description"]) + len(json.dumps(tool["input_schema"], separators=(",", ":"), ensure_ascii=False))
-    # 7,781 before the tools took `parameters` as a text or a list, whose description shows a list: +63 (GH-4319)
-    assert size < 7900, size
+    # 7,781 before the tools took `parameters` as a text or a list, whose description shows a list: +63, and +65
+    # for the sentence that says its names come from `coverage` (GH-4319): 7,934
+    assert size < 8000, size
     assert tool["title"] == "Count, average or add up values per year, month, day or hour"
     properties = tool["input_schema"]["properties"]
     assert "aggregate" in tool["input_schema"]["required"]

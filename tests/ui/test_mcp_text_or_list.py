@@ -52,7 +52,8 @@ STATIONS_TOOLS = ("history", "stations", "statistics", "values")
 DESCRIPTION = (
     "Parameters as 'resolution/dataset' (e.g. 'daily/kl') or 'resolution/dataset/parameter' (e.g. "
     "'daily/climate_summary/temperature_air_mean_2m'); multiple allowed, as a list: "
-    '["daily/kl", "daily/more_precip"].'
+    '["daily/kl", "daily/more_precip"]. '
+    "Names differ by provider and network: list them with `coverage`."
 )
 
 #: the schema of `parameters` in each tool's input schema
@@ -120,6 +121,20 @@ def test_the_schema_of_parameters_is_a_text_or_a_list_and_describes_a_list(tool:
     assert schema["properties"]["parameters"] == SCHEMA
     assert "parameters" in schema["required"]
     assert _TEXT_OR_LIST_OF[tool, "parameters"] == DESCRIPTION
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_parameters_says_its_names_differ_and_come_from_coverage(tool: str) -> None:
+    """The sentence is appended to the REST one, not put before it (a bare example first tripled unquoted calls).
+
+    The pointer is only as good as the tool it names: `coverage` takes the `provider` and `network` whose parameters
+    it lists (GH-4318, GH-4319).
+    """
+    description = _tools()[tool].input_schema["properties"]["parameters"]["description"]
+
+    assert description.startswith("Parameters as 'resolution/dataset' (e.g. 'daily/kl')")
+    assert description.endswith("Names differ by provider and network: list them with `coverage`.")
+    assert {"provider", "network"} <= set(_tools()["coverage"].input_schema["properties"])
 
 
 @pytest.mark.parametrize("tool", STATIONS_TOOLS)
