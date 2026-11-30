@@ -1,13 +1,11 @@
 import type { QueryCatalog, QueryDataset } from '../../app/utils/query-catalog'
 import type { Ast, ListedStation } from '../../app/utils/query-planner'
+import { rewriteNames } from '../../app/utils/query-names'
+import { vetNames } from '../../app/utils/query-planner'
 import { readSql } from '../../app/utils/query-sql'
 
-// What the tests of the Query page's planner (GH-4554) read a query with: the page's own reader (`utils/query-sql.ts`).
-
-/** The tree of a query, which must be readable: what a test hands the planner */
-export async function treeOf(sql: string): Promise<Ast> {
-  return readSql(sql)
-}
+// What the tests of the Query page's planner (GH-4554) read a query with: the page's own reader (`utils/query-sql.ts`), on the query
+// with its names written as the page holds the tables under (`utils/query-names.ts`), which is what the planner is handed.
 
 function dataset(resolution: string, name: string, parameters: string[]): QueryDataset {
   return {
@@ -64,6 +62,12 @@ export const CATALOG: QueryCatalog = {
     dateRequired: true,
     datasets: [dataset('daily', 'data', ['temperature_air_mean_2m', 'precipitation_height'])],
   },
+}
+
+/** The tree of a query, which must be readable: what a test hands the planner */
+export async function treeOf(sql: string): Promise<Ast> {
+  vetNames(readSql(sql))
+  return readSql(rewriteNames(sql, CATALOG).sql)
 }
 
 function station(station_id: string, name: string, latitude: number, longitude: number, elevation: number, start: string, end: string | null = null, region = 'X'): ListedStation {

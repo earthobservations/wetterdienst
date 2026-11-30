@@ -1,21 +1,32 @@
 import type { GlossaryEntry, NetworkKind, Provider, ProviderNetworkCoverageResponse } from '#shared/types/api'
 
-// What the Query page can name (GH-4554): the tables, as DuckDB names them, and what is in them.
+// What the Query page can name (GH-4554): the tables, as a query writes them, and what is in them.
 //
-// DuckDB names have at most three parts, so the tables of a network are
-//
-//   <provider>.<network>.stations
-//   <provider>.<network>."<resolution>/<dataset>"        (such as dwd.observation."daily/climate_summary")
+//   wetterdienst.<provider>.<network>.stations
+//   wetterdienst.<provider>.<network>.<resolution>.<dataset>         (wetterdienst.dwd.observation.daily.climate_summary)
+//   wetterdienst.<provider>.<network>.<resolution>.<dataset>.long    (the same, one row for each value, with its quality flags)
 //
 // for every network that `GET /api/providers` lists and whose `values` the REST API answers: the observation, forecast and derived
-// ones. A network that needs credentials the server does not hold is listed but not usable. The columns are those of the long
-// `values` answer and of `stations`, nothing else: what is not the API's is not in a table.
+// ones. A network that needs credentials the server does not hold is listed but not usable. `wetterdienst` is the first word of every
+// name and so no name of a table, alias or CTE of a query's own; `utils/query-names.ts` turns the names into those DuckDB holds the
+// tables under (a database for each provider, a schema for each network, and `daily/climate_summary` for a dataset's table). A dataset
+// table is wide, a column for each parameter of the dataset; `.long` is the answer of `GET /api/values` as it comes. The columns are
+// the API's, nothing else: what is not the API's is not in a table.
 
 /** The kinds of network that have stations and values (`NetworkKind` also has the radar, the alerts and the storm cells) */
 export const QUERY_KINDS: readonly NetworkKind[] = ['observation', 'forecast', 'derived']
 
 /** The name of the table of a network's stations */
 export const STATIONS_TABLE = 'stations'
+
+/** The last part of the name of a dataset's long table */
+export const LONG_PART = 'long'
+
+/** The first word of the names of the page's tables */
+export const NAME_ROOT = 'wetterdienst'
+
+/** The shape of a dataset's table: a column for each parameter, or a row for each value */
+export type TableShape = 'wide' | 'long'
 
 export interface QueryColumn {
   name: string
@@ -26,7 +37,7 @@ export interface QueryColumn {
 }
 
 /**
- * The columns of a values table, as the long answer of `GET /api/values` has them. `timestamp` is a `TIMESTAMP` in UTC (no zone
+ * The columns of a long table, as the long answer of `GET /api/values` has them. `timestamp` is a `TIMESTAMP` in UTC (no zone
  * and no ICU, which DuckDB-wasm does not carry), so `year(timestamp)` and `timestamp BETWEEN '2020-01-01' AND '2020-12-31'` work as
  * written.
  */
@@ -38,6 +49,14 @@ export const VALUES_COLUMNS: readonly QueryColumn[] = [
   { name: 'timestamp', type: 'TIMESTAMP', note: 'when the value is of, UTC' },
   { name: 'value', type: 'DOUBLE', note: 'the value, in the unit of the parameter' },
   { name: 'quality_flags', type: 'VARCHAR', note: 'what the provider and wetterdienst flag about the value' },
+]
+
+/** The columns of every wide table before the parameters: what a row is of */
+export const WIDE_KEY_COLUMNS: readonly QueryColumn[] = [
+  { name: 'station_id', type: 'VARCHAR', note: 'the id the network numbers the station by' },
+  { name: 'resolution', type: 'VARCHAR', note: 'the resolution of the table, such as daily' },
+  { name: 'dataset', type: 'VARCHAR', note: 'the dataset of the table' },
+  { name: 'timestamp', type: 'TIMESTAMP', note: 'when the values are of, UTC' },
 ]
 
 /** The columns of a stations table, as `GET /api/stations` has them */
@@ -65,7 +84,7 @@ export interface QueryParameter {
 }
 
 export interface QueryDataset {
-  /** `daily/climate_summary`: what the API takes as `parameters`, and the table's name between quotes */
+  /** `daily/climate_summary`: what the API takes as `parameters`, and the table's name in the schema of its network */
   key: string
   resolution: string
   dataset: string
@@ -98,9 +117,28 @@ export function quoteIdentifier(name: string): string {
   return /^[a-z_][a-z0-9_]*$/.test(name) ? name : `"${name.replace(/"/g, '""')}"`
 }
 
-/** The three-part name of a table: `dwd.observation.stations` or `dwd.observation."daily/climate_summary"` */
-export function tableName(provider: string, network: string, table: string): string {
-  return [provider, network, table].map(quoteIdentifier).join('.')
+/** A part of a name of the page's tables as it is written: bare where it is letters, digits and underscores (`10_minutes` is), else quoted */
+export function namePart(name: string): string {
+  return /^\w+$/.test(name) ? name : `"${name.replace(/"/g, '""')}"`
+}
+
+/** The name a query writes for a table: `wetterdienst.dwd.observation.stations`, `wetterdienst.dwd.observation.daily.climate_summary[.long]` */
+export function writtenName(provider: string, network: string, table: { dataset?: string, shape?: TableShape }): string {
+  const parts = table.dataset ? [...table.dataset.split('/'), ...(table.shape === 'long' ? [LONG_PART] : [])] : [STATIONS_TABLE]
+  return [NAME_ROOT, provider, network, ...parts].map(namePart).join('.')
+}
+
+/** The table a dataset's rows are held in, in the schema of its network: `daily/climate_summary`, and for the long one `daily/climate_summary/long` */
+export function engineTable(key: string, shape: TableShape): string {
+  return shape === 'long' ? `${key}/${LONG_PART}` : key
+}
+
+/** The columns of a dataset's wide table: what a row is of, then a column for each parameter, in the unit the API answers in */
+export function wideColumns(dataset: QueryDataset): QueryColumn[] {
+  return [
+    ...WIDE_KEY_COLUMNS,
+    ...dataset.parameters.map((parameter): QueryColumn => ({ name: parameter.name, type: 'DOUBLE', note: [parameter.unit, parameter.description].filter(Boolean).join(': ') })),
+  ]
 }
 
 /** The networks of `GET /api/providers` that have a table: the timeseries ones, usable or not */

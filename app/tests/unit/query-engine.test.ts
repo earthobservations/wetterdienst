@@ -193,10 +193,75 @@ describe('how the engine reads a timestamp with an offset', () => {
     expect(result.rows[0]!.moment).toBe(expected)
   })
 
+  // the two casts that are not the wall clock: with no ICU, TIMESTAMPTZ and TIMESTAMP_NS apply the offset, so the day they name is the
+  // UTC day (`dayOf` in utils/query-planner.ts), which for `22:00-05:00` is the next one. The others keep the wall clock, DATE the date
+  it.each([
+    ['DATE', '2020-01-01T00:00:00.000000+00:00'],
+    ['TIMESTAMP', '2020-01-01T22:00:00.000000+00:00'],
+    ['TIMESTAMP_S', '2020-01-01T22:00:00.000000+00:00'],
+    ['TIMESTAMP_MS', '2020-01-01T22:00:00.000000+00:00'],
+    ['TIMESTAMP_NS', '2020-01-02T03:00:00.000000+00:00'],
+    ['TIMESTAMPTZ', '2020-01-02T03:00:00.000000+00:00'],
+  ])('cAST(… AS %s) of a text with an offset is %s', async (type, expected) => {
+    const result = await engine.run(`SELECT CAST(CAST('2020-01-01 22:00:00-05:00' AS ${type}) AS TIMESTAMP) AS moment`)
+    expect(result.rows[0]!.moment).toBe(expected)
+  })
+
   it('compares a text with an offset to a timestamp column by that wall-clock moment', async () => {
     await engine.load({ provider: 'tz', network: 'x', table: 'days', columns: VALUES_COLUMNS, data: valuesColumns([long('a', 'p', 30, 1), long('a', 'p', 31, 2)]) })
     const result = await engine.run(`SELECT day(timestamp) AS d FROM tz.x.days WHERE timestamp BETWEEN '2020-01-01 00:00:00+01:00' AND '2020-01-31 00:00:00+01:00' ORDER BY 1`)
     expect(result.rows).toEqual([{ d: 30 }, { d: 31 }])
+  })
+})
+
+describe('what the page reads of a result: the kinds of its columns, more rows for a chart, SUMMARIZE', () => {
+  const sql = `SELECT v.station_id, v.timestamp, CAST(v.timestamp AS DATE) AS day, year(v.timestamp) AS year, v.value, count(*) OVER () AS n, v.value > 1 AS big, [v.value] AS list FROM dwd.observation."daily/climate_summary" v ORDER BY 1, 2, v.parameter`
+
+  it('says what each column holds, as the chart needs to know it', async () => {
+    const result = await engine.run(sql)
+    expect(result.types).toEqual(['text', 'time', 'time', 'integer', 'number', 'integer', 'other', 'other'])
+    expect((await engine.run(`SELECT 1::DECIMAL(9, 0) AS a, 1.5::DECIMAL(9, 2) AS b, 2::BIGINT AS c, 2::HUGEINT AS d, 1.5::FLOAT AS e`)).types).toEqual(['integer', 'number', 'integer', 'integer', 'number'])
+  })
+
+  it('hands back more rows of the result held than the table shows, and none that is not in it', async () => {
+    await engine.run(sql, undefined, 2)
+    expect((await engine.rows(3)).map(row => row.station_id)).toEqual(['01975', '01975', '03987'])
+    expect(await engine.rows(0)).toEqual([])
+    expect(await engine.rows(1000)).toHaveLength(5)
+  })
+
+  it('summarizes the result under the settings the engine was shut with: a row for each column', async () => {
+    await engine.run(`SELECT station_id, value, timestamp FROM dwd.observation."daily/climate_summary" v ORDER BY 1, 2, timestamp`)
+    const summary = await engine.summarize()
+    expect(summary.map(column => column.name)).toEqual(['station_id', 'value', 'timestamp'])
+    expect(summary[0]).toMatchObject({ type: 'VARCHAR', count: 5, nulls: 0, nullPercent: 0, min: '01975', max: '03987', mean: null, std: null, distinct: 2 })
+    expect(summary[1]).toMatchObject({ type: 'DOUBLE', count: 5, nulls: 1, nullPercent: 20, min: '0.5', max: '4.0' })
+    expect(Number(summary[1]!.mean)).toBeCloseTo(2.125, 3)
+    expect(Number(summary[1]!.std)).toBeGreaterThan(0)
+    expect(summary[2]).toMatchObject({ type: 'TIMESTAMP', min: '2020-01-01 00:00:00', max: '2020-01-02 00:00:00', mean: null })
+  })
+
+  it('summarizes a result of no rows, and one of a single value', async () => {
+    await engine.run(`SELECT station_id FROM dwd.observation."daily/climate_summary" WHERE false`)
+    expect(await engine.summarize()).toMatchObject([{ name: 'station_id', count: 0, nulls: 0, distinct: 0 }])
+    await engine.run(`SELECT 1.5 AS x`)
+    expect((await engine.summarize())[0]).toMatchObject({ name: 'x', count: 1 })
+  })
+
+  it('is no way for the reader\'s query to run a SUMMARIZE of its own: the statement stays a SELECT or a WITH', async () => {
+    const { validateQuery } = await import('../../app/utils/query-validator')
+    expect(validateQuery('SUMMARIZE SELECT 1').valid).toBe(false)
+    expect(validateQuery('SELECT 1; SUMMARIZE SELECT 1').valid).toBe(false)
+  })
+
+  it('went through the engine\'s queue and its hardening: SUMMARIZE is sent after the lock, and no outside was reached', async () => {
+    await engine.run(`SELECT 1 AS a`)
+    await engine.summarize()
+    const lock = sent.indexOf('SET lock_configuration=true')
+    const summarize = sent.findLastIndex(statement => statement.startsWith('SUMMARIZE'))
+    expect(lock).toBeGreaterThanOrEqual(0)
+    expect(summarize).toBeGreaterThan(lock)
+    expect(reached.filter(entry => !entry.includes('127.0.0.1:9') && !entry.includes('"port":9'))).toEqual([])
   })
 })
 

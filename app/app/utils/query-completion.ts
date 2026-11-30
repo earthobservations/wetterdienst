@@ -1,12 +1,14 @@
-import type { QueryCatalog, QueryDataset } from './query-catalog'
+import type { QueryCatalog, QueryDataset, TableShape } from './query-catalog'
 import type { ListedStation } from './query-planner'
-import { networkKey, quoteIdentifier, STATIONS_COLUMNS, STATIONS_TABLE, VALUES_COLUMNS } from './query-catalog'
+import { LONG_PART, NAME_ROOT, networkKey, STATIONS_COLUMNS, STATIONS_TABLE, VALUES_COLUMNS, WIDE_KEY_COLUMNS } from './query-catalog'
 
 // What the editor of the Query page offers at the cursor (GH-4554), as plain data, so that it is tested without an editor:
 //
-// - after `FROM` and `JOIN`, a table: the providers, then (after `dwd.`) its networks, then (after `dwd.observation.`) `stations` and
-//   the datasets of the network, with the name quoted where it needs it (`"daily/climate_summary"`);
-// - after `alias.` the columns of that alias's table, and anywhere else the columns of the tables of the query;
+// - after `FROM` and `JOIN`, a table: `wetterdienst`, then after `wetterdienst.` the providers, after `wetterdienst.dwd.` its networks,
+//   after `wetterdienst.dwd.observation.` `stations` and the resolutions of the network, then the datasets of a resolution, and `long`
+//   after a dataset;
+// - after `alias.` the columns of that alias's table (of a wide table the parameters of its dataset, with their unit and the glossary's
+//   words), and anywhere else the columns of the tables of the query;
 // - after `parameter =`, `parameter IN (` and `parameter LIKE`, inside a string, the parameters of the datasets the query reads, each
 //   with its unit and the glossary's words about it;
 // - after `name =`, `name IN (` and the like, inside a string, the names of the stations of the networks the query reads (and, for
@@ -15,7 +17,7 @@ import { networkKey, quoteIdentifier, STATIONS_COLUMNS, STATIONS_TABLE, VALUES_C
 // The words of SQL (keywords, functions) are the editor's own. The text is as far as it has been typed, so it is read with regular
 // expressions, never parsed.
 
-export type SuggestionKind = 'provider' | 'network' | 'table' | 'column' | 'parameter' | 'station'
+export type SuggestionKind = 'provider' | 'network' | 'resolution' | 'table' | 'column' | 'parameter' | 'station'
 
 export interface Suggestion {
   /** What the list shows */
@@ -49,29 +51,39 @@ interface TableUse {
   network: string
   /** `stations`, or the key of a dataset */
   table: string
+  shape: TableShape | 'stations'
+  /** What the query calls the table in a column's qualifier: its alias, else `stations`; none for a dataset table, which has only its whole name */
   alias: string
+  /** The parts of the name as it is written, lower case: `wetterdienst`, `dwd`, `observation`, `daily`, `climate_summary` */
+  parts: string[]
 }
 
-const PATH = /((?:(?:"(?:[^"]|"")*"|[A-Z_][\w$]*)\.)*)("(?:[^"]|"")*|[A-Z_][\w$]*)?$/i
-const SEGMENT = /"(?:[^"]|"")*"|[A-Z_][\w$]*/gi
+const PART = '"(?:[^"]|"")*"|\\w[\\w$]*'
+const PATH = new RegExp(`((?:(?:${PART})\\.)*)("(?:[^"]|"")*|\\w[\\w$]*)?$`)
+const SEGMENT = new RegExp(PART, 'g')
 const unquote = (segment: string) => segment.startsWith('"') ? segment.slice(1, segment.endsWith('"') && segment.length > 1 ? -1 : undefined).replace(/""/g, '"') : segment
 
-/** The tables the text reads, with the alias each goes by: `FROM a.b.c x`, `JOIN a.b.c AS x`, `FROM a.b.c, d.e.f` */
+/** The tables the text reads, with the alias each goes by: `FROM wetterdienst.a.b.stations x`, `JOIN wetterdienst.a.b.c.d AS x`, `FROM …, …` */
 export function tablesIn(text: string): TableUse[] {
   const uses: TableUse[] = []
-  const reference = /\b(?:FROM|JOIN|,)\s*((?:(?:"(?:[^"]|"")*"|[A-Z_][\w$]*)\.){2}(?:"(?:[^"]|"")*"|[A-Z_][\w$]*))(?:\s+(?:AS\s+)?(?!(?:WHERE|JOIN|LEFT|RIGHT|INNER|FULL|CROSS|ON|USING|GROUP|ORDER|LIMIT|HAVING|UNION|QUALIFY|WINDOW)\b)([A-Z_][\w$]*))?/gi
+  const reference = new RegExp(`\\b(?:FROM|JOIN|,)\\s*((?:"${NAME_ROOT}"|${NAME_ROOT})(?:\\s*\\.\\s*(?:${PART})){2,5})(?:\\s+(?:AS\\s+)?(?!(?:WHERE|JOIN|LEFT|RIGHT|INNER|FULL|CROSS|NATURAL|ON|USING|GROUP|ORDER|LIMIT|HAVING|UNION|QUALIFY|WINDOW)\\b)([A-Z_][\\w$]*))?`, 'gi')
   for (const match of text.matchAll(reference)) {
-    const parts = [...match[1]!.matchAll(SEGMENT)].map(part => unquote(part[0]))
-    if (parts.length !== 3)
+    const parts = [...match[1]!.matchAll(SEGMENT)].map(part => unquote(part[0]).toLowerCase())
+    const [, provider, network, third, fourth, fifth] = parts
+    if (!provider || !network)
       continue
-    uses.push({ network: networkKey(parts[0]!, parts[1]!), table: parts[2]!.toLowerCase(), alias: (match[2] ?? parts[2]!).toLowerCase() })
+    const alias = match[2]?.toLowerCase()
+    if (third === STATIONS_TABLE && parts.length === 4)
+      uses.push({ network: networkKey(provider, network), table: STATIONS_TABLE, shape: 'stations', alias: alias ?? STATIONS_TABLE, parts })
+    else if (third && fourth && (parts.length === 5 || (parts.length === 6 && fifth === LONG_PART)))
+      uses.push({ network: networkKey(provider, network), table: `${third}/${fourth}`, shape: fifth === LONG_PART ? 'long' : 'wide', alias: alias ?? '', parts })
   }
   return uses
 }
 
-/** The datasets of the values tables the text reads */
+/** The datasets of the long tables the text reads, which have a `parameter` column (a wide table has a column for each parameter instead) */
 function datasetsRead(uses: readonly TableUse[], catalog: QueryCatalog): QueryDataset[] {
-  return uses.flatMap(use => catalog[use.network]?.datasets?.filter(dataset => dataset.key.toLowerCase() === use.table) ?? [])
+  return uses.filter(use => use.shape === 'long').flatMap(use => catalog[use.network]?.datasets?.filter(dataset => dataset.key.toLowerCase() === use.table) ?? [])
 }
 
 const KEYWORD_BEFORE = /\b(?:FROM|JOIN)\s+$/i
@@ -142,52 +154,68 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
 
   const providers = [...new Set(Object.values(model.catalog).map(network => network.provider))]
   if (inTablePosition) {
-    if (done.length > 2)
+    const [root, provider, network, resolution, dataset] = done.map(part => part.toLowerCase())
+    const all = { from: typedFrom, needs, exclusive: true }
+    if (done.length === 0)
+      return { ...all, options: [{ label: NAME_ROOT, insert: NAME_ROOT, kind: 'table', detail: 'tables' }] }
+    if (root !== NAME_ROOT || done.length > 5)
       return null
-    if (done.length === 0) {
+    if (done.length === 1)
+      return { ...all, options: providers.map(name => ({ label: name, insert: name, kind: 'provider' as const, detail: `${Object.values(model.catalog).filter(entry => entry.provider === name).length}` })) }
+    if (done.length === 2) {
       return {
-        from: typedFrom,
-        needs,
-        exclusive: true,
-        options: providers.map(provider => ({ label: provider, insert: provider, kind: 'provider' as const, detail: `${Object.values(model.catalog).filter(network => network.provider === provider).length}` })),
-      }
-    }
-    if (done.length === 1) {
-      return {
-        from: typedFrom,
-        needs,
-        exclusive: true,
+        ...all,
         options: Object.values(model.catalog)
-          .filter(network => network.provider === done[0]!.toLowerCase())
-          .map(network => ({ label: network.network, insert: network.network, kind: 'network' as const, detail: network.kind, info: network.usable ? undefined : 'needs credentials' })),
+          .filter(entry => entry.provider === provider)
+          .map(entry => ({ label: entry.network, insert: entry.network, kind: 'network' as const, detail: entry.kind, info: entry.usable ? undefined : 'needs credentials' })),
       }
     }
-    const network = model.catalog[networkKey(done[0]!, done[1]!)]
-    if (!network)
+    const entry = model.catalog[networkKey(provider!, network!)]
+    if (!entry)
       return null
-    if (network.datasets === null)
-      needs.coverage.push(networkKey(network.provider, network.network))
-    const tables: Suggestion[] = [{ label: STATIONS_TABLE, insert: STATIONS_TABLE, kind: 'table', detail: 'stations' }]
-    for (const dataset of network.datasets ?? []) {
-      tables.push({ label: dataset.key, insert: quoteIdentifier(dataset.key), kind: 'table', detail: `${dataset.parameters.length}`, info: dataset.description || undefined })
+    if (entry.datasets === null)
+      needs.coverage.push(networkKey(entry.provider, entry.network))
+    const datasets = entry.datasets ?? []
+    if (done.length === 3) {
+      // `stations`, then each resolution of the network once, with how many datasets it has
+      const resolutions = [...new Set(datasets.map(item => item.resolution))]
+      return {
+        ...all,
+        options: [
+          { label: STATIONS_TABLE, insert: STATIONS_TABLE, kind: 'table', detail: 'stations' },
+          ...resolutions.map(name => ({ label: name, insert: name, kind: 'resolution' as const, detail: `${datasets.filter(item => item.resolution === name).length}` })),
+        ],
+      }
     }
-    // the quote the reader has typed is part of what is replaced
-    return { from: typedFrom, options: tables, needs, exclusive: true }
+    if (resolution === STATIONS_TABLE)
+      return null
+    if (done.length === 4) {
+      return {
+        ...all,
+        options: datasets.filter(item => item.resolution === resolution).map(item => ({ label: item.dataset, insert: item.dataset, kind: 'table' as const, detail: `${item.parameters.length}`, info: item.description || undefined })),
+      }
+    }
+    // a dataset's table is wide; its long form is asked for by `long`
+    return datasets.some(item => item.resolution === resolution && item.dataset === dataset)
+      ? { ...all, options: [{ label: LONG_PART, insert: LONG_PART, kind: 'table', detail: 'rows', info: 'one row for each value, with the quality flags' }] }
+      : null
   }
 
-  // `alias.` : the columns of the alias's table
+  // `alias.` : the columns of the alias's table; and after the whole name of a table the columns of that table
   if (done.length === 1) {
     const use = uses.find(entry => entry.alias === done[0]!.toLowerCase())
-    return use ? { from: typedFrom, options: columnsOf(use), needs, exclusive: true } : null
+    return use ? { from: typedFrom, options: columnsOf(use, model.catalog, needs), needs, exclusive: true } : null
   }
-  if (done.length > 1)
-    return null
+  if (done.length > 1) {
+    const use = uses.find(entry => entry.parts.length === done.length && entry.parts.every((part, index) => part === done[index]!.toLowerCase()))
+    return use ? { from: typedFrom, options: columnsOf(use, model.catalog, needs), needs, exclusive: true } : null
+  }
 
   // elsewhere: the columns of the tables the query reads, once
   const seen = new Set<string>()
   const options: Suggestion[] = []
   for (const use of uses) {
-    for (const option of columnsOf(use)) {
+    for (const option of columnsOf(use, model.catalog, needs)) {
       if (!seen.has(option.label)) {
         seen.add(option.label)
         options.push(option)
@@ -197,7 +225,19 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
   return { from: typedFrom, options, needs, exclusive: false }
 }
 
-function columnsOf(use: TableUse): Suggestion[] {
-  const columns = use.table === STATIONS_TABLE ? STATIONS_COLUMNS : VALUES_COLUMNS
-  return columns.map(column => ({ label: column.name, insert: column.name, kind: 'column' as const, detail: column.type, info: column.note }))
+/** The columns of a table the query reads: the stations', a long table's, or a wide table's, with the parameters of its dataset (their unit and the glossary's words) */
+function columnsOf(use: TableUse, catalog: QueryCatalog, needs: Suggestions['needs']): Suggestion[] {
+  const plain = (columns: typeof STATIONS_COLUMNS) => columns.map(column => ({ label: column.name, insert: column.name, kind: 'column' as const, detail: column.type, info: column.note }))
+  if (use.shape === 'stations')
+    return plain(STATIONS_COLUMNS)
+  if (use.shape === 'long')
+    return plain(VALUES_COLUMNS)
+  const network = catalog[use.network]
+  if (network?.datasets === null)
+    needs.coverage.push(use.network)
+  const dataset = network?.datasets?.find(entry => entry.key.toLowerCase() === use.table)
+  return [
+    ...plain(WIDE_KEY_COLUMNS),
+    ...(dataset?.parameters ?? []).map(parameter => ({ label: parameter.name, insert: parameter.name, kind: 'parameter' as const, detail: parameter.unit || undefined, info: parameter.description || undefined })),
+  ]
 }

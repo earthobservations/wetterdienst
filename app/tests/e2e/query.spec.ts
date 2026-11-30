@@ -12,14 +12,20 @@ import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 
-const MEAN = `SELECT s.name, round(avg(v.value), 1) AS mean
-FROM dwd.observation."daily/climate_summary" v
-JOIN dwd.observation.stations s USING (station_id)
+const WIDE = 'wetterdienst.dwd.observation.daily.climate_summary'
+const STATIONS = 'wetterdienst.dwd.observation.stations'
+const MEAN = `SELECT s.name, round(avg(w.temperature_air_mean_2m), 1) AS mean
+FROM ${WIDE} w
+JOIN ${STATIONS} s USING (station_id)
 WHERE s.name IN ('Donaueschingen (Landeplatz)', 'Großenkneten')
-  AND v.timestamp BETWEEN '2026-09-01' AND '2026-09-30'
-  AND v.parameter = 'temperature_air_mean_2m'
+  AND w.timestamp BETWEEN '2026-09-01' AND '2026-09-30'
 GROUP BY ALL
 ORDER BY s.name`
+// a result over time, a line for each station
+const SERIES = `SELECT w.timestamp, w.station_id, w.temperature_air_mean_2m
+FROM ${WIDE} w
+WHERE w.station_id IN ('00011', '00044') AND w.timestamp BETWEEN '2026-09-01' AND '2026-09-30'
+ORDER BY 2, 1`
 
 interface Seen {
   /** The requests of `GET /api/values` the page made, by their query */
@@ -107,8 +113,10 @@ test.describe('the query page on a wide screen', () => {
     await expect(page.getByTestId('query-request-url')).toContainText('/api/values?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m&stations=00011,00044')
     await expect(plan).toContainText('Stations: 2, parameters: 1')
     await expect(page.getByTestId('query-plan-values')).toContainText('s.name IN (\'Donaueschingen (Landeplatz)\', \'Großenkneten\')')
-    await expect(page.getByTestId('query-plan-values')).toContainText('v.timestamp 2026-09-01')
-    await expect(page.getByTestId('query-plan-values')).toContainText('v.parameter = \'temperature_air_mean_2m\'')
+    await expect(page.getByTestId('query-plan-values')).toContainText('w.timestamp 2026-09-01')
+    // the parameter is the one the query names as a column
+    await expect(page.getByTestId('query-request-parameters')).toHaveText('Parameters asked for: temperature_air_mean_2m')
+    await expect(page.getByTestId('query-request-table')).toHaveText(WIDE)
     const rows = await page.getByTestId('query-result').locator('tbody tr').evaluateAll(trs => trs.map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent?.trim())))
     expect(rows).toEqual([['Donaueschingen (Landeplatz)', '11'], ['Großenkneten', '22']])
     // whose data it is, and what was done to it
@@ -129,24 +137,24 @@ test.describe('the query page on a wide screen', () => {
     await write(page, MEAN)
     await page.getByTestId('query-plan-only').click()
     await expect(page.getByTestId('query-request-url')).toBeVisible({ timeout: 60_000 })
-    await expect(page.getByTestId('query-request-rows')).toContainText('Rows: up to about')
+    await expect(page.getByTestId('query-request-rows')).toContainText('Values: up to about')
     expect(seen.values).toEqual([])
     await expect(page.getByTestId('query-result')).toHaveCount(0)
   })
 
   test('refuses a query with no window or no stations with the way to write one, and asks for no values', async ({ page, baseURL }) => {
     const seen = await open(page, baseURL!)
-    await run(page, `SELECT * FROM dwd.observation."daily/climate_summary" WHERE station_id = '00011'`)
+    await run(page, `SELECT * FROM ${WIDE} WHERE station_id = '00011'`)
     await expect(page.getByTestId('query-failure')).toContainText('has no time window')
     await expect(page.getByTestId('query-failure')).toContainText('timestamp BETWEEN')
-    await run(page, `SELECT * FROM dwd.observation."daily/climate_summary" WHERE timestamp BETWEEN '2026-09-01' AND '2026-09-30'`)
+    await run(page, `SELECT * FROM ${WIDE} WHERE timestamp BETWEEN '2026-09-01' AND '2026-09-30'`)
     await expect(page.getByTestId('query-failure')).toContainText('has no condition that names stations')
     expect(seen.values).toEqual([])
   })
 
   test('runs a station list query with no values asked for, and a condition the browser applies says so', async ({ page, baseURL }) => {
     const seen = await open(page, baseURL!)
-    await run(page, `SELECT name, elevation FROM dwd.observation.stations WHERE region = 'Bayern' ORDER BY name`)
+    await run(page, `SELECT name, elevation FROM ${STATIONS} WHERE region = 'Bayern' ORDER BY name`)
     await expect(page.getByTestId('query-count')).toHaveText('Rows: 2')
     await expect(page.getByTestId('query-plan-values')).toContainText('No values are asked for')
     await expect(page.getByTestId('query-plan-here')).toContainText('stations.region')
@@ -155,9 +163,10 @@ test.describe('the query page on a wide screen', () => {
 
   test('tells DuckDB\'s error for a query it cannot read, before anything is asked of the server', async ({ page, baseURL }) => {
     const seen = await open(page, baseURL!)
-    await run(page, `SELECT nope FROM dwd.observation.stations`)
+    await run(page, `SELECT nope FROM ${STATIONS}`)
     await expect(page.getByTestId('query-failure')).toContainText('DuckDB cannot read this query')
     await expect(page.getByTestId('query-failure')).toContainText('nope')
+    await expect(page.getByTestId('query-failure')).toContainText(`FROM ${STATIONS}`)
     expect(seen.values).toEqual([])
   })
 
@@ -195,28 +204,33 @@ test.describe('the query page on a wide screen', () => {
     ].join('\n'))
   })
 
-  test('suggests the tables, the parameters with their units, the columns and the names of the stations', async ({ page, baseURL }) => {
+  test('suggests the names of the tables, the columns with their units, the parameters of a long table and the names of the stations', async ({ page, baseURL }) => {
     await open(page, baseURL!)
     const list = page.locator('.cm-tooltip-autocomplete')
-    await write(page, 'SELECT * FROM dwd.observation.')
+    await write(page, 'SELECT * FROM wetterdienst.dwd.observation.')
     await page.keyboard.press('Control+Space')
-    await expect(list).toContainText('"daily/climate_summary"')
+    await expect(list).toContainText('daily')
     await expect(list).toContainText('stations')
-    await write(page, `SELECT * FROM dwd.observation."daily/climate_summary" WHERE parameter = 'temperature_air_m`)
+    await write(page, `SELECT * FROM ${WIDE}.`)
     await page.keyboard.press('Control+Space')
-    await expect(list.locator('li').first()).toContainText('temperature_air_max_2m')
-    await expect(list.locator('.cm-completionDetail').first()).toHaveText('°C')
-    // the words of the glossary, beside the list
-    await expect(page.locator('.cm-completionInfo')).toContainText('Maximum air temperature at 2 m height.')
-    await write(page, `SELECT * FROM dwd.observation.stations s WHERE s.name = 'Gro`)
-    await page.keyboard.press('Control+Space')
-    await expect(list).toContainText('Großenkneten')
-    await write(page, `SELECT v. FROM dwd.observation."daily/climate_summary" v`)
+    await expect(list).toContainText('long')
+    // the parameters of a wide table are its columns, with the unit of the coverage and the words of the glossary
+    await write(page, `SELECT w. FROM ${WIDE} w`)
     await page.keyboard.press('ControlOrMeta+Home')
-    for (let step = 0; step < 'SELECT v.'.length; step++)
+    for (let step = 0; step < 'SELECT w.'.length; step++)
       await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Control+Space')
-    await expect(list).toContainText('quality_flags')
+    await expect(list).toContainText('timestamp')
+    await expect(list).toContainText('temperature_air_max_2m')
+    await expect(list.locator('li', { hasText: 'temperature_air_max_2m' }).locator('.cm-completionDetail')).toHaveText('°C')
+    await expect(page.locator('.cm-completionInfo')).toContainText('Maximum air temperature at 2 m height.')
+    await page.keyboard.press('Escape')
+    await write(page, `SELECT * FROM ${WIDE}.long WHERE parameter = 'temperature_air_m`)
+    await page.keyboard.press('Control+Space')
+    await expect(list.locator('li').first()).toContainText('temperature_air_max_2m')
+    await write(page, `SELECT * FROM ${STATIONS} s WHERE s.name = 'Gro`)
+    await page.keyboard.press('Control+Space')
+    await expect(list).toContainText('Großenkneten')
     await page.keyboard.press('Escape')
     await expect(list).toHaveCount(0)
   })
@@ -226,14 +240,49 @@ test.describe('the query page on a wide screen', () => {
     const tree = page.getByTestId('query-tree')
     await tree.getByRole('button', { name: /^dwd/ }).click()
     await tree.getByRole('button', { name: /^observation/ }).click()
-    await expect(tree.getByRole('button', { name: '"daily/climate_summary"', exact: true })).toBeVisible()
+    await expect(tree.getByRole('button', { name: 'daily.climate_summary', exact: true })).toBeVisible()
     await page.getByTestId('query-filter').fill('precipitation')
-    await expect(tree.getByRole('button', { name: '"daily/climate_summary"', exact: true })).toBeVisible()
-    await expect(tree.getByRole('button', { name: '"hourly/temperature_air"', exact: true })).toHaveCount(0)
+    await expect(tree.getByRole('button', { name: 'daily.climate_summary', exact: true })).toBeVisible()
+    await expect(tree.getByRole('button', { name: 'hourly.temperature_air', exact: true })).toHaveCount(0)
     await write(page, 'SELECT * FROM ')
     await page.locator('.cm-content').press('End')
-    await tree.getByRole('button', { name: '"daily/climate_summary"', exact: true }).click()
-    await expect(page.locator('.cm-content')).toContainText('SELECT * FROM dwd.observation."daily/climate_summary"')
+    await tree.getByRole('button', { name: 'daily.climate_summary', exact: true }).click()
+    await expect(page.locator('.cm-content')).toContainText(`SELECT * FROM ${WIDE}`)
+  })
+
+  test('shows the result as a chart and as the statistics of its columns, and back as a table', async ({ page, baseURL }) => {
+    const seen = await open(page, baseURL!)
+    await run(page, SERIES)
+    await expect(page.getByTestId('query-count')).toHaveText('Rows: 6')
+    await expect(page.getByTestId('query-view-table')).toHaveAttribute('aria-selected', 'true')
+    const before = seen.values.length
+    // a line for each station, drawn as SVG by ECharts, with nothing asked of the server
+    await page.getByTestId('query-view-chart').click()
+    const stage = page.getByTestId('query-chart-stage')
+    await expect(stage).toHaveAttribute('data-drawn', 'true')
+    await expect(stage).toHaveAttribute('data-chart-kind', 'line')
+    await expect(stage.locator('svg')).toBeVisible()
+    await expect(stage.locator('svg path').first()).toBeVisible()
+    await expect(stage).toContainText('temperature_air_mean_2m (°C)')
+    await expect(page.getByTestId('query-result')).toBeHidden()
+    expect(seen.values).toHaveLength(before)
+    // the statistics of the columns: DuckDB's SUMMARIZE of the result
+    await page.getByTestId('query-view-columns').click()
+    await expect(page.getByTestId('query-column-card')).toHaveCount(3)
+    await expect(page.getByTestId('query-columns')).toContainText('temperature_air_mean_2m')
+    await expect(page.getByTestId('query-columns')).toContainText('DOUBLE')
+    await expect(page.getByTestId('query-columns')).toContainText('Standard deviation')
+    await page.getByTestId('query-view-table').click()
+    await expect(page.getByTestId('query-result')).toBeVisible()
+    expect(seen.policy).toEqual([])
+    expect(seen.foreign).toEqual([])
+  })
+
+  test('says why a result has no chart', async ({ page, baseURL }) => {
+    await open(page, baseURL!)
+    await run(page, `SELECT station_id, name FROM ${STATIONS} WHERE region = 'Bayern'`)
+    await page.getByTestId('query-view-chart').click()
+    await expect(page.getByTestId('query-chart-none')).toContainText('has no column of numbers')
   })
 })
 
@@ -250,8 +299,15 @@ test.describe('the query page on a phone', () => {
     await write(page, MEAN)
     await page.getByTestId('query-run').click()
     await expect(page.getByTestId('query-count')).toHaveText('Rows: 2', { timeout: 60_000 })
-    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-    expect(sideways).toBeLessThanOrEqual(0)
+    const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    // nor does the chart or the statistics of the columns
+    await page.getByTestId('query-view-chart').click()
+    await expect(page.getByTestId('query-chart-stage')).toHaveAttribute('data-drawn', 'true')
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await page.getByTestId('query-view-columns').click()
+    await expect(page.getByTestId('query-column-card')).toHaveCount(2)
+    expect(await sideways()).toBeLessThanOrEqual(0)
   })
 })
 

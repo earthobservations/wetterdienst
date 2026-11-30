@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Failure } from '~/composables/useQueryRunner'
+import type { ChartPlan } from '~/utils/query-chart'
 import type { CompletionModel, Suggestions } from '~/utils/query-completion'
+import type { ColumnSummary } from '~/utils/query-engine'
 import ProviderCredit from '~/components/ProviderCredit.vue'
+import QueryChart from '~/components/QueryChart.vue'
+import QueryColumns from '~/components/QueryColumns.vue'
 import QueryEditor from '~/components/QueryEditor.vue'
 import QueryTables from '~/components/QueryTables.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import { defaultDataset } from '~/utils/query-catalog'
+import { MAX_POINTS, planChart } from '~/utils/query-chart'
 import { describeRequestError } from '~/utils/request-error'
 import { aboutRows } from '~/utils/row-window'
 
 // The Query page (GH-4554): SQL over the data of every provider, with suggestions. The query names the data it wants
-// (`dwd.observation."daily/climate_summary"`), the page reads from it which stations, parameters and dates are meant, asks the server
+// (`wetterdienst.dwd.observation.daily.climate_summary`, a column for each parameter), the page reads from it which stations, parameters and dates are meant, asks the server
 // for exactly those with the requests the Explorer makes (`GET /api/stations`, `GET /api/values`), and runs the query itself, in the
 // browser, on the rows that came (DuckDB-wasm). The plan under the editor says what is asked of the server before it is asked, and
 // what the browser does by itself. The server is never sent SQL.
@@ -20,34 +25,44 @@ const { t } = useI18n()
 useHead({ title: () => t('queryPage.title') })
 
 const { catalog, ensureCoverage, ensureStations, stationsOf } = useQueryCatalog()
-const { phase, detail, plan, result, failure, credits, answerWarnings, busy, run, cancel, exportCsv } = useQueryRunner(catalog, ensureCoverage, ensureStations)
+const { phase, detail, plan, result, failure, credits, answerWarnings, units, busy, run, cancel, exportCsv, chartRows, summarize } = useQueryRunner(catalog, ensureCoverage, ensureStations)
 
 const EXAMPLES = [
   {
     key: 'mean',
-    sql: `SELECT year(v.timestamp) AS year, s.name, round(avg(v.value), 2) AS mean_temp
-FROM dwd.observation."daily/climate_summary" v
-JOIN dwd.observation.stations s USING (station_id)
+    sql: `SELECT year(w.timestamp) AS year, s.name,
+       round(avg(w.temperature_air_mean_2m), 2) AS mean_temp
+FROM wetterdienst.dwd.observation.daily.climate_summary w
+JOIN wetterdienst.dwd.observation.stations s USING (station_id)
 WHERE s.name IN ('Hamburg-Fuhlsbüttel', 'Potsdam')
-  AND v.timestamp BETWEEN '1995-01-01' AND '2024-12-31'
-  AND v.parameter = 'temperature_air_mean_2m'
+  AND w.timestamp BETWEEN '1995-01-01' AND '2024-12-31'
 GROUP BY ALL
 ORDER BY year, s.name`,
   },
   {
     key: 'rain',
-    sql: `SELECT date_trunc('month', timestamp) AS month, round(sum(value), 1) AS rain_mm
-FROM dwd.observation."daily/climate_summary"
+    sql: `SELECT date_trunc('month', timestamp) AS month,
+       round(sum(precipitation_amount), 1) AS rain_mm
+FROM wetterdienst.dwd.observation.daily.climate_summary
 WHERE station_id = '01975'
   AND timestamp BETWEEN '2023-01-01' AND '2023-12-31'
-  AND parameter = 'precipitation_amount'
 GROUP BY ALL
 ORDER BY month`,
   },
   {
+    key: 'flags',
+    sql: `SELECT quality_flags, count(*) AS n
+FROM wetterdienst.dwd.observation.daily.climate_summary.long
+WHERE station_id = '01975'
+  AND timestamp BETWEEN '2023-01-01' AND '2023-12-31'
+  AND parameter = 'temperature_air_mean_2m'
+GROUP BY ALL
+ORDER BY n DESC`,
+  },
+  {
     key: 'stations',
     sql: `SELECT station_id, name, elevation, start_timestamp
-FROM dwd.observation.stations
+FROM wetterdienst.dwd.observation.stations
 WHERE region = 'Hamburg'
 ORDER BY name`,
   },
@@ -145,8 +160,9 @@ function warningText(warning: { code: string, params: Record<string, string | nu
 
 const reasonText = (reason: string, columns: string[]) => t(`queryPage.local.${reason}`, { columns: columns.join(', ') })
 
-const nf = computed(() => new Intl.NumberFormat(useI18n().locale.value))
-const seconds = (ms: number) => (ms / 1000).toLocaleString(useI18n().locale.value, { maximumFractionDigits: 1, minimumFractionDigits: 1 })
+const formatLanguage = useFormatLanguage()
+const nf = computed(() => new Intl.NumberFormat(formatLanguage.value))
+const seconds = (ms: number) => (ms / 1000).toLocaleString(formatLanguage.value, { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 
 /** The columns that hold numbers, which are set to the right */
 const numeric = computed(() => {
@@ -167,6 +183,62 @@ function cell(value: unknown): string {
 
 const runKeys = computed(() => `${mod.value}+Enter`)
 const resultId = useId()
+
+// -- the views of the result: the table, a chart of it, the statistics of its columns ------------------------------------------------
+
+type View = 'table' | 'chart' | 'columns'
+const VIEWS: View[] = ['table', 'chart', 'columns']
+const view = ref<View>('table')
+const viewButtons = ref<HTMLButtonElement[]>([])
+
+/** The arrow keys move between the views, as a set of tabs does, and the Home and End keys go to the first and the last */
+function onViewKey(event: KeyboardEvent) {
+  const at = VIEWS.indexOf(view.value)
+  const to = event.key === 'ArrowRight' ? (at + 1) % VIEWS.length : event.key === 'ArrowLeft' ? (at + VIEWS.length - 1) % VIEWS.length : event.key === 'Home' ? 0 : event.key === 'End' ? VIEWS.length - 1 : -1
+  if (to < 0)
+    return
+  event.preventDefault()
+  view.value = VIEWS[to]!
+  nextTick(() => viewButtons.value[to]?.focus())
+}
+
+/** More rows of the result than the table keeps, for the chart: read from the result DuckDB holds, once for a result, never fetched */
+const chartData = shallowRef<{ source: object, rows: Record<string, unknown>[] } | null>(null)
+const summary = shallowRef<{ source: object, columns: ColumnSummary[] } | null>(null)
+const summaryFailed = ref(false)
+
+const chartPlan = computed<ChartPlan | null>(() => {
+  const answered = result.value
+  if (!answered)
+    return null
+  const rows = answered.total > answered.rows.length && chartData.value?.source === answered ? chartData.value.rows : answered.rows
+  return planChart({ columns: answered.columns, types: answered.types, rows, total: answered.total })
+})
+const summaryColumns = computed(() => summary.value?.source === result.value ? summary.value!.columns : null)
+
+watch([view, result], async ([shown, answered]) => {
+  if (!answered)
+    return
+  try {
+    // the chart reads up to as many rows as it draws; a result that fits the table's rows needs no more
+    if (shown === 'chart' && answered.total > answered.rows.length && chartData.value?.source !== answered) {
+      const rows = await chartRows(MAX_POINTS)
+      if (rows && result.value === answered)
+        chartData.value = { source: answered, rows }
+    }
+    // the statistics are asked for when the view is opened, not at every run
+    if (shown === 'columns' && summary.value?.source !== answered) {
+      summaryFailed.value = false
+      const columns = await summarize()
+      if (columns && result.value === answered)
+        summary.value = { source: answered, columns }
+    }
+  }
+  catch {
+    if (shown === 'columns')
+      summaryFailed.value = true
+  }
+}, { immediate: true })
 </script>
 
 <template>
@@ -260,14 +332,21 @@ const resultId = useId()
                     {{ plan.tables ? t('queryPage.planNoRequest') : t('queryPage.planNoTable') }}
                   </p>
                   <div v-for="request in plan.requests" :key="request.table" class="query-request">
+                    <code class="query-table-name" data-testid="query-request-table">{{ request.table }}</code>
                     <code class="query-url" data-testid="query-request-url">{{ request.url }}</code>
                     <p>
                       {{ t('queryPage.planRequest', { stations: nf.format(request.stations), parameters: request.parameters ?? request.parameterCount }) }}<template v-if="request.window">
                         {{ ' · ' }}{{ request.window.start }} – {{ request.window.end }}
                       </template>
                     </p>
+                    <p data-testid="query-request-parameters">
+                      {{ request.parameters ? t('queryPage.planParameters', { names: request.fetched.join(', ') }) : t('queryPage.planParametersAll', { count: request.fetched.length }) }}
+                    </p>
                     <p class="font-semibold" data-testid="query-request-rows">
                       {{ request.rows === null ? t('queryPage.rowsUnknown') : t('queryPage.rowsUpTo', { rows: nf.format(aboutRows(request.rows)) }) }}
+                    </p>
+                    <p v-if="request.shape === 'wide' && request.tableRows !== null && request.parameterCount > 1" data-testid="query-request-table-rows">
+                      {{ t('queryPage.tableRowsUpTo', { rows: nf.format(aboutRows(request.tableRows)) }) }}
                     </p>
                   </div>
                   <ul v-if="plan.sent.length" class="query-conditions" :aria-label="t('queryPage.sentLabel')">
@@ -312,29 +391,56 @@ const resultId = useId()
 
             <ToolPlaceholder v-if="!result" tool="query" />
             <template v-else>
-              <p v-if="result.total > result.rows.length" class="query-hint px-3" data-testid="query-shown">
-                {{ t('queryPage.shown', { shown: nf.format(result.rows.length), total: nf.format(result.total) }) }}
-              </p>
-              <p v-if="!result.total" class="query-hint px-3" role="status" data-testid="query-empty">
-                {{ t('queryPage.empty') }}
-              </p>
-              <div v-else class="query-table-wrap" role="region" :aria-label="t('queryPage.resultTitle')" tabindex="0" data-testid="query-result">
-                <table class="query-table-result">
-                  <thead>
-                    <tr>
-                      <th v-for="column in result.columns" :key="column" scope="col" :class="{ num: numeric.has(column) }">
-                        {{ column }}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(row, index) in result.rows" :key="index">
-                      <td v-for="column in result.columns" :key="column" :class="{ num: numeric.has(column) }">
-                        {{ cell(row[column]) }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+              <div class="query-views" role="tablist" :aria-label="t('queryPage.view.label')" data-testid="query-views" @keydown="onViewKey">
+                <button
+                  v-for="(name, index) in VIEWS"
+                  :id="`${resultId}-tab-${name}`"
+                  :key="name"
+                  :ref="(el) => { if (el) viewButtons[index] = el as HTMLButtonElement }"
+                  type="button"
+                  role="tab"
+                  class="query-view"
+                  :aria-selected="view === name"
+                  :aria-controls="`${resultId}-panel-${name}`"
+                  :tabindex="view === name ? 0 : -1"
+                  :data-testid="`query-view-${name}`"
+                  @click="view = name"
+                >
+                  <UIcon :name="name === 'table' ? 'i-ph-table' : name === 'chart' ? 'i-ph-chart-line' : 'i-ph-columns'" class="size-4" aria-hidden="true" />
+                  {{ t(`queryPage.view.${name}`) }}
+                </button>
+              </div>
+              <div v-show="view === 'table'" :id="`${resultId}-panel-table`" role="tabpanel" :aria-labelledby="`${resultId}-tab-table`">
+                <p v-if="result.total > result.rows.length" class="query-hint px-3" data-testid="query-shown">
+                  {{ t('queryPage.shown', { shown: nf.format(result.rows.length), total: nf.format(result.total) }) }}
+                </p>
+                <p v-if="!result.total" class="query-hint px-3" role="status" data-testid="query-empty">
+                  {{ t('queryPage.empty') }}
+                </p>
+                <div v-else class="query-table-wrap" role="region" :aria-label="t('queryPage.resultTitle')" tabindex="0" data-testid="query-result">
+                  <table class="query-table-result">
+                    <thead>
+                      <tr>
+                        <th v-for="column in result.columns" :key="column" scope="col" :class="{ num: numeric.has(column) }">
+                          {{ column }}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="(row, index) in result.rows" :key="index">
+                        <td v-for="column in result.columns" :key="column" :class="{ num: numeric.has(column) }">
+                          {{ cell(row[column]) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div v-if="view === 'chart' && chartPlan" :id="`${resultId}-panel-chart`" role="tabpanel" :aria-labelledby="`${resultId}-tab-chart`">
+                <QueryChart :plan="chartPlan" :units="units" />
+              </div>
+              <div v-if="view === 'columns'" :id="`${resultId}-panel-columns`" role="tabpanel" :aria-labelledby="`${resultId}-tab-columns`">
+                <QueryColumns :summary="summaryColumns" :failed="summaryFailed" />
               </div>
               <ul v-if="answerWarnings.length" class="query-warnings px-3" data-testid="query-answer-warnings">
                 <li v-for="message in answerWarnings" :key="message">
@@ -577,5 +683,42 @@ const resultId = useId()
 .query-credit {
   padding: 0.625rem 0.75rem;
   border-top: 1px solid var(--ui-border);
+}
+.query-table-name {
+  display: block;
+  margin-bottom: 0.125rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  color: var(--ui-text-highlighted);
+}
+.query-views {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.375rem 0.75rem 0;
+  border-bottom: 1px solid var(--ui-border);
+}
+.query-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  margin-bottom: -1px;
+  border: 1px solid transparent;
+  border-radius: 0.5rem 0.5rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ui-text-muted);
+}
+.query-view:hover {
+  color: var(--ui-text-highlighted);
+}
+.query-view[aria-selected='true'] {
+  border-color: var(--ui-border);
+  border-bottom-color: var(--ui-bg);
+  background: var(--ui-bg);
+  color: var(--ui-text-highlighted);
 }
 </style>

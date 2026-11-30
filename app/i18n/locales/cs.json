@@ -1720,16 +1720,16 @@
     "title": "Dotaz",
     "subtitle": "SQL nad daty každého poskytovatele. Dotaz se spouští ve tvém prohlížeči; server posílá jen řádky, které dotaz pojmenuje.",
     "aboutButton": "O tomto nástroji",
-    "about1": "Napiš SELECT nad tabulkami poskytovatelů, například dwd.observation.stations. Stránka z dotazu zjistí, které stanice, parametry a data jmenuje, požádá o přesně ty server stejnými požadavky jako Průzkumník a zbytek (spojení, seskupení, výpočty) provede ve tvém prohlížeči pomocí DuckDB.",
+    "about1": "Napiš SELECT nad tabulkami poskytovatelů, například wetterdienst.dwd.observation.stations. Stránka z dotazu zjistí, které stanice, parametry a data jmenuje, požádá o přesně ty server stejnými požadavky jako Průzkumník a zbytek (spojení, seskupení, výpočty) provede ve tvém prohlížeči pomocí DuckDB.",
     "about2": "Dotaz musí říct, které stanice chce: podle jejich identifikátoru, názvu, regionu nebo obdélníku poloh, a u pozorování také časové okno. Bez toho je odmítnut: od serveru se nikdy nežádá všechno. Plán pod editorem ukazuje, co se od serveru žádá a co prohlížeč dělá sám.",
-    "about3": "Tabulky jsou stanice sítě a její datové sady se sloupci odpovědí API. Časy jsou v UTC. Serveru se neposílá žádné SQL, jen požadavky z plánu.",
+    "about3": "Tabulka se jmenuje wetterdienst, pak její poskytovatel, její síť a její tabulka: wetterdienst.dwd.observation.stations jsou stanice sítě a wetterdienst.dwd.observation.daily.climate_summary je datová sada se sloupcem pro každý parametr. Žádají se jen parametry, které dotaz jmenuje jako sloupce. Přidej .long pro řádek na každou hodnotu s jejími příznaky kvality. Časy jsou v UTC. Na server se neposílá žádné SQL, jen požadavky plánu.",
     "tablesTitle": "Tabulky",
     "filterLabel": "Filtrovat tabulky a parametry",
     "filterPlaceholder": "Filtrovat tabulky, parametry…",
     "filterHint": "Datové sady a parametry se najdou jen v otevřených sítích.",
     "needsCredentials": "Tento server nemá pro tuto síť přístupové údaje.",
     "insertTable": "Vložit {name} do dotazu",
-    "insertParameter": "Vložit {name} do dotazu",
+    "insertParameter": "Vložit sloupec {name} do dotazu",
     "parametersOf": "Zobrazit parametry {name} ({count})",
     "loadingDatasets": "Čtou se datové sady…",
     "nothingMatches": "Nic nevyhovuje.",
@@ -1744,7 +1744,8 @@
     "examples": {
       "mean": "Průměrná teplota za rok",
       "rain": "Srážky za měsíc na jedné stanici",
-      "stations": "Stanice jedné spolkové země"
+      "stations": "Stanice jedné spolkové země",
+      "flags": "Příznaky kvality jednoho parametru (dlouhá tabulka)"
     },
     "privacyNote": "DuckDB běží ve tvém prohlížeči. Server dostane jen požadavky z plánu, nikdy SQL.",
     "planTitle": "Plán",
@@ -1756,7 +1757,7 @@
     "planNoRequest": "Žádné hodnoty se nežádají; dotaz čte jen seznam stanic.",
     "planNoTable": "Dotaz nejmenuje žádnou tabulku poskytovatelů, proto se spustí tady tak, jak je.",
     "planRequest": "Stanice: {stations}, parametry: {parameters}",
-    "rowsUpTo": "Řádky: až asi {rows}",
+    "rowsUpTo": "Hodnoty: až asi {rows}",
     "rowsUnknown": "Počet řádků není předem znám",
     "sentLabel": "Podmínky poslané serveru",
     "localLabel": "Podmínky použité v prohlížeči",
@@ -1794,9 +1795,9 @@
     "requestFailed": "Server nemohl dát hodnoty {table}. {detail}",
     "runFailed": "Dotaz selhal: {message}",
     "refusal": {
-      "unknown-provider": "{name} není poskytovatel. {hint} Tabulky se jmenují poskytovatel.síť.tabulka.",
+      "unknown-provider": "{name} není poskytovatel. {hint} Poskytovatelé jsou {providers}. Tabulka se jmenuje wetterdienst, pak její poskytovatel, její síť, její rozlišení a její datová sada, jako ve wetterdienst.dwd.observation.daily.climate_summary.",
       "unknown-network": "{provider} nemá síť {name}. Jeho sítě jsou {networks}. {hint}",
-      "unknown-table": "{name} není tabulka poskytovatelů. {hint} Tabulky jsou vypsány vedle editoru.",
+      "unknown-table": "{name} není tabulka poskytovatelů. {hint} Stanice sítě jsou wetterdienst.dwd.observation.stations, datová sada je wetterdienst.dwd.observation.daily.climate_summary, s .long na konci pro řádek na hodnotu. Tabulky jsou vypsány vedle editoru.",
       "needs-credentials": "{provider}.{network} potřebuje přístupové údaje, které tento server nemá, takže jeho data nelze žádat.",
       "no-station": "{table} nemá žádnou podmínku, která jmenuje stanice. Pojmenuj je identifikátorem (station_id = '01975') nebo spoj tabulku stations přes station_id a pojmenuj je názvem, regionem nebo obdélníkem zeměpisné šířky a délky. Od serveru se nikdy nežádá všechno.",
       "no-window": "{table} nemá časové okno. Přidej ho, například timestamp BETWEEN '2020-01-01' AND '2020-12-31' nebo year(timestamp) = 2020. Od serveru se nikdy nežádá celý záznam stanice.",
@@ -1807,8 +1808,47 @@
       "too-many-stations": "{table}: dotaz jmenuje {count} stanic a server jich pošle nejvýše {maximum} v jednom požadavku. Zúži stanice.",
       "too-many-rows": "{table}: bylo by to asi {rows} řádků a server jich pošle nejvýše {maximum} v jedné odpovědi. Zúži stanice, parametry nebo okno.",
       "no-list": "Seznam stanic {network} nebyl přečten.",
-      "table-by-name": "{name}() pojmenuje tabulku textem, který stránka nedokáže přečíst, aby naplánovala požadavek. Napiš tabulku do FROM jako poskytovatel.síť.tabulka."
+      "table-by-name": "{name}() jmenuje tabulku textem, který stránka nemůže přečíst, aby naplánovala požadavek. Napiš tabulku do FROM, jako wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} je první slovo názvů tabulek, takže se tak nemůže jmenovat žádné tvoje CTE, alias ani tabulka. Pojmenuj to jinak."
     },
-    "extensionNote": "Tato stránka nenačítá žádná rozšíření DuckDB, takže to, co rozšíření přidává (soubory Parquet, časová pásma), není k dispozici."
+    "extensionNote": "Tato stránka nenačítá žádná rozšíření DuckDB, takže to, co rozšíření přidává (soubory Parquet, časová pásma), není k dispozici.",
+    "insertLong": "Vložit {name} do dotazu: řádek na každou hodnotu s jejími příznaky kvality",
+    "longLabel": ".long",
+    "planParameters": "Požadované parametry: {names}",
+    "planParametersAll": "Každý parametr datové sady ({count}), protože dotaz bere celé řádky nebo nejmenuje žádný sloupec",
+    "tableRowsUpTo": "Řádky tabulky: až asi {rows}",
+    "view": {
+      "label": "Pohledy na výsledek",
+      "table": "Tabulka",
+      "chart": "Graf",
+      "columns": "Sloupce"
+    },
+    "chart": {
+      "none": {
+        "empty": "Dotaz nevrátil žádné řádky, takže není co kreslit.",
+        "no-number": "Výsledek nemá žádný sloupec s čísly, takže není co kreslit. Přidej nějaký, například průměr.",
+        "several-times": "Výsledek má více než jeden sloupec s časem a graf potřebuje právě jeden. Jeden vynech.",
+        "shape": "Tento výsledek nemá graf. Graf potřebuje čas nebo datum (nebo první sloupec celých čísel, například rok) a čísla, text a jedno číslo, nebo dvě čísla."
+      },
+      "altLine": "Čárový graf {y} podle {x}, čar: {lines}",
+      "altBar": "Sloupcový graf {value} pro každou hodnotu {category}",
+      "altScatter": "Bodový graf {y} proti {x}",
+      "cappedRows": "Graf kreslí prvních {drawn} z {total} řádků.",
+      "cappedLines": "Graf kreslí prvních {drawn} z {total} čar.",
+      "cappedBars": "Graf kreslí prvních {drawn} z {total} sloupců.",
+      "failed": "Graf se nepodařilo nakreslit.",
+      "hint": "Graf ukazuje výsledek uložený ve tvém prohlížeči a na nic se neptá serveru. Tabulka má stejné hodnoty."
+    },
+    "columns": {
+      "loading": "Čtení statistik…",
+      "failed": "Statistiky sloupců se nepodařilo přečíst.",
+      "count": "Řádky",
+      "nulls": "Bez hodnoty",
+      "distinct": "Různé hodnoty",
+      "min": "Nejmenší",
+      "max": "Největší",
+      "mean": "Průměr",
+      "std": "Směrodatná odchylka"
+    }
   }
 }

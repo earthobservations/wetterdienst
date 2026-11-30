@@ -1720,16 +1720,16 @@
     "title": "Query",
     "subtitle": "SQL over the data of every provider. The query runs in your browser; the server sends only the rows it names.",
     "aboutButton": "About this tool",
-    "about1": "Write a SELECT over the tables of the providers, such as dwd.observation.stations. The page reads from the query which stations, parameters and dates it names, asks the server for exactly those with the same requests the Explorer makes, and runs the rest (joins, groups, calculations) in your browser with DuckDB.",
+    "about1": "Write a SELECT over the tables of the providers, such as wetterdienst.dwd.observation.stations. The page reads from the query which stations, parameters and dates it names, asks the server for exactly those with the same requests the Explorer makes, and runs the rest (joins, groups, calculations) in your browser with DuckDB.",
     "about2": "A query has to say which stations it wants, by their id, their name, their region or a box of positions, and, for observations, a time window. Without them it is refused: the server is never asked for everything. The plan under the editor shows what is asked of the server and what the browser does by itself.",
-    "about3": "The tables are the stations of a network and its datasets, with the columns of the API's answers. Times are in UTC. No SQL is sent to the server, only the requests of the plan.",
+    "about3": "A table is named wetterdienst, then its provider, its network and its table: wetterdienst.dwd.observation.stations are the stations of a network, and wetterdienst.dwd.observation.daily.climate_summary is a dataset, with a column for each parameter. Only the parameters the query names as columns are asked for. Add .long for a row for each value, with its quality flags. Times are in UTC. No SQL is sent to the server, only the requests of the plan.",
     "tablesTitle": "Tables",
     "filterLabel": "Filter tables and parameters",
     "filterPlaceholder": "Filter tables, parameters…",
     "filterHint": "Datasets and parameters are found only in networks that you have opened.",
     "needsCredentials": "This server has no credentials for this network.",
     "insertTable": "Put {name} into the query",
-    "insertParameter": "Put {name} into the query",
+    "insertParameter": "Put the column {name} into the query",
     "parametersOf": "Show the parameters of {name} ({count})",
     "loadingDatasets": "Reading the datasets…",
     "nothingMatches": "Nothing matches.",
@@ -1744,7 +1744,8 @@
     "examples": {
       "mean": "Mean temperature per year",
       "rain": "Rain per month at one station",
-      "stations": "Stations of a state"
+      "stations": "Stations of a state",
+      "flags": "Quality flags of one parameter (long table)"
     },
     "privacyNote": "DuckDB runs in your browser. The server gets only the requests of the plan, never the SQL.",
     "planTitle": "Plan",
@@ -1756,7 +1757,7 @@
     "planNoRequest": "No values are asked for; the query reads the station list only.",
     "planNoTable": "The query names no table of the providers, so it runs here as it is.",
     "planRequest": "Stations: {stations}, parameters: {parameters}",
-    "rowsUpTo": "Rows: up to about {rows}",
+    "rowsUpTo": "Values: up to about {rows}",
     "rowsUnknown": "The number of rows is not known beforehand",
     "sentLabel": "Conditions sent to the server",
     "localLabel": "Conditions applied in the browser",
@@ -1794,9 +1795,9 @@
     "requestFailed": "The server could not give the values of {table}. {detail}",
     "runFailed": "The query failed: {message}",
     "refusal": {
-      "unknown-provider": "{name} is not a provider. {hint} Tables are named provider.network.table.",
+      "unknown-provider": "{name} is not a provider. {hint} The providers are {providers}. A table is named wetterdienst, then its provider, its network, its resolution and its dataset, as in wetterdienst.dwd.observation.daily.climate_summary.",
       "unknown-network": "{provider} has no network {name}. Its networks are {networks}. {hint}",
-      "unknown-table": "{name} is not a table of the providers. {hint} The tables are listed beside the editor.",
+      "unknown-table": "{name} is not a table of the providers. {hint} The stations of a network are wetterdienst.dwd.observation.stations, a dataset is wetterdienst.dwd.observation.daily.climate_summary, with .long after it for a row for each value. The tables are listed beside the editor.",
       "needs-credentials": "{provider}.{network} needs credentials that this server does not have, so its data cannot be asked for.",
       "no-station": "{table} has no condition that names stations. Name them by id (station_id = '01975'), or join the stations table on station_id and name them by name, region or a box of latitude and longitude. The server is never asked for everything.",
       "no-window": "{table} has no time window. Add one, such as timestamp BETWEEN '2020-01-01' AND '2020-12-31' or year(timestamp) = 2020. The server is never asked for a station's whole record.",
@@ -1807,8 +1808,47 @@
       "too-many-stations": "{table}: the query names {count} stations, and the server sends at most {maximum} in one request. Narrow the stations.",
       "too-many-rows": "{table}: that would be about {rows} rows, and the server sends at most {maximum} in one answer. Narrow the stations, the parameters or the window.",
       "no-list": "The station list of {network} has not been read.",
-      "table-by-name": "{name}() names a table by a text, which the page cannot read to plan the request. Write the table in the FROM, as provider.network.table."
+      "table-by-name": "{name}() names a table by a text, which the page cannot read to plan the request. Write the table in the FROM, as wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} is the first word of the names of the tables, so no CTE, alias or table of your own can be called that. Call it something else."
     },
-    "extensionNote": "This page loads no DuckDB extensions, so what an extension adds (Parquet files, time zones) is not available."
+    "extensionNote": "This page loads no DuckDB extensions, so what an extension adds (Parquet files, time zones) is not available.",
+    "insertLong": "Put {name} into the query: a row for each value, with its quality flags",
+    "longLabel": ".long",
+    "planParameters": "Parameters asked for: {names}",
+    "planParametersAll": "Every parameter of the dataset ({count}), as the query takes whole rows or names no column",
+    "tableRowsUpTo": "Rows of the table: up to about {rows}",
+    "view": {
+      "label": "Views of the result",
+      "table": "Table",
+      "chart": "Chart",
+      "columns": "Columns"
+    },
+    "chart": {
+      "none": {
+        "empty": "The query gave no rows, so there is nothing to draw.",
+        "no-number": "The result has no column of numbers, so there is nothing to draw. Add one, such as an average.",
+        "several-times": "The result has more than one time column, and a chart needs exactly one. Leave one out.",
+        "shape": "This result has no chart. A chart needs a time or a date (or a first column of whole numbers, such as a year) and numbers, a text and one number, or two numbers."
+      },
+      "altLine": "Line chart of {y} over {x}, {lines} lines",
+      "altBar": "Bar chart of {value} for each {category}",
+      "altScatter": "Scatter chart of {y} against {x}",
+      "cappedRows": "The chart draws the first {drawn} of {total} rows.",
+      "cappedLines": "The chart draws the first {drawn} of {total} lines.",
+      "cappedBars": "The chart draws the first {drawn} of {total} bars.",
+      "failed": "The chart could not be drawn.",
+      "hint": "The chart shows the result held in your browser and asks the server for nothing. The table has the same values."
+    },
+    "columns": {
+      "loading": "Reading the statistics…",
+      "failed": "The statistics of the columns could not be read.",
+      "count": "Rows",
+      "nulls": "Without a value",
+      "distinct": "Different values",
+      "min": "Smallest",
+      "max": "Largest",
+      "mean": "Mean",
+      "std": "Standard deviation"
+    }
   }
 }

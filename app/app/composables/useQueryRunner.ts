@@ -1,7 +1,8 @@
 import type { Station, ValuesResponse } from '#shared/types/api'
 import type { ProviderTerms } from '~/utils/provider-credit'
-import type { QueryCatalog } from '~/utils/query-catalog'
-import type { QueryResult } from '~/utils/query-engine'
+import type { QueryCatalog, QueryColumn, QueryDataset } from '~/utils/query-catalog'
+import type { ColumnSummary, QueryResult } from '~/utils/query-engine'
+import type { Rewritten } from '~/utils/query-names'
 import type { Analysis, LocalCondition, SentCondition, StationLists, ValuesRequest } from '~/utils/query-planner'
 import type { Node } from '~/utils/query-sql'
 import type { RequestError } from '~/utils/request-error'
@@ -9,19 +10,22 @@ import { API_FETCH } from '~/utils/api-answer'
 import { downloadBlob } from '~/utils/chart-image'
 import { processingNote } from '~/utils/processing-note'
 import { creditLines, termsOfProvider } from '~/utils/provider-credit'
-import { networkKey, STATIONS_COLUMNS, VALUES_COLUMNS } from '~/utils/query-catalog'
+import { networkKey, STATIONS_COLUMNS, VALUES_COLUMNS, wideColumns } from '~/utils/query-catalog'
 import { browserBackend, QueryEngine } from '~/utils/query-engine'
 import { EXPORT_FILE } from '~/utils/query-hardening'
-import { analyse, networksNamed, QueryRefused, refuseTablesByName, resolve, tablesNamed } from '~/utils/query-planner'
+import { networksOf, rewriteNames, unmapNames } from '~/utils/query-names'
+import { analyse, QueryRefused, refuseTablesByName, resolve, vetNames } from '~/utils/query-planner'
 import { readSql, UnreadableQuery } from '~/utils/query-sql'
-import { stationsColumns, valuesColumns } from '~/utils/query-tables'
+import { stationsColumns, valuesColumns, wideRows } from '~/utils/query-tables'
 import { validateQuery } from '~/utils/query-validator'
 import { backendFailure, failureOfError } from '~/utils/request-error'
 
 // From the text of a query to its result (GH-4554), in the steps the page shows as its plan:
 //
-//   1. the query is read here (`utils/query-sql.ts`) and DuckDB reads all of it, on empty tables (`EXPLAIN`), so that its errors come before
-//      anything is asked of the server; the planner reads from the first which tables the query names;
+//   1. the query is read here (`utils/query-sql.ts`), the coverage of the networks it names is read, the names of its tables
+//      (`wetterdienst.dwd.observation.daily.climate_summary`) are written as the names DuckDB holds them under (`utils/query-names.ts`),
+//      and DuckDB reads all of it, on empty tables (`EXPLAIN`), so that its errors come before any station or value is asked of the
+//      server, in the names the query wrote; the planner reads from the rewritten query which tables it names;
 //   2. the station list of each network a condition needs (or the query reads as `stations`) is read, once for the visit;
 //   3. the planner turns the conditions that can be sent into one `GET /api/values` for each values table, which is shown, with
 //      what it comes to, before anything is asked for;
@@ -43,6 +47,12 @@ export type Failure
 /** One request of the plan, ready to be shown */
 export interface PlannedRequest {
   table: string
+  /** A dataset's table is wide (a column for each parameter) or long (a row for each value) */
+  shape: 'wide' | 'long'
+  /** The parameters that are asked for */
+  fetched: string[]
+  /** An upper bound of the rows of the table those values make */
+  tableRows: number | null
   /** The address as the page asks for it */
   url: string
   stations: number
@@ -91,6 +101,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
   const credits = shallowRef<{ provider: string, terms: ProviderTerms | null }[]>([])
   /** What the servers said about the answers (their warnings) */
   const answerWarnings = shallowRef<string[]>([])
+  /** The units of the parameters of the wide tables the last run read, by name (a name two datasets have in two units is left out): for the chart's axes */
+  const units = shallowRef<Record<string, string>>({})
   const busy = computed(() => ACTIVE.includes(phase.value))
 
   let engine: Promise<QueryEngine> | null = null
@@ -133,6 +145,9 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
     }
     const statement = validation.statement!
 
+    /** The query as it was rewritten, which is what DuckDB reads and what its errors are turned back from */
+    let rewritten: Rewritten | null = null
+    let sql = statement
     try {
       phase.value = 'starting'
       let database: QueryEngine
@@ -146,10 +161,11 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
         return
 
       phase.value = 'planning'
-      // the query is read here, then DuckDB reads all of it, on empty tables, before anything is asked of the server
-      let tree: Node
+      // the query is read here and its names vetted, the coverage of what it names read, its names rewritten, and then DuckDB reads all
+      // of it, on empty tables, before anything is asked of the server for a station or a value
+      let written: Node
       try {
-        tree = readSql(statement)
+        written = readSql(statement)
       }
       catch (error) {
         if (!(error instanceof UnreadableQuery))
@@ -169,29 +185,29 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
         phase.value = 'idle'
         return
       }
-      refuseTablesByName(tree)
-      const named = tablesNamed(tree)
-      // a name that has fewer than three parts is the planner's to refuse, with the way to write it
-      if (named.every(parts => parts.length === 3)) {
-        try {
-          await database.check(statement, named.map(([provider, network, table]) => ({
-            provider: provider!,
-            network: network!,
-            table: table!,
-            columns: table!.toLowerCase() === 'stations' ? STATIONS_COLUMNS : VALUES_COLUMNS,
-          })))
-        }
-        catch (error) {
-          if (!current())
-            return
-          failure.value = { kind: 'parse', message: error instanceof Error ? error.message : String(error) }
-          phase.value = 'idle'
-          return
-        }
-      }
+      vetNames(written)
+      refuseTablesByName(written)
+      await Promise.all(networksOf(statement, catalog.value).map(key => ensureCoverage(key)))
       if (!current())
         return
-      await Promise.all(networksNamed(tree).filter(key => catalog.value[key]).map(key => ensureCoverage(key)))
+      rewritten = rewriteNames(statement, catalog.value)
+      sql = rewritten.sql
+      const tree = readSql(sql)
+      try {
+        await database.check(sql, rewritten.tables.map(table => ({
+          provider: table.provider,
+          network: table.network,
+          table: table.table,
+          columns: columnsOf(table.kind, table.shape, catalog.value[networkKey(table.provider, table.network)]?.datasets?.find(entry => entry.key === table.dataset)),
+        })))
+      }
+      catch (error) {
+        if (!current())
+          return
+        failure.value = { kind: 'parse', message: unmapNames(error instanceof Error ? error.message : String(error), rewritten) }
+        phase.value = 'idle'
+        return
+      }
       if (!current())
         return
       const analysis = analyse(tree, catalog.value)
@@ -244,12 +260,16 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
         if (ref.kind === 'stations') {
           const rows = stationRows.get(networkKey(ref.provider, ref.network)) ?? []
           detail.value = { rows: rows.length }
-          await database.load({ provider: ref.provider, network: ref.network, table: 'stations', columns: STATIONS_COLUMNS, data: stationsColumns(rows) })
+          await database.load({ provider: ref.provider, network: ref.network, table: ref.table, columns: STATIONS_COLUMNS, data: stationsColumns(rows) })
         }
         else {
           const rows = answers.filter(entry => entry.request.table.name === ref.name).flatMap(entry => entry.answer.values)
-          detail.value = { rows: rows.length }
-          await database.load({ provider: ref.provider, network: ref.network, table: ref.dataset!, columns: VALUES_COLUMNS, data: valuesColumns(rows) })
+          const dataset = catalog.value[networkKey(ref.provider, ref.network)]!.datasets!.find(entry => entry.key === ref.dataset)!
+          // a wide table is the long rows laid out by station and time, a column for each parameter of the dataset
+          const wide = ref.shape === 'wide'
+          const data = wide ? wideRows(rows, dataset.parameters.map(parameter => parameter.name)) : valuesColumns(rows)
+          detail.value = { rows: data.station_id?.length ?? 0 }
+          await database.load({ provider: ref.provider, network: ref.network, table: ref.table, columns: wide ? wideColumns(dataset) : VALUES_COLUMNS, data })
         }
         if (!current())
           return
@@ -263,11 +283,12 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
 
       phase.value = 'running'
       const runStart = performance.now()
-      const answered = await database.run(statement, own.signal)
+      const answered = await database.run(sql, own.signal)
       if (!current())
         return
       result.value = { ...answered, fetchMs, runMs: performance.now() - runStart }
       credits.value = creditsOf(analysis, answers)
+      units.value = unitsOf(analysis, catalog.value)
       answerWarnings.value = [...new Set(notes)]
       phase.value = 'idle'
     }
@@ -282,8 +303,29 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
       else if (own.signal.aborted)
         failure.value = null
       else if (error instanceof Error && error.name !== 'AbortError')
-        failure.value = { kind: 'run', message: error.message }
+        failure.value = { kind: 'run', message: rewritten ? unmapNames(error.message, rewritten) : error.message }
     }
+  }
+
+  /**
+   * The first rows of the last result, more than the table shows, for the chart: read from the result DuckDB holds, nothing is fetched.
+   * Null where the result it was asked for is no longer the page's.
+   */
+  async function chartRows(limit: number): Promise<Record<string, unknown>[] | null> {
+    const asked = result.value
+    if (!started || !asked)
+      return null
+    const rows = await started.rows(limit)
+    return result.value === asked ? rows : null
+  }
+
+  /** DuckDB's SUMMARIZE of the last result: a row for each column. Asked for when the Columns view is opened, not at every run */
+  async function summarize(): Promise<ColumnSummary[] | null> {
+    const asked = result.value
+    if (!started || !asked)
+      return null
+    const summary = await started.summarize()
+    return result.value === asked ? summary : null
   }
 
   /** Leaves the run under way: nothing it was still to do changes the page */
@@ -309,7 +351,14 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
     started?.close().catch(() => {})
   })
 
-  return { phase, detail, plan, result, failure, credits, answerWarnings, busy, run, cancel, exportCsv }
+  return { phase, detail, plan, result, failure, credits, answerWarnings, units, busy, run, cancel, exportCsv, chartRows, summarize }
+}
+
+/** The columns of the empty table DuckDB checks a query on */
+function columnsOf(kind: 'stations' | 'values', shape: 'wide' | 'long' | undefined, dataset: QueryDataset | undefined): readonly QueryColumn[] {
+  if (kind === 'stations')
+    return STATIONS_COLUMNS
+  return shape === 'long' || !dataset ? VALUES_COLUMNS : wideColumns(dataset)
 }
 
 /** Why a request failed: the REST API's own words where it answered (its refusal of a request over a limit says by how much), else what the browser says */
@@ -323,6 +372,9 @@ function planOf(analysis: Analysis, requests: ValuesRequest[], warnings: Plan['w
     lists: Array.isArray(lists) ? [] : Object.entries(lists).map(([network, rows]) => ({ network, datasets: datasets[network] ?? [], count: rows.length })),
     requests: requests.map(request => ({
       table: request.table.name,
+      shape: request.table.shape ?? 'wide',
+      fetched: request.fetched,
+      tableRows: request.tableRows,
       // as it is read: a slash and a comma stand for themselves in the text (the request itself is made from the query's members)
       url: `/api/values?${new URLSearchParams(Object.entries(request.query).map(([key, value]) => [key, String(value)]))}`.replace(/%2F/g, '/').replace(/%2C/g, ','),
       stations: request.stations.length,
@@ -337,6 +389,25 @@ function planOf(analysis: Analysis, requests: ValuesRequest[], warnings: Plan['w
     warnings: warnings ?? [],
     tables: analysis.tables.length,
   }
+}
+
+/** The unit of each parameter of the wide tables a run read: what a result column of that name is in, where nothing says otherwise */
+function unitsOf(analysis: Analysis, catalog: QueryCatalog): Record<string, string> {
+  const units: Record<string, string> = {}
+  const clashes = new Set<string>()
+  for (const ref of analysis.tables) {
+    if (ref.kind !== 'values' || ref.shape !== 'wide')
+      continue
+    for (const parameter of catalog[networkKey(ref.provider, ref.network)]?.datasets?.find(entry => entry.key === ref.dataset)?.parameters ?? []) {
+      const name = parameter.name.toLowerCase()
+      if (name in units && units[name] !== parameter.unit)
+        clashes.add(name)
+      units[name] = parameter.unit
+    }
+  }
+  for (const name of clashes)
+    delete units[name]
+  return Object.fromEntries(Object.entries(units).filter(([, unit]) => unit))
 }
 
 function creditsOf(analysis: Analysis, answers: { request: ValuesRequest, answer: ValuesResponse }[]): { provider: string, terms: ProviderTerms | null }[] {

@@ -1720,16 +1720,16 @@
     "title": "Ufro",
     "subtitle": "SQL iwwer d'Daten vun all Ubidder. D'Ufro leeft an dengem Browser; de Server schéckt just d'Zeilen, déi si nennt.",
     "aboutButton": "Iwwer dëst Tool",
-    "about1": "Schreif e SELECT iwwer d'Tabelle vun den Ubidder, zum Beispill dwd.observation.stations. D'Säit liest aus der Ufro, wéi eng Statiounen, Parameter an Datumer si nennt, freet de Server genee dorno mat deene selwechte Ufroe wéi den Explorer, an féiert de Rescht (Joins, Gruppen, Berechnungen) an dengem Browser mat DuckDB aus.",
+    "about1": "Schreif e SELECT iwwer d'Tabelle vun den Ubidder, zum Beispill wetterdienst.dwd.observation.stations. D'Säit liest aus der Ufro, wéi eng Statiounen, Parameter an Datumer si nennt, freet de Server genee dorno mat deene selwechte Ufroe wéi den Explorer, an féiert de Rescht (Joins, Gruppen, Berechnungen) an dengem Browser mat DuckDB aus.",
     "about2": "Eng Ufro muss soen, wéi eng Statiounen si wëll: mat hirer Kennung, hirem Numm, hirer Regioun oder engem Rechteck vu Positiounen, a bei Observatioune mat engem Zäitfënster. Ouni dat gëtt si ofgeleent: de Server gëtt ni no allem gefrot. De Plang ënnert dem Editor weist, wat de Server gefrot gëtt a wat de Browser selwer mécht.",
-    "about3": "D'Tabelle sinn d'Statiounen vun engem Netzwierk a seng Datesäz, mat de Spalte vun den Äntwerte vun der API. D'Zäite si an UTC. Et gëtt kee SQL un de Server geschéckt, just d'Ufroe vum Plang.",
+    "about3": "Eng Tabell heescht wetterdienst, dann hiren Ubidder, hiren Netzwierk an hir Tabell: wetterdienst.dwd.observation.stations sinn d'Statioune vun engem Netzwierk, a wetterdienst.dwd.observation.daily.climate_summary ass en Datesaz mat enger Kolonn fir all Parameter. Gefrot ginn nëmmen d'Parameter, déi d'Ufro als Kolonne nennt. Setz .long derhannert fir eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen. D'Zäite sinn an UTC. Et gëtt kee SQL un de Server geschéckt, nëmmen d'Ufroe vum Plang.",
     "tablesTitle": "Tabellen",
     "filterLabel": "Tabellen a Parameter filteren",
     "filterPlaceholder": "Tabellen, Parameter filteren…",
     "filterHint": "Datesäz a Parameter fënns du just an de Netzwierker, déi opgemaach sinn.",
     "needsCredentials": "Dëse Server huet keng Zougangsdaten fir dëst Netzwierk.",
     "insertTable": "{name} an d'Ufro setzen",
-    "insertParameter": "{name} an d'Ufro setzen",
+    "insertParameter": "D'Kolonn {name} an d'Ufro setzen",
     "parametersOf": "D'Parameter vu(n) {name} weisen ({count})",
     "loadingDatasets": "D'Datesäz ginn gelies…",
     "nothingMatches": "Näischt passt.",
@@ -1744,7 +1744,8 @@
     "examples": {
       "mean": "Mëttel Temperatur pro Joer",
       "rain": "Reen pro Mount un enger Statioun",
-      "stations": "Statioune vun engem Bundesland"
+      "stations": "Statioune vun engem Bundesland",
+      "flags": "Qualitéitsmarkéierunge vun engem Parameter (laang Tabell)"
     },
     "privacyNote": "DuckDB leeft an dengem Browser. De Server kritt just d'Ufroe vum Plang, ni de SQL.",
     "planTitle": "Plang",
@@ -1756,7 +1757,7 @@
     "planNoRequest": "Et ginn keng Wäerter gefrot; d'Ufro liest just d'Lëscht vun de Statiounen.",
     "planNoTable": "D'Ufro nennt keng Tabell vun den Ubidder a leeft dofir hei, wéi si ass.",
     "planRequest": "Statiounen: {stations}, Parameter: {parameters}",
-    "rowsUpTo": "Zeilen: bis ongeféier {rows}",
+    "rowsUpTo": "Wäerter: bis ongeféier {rows}",
     "rowsUnknown": "Wéi vill Zeile et sinn, ass net am Viraus bekannt",
     "sentLabel": "Konditiounen, déi un de Server ginn",
     "localLabel": "Konditiounen, déi de Browser uwendet",
@@ -1794,9 +1795,9 @@
     "requestFailed": "De Server konnt d'Wäerter vu(n) {table} net ginn. {detail}",
     "runFailed": "D'Ufro ass feelgeschloen: {message}",
     "refusal": {
-      "unknown-provider": "{name} ass kee Ubidder. {hint} D'Tabelle heeschen ubidder.netzwierk.tabell.",
+      "unknown-provider": "{name} ass kee Ubidder. {hint} D'Ubidder sinn {providers}. Eng Tabell heescht wetterdienst, dann hiren Ubidder, hiren Netzwierk, hir Opléisung an hiren Datesaz, wéi a wetterdienst.dwd.observation.daily.climate_summary.",
       "unknown-network": "{provider} huet kee Netzwierk {name}. Seng Netzwierker sinn {networks}. {hint}",
-      "unknown-table": "{name} ass keng Tabell vun den Ubidder. {hint} D'Tabelle stinn niewent dem Editor.",
+      "unknown-table": "{name} ass keng Tabell vun den Ubidder. {hint} D'Statioune vun engem Netzwierk sinn wetterdienst.dwd.observation.stations, en Datesaz ass wetterdienst.dwd.observation.daily.climate_summary, mat .long derhannert fir eng Zeil pro Wäert. D'Tabelle stinn niewent dem Editor.",
       "needs-credentials": "{provider}.{network} brauch Zougangsdaten, déi dëse Server net huet, dofir kënnen seng Daten net gefrot ginn.",
       "no-station": "{table} huet keng Kondition, déi Statiounen nennt. Nenn se mat hirer Kennung (station_id = '01975') oder verbann d'Tabell stations iwwer station_id a nenn se mam Numm, der Regioun oder engem Rechteck vu Breet a Längt. De Server gëtt ni no allem gefrot.",
       "no-window": "{table} huet kee Zäitfënster. Setz een derbäi, zum Beispill timestamp BETWEEN '2020-01-01' AND '2020-12-31' oder year(timestamp) = 2020. De Server gëtt ni no der ganzer Opzeechnung vun enger Statioun gefrot.",
@@ -1807,8 +1808,47 @@
       "too-many-stations": "{table}: D'Ufro nennt {count} Statiounen, an de Server schéckt héchstens {maximum} an enger Ufro. Schränk d'Statiounen an.",
       "too-many-rows": "{table}: Dat wieren ongeféier {rows} Zeilen, an de Server schéckt héchstens {maximum} an enger Äntwert. Schränk d'Statiounen, d'Parameter oder d'Fënster an.",
       "no-list": "D'Lëscht vun de Statiounen vu(n) {network} ass net gelies ginn.",
-      "table-by-name": "{name}() nennt eng Tabell duerch en Text, deen d'Säit net liesen kann, fir d'Ufro ze plangen. Schreif d'Tabell am FROM als ubidder.netzwierk.tabell."
+      "table-by-name": "{name}() nennt eng Tabell duerch en Text, deen d'Säit net liese kann, fir d'Ufro ze plangen. Schreif d'Tabell an de FROM, wéi wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} ass dat éischt Wuert vun den Nimm vun den Tabellen, dofir kann kee CTE, keen Alias a keng Tabell vun dir esou heeschen. Gëff him en aneren Numm."
     },
-    "extensionNote": "Dës Säit lued keng DuckDB-Erweiderungen, dofir ass net verfügbar, wat eng Erweiderung bréngt (Parquet-Dateien, Zäitzonen)."
+    "extensionNote": "Dës Säit lued keng DuckDB-Erweiderungen, dofir ass net verfügbar, wat eng Erweiderung bréngt (Parquet-Dateien, Zäitzonen).",
+    "insertLong": "{name} an d'Ufro setzen: eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen",
+    "longLabel": ".long",
+    "planParameters": "Gefroten Parameter: {names}",
+    "planParametersAll": "All Parameter vum Datesaz ({count}), well d'Ufro ganz Zeilen hëlt oder keng Kolonn nennt",
+    "tableRowsUpTo": "Zeilen vun der Tabell: bis ongeféier {rows}",
+    "view": {
+      "label": "Usiichte vum Resultat",
+      "table": "Tabell",
+      "chart": "Diagramm",
+      "columns": "Kolonnen"
+    },
+    "chart": {
+      "none": {
+        "empty": "D'Ufro huet keng Zeile ginn, also gëtt et näischt ze zeechnen.",
+        "no-number": "D'Resultat huet keng Kolonn mat Zuelen, also gëtt et näischt ze zeechnen. Füügt eng derbäi, zum Beispill e Mëttelwäert.",
+        "several-times": "D'Resultat huet méi wéi eng Zäitkolonn, an en Diagramm brauch genee eng. Looss eng fort.",
+        "shape": "Dëst Resultat huet kee Diagramm. En Diagramm brauch eng Zäit oder en Datum (oder eng éischt Kolonn mat ganzen Zuelen, zum Beispill e Joer) an Zuelen, en Text an eng Zuel oder zwou Zuelen."
+      },
+      "altLine": "Linnendiagramm vun {y} iwwer {x}, {lines} Linnen",
+      "altBar": "Balkendiagramm vun {value} fir all {category}",
+      "altScatter": "Streeungsdiagramm vun {y} géint {x}",
+      "cappedRows": "En Diagramm zeechent déi éischt {drawn} vun {total} Zeilen.",
+      "cappedLines": "En Diagramm zeechent déi éischt {drawn} vun {total} Linnen.",
+      "cappedBars": "En Diagramm zeechent déi éischt {drawn} vun {total} Balken.",
+      "failed": "D'Diagramm konnt net gezeechent ginn.",
+      "hint": "D'Diagramm weist d'Resultat, dat däi Browser hält, a freet de Server no näischt. D'Tabell huet dee selwechte Wäerter."
+    },
+    "columns": {
+      "loading": "D'Statistik gëtt gelies …",
+      "failed": "D'Statistik vun de Kolonne konnt net gelies ginn.",
+      "count": "Zeilen",
+      "nulls": "Ouni Wäert",
+      "distinct": "Verschidde Wäerter",
+      "min": "Klengsten",
+      "max": "Gréissten",
+      "mean": "Mëttelwäert",
+      "std": "Standardofwäichung"
+    }
   }
 }

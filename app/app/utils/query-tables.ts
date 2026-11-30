@@ -24,6 +24,31 @@ export function valuesColumns(rows: readonly Value[]): Record<string, (string | 
 }
 
 /**
+ * The rows of a dataset's wide table from the long rows of its values: a row for each station and timestamp that has a value (or a
+ * null) of any of the parameters asked for, a column for each of them (`parameters`, the order of the table's columns), by station
+ * and time. The same value twice is the last. A parameter of the rows that is not among `parameters` is no column and is left out.
+ */
+export function wideRows(rows: readonly Value[], parameters: readonly string[]): Record<string, (string | number | Date | null)[]> {
+  const columns = new Map(parameters.map(parameter => [parameter, new Map<string, number | null>()]))
+  const groups = new Map<string, { station: string | null, resolution: string | null, dataset: string | null, at: Date | null }>()
+  for (const row of rows) {
+    const at = moment(row.timestamp)
+    const key = `${row.station_id}\u0000${at ? at.getTime() : ''}`
+    if (!groups.has(key))
+      groups.set(key, { station: text(row.station_id), resolution: text(row.resolution), dataset: text(row.dataset), at })
+    columns.get(String(row.parameter))?.set(key, number(row.value))
+  }
+  const order = [...groups.entries()].sort(([, a], [, b]) => (a.station ?? '') < (b.station ?? '') ? -1 : (a.station ?? '') > (b.station ?? '') ? 1 : (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0))
+  return {
+    station_id: order.map(([, group]) => group.station),
+    resolution: order.map(([, group]) => group.resolution),
+    dataset: order.map(([, group]) => group.dataset),
+    timestamp: order.map(([, group]) => group.at),
+    ...Object.fromEntries([...columns.entries()].map(([parameter, held]) => [parameter, order.map(([key]) => held.get(key) ?? null)])),
+  }
+}
+
+/**
  * The stations of one or more lists as one: a station of two lists (the daily and the hourly one) is once, as the first list
  * has it. The lists are of different datasets, whose `resolution` and `dataset` the first row of a station names.
  */

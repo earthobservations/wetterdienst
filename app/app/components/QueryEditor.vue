@@ -4,11 +4,12 @@ import type { CompletionModel, Suggestions } from '~/utils/query-completion'
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, startCompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { keywordCompletionSource, PostgreSQL, sql } from '@codemirror/lang-sql'
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { EditorState, Prec } from '@codemirror/state'
-import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, placeholder as placeholderExtension } from '@codemirror/view'
+import { Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, MatchDecorator, placeholder as placeholderExtension, ViewPlugin } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { suggest } from '~/utils/query-completion'
+import { TABLE_NAME } from '~/utils/query-highlight'
 
 // The SQL editor of the Query page (GH-4554): CodeMirror 6 with `@codemirror/lang-sql`, which gives the colours and the words of SQL,
 // and the page's own suggestions (`utils/query-completion.ts`: the providers, networks, tables, parameters with their units, columns
@@ -43,6 +44,7 @@ let view: EditorView | null = null
 const TYPES: Record<Suggestion['kind'], string> = {
   provider: 'namespace',
   network: 'namespace',
+  resolution: 'namespace',
   table: 'class',
   column: 'property',
   parameter: 'variable',
@@ -103,6 +105,7 @@ const theme = EditorView.theme({
   '.cm-cursor': { borderLeftColor: 'var(--ui-text-highlighted)' },
   '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--ui-primary) 25%, transparent)' },
   '.cm-placeholder': { color: 'var(--ui-text-muted)' },
+  '.cm-table-name, .cm-table-name *': { color: 'var(--query-function)', fontWeight: '400', fontStyle: 'normal' },
   '.cm-tooltip': {
     backgroundColor: 'var(--ui-bg-elevated)',
     color: 'var(--ui-text)',
@@ -128,6 +131,29 @@ const highlight = HighlightStyle.define([
   { tag: tags.operator, color: 'var(--ui-text-toned)' },
 ])
 
+// the whole name of a table, `wetterdienst.dwd.observation.10_minutes.precipitation`, in one colour over what the SQL grammar makes of it,
+// except in a string, a comment or a quoted name, where it is no name
+const NOT_A_NAME = new Set(['String', 'LineComment', 'BlockComment', 'QuotedIdentifier', 'SpecialVar'])
+const tableName = Decoration.mark({ class: 'cm-table-name' })
+const tableNames = new MatchDecorator({
+  regexp: TABLE_NAME,
+  decorate: (add, from, to, _match, view) => {
+    if (!NOT_A_NAME.has(syntaxTree(view.state).resolveInner(from, 1).name))
+      add(from, to, tableName)
+  },
+})
+const tableNameMarks = ViewPlugin.fromClass(class {
+  decorations = Decoration.none
+
+  constructor(view: EditorView) {
+    this.decorations = tableNames.createDeco(view)
+  }
+
+  update(update: import('@codemirror/view').ViewUpdate) {
+    this.decorations = tableNames.updateDeco(update, this.decorations)
+  }
+}, { decorations: plugin => plugin.decorations })
+
 function create(parent: HTMLElement) {
   view = new EditorView({
     parent,
@@ -136,6 +162,7 @@ function create(parent: HTMLElement) {
       extensions: [
         theme,
         syntaxHighlighting(highlight),
+        tableNameMarks,
         sql({ dialect: PostgreSQL, upperCaseKeywords: true }),
         lineNumbers(),
         history(),

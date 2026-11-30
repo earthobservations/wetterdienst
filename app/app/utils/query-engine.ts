@@ -1,5 +1,6 @@
 import type { Table } from 'apache-arrow'
 import type { QueryColumn } from './query-catalog'
+import { Type } from 'apache-arrow/enum'
 import { columnOf, ipcOf } from './arrow-columns'
 import { plainRows } from './arrow-rows'
 import { quoteIdentifier } from './query-catalog'
@@ -32,8 +33,32 @@ export interface LoadedTable {
   data: Record<string, (string | number | Date | null)[]>
 }
 
+/** What a result column holds, as far as a chart needs: a date or timestamp, an integer, another number, a text, or anything else */
+export type ColumnKind = 'time' | 'integer' | 'number' | 'text' | 'other'
+
+/** What `SUMMARIZE` says of a column of the result (a number as DuckDB writes it, a text for a column that is none) */
+export interface ColumnSummary {
+  name: string
+  /** DuckDB's type of the column */
+  type: string
+  /** The rows of the result */
+  count: number
+  /** The rows with no value, and their share of all in percent */
+  nulls: number
+  nullPercent: number
+  min: string | null
+  max: string | null
+  /** The mean and the standard deviation, of a number column only */
+  mean: string | null
+  std: string | null
+  /** The number of different values, as DuckDB estimates it */
+  distinct: number | null
+}
+
 export interface QueryResult {
   columns: string[]
+  /** What each column holds */
+  types: ColumnKind[]
   /** The first rows, as many as asked for */
   rows: Record<string, unknown>[]
   /** All the rows the query gave */
@@ -142,9 +167,46 @@ export class QueryEngine {
     const first = await this.backend.query(`SELECT * FROM ${RESULT} LIMIT ${Math.max(0, Math.floor(shown))}`, signal)
     return {
       columns: first.schema.fields.map(field => field.name),
+      types: first.schema.fields.map(field => kindOf(field.type)),
       rows: plainRows(first),
       total: Number(count.getChildAt(0)!.get(0)),
     }
+  }
+
+  /** The first `limit` rows of the last result, for a chart: more than the table shows, read from the result held in DuckDB, nothing fetched */
+  rows(limit: number, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+    return this.enqueue(async () => plainRows(await this.backend.query(`SELECT * FROM ${RESULT} LIMIT ${Math.max(0, Math.floor(limit))}`, signal)))
+  }
+
+  /**
+   * DuckDB's `SUMMARIZE` of the last result, a row for each column: its type, count, nulls, minimum, maximum, mean, standard deviation and
+   * estimated number of different values. A statement of the page's own, run through the same engine and its queue and under the same
+   * settings: the reader's query still may be only a SELECT or a WITH.
+   */
+  summarize(signal?: AbortSignal): Promise<ColumnSummary[]> {
+    return this.enqueue(async () => {
+      const rows = plainRows(await this.backend.query(`SUMMARIZE SELECT * FROM ${RESULT}`, signal))
+      const text = (value: unknown) => value === null || value === undefined ? null : String(value)
+      const number = (value: unknown) => typeof value === 'number' ? value : Number(value ?? 0)
+      return rows.map((row) => {
+        const count = number(row.count)
+        const nullPercent = number(row.null_percentage)
+        // DuckDB gives a mean of a timestamp too: only a number's is one that says anything here
+        const numeric = /^(?:U?(?:TINY|SMALL|BIG|HUGE)?INT(?:EGER)?|FLOAT|DOUBLE|DECIMAL)\b/i.test(String(row.column_type))
+        return {
+          name: String(row.column_name),
+          type: String(row.column_type),
+          count,
+          nulls: Math.round(count * nullPercent / 100),
+          nullPercent,
+          min: text(row.min),
+          max: text(row.max),
+          mean: numeric ? text(row.avg) : null,
+          std: numeric ? text(row.std) : null,
+          distinct: row.approx_unique === null || row.approx_unique === undefined ? null : number(row.approx_unique),
+        }
+      })
+    })
   }
 
   /** The last result as CSV, `comments` (the credit) as `#` lines before its header, as the app's other files have them */
@@ -161,6 +223,26 @@ export class QueryEngine {
 
   async close(): Promise<void> {
     await this.backend.close()
+  }
+}
+
+/** What a column of Arrow's type holds, for the chart: a date or timestamp, a whole number, another number, a text */
+export function kindOf(type: { typeId: number, scale?: number }): ColumnKind {
+  switch (type.typeId) {
+    case Type.Timestamp:
+    case Type.Date:
+      return 'time'
+    case Type.Int:
+      return 'integer'
+    case Type.Decimal:
+      return type.scale === 0 ? 'integer' : 'number'
+    case Type.Float:
+      return 'number'
+    case Type.Utf8:
+    case Type.LargeUtf8:
+      return 'text'
+    default:
+      return 'other'
   }
 }
 

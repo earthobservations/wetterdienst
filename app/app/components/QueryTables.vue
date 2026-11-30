@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { QueryCatalog, QueryNetwork } from '~/utils/query-catalog'
-import { STATIONS_TABLE, tableName } from '~/utils/query-catalog'
+import { STATIONS_TABLE, writtenName } from '~/utils/query-catalog'
 
 // The tables of the Query page (GH-4554): the providers, their networks, and for each network `stations` and its datasets with their
-// parameters, as a tree of disclosures. A name is put into the query at the cursor by its button. The datasets of a network are read
+// parameters, as a tree of disclosures. A name (`wetterdienst.dwd.observation.daily.climate_summary`) is put into the query at the cursor
+// by its button, a dataset's long table (`….long`) by the button beside it, and a parameter, which is a column of the dataset's table,
+// by its name. The datasets of a network are read
 // when it is opened (`GET /api/coverage`), so the filter finds a dataset or a parameter only of the networks that were opened, and
 // says so.
 const props = defineProps<{
@@ -11,7 +13,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /** A name for the query: a table's, or a parameter's between quotes */
+  /** A name for the query: a table's, or a parameter's column */
   insert: [text: string]
   /** A network is opened and its datasets are not read */
   open: [key: string]
@@ -23,6 +25,8 @@ const filterId = useId()
 const open = ref(new Set<string>())
 
 const needle = computed(() => filter.value.trim().toLowerCase())
+/** A dataset's key matches as it is (`daily/climate_summary`) and as it is written in a name (`daily.climate_summary`) */
+const keyMatches = (key: string) => [key, key.replace('/', '.')].some(form => form.toLowerCase().includes(needle.value))
 
 interface ProviderNode {
   provider: string
@@ -40,7 +44,7 @@ const providers = computed<ProviderNode[]>(() => {
   if (!needle.value)
     return all
   const matched = (network: QueryNetwork) => [network.provider, network.network].some(name => name.includes(needle.value))
-    || (network.datasets ?? []).some(dataset => dataset.key.toLowerCase().includes(needle.value) || dataset.parameters.some(parameter => parameter.name.includes(needle.value)))
+    || (network.datasets ?? []).some(dataset => keyMatches(dataset.key) || dataset.parameters.some(parameter => parameter.name.includes(needle.value)))
   return all
     .map(node => ({ ...node, networks: node.networks.filter(entry => matched(entry.network)) }))
     .filter(node => node.networks.length)
@@ -65,7 +69,7 @@ function datasetsOf(network: QueryNetwork) {
     return []
   if (!needle.value || [network.provider, network.network].some(name => name.includes(needle.value)))
     return network.datasets
-  return network.datasets.filter(dataset => dataset.key.toLowerCase().includes(needle.value) || dataset.parameters.some(parameter => parameter.name.includes(needle.value)))
+  return network.datasets.filter(dataset => keyMatches(dataset.key) || dataset.parameters.some(parameter => parameter.name.includes(needle.value)))
 }
 </script>
 
@@ -102,7 +106,7 @@ function datasetsOf(network: QueryNetwork) {
               </li>
               <template v-else>
                 <li>
-                  <button type="button" class="query-table" :title="t('queryPage.insertTable', { name: STATIONS_TABLE })" @click="emit('insert', tableName(entry.network.provider, entry.network.network, STATIONS_TABLE))">
+                  <button type="button" class="query-table" :title="t('queryPage.insertTable', { name: STATIONS_TABLE })" @click="emit('insert', writtenName(entry.network.provider, entry.network.network, {}))">
                     <span class="font-mono">{{ STATIONS_TABLE }}</span>
                   </button>
                 </li>
@@ -111,8 +115,11 @@ function datasetsOf(network: QueryNetwork) {
                 </li>
                 <li v-for="dataset in datasetsOf(entry.network)" :key="dataset.key">
                   <div class="flex items-center">
-                    <button type="button" class="query-table grow" :title="t('queryPage.insertTable', { name: dataset.key })" @click="emit('insert', tableName(entry.network.provider, entry.network.network, dataset.key))">
-                      <span class="font-mono">"{{ dataset.key }}"</span>
+                    <button type="button" class="query-table grow" :title="t('queryPage.insertTable', { name: writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key }) })" @click="emit('insert', writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key }))">
+                      <span class="font-mono">{{ dataset.key.replace('/', '.') }}</span>
+                    </button>
+                    <button type="button" class="query-more" :title="t('queryPage.insertLong', { name: writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key, shape: 'long' }) })" :aria-label="t('queryPage.insertLong', { name: writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key, shape: 'long' }) })" @click="emit('insert', writtenName(entry.network.provider, entry.network.network, { dataset: dataset.key, shape: 'long' }))">
+                      <span>{{ t('queryPage.longLabel') }}</span>
                     </button>
                     <button type="button" class="query-more" :aria-expanded="open.has(`${entry.key}/${dataset.key}`)" :aria-label="t('queryPage.parametersOf', { name: dataset.key, count: dataset.parameters.length })" @click="toggle(`${entry.key}/${dataset.key}`)">
                       <span>{{ dataset.parameters.length }}</span>
@@ -121,7 +128,7 @@ function datasetsOf(network: QueryNetwork) {
                   </div>
                   <ul v-if="open.has(`${entry.key}/${dataset.key}`)" class="query-level">
                     <li v-for="parameter in dataset.parameters" :key="parameter.name">
-                      <button type="button" class="query-table" :title="parameter.description || t('queryPage.insertParameter', { name: parameter.name })" @click="emit('insert', `'${parameter.name}'`)">
+                      <button type="button" class="query-table" :title="parameter.description || t('queryPage.insertParameter', { name: parameter.name })" @click="emit('insert', parameter.name)">
                         <span class="font-mono">{{ parameter.name }}</span>
                         <span v-if="parameter.unit" class="query-count">{{ parameter.unit }}</span>
                       </button>

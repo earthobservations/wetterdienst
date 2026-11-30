@@ -30,7 +30,7 @@ export const TOOLS: Section[] = [
   { key: 'history', to: '/history', group: 'tools', label: 'nav.history', description: 'history.subtitle', icon: 'i-ph-clock-counter-clockwise-fill', tile: 'wind' },
   { key: 'map', to: '/map', group: 'tools', label: 'nav.map', description: 'mapTool.subtitle', icon: 'i-ph-map-trifold-fill', tile: 'map' },
   { key: 'kostra', to: '/kostra', group: 'tools', label: 'nav.kostra', description: 'kostra.subtitle', icon: 'i-ph-cloud-rain-fill', tile: 'lime' },
-  { key: 'query', to: '/query', group: 'tools', label: 'nav.query', description: 'queryPage.subtitle', icon: 'i-ph-database-fill', tile: 'rose' },
+  { key: 'query', to: '/query', group: 'tools', label: 'nav.query', description: 'queryPage.subtitle', icon: 'i-ph-terminal-window-fill', tile: 'rose' },
 ]
 
 /** The map, which the search opens on a station (`/map?station=`) */

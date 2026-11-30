@@ -1720,16 +1720,16 @@
     "title": "Query",
     "subtitle": "SQL sui dati di ogni fornitore. La query viene eseguita nel tuo browser; il server invia solo le righe che nomina.",
     "aboutButton": "Su questo strumento",
-    "about1": "Scrivi una SELECT sulle tabelle dei fornitori, per esempio dwd.observation.stations. La pagina legge nella query quali stazioni, parametri e date nomina, chiede al server esattamente quelli con le stesse richieste dell'Esploratore, ed esegue il resto (join, raggruppamenti, calcoli) nel tuo browser con DuckDB.",
+    "about1": "Scrivi una SELECT sulle tabelle dei fornitori, per esempio wetterdienst.dwd.observation.stations. La pagina legge nella query quali stazioni, parametri e date nomina, chiede al server esattamente quelli con le stesse richieste dell'Esploratore, ed esegue il resto (join, raggruppamenti, calcoli) nel tuo browser con DuckDB.",
     "about2": "Una query deve dire quali stazioni vuole, con il loro id, il loro nome, la loro regione o un rettangolo di posizioni, e, per le osservazioni, una finestra di tempo. Senza, viene rifiutata: al server non si chiede mai tutto. Il piano sotto l'editor mostra cosa viene chiesto al server e cosa fa il browser da solo.",
-    "about3": "Le tabelle sono le stazioni di una rete e i suoi dataset, con le colonne delle risposte dell'API. Gli orari sono in UTC. Al server non viene inviato nessun SQL, solo le richieste del piano.",
+    "about3": "Una tabella si chiama wetterdienst, poi il suo fornitore, la sua rete e la sua tabella: wetterdienst.dwd.observation.stations sono le stazioni di una rete, e wetterdienst.dwd.observation.daily.climate_summary è un dataset, con una colonna per ogni parametro. Vengono richiesti solo i parametri che la query nomina come colonne. Aggiungi .long per una riga per ogni valore, con i suoi indicatori di qualità. Gli orari sono in UTC. Al server non viene inviato alcun SQL, solo le richieste del piano.",
     "tablesTitle": "Tabelle",
     "filterLabel": "Filtra tabelle e parametri",
     "filterPlaceholder": "Filtra tabelle, parametri…",
     "filterHint": "I dataset e i parametri si trovano solo nelle reti che hai aperto.",
     "needsCredentials": "Questo server non ha le credenziali per questa rete.",
     "insertTable": "Metti {name} nella query",
-    "insertParameter": "Metti {name} nella query",
+    "insertParameter": "Inserisci la colonna {name} nella query",
     "parametersOf": "Mostra i parametri di {name} ({count})",
     "loadingDatasets": "Lettura dei dataset…",
     "nothingMatches": "Nessuna corrispondenza.",
@@ -1744,7 +1744,8 @@
     "examples": {
       "mean": "Temperatura media per anno",
       "rain": "Pioggia al mese in una stazione",
-      "stations": "Stazioni di un Land"
+      "stations": "Stazioni di un Land",
+      "flags": "Indicatori di qualità di un parametro (tabella lunga)"
     },
     "privacyNote": "DuckDB viene eseguito nel tuo browser. Il server riceve solo le richieste del piano, mai l'SQL.",
     "planTitle": "Piano",
@@ -1756,7 +1757,7 @@
     "planNoRequest": "Non vengono chiesti valori; la query legge solo l'elenco delle stazioni.",
     "planNoTable": "La query non nomina nessuna tabella dei fornitori, quindi viene eseguita qui così com'è.",
     "planRequest": "Stazioni: {stations}, parametri: {parameters}",
-    "rowsUpTo": "Righe: fino a circa {rows}",
+    "rowsUpTo": "Valori: fino a circa {rows}",
     "rowsUnknown": "Il numero di righe non è noto in anticipo",
     "sentLabel": "Condizioni inviate al server",
     "localLabel": "Condizioni applicate nel browser",
@@ -1794,9 +1795,9 @@
     "requestFailed": "Il server non ha potuto dare i valori di {table}. {detail}",
     "runFailed": "La query è fallita: {message}",
     "refusal": {
-      "unknown-provider": "{name} non è un fornitore. {hint} Le tabelle si chiamano fornitore.rete.tabella.",
+      "unknown-provider": "{name} non è un fornitore. {hint} I fornitori sono {providers}. Una tabella si chiama wetterdienst, poi il suo fornitore, la sua rete, la sua risoluzione e il suo dataset, come in wetterdienst.dwd.observation.daily.climate_summary.",
       "unknown-network": "{provider} non ha una rete {name}. Le sue reti sono {networks}. {hint}",
-      "unknown-table": "{name} non è una tabella dei fornitori. {hint} Le tabelle sono elencate accanto all'editor.",
+      "unknown-table": "{name} non è una tabella dei fornitori. {hint} Le stazioni di una rete sono wetterdienst.dwd.observation.stations, un dataset è wetterdienst.dwd.observation.daily.climate_summary, con .long dopo per una riga per valore. Le tabelle sono elencate accanto all'editor.",
       "needs-credentials": "{provider}.{network} richiede credenziali che questo server non ha, quindi i suoi dati non si possono chiedere.",
       "no-station": "{table} non ha nessuna condizione che nomini stazioni. Nominale con l'id (station_id = '01975'), oppure unisci la tabella stations su station_id e nominale per nome, regione o un rettangolo di latitudine e longitudine. Al server non si chiede mai tutto.",
       "no-window": "{table} non ha una finestra di tempo. Aggiungine una, per esempio timestamp BETWEEN '2020-01-01' AND '2020-12-31' oppure year(timestamp) = 2020. Al server non si chiede mai l'intera serie di una stazione.",
@@ -1807,8 +1808,47 @@
       "too-many-stations": "{table}: la query nomina {count} stazioni, e il server ne invia al massimo {maximum} per richiesta. Restringi le stazioni.",
       "too-many-rows": "{table}: sarebbero circa {rows} righe, e il server ne invia al massimo {maximum} per risposta. Restringi le stazioni, i parametri o la finestra.",
       "no-list": "L'elenco delle stazioni di {network} non è stato letto.",
-      "table-by-name": "{name}() indica una tabella con un testo, che la pagina non può leggere per pianificare la richiesta. Scrivi la tabella nel FROM, come fornitore.rete.tabella."
+      "table-by-name": "{name}() nomina una tabella con un testo, che la pagina non può leggere per pianificare la richiesta. Scrivi la tabella nel FROM, come wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} è la prima parola dei nomi delle tabelle, quindi nessun CTE, alias o tabella tuoi può chiamarsi così. Dagli un altro nome."
     },
-    "extensionNote": "Questa pagina non carica estensioni di DuckDB, quindi non è disponibile ciò che un'estensione aggiunge (file Parquet, fusi orari)."
+    "extensionNote": "Questa pagina non carica estensioni di DuckDB, quindi non è disponibile ciò che un'estensione aggiunge (file Parquet, fusi orari).",
+    "insertLong": "Inserisci {name} nella query: una riga per ogni valore, con i suoi indicatori di qualità",
+    "longLabel": ".long",
+    "planParameters": "Parametri richiesti: {names}",
+    "planParametersAll": "Ogni parametro del dataset ({count}), perché la query prende righe intere o non nomina nessuna colonna",
+    "tableRowsUpTo": "Righe della tabella: fino a circa {rows}",
+    "view": {
+      "label": "Viste del risultato",
+      "table": "Tabella",
+      "chart": "Grafico",
+      "columns": "Colonne"
+    },
+    "chart": {
+      "none": {
+        "empty": "La query non ha dato righe, quindi non c'è nulla da disegnare.",
+        "no-number": "Il risultato non ha nessuna colonna di numeri, quindi non c'è nulla da disegnare. Aggiungine una, per esempio una media.",
+        "several-times": "Il risultato ha più di una colonna di tempo, e un grafico ne vuole esattamente una. Eliminane una.",
+        "shape": "Questo risultato non ha un grafico. Un grafico vuole un tempo o una data (o una prima colonna di numeri interi, come un anno) e numeri, un testo e un numero, oppure due numeri."
+      },
+      "altLine": "Grafico a linee di {y} secondo {x}, {lines} linee",
+      "altBar": "Grafico a barre di {value} per ogni {category}",
+      "altScatter": "Grafico a dispersione di {y} contro {x}",
+      "cappedRows": "Il grafico disegna le prime {drawn} righe su {total}.",
+      "cappedLines": "Il grafico disegna le prime {drawn} linee su {total}.",
+      "cappedBars": "Il grafico disegna le prime {drawn} barre su {total}.",
+      "failed": "Non è stato possibile disegnare il grafico.",
+      "hint": "Il grafico mostra il risultato che il tuo browser tiene e non chiede nulla al server. La tabella ha gli stessi valori."
+    },
+    "columns": {
+      "loading": "Lettura delle statistiche…",
+      "failed": "Non è stato possibile leggere le statistiche delle colonne.",
+      "count": "Righe",
+      "nulls": "Senza valore",
+      "distinct": "Valori distinti",
+      "min": "Minimo",
+      "max": "Massimo",
+      "mean": "Media",
+      "std": "Deviazione standard"
+    }
   }
 }

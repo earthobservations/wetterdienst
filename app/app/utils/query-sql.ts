@@ -23,6 +23,16 @@ interface Token {
   /** The text: a word upper-cased as DuckDB matches its keywords is `upper`; a string's and a quoted name's is what they hold */
   text: string
   upper: string
+  /** Where the token is in the text of the query, as offsets of its first character and past its last */
+  start: number
+  end: number
+}
+
+export type { Token as SqlToken }
+
+/** A property the planner reads by name, kept out of what a walk over the tree visits (the tokens of a name are no nodes) */
+function hide(node: Node, key: string, value: unknown) {
+  Object.defineProperty(node, key, { value, enumerable: false })
 }
 
 /** The text could not be read as a query (a bracket or a quote is never closed): DuckDB says what is wrong with it */
@@ -37,7 +47,7 @@ const OPERATOR = /[+\-*/%<>=!~^&|@#?:]/
 export function tokenizeSql(sql: string): Token[] {
   const tokens: Token[] = []
   let i = 0
-  const push = (kind: Kind, text: string) => tokens.push({ kind, text, upper: kind === 'word' ? text.replace(/[a-z]+/g, ascii => ascii.toUpperCase()) : text })
+  const push = (kind: Kind, text: string, end: number) => tokens.push({ kind, text, upper: kind === 'word' ? text.replace(/[a-z]+/g, ascii => ascii.toUpperCase()) : text, start: i, end })
   while (i < sql.length) {
     const char = sql[i]!
     if (SPACE.test(char)) {
@@ -90,7 +100,7 @@ export function tokenizeSql(sql: string): Token[] {
           j++
         }
       }
-      push('string', text)
+      push('string', text, j)
       i = j
     }
     else if (char === '"') {
@@ -112,7 +122,7 @@ export function tokenizeSql(sql: string): Token[] {
           j++
         }
       }
-      push('ident', text)
+      push('ident', text, j)
       i = j
     }
     else if (char === '$' && /^\$(?:[A-Z_]\w*)?\$/i.test(sql.slice(i))) {
@@ -120,39 +130,57 @@ export function tokenizeSql(sql: string): Token[] {
       const end = sql.indexOf(tag, i + tag.length)
       if (end === -1)
         throw new UnreadableQuery('string')
-      push('string', sql.slice(i + tag.length, end))
+      push('string', sql.slice(i + tag.length, end), end + tag.length)
       i = end + tag.length
     }
-    else if (WORD_START.test(char)) {
+    else if (WORD_START.test(char) || (/\d/.test(char) && followsDot(tokens))) {
+      // a part of a dotted name may begin with a digit (`wetterdienst.dwd.observation.10_minutes.climate`): after a `.` that follows a name
       let j = i + 1
       while (j < sql.length && WORD.test(sql[j]!))
         j++
-      push('word', sql.slice(i, j))
+      push('word', sql.slice(i, j), j)
       i = j
+    }
+    else if (char === '.' && /\d/.test(sql[i + 1] ?? '') && endsName(tokens, i)) {
+      push('punct', char, i + 1)
+      i++
     }
     else if (/\d/.test(char) || (char === '.' && /\d/.test(sql[i + 1] ?? ''))) {
       const match = /^(?:\d(?:_?\d)*(?:\.(?!\.)(?:\d(?:_?\d)*)?)?|\.\d(?:_?\d)*)(?:e[-+]?\d(?:_?\d)*)?/i.exec(sql.slice(i))![0]
-      push('number', match)
+      push('number', match, i + match.length)
       i += match.length
     }
     else if ('(),;.[]{}'.includes(char)) {
-      push('punct', char)
+      push('punct', char, i + 1)
       i++
     }
     else if (OPERATOR.test(char)) {
       let j = i + 1
       while (j < sql.length && OPERATOR.test(sql[j]!) && !(sql.startsWith('--', j) || sql.startsWith('/*', j)))
         j++
-      push('op', sql.slice(i, j))
+      push('op', sql.slice(i, j), j)
       i = j
     }
     else {
       // a character DuckDB's lexer has a meaning for that the planner has none for: one token that nothing matches
-      push('op', char)
+      push('op', char, i + 1)
       i++
     }
   }
   return tokens
+}
+
+/** Whether the token before `at` is a name that ends where `at` begins (no space between), as `observation` of `observation.10_minutes` does */
+function endsName(tokens: Token[], at: number): boolean {
+  const last = tokens.at(-1)
+  return !!last && (last.kind === 'word' || last.kind === 'ident') && last.end === at
+}
+
+/** Whether a `.` that follows a name is the last token before `at`: what follows it is a part of a dotted name, which may begin with a digit */
+function followsDot(tokens: Token[]): boolean {
+  const dot = tokens.at(-1)
+  const before = tokens.at(-2)
+  return !!dot && dot.kind === 'punct' && dot.text === '.' && (before?.kind === 'word' || before?.kind === 'ident')
 }
 
 const isWord = (token: Token | undefined, ...words: string[]) => token?.kind === 'word' && words.includes(token.upper)
@@ -387,6 +415,9 @@ const CLAUSES = new Set(['SELECT', 'FROM', 'WHERE', 'GROUP', 'HAVING', 'QUALIFY'
 /** The words that start a join in a FROM, or end the name of a table (so are no alias) */
 const JOINERS = new Set(['JOIN', 'INNER', 'LEFT', 'RIGHT', 'FULL', 'CROSS', 'NATURAL', 'ASOF', 'POSITIONAL', 'SEMI', 'ANTI', 'OUTER', 'LATERAL'])
 
+/** The first word of the names of the page's tables, which no table, alias or CTE of a query may be called */
+export const TABLE_NAME_ROOT = 'wetterdienst'
+
 const NO_ALIAS = new Set([...JOINERS, ...CLAUSES, 'ON', 'PIVOT', 'UNPIVOT', 'TABLESAMPLE', 'AS'])
 
 interface Reader {
@@ -474,7 +505,7 @@ function readQuery(reader: Reader, tokens: Token[]) {
       if (setOperation)
         node = null
       else if (!node && (token.upper === 'SELECT' || token.upper === 'FROM'))
-        node = { type: 'SELECT_NODE', from_table: { type: 'EMPTY' }, where_clause: null }
+        node = { type: 'SELECT_NODE', from_table: { type: 'EMPTY' }, where_clause: null, implicit_select: token.upper === 'FROM' }
       clause = token.upper
       from = i + 1
     }
@@ -482,10 +513,64 @@ function readQuery(reader: Reader, tokens: Token[]) {
   close(tokens.length)
 }
 
+/** The words after which a `*` is the star of a SELECT and not a multiplication */
+const STAR_AFTER = new Set(['SELECT', 'DISTINCT', 'ALL'])
+/** What may follow a `*` that comes after a bracket (`DISTINCT ON (a) *`) and is a star, not a multiplication */
+const AFTER_STAR = new Set(['FROM', 'EXCLUDE', 'REPLACE', 'RENAME', 'LIKE', 'ILIKE', 'SIMILAR'])
+
+/**
+ * Where a clause expands to the columns of tables without naming them: `*` and `t.*` (also in `count(*)`, which no more names a column),
+ * `COLUMNS(…)` and `count()`. `all` where any table of the scope is expanded, `of` the names of the tables a `t.*` expands (the last
+ * part of a qualifier); a subquery is a scope of its own and left out. A `*` that might be a multiplication is read as a star: that
+ * only makes the planner read more columns, never fewer.
+ */
+function starsOf(tokens: Token[]): { all: boolean, of: string[] } {
+  let all = false
+  const of: string[] = []
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!
+    if (isPunct(token, '(') && isWord(tokens[i + 1], ...QUERY_START)) {
+      i = closing(tokens, i)
+    }
+    else if (isWord(token, 'COLUMNS', 'UNPACK') && isPunct(tokens[i + 1], '(')) {
+      all = true
+    }
+    else if (isWord(token, 'COUNT') && isPunct(tokens[i + 1], '(') && isPunct(tokens[i + 2], ')')) {
+      all = true
+    }
+    else if (token.kind === 'op' && token.text === '*') {
+      const before = tokens[i - 1]
+      const after = tokens[i + 1]
+      if (isPunct(before, '.')) {
+        const qualifier = tokens[i - 2]
+        if (qualifier && (qualifier.kind === 'word' || qualifier.kind === 'ident'))
+          of.push(qualifier.text.toLowerCase())
+        else
+          all = true
+      }
+      else if (!before || isPunct(before, '(') || isPunct(before, ',') || isPunct(before, '{') || (before.kind === 'word' && STAR_AFTER.has(before.upper))) {
+        all = true
+      }
+      else if ((isPunct(before, ')') || isPunct(before, ']')) && (!after || isPunct(after, ',') || isPunct(after, ')') || (after.kind === 'word' && AFTER_STAR.has(after.upper)))) {
+        all = true
+      }
+    }
+  }
+  return { all, of }
+}
+
 /** What a clause of a SELECT holds, as far as the planner reads it */
 function readClause(reader: Reader, node: Node, clause: string, tokens: Token[]) {
   if (!reader.nodes.includes(node))
     reader.nodes.push(node)
+  if (clause === 'SELECT')
+    node.implicit_select = false
+  if (clause !== 'FROM') {
+    // what expands to every column of a table (`*`, `t.*`, `COLUMNS(…)`) is none that a name says, so the planner reads all of its columns
+    const found = starsOf(tokens)
+    node.star_all = Boolean(node.star_all) || found.all
+    node.star_of = [...(node.star_of ?? []), ...found.of]
+  }
   if (clause === 'FROM') {
     node.from_table = readFrom(reader, tokens)
   }
@@ -528,6 +613,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
         path.push(tokens[at + 1]!.text)
         at += 2
       }
+      const tableToken = tokens[at - 1]
       if (isPunct(tokens[at], '(')) {
         const end = closing(tokens, at)
         nested(reader, tokens.slice(at, end + 1))
@@ -537,8 +623,16 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
       else {
         const [table, schema = '', catalog = ''] = [...path].reverse()
         result = { type: 'BASE_TABLE', catalog_name: catalog, schema_name: schema, table_name: table, alias: '' }
+        hide(result, 'table_token', tableToken)
         if (path.length > 3)
           result.table_name = path.join('.')
+        // `wetterdienst.dwd.observation.daily.climate_summary`: the parts after the first word are the name of a table of the page
+        if (path.length > 1 && path[0]!.toLowerCase() === TABLE_NAME_ROOT) {
+          result.catalog_name = ''
+          result.schema_name = ''
+          result.table_name = path.join('.')
+          result.wetterdienst = path.slice(1)
+        }
       }
     }
     else {
@@ -550,6 +644,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
     const alias = tokens[at]
     if (alias && (alias.kind === 'ident' || (alias.kind === 'word' && !NO_ALIAS.has(alias.upper)))) {
       result.alias = alias.text
+      hide(result, 'alias_token', alias)
       at++
       // a list of column names renames the table's columns: none of a condition's is then read as one of it
       if (isPunct(tokens[at], '(')) {
@@ -571,6 +666,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
       const next = tokens[at]
       if (next && (next.kind === 'ident' || (next.kind === 'word' && !NO_ALIAS.has(next.upper)))) {
         result.alias = next.text
+        hide(result, 'alias_token', next)
         at++
       }
     }
@@ -617,7 +713,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
           cases++
         else if (depth === 0 && isWord(next, 'END') && cases > 0)
           cases--
-        else if (depth === 0 && cases === 0 && (isPunct(next, ',') || (next.kind === 'word' && JOINERS.has(next.upper) && !isPunct(tokens[at + 1], '('))))
+        else if (depth === 0 && cases === 0 && (isPunct(next, ',') || (next.kind === 'word' && JOINERS.has(next.upper) && !(['LEFT', 'RIGHT'].includes(next.upper) && isPunct(tokens[at + 1], '(')))))
           break
         at++
       }
@@ -641,6 +737,9 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
  */
 export function readSql(sql: string): Node {
   const reader: Reader = { nodes: [], ctes: [] }
-  readQuery(reader, tokenizeSql(sql))
-  return { type: 'QUERY', cte_map: { map: reader.ctes }, nodes: reader.nodes }
+  const tokens = tokenizeSql(sql)
+  readQuery(reader, tokens)
+  const tree: Node = { type: 'QUERY', cte_map: { map: reader.ctes }, nodes: reader.nodes }
+  hide(tree, 'tokens', tokens)
+  return tree
 }

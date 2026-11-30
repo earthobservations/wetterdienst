@@ -1720,16 +1720,16 @@
     "title": "Zapytanie",
     "subtitle": "SQL na danych każdego dostawcy. Zapytanie wykonuje się w twojej przeglądarce; serwer wysyła tylko wiersze, które ono wskazuje.",
     "aboutButton": "O tym narzędziu",
-    "about1": "Napisz SELECT na tabelach dostawców, na przykład dwd.observation.stations. Strona odczytuje z zapytania, jakie stacje, parametry i daty wskazuje, prosi serwer dokładnie o nie tymi samymi żądaniami co Eksplorator, a resztę (złączenia, grupowania, obliczenia) wykonuje w twojej przeglądarce za pomocą DuckDB.",
+    "about1": "Napisz SELECT na tabelach dostawców, na przykład wetterdienst.dwd.observation.stations. Strona odczytuje z zapytania, jakie stacje, parametry i daty wskazuje, prosi serwer dokładnie o nie tymi samymi żądaniami co Eksplorator, a resztę (złączenia, grupowania, obliczenia) wykonuje w twojej przeglądarce za pomocą DuckDB.",
     "about2": "Zapytanie musi powiedzieć, jakich stacji chce: przez ich identyfikator, nazwę, region albo prostokąt pozycji, a przy obserwacjach także okno czasu. Bez tego zostaje odrzucone: serwera nigdy nie prosi się o wszystko. Plan pod edytorem pokazuje, o co pytany jest serwer i co przeglądarka robi sama.",
-    "about3": "Tabele to stacje sieci i jej zbiory danych, z kolumnami odpowiedzi API. Czasy są w UTC. Do serwera nie jest wysyłany żaden SQL, tylko żądania z planu.",
+    "about3": "Tabela nazywa się wetterdienst, potem jej dostawca, jej sieć i jej tabela: wetterdienst.dwd.observation.stations to stacje sieci, a wetterdienst.dwd.observation.daily.climate_summary to zbiór danych z kolumną dla każdego parametru. Pobierane są tylko parametry, które zapytanie wymienia jako kolumny. Dodaj .long, aby mieć wiersz dla każdej wartości, z jej znacznikami jakości. Czasy są w UTC. Do serwera nie jest wysyłany żaden SQL, tylko żądania z planu.",
     "tablesTitle": "Tabele",
     "filterLabel": "Filtruj tabele i parametry",
     "filterPlaceholder": "Filtruj tabele, parametry…",
     "filterHint": "Zbiory danych i parametry znajdziesz tylko w sieciach, które są otwarte.",
     "needsCredentials": "Ten serwer nie ma danych dostępu do tej sieci.",
     "insertTable": "Wstaw {name} do zapytania",
-    "insertParameter": "Wstaw {name} do zapytania",
+    "insertParameter": "Wstaw kolumnę {name} do zapytania",
     "parametersOf": "Pokaż parametry {name} ({count})",
     "loadingDatasets": "Odczytywanie zbiorów danych…",
     "nothingMatches": "Nic nie pasuje.",
@@ -1744,7 +1744,8 @@
     "examples": {
       "mean": "Średnia temperatura w roku",
       "rain": "Deszcz w miesiącu na jednej stacji",
-      "stations": "Stacje jednego kraju związkowego"
+      "stations": "Stacje jednego kraju związkowego",
+      "flags": "Znaczniki jakości jednego parametru (tabela długa)"
     },
     "privacyNote": "DuckDB działa w twojej przeglądarce. Serwer dostaje tylko żądania z planu, nigdy SQL.",
     "planTitle": "Plan",
@@ -1756,7 +1757,7 @@
     "planNoRequest": "Żadne wartości nie są pobierane; zapytanie czyta tylko listę stacji.",
     "planNoTable": "Zapytanie nie wskazuje żadnej tabeli dostawców, więc wykonuje się tu tak, jak jest.",
     "planRequest": "Stacje: {stations}, parametry: {parameters}",
-    "rowsUpTo": "Wiersze: do około {rows}",
+    "rowsUpTo": "Wartości: do około {rows}",
     "rowsUnknown": "Liczba wierszy nie jest znana z góry",
     "sentLabel": "Warunki wysyłane do serwera",
     "localLabel": "Warunki stosowane w przeglądarce",
@@ -1794,9 +1795,9 @@
     "requestFailed": "Serwer nie mógł podać wartości {table}. {detail}",
     "runFailed": "Zapytanie się nie powiodło: {message}",
     "refusal": {
-      "unknown-provider": "{name} nie jest dostawcą. {hint} Tabele nazywają się dostawca.sieć.tabela.",
+      "unknown-provider": "{name} nie jest dostawcą. {hint} Dostawcy to {providers}. Tabela nazywa się wetterdienst, potem jej dostawca, jej sieć, jej rozdzielczość i jej zbiór danych, jak w wetterdienst.dwd.observation.daily.climate_summary.",
       "unknown-network": "{provider} nie ma sieci {name}. Jego sieci to {networks}. {hint}",
-      "unknown-table": "{name} nie jest tabelą dostawców. {hint} Tabele są wymienione obok edytora.",
+      "unknown-table": "{name} nie jest tabelą dostawców. {hint} Stacje sieci to wetterdienst.dwd.observation.stations, zbiór danych to wetterdienst.dwd.observation.daily.climate_summary, z .long na końcu dla wiersza na wartość. Tabele są wymienione obok edytora.",
       "needs-credentials": "{provider}.{network} wymaga danych dostępu, których ten serwer nie ma, więc nie można prosić o jego dane.",
       "no-station": "{table} nie ma warunku, który wskazuje stacje. Wskaż je identyfikatorem (station_id = '01975') albo złącz tabelę stations po station_id i wskaż je nazwą, regionem lub prostokątem szerokości i długości geograficznej. Serwera nigdy nie prosi się o wszystko.",
       "no-window": "{table} nie ma okna czasu. Dodaj je, na przykład timestamp BETWEEN '2020-01-01' AND '2020-12-31' albo year(timestamp) = 2020. Serwera nigdy nie prosi się o cały zapis stacji.",
@@ -1807,8 +1808,47 @@
       "too-many-stations": "{table}: zapytanie wskazuje {count} stacji, a serwer wysyła najwyżej {maximum} w jednym żądaniu. Zawęź stacje.",
       "too-many-rows": "{table}: to byłoby około {rows} wierszy, a serwer wysyła najwyżej {maximum} w jednej odpowiedzi. Zawęź stacje, parametry lub okno.",
       "no-list": "Lista stacji {network} nie została odczytana.",
-      "table-by-name": "{name}() wskazuje tabelę tekstem, którego strona nie potrafi odczytać, aby zaplanować żądanie. Zapisz tabelę w FROM jako dostawca.sieć.tabela."
+      "table-by-name": "{name}() wskazuje tabelę tekstem, którego strona nie może odczytać, by zaplanować żądanie. Napisz tabelę w FROM, jak wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} to pierwsze słowo nazw tabel, więc żadne twoje CTE, alias ani tabela nie mogą się tak nazywać. Nazwij je inaczej."
     },
-    "extensionNote": "Ta strona nie ładuje żadnych rozszerzeń DuckDB, więc to, co dodaje rozszerzenie (pliki Parquet, strefy czasowe), jest niedostępne."
+    "extensionNote": "Ta strona nie ładuje żadnych rozszerzeń DuckDB, więc to, co dodaje rozszerzenie (pliki Parquet, strefy czasowe), jest niedostępne.",
+    "insertLong": "Wstaw {name} do zapytania: wiersz dla każdej wartości, z jej znacznikami jakości",
+    "longLabel": ".long",
+    "planParameters": "Żądane parametry: {names}",
+    "planParametersAll": "Każdy parametr zbioru danych ({count}), bo zapytanie bierze całe wiersze albo nie wymienia żadnej kolumny",
+    "tableRowsUpTo": "Wiersze tabeli: do około {rows}",
+    "view": {
+      "label": "Widoki wyniku",
+      "table": "Tabela",
+      "chart": "Wykres",
+      "columns": "Kolumny"
+    },
+    "chart": {
+      "none": {
+        "empty": "Zapytanie nie dało żadnych wierszy, więc nie ma czego rysować.",
+        "no-number": "Wynik nie ma żadnej kolumny z liczbami, więc nie ma czego rysować. Dodaj taką, na przykład średnią.",
+        "several-times": "Wynik ma więcej niż jedną kolumnę czasu, a wykres potrzebuje dokładnie jednej. Usuń jedną.",
+        "shape": "Ten wynik nie ma wykresu. Wykres potrzebuje czasu lub daty (albo pierwszej kolumny liczb całkowitych, jak rok) i liczb, tekstu i jednej liczby albo dwóch liczb."
+      },
+      "altLine": "Wykres liniowy {y} względem {x}, linii: {lines}",
+      "altBar": "Wykres słupkowy {value} dla każdej wartości {category}",
+      "altScatter": "Wykres punktowy {y} względem {x}",
+      "cappedRows": "Wykres rysuje pierwsze {drawn} z {total} wierszy.",
+      "cappedLines": "Wykres rysuje pierwsze {drawn} z {total} linii.",
+      "cappedBars": "Wykres rysuje pierwsze {drawn} z {total} słupków.",
+      "failed": "Nie udało się narysować wykresu.",
+      "hint": "Wykres pokazuje wynik przechowywany w twojej przeglądarce i o nic nie prosi serwera. Tabela ma te same wartości."
+    },
+    "columns": {
+      "loading": "Odczytywanie statystyk…",
+      "failed": "Nie udało się odczytać statystyk kolumn.",
+      "count": "Wiersze",
+      "nulls": "Bez wartości",
+      "distinct": "Różne wartości",
+      "min": "Najmniejsza",
+      "max": "Największa",
+      "mean": "Średnia",
+      "std": "Odchylenie standardowe"
+    }
   }
 }

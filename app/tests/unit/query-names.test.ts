@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest'
+import { wideColumns } from '../../app/utils/query-catalog'
+import { QueryEngine } from '../../app/utils/query-engine'
+import { chainsOf, networksOf, rewriteNames, unmapNames } from '../../app/utils/query-names'
+import { QueryRefused } from '../../app/utils/query-planner'
+import { tokenizeSql } from '../../app/utils/query-sql'
+import { CATALOG } from '../helpers/query-fixtures'
+import { nodeBackend } from '../helpers/query-node-backend'
+
+function refused(sql: string): QueryRefused {
+  try {
+    rewriteNames(sql, CATALOG)
+  }
+  catch (error) {
+    expect(error).toBeInstanceOf(QueryRefused)
+    return error as QueryRefused
+  }
+  throw new Error('the query was not refused')
+}
+
+const WIDE = 'wetterdienst.dwd.observation.daily.climate_summary'
+
+describe('the names of the page\'s tables, written as DuckDB holds them', () => {
+  it.each([
+    ['stations', `SELECT * FROM wetterdienst.dwd.observation.stations`, `SELECT * FROM "dwd"."observation"."stations"`],
+    ['a wide table', `SELECT * FROM ${WIDE}`, `SELECT * FROM "dwd"."observation"."daily/climate_summary"`],
+    ['a long table', `SELECT * FROM ${WIDE}.long`, `SELECT * FROM "dwd"."observation"."daily/climate_summary/long"`],
+    ['a resolution that begins with a digit', `SELECT * FROM wetterdienst.dwd.observation.10_minutes.precipitation`, `SELECT * FROM "dwd"."observation"."10_minutes/precipitation"`],
+    ['quoted parts, any case', `SELECT * FROM "WetterDienst"."DWD".observation."Daily"."Climate_Summary"."LONG"`, `SELECT * FROM "dwd"."observation"."daily/climate_summary/long"`],
+    ['spaces and comments between the parts', `SELECT * FROM wetterdienst . dwd /* x */ . observation\n.daily . climate_summary`, `SELECT * FROM "dwd"."observation"."daily/climate_summary"`],
+    ['a column after the name', `SELECT ${WIDE}.precipitation_height, ${WIDE}.long.x FROM ${WIDE}`, `SELECT "dwd"."observation"."daily/climate_summary".precipitation_height, "dwd"."observation"."daily/climate_summary/long".x FROM "dwd"."observation"."daily/climate_summary"`],
+    ['a column of stations', `SELECT wetterdienst.dwd.observation.stations.name FROM wetterdienst.dwd.observation.stations`, `SELECT "dwd"."observation"."stations".name FROM "dwd"."observation"."stations"`],
+    ['an alias after it', `SELECT w.station_id FROM ${WIDE} AS w JOIN ${WIDE}.long l USING (station_id)`, `SELECT w.station_id FROM "dwd"."observation"."daily/climate_summary" AS w JOIN "dwd"."observation"."daily/climate_summary/long" l USING (station_id)`],
+  ])('%s', (_name, sql, expected) => {
+    expect(rewriteNames(sql, CATALOG).sql).toBe(expected)
+  })
+
+  it('leaves what is no name of a table: strings, comments, quoted names, a part of another name, a word on its own', () => {
+    const sql = `SELECT 'wetterdienst.dwd.observation.stations' AS a, "wetterdienst.dwd.observation.stations" AS b, x.wetterdienst.dwd AS c, e'wetterdienst.dwd.x' AS d, $$wetterdienst.dwd.x$$ AS e /* wetterdienst.dwd.observation.stations */ FROM t -- wetterdienst.x.y`
+    expect(rewriteNames(sql, CATALOG)).toMatchObject({ sql, tables: [] })
+    expect(rewriteNames(`SELECT wetterdienst FROM t`, CATALOG).sql).toBe(`SELECT wetterdienst FROM t`)
+  })
+
+  it('names each table once, in the order of the text, with the name it is written by', () => {
+    const { tables } = rewriteNames(`SELECT * FROM ${WIDE}.long, wetterdienst.dwd.observation.stations, WETTERDIENST.DWD.OBSERVATION.DAILY.CLIMATE_SUMMARY.LONG, ${WIDE}`, CATALOG)
+    expect(tables.map(table => [table.written, table.table, table.shape])).toEqual([
+      [`${WIDE}.long`, 'daily/climate_summary/long', 'long'],
+      ['wetterdienst.dwd.observation.stations', 'stations', undefined],
+      [WIDE, 'daily/climate_summary', 'wide'],
+    ])
+  })
+
+  it('finds the networks a query names before its coverage is read', () => {
+    expect(networksOf(`SELECT * FROM ${WIDE}, wetterdienst.noaa.ghcn.daily.data, wetterdienst.nope.x.y.z, wetterdienst.dwd.mosmix.stations`, CATALOG).sort()).toEqual(['dwd.mosmix', 'dwd.observation', 'noaa.ghcn'])
+  })
+
+  it('cuts the tokens of a name where the lexer does', () => {
+    expect(chainsOf(tokenizeSql(`SELECT a.wetterdienst.b, wetterdienst.dwd.x.10_minutes.y FROM wetterdienst.`)).map(chain => chain.parts)).toEqual([['dwd', 'x', '10_minutes', 'y'], ['']])
+  })
+
+  it.each([
+    ['wetterdienst.dwdd.observation.stations', 'unknown-provider'],
+    ['wetterdienst.dwd.observations.stations', 'unknown-network'],
+    ['wetterdienst.dwd', 'unknown-network'],
+    ['wetterdienst.', 'unknown-provider'],
+    ['wetterdienst.dwd.observation', 'unknown-table'],
+    ['wetterdienst.dwd.observation.daily', 'unknown-table'],
+    ['wetterdienst.dwd.observation.daily.climate_sumary', 'unknown-table'],
+    ['wetterdienst.dwd.observation.climate_summary', 'unknown-table'],
+    ['wetterdienst.aemet.observation.stations', 'needs-credentials'],
+  ])('refuses %s as %s, before anything is asked', (name, code) => {
+    expect(refused(`SELECT * FROM ${name}`).code).toBe(code)
+  })
+
+  it('hands the closest names with the refusal, as the names are written', () => {
+    expect(refused(`SELECT * FROM wetterdienst.dwd.observation.daily.climate_sumary`).params.suggestions).toBe('wetterdienst.dwd.observation.daily.climate_summary')
+    expect(refused(`SELECT * FROM wetterdienst.dwd.observation.dayly.climate_summary`).params.suggestions).toContain('wetterdienst.dwd.observation.daily.climate_summary')
+    expect(refused(`SELECT * FROM wetterdienst.dwd.observation.stationz`).params.suggestions).toContain('wetterdienst.dwd.observation.stations')
+    expect(refused(`SELECT * FROM wetterdienst.dwdd.observation.stations`).params.suggestions).toBe('dwd')
+  })
+})
+
+describe('what DuckDB says about a query, in the names the query wrote', () => {
+  const dataset = CATALOG['dwd.observation']!.datasets![0]!
+  const tables = [
+    { provider: 'dwd', network: 'observation', table: 'daily/climate_summary', columns: wideColumns(dataset) },
+    { provider: 'dwd', network: 'observation', table: 'daily/climate_summary/long', columns: [{ name: 'station_id', type: 'VARCHAR' as const, note: '' }] },
+  ]
+  async function errorOf(sql: string): Promise<{ raw: string, mapped: string }> {
+    const engine = await QueryEngine.start(await nodeBackend())
+    const rewritten = rewriteNames(sql, CATALOG)
+    try {
+      await engine.check(rewritten.sql, tables)
+    }
+    catch (error) {
+      const raw = (error as Error).message
+      return { raw, mapped: unmapNames(raw, rewritten) }
+    }
+    finally {
+      await engine.close()
+    }
+    throw new Error('DuckDB accepted the query')
+  }
+
+  it('tells a column that is not there by the name the query gave the table', async () => {
+    const { raw, mapped } = await errorOf(`SELECT w.nope FROM ${WIDE} w`)
+    expect(raw).toContain('daily/climate_summary')
+    expect(mapped).not.toContain('daily/climate_summary"')
+    expect(mapped).toContain(`FROM ${WIDE} w`)
+    expect(mapped).toMatch(/Referenced column "w.nope"|nope/)
+  })
+
+  it('moves the caret under the line with the text it points at', async () => {
+    const { mapped } = await errorOf(`SELECT station_id, nope FROM ${WIDE} w WHERE nope > 1`)
+    const [shown, caret] = mapped.split('\n').slice(-2) as [string, string]
+    expect(shown.startsWith('LINE 1: ')).toBe(true)
+    // the caret is under the `nope` of the line it points at (the first of the two the select has) whichever name the table has
+    const at = caret.indexOf('^')
+    expect(shown.slice(at, at + 4)).toBe('nope')
+  })
+
+  it('tells a table with no such name by the names the page has for it', async () => {
+    const { mapped } = await errorOf(`SELECT * FROM ${WIDE}.long l JOIN ${WIDE} w ON l.nope = w.station_id`)
+    // DuckDB cuts the start of a long line short, so the first table's name may be cut with it
+    expect(mapped).toContain(`${WIDE} w ON l.nope`)
+    expect(mapped).not.toMatch(/"dwd"\."observation"/)
+  })
+
+  it('leaves a message with no table in it alone', async () => {
+    const { raw, mapped } = await errorOf(`SELEKT 1 FROM ${WIDE}`)
+    expect(mapped.split('\n')[0]).toBe(raw.split('\n')[0])
+  })
+})

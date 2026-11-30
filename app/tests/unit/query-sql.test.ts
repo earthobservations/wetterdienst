@@ -2,7 +2,7 @@ import type { Node } from '../../app/utils/query-sql'
 import { describe, expect, it } from 'vitest'
 import { analyse } from '../../app/utils/query-planner'
 import { readSql, tokenizeSql, UnreadableQuery } from '../../app/utils/query-sql'
-import { CATALOG } from '../helpers/query-fixtures'
+import { CATALOG, treeOf } from '../helpers/query-fixtures'
 
 // The reader of the Query page's queries (GH-4554): the tables a SELECT names and the conditions the planner may read, as the shapes
 // of DuckDB's own JSON of a query. What it does not understand it gives as opaque, which the planner leaves to the browser: so what
@@ -41,6 +41,55 @@ describe('tokens', () => {
   })
 })
 
+describe('the names of the page\'s tables', () => {
+  it('has the parts of a name as words, also where one begins with a digit, and only after a dot that follows a name', () => {
+    const texts = (sql: string) => tokenizeSql(sql).map(token => `${token.kind}:${token.text}`)
+    expect(texts(`wetterdienst.dwd.observation.10_minutes.precipitation`)).toEqual(['word:wetterdienst', 'punct:.', 'word:dwd', 'punct:.', 'word:observation', 'punct:.', 'word:10_minutes', 'punct:.', 'word:precipitation'])
+    expect(texts(`a . 5_minutes`)).toEqual(['word:a', 'punct:.', 'word:5_minutes'])
+    // a number is still one: `.5` and `1.5`, and `x .5` is an operand next to a name
+    expect(texts(`SELECT .5, 1.5, 10_000 FROM t`)).toEqual(['word:SELECT', 'number:.5', 'punct:,', 'number:1.5', 'punct:,', 'number:10_000', 'word:FROM', 'word:t'])
+  })
+
+  it('has where each token is in the text', () => {
+    const sql = `SELECT  'a b'  AS "x", t.y FROM  z`
+    for (const token of tokenizeSql(sql))
+      expect(sql.slice(token.start, token.end).replace(/^['"]|['"]$/g, '')).toBe(token.text)
+  })
+})
+
+describe('what expands to columns without naming them', () => {
+  const stars = (sql: string): { all: boolean, of: string[] }[] => readSql(sql).nodes.map((node: Node) => ({ all: node.star_all, of: node.star_of }))
+
+  it.each([
+    ['SELECT * FROM t', true, []],
+    ['SELECT DISTINCT * FROM t', true, []],
+    ['SELECT DISTINCT ON (a) * FROM t', true, []],
+    ['SELECT a, * EXCLUDE (b) FROM t', true, []],
+    ['SELECT count(*) FROM t', true, []],
+    ['SELECT count() FROM t', true, []],
+    ['SELECT COLUMNS(\'a.*\') FROM t', true, []],
+    ['SELECT columns(c -> c LIKE \'a%\') FROM t', true, []],
+    ['SELECT a FROM t HAVING count(*) > 1', true, []],
+    ['SELECT t.* FROM t', false, ['t']],
+    ['SELECT "x"."y"."T".* FROM x.y.t', false, ['t']],
+    ['SELECT a * b, a*2, (a + 1) * 3, 2 * a FROM t', false, []],
+    ['SELECT a FROM t WHERE b * 2 > 3 ORDER BY c * d', false, []],
+  ])('%s', (sql, all, of) => {
+    expect(stars(sql)).toEqual([{ all, of }])
+  })
+
+  it('leaves a subquery to its own scope', () => {
+    expect(stars(`SELECT a FROM t WHERE b IN (SELECT * FROM u)`).map(star => star.all)).toEqual([false, true])
+    expect(stars(`SELECT * FROM (SELECT a FROM t) q`).map(star => star.all)).toEqual([true, false])
+  })
+
+  it('says that a query with no SELECT is every column', () => {
+    expect(readSql(`FROM t WHERE a = 1`).nodes[0].implicit_select).toBe(true)
+    expect(readSql(`FROM t SELECT a`).nodes[0].implicit_select).toBe(false)
+    expect(readSql(`SELECT a FROM t`).nodes[0].implicit_select).toBe(false)
+  })
+})
+
 describe('the tables of a query', () => {
   const tables = (sql: string) => readSql(sql).nodes.flatMap((node: Node) => collect(node.from_table))
   function collect(node: Node): Node[] {
@@ -50,11 +99,31 @@ describe('the tables of a query', () => {
   }
 
   it('are named by up to three parts, between quotes where they need it, with an alias with or without AS', () => {
-    expect(tables(`SELECT * FROM dwd.observation."daily/climate_summary" v, dwd.observation.stations AS s JOIN x ON 1 = 1`)).toEqual([
-      { type: 'BASE_TABLE', catalog_name: 'dwd', schema_name: 'observation', table_name: 'daily/climate_summary', alias: 'v' },
-      { type: 'BASE_TABLE', catalog_name: 'dwd', schema_name: 'observation', table_name: 'stations', alias: 's' },
+    expect(tables(`SELECT * FROM a.b."c/d" v, a.b.stations AS s JOIN x ON 1 = 1`)).toEqual([
+      { type: 'BASE_TABLE', catalog_name: 'a', schema_name: 'b', table_name: 'c/d', alias: 'v' },
+      { type: 'BASE_TABLE', catalog_name: 'a', schema_name: 'b', table_name: 'stations', alias: 's' },
       { type: 'BASE_TABLE', catalog_name: '', schema_name: '', table_name: 'x', alias: '' },
     ])
+  })
+
+  it('are named by the first word and the parts after it, however the parts are written', () => {
+    const names = tables(`SELECT * FROM wetterdienst.dwd.observation.daily.climate_summary v, WetterDienst . dwd . observation . 10_minutes . precipitation . long, "wetterdienst".dwd."observation".stations`)
+    expect(names.map((table: Node) => table.wetterdienst)).toEqual([
+      ['dwd', 'observation', 'daily', 'climate_summary'],
+      ['dwd', 'observation', '10_minutes', 'precipitation', 'long'],
+      ['dwd', 'observation', 'stations'],
+    ])
+    expect(names[0]!.alias).toBe('v')
+  })
+
+  it('a bare JOIN ( opens a bracketed join: the ON before it ends, and the tables inside are read', () => {
+    const [node] = readSql(`SELECT * FROM a.b.c a JOIN a.b.d s ON a.x = s.x JOIN (a.b.c b JOIN a.b.d t ON b.x = t.x) ON b.y = a.y`).nodes
+    const names = collect(node.from_table).map((table: Node) => table.alias)
+    expect(names).toEqual(['a', 's', 'b', 't'])
+    // left( and right( are functions in an ON, as before
+    const [other] = readSql(`SELECT * FROM a.b.c a JOIN a.b.d s ON left(s.name, 1) = 'P' AND right(s.name, 1) = 'x'`).nodes
+    expect(collect(other.from_table)).toHaveLength(2)
+    expect(other.from_table.condition.type).toBe('CONJUNCTION_AND')
   })
 
   it('are not a keyword\'s alias, and a table\'s clause words end it', () => {
@@ -182,13 +251,13 @@ describe('the conditions', () => {
 })
 
 describe('what the planner makes of what it reads', () => {
-  it('names the tables of a query in all its scopes', () => {
-    const tree = readSql(`WITH d AS (SELECT * FROM dwd.observation."daily/climate_summary" WHERE station_id = '01975' AND timestamp = '2020-01-01') SELECT * FROM d JOIN dwd.observation.stations USING (station_id)`)
-    expect(analyse(tree, CATALOG).tables.map(table => table.name)).toEqual(['dwd.observation."daily/climate_summary"', 'dwd.observation.stations'])
+  it('names the tables of a query in all its scopes', async () => {
+    const tree = await treeOf(`WITH d AS (SELECT * FROM wetterdienst.dwd.observation.daily.climate_summary.long WHERE station_id = '01975' AND timestamp = '2020-01-01') SELECT * FROM d JOIN wetterdienst.dwd.observation.stations USING (station_id)`)
+    expect(analyse(tree, CATALOG).tables.map(table => table.name)).toEqual(['wetterdienst.dwd.observation.daily.climate_summary.long', 'wetterdienst.dwd.observation.stations'])
   })
 
-  it('reads no condition into a pivoted table\'s columns, whose are not the table\'s', () => {
-    const tree = readSql(`SELECT * FROM dwd.observation.stations PIVOT (count(*) FOR region IN ('Hamburg')) WHERE name = 'x'`)
+  it('reads no condition into a pivoted table\'s columns, whose are not the table\'s', async () => {
+    const tree = await treeOf(`SELECT * FROM wetterdienst.dwd.observation.stations PIVOT (count(*) FOR region IN ('Hamburg')) WHERE name = 'x'`)
     expect(analyse(tree, CATALOG).local).toEqual([{ reason: 'computed', columns: ['name'] }])
   })
 })

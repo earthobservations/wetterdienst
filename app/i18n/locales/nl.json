@@ -1720,16 +1720,16 @@
     "title": "Zoekopdracht",
     "subtitle": "SQL over de gegevens van elke aanbieder. De zoekopdracht draait in je browser; de server stuurt alleen de rijen die ze noemt.",
     "aboutButton": "Over deze tool",
-    "about1": "Schrijf een SELECT over de tabellen van de aanbieders, bijvoorbeeld dwd.observation.stations. De pagina leest uit de zoekopdracht welke stations, parameters en data ze noemt, vraagt de server precies daarom met dezelfde verzoeken als de Verkenner, en voert de rest (joins, groepen, berekeningen) in je browser uit met DuckDB.",
+    "about1": "Schrijf een SELECT over de tabellen van de aanbieders, bijvoorbeeld wetterdienst.dwd.observation.stations. De pagina leest uit de zoekopdracht welke stations, parameters en data ze noemt, vraagt de server precies daarom met dezelfde verzoeken als de Verkenner, en voert de rest (joins, groepen, berekeningen) in je browser uit met DuckDB.",
     "about2": "Een zoekopdracht moet zeggen welke stations ze wil, met hun id, hun naam, hun regio of een rechthoek van posities, en bij waarnemingen een tijdvenster. Zonder dat wordt ze geweigerd: de server wordt nooit om alles gevraagd. Het plan onder de editor laat zien wat de server wordt gevraagd en wat de browser zelf doet.",
-    "about3": "De tabellen zijn de stations van een netwerk en zijn datasets, met de kolommen van de antwoorden van de API. Tijden zijn in UTC. Er wordt geen SQL naar de server gestuurd, alleen de verzoeken van het plan.",
+    "about3": "Een tabel heet wetterdienst, dan zijn aanbieder, zijn netwerk en zijn tabel: wetterdienst.dwd.observation.stations zijn de stations van een netwerk, en wetterdienst.dwd.observation.daily.climate_summary is een dataset, met een kolom voor elke parameter. Alleen de parameters die de zoekopdracht als kolommen noemt, worden opgevraagd. Voeg .long toe voor een rij per waarde, met zijn kwaliteitsvlaggen. Tijden zijn in UTC. Er wordt geen SQL naar de server gestuurd, alleen de verzoeken van het plan.",
     "tablesTitle": "Tabellen",
     "filterLabel": "Tabellen en parameters filteren",
     "filterPlaceholder": "Tabellen, parameters filteren…",
     "filterHint": "Datasets en parameters worden alleen gevonden in netwerken die je hebt geopend.",
     "needsCredentials": "Deze server heeft geen inloggegevens voor dit netwerk.",
     "insertTable": "{name} in de zoekopdracht zetten",
-    "insertParameter": "{name} in de zoekopdracht zetten",
+    "insertParameter": "De kolom {name} in de zoekopdracht zetten",
     "parametersOf": "De parameters van {name} tonen ({count})",
     "loadingDatasets": "De datasets worden gelezen…",
     "nothingMatches": "Niets komt overeen.",
@@ -1744,7 +1744,8 @@
     "examples": {
       "mean": "Gemiddelde temperatuur per jaar",
       "rain": "Regen per maand bij één station",
-      "stations": "Stations van een deelstaat"
+      "stations": "Stations van een deelstaat",
+      "flags": "Kwaliteitsvlaggen van één parameter (lange tabel)"
     },
     "privacyNote": "DuckDB draait in je browser. De server krijgt alleen de verzoeken van het plan, nooit de SQL.",
     "planTitle": "Plan",
@@ -1756,7 +1757,7 @@
     "planNoRequest": "Er worden geen waarden gevraagd; de zoekopdracht leest alleen de lijst van stations.",
     "planNoTable": "De zoekopdracht noemt geen tabel van de aanbieders en draait daarom hier zoals ze is.",
     "planRequest": "Stations: {stations}, parameters: {parameters}",
-    "rowsUpTo": "Rijen: tot ongeveer {rows}",
+    "rowsUpTo": "Waarden: tot ongeveer {rows}",
     "rowsUnknown": "Het aantal rijen is vooraf niet bekend",
     "sentLabel": "Voorwaarden die naar de server gaan",
     "localLabel": "Voorwaarden die de browser toepast",
@@ -1794,9 +1795,9 @@
     "requestFailed": "De server kon de waarden van {table} niet geven. {detail}",
     "runFailed": "De zoekopdracht is mislukt: {message}",
     "refusal": {
-      "unknown-provider": "{name} is geen aanbieder. {hint} Tabellen heten aanbieder.netwerk.tabel.",
+      "unknown-provider": "{name} is geen aanbieder. {hint} De aanbieders zijn {providers}. Een tabel heet wetterdienst, dan zijn aanbieder, zijn netwerk, zijn resolutie en zijn dataset, zoals in wetterdienst.dwd.observation.daily.climate_summary.",
       "unknown-network": "{provider} heeft geen netwerk {name}. De netwerken zijn {networks}. {hint}",
-      "unknown-table": "{name} is geen tabel van de aanbieders. {hint} De tabellen staan naast de editor.",
+      "unknown-table": "{name} is geen tabel van de aanbieders. {hint} De stations van een netwerk zijn wetterdienst.dwd.observation.stations, een dataset is wetterdienst.dwd.observation.daily.climate_summary, met .long erachter voor een rij per waarde. De tabellen staan naast de editor.",
       "needs-credentials": "{provider}.{network} heeft inloggegevens nodig die deze server niet heeft, dus de gegevens kunnen niet worden opgevraagd.",
       "no-station": "{table} heeft geen voorwaarde die stations noemt. Noem ze met hun id (station_id = '01975'), of koppel de tabel stations op station_id en noem ze met naam, regio of een rechthoek van breedte- en lengtegraad. De server wordt nooit om alles gevraagd.",
       "no-window": "{table} heeft geen tijdvenster. Voeg er een toe, bijvoorbeeld timestamp BETWEEN '2020-01-01' AND '2020-12-31' of year(timestamp) = 2020. De server wordt nooit om de hele reeks van een station gevraagd.",
@@ -1807,8 +1808,47 @@
       "too-many-stations": "{table}: de zoekopdracht noemt {count} stations, en de server stuurt er hoogstens {maximum} per verzoek. Beperk de stations.",
       "too-many-rows": "{table}: dat zouden ongeveer {rows} rijen zijn, en de server stuurt er hoogstens {maximum} per antwoord. Beperk de stations, de parameters of het venster.",
       "no-list": "De lijst van stations van {network} is niet gelezen.",
-      "table-by-name": "{name}() noemt een tabel met een tekst, die de pagina niet kan lezen om het verzoek te plannen. Schrijf de tabel in de FROM, als aanbieder.netwerk.tabel."
+      "table-by-name": "{name}() noemt een tabel met een tekst, die de pagina niet kan lezen om het verzoek te plannen. Schrijf de tabel in de FROM, zoals wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} is het eerste woord van de namen van de tabellen, dus geen CTE, alias of tabel van jezelf kan zo heten. Geef het een andere naam."
     },
-    "extensionNote": "Deze pagina laadt geen DuckDB-extensies, dus wat een extensie toevoegt (Parquet-bestanden, tijdzones) is niet beschikbaar."
+    "extensionNote": "Deze pagina laadt geen DuckDB-extensies, dus wat een extensie toevoegt (Parquet-bestanden, tijdzones) is niet beschikbaar.",
+    "insertLong": "{name} in de zoekopdracht zetten: een rij per waarde, met zijn kwaliteitsvlaggen",
+    "longLabel": ".long",
+    "planParameters": "Opgevraagde parameters: {names}",
+    "planParametersAll": "Elke parameter van de dataset ({count}), omdat de zoekopdracht hele rijen neemt of geen kolom noemt",
+    "tableRowsUpTo": "Rijen van de tabel: tot ongeveer {rows}",
+    "view": {
+      "label": "Weergaven van het resultaat",
+      "table": "Tabel",
+      "chart": "Grafiek",
+      "columns": "Kolommen"
+    },
+    "chart": {
+      "none": {
+        "empty": "De zoekopdracht gaf geen rijen, dus er valt niets te tekenen.",
+        "no-number": "Het resultaat heeft geen kolom met getallen, dus er valt niets te tekenen. Voeg er een toe, bijvoorbeeld een gemiddelde.",
+        "several-times": "Het resultaat heeft meer dan één tijdkolom, en een grafiek heeft er precies één nodig. Laat er een weg.",
+        "shape": "Dit resultaat heeft geen grafiek. Een grafiek heeft een tijd of een datum nodig (of een eerste kolom met hele getallen, zoals een jaar) en getallen, een tekst en een getal, of twee getallen."
+      },
+      "altLine": "Lijngrafiek van {y} over {x}, {lines} lijnen",
+      "altBar": "Staafgrafiek van {value} voor elke {category}",
+      "altScatter": "Spreidingsgrafiek van {y} tegen {x}",
+      "cappedRows": "De grafiek tekent de eerste {drawn} van {total} rijen.",
+      "cappedLines": "De grafiek tekent de eerste {drawn} van {total} lijnen.",
+      "cappedBars": "De grafiek tekent de eerste {drawn} van {total} staven.",
+      "failed": "De grafiek kon niet worden getekend.",
+      "hint": "De grafiek toont het resultaat dat je browser bewaart en vraagt de server om niets. De tabel heeft dezelfde waarden."
+    },
+    "columns": {
+      "loading": "De statistieken worden gelezen…",
+      "failed": "De statistieken van de kolommen konden niet worden gelezen.",
+      "count": "Rijen",
+      "nulls": "Zonder waarde",
+      "distinct": "Verschillende waarden",
+      "min": "Kleinste",
+      "max": "Grootste",
+      "mean": "Gemiddelde",
+      "std": "Standaardafwijking"
+    }
   }
 }

@@ -1,6 +1,7 @@
-import type { QueryCatalog, QueryNetwork } from './query-catalog'
+import type { QueryCatalog, QueryNetwork, TableShape } from './query-catalog'
+import type { SqlToken } from './query-sql'
 import type { RowLimits } from './row-window'
-import { defaultDataset, nearest, networkKey, STATIONS_COLUMNS, STATIONS_TABLE, tableName, VALUES_COLUMNS } from './query-catalog'
+import { defaultDataset, engineTable, LONG_PART, NAME_ROOT, nearest, networkKey, STATIONS_COLUMNS, STATIONS_TABLE, VALUES_COLUMNS, wideColumns, writtenName } from './query-catalog'
 import { aboutRows, estimateRows } from './row-window'
 import { timestampDate } from './timestamp'
 
@@ -15,6 +16,12 @@ import { timestampDate } from './timestamp'
 // `ON`, which may be an `OR` of such conditions of one table. What is sent is never narrower than what the condition lets through
 // (a window is sent in whole days, so the whole of the last day comes). Everything else (an `OR` that mixes tables, a subquery, a
 // computed value, a condition on `value`) only filters what was fetched.
+//
+// A dataset's table is wide, a column for each parameter (the long one, `….long`, has a row for each value). What is fetched of a wide
+// table is the parameters the query names as columns of it, in any clause; where it expands the columns (`*`, `t.*`, `COLUMNS(…)`,
+// the table as a whole, a list that renames its columns, a NATURAL join, a PIVOT) or names none, every parameter of the dataset, so that
+// a column is never left out for being unread. Which parameters are asked for is the one thing that decides which rows a wide table has: a
+// row is a station and a timestamp at which one of them has a value.
 //
 // A values table is read only if the query says which stations (by a condition that is sent) and, for a network of observations, which
 // window (a forecast is read for its latest issue, which is what it has no window for): it is refused with that hint otherwise, never read whole and never cut. Two references to one table (a
@@ -39,6 +46,7 @@ export type RefusalCode
     | 'too-many-rows'
     | 'no-list'
     | 'table-by-name'
+    | 'reserved-name'
 
 /** Why a query is not run, as data: the page words it in the reader's language (`query.refusal.<code>`) */
 export class QueryRefused extends Error {
@@ -60,7 +68,11 @@ export interface TableRef {
   network: string
   /** `daily/climate_summary` for a values table */
   dataset?: string
-  /** The three-part name, as it is written: `dwd.observation."daily/climate_summary"` */
+  /** A values table is wide (a column for each parameter) or long (a row for each value) */
+  shape?: TableShape
+  /** The table in the schema of its network, as the engine holds it: `stations`, `daily/climate_summary`, `daily/climate_summary/long` */
+  table: string
+  /** The name as the query writes it: `wetterdienst.dwd.observation.daily.climate_summary` */
   name: string
 }
 
@@ -90,6 +102,8 @@ interface Occurrence {
   network: QueryNetwork | null
   /** The component of the `station_id` links (a join on the station id puts two tables in one) */
   group: number
+  /** Whether the query takes every column of the table without naming them: all the parameters of a wide table are then read */
+  everything: boolean
 }
 
 /** A condition that is sent to the server, in words that are not the app's to translate (SQL) */
@@ -124,6 +138,8 @@ export interface ValuesNeed {
   /** The station conditions that bear on this reference, ANDed (its own and those of the tables joined to it on the station id) */
   stations: Cond[]
   parameters: Cond[]
+  /** The columns of a wide table the reference names, in the order of the dataset; null where it is all of them (and for a long table) */
+  columns: string[] | null
   /** The days the references's conditions leave: null where open */
   lo: string | null
   hi: string | null
@@ -166,19 +182,35 @@ function constant(node: Ast): string | number | undefined {
   return undefined
 }
 
-/** A day (`2020-01-31`) from a text or a cast of a text to a date or a timestamp, or undefined */
+/** The casts that apply a text's offset: with no ICU, DuckDB reads these two as the UTC moment, the others as the wall clock of the text */
+const UTC_CASTS = new Set(['TIMESTAMPTZ', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP_NS'])
+
+/**
+ * A day (`2020-01-31`) from a text or a cast of a text to a date or a timestamp, or undefined. A text and the casts to DATE,
+ * TIMESTAMP, TIMESTAMP_S and TIMESTAMP_MS name the day the text writes, whatever offset follows (this build has no ICU, so DuckDB reads
+ * `2020-01-01 22:00:00-05:00` as a TIMESTAMP at 22:00 on the 1st); TIMESTAMPTZ and TIMESTAMP_NS apply the offset, so they name the UTC
+ * day, the 2nd for that text (tests/unit/query-engine.test.ts holds each cast to the engine).
+ */
 function dayOf(node: Ast): string | undefined {
   let text: unknown
-  if (isNode(node) && node.class === 'CAST' && ['DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP_MS', 'TIMESTAMP_S', 'TIMESTAMP_NS'].includes(node.cast_type?.id))
+  let utc = false
+  if (isNode(node) && node.class === 'CAST' && ['DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP_MS', 'TIMESTAMP_S', 'TIMESTAMP_NS'].includes(node.cast_type?.id)) {
     text = constant(node.child)
-  else
+    utc = UTC_CASTS.has(node.cast_type.id)
+  }
+  else {
     text = constant(node)
+  }
   if (typeof text !== 'string')
     return undefined
-  // the day as the text writes it, whatever offset follows: this build has no ICU, so DuckDB reads `2020-01-01 22:00:00-05:00` as a
-  // TIMESTAMP at 22:00 on the 1st (tests/unit/query-engine.test.ts holds that to the engine)
-  if (!timestampDate(text))
+  const moment = timestampDate(text)
+  if (!moment)
     return undefined
+  if (utc) {
+    // a year of six digits is written with a sign: not a day this reads, so the condition runs in the browser
+    const day = moment.toISOString().slice(0, 10)
+    return /^\d{4}-/.test(day) ? day : undefined
+  }
   return /^\d{4}-\d{2}-\d{2}/.exec(text)?.[0]
 }
 
@@ -202,17 +234,6 @@ STATION_COLUMNS.delete('parameter')
 
 // -- the analysis ---------------------------------------------------------------------------------------------------------
 
-/** The provider and network each table the query names belongs to, so the page can read their coverage before the query is analysed */
-export function networksNamed(ast: Ast): string[] {
-  const ctes = cteNames(ast)
-  const found = new Set<string>()
-  for (const node of walk(ast)) {
-    if (node.type === 'BASE_TABLE' && node.catalog_name && !ctes.has(String(node.table_name).toLowerCase()))
-      found.add(`${node.catalog_name}.${node.schema_name}`.toLowerCase())
-  }
-  return [...found]
-}
-
 /**
  * Throws {@link QueryRefused} for a table named by a text (`query_table('dwd.observation.stations')`), which the page cannot plan a
  * request for. The page asks before DuckDB reads the query, which would only say that the table is not there.
@@ -224,19 +245,32 @@ export function refuseTablesByName(ast: Ast): void {
   }
 }
 
-/** The tables the query names that are not its own CTEs, as written (lower case): `[provider, network, table]`, or fewer parts where a name has fewer */
-export function tablesNamed(ast: Ast): string[][] {
+/**
+ * Throws {@link QueryRefused} for what the page does not let a query write, before any name is read: `wetterdienst`, the first word of
+ * every name of a table, as the name of a CTE, an alias or a table (in any case, quoted or not), and a table whose name is none of
+ * the page's (`dwd.observation.stations`, the form names had before): the one way to name a table is `wetterdienst.<provider>.<network>.…`.
+ * Read on the query as it was written, not as `rewriteNames` leaves it.
+ */
+export function vetNames(ast: Ast): void {
   const ctes = cteNames(ast)
-  const found = new Map<string, string[]>()
+  if (ctes.has(NAME_ROOT))
+    throw new QueryRefused('reserved-name', { name: NAME_ROOT })
   for (const node of walk(ast)) {
-    if (node.type !== 'BASE_TABLE')
+    if (typeof node.alias === 'string' && node.alias.toLowerCase() === NAME_ROOT)
+      throw new QueryRefused('reserved-name', { name: NAME_ROOT })
+    if (node.type !== 'BASE_TABLE' || Array.isArray(node.wetterdienst))
       continue
     const parts = [node.catalog_name, node.schema_name, node.table_name].filter(Boolean).map((part: unknown) => String(part))
+    if (parts.length === 1 && parts[0]!.toLowerCase() === NAME_ROOT)
+      throw new QueryRefused('reserved-name', { name: NAME_ROOT })
     if (parts.length === 1 && ctes.has(parts[0]!.toLowerCase()))
       continue
-    found.set(parts.map(part => part.toLowerCase()).join('.'), parts)
+    throw new QueryRefused('unknown-table', {
+      name: parts.join('.'),
+      suggestions: parts.length > 1 ? `${NAME_ROOT}.${parts.map(part => part.replace(/\//g, '.')).join('.')}` : '',
+      network: '',
+    })
   }
-  return [...found.values()]
 }
 
 function cteNames(ast: Ast): Set<string> {
@@ -266,40 +300,67 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
   const local: LocalCondition[] = []
   const handled = new Set<unknown>()
 
+  /**
+   * The table of a name in the query as `rewriteNames` left it: the provider's database, the network's schema and the table in it. A name
+   * the page did not write (the query as it was written goes through {@link vetNames}) is refused as unknown.
+   */
   function refOf(node: Ast): TableRef | null {
     const [catalogName, schemaName, name] = [node.catalog_name, node.schema_name, node.table_name].map((part: unknown) => String(part ?? '').toLowerCase())
     if (!catalogName && !schemaName && ctes.has(name!))
       return null
     const written = [node.catalog_name, node.schema_name, node.table_name].filter(Boolean).join('.')
-    if (!catalogName) {
-      throw new QueryRefused('unknown-table', {
-        name: written,
-        suggestions: '',
-      })
-    }
-    const network = catalog[networkKey(catalogName, schemaName!)]
-    if (!network) {
-      const providers = [...new Set(Object.values(catalog).map(entry => entry.provider))]
-      if (!providers.includes(catalogName)) {
-        throw new QueryRefused('unknown-provider', { name: node.catalog_name, suggestions: nearest(catalogName, providers).join(', ') })
-      }
-      const networks = Object.values(catalog).filter(entry => entry.provider === catalogName).map(entry => entry.network)
-      throw new QueryRefused('unknown-network', { provider: catalogName, name: node.schema_name || '', suggestions: nearest(schemaName!, networks).join(', '), networks: networks.join(', ') })
-    }
+    const network = catalogName && schemaName ? catalog[networkKey(catalogName, schemaName)] : undefined
+    if (!network)
+      throw new QueryRefused('unknown-table', { name: written, suggestions: '', network: '' })
     if (!network.usable)
       throw new QueryRefused('needs-credentials', { provider: network.provider, network: network.network })
     if (name === STATIONS_TABLE)
-      return remember({ kind: 'stations', provider: network.provider, network: network.network, name: tableName(network.provider, network.network, STATIONS_TABLE) })
-    const dataset = network.datasets?.find(entry => entry.key.toLowerCase() === name)
-    if (!dataset) {
-      const keys = (network.datasets ?? []).map(entry => entry.key)
-      throw new QueryRefused('unknown-table', { name: written, suggestions: nearest(name!, [STATIONS_TABLE, ...keys]).join(', '), network: `${network.provider}.${network.network}` })
-    }
-    return remember({ kind: 'values', provider: network.provider, network: network.network, dataset: dataset.key, name: tableName(network.provider, network.network, dataset.key) })
+      return remember({ kind: 'stations', provider: network.provider, network: network.network, table: STATIONS_TABLE, name: writtenName(network.provider, network.network, {}) })
+    const shape: TableShape = name!.endsWith(`/${LONG_PART}`) ? 'long' : 'wide'
+    const key = shape === 'long' ? name!.slice(0, -LONG_PART.length - 1) : name!
+    const dataset = network.datasets?.find(entry => entry.key.toLowerCase() === key)
+    if (!dataset)
+      throw new QueryRefused('unknown-table', { name: written, suggestions: '', network: `${network.provider}.${network.network}` })
+    return remember({ kind: 'values', provider: network.provider, network: network.network, dataset: dataset.key, shape, table: engineTable(dataset.key, shape), name: writtenName(network.provider, network.network, { dataset: dataset.key, shape }) })
   }
 
   function remember(ref: TableRef): TableRef {
     return tables.get(ref.name) ?? (tables.set(ref.name, ref), ref)
+  }
+
+  // the names the query writes, for what a wide table's parameters it names: any word or quoted name of the text, in any clause of any
+  // scope (a subquery may name a column of the query around it), whatever it is qualified by: a name that is no column of the table only
+  // makes the page ask for a parameter more
+  const tokens: SqlToken[] = Array.isArray(ast?.tokens) ? ast.tokens : []
+  const written = new Set(tokens.filter(token => token.kind === 'word' || token.kind === 'ident').map(token => token.text.toLowerCase()))
+  const declared = new Set<SqlToken>()
+  for (const node of walk(ast)) {
+    if (node.type === 'BASE_TABLE') {
+      for (const token of [node.table_token, node.alias_token] as (SqlToken | undefined)[]) {
+        if (token)
+          declared.add(token)
+      }
+    }
+  }
+
+  /** Whether the name a table goes by (its alias, else its name) is written where it is no qualifier: `SELECT t`, `to_json(t)`: the row as a whole */
+  function isUsedWhole(from: Ast): boolean {
+    const own: SqlToken | undefined = from.alias ? from.alias_token : from.table_token
+    if (!own)
+      return true
+    const name = own.text.toLowerCase()
+    return tokens.some((token, index) => (token.kind === 'word' || token.kind === 'ident') && token.text.toLowerCase() === name && !declared.has(token)
+      && !(tokens[index + 1]?.kind === 'punct' && tokens[index + 1]!.text === '.') && !(tokens[index - 1]?.kind === 'punct' && tokens[index - 1]!.text === '.'))
+  }
+
+  /** The parameters of a wide table's dataset a reference names, in the dataset's order; null for every one of them (and for a long table) */
+  function columnsOf(occ: Occurrence): string[] | null {
+    if (occ.ref?.kind !== 'values' || occ.ref.shape !== 'wide' || occ.everything)
+      return null
+    const dataset = occ.network?.datasets?.find(entry => entry.key === occ.ref!.dataset)
+    const named = (dataset?.parameters ?? []).map(parameter => parameter.name).filter(name => written.has(name.toLowerCase()))
+    // none named: the rows are those at which any parameter has a value, which is the whole dataset
+    return named.length ? named : null
   }
 
   function analyseNode(select: Ast) {
@@ -315,16 +376,20 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
         handled.add(from)
         const ref = refOf(from)
         const network = ref ? catalog[networkKey(ref.provider, ref.network)]! : null
-        const columns = ref?.kind === 'stations' ? STATIONS_COLUMNS : VALUES_COLUMNS
         const alias = String(from.alias || '').toLowerCase()
+        const columns = !ref
+          ? []
+          : ref.kind === 'stations' ? STATIONS_COLUMNS : ref.shape === 'long' ? VALUES_COLUMNS : wideColumns(network!.datasets!.find(entry => entry.key === ref.dataset)!)
+        const names = alias ? [alias] : [String(from.table_name).toLowerCase()]
         occurrences.push({
           id: occurrences.length,
           ref,
-          names: alias ? [alias] : [String(from.table_name).toLowerCase()],
+          names,
           // a table that is pivoted or unpivoted has other columns than its own: none of a condition's is read as one of it
           columns: new Set(ref && !from.opaque_columns ? columns.map(column => column.name) : []),
           network,
           group: occurrences.length,
+          everything: Boolean(from.opaque_columns) || Boolean(select.star_all) || Boolean(select.implicit_select) || names.some(name => (select.star_of ?? []).includes(name)) || isUsedWhole(from),
         })
       }
       else if (from.type === 'JOIN') {
@@ -332,6 +397,11 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
         fromRefs(from.left)
         const leftEnd = occurrences.length
         fromRefs(from.right)
+        // a NATURAL join joins on every column the two have in common, the parameters among them
+        if (from.ref_type === 'NATURAL') {
+          for (let index = before; index < occurrences.length; index++)
+            occurrences[index]!.everything = true
+        }
         const using: string[] = (from.using_columns ?? []).map((name: string) => String(name).toLowerCase())
         if (using.includes('station_id')) {
           for (let left = before; left < leftEnd; left++) {
@@ -541,49 +611,67 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
         // an OR sends nothing unless every branch says something of the one table and the one thing it sends
         if (branches.includes(null))
           return null
-        for (const [kind, occ] of aboutOf(branches as Cond[])) {
-          const items = (branches as Cond[]).map(branch => restrict(branch, kind, occ))
-          if (!items.includes(null))
-            return { t: 'or', kind, occ, items: items as Cond[] }
-        }
-        return null
+        return orsOf(branches as Cond[])[0] ?? null
       }
       return leafOf(expr)
+    }
+
+    /** What an OR of conditions says of each kind of thing of each table that every branch says something of: one OR for each */
+    function orsOf(branches: Cond[]): Cond[] {
+      const found: Cond[] = []
+      for (const [kind, occ] of aboutOf(branches)) {
+        const items = branches.map(branch => restrict(branch, kind, occ))
+        if (!items.includes(null))
+          found.push({ t: 'or', kind, occ, items: items as Cond[] })
+      }
+      return found
+    }
+
+    /** The conditions a top-level condition sends: an OR that says something of the stations and something of the parameters sends both */
+    function sentOf(expr: Ast): Cond[] {
+      if (isNode(expr) && expr.type === 'CONJUNCTION_OR') {
+        const branches = expr.children.map(condOf)
+        return branches.includes(null) ? [] : orsOf(branches as Cond[])
+      }
+      const cond = condOf(expr)
+      return cond ? [cond] : []
     }
 
     const stationConds = new Map<number, Cond[]>()
     const parameterConds = new Map<number, Cond[]>()
     const windows = new Map<number, { lo: string | null, hi: string | null }>()
     for (const conj of conjs) {
-      const cond = condOf(conj)
-      if (!cond) {
+      const sends = sentOf(conj)
+      if (!sends.length) {
         local.push(localOf(conj))
         continue
       }
-      const target = occurrences[cond.occ]!
-      const text = describe(cond)
-      if (cond.kind === 'station') {
-        // on every table joined on the station id: the stations the condition leaves are the only ones any of them can have a row of
-        const reached = occurrences.filter(other => other.ref?.kind === 'values' && other.group === target.group)
-        for (const other of reached)
-          stationConds.set(other.id, [...(stationConds.get(other.id) ?? []), cond])
-        // a condition on stations that no values table is joined to has nothing to narrow: it filters the list here
-        if (!reached.length) {
-          local.push({ reason: 'stations', columns: [conditionLabel(cond)] })
-          continue
+      for (const cond of sends) {
+        const target = occurrences[cond.occ]!
+        const text = describe(cond)
+        if (cond.kind === 'station') {
+          // on every table joined on the station id: the stations the condition leaves are the only ones any of them can have a row of
+          const reached = occurrences.filter(other => other.ref?.kind === 'values' && other.group === target.group)
+          for (const other of reached)
+            stationConds.set(other.id, [...(stationConds.get(other.id) ?? []), cond])
+          // a condition on stations that no values table is joined to has nothing to narrow: it filters the list here
+          if (!reached.length) {
+            local.push({ reason: 'stations', columns: [conditionLabel(cond)] })
+            continue
+          }
         }
+        else if (cond.kind === 'parameter') {
+          parameterConds.set(target.id, [...(parameterConds.get(target.id) ?? []), cond])
+        }
+        else if (cond.t === 'window') {
+          const current = windows.get(target.id) ?? { lo: null, hi: null }
+          windows.set(target.id, {
+            lo: cond.lo && (!current.lo || cond.lo > current.lo) ? cond.lo : current.lo,
+            hi: cond.hi && (!current.hi || cond.hi < current.hi) ? cond.hi : current.hi,
+          })
+        }
+        sent.push({ table: target.ref!.name, kind: cond.kind, text })
       }
-      else if (cond.kind === 'parameter') {
-        parameterConds.set(target.id, [...(parameterConds.get(target.id) ?? []), cond])
-      }
-      else if (cond.t === 'window') {
-        const current = windows.get(target.id) ?? { lo: null, hi: null }
-        windows.set(target.id, {
-          lo: cond.lo && (!current.lo || cond.lo > current.lo) ? cond.lo : current.lo,
-          hi: cond.hi && (!current.hi || cond.hi < current.hi) ? cond.hi : current.hi,
-        })
-      }
-      sent.push({ table: target.ref!.name, kind: cond.kind, text })
     }
 
     for (const occ of occurrences) {
@@ -593,7 +681,7 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
         tables.set(occ.ref.name, occ.ref)
       if (occ.ref.kind === 'values') {
         const window = windows.get(occ.id)
-        needs.push({ ref: occ.ref, stations: stationConds.get(occ.id) ?? [], parameters: parameterConds.get(occ.id) ?? [], lo: window?.lo ?? null, hi: window?.hi ?? null })
+        needs.push({ ref: occ.ref, stations: stationConds.get(occ.id) ?? [], parameters: parameterConds.get(occ.id) ?? [], columns: columnsOf(occ), lo: window?.lo ?? null, hi: window?.hi ?? null })
       }
     }
   }
@@ -608,7 +696,7 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
     if (node.type === 'BASE_TABLE' && !handled.has(node)) {
       const ref = refOf(node)
       if (ref?.kind === 'values')
-        needs.push({ ref, stations: [], parameters: [], lo: null, hi: null })
+        needs.push({ ref, stations: [], parameters: [], columns: null, lo: null, hi: null })
     }
   }
 
@@ -793,6 +881,10 @@ export interface ValuesRequest {
   /** The parameters named; null where the whole dataset is asked for */
   parameters: string[] | null
   parameterCount: number
+  /** The parameters asked for, named or all of the dataset's */
+  fetched: string[]
+  /** An upper bound of the rows of a wide table that these values make: a row is a station and a timestamp, whatever the parameters */
+  tableRows: number | null
   /** The window in whole days, null where the network wants none and none was given */
   window: { start: string, end: string } | null
   /** An upper bound of the rows, null where nothing can be said */
@@ -855,7 +947,16 @@ export function resolve(analysis: Analysis, catalog: QueryCatalog, lists: Statio
     const known = dataset.parameters.map(parameter => parameter.name)
     const candidates = (): Candidate[] => known.map(parameter => ({ id: parameter, value: parameter }))
     let parameters: string[] | null = null
-    if (group.every(need => need.parameters.length)) {
+    if (ref.shape === 'wide') {
+      // the parameters the references name as columns, all of the dataset where one of them names none or takes every column
+      if (group.every(need => need.columns)) {
+        const wanted = new Set(group.flatMap(need => need.columns!))
+        parameters = known.filter(parameter => wanted.has(parameter))
+        if (parameters.length === known.length)
+          parameters = null
+      }
+    }
+    else if (group.every(need => need.parameters.length)) {
       const wanted = new Set<string>()
       for (const need of group)
         intersection(need.parameters.map(cond => setOf(cond, candidates))).forEach(parameter => wanted.add(parameter))
@@ -888,6 +989,9 @@ export function resolve(analysis: Analysis, catalog: QueryCatalog, lists: Statio
       range: window ? { startDate: window.start, endDate: window.end } : undefined,
       now,
     })
+    const wideEstimate = ref.shape === 'wide' && parameterCount > 1
+      ? estimateRows({ resolution: dataset.resolution as never, records: ids.map(id => listed.get(id) ?? {}), parameterCount: 1, range: window ? { startDate: window.start, endDate: window.end } : undefined, now })
+      : estimate
     if (options.limits.max_rows > 0 && estimate.rows !== null && estimate.rows > options.limits.max_rows)
       throw new QueryRefused('too-many-rows', { table: name, rows: aboutRows(estimate.rows), maximum: options.limits.max_rows })
 
@@ -908,6 +1012,8 @@ export function resolve(analysis: Analysis, catalog: QueryCatalog, lists: Statio
       stations: ids,
       parameters,
       parameterCount,
+      fetched: parameters ?? known,
+      tableRows: ref.shape === 'wide' ? wideEstimate.rows : estimate.rows,
       window,
       rows: estimate.rows,
       unknownRecords: estimate.unknown,

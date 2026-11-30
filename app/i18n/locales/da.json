@@ -1720,16 +1720,16 @@
     "title": "Forespørgsel",
     "subtitle": "SQL over data fra alle udbydere. Forespørgslen kører i din browser; serveren sender kun de rækker, den nævner.",
     "aboutButton": "Om dette værktøj",
-    "about1": "Skriv en SELECT over udbydernes tabeller, for eksempel dwd.observation.stations. Siden læser i forespørgslen, hvilke stationer, parametre og datoer den nævner, beder serveren om præcis dem med de samme forespørgsler som Udforskeren, og kører resten (joins, grupper, beregninger) i din browser med DuckDB.",
+    "about1": "Skriv en SELECT over udbydernes tabeller, for eksempel wetterdienst.dwd.observation.stations. Siden læser i forespørgslen, hvilke stationer, parametre og datoer den nævner, beder serveren om præcis dem med de samme forespørgsler som Udforskeren, og kører resten (joins, grupper, beregninger) i din browser med DuckDB.",
     "about2": "En forespørgsel skal sige, hvilke stationer den vil have, med deres id, navn, region eller et rektangel af positioner, og for observationer et tidsvindue. Uden det afvises den: serveren bliver aldrig spurgt om alt. Planen under editoren viser, hvad serveren bliver spurgt om, og hvad browseren gør selv.",
-    "about3": "Tabellerne er stationerne i et netværk og dets datasæt, med kolonnerne fra API'ets svar. Tider er i UTC. Der sendes ingen SQL til serveren, kun planens forespørgsler.",
+    "about3": "En tabel hedder wetterdienst, så dens udbyder, dens netværk og dens tabel: wetterdienst.dwd.observation.stations er et netværks stationer, og wetterdienst.dwd.observation.daily.climate_summary er et datasæt med en kolonne for hver parameter. Der bliver kun bedt om de parametre, som forespørgslen nævner som kolonner. Tilføj .long for en række for hver værdi med dens kvalitetsflag. Tider er i UTC. Der sendes ingen SQL til serveren, kun planens forespørgsler.",
     "tablesTitle": "Tabeller",
     "filterLabel": "Filtrer tabeller og parametre",
     "filterPlaceholder": "Filtrer tabeller, parametre…",
     "filterHint": "Datasæt og parametre findes kun i netværk, du har åbnet.",
     "needsCredentials": "Denne server har ingen legitimationsoplysninger til dette netværk.",
     "insertTable": "Sæt {name} ind i forespørgslen",
-    "insertParameter": "Sæt {name} ind i forespørgslen",
+    "insertParameter": "Sæt kolonnen {name} ind i forespørgslen",
     "parametersOf": "Vis parametrene for {name} ({count})",
     "loadingDatasets": "Læser datasættene…",
     "nothingMatches": "Intet passer.",
@@ -1744,7 +1744,8 @@
     "examples": {
       "mean": "Middeltemperatur pr. år",
       "rain": "Regn pr. måned ved én station",
-      "stations": "Stationer i en delstat"
+      "stations": "Stationer i en delstat",
+      "flags": "Kvalitetsflag for én parameter (lang tabel)"
     },
     "privacyNote": "DuckDB kører i din browser. Serveren får kun planens forespørgsler, aldrig SQL'en.",
     "planTitle": "Plan",
@@ -1756,7 +1757,7 @@
     "planNoRequest": "Der hentes ingen værdier; forespørgslen læser kun stationslisten.",
     "planNoTable": "Forespørgslen nævner ingen tabel hos udbyderne og kører derfor her, som den er.",
     "planRequest": "Stationer: {stations}, parametre: {parameters}",
-    "rowsUpTo": "Rækker: op til cirka {rows}",
+    "rowsUpTo": "Værdier: op til cirka {rows}",
     "rowsUnknown": "Antallet af rækker kendes ikke på forhånd",
     "sentLabel": "Betingelser, der sendes til serveren",
     "localLabel": "Betingelser, som browseren anvender",
@@ -1794,9 +1795,9 @@
     "requestFailed": "Serveren kunne ikke give værdierne for {table}. {detail}",
     "runFailed": "Forespørgslen mislykkedes: {message}",
     "refusal": {
-      "unknown-provider": "{name} er ikke en udbyder. {hint} Tabeller hedder udbyder.netværk.tabel.",
+      "unknown-provider": "{name} er ikke en udbyder. {hint} Udbyderne er {providers}. En tabel hedder wetterdienst, så dens udbyder, dens netværk, dens opløsning og dens datasæt, som i wetterdienst.dwd.observation.daily.climate_summary.",
       "unknown-network": "{provider} har intet netværk {name}. Dets netværk er {networks}. {hint}",
-      "unknown-table": "{name} er ikke en tabel hos udbyderne. {hint} Tabellerne er listet ved siden af editoren.",
+      "unknown-table": "{name} er ikke en tabel hos udbyderne. {hint} Et netværks stationer er wetterdienst.dwd.observation.stations, et datasæt er wetterdienst.dwd.observation.daily.climate_summary, med .long bagefter for en række pr. værdi. Tabellerne er listet ved siden af editoren.",
       "needs-credentials": "{provider}.{network} kræver legitimationsoplysninger, som denne server ikke har, så dets data kan ikke hentes.",
       "no-station": "{table} har ingen betingelse, der nævner stationer. Nævn dem med deres id (station_id = '01975'), eller join tabellen stations på station_id og nævn dem med navn, region eller et rektangel af bredde- og længdegrad. Serveren bliver aldrig spurgt om alt.",
       "no-window": "{table} har intet tidsvindue. Tilføj et, for eksempel timestamp BETWEEN '2020-01-01' AND '2020-12-31' eller year(timestamp) = 2020. Serveren bliver aldrig spurgt om en stations hele optegnelse.",
@@ -1807,8 +1808,47 @@
       "too-many-stations": "{table}: forespørgslen nævner {count} stationer, og serveren sender højst {maximum} i én forespørgsel. Indsnævr stationerne.",
       "too-many-rows": "{table}: det ville være cirka {rows} rækker, og serveren sender højst {maximum} i ét svar. Indsnævr stationerne, parametrene eller vinduet.",
       "no-list": "Stationslisten for {network} er ikke læst.",
-      "table-by-name": "{name}() nævner en tabel med en tekst, som siden ikke kan læse for at planlægge forespørgslen. Skriv tabellen i FROM som udbyder.netværk.tabel."
+      "table-by-name": "{name}() nævner en tabel med en tekst, som siden ikke kan læse for at planlægge forespørgslen. Skriv tabellen i FROM, som wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} er det første ord i tabellernes navne, så ingen af dine egne CTE'er, aliasser eller tabeller kan hedde det. Giv den et andet navn."
     },
-    "extensionNote": "Denne side indlæser ingen DuckDB-udvidelser, så det, en udvidelse tilføjer (Parquet-filer, tidszoner), er ikke tilgængeligt."
+    "extensionNote": "Denne side indlæser ingen DuckDB-udvidelser, så det, en udvidelse tilføjer (Parquet-filer, tidszoner), er ikke tilgængeligt.",
+    "insertLong": "Sæt {name} ind i forespørgslen: en række for hver værdi med dens kvalitetsflag",
+    "longLabel": ".long",
+    "planParameters": "Parametre der bedes om: {names}",
+    "planParametersAll": "Alle datasættets parametre ({count}), fordi forespørgslen tager hele rækker eller ikke nævner nogen kolonne",
+    "tableRowsUpTo": "Tabellens rækker: op til cirka {rows}",
+    "view": {
+      "label": "Visninger af resultatet",
+      "table": "Tabel",
+      "chart": "Diagram",
+      "columns": "Kolonner"
+    },
+    "chart": {
+      "none": {
+        "empty": "Forespørgslen gav ingen rækker, så der er intet at tegne.",
+        "no-number": "Resultatet har ingen kolonne med tal, så der er intet at tegne. Tilføj en, for eksempel et gennemsnit.",
+        "several-times": "Resultatet har mere end én tidskolonne, og et diagram skal bruge præcis én. Udelad en.",
+        "shape": "Dette resultat har intet diagram. Et diagram skal bruge et tidspunkt eller en dato (eller en første kolonne med hele tal, for eksempel et år) og tal, en tekst og ét tal eller to tal."
+      },
+      "altLine": "Liniediagram af {y} over {x}, {lines} linjer",
+      "altBar": "Søjlediagram af {value} for hver {category}",
+      "altScatter": "Punktdiagram af {y} mod {x}",
+      "cappedRows": "Diagrammet tegner de første {drawn} af {total} rækker.",
+      "cappedLines": "Diagrammet tegner de første {drawn} af {total} linjer.",
+      "cappedBars": "Diagrammet tegner de første {drawn} af {total} søjler.",
+      "failed": "Diagrammet kunne ikke tegnes.",
+      "hint": "Diagrammet viser resultatet, som din browser har, og beder ikke serveren om noget. Tabellen har de samme værdier."
+    },
+    "columns": {
+      "loading": "Læser statistikken…",
+      "failed": "Kolonnernes statistik kunne ikke læses.",
+      "count": "Rækker",
+      "nulls": "Uden værdi",
+      "distinct": "Forskellige værdier",
+      "min": "Mindste",
+      "max": "Største",
+      "mean": "Middelværdi",
+      "std": "Standardafvigelse"
+    }
   }
 }
