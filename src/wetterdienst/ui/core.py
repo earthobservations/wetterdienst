@@ -33,7 +33,6 @@ from wetterdienst.exceptions import (
     ConfigurationError,
     DateRequiredError,
     InvalidEnumerationError,
-    InvalidTimeIntervalError,
     NoInternetError,
     NoParametersFoundError,
     NoStationPositionsError,
@@ -71,7 +70,7 @@ from wetterdienst.model.unit import UnitConverter
 from wetterdienst.options import Options, SkipThreshold, StationWindowEndBuffer, options_from_mapping
 from wetterdienst.provider.dwd.kostra.metadata import DURATIONS as KOSTRA_DURATIONS
 from wetterdienst.provider.dwd.kostra.metadata import RETURN_PERIODS as KOSTRA_RETURN_PERIODS
-from wetterdienst.util.datetime import format_timestamp, parse_date_window
+from wetterdienst.util.datetime import format_timestamp, parse_date_window, timestamp_parts
 from wetterdienst.util.geo import LATITUDE_MAX, LATITUDE_MIN, LONGITUDE_MAX, LONGITUDE_MIN
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.ui import read_list
@@ -3086,16 +3085,10 @@ def _get_stations_request(
     # TODO: move this into Request core
     start_date, end_date = None, None
     if timestamp:
-        if "/" in timestamp:
-            if timestamp.count("/") >= 2:
-                msg = "Invalid ISO 8601 time interval"
-                raise InvalidTimeIntervalError(msg)
-            start_string, end_string = timestamp.split("/")
-            # the window opens with the span the first half names and closes with the second's
-            start_date, _ = parse_date_window(start_string)
-            _, end_date = parse_date_window(end_string)
-        else:
-            start_date, end_date = parse_date_window(timestamp)
+        parts = timestamp_parts(timestamp)
+        # the window opens with the span the first half names and closes with the second's
+        start_date, _ = parse_date_window(parts[0])
+        _, end_date = parse_date_window(parts[-1])
 
     parameters = parse_parameters(request.parameters, api.metadata)
     if not parameters:

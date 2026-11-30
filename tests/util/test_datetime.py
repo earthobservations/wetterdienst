@@ -5,15 +5,21 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
+import polars as pl
 import pytest
 
 from wetterdienst.exceptions import InvalidTimeIntervalError
 from wetterdienst.metadata.resolution import Resolution
+from wetterdienst.model.util import create_date_range, filter_by_date
 from wetterdienst.util.datetime import (
+    POINT_FORMS,
+    TIMESTAMP_FORMS,
     add_months,
+    check_bound,
     is_plausible_update,
     mktimerange,
     newest,
@@ -23,6 +29,7 @@ from wetterdienst.util.datetime import (
     parse_source_date,
     raster_minutes,
     round_minutes,
+    timestamp_parts,
 )
 
 if TYPE_CHECKING:
@@ -58,9 +65,9 @@ def test_parse_date() -> None:
     assert parse_date("2020-02-02 02") == dt.datetime(2020, 2, 2, 2, tzinfo=ZoneInfo("UTC"))
     assert parse_date("2020-02-02 02:02") == dt.datetime(2020, 2, 2, 2, 2, tzinfo=ZoneInfo("UTC"))
     assert parse_date("2020-02-02 02:02:02") == dt.datetime(2020, 2, 2, 2, 2, 2, tzinfo=ZoneInfo("UTC"))
-    with pytest.raises(ValueError, match="date_string 02/02/2020 could not be parsed"):
+    with pytest.raises(ValueError, match="date_string '02/02/2020' could not be parsed"):
         parse_date("02/02/2020")
-    with pytest.raises(ValueError, match=r"date_string 02\.02\.2020 could not be parsed"):
+    with pytest.raises(ValueError, match=r"date_string '02\.02\.2020' could not be parsed"):
         parse_date("02.02.2020")
 
 
@@ -292,3 +299,107 @@ def test_parse_date_span_past_year_9999_is_an_invalid_time_interval(text: str) -
     """Test that a span reaching past year 9999 is still told as `InvalidTimeIntervalError`."""
     with pytest.raises(InvalidTimeIntervalError):
         parse_date_span(text)
+
+
+#: every form `TIMESTAMP_FORMS` names, and the others a `timestamp` takes, with the parts they split into
+_ACCEPTED_TIMESTAMPS = [
+    ("2020", ["2020"]),
+    ("2020-05", ["2020-05"]),
+    ("2020-05-01", ["2020-05-01"]),
+    ("20200501", ["20200501"]),
+    ("2020-05-01T12", ["2020-05-01T12"]),
+    ("2020-05-01T12:00:00Z", ["2020-05-01T12:00:00Z"]),
+    ("2020-05-01T12:00:00+02:00", ["2020-05-01T12:00:00+02:00"]),
+    ("2020-05-01 12:00", ["2020-05-01 12:00"]),
+    ("2020-05-01/2020-05-05", ["2020-05-01", "2020-05-05"]),
+    ("2019/2020", ["2019", "2020"]),
+    ("2017-01/2019-12", ["2017-01", "2019-12"]),
+    ("2020-05-01T00:00/2020-05-01T12:00", ["2020-05-01T00:00", "2020-05-01T12:00"]),
+]
+
+
+@pytest.mark.parametrize(("timestamp", "parts"), _ACCEPTED_TIMESTAMPS)
+def test_timestamp_parts_accepts_the_forms(timestamp: str, parts: list[str]) -> None:
+    """The forms the refusal lists, and the others the parser reads, are split and not refused."""
+    assert timestamp_parts(timestamp) == parts
+
+
+def test_timestamp_forms_examples_are_accepted() -> None:
+    """The examples of the refusal's text are held to the parser, so the text claims no form that is refused."""
+    examples = re.findall(r"'([^']+)'", TIMESTAMP_FORMS)
+    assert examples == ["2020", "2020-05", "2020-05-01", "2020-05-01T12:00:00Z", "2020-05-01/2020-05-05", "2019/2020"]
+    for example in examples:
+        assert timestamp_parts(example)
+
+
+@pytest.mark.parametrize(
+    ("timestamp", "wrong"),
+    [
+        ("2020/", "timestamp '2020/' is an open range, its end is empty. "),
+        ("/2020", "timestamp '/2020' is an open range, its start is empty. "),
+        ("/", "timestamp '/' is an open range, its start and end are empty. "),
+        ("", "timestamp '' is empty. "),
+        ("foo", "timestamp 'foo' could not be parsed. "),
+        (
+            "02/02/2020",
+            "timestamp '02/02/2020' has 3 parts, a range has exactly two, start/end (a day is written '2020-05-01'). ",
+        ),
+        (
+            "2020/05/01",
+            "timestamp '2020/05/01' has 3 parts, a range has exactly two, start/end (a day is written '2020-05-01'). ",
+        ),
+        ("2020/2021/2022", "timestamp '2020/2021/2022' has 3 parts, a range has exactly two, start/end. "),
+        ("2020-13", "timestamp '2020-13' could not be parsed. "),
+        ("2020-02-30", "timestamp '2020-02-30' could not be parsed. "),
+        (" 2020", "timestamp ' 2020' could not be parsed. "),
+        ("foo/2020", "timestamp 'foo/2020': its start 'foo' could not be parsed. "),
+        ("2020/foo", "timestamp '2020/foo': its end 'foo' could not be parsed. "),
+    ],
+)
+def test_timestamp_parts_refusal_names_the_value_and_the_forms(timestamp: str, wrong: str) -> None:
+    """A refused timestamp is quoted as given, says what is wrong and lists the accepted forms, in one text."""
+    with pytest.raises(InvalidTimeIntervalError) as raised:
+        timestamp_parts(timestamp)
+    assert str(raised.value) == wrong + TIMESTAMP_FORMS
+
+
+def test_timestamp_refusal_reaches_the_python_readers() -> None:
+    """`create_date_range` and `filter_by_date` of the Python API refuse as the REST route does."""
+    frame = pl.DataFrame({"timestamp": []}, schema={"timestamp": pl.Datetime("us", "UTC")})
+    for call in (lambda date: create_date_range(date, Resolution.DAILY), lambda date: filter_by_date(frame, date)):
+        with pytest.raises(InvalidTimeIntervalError) as raised:
+            call("2020/")
+        assert str(raised.value) == f"timestamp '2020/' is an open range, its end is empty. {TIMESTAMP_FORMS}"
+
+
+def test_a_reversed_range_is_not_refused_by_the_parser() -> None:
+    """The order of a range is the request's to refuse (`ReversedTimeIntervalError`), not the text's."""
+    assert timestamp_parts("2021/2020") == ["2021", "2020"]
+
+
+@pytest.mark.parametrize("value", ["2020", "2020-05", "2020-05-01", "2020-05-01T12:00:00Z", "2020-05-01T12"])
+def test_check_bound_accepts_the_forms_of_one_point(value: str) -> None:
+    """A year, a month, a day and a time are the forms `--start` and `--end` take, each held by the examples."""
+    check_bound(value, "--start")
+    examples = re.findall(r"'([^']+)'", POINT_FORMS)
+    assert examples == ["2020", "2020-05", "2020-05-01", "2020-05-01T12:00:00Z"]
+    for example in examples:
+        check_bound(example, "--end")
+
+
+@pytest.mark.parametrize(
+    ("value", "wrong"),
+    [
+        ("2020/", "must be one date or time, not a range: give the range as --start and --end. "),
+        ("/2020", "must be one date or time, not a range: give the range as --start and --end. "),
+        ("2019/2020", "must be one date or time, not a range: give the range as --start and --end. "),
+        ("foo", "could not be parsed. "),
+        ("2020-13", "could not be parsed. "),
+    ],
+)
+@pytest.mark.parametrize("option", ["--start", "--end"])
+def test_check_bound_refusal_names_the_option_and_the_value(option: str, value: str, wrong: str) -> None:
+    """A refused bound is named by its option, quoted as given, with the forms of one point."""
+    with pytest.raises(InvalidTimeIntervalError) as raised:
+        check_bound(value, option)
+    assert str(raised.value) == f"{option} {value!r} {wrong}{POINT_FORMS}"

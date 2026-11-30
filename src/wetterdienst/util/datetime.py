@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
+import re
 from email.utils import parsedate_to_datetime
 from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
@@ -171,8 +172,91 @@ def _parse_date_with_precision(date_string: str) -> tuple[dt.datetime, str]:
         except ValueError:
             continue
         return _as_utc(date_parsed), precision
-    msg = f"date_string {date_string} could not be parsed"
+    msg = f"date_string {date_string!r} could not be parsed"
     raise InvalidTimeIntervalError(msg)
+
+
+# The forms a `timestamp` of the REST API, the command line and the MCP tools accepts, as every error of one says them
+# (GH-4541): what `_parse_date_with_precision` reads, one or two of them with a slash between. The tests of
+# `tests/util/test_datetime.py` hold each example to the parser.
+TIMESTAMP_FORMS = (
+    "Accepted: a year ('2020'), a month ('2020-05'), a day ('2020-05-01'), a time ('2020-05-01T12:00:00Z') "
+    "or a closed range of two of these, start/end ('2020-05-01/2020-05-05', '2019/2020'): both ends are required."
+)
+_ROLES = ("start", "end")
+_SLASHED_DAY = re.compile(r"\d{1,4}/\d{1,2}/\d{1,4}")
+# the forms of one end of the command line's --start / --end, which is one point and no range
+POINT_FORMS = "Accepted: a year ('2020'), a month ('2020-05'), a day ('2020-05-01') or a time ('2020-05-01T12:00:00Z')."
+
+
+def timestamp_parts(timestamp: str) -> list[str]:
+    """Split a `timestamp` into the one date it is, or the start and the end of the range it is, and check each.
+
+    Everything that is wrong with it is told in one message that names the value as given, quoted so that an empty
+    part shows, and the forms that are accepted (`TIMESTAMP_FORMS`): a range of more than two parts, an open range
+    (`2020/` or `/2020`, which has no end or no start) and a part that is no date. It raises
+    `InvalidTimeIntervalError`, as the parts do alone.
+
+    Args:
+        timestamp: the text of the request, e.g. `2020`, `2020-05-01T12:00:00Z` or `2020/2021`
+
+    Returns:
+        One part for a date or a time, two for a range
+
+    """
+    parts = timestamp.split("/")
+    if len(parts) > 2:
+        # `02/02/2020` and `2020/05/01` are a day written with slashes, which a caller may mean
+        hint = " (a day is written '2020-05-01')" if _SLASHED_DAY.fullmatch(timestamp) else ""
+        what = f"has {len(parts)} parts, a range has exactly two, start/end{hint}"
+        msg = f"timestamp {timestamp!r} {what}. {TIMESTAMP_FORMS}"
+        raise InvalidTimeIntervalError(msg)
+    if len(parts) == 1 and not timestamp:
+        msg = f"timestamp {timestamp!r} is empty. {TIMESTAMP_FORMS}"
+        raise InvalidTimeIntervalError(msg)
+    if len(parts) == 2:
+        missing = [role for role, part in zip(_ROLES, parts, strict=True) if not part]
+        if missing:
+            what = f"its {' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} empty"
+            msg = f"timestamp {timestamp!r} is an open range, {what}. {TIMESTAMP_FORMS}"
+            raise InvalidTimeIntervalError(msg)
+    for role, part in zip(_ROLES, parts, strict=False):
+        try:
+            _parse_date_with_precision(part)
+        except InvalidTimeIntervalError as e:
+            if len(parts) == 1:
+                msg = f"timestamp {timestamp!r} could not be parsed. {TIMESTAMP_FORMS}"
+            else:
+                msg = f"timestamp {timestamp!r}: its {role} {part!r} could not be parsed. {TIMESTAMP_FORMS}"
+            raise InvalidTimeIntervalError(msg) from e
+    return parts
+
+
+def check_bound(value: str, option: str) -> None:
+    """Check one value of the command line's `--start` or `--end`, which is a date or a time and no range.
+
+    `--start=2020 --end=2021` is the range; a `/` inside either would make a range of one end, or of three
+    parts, which the caller never wrote as a `timestamp`. The refusal names the option and the value as given.
+
+    Args:
+        value: what the option was given
+        option: its name with the dashes, e.g. `--start`
+
+    Raises:
+        InvalidTimeIntervalError: the value holds a `/` or is no date or time
+
+    """
+    if "/" in value:
+        msg = (
+            f"{option} {value!r} must be one date or time, not a range: give the range as --start and --end. "
+            f"{POINT_FORMS}"
+        )
+        raise InvalidTimeIntervalError(msg)
+    try:
+        _parse_date_with_precision(value)
+    except InvalidTimeIntervalError as e:
+        msg = f"{option} {value!r} could not be parsed. {POINT_FORMS}"
+        raise InvalidTimeIntervalError(msg) from e
 
 
 def _as_utc(date_parsed: dt.datetime) -> dt.datetime:

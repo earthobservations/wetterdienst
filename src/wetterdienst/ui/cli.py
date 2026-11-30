@@ -1081,6 +1081,17 @@ def _resolve_timestamp(timestamp: str | None, start: str | None, end: str | None
         msg = "Use either --timestamp or --start / --end, not both."
         raise click.UsageError(msg)
     if start or end:
+        # each value on its own, so that a refusal names the option the caller gave and not a joined `start/end`
+        # (imported here: the module costs polars, which `--help` must not pay, tests/ui/cli/test_cli_imports.py)
+        from wetterdienst.exceptions import InvalidTimeIntervalError
+        from wetterdienst.util.datetime import check_bound
+
+        try:
+            for option, value in (("--start", start), ("--end", end)):
+                if value:
+                    check_bound(value, option)
+        except InvalidTimeIntervalError as e:
+            raise click.UsageError(str(e)) from e
         first = start or end
         last = end or start
         return f"{first}/{last}" if first != last else first
