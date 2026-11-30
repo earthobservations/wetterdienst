@@ -417,11 +417,13 @@ what the answer is missing:
   region that matches none (the command line's `--sql` and the library's `filter_by_sql` too: REST and MCP have no
   SQL); not told where `stations-outside-window`, `unknown-station`, `positions-unavailable` or `file-skipped` says it
   already, nor for `interpolate` and `summarize`, see [Limits](#limits)),
-  `no-station-within-distance` (`interpolate` or `summarize`: no station of a parameter's dataset is within its distance
+  `no-station-within-distance` (`interpolate` or `summarize`: no station of a parameter's dataset with a record in the
+  window is within its distance
   of the point, so the answer has no rows for it; the message names the distance and the option that set it
   (`interpolation_station_distance_homogeneous`, `_heterogeneous` or the per-parameter `interpolation_station_distance`,
-  `summary_` for `summarize`), the nearest station the station list holds for the dataset and how far it is (not that it
-  has a value, which the list does not say), and the value of the option that reaches it; one warning for the parameters
+  `summary_` for `summarize`), the nearest station with a record in the window and how far it is (not that it has a
+  value of the parameter, which the list does not say), and the value of the option that reaches it, or that no station
+  of the list has a record in the window, or that the factor of the resolution is 0, and no distance then; one warning for the parameters
   of a dataset with the same distance, whose `parameter` is `resolution/dataset` then; not told where stations are in
   reach and hold nothing for the window, nor where `positions-unavailable` says the stations have no position, see
   [Interpolation](interpolation.md#when-the-answer-is-empty-or-null)),

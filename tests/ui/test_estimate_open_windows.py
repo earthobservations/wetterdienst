@@ -221,7 +221,9 @@ def test_an_estimate_tells_the_values_of_an_open_window_it_left_out(
 
     getattr(_request(series), estimate)(_FROST_POINT)
 
-    # one station is no four around the point: an interpolation says so as well, in its own code (GH-4548)
+    # one station is no four around the point: an interpolation says so as well, in its own code, and a summary
+    # needs none (GH-4548)
+    assert _codes().count("point-not-surrounded") == (estimate == "interpolate")
     (warning,) = _without_unsurrounded(recorded_warnings())
     assert warning["code"] == SOURCE_DATA_LEFT_OUT
     assert warning["stations"] == ["SN18700"]
@@ -555,6 +557,7 @@ def test_the_open_window_is_told_alike_on_every_surface(monkeypatch: pytest.Monk
         estimate,
     )
 
+    assert [w["code"] for w in told["rest"]].count("point-not-surrounded") == (estimate == "interpolate")
     told = {surface: _without_unsurrounded(warnings) for surface, warnings in told.items() if surface != "header"} | {
         "header": [code for code in told["header"] if code["code"] != "point-not-surrounded"]
     }

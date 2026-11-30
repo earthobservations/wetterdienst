@@ -75,18 +75,28 @@ class _Station(NamedTuple):
     distance: float
 
 
+#: why the list names no station to reach: it holds none with a position, or none of those has a record in the window
+_NO_POSITION = "no-position"
+_NO_RECORD_IN_WINDOW = "no-record-in-window"
+
+
 def _nearest_listed(
     request: TimeseriesRequest, df_all: pl.DataFrame, latlon: tuple[float, float], resolution: str, dataset: str
-) -> _Station | None:
-    """Give the nearest station the list holds for a dataset, with a record in the window where the list says.
+) -> _Station | str:
+    """Give the nearest station of the list with a record in the window, or the reason there is none.
 
     Read off the station list the ranking read, and nothing more: the list does not say the station holds any
-    parameter, nor a value in the window. None where it holds no station with a position.
+    parameter, nor a value in the window. The reason is `_NO_POSITION` where the list holds no station with a position
+    for the dataset, `_NO_RECORD_IN_WINDOW` where it holds some and none has a record in the window (the window cut is
+    that of a values request, `limit_to_window`, applied where the list has the timestamps).
     """
     from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
     from wetterdienst.util.geo import derive_nearest_neighbours  # noqa: PLC0415
 
     df = df_all.filter(pl.col("resolution").eq(resolution), pl.col("dataset").eq(dataset))
+    df = df.filter(pl.col("latitude").is_not_null() & pl.col("longitude").is_not_null())
+    if df.is_empty():
+        return _NO_POSITION
     if {"start_timestamp", "end_timestamp"} <= set(df.columns):
         df = limit_to_window(
             df,
@@ -94,9 +104,8 @@ def _nearest_listed(
             cast("dt.datetime | None", request.end),
             cast("Options", request.options).station_window_end_buffer,
         )
-    df = df.filter(pl.col("latitude").is_not_null() & pl.col("longitude").is_not_null())
     if df.is_empty():
-        return None
+        return _NO_RECORD_IN_WINDOW
     distances = derive_nearest_neighbours(
         latitudes=df.get_column("latitude").to_arrow(),
         longitudes=df.get_column("longitude").to_arrow(),
@@ -166,18 +175,31 @@ def _no_station_text(
     names: list[str],
     radius: float,
     option: DistanceOption,
-    nearest: _Station | None,
+    nearest: _Station | str,
     kind: Kind,
 ) -> str:
     """Give the text of `no-station-within-distance`."""
     text = (
-        f"No station of {resolution}/{dataset} is within {radius:g} km of the point (the distance for "
-        f"{', '.join(names)}, set by {option.names(kind)})."
+        f"No station of {resolution}/{dataset} with a record in the window is within {radius:g} km of the point "
+        f"(the distance for {', '.join(names)}, set by {option.names(kind)})."
     )
-    if nearest is None:
+    if nearest == _NO_POSITION:
         return f"{text} The station list holds no station with a position for the dataset, so no distance reaches one."
-    who = nearest.station_id if not nearest.name else f"{nearest.station_id} ({nearest.name})"
-    needed = math.ceil(nearest.distance / option.scale)
+    if nearest == _NO_RECORD_IN_WINDOW:
+        return (
+            f"{text} No station of the list has a record in the window, so no distance reaches one: "
+            "ask for another window."
+        )
+    station = cast("_Station", nearest)
+    who = station.station_id if not station.name else f"{station.station_id} ({station.name})"
+    reached = f"The nearest station with a record in the window, {who}, is {_km(station.distance)} km away"
+    if not option.scale:
+        # the distance is the option times a factor of 0: no value of the option reaches any station
+        return (
+            f"{text} {reached}, but no value of {option.short(kind)} reaches it: the distance is the option times "
+            f"{option.scale:g} at {resolution} resolution (`geo_station_distance_resolution_factors`)."
+        )
+    needed = math.ceil(station.distance / option.scale)
     scaled = (
         f" (the distance is the option times {option.scale:g} at {resolution} resolution)" if option.scale != 1 else ""
     )
@@ -186,10 +208,7 @@ def _no_station_text(
         if option.kind == "per-parameter"
         else f"{option.short(kind)} at {needed:g} or more{scaled}"
     )
-    return (
-        f"{text} The nearest station the list holds for the dataset, {who}, is {_km(nearest.distance)} km away: "
-        f"{way} reaches it, though the list does not say it has a value for the window."
-    )
+    return f"{text} {reached}: {way} reaches it, though the list does not say it has a value of the parameter."
 
 
 class SurroundedParameter(NamedTuple):

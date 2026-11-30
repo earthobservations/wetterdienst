@@ -158,11 +158,15 @@ STATIONS_OUTSIDE_WINDOW = "stations-outside-window"
 NO_STATION_READ = "no-station-read"
 
 #: the code of the warning an estimate (`interpolate`, `summarize`) carries for a parameter that no station of its
-#: dataset is within the distance of (GH-4548): the answer has no rows for it because the ranking finds nothing inside
-#: the radius, which is read off the station list before any value is read. The `message` names the distance and the
-#: option that set it, the nearest station of the dataset and how far it is (not that it holds the parameter, which the
-#: list does not say), and the value of the option that reaches it. Not told for a parameter whose stations are in
-#: reach and hold no value (the answer is empty for another cause), nor where `positions-unavailable` explains it
+#: dataset with a record in the window is within the distance of (GH-4548): the answer has no rows for it because the
+#: ranking finds nothing inside the radius, which is read off the station list before any value is read. The `message`
+#: names the distance and the option that set it, the nearest station with a record in the window and how far it is
+#: (not that it holds the parameter, which the list does not say), and the value of the option that reaches it; where
+#: no station of the list has a record in the window, or the distance is the option times a factor of 0, it says that
+#: and suggests no distance. A request with a reach check (REST, MCP) ranks the stations with a record in the window
+#: only; the library ranks them all, and says nothing for a station in reach that closed before the window. Not told
+#: for a parameter whose stations are in reach and hold no value (the answer is empty for another cause), nor where
+#: `positions-unavailable` explains it
 NO_STATION_WITHIN_DISTANCE = "no-station-within-distance"
 
 #: the code of the warning an `interpolate` carries for a parameter whose stations gave values and no four of them

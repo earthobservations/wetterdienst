@@ -37,8 +37,8 @@ The usual reasons:
   cover), or the selection holds no station (a name, a box or a distance that matches none, with a record in the window; check it
   with `stations`). The request did not fail.
 - **An `interpolate` or `summarize` finds no station within its distance.** The answer carries a
-  `no-station-within-distance` warning: the distance that was used and the option that set it, the nearest station of the
-  dataset and how far it is, and the value of the option that reaches it. If a widened `interpolate` then answers null
+  `no-station-within-distance` warning: the distance that was used and the option that set it, the nearest station with a
+  record in the window and how far it is, and the value of the option that reaches it. If a widened `interpolate` then answers null
   rows, a `point-not-surrounded` warning says that the stations it found do not surround the point (a point at sea, say):
   use `summarize`, or a wider distance. See [Interpolation](interpolation.md#when-the-answer-is-empty-or-null).
 - **The station has no data for the parameters.** A station id that has none of the requested parameters is left
