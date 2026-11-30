@@ -398,8 +398,10 @@ def _names_a_gust(tokens: list[str]) -> bool:
 
 # What the error of an unknown name spends on the names it offers (GH-4466). Its readers are people and models, and
 # fastmcp cuts a tool error's text at 1,000 characters, so a dataset of 210 parameters (`noaa/ghcn`: 8,148
-# characters) cannot list them all: the closest come first, then how many there are and where the rest is. A list that
-# fits in `_NAMES_BUDGET` characters is listed whole, closest first; else the closest `_NAMES_SHOWN` that fit are.
+# characters) cannot list them all: the closest come first, then how many there are and where the rest is. A list whose
+# entries (each as written: a name, and its source code in brackets) take at most `_NAMES_BUDGET` characters, with
+# 2 for each separator, is listed whole, closest first; else the closest `_NAMES_SHOWN` that fit are. The header of the
+# list and the count after a cut one are not counted.
 _NAMES_SHOWN = 10
 _NAMES_BUDGET = 400
 #: the longest text an unknown name is held to (the cut of a tool error): the test measures every network against it
@@ -408,32 +410,28 @@ UNKNOWN_NAME_LIMIT = 1000
 _HINTS_SHOWN = 2
 # what `TimeseriesRequest` adds to the problems of a request that has other parameters that resolve
 _ON_UNKNOWN_HINT_LENGTH = 65
+# what the names of each problem may take where those of a request of several unknown names do not fit, tried in turn:
+# the closest of each, then none (`_COVERAGE_TAIL` says where they are)
+_FIT_BUDGETS = (350, 300, 250, 200, 0)
 # where the names are, said once at the end of the problems of a request of several unknown names
 _COVERAGE_TAIL = "`coverage` lists all the names"
 
 
+#: said once in the header of a list that has an entry with a source code, as `Available parameters (...): name (code)`
+_CODE_HEADER = "(source code in brackets)"
+
+
 def _label(model: _NamedModel) -> str:
-    """Write a model as it is listed: its name, and for a parameter or a resolution the source's own in parentheses.
+    """Write a model as it is listed: its name, and for a parameter or a resolution the source's own in brackets.
 
     A dataset is listed by its name alone: its source name is a path (`climate_indices/kl`) that reads as part of it.
     The source's name is never joined to the name by a slash (`temperature_air_2m/tt_tu`): parameters are written
-    `resolution/dataset/parameter`, and a model read the pair as a path (GH-4547).
+    `resolution/dataset/parameter`, and a model read the pair as a path (GH-4547). What the brackets are is said once,
+    in the header of the list (`_CODE_HEADER`), not by every entry.
     """
     if isinstance(model, DatasetModel):
         return model.name
-    return f"{model.name} (source code {model.name_original})" if model.name != model.name_original else model.name
-
-
-def _label_cost(model: _NamedModel) -> int:
-    """Count what a model's label takes of the budget: as before the code was written in words, `name/code`.
-
-    The budget is what the names may take of a tool error that is cut at 1,000 characters, and the words
-    ` (source code ...)` are the reason a model reads the list right; counting them would list 4 of the 14 parameters
-    of `daily/kl` less than it did (GH-4547).
-    """
-    if isinstance(model, DatasetModel) or model.name == model.name_original:
-        return len(model.name)
-    return len(model.name) + 1 + len(model.name_original)
+    return f"{model.name} ({model.name_original})" if model.name != model.name_original else model.name
 
 
 def _closeness(item: str, model: _NamedModel) -> float:
@@ -454,23 +452,29 @@ def _names_text(kind: str, ranked: list[_NamedModel], budget: int) -> str:
     """List the names of a not-found message, closest first, within `budget` characters, none for a `budget` of 0.
 
     Whole as `Available <kind>: ...` where they fit, else the closest ones and how many there are in all, with where
-    they are listed: `coverage` is a command, a route and a tool on every surface.
+    they are listed: `coverage` is a command, a route and a tool on every surface. A list with an entry that has a
+    source code says in its header what the brackets are (`Available parameters (source code in brackets): ...`); the
+    header is not counted in the budget, as it was not before.
     """
     if budget <= 0:
         return ""
     labels = [_label(model) for model in ranked]
-    costs = [_label_cost(model) for model in ranked]
     total = len(labels)
-    if sum(cost + 2 for cost in costs) <= budget:
-        return f" Available {kind}: {', '.join(labels)}"
+
+    def header(listed: list[str], word: str) -> str:
+        coded = any(" (" in label for label in listed)
+        return f" {word} {kind}{f' {_CODE_HEADER}' if coded else ''}:"
+
+    if sum(len(label) + 2 for label in labels) <= budget:
+        return f"{header(labels, 'Available')} {', '.join(labels)}"
     shown: list[str] = []
     used = 0
-    for label, cost in list(zip(labels, costs, strict=True))[:_NAMES_SHOWN]:
-        if shown and used + cost + 2 > budget:
+    for label in labels[:_NAMES_SHOWN]:
+        if shown and used + len(label) + 2 > budget:
             break
         shown.append(label)
-        used += cost + 2
-    return f" Closest {kind}: {', '.join(shown)} ({total} in all; `coverage` lists them all)"
+        used += len(label) + 2
+    return f"{header(shown, 'Closest')} {', '.join(shown)} ({total} in all; `coverage` lists them all)"
 
 
 def _whole_strings(item: str, datasets: Iterable[DatasetModel], parameter: str) -> list[tuple[DatasetModel, str]]:
@@ -1515,13 +1519,36 @@ def _problem_of(parameter_search: ParameterSearch, metadata: MetadataModel, budg
     return None
 
 
+def _say_brackets_once(texts: list[str]) -> list[str]:
+    """Say what the brackets are in the first list that has them and not again: the problems are read as one text."""
+    seen = False
+    said = []
+    for text in texts:
+        if _CODE_HEADER in text:
+            text = text.replace(f" {_CODE_HEADER}:", ":") if seen else text
+            seen = True
+        said.append(text)
+    return said
+
+
+def _with_names(
+    problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel, budget: int, hints: int
+) -> list[str]:
+    """Say each unknown name again with `budget` characters for its names and `hints` whole strings at most."""
+    again = list(problems)
+    for place, parameter_search in unknown.items():
+        again[place] = _problem_of(parameter_search, metadata, budget, hints) or problems[place]
+    return again
+
+
 def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel) -> list[str]:
     """Bring the problems of a request under the limit of an error text, as they are where they are (GH-4466).
 
     The text of a request with one unknown name is short, but each of several brings its prefix, its hint and its
     names, and fastmcp cuts what passes 1,000 characters. Where they do not fit with the hint a request adds
-    (`_ON_UNKNOWN_HINT_LENGTH`), each step is measured again: the lists of names go, with one `coverage` at the end,
-    then the second whole string of a hint, and last only the first problems stay, with how many more there were.
+    (`_ON_UNKNOWN_HINT_LENGTH`), each step is measured again: what the brackets are is said once, the lists of names
+    are cut to the closest names (`_FIT_BUDGETS`) and then go, with one `coverage` at the end, then the second whole
+    string of a hint, and last only the first problems stay, with how many more there were.
     """
     # under the limit, as the cut is of 1,000 and over
     room = UNKNOWN_NAME_LIMIT - _ON_UNKNOWN_HINT_LENGTH - 1
@@ -1531,13 +1558,15 @@ def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], meta
 
     if size(problems) <= room:
         return problems
+    if size(_say_brackets_once(problems)) <= room:
+        return _say_brackets_once(problems)
     shortened = problems
     for hints in (_HINTS_SHOWN, 1):
-        shortened = list(problems)
-        for place, parameter_search in unknown.items():
-            shortened[place] = _problem_of(parameter_search, metadata, 0, hints) or problems[place]
-        if size([*shortened, _COVERAGE_TAIL]) <= room:
-            return [*shortened, _COVERAGE_TAIL]
+        for budget in _FIT_BUDGETS:
+            shortened = _say_brackets_once(_with_names(problems, unknown, metadata, budget, hints))
+            tail = [_COVERAGE_TAIL] if budget == 0 else []
+            if size([*shortened, *tail]) <= room:
+                return [*shortened, *tail]
     kept = shortened
     for count in range(len(shortened), 0, -1):
         left = len(shortened) - count
