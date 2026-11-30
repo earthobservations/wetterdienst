@@ -403,3 +403,24 @@ def test_check_bound_refusal_names_the_option_and_the_value(option: str, value: 
     with pytest.raises(InvalidTimeIntervalError) as raised:
         check_bound(value, option)
     assert str(raised.value) == f"{option} {value!r} {wrong}{POINT_FORMS}"
+
+
+def test_a_timestamp_is_utc_unless_a_time_carries_an_offset() -> None:
+    """What the `timestamp` of the tools says (GH-4319): a day, month or year is UTC, a time may have an offset."""
+    utc = dt.UTC
+    assert parse_date_window("2025-07-16") == (
+        dt.datetime(2025, 7, 16, tzinfo=utc),
+        dt.datetime(2025, 7, 16, 23, 59, 59, 999999, tzinfo=utc),
+    )
+    assert parse_date_window("2025-07-16T00:00:00")[0] == dt.datetime(2025, 7, 16, tzinfo=utc)
+    local = parse_date_window("2025-07-16T00:00:00+02:00")[0]
+    assert local == dt.datetime(2025, 7, 15, 22, tzinfo=utc)
+    # each end of a range may carry one
+    start, end = (
+        parse_date_window(part)[0] for part in timestamp_parts("2025-07-16T00:00:00+02:00/2025-07-17T00:00:00+02:00")
+    )
+    assert (start, end) == (dt.datetime(2025, 7, 15, 22, tzinfo=utc), dt.datetime(2025, 7, 16, 22, tzinfo=utc))
+    # a month and a year take none
+    for text in ("2025-07+02:00", "2025+02:00"):
+        with pytest.raises(InvalidTimeIntervalError):
+            parse_date_window(text)
