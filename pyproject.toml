@@ -568,12 +568,6 @@ omit = [
 # Cooldown: ignore releases younger than this, so freshly published (and possibly
 # yanked or broken) versions never enter the lockfile.
 exclude-newer = "3 days"
-# lxml 6.2.0 (GHSA-27mw-m39x-fm32, -59qx-3jjv-x996, -p8vp-2pg3-qf7w, -23p9-v872-36p9; last wheel uploaded
-# 2026-11-27T15:07Z) and pypdf 7.2.0 (GHSA-q8xc-gmv4-62h9, -8228-3pmm-p2wh, -vxwm-8m4v-3m2w; published
-# 2026-11-26T15:38Z) are inside the cooldown. This line lets the lock take them. Delete it from
-# 2026-11-30T15:10Z, when both are three days old: left in, it holds them at the cutoffs below and
-# no newer release enters the lock.
-exclude-newer-package = { lxml = "2026-11-27T15:10:00Z", pypdf = "2026-11-26T15:40:00Z" }
 
 # The docs build needs Python 3.11.5 or later: every soupsieve release that fixes its advisories
 # (GHSA-7g44-g9rc-x53w, GHSA-6655-6qjp-jx7x, GHSA-mmhr-3c5m-f64f) does, and the package itself
