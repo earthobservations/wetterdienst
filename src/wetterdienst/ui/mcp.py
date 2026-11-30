@@ -511,7 +511,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     # via providers", without "Parameters as ... multiple allowed"), Sonnet wrote the value of `parameters`, the key
     # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318).
     # `parameters` has one change, `_TEXT_OR_LIST`: its sentence is the REST one but for the list in place of
-    # "comma-separated", and its type takes a text too (GH-4319)
+    # "comma-separated", and its type takes a text too (GH-4319). So has `stations`, whose example is a list (GH-4318)
     # The options that select stations by place, name and window (`periods`, `name`, `rank`, `region`, `latitude`,
     # `longitude`, `distance`, `timestamp`, `station_window_end_buffer`, `with_metadata`) keep theirs too: with short
     # ones Haiku did the same about twice as often, which their REST texts brought back to main's level (two runs of
@@ -728,6 +728,8 @@ _SHORT_DESCRIPTION_OF: dict[tuple[str, str], str] = {
 class _TextOrList:
     """An option that the tools take as a text or as a list, with a description that shows a list (GH-4319).
 
+    `parameters` (GH-4319) and `stations` (GH-4318) have one.
+
     The route takes a query list (`explode=false`: one text, its items comma-separated, which is what a list is sent
     as). The model writes it as a text where the schema says array (`"daily/kl"`, which the client refuses before the
     server), or as a bare word. The tool's schema says string or array of strings and the description gives a list
@@ -754,6 +756,12 @@ _TEXT_OR_LIST: tuple[_TextOrList, ...] = (
         "Parameters as 'resolution/dataset' (e.g. 'daily/kl') or 'resolution/dataset/parameter' (e.g. "
         "'daily/climate_summary/temperature_air_mean_2m'); multiple allowed, as a list: "
         '["daily/kl", "daily/more_precip"].',
+    ),
+    _TextOrList(
+        "stations",
+        ("history", "stations", "statistics", "values"),
+        "44f8bd44c26b",
+        'Station ids, as a list, e.g. ["01048"] or ["01048", "04411"].',
     ),
 )
 
