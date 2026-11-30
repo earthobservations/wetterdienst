@@ -112,14 +112,14 @@ const theme = EditorView.theme({
     border: '1px solid var(--ui-border-accented)',
     borderRadius: '0.5rem',
     boxShadow: '0 12px 32px -10px rgb(11 26 51 / 0.35)',
-    overflow: 'hidden',
   },
-  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)', maxHeight: '16rem' },
+  // the list is rounded and clipped by itself: the tooltip holds the words about the selected entry beside it (`.cm-completionInfo`), which a clip of the tooltip hides
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)', maxHeight: '16rem', borderRadius: '0.5rem', overflow: 'auto' },
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '0.25rem 0.625rem', color: 'var(--ui-text)' },
   '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'var(--ui-bg-accented)', color: 'var(--ui-text-highlighted)' },
   '.cm-completionDetail': { color: 'var(--ui-text-muted)', fontStyle: 'normal', marginLeft: '0.75rem', fontFamily: 'var(--font-sans)' },
   '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '700', color: 'var(--ui-text-highlighted)' },
-  '.cm-completionInfo': { fontFamily: 'var(--font-sans)', color: 'var(--ui-text)', padding: '0.5rem 0.75rem', maxWidth: '22rem', backgroundColor: 'var(--ui-bg-elevated)' },
+  '.cm-completionInfo': { border: '1px solid var(--ui-border-accented)', borderRadius: '0.5rem', fontFamily: 'var(--font-sans)', color: 'var(--ui-text)', padding: '0.5rem 0.75rem', maxWidth: '22rem', backgroundColor: 'var(--ui-bg-elevated)' },
 })
 
 const highlight = HighlightStyle.define([

@@ -71,7 +71,8 @@ export function buildQueryChartOption(plan: ChartPlan, context: QueryChartContex
         axisLine,
         axisTick: { show: true, lineStyle: { color: theme.axis } },
         splitLine: { show: false },
-        ...(plan.x.scale === 'value' ? { scale: true, minInterval: 1 } : {}),
+        // the axis of integers (years) runs from the first to the last of them, so that no year is drawn that the result has no row of
+        ...(plan.x.scale === 'value' ? { scale: true, minInterval: 1, min: 'dataMin', max: 'dataMax' } : {}),
         axisLabel: { ...axisLabel, ...(plan.x.scale === 'value' ? { formatter: (value: number) => String(value) } : {}) },
       },
       yAxis: valueAxis(yName),

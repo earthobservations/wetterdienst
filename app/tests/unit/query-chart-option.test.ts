@@ -48,7 +48,7 @@ describe('the option of a chart', () => {
   it('draws the integers as a value axis whose ticks are whole', () => {
     const plan = planChart({ columns: ['year', 'mean_temp'], types: ['integer', 'number'], rows: [{ year: 2019, mean_temp: 9 }, { year: 2020, mean_temp: 10 }], total: 2 })
     const option = buildQueryChartOption(plan, context) as Record<string, any>
-    expect(option.xAxis).toMatchObject({ type: 'value', name: 'year', minInterval: 1 })
+    expect(option.xAxis).toMatchObject({ type: 'value', name: 'year', minInterval: 1, min: 'dataMin', max: 'dataMax' })
     expect(option.xAxis.axisLabel.formatter(2020)).toBe('2020')
     expect(option.yAxis.name).toBe('mean_temp')
   })
