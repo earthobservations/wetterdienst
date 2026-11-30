@@ -1,0 +1,602 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""`interpolate` and `summarize` say why their answer is empty or null where the distance is the cause (GH-4548).
+
+With no station of a dataset within the distance of the point the answer was an empty `values` and no word; with
+stations that gave values and none four of which surround the point an `interpolate` answered null rows and no word
+either, and a caller took the second for the first. `no-station-within-distance` is told from the station list the
+ranking read, `point-not-surrounded` from the stations a parameter took, and a case that is neither (stations in reach
+that hold nothing for the window, a group that surrounds the point whose stations have gaps) is told by neither.
+
+Offline: the stations and their readings are served from memory.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from typing import TYPE_CHECKING, Any
+
+import polars as pl
+import pytest
+from starlette.testclient import TestClient
+
+from tests.ui.test_estimate_left_out import _surfaces
+from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
+from wetterdienst import Options, Settings
+from wetterdienst.provider.dwd.observation import DwdObservationRequest
+from wetterdienst.provider.dwd.observation.api import DwdObservationValues
+from wetterdienst.ui import restapi
+from wetterdienst.util.response_warnings import (
+    NO_STATION_WITHIN_DISTANCE,
+    POINT_NOT_SURROUNDED,
+    begin_response,
+    recorded_warnings,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
+
+UTC = dt.UTC
+DAY = dt.datetime(2024, 7, 10, tzinfo=UTC)
+NEXT_DAY = dt.datetime(2024, 7, 11, tzinfo=UTC)
+TEMPERATURE = "daily/climate_summary/temperature_air_mean_2m"
+PRECIPITATION = "daily/climate_summary/precipitation_amount"
+#: a point in the North Sea
+POINT = (54.6, 7.0)
+#: the stations south-east of it, 64 to 105 km away: all on one side
+SOUTH_EAST = {
+    "00001": (54.1, 7.5, "Alpha"),
+    "00002": (54.0, 8.0, "Bravo"),
+    "00003": (53.9, 7.2, "Charlie"),
+    "00004": (53.7, 7.8, "Delta"),
+}
+#: four stations around 52.0 N 8.0 E, 8 to 14 km from it
+AROUND = {
+    "10001": (52.1, 8.0, "North"),
+    "10002": (52.0, 8.1, "East"),
+    "10003": (51.9, 8.0, "South"),
+    "10004": (52.0, 7.9, "West"),
+}
+INSIDE = (52.0, 8.0)
+
+
+def _serve(
+    monkeypatch: pytest.MonkeyPatch,
+    stations: Mapping[str, tuple[float, float, str]],
+    readings: Mapping[str, Mapping[str, Mapping[dt.datetime, float]]],
+    ended: Mapping[str, dt.datetime] | None = None,
+) -> None:
+    """Serve stations and their readings of the daily climate summary, by station, parameter name and timestamp.
+
+    A station in `ended` closed then: its list ends there, which a request that cuts the list to the window leaves out.
+    """
+    ids = list(stations)
+    frame = pl.DataFrame(
+        {
+            "resolution": ["daily"] * len(ids),
+            "dataset": ["climate_summary"] * len(ids),
+            "station_id": ids,
+            "start_timestamp": [dt.datetime(1850, 1, 1, tzinfo=UTC)] * len(ids),
+            "end_timestamp": [(ended or {}).get(i) for i in ids],
+            "latitude": [stations[i][0] for i in ids],
+            "longitude": [stations[i][1] for i in ids],
+            "elevation": [10.0] * len(ids),
+            "name": [stations[i][2] for i in ids],
+            "state": ["X"] * len(ids),
+        },
+        schema_overrides={"end_timestamp": pl.Datetime(time_zone="UTC")},
+    )
+    monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: frame.lazy())
+
+    def collect(self: object, station_id: str, parameter_or_dataset: Any) -> pl.DataFrame:  # noqa: ANN401, ARG001
+        found = getattr(parameter_or_dataset, "dataset", parameter_or_dataset)
+        rows = [
+            (member.name_original, timestamp, value)
+            for member in found
+            for timestamp, value in readings.get(station_id, {}).get(member.name, {}).items()
+        ]
+        return pl.DataFrame(
+            {
+                "timestamp": [row[1] for row in rows],
+                "parameter": [row[0] for row in rows],
+                "value": [row[2] for row in rows],
+                "quality_flags": ["1"] * len(rows),
+                "resolution": ["daily"] * len(rows),
+                "dataset": [found.name] * len(rows),
+            },
+            schema={
+                "timestamp": pl.Datetime("us", "UTC"),
+                "parameter": pl.String,
+                "value": pl.Float64,
+                "quality_flags": pl.String,
+                "resolution": pl.String,
+                "dataset": pl.String,
+            },
+        )
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", collect)
+
+
+def _on(stations: Mapping[str, Any], *names: str, days: tuple[dt.datetime, ...] = (DAY,)) -> dict[str, dict[str, Any]]:
+    """Give every station a reading of each parameter on each day."""
+    return {
+        station_id: {name: dict.fromkeys(days, 15.0 + n + 0.1 * i) for n, name in enumerate(names)}
+        for i, station_id in enumerate(stations)
+    }
+
+
+def _request(*parameters: str, options: Options | None = None, end: dt.datetime = DAY) -> DwdObservationRequest:
+    return DwdObservationRequest(
+        parameters=list(parameters),
+        start=DAY,
+        end=end,
+        options=options,
+        settings=Settings(cache_disable=True),
+    )
+
+
+def _told(code: str) -> list[dict[str, Any]]:
+    return [warning for warning in recorded_warnings() if warning["code"] == code]
+
+
+def _estimate(estimate: str, point: tuple[float, float], *parameters: str, **kwargs: Any) -> Any:  # noqa: ANN401
+    begin_response()
+    return getattr(_request(*parameters, **kwargs), estimate)(point)
+
+
+ESTIMATES = ["interpolate", "summarize"]
+PREFIX = {"interpolate": "interpolation", "summarize": "summary"}
+
+
+# --- no station within the distance ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_no_station_within_the_distance_is_told_with_the_distance_the_nearest_station_and_the_option(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The answer is empty, and the warning names 40 km, its option, the nearest station and what reaches it."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+
+    result = _estimate(estimate, POINT, TEMPERATURE)
+
+    assert result.df.is_empty()
+    (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    assert warning["parameter"] == TEMPERATURE
+    message = warning["message"]
+    option = f"{PREFIX[estimate]}_station_distance_homogeneous"
+    assert message.startswith("No station of daily/climate_summary with a record in the window is within 40 km")
+    assert f"`{option}`" in message
+    assert "`geo_station_distance_homogeneous` of `Options` in the library" in message
+    assert "The nearest station with a record in the window, 00001 (Alpha), is 64.4 km away" in message
+    # 64.4 km: the option at 65 reaches it, and the text does not say that the station holds a value
+    assert f"`{option}` at 65 or more reaches it" in message
+    assert "does not say it has a value of the parameter" in message
+    assert [w["code"] for w in recorded_warnings()] == [NO_STATION_WITHIN_DISTANCE]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_the_value_the_warning_names_reaches_the_station_and_the_answer_is_not_empty(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """65 km, as the warning says, reaches the station: a summary has its value, an interpolation is null (below)."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+
+    result = _estimate(estimate, POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=65))
+
+    assert not result.df.is_empty()
+    assert _told(NO_STATION_WITHIN_DISTANCE) == []
+    if estimate == "summarize":
+        assert result.df.get_column("taken_station_id").to_list() == ["00001"]
+
+
+def test_the_distance_of_a_quantity_that_decorrelates_fast_is_the_option_times_the_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Precipitation at daily resolution has 20 km times 2: the warning says 40, names `heterogeneous`, the factor."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_amount"))
+
+    _estimate("summarize", POINT, PRECIPITATION)
+
+    (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    message = warning["message"]
+    assert "within 40 km of the point (the distance for precipitation_amount, set by " in message
+    assert "`summary_station_distance_heterogeneous`;" in message
+    # 64.4 km is 32.2 times the factor 2: the option at 33 reaches it
+    assert (
+        "`summary_station_distance_heterogeneous` at 33 or more (the distance is the option times 2 at daily" in message
+    )
+
+
+def test_a_distance_named_for_the_parameter_is_told_as_that_option(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A radius set for the parameter by hand is `*_station_distance`, and the warning says what to set it to."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+    options = Options(geo_station_distance={"temperature_air_mean_2m": 10})
+
+    _estimate("interpolate", POINT, TEMPERATURE, options=options)
+
+    (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    message = warning["message"]
+    assert (
+        "within 10 km of the point (the distance for temperature_air_mean_2m, set by `interpolation_station_distance`;"
+        in message
+    )
+    assert "`geo_station_distance` of `Options` in the library" in message
+    assert "`interpolation_station_distance` with temperature_air_mean_2m at 65 or more reaches it" in message
+
+
+def test_parameters_of_a_dataset_with_the_same_distance_are_told_once_and_others_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two parameters whose distance is set alike are one warning about the dataset; the third has its own option."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m", "humidity_relative_mean"))
+    humidity = "daily/climate_summary/humidity_relative_mean"
+
+    _estimate("summarize", POINT, TEMPERATURE, humidity, PRECIPITATION)
+
+    warnings = _told(NO_STATION_WITHIN_DISTANCE)
+    assert [
+        (w["parameter"], w["message"].count("temperature_air_mean_2m, humidity_relative_mean")) for w in warnings
+    ] == [
+        ("daily/climate_summary", 1),
+        (PRECIPITATION, 0),
+    ]
+
+
+def test_a_parameter_with_a_station_in_reach_is_not_told_while_another_without_one_is(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The warning is per parameter: the nearest station is 64.4 km away, in reach of 70 km and out of the 40 km."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m", "precipitation_amount"))
+    options = Options(geo_station_distance={"temperature_air_mean_2m": 70})
+
+    result = _estimate("summarize", POINT, TEMPERATURE, PRECIPITATION, options=options)
+
+    assert result.df.get_column("parameter").unique().to_list() == ["temperature_air_mean_2m"]
+    (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    assert warning["parameter"] == PRECIPITATION
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_list_with_no_station_says_so_and_names_no_station(monkeypatch: pytest.MonkeyPatch, estimate: str) -> None:
+    """Nothing is listed for the dataset: no nearest station is made up, and the text says no distance reaches one."""
+    _serve(monkeypatch, {}, {})
+
+    _estimate(estimate, POINT, TEMPERATURE)
+
+    (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    assert warning["message"].endswith("holds no station with a position for the dataset, so no distance reaches one.")
+    assert " away" not in warning["message"]
+
+
+def _suggested(message: str) -> float:
+    """Read the value of the option the warning suggests ("at 65 or more")."""
+    return float(re.search(r" at (\d+) or more", message).group(1))  # ty: ignore[unresolved-attribute]
+
+
+@pytest.mark.parametrize(
+    ("parameter", "name", "option", "tool"),
+    [
+        (TEMPERATURE, "temperature_air_mean_2m", "geo_station_distance_homogeneous", "summarize"),
+        (PRECIPITATION, "precipitation_amount", "geo_station_distance_heterogeneous", "summarize"),
+        (TEMPERATURE, "temperature_air_mean_2m", "geo_station_distance_homogeneous", "interpolate"),
+    ],
+    ids=["homogeneous", "heterogeneous, times the factor of daily", "interpolate"],
+)
+def test_the_value_the_warning_suggests_reaches_the_station_and_one_less_does_not(
+    monkeypatch: pytest.MonkeyPatch, parameter: str, name: str, option: str, tool: str
+) -> None:
+    """The suggested value, taken into the option, puts the nearest station in reach (the factor of daily too)."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, name))
+    _estimate(tool, POINT, parameter)
+    suggested = _suggested(_told(NO_STATION_WITHIN_DISTANCE)[0]["message"])
+
+    _estimate(tool, POINT, parameter, options=Options(**{option: suggested}))
+    assert _told(NO_STATION_WITHIN_DISTANCE) == []
+
+    _estimate(tool, POINT, parameter, options=Options(**{option: suggested - 1}))
+    assert len(_told(NO_STATION_WITHIN_DISTANCE)) == 1
+
+
+def test_a_factor_of_zero_for_the_resolution_gets_no_number_and_the_request_still_answers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The distance is the option times 0: no value of the option reaches a station, and nothing divides by 0."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_amount"))
+    options = Options(geo_station_distance_resolution_factors={"daily": 0})
+
+    result = _estimate("summarize", POINT, PRECIPITATION, options=options)
+
+    assert result.df.is_empty()
+    (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    message = warning["message"]
+    assert "within 0 km of the point" in message
+    assert (
+        "00001 (Alpha), is 64.4 km away, but no value of `summary_station_distance_heterogeneous` reaches it" in message
+    )
+    assert "the option times 0 at daily resolution (`geo_station_distance_resolution_factors`)" in message
+    assert "or more" not in message
+
+
+# --- stations that closed before the window ---------------------------------------------------------------------
+
+CLOSED = {"09999": (54.65, 7.1, "Closed")}
+BEFORE = {"09999": dt.datetime(1990, 1, 1, tzinfo=UTC)}
+
+
+def _with_a_closed_station_near(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve the four stations south-east and a station 8 km from the point that closed in 1990."""
+    stations = {**SOUTH_EAST, **CLOSED}
+    _serve(monkeypatch, stations, _on(SOUTH_EAST, "temperature_air_mean_2m"), ended=BEFORE)
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_the_library_says_nothing_for_a_station_in_reach_that_closed_before_the_window(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The library counts every station in reach, closed or not: one is there, so no false "none within" is told."""
+    _with_a_closed_station_near(monkeypatch)
+
+    result = _estimate(estimate, POINT, TEMPERATURE)
+
+    assert result.df.get_column("value").drop_nulls().is_empty()
+    assert _told(NO_STATION_WITHIN_DISTANCE) == []
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_rest_names_the_window_where_the_only_station_in_reach_closed_before_it(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """A reach check cuts the list to the window: 09999 (8 km, closed in 1990) is not counted, and the text says so."""
+    _with_a_closed_station_near(monkeypatch)
+
+    answer = (
+        TestClient(restapi.app, raise_server_exceptions=False)
+        .get(f"/api/{estimate}", params=_arguments(TEMPERATURE, POINT))
+        .json()
+    )
+
+    (warning,) = answer["metadata"]["warnings"]
+    assert warning["code"] == NO_STATION_WITHIN_DISTANCE
+    message = warning["message"]
+    assert message.startswith("No station of daily/climate_summary with a record in the window is within 40 km")
+    # the nearest named is the nearest with a record in the window, not the closed one
+    assert "The nearest station with a record in the window, 00001 (Alpha), is 64.4 km away" in message
+    assert "09999" not in message
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+@pytest.mark.parametrize("surface", ["library", "rest"])
+def test_no_station_with_a_record_in_the_window_says_the_window_and_suggests_no_distance(
+    monkeypatch: pytest.MonkeyPatch, estimate: str, surface: str
+) -> None:
+    """Stations with a position exist and all closed before the window: the list is not empty, and no distance helps."""
+    _serve(
+        monkeypatch,
+        SOUTH_EAST,
+        _on(SOUTH_EAST, "temperature_air_mean_2m"),
+        ended=dict.fromkeys(SOUTH_EAST, BEFORE["09999"]),
+    )
+
+    if surface == "library":
+        _estimate(estimate, POINT, TEMPERATURE)
+        (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    else:
+        answer = (
+            TestClient(restapi.app, raise_server_exceptions=False)
+            .get(f"/api/{estimate}", params=_arguments(TEMPERATURE, POINT))
+            .json()
+        )
+        (warning,) = answer["metadata"]["warnings"]
+
+    message = warning["message"]
+    assert message.endswith(
+        "No station of the list has a record in the window, so no distance reaches one: ask for another window."
+    )
+    assert "with a position" not in message
+    assert "or more" not in message
+
+
+# --- the answer is empty or null for another reason ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_stations_in_reach_that_hold_nothing_for_the_window_are_told_by_neither_code(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Four stations 8 to 14 km away and not one reading: they were read, so no station is "not within" anything."""
+    _serve(monkeypatch, AROUND, {})
+
+    result = _estimate(estimate, INSIDE, TEMPERATURE)
+
+    assert result.df.is_empty()
+    assert recorded_warnings() == []
+
+
+def test_stations_that_do_not_surround_the_point_are_told_as_such_and_not_as_out_of_reach(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Widened to 120 km the four stations are in reach, all on one side: the row is null, and the warning says why."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+
+    result = _estimate("interpolate", POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=120))
+
+    assert result.df.get_column("value").to_list() == [None]
+    assert result.df.get_column("taken_station_ids").to_list() == [[]]
+    assert _told(NO_STATION_WITHIN_DISTANCE) == []
+    (warning,) = _told(POINT_NOT_SURROUNDED)
+    assert warning["parameter"] == TEMPERATURE
+    message = warning["message"]
+    assert (
+        "4 stations within 120 km gave a value (the nearest 64.4 km away), and no four of them surround the point"
+        in message
+    )
+    assert "`interpolation_station_distance_homogeneous`; `geo_station_distance_homogeneous` of `Options`" in message
+    assert "`summarize` takes the nearest station's value" in message
+
+
+def test_fewer_than_four_stations_are_told_as_such(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Three stations gave a value (the fourth none): the text says four are needed, not that they do not surround."""
+    readings = _on(SOUTH_EAST, "temperature_air_mean_2m")
+    readings.pop("00004")
+
+    _serve(monkeypatch, SOUTH_EAST, readings)
+    _estimate("interpolate", POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=120))
+
+    (warning,) = _told(POINT_NOT_SURROUNDED)
+    assert "3 stations within 120 km gave a value" in warning["message"]
+    assert "an interpolation needs four that surround the point" in warning["message"]
+    assert "no four of them" not in warning["message"]
+
+
+def test_one_station_is_told_in_the_singular(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A single station that gave a value: the text does not say stations."""
+    _serve(monkeypatch, SOUTH_EAST, {"00001": {"temperature_air_mean_2m": {DAY: 15.0}}})
+
+    _estimate("interpolate", POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=120))
+
+    (warning,) = _told(POINT_NOT_SURROUNDED)
+    assert "One station within 120 km gave a value (the nearest 64.4 km away)" in warning["message"]
+
+
+def test_stations_that_surround_the_point_but_hold_no_four_readings_at_one_time_are_told_by_neither(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Four stations around the point, each with a reading on another day: a group exists, the gaps are the cause."""
+    days = (DAY, NEXT_DAY)
+    readings = {station_id: {"temperature_air_mean_2m": {days[i % 2]: 10.0 + i}} for i, station_id in enumerate(AROUND)}
+    _serve(monkeypatch, AROUND, readings)
+
+    result = _estimate("interpolate", INSIDE, TEMPERATURE, end=NEXT_DAY)
+
+    assert result.df.get_column("value").drop_nulls().is_empty()
+    assert recorded_warnings() == []
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_an_answer_that_has_values_carries_neither_code(monkeypatch: pytest.MonkeyPatch, estimate: str) -> None:
+    """Four stations around the point with a reading each: a value, and nothing said."""
+    _serve(monkeypatch, AROUND, _on(AROUND, "temperature_air_mean_2m"))
+
+    result = _estimate(estimate, INSIDE, TEMPERATURE)
+
+    assert result.df.get_column("value").drop_nulls().len() == 1
+    assert recorded_warnings() == []
+
+
+def test_an_interpolation_answered_at_one_timestamp_is_not_told_for_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Some row has a value: the parameter is answered, and nothing is said of the null one."""
+    readings = _on(AROUND, "temperature_air_mean_2m", days=(DAY, NEXT_DAY))
+    del readings["10004"]["temperature_air_mean_2m"][DAY]
+    _serve(monkeypatch, AROUND, readings)
+
+    result = _estimate("interpolate", INSIDE, TEMPERATURE, end=NEXT_DAY)
+
+    assert result.df.get_column("value").drop_nulls().len() == 1
+    assert recorded_warnings() == []
+
+
+def test_the_library_logs_the_warning_as_it_does_every_one_without_a_response(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No response being built (`begin_response` not called): a log line at WARNING, carrying the code."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+    with caplog.at_level("WARNING"):
+        _request(TEMPERATURE).summarize(POINT)
+
+    assert [record.response_warning for record in caplog.records if hasattr(record, "response_warning")] == [
+        NO_STATION_WITHIN_DISTANCE
+    ]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_network_without_positions_is_told_by_its_own_code_and_not_as_out_of_reach(estimate: str) -> None:
+    """`dwd/pollen` gives its regions no position: `positions-unavailable` says so, and no distance is "too short"."""
+    from wetterdienst.provider.dwd.pollen import DwdPollenRequest  # noqa: PLC0415
+
+    begin_response()
+    request = DwdPollenRequest(
+        parameters=[("daily", "data", "pollen_load_birch")],
+        start=dt.datetime(2026, 11, 17, tzinfo=UTC),
+        end=dt.datetime(2026, 11, 19, tzinfo=UTC),
+        settings=Settings(cache_disable=True),
+    )
+
+    getattr(request, estimate)(INSIDE)
+
+    assert [w["code"] for w in recorded_warnings()] == ["positions-unavailable"]
+
+
+# --- every surface -----------------------------------------------------------------------------------------------
+
+
+def _arguments(parameters: str, point: tuple[float, float], extra: Mapping[str, str] | None = None) -> dict[str, str]:
+    return {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": parameters,
+        "latitude": str(point[0]),
+        "longitude": str(point[1]),
+        "timestamp": "2024-07-10",
+        **(extra or {}),
+    }
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_the_warning_is_told_alike_on_the_library_the_command_line_rest_and_the_tool(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The four carry the one warning, and REST names its code in the header."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+
+    told = _surfaces(
+        lambda: getattr(_request(TEMPERATURE), estimate)(POINT),
+        _arguments(TEMPERATURE, POINT),
+        estimate,
+    )
+
+    (warning,) = told["rest"]
+    assert warning["code"] == NO_STATION_WITHIN_DISTANCE
+    assert f"`{PREFIX[estimate]}_station_distance_homogeneous`" in warning["message"]
+    assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
+    assert told["header"] == [{"code": NO_STATION_WITHIN_DISTANCE}]
+
+
+def test_rest_answers_an_empty_list_with_the_warning_and_the_widened_answer_with_the_other(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The flow of the benchmark's task: no station within 40 km, then 120 km and a null row, each says what it is."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+    client = TestClient(restapi.app, raise_server_exceptions=False)
+
+    first = client.get("/api/interpolate", params=_arguments(TEMPERATURE, POINT)).json()
+    widened = client.get(
+        "/api/interpolate",
+        params=_arguments(TEMPERATURE, POINT, {"interpolation_station_distance_homogeneous": "120"}),
+    ).json()
+
+    assert first["values"] == []
+    assert [w["code"] for w in first["metadata"]["warnings"]] == [NO_STATION_WITHIN_DISTANCE]
+    assert [row["value"] for row in widened["values"]] == [None]
+    assert [w["code"] for w in widened["metadata"]["warnings"]] == [POINT_NOT_SURROUNDED]
+
+
+def test_the_point_not_surrounded_warning_is_told_alike_on_every_surface(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The distance is the host's default here (`WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS`), which every surface reads."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+    monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE_HOMOGENEOUS", "120")
+
+    told = _surfaces(
+        lambda: _request(TEMPERATURE).interpolate(POINT),
+        _arguments(TEMPERATURE, POINT),
+        "interpolate",
+    )
+
+    (warning,) = told["rest"]
+    assert warning["code"] == POINT_NOT_SURROUNDED
+    assert "4 stations within 120 km gave a value" in warning["message"]
+    assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
+    assert told["header"] == [{"code": POINT_NOT_SURROUNDED}]

@@ -16,6 +16,15 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `interpolate` and `summarize` warn when no station of a parameter's dataset with a record in the
+  window is within its distance, where the answer was an empty `values` with no word:
+  `no-station-within-distance` names the distance and the option that set it, the nearest station
+  with a record in the window and how far it is, and the option value that reaches it. An
+  `interpolate` whose stations gave values and no four surround the point (null rows) says so with
+  `point-not-surrounded`. Other empty answers are told by neither (GH-4548)
+
 ### Changed
 
 - The refusal of an unknown parameter or resolution name lists each name with its source code in
@@ -24,6 +33,11 @@ Types of changes:
   The exception and the status are the same on every surface. A request of several unknown names
   says what the brackets are once, cuts each list to the closest names and, where that is still
   too long for an error, keeps the lists of the first names and drops those of the rest (GH-4547)
+- The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
+  says `short` is the 78 h run and `long` the 168 h run, `min_severity` of `storm_cells` that
+  without it cells of every severity are returned, `timestamp` that it is read as UTC unless a time
+  carries an offset (`+hh:mm` or `Z`), and `format` of `values`, `statistics`, `interpolate` and
+  `summarize` that a `csv` carries no unit. Behaviour is unchanged (GH-4319)
 - The `station_ids` tool and route say in their description that they take no `provider` or
   `network`: they ask every network that lists such ids; a call that passes one is refused, as
   before (GH-4319)

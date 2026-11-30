@@ -300,6 +300,7 @@ _FormatField = Annotated[
     Field(
         description="Output format: data (json, geojson, csv) or a rendered chart (html, png, jpg, svg, pdf)."
         + _CHARTS_NEED_THE_SETTING
+        + " A `csv` carries no unit."
     ),
 ]
 # of the stations and values requests, whose csv is streamed too, and which have a stream of their own (GH-3065)
@@ -325,7 +326,7 @@ _ValuesFormatField = Annotated[
         + " `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and "
         "the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed "
         "station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in "
-        "every format, is one body capped at `rows`: see the limits of the server."
+        "every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit."
     ),
 ]
 _PrettyField = Annotated[bool, Field(description="Pretty-print JSON/GeoJSON output.")]
@@ -335,7 +336,8 @@ _ScaleField = Annotated[float | None, Field(gt=0, description="Scale factor of t
 _TIMESTAMP_DESCRIPTION = (
     "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date "
     "covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is "
-    "all of its readings rather than the one at midnight."
+    "all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset "
+    "(`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one."
 )
 _TimestampField = Annotated[str, Field(description=_TIMESTAMP_DESCRIPTION)]
 _TimestampOptField = Annotated[str | None, Field(description=_TIMESTAMP_DESCRIPTION)]
@@ -1635,6 +1637,7 @@ _StatisticsFormatField = Annotated[
     Literal["json", "csv", "ndjson"],
     Field(
         description="Output format: json (with the metadata block), csv (a row per group) or ndjson (a line per group)."
+        " A `csv` carries no unit."
     ),
 ]
 
@@ -2114,7 +2117,7 @@ class IssuesRequest(_RefusesRenamedParameters):
         Literal["short", "long"] | None,
         Field(
             description="DWD DMO forecast lead time to list issues for ('short' or 'long'), default 'short'; "
-            "DMO only, refused for MOSMIX and SWSMOS.",
+            "DMO only, refused for MOSMIX and SWSMOS. 'short' is the 78 h run, 'long' the 168 h run.",
         ),
     ] = None
 
@@ -2374,7 +2377,8 @@ class StormCellsRequest(_RefusesRenamedParameters):
         Field(
             ge=0,
             le=3,
-            description="Only the cells of this severity and above: 0 weak, 1 moderate, 2 severe, 3 extreme.",
+            description="Only the cells of this severity and above: 0 weak, 1 moderate, 2 severe, 3 extreme. "
+            "Without it, cells of every severity.",
         ),
     ] = None
     track: Annotated[
