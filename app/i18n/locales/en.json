@@ -309,7 +309,8 @@
       "support": "Support Wetterdienst: report an issue, contribute code or donate.",
       "map": "A map of the stations of the German Weather Service: pick a station or any point for its forecast, its climate stripes and its measurements.",
       "radar": "DWD's precipitation radar over Germany as a loop of the last two hours with the forecast of the next two, and the thunderstorm cells on top.",
-      "kostra": "DWD's design rainfall (KOSTRA) for any point in Germany: how much rain falls in 5 minutes to 7 days and how often, as a table and as curves, in mm or l/(s·ha)."
+      "kostra": "DWD's design rainfall (KOSTRA) for any point in Germany: how much rain falls in 5 minutes to 7 days and how often, as a table and as curves, in mm or l/(s·ha).",
+      "query": "SQL over the weather data of many providers: name the stations, parameters and dates in a query, and it runs in your browser on the rows the server sends."
     }
   },
   "values": {
@@ -355,7 +356,8 @@
     "support": "Support",
     "map": "Map",
     "radar": "Radar",
-    "kostra": "Heavy rainfall"
+    "kostra": "Heavy rainfall",
+    "query": "Query"
   },
   "shell": {
     "skipToContent": "Skip to content",
@@ -775,7 +777,8 @@
     "explorer": "Select parameters, then choose a station or a point, by search or on the map, and click “Show” to load data",
     "stripes": "Search for a station or pick one on the map, then click “Show” to create climate stripes",
     "history": "Search for stations or pick them on the map, then click “Show” to load their histories",
-    "kostra": "Search for a place, use your location or click the map to see the design rainfall of that point"
+    "kostra": "Search for a place, use your location or click the map to see the design rainfall of that point",
+    "query": "Write a query and run it to see its result here"
   },
   "meteogram": {
     "title": "Weather forecast",
@@ -1712,5 +1715,99 @@
     "copyLink": "Copy link to this point",
     "linkCopied": "Link copied.",
     "linkNotCopied": "The link could not be copied."
+  },
+  "queryPage": {
+    "title": "Query",
+    "subtitle": "SQL over the data of every provider. The query runs in your browser; the server sends only the rows it names.",
+    "aboutButton": "About this tool",
+    "about1": "Write a SELECT over the tables of the providers, such as dwd.observation.stations. The page reads from the query which stations, parameters and dates it names, asks the server for exactly those with the same requests the Explorer makes, and runs the rest (joins, groups, calculations) in your browser with DuckDB.",
+    "about2": "A query has to say which stations it wants, by their id, their name, their region or a box of positions, and, for observations, a time window. Without them it is refused: the server is never asked for everything. The plan under the editor shows what is asked of the server and what the browser does by itself.",
+    "about3": "The tables are the stations of a network and its datasets, with the columns of the API's answers. Times are in UTC. No SQL is sent to the server, only the requests of the plan.",
+    "tablesTitle": "Tables",
+    "filterLabel": "Filter tables and parameters",
+    "filterPlaceholder": "Filter tables, parameters…",
+    "filterHint": "Datasets and parameters are found only in networks that you have opened.",
+    "needsCredentials": "This server has no credentials for this network.",
+    "insertTable": "Put {name} into the query",
+    "insertParameter": "Put {name} into the query",
+    "parametersOf": "Show the parameters of {name} ({count})",
+    "loadingDatasets": "Reading the datasets…",
+    "nothingMatches": "Nothing matches.",
+    "editorLabel": "SQL query",
+    "editorHint": "{keys} runs the query. Ctrl+Space opens the suggestions and Escape closes them. Tab leaves the editor.",
+    "run": "Run",
+    "runHint": "Run the query ({keys})",
+    "planOnly": "Plan",
+    "planHint": "Show what would be asked of the server, without asking for the values",
+    "cancel": "Cancel",
+    "examplesLabel": "Examples",
+    "examples": {
+      "mean": "Mean temperature per year",
+      "rain": "Rain per month at one station",
+      "stations": "Stations of a state"
+    },
+    "privacyNote": "DuckDB runs in your browser. The server gets only the requests of the plan, never the SQL.",
+    "planTitle": "Plan",
+    "planEmpty": "Run or plan a query to see what it asks of the server.",
+    "planStations": "Stations",
+    "planNoList": "No station list is needed.",
+    "planList": "{network}: list of {datasets}, stations: {count}",
+    "planValues": "Values",
+    "planNoRequest": "No values are asked for; the query reads the station list only.",
+    "planNoTable": "The query names no table of the providers, so it runs here as it is.",
+    "planRequest": "Stations: {stations}, parameters: {parameters}",
+    "rowsUpTo": "Rows: up to about {rows}",
+    "rowsUnknown": "The number of rows is not known beforehand",
+    "sentLabel": "Conditions sent to the server",
+    "localLabel": "Conditions applied in the browser",
+    "planHere": "In your browser",
+    "planHereBody": "The whole query runs on the rows that arrive, so everything you wrote applies: joins, groups, calculations and every condition.",
+    "local": {
+      "or": "An OR over {columns}",
+      "subquery": "A subquery that reads {columns}",
+      "computed": "A calculated value or a column that is not sent ({columns})",
+      "stations": "A condition on the station list ({columns}), which is read whole"
+    },
+    "warning": {
+      "window-until-today": "{table}: the window has no end, so it runs to {to}.",
+      "unknown-parameter": "{table}: {name} is not a parameter of this dataset. {hint}"
+    },
+    "didYouMean": "Did you mean {names}?",
+    "phase": {
+      "starting": "Starting DuckDB…",
+      "planning": "Reading the query…",
+      "stations": "Reading the station list of {network}…",
+      "fetching": "Asking the server for the values of {table} ({done} of {total})…",
+      "loading": "Loading the rows into DuckDB…",
+      "running": "Running the query here…"
+    },
+    "resultTitle": "Result",
+    "rowsCount": "Rows: {count}",
+    "timings": "{fetch} s from the server, {run} s here",
+    "shown": "The first {shown} of {total} rows are shown. The CSV has all of them.",
+    "empty": "The query ran and gave no rows.",
+    "exportCsv": "CSV",
+    "exportLabel": "Download the result as CSV",
+    "serverSaid": "The server said: {message}",
+    "parseFailed": "DuckDB cannot read this query: {message}",
+    "startFailed": "DuckDB could not be started: {error}",
+    "requestFailed": "The server could not give the values of {table}. {detail}",
+    "runFailed": "The query failed: {message}",
+    "refusal": {
+      "unknown-provider": "{name} is not a provider. {hint} Tables are named provider.network.table.",
+      "unknown-network": "{provider} has no network {name}. Its networks are {networks}. {hint}",
+      "unknown-table": "{name} is not a table of the providers. {hint} The tables are listed beside the editor.",
+      "needs-credentials": "{provider}.{network} needs credentials that this server does not have, so its data cannot be asked for.",
+      "no-station": "{table} has no condition that names stations. Name them by id (station_id = '01975'), or join the stations table on station_id and name them by name, region or a box of latitude and longitude. The server is never asked for everything.",
+      "no-window": "{table} has no time window. Add one, such as timestamp BETWEEN '2020-01-01' AND '2020-12-31' or year(timestamp) = 2020. The server is never asked for a station's whole record.",
+      "window-open-start": "{table}: the time window has an end but no start. Give its start as well.",
+      "window-empty": "{table}: the time window from {from} to {to} is empty.",
+      "no-stations-match": "No station matches the conditions on {table}.",
+      "unknown-parameter": "{names} is not a parameter of {table}. {hint}",
+      "too-many-stations": "{table}: the query names {count} stations, and the server sends at most {maximum} in one request. Narrow the stations.",
+      "too-many-rows": "{table}: that would be about {rows} rows, and the server sends at most {maximum} in one answer. Narrow the stations, the parameters or the window.",
+      "no-list": "The station list of {network} has not been read."
+    },
+    "extensionNote": "This page loads no DuckDB extensions, so what an extension adds (Parquet files, time zones) is not available."
   }
 }

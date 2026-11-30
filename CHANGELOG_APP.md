@@ -16,6 +16,17 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Query]` A new tool at `/query`: SQL over the tables of every provider (`dwd.observation.stations`,
+  `dwd.observation."daily/climate_summary"`), run in the browser with DuckDB. The page reads from
+  the query which stations, parameters and dates it names and asks the REST API for exactly those;
+  a plan under the editor shows the request and its rows before it is made, and which conditions are
+  sent and which only filter in the browser. A query that names no station or no time window is
+  refused with the way to write one. Suggestions for tables, parameters, columns and station names;
+  the result as a table and a CSV. No SQL goes to the server, and DuckDB loads no extension (so no
+  Parquet). (GH-4554)
+
 ## [0.61.1] - 2026-11-28
 
 Paired with backend 0.203.0; it needs no route newer than 0.195.0 (the Heavy-rainfall tool reads

@@ -30,9 +30,16 @@
     "lighthouse": "node tests/e2e/accessibility/lighthouse.mjs"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@duckdb/duckdb-wasm": "1.33.1-dev57.0",
     "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.0",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
+    "@lezer/highlight": "^1.2.5",
     "@nuxt/icon": "^2.5.1",
     "@nuxt/ui": "^4.12.2",
     "@nuxtjs/i18n": "^10.6.0",

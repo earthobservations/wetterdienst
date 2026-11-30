@@ -309,7 +309,8 @@
       "support": "Sostenere Wetterdienst: segnalare un problema, contribuire con codice o donare.",
       "map": "Una mappa delle stazioni del Servizio meteorologico tedesco: scegli una stazione o un punto qualsiasi per vedere le sue previsioni, le sue strisce climatiche e le sue misurazioni.",
       "radar": "Il radar delle precipitazioni del DWD sulla Germania come sequenza delle ultime due ore, con la previsione delle prossime due e le celle temporalesche sopra.",
-      "kostra": "La pioggia di progetto (KOSTRA) del DWD per qualsiasi punto della Germania: quanta pioggia cade in 5 minuti fino a 7 giorni e con quale frequenza, in tabella e in curve, in mm o l/(s·ha)."
+      "kostra": "La pioggia di progetto (KOSTRA) del DWD per qualsiasi punto della Germania: quanta pioggia cade in 5 minuti fino a 7 giorni e con quale frequenza, in tabella e in curve, in mm o l/(s·ha).",
+      "query": "SQL sui dati meteorologici di molti fornitori: nomina in una query le stazioni, i parametri e le date, e viene eseguita nel tuo browser sulle righe che il server invia."
     }
   },
   "values": {
@@ -355,7 +356,8 @@
     "support": "Supporto",
     "map": "Mappa",
     "radar": "Radar",
-    "kostra": "Piogge intense"
+    "kostra": "Piogge intense",
+    "query": "Query"
   },
   "shell": {
     "skipToContent": "Vai al contenuto",
@@ -775,7 +777,8 @@
     "explorer": "Seleziona i parametri, poi scegli una stazione o un punto, con la ricerca o sulla mappa, e fai clic su «Mostra» per caricare i dati",
     "stripes": "Cerca una stazione o sceglila sulla mappa e fai clic su «Mostra» per creare le strisce climatiche",
     "history": "Cerca le stazioni o sceglile sulla mappa e fai clic su «Mostra» per caricarne la cronologia",
-    "kostra": "Cerca un luogo, usa la tua posizione o fai clic sulla mappa per vedere la pioggia di progetto di quel punto"
+    "kostra": "Cerca un luogo, usa la tua posizione o fai clic sulla mappa per vedere la pioggia di progetto di quel punto",
+    "query": "Scrivi una query ed eseguila per vederne qui il risultato"
   },
   "meteogram": {
     "title": "Previsioni meteo",
@@ -1712,5 +1715,99 @@
     "copyLink": "Copia il link a questo punto",
     "linkCopied": "Link copiato.",
     "linkNotCopied": "Non è stato possibile copiare il link."
+  },
+  "queryPage": {
+    "title": "Query",
+    "subtitle": "SQL sui dati di ogni fornitore. La query viene eseguita nel tuo browser; il server invia solo le righe che nomina.",
+    "aboutButton": "Su questo strumento",
+    "about1": "Scrivi una SELECT sulle tabelle dei fornitori, per esempio dwd.observation.stations. La pagina legge nella query quali stazioni, parametri e date nomina, chiede al server esattamente quelli con le stesse richieste dell'Esploratore, ed esegue il resto (join, raggruppamenti, calcoli) nel tuo browser con DuckDB.",
+    "about2": "Una query deve dire quali stazioni vuole, con il loro id, il loro nome, la loro regione o un rettangolo di posizioni, e, per le osservazioni, una finestra di tempo. Senza, viene rifiutata: al server non si chiede mai tutto. Il piano sotto l'editor mostra cosa viene chiesto al server e cosa fa il browser da solo.",
+    "about3": "Le tabelle sono le stazioni di una rete e i suoi dataset, con le colonne delle risposte dell'API. Gli orari sono in UTC. Al server non viene inviato nessun SQL, solo le richieste del piano.",
+    "tablesTitle": "Tabelle",
+    "filterLabel": "Filtra tabelle e parametri",
+    "filterPlaceholder": "Filtra tabelle, parametri…",
+    "filterHint": "I dataset e i parametri si trovano solo nelle reti che hai aperto.",
+    "needsCredentials": "Questo server non ha le credenziali per questa rete.",
+    "insertTable": "Metti {name} nella query",
+    "insertParameter": "Metti {name} nella query",
+    "parametersOf": "Mostra i parametri di {name} ({count})",
+    "loadingDatasets": "Lettura dei dataset…",
+    "nothingMatches": "Nessuna corrispondenza.",
+    "editorLabel": "Query SQL",
+    "editorHint": "{keys} esegue la query. Ctrl+Spazio apre i suggerimenti ed Esc li chiude. Con Tab esci dall'editor.",
+    "run": "Esegui",
+    "runHint": "Esegui la query ({keys})",
+    "planOnly": "Piano",
+    "planHint": "Mostra cosa verrebbe chiesto al server, senza chiedere i valori",
+    "cancel": "Annulla",
+    "examplesLabel": "Esempi",
+    "examples": {
+      "mean": "Temperatura media per anno",
+      "rain": "Pioggia al mese in una stazione",
+      "stations": "Stazioni di un Land"
+    },
+    "privacyNote": "DuckDB viene eseguito nel tuo browser. Il server riceve solo le richieste del piano, mai l'SQL.",
+    "planTitle": "Piano",
+    "planEmpty": "Esegui una query o mostra il suo piano per vedere cosa chiede al server.",
+    "planStations": "Stazioni",
+    "planNoList": "Non serve nessun elenco di stazioni.",
+    "planList": "{network}: elenco di {datasets}, stazioni: {count}",
+    "planValues": "Valori",
+    "planNoRequest": "Non vengono chiesti valori; la query legge solo l'elenco delle stazioni.",
+    "planNoTable": "La query non nomina nessuna tabella dei fornitori, quindi viene eseguita qui così com'è.",
+    "planRequest": "Stazioni: {stations}, parametri: {parameters}",
+    "rowsUpTo": "Righe: fino a circa {rows}",
+    "rowsUnknown": "Il numero di righe non è noto in anticipo",
+    "sentLabel": "Condizioni inviate al server",
+    "localLabel": "Condizioni applicate nel browser",
+    "planHere": "Nel tuo browser",
+    "planHereBody": "L'intera query viene eseguita sulle righe che arrivano, quindi vale tutto ciò che hai scritto: join, raggruppamenti, calcoli e ogni condizione.",
+    "local": {
+      "or": "Un OR su {columns}",
+      "subquery": "Una sottoquery che legge {columns}",
+      "computed": "Un valore calcolato o una colonna che non viene inviata ({columns})",
+      "stations": "Una condizione sull'elenco delle stazioni ({columns}), che viene letto per intero"
+    },
+    "warning": {
+      "window-until-today": "{table}: la finestra non ha una fine, quindi arriva fino a {to}.",
+      "unknown-parameter": "{table}: {name} non è un parametro di questo dataset. {hint}"
+    },
+    "didYouMean": "Intendevi {names}?",
+    "phase": {
+      "starting": "Avvio di DuckDB…",
+      "planning": "Lettura della query…",
+      "stations": "Lettura dell'elenco delle stazioni di {network}…",
+      "fetching": "Richiesta al server dei valori di {table} ({done} di {total})…",
+      "loading": "Caricamento delle righe in DuckDB…",
+      "running": "Esecuzione della query qui…"
+    },
+    "resultTitle": "Risultato",
+    "rowsCount": "Righe: {count}",
+    "timings": "{fetch} s dal server, {run} s qui",
+    "shown": "Vengono mostrate le prime {shown} righe su {total}. Il CSV le ha tutte.",
+    "empty": "La query è stata eseguita e non ha dato righe.",
+    "exportCsv": "CSV",
+    "exportLabel": "Scarica il risultato come CSV",
+    "serverSaid": "Il server ha detto: {message}",
+    "parseFailed": "DuckDB non riesce a leggere questa query: {message}",
+    "startFailed": "DuckDB non si è potuto avviare: {error}",
+    "requestFailed": "Il server non ha potuto dare i valori di {table}. {detail}",
+    "runFailed": "La query è fallita: {message}",
+    "refusal": {
+      "unknown-provider": "{name} non è un fornitore. {hint} Le tabelle si chiamano fornitore.rete.tabella.",
+      "unknown-network": "{provider} non ha una rete {name}. Le sue reti sono {networks}. {hint}",
+      "unknown-table": "{name} non è una tabella dei fornitori. {hint} Le tabelle sono elencate accanto all'editor.",
+      "needs-credentials": "{provider}.{network} richiede credenziali che questo server non ha, quindi i suoi dati non si possono chiedere.",
+      "no-station": "{table} non ha nessuna condizione che nomini stazioni. Nominale con l'id (station_id = '01975'), oppure unisci la tabella stations su station_id e nominale per nome, regione o un rettangolo di latitudine e longitudine. Al server non si chiede mai tutto.",
+      "no-window": "{table} non ha una finestra di tempo. Aggiungine una, per esempio timestamp BETWEEN '2020-01-01' AND '2020-12-31' oppure year(timestamp) = 2020. Al server non si chiede mai l'intera serie di una stazione.",
+      "window-open-start": "{table}: la finestra di tempo ha una fine ma non un inizio. Indica anche l'inizio.",
+      "window-empty": "{table}: la finestra di tempo da {from} a {to} è vuota.",
+      "no-stations-match": "Nessuna stazione corrisponde alle condizioni su {table}.",
+      "unknown-parameter": "{names} non è un parametro di {table}. {hint}",
+      "too-many-stations": "{table}: la query nomina {count} stazioni, e il server ne invia al massimo {maximum} per richiesta. Restringi le stazioni.",
+      "too-many-rows": "{table}: sarebbero circa {rows} righe, e il server ne invia al massimo {maximum} per risposta. Restringi le stazioni, i parametri o la finestra.",
+      "no-list": "L'elenco delle stazioni di {network} non è stato letto."
+    },
+    "extensionNote": "Questa pagina non carica estensioni di DuckDB, quindi non è disponibile ciò che un'estensione aggiunge (file Parquet, fusi orari)."
   }
 }

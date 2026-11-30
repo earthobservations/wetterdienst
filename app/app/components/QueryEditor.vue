@@ -1,0 +1,245 @@
+<script setup lang="ts">
+import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
+import type { CompletionModel, Suggestions } from '~/utils/query-completion'
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, startCompletion } from '@codemirror/autocomplete'
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { keywordCompletionSource, PostgreSQL, sql } from '@codemirror/lang-sql'
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { EditorState, Prec } from '@codemirror/state'
+import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, placeholder as placeholderExtension } from '@codemirror/view'
+import { tags } from '@lezer/highlight'
+import { suggest } from '~/utils/query-completion'
+
+// The SQL editor of the Query page (GH-4554): CodeMirror 6 with `@codemirror/lang-sql`, which gives the colours and the words of SQL,
+// and the page's own suggestions (`utils/query-completion.ts`: the providers, networks, tables, parameters with their units, columns
+// and station names), which it asks for at the cursor and which are tested without an editor. It is the one editor of the app: the
+// query panel of the Explorer is a plain text field.
+//
+// It is made for the keyboard as well as for the pointer: the field is a text box with a name and a description, Ctrl+Enter or
+// Cmd+Enter runs the query, Ctrl+Space opens the suggestions, Escape closes them; Tab is not taken, so it moves on to the next
+// control and the keyboard never gets stuck in the editor (WCAG 2.1.2). The colours are the page's tokens, so the editor follows the
+// light and the dark scheme and keeps the contrast of the rest of the page.
+
+const props = defineProps<{
+  modelValue: string
+  model: CompletionModel
+  label: string
+  /** The id of the text that tells how to use it */
+  describedBy?: string
+  placeholder?: string
+}>()
+
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  'run': []
+  'plan': []
+  /** The networks whose datasets or stations the suggestions at the cursor lack: the page reads them and the suggestions are asked for again */
+  'need': [needs: Suggestions['needs']]
+}>()
+
+const host = ref<HTMLElement | null>(null)
+let view: EditorView | null = null
+
+const TYPES: Record<Suggestion['kind'], string> = {
+  provider: 'namespace',
+  network: 'namespace',
+  table: 'class',
+  column: 'property',
+  parameter: 'variable',
+  station: 'text',
+}
+type Suggestion = Suggestions['options'][number]
+
+function complete(context: CompletionContext): CompletionResult | null {
+  const text = context.state.doc.toString()
+  const found = suggest(text, context.pos, props.model)
+  if (!found)
+    return null
+  if (found.needs.coverage.length || found.needs.stations.length)
+    emit('need', found.needs)
+  // only what a word of the text, a table or a quote is being typed for: not after a space or a closing bracket
+  if (!context.explicit && !found.options.length)
+    return null
+  return {
+    from: found.from,
+    options: found.options.map((option): Completion => ({
+      // the name as it is written, quoted where it needs it, so that what is typed (`"daily/cl`) matches it
+      label: option.kind === 'table' ? option.insert : option.label,
+      apply: option.insert,
+      type: TYPES[option.kind],
+      detail: option.detail,
+      info: option.info,
+      boost: option.kind === 'table' || option.kind === 'parameter' ? 1 : 0,
+    })),
+    validFor: /^[^']*$/,
+  }
+}
+
+const keywords = keywordCompletionSource(PostgreSQL, true)
+function words(context: CompletionContext): CompletionResult | Promise<CompletionResult | null> | null {
+  const found = suggest(context.state.doc.toString(), context.pos, props.model)
+  return found?.exclusive ? null : keywords(context)
+}
+
+// The colours are tokens of the page (main.css, Nuxt UI's `--ui-*`), so the editor follows the scheme; each syntax colour is at least
+// 4.5:1 on the field's background in both
+const theme = EditorView.theme({
+  '&': {
+    backgroundColor: 'var(--ui-bg)',
+    color: 'var(--ui-text-highlighted)',
+    fontSize: '0.9375rem',
+  },
+  '.cm-content': {
+    fontFamily: 'var(--font-mono)',
+    padding: '0.625rem 0',
+    caretColor: 'var(--ui-text-highlighted)',
+  },
+  '.cm-line': { padding: '0 0.75rem' },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.55', minHeight: '11rem', maxHeight: '28rem', overflow: 'auto' },
+  '.cm-gutters': { backgroundColor: 'var(--ui-bg)', color: 'var(--ui-text-dimmed)', border: 'none', paddingLeft: '0.25rem' },
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--ui-primary) 7%, transparent)' },
+  '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--ui-text-toned)' },
+  '.cm-cursor': { borderLeftColor: 'var(--ui-text-highlighted)' },
+  '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--ui-primary) 25%, transparent)' },
+  '.cm-placeholder': { color: 'var(--ui-text-muted)' },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--ui-bg-elevated)',
+    color: 'var(--ui-text)',
+    border: '1px solid var(--ui-border-accented)',
+    borderRadius: '0.5rem',
+    boxShadow: '0 12px 32px -10px rgb(11 26 51 / 0.35)',
+    overflow: 'hidden',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)', maxHeight: '16rem' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '0.25rem 0.625rem', color: 'var(--ui-text)' },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'var(--ui-bg-accented)', color: 'var(--ui-text-highlighted)' },
+  '.cm-completionDetail': { color: 'var(--ui-text-muted)', fontStyle: 'normal', marginLeft: '0.75rem', fontFamily: 'var(--font-sans)' },
+  '.cm-completionMatchedText': { textDecoration: 'none', fontWeight: '700', color: 'var(--ui-text-highlighted)' },
+  '.cm-completionInfo': { fontFamily: 'var(--font-sans)', color: 'var(--ui-text)', padding: '0.5rem 0.75rem', maxWidth: '22rem', backgroundColor: 'var(--ui-bg-elevated)' },
+})
+
+const highlight = HighlightStyle.define([
+  { tag: tags.keyword, color: 'var(--query-keyword)', fontWeight: '700' },
+  { tag: [tags.string, tags.special(tags.string)], color: 'var(--query-string)' },
+  { tag: [tags.number, tags.bool, tags.null], color: 'var(--query-number)' },
+  { tag: [tags.comment, tags.lineComment, tags.blockComment], color: 'var(--ui-text-muted)', fontStyle: 'italic' },
+  { tag: [tags.typeName, tags.standard(tags.name)], color: 'var(--query-function)' },
+  { tag: tags.operator, color: 'var(--ui-text-toned)' },
+])
+
+function create(parent: HTMLElement) {
+  view = new EditorView({
+    parent,
+    state: EditorState.create({
+      doc: props.modelValue,
+      extensions: [
+        theme,
+        syntaxHighlighting(highlight),
+        sql({ dialect: PostgreSQL, upperCaseKeywords: true }),
+        lineNumbers(),
+        history(),
+        drawSelection(),
+        highlightActiveLine(),
+        closeBrackets(),
+        EditorView.lineWrapping,
+        props.placeholder ? placeholderExtension(props.placeholder) : [],
+        autocompletion({ override: [complete, words], activateOnTyping: true, icons: false, closeOnBlur: true }),
+        // the keys of the page come first, then the editor's; Tab is not among them
+        Prec.highest(keymap.of([
+          {
+            key: 'Mod-Enter',
+            run: () => {
+              emit('run')
+              return true
+            },
+          },
+          {
+            key: 'Mod-Shift-Enter',
+            run: () => {
+              emit('plan')
+              return true
+            },
+          },
+          { key: 'Ctrl-Space', run: startCompletion },
+        ])),
+        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]),
+        EditorView.contentAttributes.of({
+          'aria-label': props.label,
+          'aria-multiline': 'true',
+          'spellcheck': 'false',
+          'autocapitalize': 'off',
+          'autocorrect': 'off',
+          ...(props.describedBy ? { 'aria-describedby': props.describedBy } : {}),
+        }),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged)
+            emit('update:modelValue', update.state.doc.toString())
+        }),
+      ],
+    }),
+  })
+}
+
+onMounted(() => {
+  if (host.value)
+    create(host.value)
+})
+
+onBeforeUnmount(() => {
+  view?.destroy()
+  view = null
+})
+
+// a text set from outside (an example, a table put into the query) replaces the document
+watch(() => props.modelValue, (value) => {
+  if (view && value !== view.state.doc.toString())
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } })
+})
+
+defineExpose({
+  focus: () => view?.focus(),
+  /** Puts text at the cursor (or over the selection) and leaves the cursor after it */
+  insert(text: string) {
+    if (!view)
+      return
+    const { from, to } = view.state.selection.main
+    view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, scrollIntoView: true })
+    view.focus()
+  },
+  /** Asks for the suggestions at the cursor again, once what they were missing has been read */
+  suggestAgain() {
+    if (view && view.hasFocus)
+      startCompletion(view)
+  },
+})
+</script>
+
+<template>
+  <div ref="host" class="query-editor" data-testid="query-editor" />
+</template>
+
+<style>
+.query-editor {
+  --query-keyword: var(--color-brand-700);
+  --query-string: #8a3d12;
+  --query-number: #0b6b5e;
+  --query-function: #6d28d9;
+  min-width: 0;
+}
+.dark .query-editor {
+  --query-keyword: var(--color-brand-300);
+  --query-string: #f0a878;
+  --query-number: #5fd6c4;
+  --query-function: #c4b5fd;
+}
+.query-editor .cm-editor.cm-focused {
+  outline: 2px solid var(--app-focus-ring, var(--ui-primary));
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .query-editor .cm-editor.cm-focused {
+    outline-color: Highlight;
+  }
+}
+</style>

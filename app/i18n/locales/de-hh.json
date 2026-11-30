@@ -309,7 +309,8 @@
       "support": "Ünnerstütt Wetterdienst: meld een Fehler, bring Code bi oder spend.",
       "map": "Een Kaart vun de Stationen vun den Düütschen Wedderdeenst: Söök di een Station oder een Punkt ut un kiek Utsicht, Klimastrepen un Meetweerten dorto an.",
       "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de nächsten twee un de Dunnerwedder-Zellen dorop.",
-      "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Dag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha)."
+      "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Dag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
+      "query": "SQL över de Weddersdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Daten, un se löppt in dien Browser op de Reegen, de de Server schickt."
     }
   },
   "values": {
@@ -355,7 +356,8 @@
     "support": "Ünnerstütten",
     "map": "Kaart",
     "radar": "Radar",
-    "kostra": "Starkregen"
+    "kostra": "Starkregen",
+    "query": "Afraag"
   },
   "shell": {
     "skipToContent": "Na'n Inholt springen",
@@ -775,7 +777,8 @@
     "explorer": "Söök Parameter ut, denn een Station oder een Punkt – per Söök oder op de Kaart – un klick op „Wiesen“, denn warrt de Daten laadt.",
     "stripes": "Söök na een Station oder söök een op de Kaart ut un klick op „Wiesen“ – denn gifft dat Klimastrepen.",
     "history": "Söök na Stationen oder söök se op de Kaart ut un klick op „Wiesen“ – denn warrt ehr Chronik laadt.",
-    "kostra": "Söök na een Oort, bruuk dien Standort oder klick op de Kaart, un denn süchst du den Bemeetnisregen vun dat Punkt"
+    "kostra": "Söök na een Oort, bruuk dien Standort oder klick op de Kaart, un denn süchst du den Bemeetnisregen vun dat Punkt",
+    "query": "Schriev een Afraag un föhr se ut, dann steiht ehr Resultat hier"
   },
   "meteogram": {
     "title": "Wedderutsicht",
@@ -1712,5 +1715,99 @@
     "copyLink": "Link to dissen Punkt koperen",
     "linkCopied": "Link kopeert.",
     "linkNotCopied": "De Link leet sik nich koperen."
+  },
+  "queryPage": {
+    "title": "Afraag",
+    "subtitle": "SQL över de Daten vun all Anbeders. De Afraag löppt in dien Browser; de Server schickt bloots de Reegen, de se nömmt.",
+    "aboutButton": "Över dit Warktüüch",
+    "about1": "Schriev een SELECT över de Tabellen vun de Anbeders, to'n Bispill dwd.observation.stations. De Siet liest ut de Afraag, wecke Stationen, Parameter un Daten se nömmt, fraagt den Server genau dorna mit de sülvigen Anfragen as de Explorer un föhrt den Rest (Joins, Gruppen, Utreken) in dien Browser mit DuckDB ut.",
+    "about2": "Een Afraag mutt seggen, wecke Stationen se will: mit ehr Kennen, ehren Naam, ehr Regioon oder en Rechteck vun Posietschonen, un bi Beobachtungen en Tietfinster. Ahn dat warrt se afwiest: de Server warrt nienich na allens fraagt. De Plan unner den Editor wiest, wat de Server fraagt warrt un wat de Browser sülvst deit.",
+    "about3": "De Tabellen sünd de Stationen vun een Nettwark un sien Datensätz, mit de Spalten vun de Antwoorten vun de API. Tieden sünd in UTC. Dat warrt keen SQL an den Server schickt, bloots de Anfragen vun den Plan.",
+    "tablesTitle": "Tabellen",
+    "filterLabel": "Tabellen un Parameter filtern",
+    "filterPlaceholder": "Tabellen, Parameter filtern …",
+    "filterHint": "Datensätz un Parameter warrt bloots in Nettwarken funnen, de du apen maakt hest.",
+    "needsCredentials": "Disse Server hett keen Togangsdaten för dit Nettwark.",
+    "insertTable": "{name} in de Afraag tofögen",
+    "insertParameter": "{name} in de Afraag tofögen",
+    "parametersOf": "Parameter vun {name} wiesen ({count})",
+    "loadingDatasets": "De Datensätz warrt lest …",
+    "nothingMatches": "Nix passt.",
+    "editorLabel": "SQL-Afraag",
+    "editorHint": "{keys} föhrt de Afraag ut. Strg+Leertast maakt de Vörslääg apen, Esc maakt se to. Mit Tab verlettst du den Editor.",
+    "run": "Utföhren",
+    "runHint": "Afraag utföhren ({keys})",
+    "planOnly": "Plan",
+    "planHint": "Wiesen, wat de Server fraagt warrt, ahn de Weerten aftofragen",
+    "cancel": "Afbreken",
+    "examplesLabel": "Bispelen",
+    "examples": {
+      "mean": "Middel Temperatur pro Johr",
+      "rain": "Regen pro Maand an een Station",
+      "stations": "Stationen vun een Bundsland"
+    },
+    "privacyNote": "DuckDB löppt in dien Browser. De Server kriggt bloots de Anfragen vun den Plan, nienich dat SQL.",
+    "planTitle": "Plan",
+    "planEmpty": "Föhr een Afraag ut oder wies ehren Plan, um to sehn, wat se vun den Server will.",
+    "planStations": "Stationen",
+    "planNoList": "Dat warrt keen Stationenlist brukt.",
+    "planList": "{network}: List vun {datasets}, Stationen: {count}",
+    "planValues": "Weerten",
+    "planNoRequest": "Dat warrt keen Weerten fraagt; de Afraag liest bloots de Stationenlist.",
+    "planNoTable": "De Afraag nömmt keen Tabell vun de Anbeders un löppt dorüm hier, as se is.",
+    "planRequest": "Stationen: {stations}, Parameter: {parameters}",
+    "rowsUpTo": "Reegen: bit to rund {rows}",
+    "rowsUnknown": "Woveel Reegen dat sünd, is vörher nich bekannt",
+    "sentLabel": "Bedingungen, de an den Server gaht",
+    "localLabel": "Bedingungen, de de Browser anwendt",
+    "planHere": "In dien Browser",
+    "planHereBody": "De hele Afraag löppt op de Reegen, de ankamen, dorüm gellt allens, wat du schreven hest: Joins, Gruppen, Utreken un jede Bedingung.",
+    "local": {
+      "or": "Een OR över {columns}",
+      "subquery": "En Unnerafraag, de {columns} liest",
+      "computed": "En utrekent Weert oder en Spalt, de nich schickt warrt ({columns})",
+      "stations": "En Bedingung an de Stationenlist ({columns}), de heel lest warrt"
+    },
+    "warning": {
+      "window-until-today": "{table}: Dat Finster hett keen Enn un löppt dorüm bit {to}.",
+      "unknown-parameter": "{table}: {name} is keen Parameter vun disse Datensatz. {hint}"
+    },
+    "didYouMean": "Meenst du {names}?",
+    "phase": {
+      "starting": "DuckDB warrt startet …",
+      "planning": "De Afraag warrt lest …",
+      "stations": "De Stationenlist vun {network} warrt lest …",
+      "fetching": "De Server warrt na de Weerten vun {table} fraagt ({done} vun {total}) …",
+      "loading": "De Reegen warrt in DuckDB laadt …",
+      "running": "De Afraag löppt hier …"
+    },
+    "resultTitle": "Resultat",
+    "rowsCount": "Reegen: {count}",
+    "timings": "{fetch} s vun den Server, {run} s hier",
+    "shown": "De eersten {shown} vun {total} Reegen warrt wiest. De CSV hett all.",
+    "empty": "De Afraag is lopen un geev keen Reegen.",
+    "exportCsv": "CSV",
+    "exportLabel": "Dat Resultat as CSV runnerladen",
+    "serverSaid": "De Server see: {message}",
+    "parseFailed": "DuckDB kann disse Afraag nich lesen: {message}",
+    "startFailed": "DuckDB kunn nich startet warrn: {error}",
+    "requestFailed": "De Server kunn de Weerten vun {table} nich geven. {detail}",
+    "runFailed": "De Afraag is fehlslagen: {message}",
+    "refusal": {
+      "unknown-provider": "{name} is keen Anbeder. {hint} Tabellen heet anbeder.nettwark.tabell.",
+      "unknown-network": "{provider} hett keen Nettwark {name}. Sien Nettwarken sünd {networks}. {hint}",
+      "unknown-table": "{name} is keen Tabell vun de Anbeders. {hint} De Tabellen staht blangen den Editor.",
+      "needs-credentials": "{provider}.{network} bruukt Togangsdaten, de disse Server nich hett, dorüm köönt sien Daten nich fraagt warrn.",
+      "no-station": "{table} hett keen Bedingung, de Stationen nömmt. Nööm se mit ehr Kennen (station_id = '01975') oder verbinn de Tabell stations över station_id un nööm se mit Naam, Regioon oder een Rechteck ut Breed un Läng. De Server warrt nienich na allens fraagt.",
+      "no-window": "{table} hett keen Tietfinster. Föög een to, to'n Bispill timestamp BETWEEN '2020-01-01' AND '2020-12-31' oder year(timestamp) = 2020. De Server warrt nienich na allens fraagt, wat een Station opteekent hett.",
+      "window-open-start": "{table}: Dat Tietfinster hett een Enn, man keen Anfang. Giff ok den Anfang an.",
+      "window-empty": "{table}: Dat Tietfinster vun {from} bit {to} is leddig.",
+      "no-stations-match": "Keen Station passt to de Bedingungen an {table}.",
+      "unknown-parameter": "{names} is keen Parameter vun {table}. {hint}",
+      "too-many-stations": "{table}: De Afraag nömmt {count} Stationen, un de Server schickt höchstens {maximum} in een Anfraag. Grenz de Stationen in.",
+      "too-many-rows": "{table}: Dat weern rund {rows} Reegen, un de Server schickt höchstens {maximum} in een Antwoort. Grenz de Stationen, de Parameter oder dat Finster in.",
+      "no-list": "De Stationenlist vun {network} is nich lest."
+    },
+    "extensionNote": "Disse Siet lett keen DuckDB-Verwiederungen, dorüm gifft dat nich, wat een Verwiederung bringt (Parquet-Dateien, Tietzonen)."
   }
 }

@@ -309,7 +309,8 @@
       "support": "Ënnerstëtz Wetterdienst: mell e Problem, dréi Code bäi oder spend.",
       "map": "Eng Kaart vun de Statioune vum Däitsche Wiederdéngscht: Wiel eng Statioun oder e beléiwege Punkt a kuck d'Prognos, d'Klimasträifen an d'Miessungen derzou.",
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
-      "kostra": "De Bemiessungsniwwerschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen an 5 Minutten bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha)."
+      "kostra": "De Bemiessungsniwwerschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen an 5 Minutten bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
+      "query": "SQL iwwer d'Wieder-Daten vu ville Ubidder: Nenn an enger Ufro d'Statiounen, Parameter an Datumer, an si leeft an dengem Browser op de Zeilen, déi de Server schéckt."
     }
   },
   "values": {
@@ -355,7 +356,8 @@
     "support": "Ënnerstëtzung",
     "map": "Kaart",
     "radar": "Radar",
-    "kostra": "Staarkreen"
+    "kostra": "Staarkreen",
+    "query": "Ufro"
   },
   "shell": {
     "skipToContent": "Op den Inhalt sprangen",
@@ -775,7 +777,8 @@
     "explorer": "Wiel Parameteren aus, wiel dann eng Statioun oder e Punkt, iwwer d'Sich oder op der Kaart, a klick op „Weisen“, fir d'Daten ze lueden",
     "stripes": "Sich eng Statioun oder wiel eng op der Kaart a klick op „Weisen“, fir Klimasträifen ze erstellen",
     "history": "Sich Statiounen oder wiel se op der Kaart a klick op „Weisen“, fir hiren Historique ze lueden",
-    "kostra": "Sich eng Plaz, benotz deng Positioun oder klick op d'Kaart, fir de Bemiessungsniwwerschlag vun deem Punkt ze gesinn"
+    "kostra": "Sich eng Plaz, benotz deng Positioun oder klick op d'Kaart, fir de Bemiessungsniwwerschlag vun deem Punkt ze gesinn",
+    "query": "Schreif eng Ufro an féier se aus, da steet hiert Resultat hei"
   },
   "meteogram": {
     "title": "Wiederprognos",
@@ -1712,5 +1715,99 @@
     "copyLink": "Link zu dësem Punkt kopéieren",
     "linkCopied": "Link kopéiert.",
     "linkNotCopied": "De Link konnt net kopéiert ginn."
+  },
+  "queryPage": {
+    "title": "Ufro",
+    "subtitle": "SQL iwwer d'Daten vun all Ubidder. D'Ufro leeft an dengem Browser; de Server schéckt just d'Zeilen, déi si nennt.",
+    "aboutButton": "Iwwer dëst Tool",
+    "about1": "Schreif e SELECT iwwer d'Tabelle vun den Ubidder, zum Beispill dwd.observation.stations. D'Säit liest aus der Ufro, wéi eng Statiounen, Parameter an Datumer si nennt, freet de Server genee dorno mat deene selwechte Ufroe wéi den Explorer, an féiert de Rescht (Joins, Gruppen, Berechnungen) an dengem Browser mat DuckDB aus.",
+    "about2": "Eng Ufro muss soen, wéi eng Statiounen si wëll: mat hirer Kennung, hirem Numm, hirer Regioun oder engem Rechteck vu Positiounen, a bei Observatioune mat engem Zäitfënster. Ouni dat gëtt si ofgeleent: de Server gëtt ni no allem gefrot. De Plang ënnert dem Editor weist, wat de Server gefrot gëtt a wat de Browser selwer mécht.",
+    "about3": "D'Tabelle sinn d'Statiounen vun engem Netzwierk a seng Datesäz, mat de Spalte vun den Äntwerte vun der API. D'Zäite si an UTC. Et gëtt kee SQL un de Server geschéckt, just d'Ufroe vum Plang.",
+    "tablesTitle": "Tabellen",
+    "filterLabel": "Tabellen a Parameter filteren",
+    "filterPlaceholder": "Tabellen, Parameter filteren…",
+    "filterHint": "Datesäz a Parameter fënns du just an de Netzwierker, déi opgemaach sinn.",
+    "needsCredentials": "Dëse Server huet keng Zougangsdaten fir dëst Netzwierk.",
+    "insertTable": "{name} an d'Ufro setzen",
+    "insertParameter": "{name} an d'Ufro setzen",
+    "parametersOf": "D'Parameter vu(n) {name} weisen ({count})",
+    "loadingDatasets": "D'Datesäz ginn gelies…",
+    "nothingMatches": "Näischt passt.",
+    "editorLabel": "SQL-Ufro",
+    "editorHint": "{keys} féiert d'Ufro aus. Ctrl+Leerzeechen mécht d'Virschléi op an Escape mécht se zou. Mat Tab verléiss du den Editor.",
+    "run": "Ausféieren",
+    "runHint": "D'Ufro ausféieren ({keys})",
+    "planOnly": "Plang",
+    "planHint": "Weisen, wat de Server gefrot géif, ouni d'Wäerter ze froen",
+    "cancel": "Ofbriechen",
+    "examplesLabel": "Beispiller",
+    "examples": {
+      "mean": "Mëttel Temperatur pro Joer",
+      "rain": "Reen pro Mount un enger Statioun",
+      "stations": "Statioune vun engem Bundesland"
+    },
+    "privacyNote": "DuckDB leeft an dengem Browser. De Server kritt just d'Ufroe vum Plang, ni de SQL.",
+    "planTitle": "Plang",
+    "planEmpty": "Féier eng Ufro aus oder weis hire Plang, fir ze gesinn, wat si vum Server freet.",
+    "planStations": "Statiounen",
+    "planNoList": "Et gëtt keng Lëscht vu Statioune gebraucht.",
+    "planList": "{network}: Lëscht vu(n) {datasets}, Statiounen: {count}",
+    "planValues": "Wäerter",
+    "planNoRequest": "Et ginn keng Wäerter gefrot; d'Ufro liest just d'Lëscht vun de Statiounen.",
+    "planNoTable": "D'Ufro nennt keng Tabell vun den Ubidder a leeft dofir hei, wéi si ass.",
+    "planRequest": "Statiounen: {stations}, Parameter: {parameters}",
+    "rowsUpTo": "Zeilen: bis ongeféier {rows}",
+    "rowsUnknown": "Wéi vill Zeile et sinn, ass net am Viraus bekannt",
+    "sentLabel": "Konditiounen, déi un de Server ginn",
+    "localLabel": "Konditiounen, déi de Browser uwendet",
+    "planHere": "An dengem Browser",
+    "planHereBody": "D'ganz Ufro leeft op de Zeilen, déi ukommen, dofir gëlt alles, wat du geschriwwen hues: Joins, Gruppen, Berechnungen a jiddwer Kondition.",
+    "local": {
+      "or": "En OR iwwer {columns}",
+      "subquery": "Eng Ënnerufro, déi {columns} liest",
+      "computed": "E berechente Wäert oder eng Spalt, déi net geschéckt gëtt ({columns})",
+      "stations": "Eng Kondition op d'Lëscht vun de Statiounen ({columns}), déi ganz gelies gëtt"
+    },
+    "warning": {
+      "window-until-today": "{table}: D'Fënster huet kee Enn a leeft dofir bis {to}.",
+      "unknown-parameter": "{table}: {name} ass kee Parameter vun dësem Datesaz. {hint}"
+    },
+    "didYouMean": "Hues du {names} gemengt?",
+    "phase": {
+      "starting": "DuckDB gëtt gestart…",
+      "planning": "D'Ufro gëtt gelies…",
+      "stations": "D'Lëscht vun de Statiounen vu(n) {network} gëtt gelies…",
+      "fetching": "De Server gëtt no de Wäerter vu(n) {table} gefrot ({done} vun {total})…",
+      "loading": "D'Zeilen ginn an DuckDB gelueden…",
+      "running": "D'Ufro leeft hei…"
+    },
+    "resultTitle": "Resultat",
+    "rowsCount": "Zeilen: {count}",
+    "timings": "{fetch} s vum Server, {run} s hei",
+    "shown": "Déi éischt {shown} vun {total} Zeile ginn gewisen. D'CSV huet se all.",
+    "empty": "D'Ufro ass gelaf a gouf keng Zeilen zeréck.",
+    "exportCsv": "CSV",
+    "exportLabel": "D'Resultat als CSV eroflueden",
+    "serverSaid": "De Server huet gesot: {message}",
+    "parseFailed": "DuckDB kann dës Ufro net liesen: {message}",
+    "startFailed": "DuckDB konnt net gestart ginn: {error}",
+    "requestFailed": "De Server konnt d'Wäerter vu(n) {table} net ginn. {detail}",
+    "runFailed": "D'Ufro ass feelgeschloen: {message}",
+    "refusal": {
+      "unknown-provider": "{name} ass kee Ubidder. {hint} D'Tabelle heeschen ubidder.netzwierk.tabell.",
+      "unknown-network": "{provider} huet kee Netzwierk {name}. Seng Netzwierker sinn {networks}. {hint}",
+      "unknown-table": "{name} ass keng Tabell vun den Ubidder. {hint} D'Tabelle stinn niewent dem Editor.",
+      "needs-credentials": "{provider}.{network} brauch Zougangsdaten, déi dëse Server net huet, dofir kënnen seng Daten net gefrot ginn.",
+      "no-station": "{table} huet keng Kondition, déi Statiounen nennt. Nenn se mat hirer Kennung (station_id = '01975') oder verbann d'Tabell stations iwwer station_id a nenn se mam Numm, der Regioun oder engem Rechteck vu Breet a Längt. De Server gëtt ni no allem gefrot.",
+      "no-window": "{table} huet kee Zäitfënster. Setz een derbäi, zum Beispill timestamp BETWEEN '2020-01-01' AND '2020-12-31' oder year(timestamp) = 2020. De Server gëtt ni no der ganzer Opzeechnung vun enger Statioun gefrot.",
+      "window-open-start": "{table}: D'Zäitfënster huet en Enn, awer keen Ufank. Gëff och den Ufank un.",
+      "window-empty": "{table}: D'Zäitfënster vum {from} bis {to} ass eidel.",
+      "no-stations-match": "Keng Statioun passt zu de Konditiounen op {table}.",
+      "unknown-parameter": "{names} ass kee Parameter vu(n) {table}. {hint}",
+      "too-many-stations": "{table}: D'Ufro nennt {count} Statiounen, an de Server schéckt héchstens {maximum} an enger Ufro. Schränk d'Statiounen an.",
+      "too-many-rows": "{table}: Dat wieren ongeféier {rows} Zeilen, an de Server schéckt héchstens {maximum} an enger Äntwert. Schränk d'Statiounen, d'Parameter oder d'Fënster an.",
+      "no-list": "D'Lëscht vun de Statiounen vu(n) {network} ass net gelies ginn."
+    },
+    "extensionNote": "Dës Säit lued keng DuckDB-Erweiderungen, dofir ass net verfügbar, wat eng Erweiderung bréngt (Parquet-Dateien, Zäitzonen)."
   }
 }

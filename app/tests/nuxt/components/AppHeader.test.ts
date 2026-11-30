@@ -25,32 +25,32 @@ afterEach(() => {
 type Header = Awaited<ReturnType<typeof mountHeader>>
 const tabs = (wrapper: Header) => wrapper.findAll('nav ul a.nav-tab').map(link => link.attributes('href'))
 
-const DEFAULT = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra']
+const DEFAULT = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query']
 
 describe('the tool tabs of the header', () => {
   it('are in the order of the tools until the reader chooses', async () => {
     expect(tabs(await mountHeader())).toEqual(DEFAULT)
   })
 
-  it('follow the order the reader chose, all seven of them, not only the first four', async () => {
-    useTabBar().setOrder(['map', 'history', 'radar', 'forecast', 'stripes', 'explorer', 'kostra'])
+  it('follow the order the reader chose, all eight of them, not only the first four', async () => {
+    useTabBar().setOrder(['map', 'history', 'radar', 'forecast', 'stripes', 'explorer', 'kostra', 'query'])
     const wrapper = await mountHeader()
-    expect(tabs(wrapper)).toEqual(['/map', '/history', '/radar', '/meteogram', '/stripes', '/explorer', '/kostra'])
-    expect(wrapper.findAll('nav ul a.nav-tab .nav-label').map(label => label.text())).toEqual(['Map', 'History', 'Radar', 'Forecast', 'Climate stripes', 'Explorer', 'Heavy rainfall'])
+    expect(tabs(wrapper)).toEqual(['/map', '/history', '/radar', '/meteogram', '/stripes', '/explorer', '/kostra', '/query'])
+    expect(wrapper.findAll('nav ul a.nav-tab .nav-label').map(label => label.text())).toEqual(['Map', 'History', 'Radar', 'Forecast', 'Climate stripes', 'Explorer', 'Heavy rainfall', 'Query'])
   })
 
   it('follow a change of the order while they are shown, and the reset', async () => {
     const { setOrder, resetOrder } = useTabBar()
     const wrapper = await mountHeader()
     setOrder(['stripes', 'history', 'explorer', 'forecast', 'radar', 'map', 'kostra'])
-    await vi.waitFor(() => expect(tabs(wrapper)).toEqual(['/stripes', '/history', '/explorer', '/meteogram', '/radar', '/map', '/kostra']))
+    await vi.waitFor(() => expect(tabs(wrapper)).toEqual(['/stripes', '/history', '/explorer', '/meteogram', '/radar', '/map', '/kostra', '/query']))
     resetOrder()
     await vi.waitFor(() => expect(tabs(wrapper)).toEqual(DEFAULT))
   })
 
   it('are the default for a stored list that is wrong, no error', async () => {
     useSettings().settings.value.tabBar = ['satellite', 'history'] as string[]
-    expect(tabs(await mountHeader())).toEqual(['/history', '/meteogram', '/explorer', '/stripes', '/radar', '/map', '/kostra'])
+    expect(tabs(await mountHeader())).toEqual(['/history', '/meteogram', '/explorer', '/stripes', '/radar', '/map', '/kostra', '/query'])
   })
 
   it('mark the tool of the page one is on, wherever it stands', async () => {
@@ -106,7 +106,7 @@ describe('the tabs that do not fit', () => {
       const measure = this.dataset?.measure
       const width = this.matches?.('nav.app-nav')
         ? room
-        : measure === 'tab' ? 100 : measure === 'list' ? 700 : measure === 'row' ? 850 : measure === 'more' ? 60 : 0
+        : measure === 'tab' ? 100 : measure === 'list' ? 800 : measure === 'row' ? 950 : measure === 'more' ? 60 : 0
       return { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect
     }
   }
@@ -158,7 +158,7 @@ describe('the tabs that do not fit', () => {
 
   it('are all in the row, with no More button, where the room holds them', async () => {
     stubWidths()
-    room = 850
+    room = 950
     const wrapper = await mountHeader()
     expect(tabs(wrapper)).toEqual(DEFAULT)
     expect(more(wrapper).exists()).toBe(false)
@@ -166,28 +166,28 @@ describe('the tabs that do not fit', () => {
 
   it('go from the end into the More menu, which is after the last tab that stays, and each is a link in it', async () => {
     stubWidths()
-    // seven tabs miss by a pixel: five are left with the button, which is 60 px for the two tabs that go
-    room = 849
+    // eight tabs miss by a pixel: seven are left with the button, which is 60 px for the tab that goes
+    room = 949
     const wrapper = await mountHeader()
-    expect(tabs(wrapper)).toEqual(DEFAULT.slice(0, 6))
+    expect(tabs(wrapper)).toEqual(DEFAULT.slice(0, 7))
     expect(more(wrapper).exists()).toBe(true)
     room = 800
     const narrower = await mountHeader()
     expect(tabs(narrower)).toEqual(DEFAULT.slice(0, 5))
-    expect(await inMore(narrower)).toEqual(['map', 'kostra'])
-    expect(narrower.findAll('[data-testid="nav-more-panel"] a').map(link => link.attributes('href'))).toEqual(['/map', '/kostra'])
+    expect(await inMore(narrower)).toEqual(['map', 'kostra', 'query'])
+    expect(narrower.findAll('[data-testid="nav-more-panel"] a').map(link => link.attributes('href'))).toEqual(['/map', '/kostra', '/query'])
   })
 
-  it('keep every tool one click away, whatever the room: the tabs and the menu are the seven, in the order the reader chose', async () => {
+  it('keep every tool one click away, whatever the room: the tabs and the menu are the eight, in the order the reader chose', async () => {
     stubWidths()
     useTabBar().setOrder(['kostra', 'history', 'map', 'forecast', 'explorer', 'stripes', 'radar'])
-    for (const width of [850, 700, 600, 400, 200, 0]) {
+    for (const width of [950, 800, 600, 400, 200, 0]) {
       room = width
       const wrapper = await mountHeader()
       const kept = tabs(wrapper)
       const menu = more(wrapper).exists() ? await inMore(wrapper) : []
-      expect(kept.length + menu.length, `${width} px`).toBe(7)
-      expect([...kept, ...menu.map(key => `/${key === 'forecast' ? 'meteogram' : key}`)], `${width} px`).toEqual(['/kostra', '/history', '/map', '/meteogram', '/explorer', '/stripes', '/radar'])
+      expect(kept.length + menu.length, `${width} px`).toBe(8)
+      expect([...kept, ...menu.map(key => `/${key === 'forecast' ? 'meteogram' : key}`)], `${width} px`).toEqual(['/kostra', '/history', '/map', '/meteogram', '/explorer', '/stripes', '/radar', '/query'])
       wrapper.unmount()
       mounted.pop()
     }

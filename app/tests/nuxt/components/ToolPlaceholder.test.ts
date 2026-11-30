@@ -45,8 +45,11 @@ describe('toolPlaceholder', () => {
     const text = wrapper.text()
     expect(text).toBe(placeholders[key])
     expect(text).not.toMatch(/\b(above|below|left|right)\b/i)
-    expect(text, 'both ways in').toMatch(/search/i)
-    expect(text, 'both ways in').toMatch(/map/i)
+    // the tools that choose a station or a point by search or on the map say both ways in; the query has no map
+    if (key !== 'query') {
+      expect(text, 'both ways in').toMatch(/search/i)
+      expect(text, 'both ways in').toMatch(/map/i)
+    }
   })
 
   it('names the point of the explorer, whose interpolation takes one in place of a station', () => {

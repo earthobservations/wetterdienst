@@ -1,0 +1,272 @@
+import type { Station, Value } from '#shared/types/api'
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
+import { getQuery, setResponseStatus } from 'h3'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { clearNuxtData } from '#imports'
+import { forgetQueryCaches } from '~/composables/useQueryCatalog'
+import QueryPage from '~/pages/query.vue'
+import { providersAnswer } from '../fixtures/providers'
+
+// The Query page (GH-4554), with its DuckDB answered by DuckDB-wasm's Node build (the engine of the browser, in its Node build)
+// and the REST API answered by endpoints that record what was asked: that the page asks for what its plan says and for nothing
+// more, that a query it refuses asks for no values, and what it shows of the result.
+
+vi.mock('~/utils/query-engine', async (importOriginal) => {
+  const original = await importOriginal<typeof import('~/utils/query-engine')>()
+  const { nodeBackend } = await import('../../helpers/query-node-backend')
+  return { ...original, browserBackend: nodeBackend }
+})
+// the editor is CodeMirror, which lays out text with a layout engine the test's document has none of: a text field with the same contract
+vi.mock('~/components/QueryEditor.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+  return {
+    __esModule: true,
+    default: defineComponent({
+      props: { modelValue: String, label: String },
+      emits: ['update:modelValue', 'run', 'plan', 'need'],
+      setup(props, { emit, expose }) {
+        expose({ focus: () => {}, insert: (text: string) => emit('update:modelValue', `${props.modelValue}${text}`), suggestAgain: () => {} })
+        return () => h('textarea', { 'data-testid': 'query-editor-stand-in', 'aria-label': props.label, 'value': props.modelValue, 'onInput': (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value) })
+      },
+    }),
+  }
+})
+
+const STATIONS: Station[] = [
+  { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 9.99, elevation: 11, start_timestamp: '1891-01-01T00:00:00+00:00', end_timestamp: null },
+  { station_id: '03987', name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06, elevation: 81, start_timestamp: '1893-01-01T00:00:00+00:00', end_timestamp: null },
+  { station_id: '05792', name: 'Zugspitze', region: 'Bayern', latitude: 47.42, longitude: 10.98, elevation: 2964, start_timestamp: '1900-01-01T00:00:00+00:00', end_timestamp: null },
+]
+
+const COVERAGE = {
+  daily: {
+    description: null,
+    datasets: {
+      climate_summary: {
+        description: 'Daily station observations.',
+        parameters: [
+          { name: 'temperature_air_mean_2m', name_original: 'tmk', unit_type: 'temperature', unit: 'degree_celsius', description: 'Daily mean of temperature at 2 m height.' },
+          { name: 'precipitation_amount', name_original: 'rsk', unit_type: 'precipitation', unit: 'millimeter', description: 'Daily precipitation height.' },
+        ],
+      },
+    },
+  },
+}
+
+const asked: { path: string, query: Record<string, string> }[] = []
+let valuesStatus = 200
+function valuesAnswer(query: Record<string, string>) {
+  const stations = query.stations!.split(',')
+  const values: Value[] = stations.flatMap((station_id, index) => [1, 2, 3].map(day => ({
+    station_id,
+    resolution: 'daily',
+    dataset: 'climate_summary',
+    parameter: 'temperature_air_mean_2m',
+    timestamp: `2020-01-0${day}T00:00:00.000000+00:00`,
+    value: (index + 1) * 10 + day,
+    quality_flags: null,
+  })))
+  return {
+    metadata: {
+      provider: { name_local: 'Deutscher Wetterdienst', license: { spdx_id: 'CC-BY-4.0', name: 'Creative Commons Attribution 4.0 International', url: 'https://creativecommons.org/licenses/by/4.0/' }, attribution: 'Source: Deutscher Wetterdienst' },
+      warnings: [{ code: 'x', message: 'one station has a gap' }],
+    },
+    values,
+  }
+}
+for (const path of ['coverage', 'glossary', 'stations', 'values', 'version', 'providers']) {
+  registerEndpoint(`/api/${path}`, (event) => {
+    const query = getQuery(event) as Record<string, string>
+    asked.push({ path, query })
+    if (path === 'providers') {
+      // AEMET needs a key that this server does not have
+      const answer = providersAnswer()
+      for (const network of answer.providers.find(provider => provider.provider === 'aemet')?.networks ?? [])
+        network.configured = false
+      return answer
+    }
+    if (path === 'coverage')
+      return COVERAGE
+    if (path === 'glossary')
+      return [{ name: 'temperature_air_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Mean air temperature at 2 m height.', aggregation: 'mean' }]
+    if (path === 'stations')
+      return { stations: STATIONS }
+    if (path === 'version')
+      return { version: 'test', limits: { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000 } }
+    if (valuesStatus !== 200) {
+      setResponseStatus(event, valuesStatus)
+      return { type: 'urn:wetterdienst:problem:limit-exceeded', title: 'Bad Request', status: valuesStatus, detail: 'The request would return about 900000 rows; at most 500000.', limit: 'rows', maximum: 500000, requested: 900000 }
+    }
+    return valuesAnswer(query)
+  })
+}
+
+const MEAN = `SELECT s.name, round(avg(v.value), 1) AS mean
+FROM dwd.observation."daily/climate_summary" v
+JOIN dwd.observation.stations s USING (station_id)
+WHERE s.name IN ('Hamburg-Fuhlsbüttel', 'Potsdam')
+  AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-31'
+  AND v.parameter = 'temperature_air_mean_2m'
+GROUP BY ALL ORDER BY s.name`
+
+const mounted: Array<{ unmount: () => void }> = []
+async function mountQuery() {
+  const wrapper = await mountSuspended(QueryPage, { route: '/query', attachTo: document.body })
+  mounted.push(wrapper)
+  return wrapper
+}
+type Wrapper = Awaited<ReturnType<typeof mountQuery>>
+const byId = (wrapper: Wrapper, id: string) => wrapper.find(`[data-testid="${id}"]`)
+
+async function write(wrapper: Wrapper, sql: string) {
+  await byId(wrapper, 'query-editor-stand-in').setValue(sql)
+}
+async function run(wrapper: Wrapper, sql: string, button = 'query-run') {
+  await write(wrapper, sql)
+  await byId(wrapper, button).trigger('click')
+  await vi.waitFor(() => expect(byId(wrapper, 'query-phase').exists()).toBe(false), { timeout: 20_000 })
+  await flushPromises()
+}
+const valuesAsked = () => asked.filter(entry => entry.path === 'values').map(entry => entry.query)
+
+afterEach(() => {
+  mounted.splice(0).forEach(wrapper => wrapper.unmount())
+  asked.length = 0
+  valuesStatus = 200
+  forgetQueryCaches()
+  clearNuxtData()
+})
+
+describe('the query page', () => {
+  it('is a page of its own and asks for nothing until a query is run', async () => {
+    const wrapper = await mountQuery()
+    expect(wrapper.find('h1').text()).toBe('Query')
+    expect(byId(wrapper, 'query-plan-empty').exists()).toBe(true)
+    expect(byId(wrapper, 'tool-placeholder').exists()).toBe(true)
+    expect(asked.filter(entry => entry.path !== 'providers' && entry.path !== 'version')).toEqual([])
+  })
+
+  it('lists the providers with the networks that have tables, and puts a table into the query on its button', async () => {
+    const wrapper = await mountQuery()
+    const tree = byId(wrapper, 'query-tree')
+    await vi.waitFor(() => expect(tree.text()).toContain('dwd'))
+    // dwd has the observation and the radar, which is no timeseries network and has no table: one network of tables
+    const provider = tree.findAll('button').find(button => button.text().startsWith('dwd'))!
+    expect(provider.text()).toMatch(/^dwd\s*1$/)
+    await provider.trigger('click')
+    expect(tree.text()).toContain('observation')
+    expect(tree.text()).not.toContain('radar')
+    // a network's tables are read when it is opened, and a table's button puts it into the query
+    await tree.findAll('button').find(button => button.text().startsWith('observation'))!.trigger('click')
+    await vi.waitFor(() => expect(tree.text()).toContain('daily/climate_summary'))
+    expect(asked.filter(entry => entry.path === 'coverage')).toHaveLength(1)
+    await write(wrapper, 'SELECT * FROM ')
+    await tree.findAll('button').find(button => button.text() === '"daily/climate_summary"')!.trigger('click')
+    expect((byId(wrapper, 'query-editor-stand-in').element as HTMLTextAreaElement).value).toBe('SELECT * FROM dwd.observation."daily/climate_summary"')
+  })
+
+  it('runs the query: the plan names the one request, the values come, the query runs on them, the credit is shown', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, MEAN)
+    expect(byId(wrapper, 'query-failure').exists()).toBe(false)
+    expect(valuesAsked()).toEqual([{
+      provider: 'dwd',
+      network: 'observation',
+      parameters: 'daily/climate_summary/temperature_air_mean_2m',
+      stations: '01975,03987',
+      timestamp: '2020-01-01/2020-01-31',
+      shape: 'long',
+      humanize: 'true',
+      convert_units: 'true',
+    }])
+    const plan = byId(wrapper, 'query-plan')
+    expect(plan.text()).toContain('/api/values?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m&stations=01975,03987')
+    expect(plan.text()).toContain('Stations: 2, parameters: 1')
+    expect(plan.text()).toContain('Rows: up to about 62')
+    expect(plan.text()).toContain('s.name IN (\'Hamburg-Fuhlsbüttel\', \'Potsdam\')')
+    expect(plan.text()).toContain('v.timestamp 2020-01-01 … 2020-01-31')
+    expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
+    const rows = byId(wrapper, 'query-result').findAll('tbody tr').map(row => row.findAll('td').map(cell => cell.text()))
+    expect(rows).toEqual([['Hamburg-Fuhlsbüttel', '12'], ['Potsdam', '22']])
+    expect(byId(wrapper, 'query-credit').text()).toContain('Source: Deutscher Wetterdienst')
+    expect(byId(wrapper, 'query-credit').text()).toContain('Creative Commons Attribution 4.0 International')
+    expect(byId(wrapper, 'query-answer-warnings').text()).toContain('one station has a gap')
+  })
+
+  it('reads the stations list once for the visit, and the coverage of a network once', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, MEAN)
+    await run(wrapper, MEAN)
+    expect(asked.filter(entry => entry.path === 'stations')).toHaveLength(1)
+    expect(asked.filter(entry => entry.path === 'coverage')).toHaveLength(1)
+    expect(valuesAsked()).toHaveLength(2)
+  })
+
+  it('shows the plan and asks for no values on Plan', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, MEAN, 'query-plan-only')
+    expect(byId(wrapper, 'query-request-url').exists()).toBe(true)
+    expect(valuesAsked()).toEqual([])
+    expect(byId(wrapper, 'query-result').exists()).toBe(false)
+  })
+
+  it('answers a stations-only query from the list, with no values asked for', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, `SELECT name FROM dwd.observation.stations WHERE region = 'Bayern'`)
+    expect(valuesAsked()).toEqual([])
+    expect(byId(wrapper, 'query-count').text()).toBe('Rows: 1')
+    expect(byId(wrapper, 'query-plan-values').text()).toContain('No values are asked for')
+    expect(byId(wrapper, 'query-plan-here').text()).toContain('stations.region')
+  })
+
+  it.each([
+    ['no window', `SELECT * FROM dwd.observation."daily/climate_summary" WHERE station_id = '01975'`, 'has no time window'],
+    ['no station', `SELECT * FROM dwd.observation."daily/climate_summary" WHERE timestamp BETWEEN '2020-01-01' AND '2020-01-31'`, 'has no condition that names stations'],
+    ['a station that does not exist', `SELECT * FROM dwd.observation."daily/climate_summary" v JOIN dwd.observation.stations s USING (station_id) WHERE s.name = 'Atlantis' AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-31'`, 'No station matches'],
+    ['an OR across tables', `SELECT * FROM dwd.observation."daily/climate_summary" v JOIN dwd.observation.stations s USING (station_id) WHERE (s.name = 'Potsdam' OR v.value > 5) AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-31'`, 'has no condition that names stations'],
+    ['an unknown provider', `SELECT * FROM dwdd.observation.stations`, 'is not a provider'],
+    ['an unknown dataset', `SELECT * FROM dwd.observation."daily/climate_sumary" WHERE station_id = '01975'`, 'is not a table of the providers'],
+    ['a table with no provider', `SELECT * FROM stations`, 'is not a table of the providers'],
+    ['a network that needs credentials', `SELECT * FROM aemet.observation.stations`, 'needs credentials'],
+  ])('refuses %s, says what to add, and asks for no values', async (_name, sql, words) => {
+    const wrapper = await mountQuery()
+    await run(wrapper, sql)
+    expect(byId(wrapper, 'query-failure').text()).toContain(words)
+    expect(valuesAsked()).toEqual([])
+    expect(byId(wrapper, 'query-result').exists()).toBe(false)
+  })
+
+  it('tells DuckDB\'s own error for a query it cannot read, before anything is asked of the server', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, `SELECT nope FROM dwd.observation.stations`)
+    expect(byId(wrapper, 'query-failure').text()).toContain('DuckDB cannot read this query')
+    expect(byId(wrapper, 'query-failure').text()).toContain('nope')
+    expect(asked.filter(entry => entry.path === 'stations' || entry.path === 'values')).toEqual([])
+  })
+
+  it('says that a statement other than a SELECT is not run, and that an extension is not there', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, `DROP TABLE x`)
+    expect(byId(wrapper, 'query-failure').text()).toContain('Only SELECT queries are allowed')
+    await run(wrapper, `SELECT * FROM read_parquet('x.parquet')`)
+    expect(byId(wrapper, 'query-failure').text()).toContain('This page loads no DuckDB extensions')
+  })
+
+  it('surfaces the server\'s own refusal text of a request over its limits', async () => {
+    valuesStatus = 400
+    const wrapper = await mountQuery()
+    await run(wrapper, MEAN)
+    expect(byId(wrapper, 'query-failure').text()).toContain('The server could not give the values of dwd.observation."daily/climate_summary"')
+    expect(byId(wrapper, 'query-failure').text()).toContain('at most 500000')
+    expect(byId(wrapper, 'query-result').exists()).toBe(false)
+  })
+
+  it('runs what the server cannot take in the browser, and says which conditions are which', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, `SELECT v.value FROM dwd.observation."daily/climate_summary" v WHERE v.station_id = '01975' AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-31' AND v.value > 11.5`)
+    expect(valuesAsked()).toHaveLength(1)
+    expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
+    expect(byId(wrapper, 'query-plan-here').text()).toContain('v.value')
+  })
+})
