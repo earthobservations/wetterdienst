@@ -152,13 +152,13 @@ def test_parameter_search_invalid(value: str | tuple, error: type[Exception], me
         ("daily/klx", "'klx'. Did you mean 'kl'? Available datasets:"),
         (
             "daily/kl/temperature_air_mean_200",
-            "'temperature_air_mean_200'. Did you mean 'temperature_air_mean_2m'? Available parameters: temperature_",
+            "'temperature_air_mean_200'. Did you mean 'temperature_air_mean_2m'? Available parameters (source code",
         ),
         ("daily/kl/quality_wind", "'quality_wind' is a quality flag."),
         # renamed for 1.0 (GH-2032): the new name, not a guess at a near spelling
         (
             "daily/weather_phenomena/count_weather_type_ripe",
-            "'count_weather_type_ripe'. It was renamed to 'count_weather_type_hoar_frost'. Available parameters:",
+            "'count_weather_type_ripe'. It was renamed to 'count_weather_type_hoar_frost'. Available parameters (",
         ),
     ],
 )
@@ -320,8 +320,8 @@ def test_a_dataset_lists_the_same_parameters_wherever_it_lists_them() -> None:
         with pytest.raises((KeyError, AttributeError)) as raised:
             lookup()
         # the 14 that fit, closest first, and none is a flag
-        listed = str(raised.value).split("Available parameters: ", 1)[1].rstrip("'\"")
-        assert sorted(name.split("/")[0] for name in listed.split(", ")) == sorted(offered)
+        listed = str(raised.value).split("Available parameters (source code in brackets): ", 1)[1].rstrip("'\"")
+        assert sorted(name.split(" (")[0] for name in listed.split(", ")) == sorted(offered)
 
     # a flag asked for by name is still found, and answered as a flag where it is requested
     assert dataset["quality_wind"] is dataset.quality_wind

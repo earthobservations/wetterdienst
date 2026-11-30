@@ -8,6 +8,7 @@ import difflib
 import logging
 import re
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, Literal, NotRequired, TypeVar, cast
 
@@ -398,8 +399,10 @@ def _names_a_gust(tokens: list[str]) -> bool:
 
 # What the error of an unknown name spends on the names it offers (GH-4466). Its readers are people and models, and
 # fastmcp cuts a tool error's text at 1,000 characters, so a dataset of 210 parameters (`noaa/ghcn`: 8,148
-# characters) cannot list them all: the closest come first, then how many there are and where the rest is. A list that
-# fits in `_NAMES_BUDGET` characters is listed whole, closest first; else the closest `_NAMES_SHOWN` that fit are.
+# characters) cannot list them all: the closest come first, then how many there are and where the rest is. A list whose
+# entries (each as written: a name, and its source code in brackets) take at most `_NAMES_BUDGET` characters, with
+# 2 for each separator, is listed whole, closest first; else the closest `_NAMES_SHOWN` that fit are. The header of the
+# list and the count after a cut one are not counted.
 _NAMES_SHOWN = 10
 _NAMES_BUDGET = 400
 #: the longest text an unknown name is held to (the cut of a tool error): the test measures every network against it
@@ -408,18 +411,31 @@ UNKNOWN_NAME_LIMIT = 1000
 _HINTS_SHOWN = 2
 # what `TimeseriesRequest` adds to the problems of a request that has other parameters that resolve
 _ON_UNKNOWN_HINT_LENGTH = 65
+# what the names of each problem may take where those of a request of several unknown names do not fit, tried in turn
+_FIT_BUDGETS = (350, 300, 250, 200)
+# the closest names and the hints of the unknown names of a request that is being fitted, which do not depend on the
+# characters the names may take: every step of `_fit_problems` writes the same ones again, and ranking them is what
+# takes the time (difflib, for each name in turn)
+_RANKINGS: ContextVar[dict[tuple, tuple[str, list[Any]]] | None] = ContextVar("_RANKINGS", default=None)
 # where the names are, said once at the end of the problems of a request of several unknown names
 _COVERAGE_TAIL = "`coverage` lists all the names"
 
 
+#: said once in the header of a list that has an entry with a source code, as `Available parameters (...): name (code)`
+_CODE_HEADER = "(source code in brackets)"
+
+
 def _label(model: _NamedModel) -> str:
-    """Write a model as it is listed: its name, and for a parameter or a resolution the source's own after a slash.
+    """Write a model as it is listed: its name, and for a parameter or a resolution the source's own in brackets.
 
     A dataset is listed by its name alone: its source name is a path (`climate_indices/kl`) that reads as part of it.
+    The source's name is never joined to the name by a slash (`temperature_air_2m/tt_tu`): parameters are written
+    `resolution/dataset/parameter`, and a model read the pair as a path (GH-4547). What the brackets are is said once,
+    in the header of the list (`_CODE_HEADER`), not by every entry.
     """
     if isinstance(model, DatasetModel):
         return model.name
-    return f"{model.name}/{model.name_original}" if model.name != model.name_original else model.name
+    return f"{model.name} ({model.name_original})" if model.name != model.name_original else model.name
 
 
 def _closeness(item: str, model: _NamedModel) -> float:
@@ -440,14 +456,21 @@ def _names_text(kind: str, ranked: list[_NamedModel], budget: int) -> str:
     """List the names of a not-found message, closest first, within `budget` characters, none for a `budget` of 0.
 
     Whole as `Available <kind>: ...` where they fit, else the closest ones and how many there are in all, with where
-    they are listed: `coverage` is a command, a route and a tool on every surface.
+    they are listed: `coverage` is a command, a route and a tool on every surface. A list with an entry that has a
+    source code says in its header what the brackets are (`Available parameters (source code in brackets): ...`); the
+    header is not counted in the budget, as it was not before.
     """
     if budget <= 0:
         return ""
     labels = [_label(model) for model in ranked]
     total = len(labels)
+
+    def header(listed: list[str], word: str) -> str:
+        coded = any(" (" in label for label in listed)
+        return f" {word} {kind}{f' {_CODE_HEADER}' if coded else ''}:"
+
     if sum(len(label) + 2 for label in labels) <= budget:
-        return f" Available {kind}: {', '.join(labels)}"
+        return f"{header(labels, 'Available')} {', '.join(labels)}"
     shown: list[str] = []
     used = 0
     for label in labels[:_NAMES_SHOWN]:
@@ -455,7 +478,7 @@ def _names_text(kind: str, ranked: list[_NamedModel], budget: int) -> str:
             break
         shown.append(label)
         used += len(label) + 2
-    return f" Closest {kind}: {', '.join(shown)} ({total} in all; `coverage` lists them all)"
+    return f"{header(shown, 'Closest')} {', '.join(shown)} ({total} in all; `coverage` lists them all)"
 
 
 def _whole_strings(item: str, datasets: Iterable[DatasetModel], parameter: str) -> list[tuple[DatasetModel, str]]:
@@ -522,17 +545,16 @@ def _said_of_other_resolutions(
     return f"{sentence} There: {offered}." if has_hint else f"{sentence} Did you mean {offered}?"
 
 
-def _hint_and_names(
+def _suggestion_and_ranking(
     kind: str,
     item: str,
     models: Iterable[_NamedModel],
     dataset: DatasetModel | None = None,
     parameter: str | None = None,
-    budget: int = _NAMES_BUDGET,
     hints: int = _HINTS_SHOWN,
     elsewhere: Iterable[ResolutionModel] = (),
-) -> tuple[str, str]:
-    """Write what follows the name in the message of a name that no model matched: a hint, and the names.
+) -> tuple[str, list[_NamedModel]]:
+    """Write what follows the name in the message of a name that no model matched: a hint, and the names ranked.
 
     The hint names a close match where there is one, because the common failure is a typo or a name taken
     from another provider, and the list of names alone leaves the user to spot the difference themselves.
@@ -605,7 +627,35 @@ def _hint_and_names(
             return 1
         return 2 if _keeps_the_quantity(item_search, model.name.lower(), strict=True) else 3
 
-    return suggestion, _names_text(kind, _ranked(item_search, models, bucket), budget)
+    return suggestion, _ranked(item_search, models, bucket)
+
+
+def _hint_and_names(
+    kind: str,
+    item: str,
+    models: Iterable[_NamedModel],
+    dataset: DatasetModel | None = None,
+    parameter: str | None = None,
+    budget: int = _NAMES_BUDGET,
+    hints: int = _HINTS_SHOWN,
+    elsewhere: Iterable[ResolutionModel] = (),
+) -> tuple[str, str]:
+    """Write what follows the name in the message of a name that no model matched: a hint, and the names.
+
+    See `_suggestion_and_ranking`; `budget` is the characters of the names (none for 0). While a request is fitted
+    (`_fit_problems`) the hint and the ranking of a name are kept, as only the names that are told change.
+    """
+    models = list(models)
+    elsewhere = tuple(elsewhere)
+    cache = _RANKINGS.get()
+    key = (kind, item, parameter, hints, id(dataset), tuple(map(id, models)), tuple(map(id, elsewhere)))
+    if cache is not None and key in cache:
+        suggestion, ranked = cache[key]
+    else:
+        suggestion, ranked = _suggestion_and_ranking(kind, item, models, dataset, parameter, hints, elsewhere)
+        if cache is not None:
+            cache[key] = (suggestion, ranked)
+    return suggestion, _names_text(kind, ranked, budget)
 
 
 def _not_found(
@@ -1500,36 +1550,88 @@ def _problem_of(parameter_search: ParameterSearch, metadata: MetadataModel, budg
     return None
 
 
+def _size(texts: list[str]) -> int:
+    """Count the characters of problems as they are told: one text."""
+    return len("; ".join(texts))
+
+
+def _say_brackets_once(texts: list[str]) -> list[str]:
+    """Say what the brackets are in the first list that has them and not again: the problems are read as one text."""
+    seen = False
+    said = []
+    for text in texts:
+        if _CODE_HEADER in text:
+            text = text.replace(f" {_CODE_HEADER}:", ":") if seen else text
+            seen = True
+        said.append(text)
+    return said
+
+
+def _with_names(
+    problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel, budget: int, hints: int
+) -> list[str]:
+    """Say each unknown name again with `budget` characters for its names and `hints` whole strings at most."""
+    again = list(problems)
+    for place, parameter_search in unknown.items():
+        again[place] = _problem_of(parameter_search, metadata, budget, hints) or problems[place]
+    return again
+
+
 def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel) -> list[str]:
     """Bring the problems of a request under the limit of an error text, as they are where they are (GH-4466).
 
     The text of a request with one unknown name is short, but each of several brings its prefix, its hint and its
-    names, and fastmcp cuts what passes 1,000 characters. Where they do not fit with the hint a request adds
-    (`_ON_UNKNOWN_HINT_LENGTH`), each step is measured again: the lists of names go, with one `coverage` at the end,
-    then the second whole string of a hint, and last only the first problems stay, with how many more there were.
+    names, and fastmcp cuts what passes 1,000 characters. What the brackets of the lists are is said once, in the first
+    list that has them. Where the problems do not fit with the hint a request adds (`_ON_UNKNOWN_HINT_LENGTH`), each
+    step is measured again, with two whole strings of a hint and then one: the lists are cut to the closest names
+    (`_FIT_BUDGETS`, longest first), then only the first problems keep a list (with one `coverage` at the end, which
+    says where the others are), then none does. Last only the first problems stay, with how many more there were.
     """
-    # under the limit, as the cut is of 1,000 and over
     room = UNKNOWN_NAME_LIMIT - _ON_UNKNOWN_HINT_LENGTH - 1
-
-    def size(texts: list[str]) -> int:
-        return len("; ".join(texts))
-
-    if size(problems) <= room:
-        return problems
-    shortened = problems
-    for hints in (_HINTS_SHOWN, 1):
-        shortened = list(problems)
-        for place, parameter_search in unknown.items():
-            shortened[place] = _problem_of(parameter_search, metadata, 0, hints) or problems[place]
-        if size([*shortened, _COVERAGE_TAIL]) <= room:
-            return [*shortened, _COVERAGE_TAIL]
+    said = _say_brackets_once(problems)
+    if _size(said) <= room:
+        return said
+    token = _RANKINGS.set({})
+    try:
+        shortened = problems
+        for hints in (_HINTS_SHOWN, 1):
+            shortened = _with_names(problems, unknown, metadata, 0, hints)
+            # a list takes room, so no step with lists fits where the text with none does not
+            if _size(shortened) > room:
+                continue
+            fitted = _fit_with_lists(problems, unknown, metadata, hints, room)
+            if fitted is not None:
+                return fitted
+            if _size([*shortened, _COVERAGE_TAIL]) <= room:
+                return [*shortened, _COVERAGE_TAIL]
+    finally:
+        _RANKINGS.reset(token)
     kept = shortened
     for count in range(len(shortened), 0, -1):
         left = len(shortened) - count
         kept = [*shortened[:count], *([f"and {left} more unknown names"] if left else []), _COVERAGE_TAIL]
-        if size(kept) <= room:
+        if _size(kept) <= room:
             break
     return kept
+
+
+def _fit_with_lists(
+    problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel, hints: int, room: int
+) -> list[str] | None:
+    """Fit the problems with names that are told for each unknown name or for the first ones: the problems, or None."""
+    for budget in _FIT_BUDGETS:
+        shortened = _say_brackets_once(_with_names(problems, unknown, metadata, budget, hints))
+        if _size(shortened) <= room:
+            return shortened
+    longest = _with_names(problems, unknown, metadata, _FIT_BUDGETS[0], hints)
+    bare = _with_names(problems, unknown, metadata, 0, hints)
+    places = list(unknown)
+    for keep in range(len(places) - 1, 0, -1):
+        first = {place: longest[place] for place in places[:keep]}
+        shortened = _say_brackets_once([first.get(place, text) for place, text in enumerate(bare)])
+        if _size([*shortened, _COVERAGE_TAIL]) <= room:
+            return [*shortened, _COVERAGE_TAIL]
+    return None
 
 
 def parse_parameters(
