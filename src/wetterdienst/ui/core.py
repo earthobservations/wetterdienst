@@ -383,14 +383,15 @@ _ConvertUnitsField = Annotated[
     ),
 ]
 #: what `unit_targets` says of the quantities and their units, written from the registry of the converter so that it
-#: cannot drift (GH-4319); a quantity that has one unit only (`dimensionless`, `wind_scale`) is left out
+#: cannot drift (GH-4319); the six quantities that have one unit only (`dimensionless`, `length_day`,
+#: `significant_weather`, `temperature_difference`, `turbidity`, `wind_scale`) have no choice and are left out
 _UNIT_TARGETS_DESCRIPTION = (
     "Custom unit targets as a mapping of quantity to unit, e.g. "
     "{'temperature': 'degree_fahrenheit', 'speed': 'knots', 'duration': 'minute'}. "
     "A parameter's quantity is its `unit_type` in `glossary`; `duration` is how long something lasted (sunshine, "
     "precipitation), `time` a wave period or an offset. "
     "A quantity it leaves out keeps the server's WD_TS_UNIT_TARGETS entry, if set. "
-    f"The units of each quantity: {UnitConverter().unit_choices()}. "
+    f"The units of each quantity that has a choice: {UnitConverter().unit_choices()}. "
     "An entry that is wrong is refused, and every wrong entry is named with the units of its quantity."
 )
 _UnitTargetsField = Annotated[dict[str, str] | None, Field(description=_UNIT_TARGETS_DESCRIPTION)]

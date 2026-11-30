@@ -26,14 +26,21 @@ pytest.importorskip("fastmcp")
 from tests.ui.test_mcp_slim_schemas import _query_parameters, _tools
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst.ui import restapi
-from wetterdienst.ui.mcp import _SHORT_DESCRIPTION_OF, _SHORT_DESCRIPTIONS, _TOOL_NAMES, build_mcp_server
+from wetterdienst.ui.mcp import (
+    _SHORT_DESCRIPTION_OF,
+    _SHORT_DESCRIPTIONS,
+    _TEXT_OR_LIST_OF,
+    _TOOL_NAMES,
+    build_mcp_server,
+)
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
 #: the characters of the descriptions of every option of every tool, a little above what the short texts reach (26,940
-#: when they were written; the REST texts are 34,378 of the same options). Raise it only for a text a model needs:
-#: `unit_targets` names its quantities and units, 385 characters more in each of its three tools (GH-4319)
-CEILING = 28_600
+#: when they were written; the REST texts are 34,378 of the same options; 27,531 with the list that `parameters` of six
+#: tools shows, and 27,780 with what `unit_targets` says of its quantities, GH-4319). Raise it only for a text a model
+#: needs
+CEILING = 27_800
 
 
 def _rest_description(tool: str, option: str) -> str:
@@ -85,7 +92,12 @@ def test_the_input_schemas_carry_the_short_texts_and_the_rest_the_route_text() -
         assert described[tool, option] == text, (tool, option)
     # no entry: the text of the route as it is, but for the clause about a chart that `format` loses
     for (tool, option), text in described.items():
-        if (tool, option) not in _SHORT_DESCRIPTION_OF and option not in {"format", "with_metadata"}:
+        # `parameters` has its own text, which shows a list (GH-4319, `tests/ui/test_mcp_text_or_list.py`)
+        if (
+            (tool, option) not in _SHORT_DESCRIPTION_OF
+            and (tool, option) not in _TEXT_OR_LIST_OF
+            and option not in {"format", "with_metadata"}
+        ):
             assert text == _rest_description(tool, option), (tool, option)
 
 

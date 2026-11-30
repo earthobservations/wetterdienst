@@ -423,17 +423,22 @@ def test_unit_converter_unit_choices_are_written_from_the_registry(unit_converte
     assert unit_converter.unit_choices(["time", "duration"]) == "duration/time: second, minute, hour"
     assert "millimeter_per_second" not in unit_converter.unit_choices(["precipitation_intensity"])
     everything = unit_converter.unit_choices()
-    # a quantity with one unit has nothing to pick, every other quantity is written once
-    assert "dimensionless" not in everything
-    for quantity, units in unit_converter.units.items():
-        if len(units) > 1:
-            assert quantity in everything, quantity
-    # every unit named in it is a target of the quantity it stands under
+    listed = set()
     for part in everything.split("; "):
         quantities, names = part.split(": ")
         for quantity in quantities.split("/"):
             for name in names.split(", "):
-                assert unit_converter.get_unit(name, quantity).name == name
+                # every unit named in it is accepted as a target of the quantity it stands under
+                assert unit_converter.target_problems({quantity: name}) == [], (quantity, name)
+                listed.add((quantity, name))
+    # and it names every unit accepted as a target of a quantity that has more than one: no more, no fewer
+    accepted = {
+        quantity: {unit.name for unit in units if unit_converter.target_problems({quantity: unit.name}) == []}
+        for quantity, units in unit_converter.units.items()
+    }
+    assert listed == {(quantity, name) for quantity, names in accepted.items() if len(names) > 1 for name in names}
+    # a quantity with one unit has nothing to pick
+    assert "dimensionless" not in everything
 
 
 def test_unit_converter__get_lambda(unit_converter: UnitConverter) -> None:
