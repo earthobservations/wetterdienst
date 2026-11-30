@@ -41,6 +41,7 @@ from wetterdienst.ui.core import (
 from wetterdienst.ui.mcp import _TOOL_NAMES
 from wetterdienst.ui.response_metadata import metadata_to_dict, response_metadata
 from wetterdienst.ui.restapi import REQUEST_EXAMPLES
+from wetterdienst.util.datetime import TIMESTAMP_FORMS
 
 if TYPE_CHECKING:
     from opentelemetry.sdk.metrics.export import InMemoryMetricReader
@@ -3064,6 +3065,9 @@ def _unknown_parameter_detail() -> str:
 
 
 _UNKNOWN_PARAMETER = _unknown_parameter_detail()
+# the refusal of a `timestamp` that is no date says the value as given and the forms that are accepted (GH-4541)
+_FOO_TIMESTAMP = f"timestamp 'foo' could not be parsed. {TIMESTAMP_FORMS}"
+_THREE_PART_TIMESTAMP = f"timestamp '2020/2021/2022' has 3 parts, a range has exactly two, start/end. {TIMESTAMP_FORMS}"
 _UNKNOWN_PERIOD = "foo could not be parsed from Period. Valid values: historical, recent, now, future"
 
 
@@ -3086,29 +3090,57 @@ def _year_10000_message() -> str:
             "/api/values",
             {**_OBSERVATION, "stations": "01048", "timestamp": "foo"},
             400,
-            "date_string foo could not be parsed",
+            _FOO_TIMESTAMP,
             id="values-unparseable-date",
         ),
         pytest.param(
             "/api/interpolate",
             {**_OBSERVATION, "station": "01048", "timestamp": "foo"},
             400,
-            "date_string foo could not be parsed",
+            _FOO_TIMESTAMP,
             id="interpolate-unparseable-date",
         ),
         pytest.param(
             "/api/summarize",
             {**_OBSERVATION, "station": "01048", "timestamp": "foo"},
             400,
-            "date_string foo could not be parsed",
+            _FOO_TIMESTAMP,
             id="summarize-unparseable-date",
         ),
         pytest.param(
             "/api/values",
             {**_OBSERVATION, "stations": "01048", "timestamp": "2020/2021/2022"},
             400,
-            "Invalid ISO 8601 time interval",
+            _THREE_PART_TIMESTAMP,
             id="values-three-part-interval",
+        ),
+        pytest.param(
+            "/api/values",
+            {**_OBSERVATION, "stations": "01048", "timestamp": "2020/"},
+            400,
+            f"timestamp '2020/' is an open range, its end is empty. {TIMESTAMP_FORMS}",
+            id="values-open-range-without-end",
+        ),
+        pytest.param(
+            "/api/values",
+            {**_OBSERVATION, "stations": "01048", "timestamp": "/2020"},
+            400,
+            f"timestamp '/2020' is an open range, its start is empty. {TIMESTAMP_FORMS}",
+            id="values-open-range-without-start",
+        ),
+        pytest.param(
+            "/api/values",
+            {**_OBSERVATION, "stations": "01048", "timestamp": "2020/foo"},
+            400,
+            f"timestamp '2020/foo': its end 'foo' could not be parsed. {TIMESTAMP_FORMS}",
+            id="values-range-with-an-unparseable-end",
+        ),
+        pytest.param(
+            "/api/stations",
+            {**_OBSERVATION, "all": "true", "timestamp": "2020/"},
+            400,
+            f"timestamp '2020/' is an open range, its end is empty. {TIMESTAMP_FORMS}",
+            id="stations-open-range-without-end",
         ),
         pytest.param(
             "/api/values",
@@ -6976,12 +7008,12 @@ def test_mcp_a_refused_window_is_worded_in_terms_of_timestamp(
     [
         pytest.param(
             {**_OBSERVATION, "stations": "01048", "timestamp": "foo"},
-            "date_string foo could not be parsed",
+            _FOO_TIMESTAMP,
             id="unparseable-date",
         ),
         pytest.param(
             {**_OBSERVATION, "stations": "01048", "timestamp": "2020/2021/2022"},
-            "Invalid ISO 8601 time interval",
+            _THREE_PART_TIMESTAMP,
             id="three-part-interval",
         ),
         pytest.param(

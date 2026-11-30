@@ -18,6 +18,11 @@ Types of changes:
 
 ### Changed
 
+- An unparsable `timestamp` is refused with a text that names the value as given (quoted, so that
+  an empty end shows), what is wrong (an open range such as `2020/`, a range of more than two parts,
+  a part that is no date) and the accepted forms: a year, a month, a day, a time or a closed range
+  `start/end`. It was `date_string  could not be parsed`. The status (400, a usage error on the
+  command line) and `InvalidTimeIntervalError` are the same on every surface (GH-4541)
 - The MCP tools' parameter descriptions are shorter: the long ones (the plausibility modes, `limits`
   and `format`, among others) say what a call needs and leave out what the input schema states, the
   server's `WD_*` settings and the reasons. The options that select stations (`provider`, `network`,

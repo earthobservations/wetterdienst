@@ -9,9 +9,8 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from wetterdienst.exceptions import InvalidTimeIntervalError
 from wetterdienst.metadata.resolution import Resolution
-from wetterdienst.util.datetime import mktimerange, parse_date_span, parse_date_window
+from wetterdienst.util.datetime import mktimerange, parse_date_span, parse_date_window, timestamp_parts
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -49,14 +48,10 @@ def create_date_range(date: str, resolution: Resolution) -> tuple[dt.datetime | 
         Tuple of date range.
 
     """
-    if "/" in date:
-        if date.count("/") >= 2:
-            msg = "Invalid ISO 8601 time interval"
-            raise InvalidTimeIntervalError(msg)
-
-        date_from_string, date_to_string = date.split("/")
-        date_from, _ = parse_date_window(date_from_string)
-        _, date_to = parse_date_window(date_to_string)
+    parts = timestamp_parts(date)
+    if len(parts) == 2:
+        date_from, _ = parse_date_window(parts[0])
+        _, date_to = parse_date_window(parts[1])
 
         if resolution in (
             Resolution.ANNUAL,
@@ -106,14 +101,10 @@ def filter_by_date(df: pl.DataFrame, date: str) -> pl.DataFrame:
     """
     # TODO: datetimes should be aware of tz
     # Filter by date interval.
-    if "/" in date:
-        if date.count("/") >= 2:
-            msg = "Invalid ISO 8601 time interval"
-            raise InvalidTimeIntervalError(msg)
-
-        date_from_string, date_to_string = date.split("/")
-        date_from, _ = parse_date_span(date_from_string)
-        date_to, date_to_end = parse_date_span(date_to_string)
+    parts = timestamp_parts(date)
+    if len(parts) == 2:
+        date_from, _ = parse_date_span(parts[0])
+        date_to, date_to_end = parse_date_span(parts[1])
 
         if date_to_end is None:
             # the end names one instant, so it is the last one kept
