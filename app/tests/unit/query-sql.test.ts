@@ -67,11 +67,7 @@ describe('what expands to columns without naming them', () => {
     ['SELECT a, * EXCLUDE (b) FROM t', true, []],
     ['SELECT count(*) FROM t', true, []],
     ['SELECT count() FROM t', true, []],
-    ['SELECT #8 AS rain FROM t', true, []],
-    ['SELECT a FROM t WHERE #3 > 1', true, []],
-    ['SELECT a FROM t ORDER BY #1', true, []],
     ['SELECT a FROM t GROUP BY 1 ORDER BY 1, 2', false, []],
-    ['SELECT a # 2 FROM t', true, []],
     ['SELECT COLUMNS(\'a.*\') FROM t', true, []],
     ['SELECT columns(c -> c LIKE \'a%\') FROM t', true, []],
     ['SELECT a FROM t HAVING count(*) > 1', true, []],
@@ -92,6 +88,23 @@ describe('what expands to columns without naming them', () => {
     expect(readSql(`FROM t WHERE a = 1`).nodes[0].implicit_select).toBe(true)
     expect(readSql(`FROM t SELECT a`).nodes[0].implicit_select).toBe(false)
     expect(readSql(`SELECT a FROM t`).nodes[0].implicit_select).toBe(false)
+  })
+})
+
+describe('a column by its place', () => {
+  it.each([
+    ['SELECT #8 AS rain FROM t', true],
+    ['SELECT a FROM t WHERE #3 > 1', true],
+    ['SELECT a FROM t ORDER BY #1', true],
+    ['SELECT a FROM t JOIN u ON t.x = u.x AND #8 IS NOT NULL', true],
+    ['SELECT (SELECT max(#2) FROM u) FROM t', true],
+    ['WITH c AS (SELECT #1 FROM u) SELECT a FROM c', true],
+    ['SELECT a # 2 FROM t', true],
+    ['SELECT a FROM t GROUP BY 1 ORDER BY 1, 2', false],
+    ['SELECT \'#8\' AS a, "#8" FROM t -- #8', false],
+    ['SELECT a FROM t WHERE b = 8 # comment is no comment in SQL, but a # with no number is none', false],
+  ])('%s: the statement has one: %s', (sql, positional) => {
+    expect(readSql(sql).positional).toBe(positional)
   })
 })
 

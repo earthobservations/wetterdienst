@@ -424,6 +424,8 @@ interface Reader {
   /** The SELECTs found, each with the tables and conditions of its own scope */
   nodes: Node[]
   ctes: { key: string }[]
+  /** Where each name of the page's tables that stands as a source of a FROM or a JOIN begins in the text: the first token's offset */
+  sources: Set<number>
 }
 
 const QUERY_START = ['SELECT', 'WITH', 'FROM', 'VALUES', 'PIVOT', 'UNPIVOT', 'TABLE']
@@ -520,7 +522,7 @@ const AFTER_STAR = new Set(['FROM', 'EXCLUDE', 'REPLACE', 'RENAME', 'LIKE', 'ILI
 
 /**
  * Where a clause expands to the columns of tables without naming them: `*` and `t.*` (also in `count(*)`, which no more names a column),
- * `COLUMNS(…)`, `count()` and `#8`, a column by its place. `all` where any table of the scope is expanded, `of` the names of the tables a `t.*` expands (the last
+ * `COLUMNS(…)` and `count()`. `all` where any table of the scope is expanded, `of` the names of the tables a `t.*` expands (the last
  * part of a qualifier); a subquery is a scope of its own and left out. A `*` that might be a multiplication is read as a star: that
  * only makes the planner read more columns, never fewer.
  */
@@ -536,10 +538,6 @@ function starsOf(tokens: Token[]): { all: boolean, of: string[] } {
       all = true
     }
     else if (isWord(token, 'COUNT') && isPunct(tokens[i + 1], '(') && isPunct(tokens[i + 2], ')')) {
-      all = true
-    }
-    else if (token.kind === 'op' && token.text.endsWith('#') && tokens[i + 1]?.kind === 'number') {
-      // `#8`: the eighth column of the table, by its place, which no name says (`ORDER BY 1` and `GROUP BY 1` are places of the output)
       all = true
     }
     else if (token.kind === 'op' && token.text === '*') {
@@ -636,6 +634,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
           result.schema_name = ''
           result.table_name = path.join('.')
           result.wetterdienst = path.slice(1)
+          reader.sources.add(token.start)
         }
       }
     }
@@ -740,10 +739,15 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
  * `where_clause`), and the names of the CTEs. Throws {@link UnreadableQuery} for a text with a bracket or a quote never closed.
  */
 export function readSql(sql: string): Node {
-  const reader: Reader = { nodes: [], ctes: [] }
+  const reader: Reader = { nodes: [], ctes: [], sources: new Set() }
   const tokens = tokenizeSql(sql)
   readQuery(reader, tokens)
   const tree: Node = { type: 'QUERY', cte_map: { map: reader.ctes }, nodes: reader.nodes }
   hide(tree, 'tokens', tokens)
+  hide(tree, 'sources', reader.sources)
+  // `#8` is the eighth column of the table by its place, which no name says: anywhere in the statement (a join's ON and a subquery
+  // included, which the clauses the reader takes the stars of do not all hold) it takes every column of every table. `ORDER BY 1`
+  // and `GROUP BY 1` are places of the output and are no column of a table.
+  hide(tree, 'positional', tokens.some((token, index) => token.kind === 'op' && token.text.endsWith('#') && tokens[index + 1]?.kind === 'number'))
   return tree
 }

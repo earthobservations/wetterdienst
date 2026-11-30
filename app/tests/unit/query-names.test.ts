@@ -3,7 +3,7 @@ import { wideColumns } from '../../app/utils/query-catalog'
 import { QueryEngine } from '../../app/utils/query-engine'
 import { chainsOf, networksOf, refuseQueryStatements, rewriteNames, unmapNames } from '../../app/utils/query-names'
 import { QueryRefused } from '../../app/utils/query-planner'
-import { tokenizeSql } from '../../app/utils/query-sql'
+import { readSql, tokenizeSql } from '../../app/utils/query-sql'
 import { CATALOG } from '../helpers/query-fixtures'
 import { nodeBackend } from '../helpers/query-node-backend'
 
@@ -116,8 +116,75 @@ describe('the statements of a table that the page does not read', () => {
     expect(() => refuseQueryStatements(sql)).not.toThrow()
   })
 
+  it.each([
+    ['PIVOT_WIDER', 'SELECT * FROM (PIVOT_WIDER s ON p USING sum(v))', 'PIVOT_WIDER', 's'],
+    ['PIVOT_LONGER', 'SELECT * FROM (pivot_longer s ON a)', 'PIVOT_LONGER', 's'],
+    ['TABLE after a CTE list', 'WITH c AS (SELECT 1) TABLE s', 'TABLE', 's'],
+    ['TABLE after a nested CTE list', 'SELECT (SELECT count(*) FROM (WITH z AS (SELECT 1) TABLE s)) FROM u', 'TABLE', 's'],
+    ['PIVOT after a CTE list', 'WITH c AS (SELECT 1) PIVOT s ON p USING count(*)', 'PIVOT', 's'],
+    ['UNPIVOT after a CTE list', 'WITH c AS (SELECT 1) UNPIVOT s ON a', 'UNPIVOT', 's'],
+    ['UNION ALL BY NAME TABLE', 'SELECT 1 UNION ALL BY NAME TABLE s', 'TABLE', 's'],
+    ['UNION BY NAME TABLE', 'SELECT 1 UNION BY NAME TABLE s', 'TABLE', 's'],
+    ['UNION DISTINCT TABLE', 'SELECT 1 UNION DISTINCT TABLE s', 'TABLE', 's'],
+    ['INTERSECT TABLE', 'SELECT 1 INTERSECT TABLE s', 'TABLE', 's'],
+    ['EXCEPT ALL TABLE', 'SELECT 1 EXCEPT ALL TABLE s', 'TABLE', 's'],
+  ])('refuses, with the friendlier message: %s', (_name, sql, statement, name) => {
+    expect(() => refuseQueryStatements(sql)).toThrowError(new RegExp(`query-statement: ${JSON.stringify({ statement, name }).replaceAll(/[{}"]/g, '\\$&')}`))
+  })
+
+  it.each([
+    'SELECT * FROM s PIVOT (sum(v) FOR p IN (\'a\')) ORDER BY 1',
+    'WITH c AS (SELECT 1 AS table) SELECT table FROM c',
+    'SELECT x FROM t ORDER BY (x) DESC LIMIT 5',
+    'SELECT name table, id pivot, x describe FROM t',
+    'SELECT * FROM t UNION ALL SELECT * FROM u UNION BY NAME SELECT * FROM v',
+  ])('leaves a word of that name alone, where no query begins: %s', (sql) => {
+    expect(() => refuseQueryStatements(sql)).not.toThrow()
+  })
+
   it('is part of the rewrite of the names, so no way round it reaches DuckDB', () => {
     expect(() => rewriteNames('SELECT * FROM (TABLE wetterdienst.dwd.observation.stations)', CATALOG)).toThrowError(/query-statement/)
+  })
+})
+
+describe('the invariant: a name that is rewritten stands where a source of it was recorded', () => {
+  const at = (sql: string) => sql.indexOf('wetterdienst')
+  const refusedAs = (sql: string, sources: number[]) => {
+    try {
+      rewriteNames(sql, CATALOG, new Set(sources))
+    }
+    catch (error) {
+      expect(error).toBeInstanceOf(QueryRefused)
+      return (error as QueryRefused).params
+    }
+    throw new Error('the query was not refused')
+  }
+
+  it('refuses a name with no recorded source, whatever the word before it, and tells the word', () => {
+    const sql = `SELECT * FROM ${WIDE}`
+    expect(refusedAs(sql, [])).toEqual({ statement: 'FROM', name: WIDE })
+    expect(refusedAs(`SELECT * FROM (SHOW ${WIDE})`, [])).toEqual({ statement: 'SHOW', name: WIDE })
+    expect(refusedAs(`SELECT * FROM (DESC ${WIDE} )`, [])).toEqual({ statement: 'DESC', name: WIDE })
+    expect(refusedAs(`SELECT ${WIDE} FROM x`, [])).toEqual({ statement: 'SELECT', name: WIDE })
+  })
+
+  it('lets a name through that has its source recorded, or is the qualifier of a column', () => {
+    const sql = `SELECT ${WIDE}.precipitation_height, ${WIDE}.long.x FROM ${WIDE}`
+    expect(() => rewriteNames(sql, CATALOG, new Set([sql.lastIndexOf('wetterdienst')]))).not.toThrow()
+    expect(() => rewriteNames(`SELECT * FROM ${WIDE}`, CATALOG, new Set([at(`SELECT * FROM ${WIDE}`)]))).not.toThrow()
+  })
+
+  it('has the reader record the sources: every FROM, JOIN, comma, bracketed join, CTE and subquery of the names, and no other', () => {
+    const sql = `WITH c AS (SELECT * FROM ${WIDE} a) SELECT (SELECT 1 FROM ${WIDE} b), x.${WIDE} FROM ${WIDE} d JOIN (${WIDE} e JOIN ${WIDE}.long f ON 1 = 1) ON 1 = 1, wetterdienst.dwd.observation.stations s`
+    const starts = [...sql.matchAll(/(?<![.\w])wetterdienst/g)].map(match => match.index!)
+    // the one after `x.` is no name (a part of another), and the rest are sources
+    expect([...readSql(sql).sources].sort((a, b) => a - b)).toEqual(starts.filter(start => sql[start - 1] !== '.'))
+    expect(starts).toHaveLength(6)
+  })
+
+  it('is told for every name of a query, not for the first', () => {
+    const sql = `SELECT * FROM ${WIDE} a JOIN (SHOW ${WIDE}) b ON 1 = 1`
+    expect(refusedAs(sql, [at(sql)])).toEqual({ statement: 'SHOW', name: WIDE })
   })
 })
 

@@ -2,7 +2,7 @@ import type { QueryCatalog, TableShape } from './query-catalog'
 import type { SqlToken } from './query-sql'
 import { engineTable, LONG_PART, NAME_ROOT, nearest, networkKey, STATIONS_TABLE, writtenName } from './query-catalog'
 import { QueryRefused } from './query-planner'
-import { tokenizeSql } from './query-sql'
+import { readSql, tokenizeSql, UnreadableQuery } from './query-sql'
 
 // The names of the page's tables (GH-4554): `wetterdienst.dwd.observation.daily.climate_summary`. DuckDB cannot hold a name of five
 // parts, so the page reads them out of the text, as far as the lexer does (not in a string, a comment or a quoted name, a part may be
@@ -50,6 +50,9 @@ export interface Rewritten {
 interface Chain {
   tokens: SqlToken[]
   parts: string[]
+  /** Where the first token is in the stream, and the token that follows the name (a `.` where a column of the table does) */
+  index: number
+  after: SqlToken | undefined
 }
 
 const isName = (token: SqlToken | undefined) => token?.kind === 'word' || token?.kind === 'ident'
@@ -74,21 +77,37 @@ export function chainsOf(tokens: readonly SqlToken[]): Chain[] {
         continue
       own.push({ kind: 'word', text: '', upper: '', start: tokens[at]!.end, end: tokens[at]!.end })
     }
-    chains.push({ tokens: own, parts: own.slice(1).map(part => part.text.toLowerCase()) })
+    chains.push({ tokens: own, parts: own.slice(1).map(part => part.text.toLowerCase()), index: i, after: tokens[at] })
     i = at - 1
   }
   return chains
 }
 
-/** The statements DuckDB takes as a query in brackets, which this page does not read: a table named in them would be read from rows no condition narrowed */
-const OTHER_QUERIES = new Set(['TABLE', 'SUMMARIZE', 'DESCRIBE', 'PIVOT', 'UNPIVOT'])
+/**
+ * The statements DuckDB takes as a query that this page's reader makes no scope of: a table named in them would be read by DuckDB
+ * and never planned for. `PIVOT_WIDER` and `PIVOT_LONGER` are DuckDB's names for PIVOT and UNPIVOT.
+ */
+const OTHER_QUERIES = new Set(['TABLE', 'SUMMARIZE', 'DESCRIBE', 'PIVOT', 'UNPIVOT', 'PIVOT_WIDER', 'PIVOT_LONGER'])
 const AFTER_QUERY_WORD = new Set(['AS', 'FROM', 'WHERE', 'AND', 'OR', 'IS', 'IN', 'NOT', 'LIKE', 'ILIKE', 'BETWEEN', 'ASC', 'DESC', 'END', 'THEN', 'ELSE', 'WHEN'])
-const SET_OPERATION_WORDS = new Set(['UNION', 'INTERSECT', 'EXCEPT', 'ALL'])
+/** The words after which a set operation's operand begins: `UNION ALL`, `UNION DISTINCT`, `UNION [ALL] BY NAME` */
+const SET_OPERATION_WORDS = new Set(['UNION', 'INTERSECT', 'EXCEPT', 'ALL', 'DISTINCT'])
+
+/** Whether a query may begin at the token `at`: at the start, in brackets, after the `)` that ends a list of CTEs, or as the operand of a set operation */
+function startsQuery(tokens: readonly SqlToken[], at: number): boolean {
+  const before = tokens[at - 1]
+  if (!before)
+    return true
+  if (before.kind === 'punct')
+    return before.text === '(' || before.text === ')'
+  if (before.kind !== 'word')
+    return false
+  return SET_OPERATION_WORDS.has(before.upper) || (before.upper === 'NAME' && tokens[at - 2]?.kind === 'word' && tokens[at - 2]!.upper === 'BY')
+}
 
 /**
- * Throws {@link QueryRefused} for `(TABLE t)`, `(SUMMARIZE t)`, `(DESCRIBE t)`, `(PIVOT t …)` and `(UNPIVOT t …)` as a query in brackets, and
- * for `UNION TABLE t`: DuckDB reads the table in them, and the page's reader makes no scope of them, so a request would never be planned
- * for it and the name would be read from the rows another reference of the table fetched. The way to write it is a SELECT.
+ * Throws {@link QueryRefused} for a statement that reads a table and that the reader makes no scope of, where a query may begin (see
+ * `startsQuery`): `(TABLE t)`, `WITH c AS (…) TABLE t`, `… UNION ALL BY NAME TABLE t`, SUMMARIZE, DESCRIBE, PIVOT, UNPIVOT. The friendly
+ * message of what {@link refuseUnplannedNames} refuses whatever the word before the name is.
  */
 export function refuseQueryStatements(sql: string, tokens: readonly SqlToken[] = tokenizeSql(sql)): void {
   for (let i = 0; i < tokens.length; i++) {
@@ -96,19 +115,21 @@ export function refuseQueryStatements(sql: string, tokens: readonly SqlToken[] =
     const next = tokens[i + 1]
     if (token.kind !== 'word' || !OTHER_QUERIES.has(token.upper) || !isName(next) || (next!.kind === 'word' && AFTER_QUERY_WORD.has(next!.upper)))
       continue
-    const before = tokens[i - 1]
-    const opens = before?.kind === 'punct' && before.text === '('
-    const afterSetOperation = token.upper === 'TABLE' && before?.kind === 'word' && SET_OPERATION_WORDS.has(before.upper)
-    if (!opens && !afterSetOperation)
+    if (!startsQuery(tokens, i))
       continue
-    let last = next!
-    let at = i + 2
-    while (isDot(tokens[at]) && isName(tokens[at + 1])) {
-      last = tokens[at + 1]!
-      at += 2
-    }
-    throw new QueryRefused('query-statement', { statement: token.upper, name: sql.slice(next!.start, last.end).slice(0, 120) })
+    throw new QueryRefused('query-statement', { statement: token.upper, name: nameAt(sql, tokens, i + 1) })
   }
+}
+
+/** The dotted name that begins at the token `at`, as written */
+function nameAt(sql: string, tokens: readonly SqlToken[], at: number): string {
+  let last = tokens[at]!
+  let next = at + 1
+  while (isDot(tokens[next]) && isName(tokens[next + 1])) {
+    last = tokens[next + 1]!
+    next += 2
+  }
+  return sql.slice(tokens[at]!.start, last.end).slice(0, 120)
 }
 
 /** The networks the query names (`provider.network`) whose coverage the page needs to read the rest of the names: those the catalogue has */
@@ -169,15 +190,38 @@ function resolveChain(chain: Chain, catalog: QueryCatalog): { table: NamedTable,
 
 /**
  * The query with every name of a page's table written as the three parts DuckDB holds it under. Throws {@link QueryRefused} for a
- * name that names none. The coverage of the networks the query names (`networksOf`) must have been read.
+ * name that names none, and for one that stands anywhere but as a source of a FROM or a JOIN or as the qualifier of a column (`sources`
+ * are the offsets the reader recorded the sources at; by default read here). The coverage of the networks the query names (`networksOf`)
+ * must have been read.
  */
-export function rewriteNames(sql: string, catalog: QueryCatalog): Rewritten {
+export function rewriteNames(sql: string, catalog: QueryCatalog, sources?: ReadonlySet<number>): Rewritten {
   const replacements: Replacement[] = []
   const tables = new Map<string, NamedTable>()
   const tokens = tokenizeSql(sql)
   refuseQueryStatements(sql, tokens)
+  // the reader's, after the friendlier refusal above: it cannot read what that refuses
+  let recorded: ReadonlySet<number> | undefined = sources
+  if (!recorded) {
+    try {
+      recorded = readSql(sql).sources as Set<number>
+    }
+    catch (error) {
+      // a text the reader cannot read (`FROM wetterdienst.`) has a name that is refused for what it is below, before this is asked
+      if (!(error instanceof UnreadableQuery))
+        throw error
+      recorded = new Set()
+    }
+  }
   for (const chain of chainsOf(tokens)) {
     const { table, consumed } = resolveChain(chain, catalog)
+    // The invariant behind the refusal of the statements above, which no list of forms is: every name of a table that is rewritten stands
+    // where the reader recorded a source of a FROM or a JOIN (`sources`, the offsets of the names' first tokens: a scope the planner
+    // plans for), or is the qualifier of a column (`name.column`). A name anywhere else, after whatever word, is a table DuckDB would read
+    // and the planner never saw, so it would be read from the rows another reference of the table fetched: the query is refused.
+    if (!recorded!.has(chain.tokens[0]!.start) && chain.tokens.length <= consumed && !isDot(chain.after)) {
+      const before = tokens[chain.index - 1]
+      throw new QueryRefused('query-statement', { statement: before ? (before.kind === 'word' ? before.upper : before.text) : '', name: nameAt(sql, tokens, chain.index) })
+    }
     const last = chain.tokens[consumed - 1]!
     const quote = (part: string) => `"${part.replace(/"/g, '""')}"`
     replacements.push({ start: chain.tokens[0]!.start, end: last.end, text: [table.provider, table.network, table.table].map(quote).join('.'), table })

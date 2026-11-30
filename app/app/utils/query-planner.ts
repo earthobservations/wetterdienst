@@ -390,7 +390,7 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
           columns: new Set(ref && !from.opaque_columns ? columns.map(column => column.name) : []),
           network,
           group: occurrences.length,
-          everything: Boolean(from.opaque_columns) || Boolean(select.star_all) || Boolean(select.implicit_select) || names.some(name => (select.star_of ?? []).includes(name)) || isUsedWhole(from),
+          everything: Boolean(from.opaque_columns) || Boolean(select.star_all) || Boolean(select.implicit_select) || Boolean(ast?.positional) || names.some(name => (select.star_of ?? []).includes(name)) || isUsedWhole(from),
         })
       }
       else if (from.type === 'JOIN') {

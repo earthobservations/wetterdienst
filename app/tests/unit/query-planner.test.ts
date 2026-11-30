@@ -575,7 +575,6 @@ describe('wide tables: the parameters a query names as columns are the ones fetc
     ['count(*), which names no column', `SELECT count(*) FROM ${WIDE} WHERE ${where}`],
     ['a row used as a struct', `SELECT w FROM ${WIDE} w WHERE ${where}`],
     ['a row in a function', `SELECT to_json(w) FROM ${WIDE} w WHERE ${where}`],
-    ['a row of a table with no alias', `SELECT ${WIDE} FROM ${WIDE} WHERE ${where}`],
     ['a NATURAL join', `SELECT a.station_id FROM ${WIDE} a NATURAL JOIN ${WIDE} b WHERE a.station_id = '01975' AND a.timestamp BETWEEN '2020-01-01' AND '2020-01-31' AND b.station_id = '01975' AND b.timestamp BETWEEN '2020-01-01' AND '2020-01-31'`],
     ['a query that is only a FROM', `FROM ${WIDE} WHERE ${where}`],
     ['no column named at all', `SELECT station_id, timestamp FROM ${WIDE} WHERE ${where}`],
@@ -595,6 +594,12 @@ describe('wide tables: the parameters a query names as columns are the ones fetc
     const { needs } = analyse(await treeOf(sql), CATALOG)
     expect(needs.map(need => need.columns)).toEqual([null])
     expect((await refusal(sql)).code).toBe('no-station')
+  })
+
+  it('refuses the name of a table used as a row, which stands where no source of the table was recorded', async () => {
+    const error = await refusal(`SELECT ${WIDE} FROM ${WIDE} WHERE ${where}`)
+    expect(error.code).toBe('query-statement')
+    expect(error.params).toEqual({ statement: 'SELECT', name: WIDE })
   })
 
   it('does not let the star of another table, a subquery or a function ask for what the table\'s columns do not', async () => {

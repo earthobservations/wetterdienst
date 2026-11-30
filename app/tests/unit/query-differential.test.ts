@@ -23,6 +23,8 @@ import { nodeBackend } from '../helpers/query-node-backend'
 const D = 'wetterdienst.dwd.observation.daily.climate_summary.long'
 const H = 'wetterdienst.dwd.observation.hourly.temperature_air.long'
 const W = 'wetterdienst.dwd.observation.daily.climate_summary'
+/** The window of one station that the refused queries narrow their other reference to, and read the whole table in another way */
+const F = `v.station_id = '01975' AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-02'`
 const HW = 'wetterdienst.dwd.observation.hourly.temperature_air'
 const S = 'wetterdienst.dwd.observation.stations'
 
@@ -155,6 +157,8 @@ const WIDE_CASES: Record<string, string> = {
 }
 Object.assign(WIDE_CASES, {
   'wide: a column by its place, which no name says': `SELECT v.timestamp, #8 AS rain FROM ${W} v WHERE v.station_id = '01975' AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-05' AND v.${T} IS NOT NULL ORDER BY 1`,
+  'wide: a column by its place in the ON of a join': `SELECT a.timestamp, b.${T} AS t FROM ${W} a JOIN ${W} b ON a.station_id = b.station_id AND a.timestamp = b.timestamp AND #8 IS NOT NULL WHERE a.station_id = '01975' AND a.timestamp BETWEEN '2020-01-01' AND '2020-01-10' AND b.station_id = '01975' AND b.timestamp BETWEEN '2020-01-01' AND '2020-01-10' ORDER BY 1`,
+  'wide: a column by its place in a subquery': `SELECT a.timestamp, (SELECT max(#8) FROM ${W} c WHERE c.station_id = '01975' AND c.timestamp BETWEEN '2020-01-01' AND '2020-01-10') AS m FROM ${W} a WHERE a.station_id = '01975' AND a.timestamp BETWEEN '2020-01-01' AND '2020-01-05' AND a.${T} IS NOT NULL ORDER BY 1`,
   'wide: a column by its place in a WHERE, and the output by its place': `SELECT station_id, timestamp FROM ${W} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-20' AND #8 > 100 ORDER BY 2`,
   'wide: the output by its place, which names nothing': `SELECT station_id, avg(${T}) AS t FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY 1 ORDER BY 1`,
   'wide: the distinct times, which names no column, on a table where rain has no row on some days': `SELECT station_id, count(DISTINCT timestamp) AS n FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY ALL ORDER BY 1`,
@@ -310,6 +314,22 @@ describe('a query on the rows its plan asks for', () => {
     `SELECT * FROM (DESCRIBE ${W})`,
     `SELECT * FROM (PIVOT ${D} ON parameter USING sum(value))`,
     `SELECT 1 AS a UNION ALL TABLE ${S}`,
+    // after a list of CTEs, and nested
+    `WITH c AS (SELECT * FROM ${D} v WHERE ${F}) TABLE ${D}`,
+    `SELECT (SELECT count(*) FROM (WITH z AS (SELECT 1) TABLE ${D})) AS n FROM ${D} v WHERE ${F}`,
+    // after the other words of a set operation
+    `SELECT * FROM ${D} v WHERE ${F} UNION ALL BY NAME TABLE ${D}`,
+    `SELECT * FROM ${D} v WHERE ${F} UNION DISTINCT TABLE ${D}`,
+    `SELECT * FROM ${D} v WHERE ${F} EXCEPT TABLE ${D}`,
+    // PIVOT and UNPIVOT after a list of CTEs, and the names DuckDB has for them
+    `WITH c AS (SELECT * FROM ${D} v WHERE ${F}) PIVOT ${D} ON parameter USING count(*)`,
+    `WITH c AS (SELECT * FROM ${D} v WHERE ${F}) UNPIVOT ${W} ON ${T}`,
+    `SELECT * FROM (PIVOT_WIDER ${D} ON parameter USING sum(value))`,
+    `SELECT * FROM (PIVOT_LONGER ${W} ON ${T})`,
+    // words the list does not hold: the table is read where no source of it was recorded
+    `SELECT * FROM (SHOW ${S})`,
+    `SELECT * FROM (DESC ${W})`,
+    `SELECT * FROM (FROM (SHOW ${S}))`,
   ])('refuses a table read by a statement of its own, which no request is planned for: %s', (written) => {
     expect(() => planned(written)).toThrowError(/query-statement/)
   })
