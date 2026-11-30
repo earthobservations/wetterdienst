@@ -14,7 +14,7 @@ from click.testing import CliRunner
 
 from wetterdienst.ui import restapi
 from wetterdienst.ui.cli import cli
-from wetterdienst.util.datetime import TIMESTAMP_FORMS
+from wetterdienst.util.datetime import POINT_FORMS, TIMESTAMP_FORMS
 
 _OBSERVATION = {"provider": "dwd", "network": "observation", "parameters": "daily/kl/temperature_air_mean_2m"}
 
@@ -63,3 +63,40 @@ def test_mcp_tool_refuses_an_unparsable_timestamp_with_the_forms(timestamp: str,
     with pytest.raises(ToolError, match="HTTP error 400") as error:
         asyncio.run(_call())
     assert detail in str(error.value)
+
+
+_RANGE_NOT_ONE = "must be one date or time, not a range: give the range as --start and --end."
+
+
+@pytest.mark.parametrize(
+    ("arguments", "detail"),
+    [
+        (["--start=foo", "--end=2020"], f"--start 'foo' could not be parsed. {POINT_FORMS}"),
+        (["--start=2020", "--end=foo"], f"--end 'foo' could not be parsed. {POINT_FORMS}"),
+        (["--end=foo"], f"--end 'foo' could not be parsed. {POINT_FORMS}"),
+        (["--start=foo"], f"--start 'foo' could not be parsed. {POINT_FORMS}"),
+        (["--end=2020/"], f"--end '2020/' {_RANGE_NOT_ONE} {POINT_FORMS}"),
+        (["--start=/2020", "--end=2021"], f"--start '/2020' {_RANGE_NOT_ONE} {POINT_FORMS}"),
+        (["--start=2019", "--end=2019/2020"], f"--end '2019/2020' {_RANGE_NOT_ONE} {POINT_FORMS}"),
+    ],
+)
+@pytest.mark.parametrize("command", ["values", "stations"])
+def test_cli_start_and_end_are_refused_by_option_not_as_a_joined_timestamp(
+    command: str, arguments: list[str], detail: str
+) -> None:
+    """`--start` and `--end` are checked one by one: the refusal names the option and the value the caller gave."""
+    extra = ["--all"] if command == "stations" else ["--stations=01048"]
+    result = CliRunner().invoke(
+        cli,
+        [
+            command,
+            "--provider=dwd",
+            "--network=observation",
+            "--parameters=daily/kl/temperature_air_mean_2m",
+            *extra,
+            *arguments,
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert f"Error: {detail}" in result.output.replace("\n", " ")
+    assert "timestamp '" not in result.output
