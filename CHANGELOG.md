@@ -18,6 +18,11 @@ Types of changes:
 
 ### Changed
 
+- The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
+  says `short` is the 78 h run and `long` the 168 h run, `min_severity` of `storm_cells` that
+  without it cells of every severity are returned, `timestamp` that it is read as UTC unless a time
+  carries an offset (`+hh:mm` or `Z`), and `format` of `values`, `statistics`, `interpolate` and
+  `summarize` that a `csv` carries no unit. Behaviour is unchanged (GH-4319)
 - The `station_ids` tool and route say in their description that they take no `provider` or
   `network`: they ask every network that lists such ids; a call that passes one is refused, as
   before (GH-4319)

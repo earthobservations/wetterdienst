@@ -5527,7 +5527,7 @@ def test_mcp_issues_tool_describes_the_dmo_options_as_refused() -> None:
     schemas = asyncio.run(_schemas())
     defaults = inspect.signature(DwdDmoRequest.available_issues).parameters
     lead_time = schemas["issues"]["lead_time"]["description"]
-    assert lead_time.endswith("; DMO only, refused for MOSMIX and SWSMOS.")
+    assert "; DMO only, refused for MOSMIX and SWSMOS." in lead_time
     # an enum member for lead_time (SHORT = 78), named in a request by its lowercased name
     assert f", default '{getattr(defaults['lead_time'].default, 'name', defaults['lead_time'].default).lower()}';" in (
         lead_time
