@@ -21,8 +21,9 @@ Types of changes:
 - The refusal of an unknown parameter or resolution name lists each name with its source code in
   brackets, `temperature_air_2m (tt_tu)`, under a header that says so (`Available parameters
   (source code in brackets):`), not as `temperature_air_2m/tt_tu`, which a model read as a path.
-  The exception and the status are the same on every surface; a request of several unknown names
-  cuts each list to the closest names before it drops them (GH-4547)
+  The exception and the status are the same on every surface. A request of several unknown names
+  says what the brackets are once, cuts each list to the closest names and, where that is still
+  too long for an error, keeps the lists of the first names and drops those of the rest (GH-4547)
 - The `station_ids` tool and route say in their description that they take no `provider` or
   `network`: they ask every network that lists such ids; a call that passes one is refused, as
   before (GH-4319)

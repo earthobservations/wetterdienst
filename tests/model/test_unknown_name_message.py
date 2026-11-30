@@ -9,13 +9,16 @@ the form of another provider (`daily/climate_summary/temperature_air_mean_2m` at
 """
 
 import re
+from types import SimpleNamespace
 
 import pytest
 
+import wetterdienst.model.metadata as metadata_module
 from wetterdienst.api import Wetterdienst
 from wetterdienst.exceptions import InvalidParameterError, MetadataNotFoundError
 from wetterdienst.model.metadata import (
     UNKNOWN_NAME_LIMIT,
+    _names_text,
     parse_parameters,
 )
 from wetterdienst.provider.dwd.mosmix.metadata import DwdMosmixMetadata
@@ -276,17 +279,21 @@ def _fits(text: str) -> bool:
     return len(text) + len(ON_UNKNOWN_SUFFIX) < UNKNOWN_NAME_LIMIT
 
 
-def test_several_unknown_names_share_the_limit_and_lose_their_lists_first() -> None:
-    """Four realistic names at mosmix were 1,043 characters: the lists go, the hints stay, `coverage` is said once."""
+def test_several_unknown_names_share_the_limit_and_the_first_keeps_a_cut_list() -> None:
+    """Four realistic names at mosmix were 1,043 characters: the first keeps its closest names, then `coverage`."""
     names = ["temperatur_air_2m", "wind_sped", "precip", "cloud_cover"]
     text = _error([f"hourly/large/{name}" for name in names], DwdMosmixMetadata)
     assert _fits(text)
     for name in names:
         assert f"hourly/large/{name} not found in DwdMosmixMetadata: '{name}'." in text
     assert "Did you mean 'temperature_air_2m'?" in text
-    assert "Closest" not in text
+    assert text.count("Closest parameters") == 1
+    assert text.count(_HEADER) == 1
+    first = text.split("; hourly/large/wind_sped", 1)[0]
+    assert "Closest parameters (source code in brackets): temperature_air_2m (ttt), " in first
+    assert "(114 in all; `coverage` lists them all)" in first
     assert text.endswith("; `coverage` lists all the names")
-    assert text.count("`coverage`") == 1
+    assert text.count("`coverage`") == 2
 
 
 def test_five_old_names_of_a_dataset_are_told_each_with_its_rename() -> None:
@@ -324,6 +331,7 @@ def test_unknown_names_that_fit_keep_their_lists() -> None:
     """Two names of a short dataset are told as one is (the 14 of `daily/kl`, twice, are cut: see the two typos)."""
     text = _error(["daily/solar/zzz", "daily/solar/yyy"], DwdObservationMetadata)
     assert text.count("Available parameters") == 2
+    assert text.count(_HEADER) == 1
     assert "`coverage` lists all the names" not in text
 
 
@@ -582,11 +590,16 @@ def test_the_brackets_are_explained_only_in_a_list_that_has_a_source_code() -> N
     assert "Available datasets: " in _error("daily/klx", DwdObservationMetadata)
     assert _HEADER not in _error("daily/klx", DwdObservationMetadata)
     assert _HEADER not in _error("dayly/kl", DwdObservationMetadata)
-    # a parameter of a network whose names are the source's own is listed bare
-    text = _error("daily/data/zzz", NoaaGhcnMetadata)
-    assert (_HEADER in text) == (
-        " (" in text.split("Closest parameters", 1)[1].split(" (", 1)[1].split(" in all", 1)[0]
+    bare = [SimpleNamespace(name=name, name_original=name) for name in ("a", "b")]
+    coded = [*bare, SimpleNamespace(name="c", name_original="C")]
+    assert _names_text("parameters", bare, 400) == " Available parameters: a, b"  # ty: ignore[invalid-argument-type]
+    assert _names_text("parameters", coded, 400) == (  # ty: ignore[invalid-argument-type]
+        f" Available parameters {_HEADER}: a, b, c (C)"
     )
+    # a cut list explains the brackets only if a shown entry has one
+    cut = _names_text("parameters", coded, 4)  # ty: ignore[invalid-argument-type]
+    assert cut.startswith(" Closest parameters: a")
+    assert _HEADER not in cut
 
 
 def test_the_whole_paths_of_a_hint_keep_their_slashes() -> None:
@@ -605,3 +618,22 @@ def test_two_typos_of_daily_kl_keep_their_lists_and_the_brackets_are_explained_o
     assert "Did you mean 'precipitation_amount'" in text
     assert text.count("Closest parameters") == 2
     assert "`coverage` lists all the names" not in text
+
+
+def test_a_request_of_many_unknown_names_ranks_each_name_a_constant_number_of_times(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The steps of the fit write the same hints and rankings again: they are made once, not once for each step."""
+    calls = []
+    ranked = metadata_module._ranked  # noqa: SLF001
+
+    def counted(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+        calls.append(1)
+        return ranked(*args, **kwargs)
+
+    monkeypatch.setattr(metadata_module, "_ranked", counted)
+    for count in (4, 12, 30):
+        calls.clear()
+        _error([f"hourly/large/temperature_air_x{n}" for n in range(count)], DwdMosmixMetadata)
+        # measured: 4 for 4 names and 6 for 30; the widths and the keep-first steps add none
+        assert len(calls) <= 6 * count, (count, len(calls))
