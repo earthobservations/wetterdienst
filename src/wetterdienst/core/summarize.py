@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, cast
 import polars as pl
 from tqdm import tqdm
 
+from wetterdienst.core.reach_warnings import warn_no_station_within_distance
 from wetterdienst.core.util import (
     DroppedForElevation,
     can_answer_at_elevation,
@@ -151,6 +152,7 @@ def request_stations(
         request.interpolatable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
+    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="summary")
     unanswerable = unanswerable_at_elevation(counts, elevation, STATIONS_NEEDED)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:

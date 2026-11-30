@@ -111,7 +111,10 @@ def test_an_estimate_tells_the_dates_of_another_series_it_left_out(frost: None, 
 
     getattr(_frost_request(), estimate)(_FROST_POINT)
 
-    (warning,) = recorded_warnings()
+    # one station is no four that surround the point: an interpolation tells that apart, as `point-not-surrounded`,
+    # and a summary needs no such group
+    assert [w["code"] for w in recorded_warnings()].count("point-not-surrounded") == (estimate == "interpolate")
+    (warning,) = [w for w in recorded_warnings() if w["code"] != "point-not-surrounded"]
     assert warning["code"] == SOURCE_DATA_LEFT_OUT
     assert warning["stations"] == ["SN18700"]
     assert "Source data was left out of this estimate at 1 of the 1 stations it read." in warning["message"]

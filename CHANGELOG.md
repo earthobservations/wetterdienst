@@ -16,6 +16,15 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `interpolate` and `summarize` warn when no station of a parameter's dataset with a record in the
+  window is within its distance, where the answer was an empty `values` with no word:
+  `no-station-within-distance` names the distance and the option that set it, the nearest station
+  with a record in the window and how far it is, and the option value that reaches it. An
+  `interpolate` whose stations gave values and no four surround the point (null rows) says so with
+  `point-not-surrounded`. Other empty answers are told by neither (GH-4548)
+
 ### Changed
 
 - The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
