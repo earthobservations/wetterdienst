@@ -13,7 +13,7 @@ import { creditLines, termsOfProvider } from '~/utils/provider-credit'
 import { networkKey, STATIONS_COLUMNS, VALUES_COLUMNS, wideColumns } from '~/utils/query-catalog'
 import { browserBackend, QueryEngine } from '~/utils/query-engine'
 import { EXPORT_FILE } from '~/utils/query-hardening'
-import { networksOf, rewriteNames, unmapNames } from '~/utils/query-names'
+import { networksOf, refuseQueryStatements, rewriteNames, unmapNames } from '~/utils/query-names'
 import { analyse, QueryRefused, refuseTablesByName, resolve, vetNames } from '~/utils/query-planner'
 import { readSql, UnreadableQuery } from '~/utils/query-sql'
 import { stationsColumns, valuesColumns, wideRows } from '~/utils/query-tables'
@@ -163,6 +163,15 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
       phase.value = 'planning'
       // the query is read here and its names vetted, the coverage of what it names read, its names rewritten, and then DuckDB reads all
       // of it, on empty tables, before anything is asked of the server for a station or a value
+      // (TABLE t), (SUMMARIZE t) and the like are no scope of the reader's: refused before it reads, whatever else it would make of them
+      try {
+        refuseQueryStatements(statement)
+      }
+      catch (error) {
+        // a text that cannot be read (a quote never closed) is told by DuckDB below
+        if (!(error instanceof UnreadableQuery))
+          throw error
+      }
       let written: Node
       try {
         written = readSql(statement)

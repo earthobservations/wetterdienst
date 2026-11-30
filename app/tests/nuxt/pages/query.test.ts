@@ -281,6 +281,8 @@ describe('the query page', () => {
     ['the name tables had before', `SELECT * FROM dwd.observation."daily/climate_summary" WHERE station_id = '01975'`, 'Did you mean wetterdienst.dwd.observation.daily.climate_summary?'],
     ['wetterdienst as a CTE', `WITH wetterdienst AS (SELECT 1 AS a) SELECT * FROM wetterdienst`, 'is the first word of the names of the tables'],
     ['wetterdienst as an alias', `SELECT * FROM ${STATIONS_TABLE} AS "Wetterdienst"`, 'is the first word of the names of the tables'],
+    ['a table in a TABLE statement', `SELECT count(*) FROM (TABLE ${STATIONS_TABLE}) s`, `TABLE ${STATIONS_TABLE} is not read by this page`],
+    ['a table in a SUMMARIZE', `SELECT * FROM (SUMMARIZE ${WIDE})`, 'SUMMARIZE'],
     ['a table named by a text', `SELECT * FROM query_table('${STATIONS_TABLE}')`, 'names a table by a text'],
     ['a network that needs credentials', `SELECT * FROM wetterdienst.aemet.observation.stations`, 'needs credentials'],
   ])('refuses %s, says what to add, and asks for no values', async (_name, sql, words) => {

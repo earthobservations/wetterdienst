@@ -520,7 +520,7 @@ const AFTER_STAR = new Set(['FROM', 'EXCLUDE', 'REPLACE', 'RENAME', 'LIKE', 'ILI
 
 /**
  * Where a clause expands to the columns of tables without naming them: `*` and `t.*` (also in `count(*)`, which no more names a column),
- * `COLUMNS(…)` and `count()`. `all` where any table of the scope is expanded, `of` the names of the tables a `t.*` expands (the last
+ * `COLUMNS(…)`, `count()` and `#8`, a column by its place. `all` where any table of the scope is expanded, `of` the names of the tables a `t.*` expands (the last
  * part of a qualifier); a subquery is a scope of its own and left out. A `*` that might be a multiplication is read as a star: that
  * only makes the planner read more columns, never fewer.
  */
@@ -536,6 +536,10 @@ function starsOf(tokens: Token[]): { all: boolean, of: string[] } {
       all = true
     }
     else if (isWord(token, 'COUNT') && isPunct(tokens[i + 1], '(') && isPunct(tokens[i + 2], ')')) {
+      all = true
+    }
+    else if (token.kind === 'op' && token.text.endsWith('#') && tokens[i + 1]?.kind === 'number') {
+      // `#8`: the eighth column of the table, by its place, which no name says (`ORDER BY 1` and `GROUP BY 1` are places of the output)
       all = true
     }
     else if (token.kind === 'op' && token.text === '*') {

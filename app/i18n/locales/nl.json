@@ -1809,7 +1809,8 @@
       "too-many-rows": "{table}: dat zouden ongeveer {rows} rijen zijn, en de server stuurt er hoogstens {maximum} per antwoord. Beperk de stations, de parameters of het venster.",
       "no-list": "De lijst van stations van {network} is niet gelezen.",
       "table-by-name": "{name}() noemt een tabel met een tekst, die de pagina niet kan lezen om het verzoek te plannen. Schrijf de tabel in de FROM, zoals wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} is het eerste woord van de namen van de tabellen, dus geen CTE, alias of tabel van jezelf kan zo heten. Geef het een andere naam."
+      "reserved-name": "{name} is het eerste woord van de namen van de tabellen, dus geen CTE, alias of tabel van jezelf kan zo heten. Geef het een andere naam.",
+      "query-statement": "{statement} {name} wordt door deze pagina niet gelezen, want ze plant haar verzoeken aan de server vanuit SELECT's: een tabel die erin staat zou worden gelezen uit rijen die geen enkele voorwaarde heeft beperkt. Schrijf in plaats daarvan SELECT * FROM {name}; de weergave Kolommen van een resultaat heeft de statistieken."
     },
     "extensionNote": "Deze pagina laadt geen DuckDB-extensies, dus wat een extensie toevoegt (Parquet-bestanden, tijdzones) is niet beschikbaar.",
     "insertLong": "{name} in de zoekopdracht zetten: een rij per waarde, met zijn kwaliteitsvlaggen",

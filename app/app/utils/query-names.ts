@@ -80,6 +80,37 @@ export function chainsOf(tokens: readonly SqlToken[]): Chain[] {
   return chains
 }
 
+/** The statements DuckDB takes as a query in brackets, which this page does not read: a table named in them would be read from rows no condition narrowed */
+const OTHER_QUERIES = new Set(['TABLE', 'SUMMARIZE', 'DESCRIBE', 'PIVOT', 'UNPIVOT'])
+const AFTER_QUERY_WORD = new Set(['AS', 'FROM', 'WHERE', 'AND', 'OR', 'IS', 'IN', 'NOT', 'LIKE', 'ILIKE', 'BETWEEN', 'ASC', 'DESC', 'END', 'THEN', 'ELSE', 'WHEN'])
+const SET_OPERATION_WORDS = new Set(['UNION', 'INTERSECT', 'EXCEPT', 'ALL'])
+
+/**
+ * Throws {@link QueryRefused} for `(TABLE t)`, `(SUMMARIZE t)`, `(DESCRIBE t)`, `(PIVOT t …)` and `(UNPIVOT t …)` as a query in brackets, and
+ * for `UNION TABLE t`: DuckDB reads the table in them, and the page's reader makes no scope of them, so a request would never be planned
+ * for it and the name would be read from the rows another reference of the table fetched. The way to write it is a SELECT.
+ */
+export function refuseQueryStatements(sql: string, tokens: readonly SqlToken[] = tokenizeSql(sql)): void {
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!
+    const next = tokens[i + 1]
+    if (token.kind !== 'word' || !OTHER_QUERIES.has(token.upper) || !isName(next) || (next!.kind === 'word' && AFTER_QUERY_WORD.has(next!.upper)))
+      continue
+    const before = tokens[i - 1]
+    const opens = before?.kind === 'punct' && before.text === '('
+    const afterSetOperation = token.upper === 'TABLE' && before?.kind === 'word' && SET_OPERATION_WORDS.has(before.upper)
+    if (!opens && !afterSetOperation)
+      continue
+    let last = next!
+    let at = i + 2
+    while (isDot(tokens[at]) && isName(tokens[at + 1])) {
+      last = tokens[at + 1]!
+      at += 2
+    }
+    throw new QueryRefused('query-statement', { statement: token.upper, name: sql.slice(next!.start, last.end).slice(0, 120) })
+  }
+}
+
 /** The networks the query names (`provider.network`) whose coverage the page needs to read the rest of the names: those the catalogue has */
 export function networksOf(sql: string, catalog: QueryCatalog): string[] {
   const keys = new Set<string>()
@@ -143,7 +174,9 @@ function resolveChain(chain: Chain, catalog: QueryCatalog): { table: NamedTable,
 export function rewriteNames(sql: string, catalog: QueryCatalog): Rewritten {
   const replacements: Replacement[] = []
   const tables = new Map<string, NamedTable>()
-  for (const chain of chainsOf(tokenizeSql(sql))) {
+  const tokens = tokenizeSql(sql)
+  refuseQueryStatements(sql, tokens)
+  for (const chain of chainsOf(tokens)) {
     const { table, consumed } = resolveChain(chain, catalog)
     const last = chain.tokens[consumed - 1]!
     const quote = (part: string) => `"${part.replace(/"/g, '""')}"`

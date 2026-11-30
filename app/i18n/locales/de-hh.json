@@ -1809,7 +1809,8 @@
       "too-many-rows": "{table}: Dat weern rund {rows} Reegen, un de Server schickt höchstens {maximum} in een Antwoort. Grenz de Stationen, de Parameter oder dat Finster in.",
       "no-list": "De Stationenlist vun {network} is nich lest.",
       "table-by-name": "{name}() nömmt een Tabell dör een Text, den de Siet nich lesen kann, um de Anfraag to plannen. Schriev de Tabell in dat FROM, to'n Bispill wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} is dat eerste Woort vun de Namen vun de Tabellen, dorüm kann keen CTE, Alias oder Tabell vun di so heten. Nöhm dat anners."
+      "reserved-name": "{name} is dat eerste Woort vun de Namen vun de Tabellen, dorüm kann keen CTE, Alias oder Tabell vun di so heten. Nöhm dat anners.",
+      "query-statement": "{statement} {name} warrt vun disse Siet nich lesen, denn se plant ehr Anfragen an den Server ut SELECTs: een Tabell dorin warrt ut Reegen lesen, de keen Bedingung inschränkt hett. Schriev dorför SELECT * FROM {name}; de Ansicht Spalten vun een Ergebnis hett sien Statistik."
     },
     "extensionNote": "Disse Siet lett keen DuckDB-Verwiederungen, dorüm gifft dat nich, wat een Verwiederung bringt (Parquet-Dateien, Tietzonen).",
     "insertLong": "{name} in de Afraag insetten: een Reeg för jeden Weert, mit sien Kwaliteetskennteken",

@@ -1809,7 +1809,8 @@
       "too-many-rows": "{table}: bylo by to asi {rows} řádků a server jich pošle nejvýše {maximum} v jedné odpovědi. Zúži stanice, parametry nebo okno.",
       "no-list": "Seznam stanic {network} nebyl přečten.",
       "table-by-name": "{name}() jmenuje tabulku textem, který stránka nemůže přečíst, aby naplánovala požadavek. Napiš tabulku do FROM, jako wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} je první slovo názvů tabulek, takže se tak nemůže jmenovat žádné tvoje CTE, alias ani tabulka. Pojmenuj to jinak."
+      "reserved-name": "{name} je první slovo názvů tabulek, takže se tak nemůže jmenovat žádné tvoje CTE, alias ani tabulka. Pojmenuj to jinak.",
+      "query-statement": "{statement} {name} tato stránka neumí přečíst, protože požadavky na server plánuje ze SELECTů: tabulka v něm jmenovaná by se četla z řádků, které žádná podmínka nezúžila. Napiš místo toho SELECT * FROM {name}; pohled Sloupce výsledku má jeho statistiky."
     },
     "extensionNote": "Tato stránka nenačítá žádná rozšíření DuckDB, takže to, co rozšíření přidává (soubory Parquet, časová pásma), není k dispozici.",
     "insertLong": "Vložit {name} do dotazu: řádek na každou hodnotu s jejími příznaky kvality",

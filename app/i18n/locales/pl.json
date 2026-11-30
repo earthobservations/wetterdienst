@@ -1809,7 +1809,8 @@
       "too-many-rows": "{table}: to byłoby około {rows} wierszy, a serwer wysyła najwyżej {maximum} w jednej odpowiedzi. Zawęź stacje, parametry lub okno.",
       "no-list": "Lista stacji {network} nie została odczytana.",
       "table-by-name": "{name}() wskazuje tabelę tekstem, którego strona nie może odczytać, by zaplanować żądanie. Napisz tabelę w FROM, jak wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} to pierwsze słowo nazw tabel, więc żadne twoje CTE, alias ani tabela nie mogą się tak nazywać. Nazwij je inaczej."
+      "reserved-name": "{name} to pierwsze słowo nazw tabel, więc żadne twoje CTE, alias ani tabela nie mogą się tak nazywać. Nazwij je inaczej.",
+      "query-statement": "{statement} {name} nie jest czytane przez tę stronę, która planuje swoje żądania do serwera na podstawie SELECT-ów: tabela wymieniona w nim byłaby odczytana z wierszy, których żaden warunek nie zawęził. Napisz zamiast tego SELECT * FROM {name}; widok Kolumny wyniku ma jego statystyki."
     },
     "extensionNote": "Ta strona nie ładuje żadnych rozszerzeń DuckDB, więc to, co dodaje rozszerzenie (pliki Parquet, strefy czasowe), jest niedostępne.",
     "insertLong": "Wstaw {name} do zapytania: wiersz dla każdej wartości, z jej znacznikami jakości",

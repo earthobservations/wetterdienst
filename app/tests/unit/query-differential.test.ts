@@ -16,7 +16,9 @@ import { nodeBackend } from '../helpers/query-node-backend'
 // 53 days, nulls among the values, and the stations table in full on both sides, as the page loads it. The dataset tables are held in
 // both shapes, as the page makes them: the long rows as the API answers, and the wide table laid out from the rows that were asked for
 // (the parameters a query names as columns, or all of them). Every parameter has a row, a null value or not, at every timestamp it has one
-// for another, so that the rows of a wide table are those of the stations and times and do not depend on which parameters were asked for.
+// for another, except that the second parameter (rain) has no row at all on some days (as DWD's answers have none for a day nothing was
+// measured), so that the rows of a wide table, which are the stations and times at which a parameter asked for has a row, are told apart:
+// what must give the same on the table of the parameters asked for and of all of them, and what is documented not to (`DIVERGING`).
 
 const D = 'wetterdienst.dwd.observation.daily.climate_summary.long'
 const H = 'wetterdienst.dwd.observation.hourly.temperature_air.long'
@@ -29,6 +31,9 @@ const values: Value[] = []
 for (const [stationIndex, station] of DWD_STATIONS.entries()) {
   for (const [parameterIndex, parameter] of PARAMETERS.entries()) {
     for (let day = 0; day < 53; day++) {
+      // no row of rain on one day in four, differently for each station
+      if (parameterIndex === 1 && (day + stationIndex) % 4 === 0)
+        continue
       const at = new Date(Date.UTC(2019, 11, 20 + day))
       values.push({
         station_id: station.station_id,
@@ -141,14 +146,36 @@ const WIDE_CASES: Record<string, string> = {
   'wide: a self join of two stations, one column each side': `SELECT a.timestamp, a.${T} - b.${T} AS difference FROM ${W} a JOIN ${W} b ON a.timestamp = b.timestamp WHERE a.station_id = '01975' AND b.station_id = '03987' AND a.timestamp BETWEEN '2020-01-01' AND '2020-01-10' AND b.timestamp BETWEEN '2020-01-01' AND '2020-01-10' ORDER BY 1`,
   'wide: a union of a star and a column': `SELECT * FROM ${W} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-02' UNION ALL SELECT station_id, resolution, dataset, timestamp, ${T}, NULL, NULL, NULL, NULL FROM ${W} WHERE station_id = '03987' AND timestamp BETWEEN '2020-01-01' AND '2020-01-02' ORDER BY 1, 4`,
   'wide: a CTE with a star and an outer column': `WITH d AS (SELECT * FROM ${W} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-05') SELECT timestamp, ${R} FROM d ORDER BY 1`,
-  'wide: a subquery of columns under a star': `SELECT * FROM (SELECT timestamp, ${R} FROM ${W} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-05') ORDER BY 1`,
+  'wide: a subquery of columns under a star': `SELECT * FROM (SELECT timestamp, ${T} FROM ${W} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-05') ORDER BY 1`,
   'wide: a FROM with no SELECT': `FROM ${W} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-03' ORDER BY timestamp`,
   'wide: the stations whose rows are asked, by a name': `SELECT DISTINCT s.name FROM ${W} v JOIN ${S} s USING (station_id) WHERE s.name LIKE 'Kiel%' AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-05' ORDER BY 1`,
-  'wide: a long and a wide table of one dataset': `SELECT w.timestamp, w.${R} AS wide, l.value AS long FROM ${W} w JOIN ${D} l ON w.station_id = l.station_id AND w.timestamp = l.timestamp WHERE w.station_id = '01975' AND w.timestamp BETWEEN '2020-01-01' AND '2020-01-05' AND l.station_id = '01975' AND l.timestamp BETWEEN '2020-01-01' AND '2020-01-05' AND l.parameter = 'temperature_air_mean_2m' ORDER BY 1`,
+  'wide: a long and a wide table of one dataset': `SELECT w.timestamp, w.${T} AS wide, l.value AS long FROM ${W} w JOIN ${D} l ON w.station_id = l.station_id AND w.timestamp = l.timestamp WHERE w.station_id = '01975' AND w.timestamp BETWEEN '2020-01-01' AND '2020-01-05' AND l.station_id = '01975' AND l.timestamp BETWEEN '2020-01-01' AND '2020-01-05' AND l.parameter = 'temperature_air_mean_2m' ORDER BY 1`,
   'wide: hourly rows round midnight with a TIMESTAMPTZ end': `SELECT station_id, count(humidity) AS n, max(timestamp) AS last FROM ${HW} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-31' AND TIMESTAMPTZ '2020-01-31 20:00:00-05:00' GROUP BY ALL ORDER BY 1`,
   'wide: hourly rows with a TIMESTAMP_NS bound and a column': `SELECT station_id, min(${T}) AS t, max(timestamp) AS last FROM ${HW} WHERE station_id = '03987' AND timestamp >= '2020-01-31 23:00:00' AND timestamp <= CAST('2020-01-31 20:30:00-05:00' AS TIMESTAMP_NS) GROUP BY ALL ORDER BY 1`,
 }
+Object.assign(WIDE_CASES, {
+  'wide: a column by its place, which no name says': `SELECT v.timestamp, #8 AS rain FROM ${W} v WHERE v.station_id = '01975' AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-05' AND v.${T} IS NOT NULL ORDER BY 1`,
+  'wide: a column by its place in a WHERE, and the output by its place': `SELECT station_id, timestamp FROM ${W} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-20' AND #8 > 100 ORDER BY 2`,
+  'wide: the output by its place, which names nothing': `SELECT station_id, avg(${T}) AS t FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY 1 ORDER BY 1`,
+  'wide: the distinct times, which names no column, on a table where rain has no row on some days': `SELECT station_id, count(DISTINCT timestamp) AS n FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY ALL ORDER BY 1`,
+  'wide: the rows counted with the sparse column named too: count(*) takes every parameter, so the days rain has no row on are counted': `SELECT station_id, count(*) AS n, count(${R}) AS r FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY ALL ORDER BY 1`,
+  'wide: a star with the sparse column named too': `SELECT ${R}, * FROM ${W} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' ORDER BY timestamp`,
+  'wide: the rows counted with the dense column named, which has a row at every time': `SELECT station_id, count(timestamp) AS n, count(${T}) AS t FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY ALL ORDER BY 1`,
+})
 const ALL_CASES: Record<string, string> = { ...CASES, ...WIDE_CASES }
+
+// What a query that names only a parameter with gaps does not give the same on: its table has the rows at which that parameter has one
+// (documented in docs/usage/app.md), so what counts rows, or tells a missing value by a null, sees fewer of them than the table of all
+// the parameters. Each is held to the number it comes to, and to the same query on the dense column, which gives the same on both.
+const DIVERGING: Record<string, string> = {
+  'the times counted with the sparse column named': `SELECT station_id, count(timestamp) AS n, count(${R}) AS r FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY ALL ORDER BY 1`,
+  'a missing value told by a null of the sparse column': `SELECT station_id, sum(CASE WHEN ${R} IS NULL THEN 1 ELSE 0 END) AS missing FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY ALL ORDER BY 1`,
+}
+
+/** The rows of a parameter of the fixture, of the stations and days of the window */
+function fixtureRows(parameter: string, stations: string[]) {
+  return values.filter(row => row.parameter === parameter && stations.includes(row.station_id) && row.timestamp.slice(0, 10) >= '2020-01-01' && row.timestamp.slice(0, 10) <= '2020-01-31')
+}
 
 let full: QueryEngine
 let narrowed: QueryEngine
@@ -241,6 +268,50 @@ describe('a query on the rows its plan asks for', () => {
     await loadBoth(requests.map(request => ({ ...request, stations: request.stations.filter(id => id !== '01975') })))
     const [all, some] = [await full.run(sql, undefined, 1000), await narrowed.run(sql, undefined, 1000)]
     expect(some.rows).not.toEqual(all.rows)
+  })
+
+  it.each(Object.entries(DIVERGING))('documents what a table of the parameters asked for gives: %s', async (name, written) => {
+    const { sql, requests } = planned(written)
+    expect(requests[0]!.fetched).toEqual([R])
+    await loadBoth(requests)
+    const [all, some] = [await full.run(sql, undefined, 1000), await narrowed.run(sql, undefined, 1000)]
+    const stations = ['01975', '03987']
+    const days = (id: string, rows: Value[]) => new Set(rows.filter(row => row.station_id === id).map(row => row.timestamp)).size
+    const rain = fixtureRows(R, stations)
+    const temperature = fixtureRows(T, stations)
+    expect(some.total).toBe(all.total)
+    if (name.startsWith('the times')) {
+      // the sparse column's own count is the same; the count of the times is of the days it has a row
+      expect(some.rows.map(row => row.r)).toEqual(all.rows.map(row => row.r))
+      expect(some.rows.map(row => Number(row.n))).toEqual(stations.map(id => days(id, rain)))
+      expect(all.rows.map(row => Number(row.n))).toEqual(stations.map(id => days(id, temperature)))
+    }
+    else {
+      // the null of a value with a row, and not the day with no row at all, which only the table of all the parameters has
+      const nulls = (id: string) => rain.filter(row => row.station_id === id && row.value === null).length
+      expect(some.rows.map(row => Number(row.missing))).toEqual(stations.map(nulls))
+      expect(all.rows.map(row => Number(row.missing))).toEqual(stations.map(id => nulls(id) + days(id, temperature) - days(id, rain)))
+    }
+    expect(some.rows).not.toEqual(all.rows)
+  })
+
+  it('has the days that rain has no row on, so that the cases above tell the rows of the tables apart', () => {
+    expect(days_(R)).toBeLessThan(days_(T))
+    function days_(parameter: string) {
+      return fixtureRows(parameter, ['01975', '03987']).length
+    }
+  })
+
+  it.each([
+    `SELECT (SELECT count(*) FROM (TABLE ${W}) t) AS n FROM ${W} v WHERE v.station_id = '01975' AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-02' AND v.${T} IS NOT NULL`,
+    `SELECT (SELECT count(*) FROM (TABLE ${D}) t) AS n FROM ${D} v WHERE v.station_id = '01975' AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-02'`,
+    `SELECT count(*) FROM (TABLE ${S}) s`,
+    `SELECT * FROM (SUMMARIZE ${W})`,
+    `SELECT * FROM (DESCRIBE ${W})`,
+    `SELECT * FROM (PIVOT ${D} ON parameter USING sum(value))`,
+    `SELECT 1 AS a UNION ALL TABLE ${S}`,
+  ])('refuses a table read by a statement of its own, which no request is planned for: %s', (written) => {
+    expect(() => planned(written)).toThrowError(/query-statement/)
   })
 
   it('would see a wide plan that leaves a column out: a column not fetched is null, and the results differ', async () => {

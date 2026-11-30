@@ -1809,7 +1809,8 @@
       "too-many-rows": "{table} : cela ferait environ {rows} lignes, et le serveur en envoie au plus {maximum} par réponse. Restreins les stations, les paramètres ou la fenêtre.",
       "no-list": "La liste des stations de {network} n'a pas été lue.",
       "table-by-name": "{name}() nomme une table par un texte, que la page ne peut pas lire pour planifier la requête. Écris la table dans le FROM, comme wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} est le premier mot des noms des tables, donc aucun CTE, alias ou table de ta requête ne peut s'appeler ainsi. Donne-lui un autre nom."
+      "reserved-name": "{name} est le premier mot des noms des tables, donc aucun CTE, alias ou table de ta requête ne peut s'appeler ainsi. Donne-lui un autre nom.",
+      "query-statement": "{statement} {name} n'est pas lu par cette page, qui planifie ses requêtes au serveur à partir de SELECT : une table citée dedans serait lue dans des lignes qu'aucune condition n'a restreintes. Écris plutôt SELECT * FROM {name} ; la vue Colonnes d'un résultat en donne les statistiques."
     },
     "extensionNote": "Cette page ne charge aucune extension de DuckDB, ce qu'une extension apporte (fichiers Parquet, fuseaux horaires) n'est donc pas disponible.",
     "insertLong": "Mettre {name} dans la requête : une ligne par valeur, avec ses indicateurs de qualité",

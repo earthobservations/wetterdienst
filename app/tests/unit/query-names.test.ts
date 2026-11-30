@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { wideColumns } from '../../app/utils/query-catalog'
 import { QueryEngine } from '../../app/utils/query-engine'
-import { chainsOf, networksOf, rewriteNames, unmapNames } from '../../app/utils/query-names'
+import { chainsOf, networksOf, refuseQueryStatements, rewriteNames, unmapNames } from '../../app/utils/query-names'
 import { QueryRefused } from '../../app/utils/query-planner'
 import { tokenizeSql } from '../../app/utils/query-sql'
 import { CATALOG } from '../helpers/query-fixtures'
@@ -77,6 +77,47 @@ describe('the names of the page\'s tables, written as DuckDB holds them', () => 
     expect(refused(`SELECT * FROM wetterdienst.dwd.observation.dayly.climate_summary`).params.suggestions).toContain('wetterdienst.dwd.observation.daily.climate_summary')
     expect(refused(`SELECT * FROM wetterdienst.dwd.observation.stationz`).params.suggestions).toContain('wetterdienst.dwd.observation.stations')
     expect(refused(`SELECT * FROM wetterdienst.dwdd.observation.stations`).params.suggestions).toBe('dwd')
+  })
+})
+
+describe('the statements of a table that the page does not read', () => {
+  it.each([
+    ['(TABLE t)', 'SELECT * FROM (TABLE wetterdienst.dwd.observation.stations) s', 'TABLE', 'wetterdienst.dwd.observation.stations'],
+    ['a TABLE in lower case, in a CTE', 'WITH x AS (table wetterdienst.dwd.observation.daily.climate_summary) SELECT * FROM x', 'TABLE', 'wetterdienst.dwd.observation.daily.climate_summary'],
+    ['a TABLE in an expression', 'SELECT (SELECT count(*) FROM (TABLE t)) FROM u', 'TABLE', 't'],
+    ['a TABLE after a set operation', 'SELECT 1 UNION ALL TABLE s', 'TABLE', 's'],
+    ['(SUMMARIZE t)', 'SELECT * FROM (SUMMARIZE s)', 'SUMMARIZE', 's'],
+    ['(DESCRIBE t)', 'SELECT * FROM (DESCRIBE "s")', 'DESCRIBE', '"s"'],
+    ['(PIVOT t …)', 'SELECT * FROM (PIVOT s ON p USING sum(v))', 'PIVOT', 's'],
+    ['(UNPIVOT t …)', 'SELECT * FROM (UNPIVOT s ON a, b)', 'UNPIVOT', 's'],
+  ])('refuses %s, with the statement and what it names', (_name, sql, statement, name) => {
+    try {
+      refuseQueryStatements(sql)
+    }
+    catch (error) {
+      expect(error).toBeInstanceOf(QueryRefused)
+      expect((error as QueryRefused).code).toBe('query-statement')
+      expect((error as QueryRefused).params).toEqual({ statement, name })
+      return
+    }
+    throw new Error('the query was not refused')
+  })
+
+  it.each([
+    'SELECT table, describe, summarize FROM t',
+    'SELECT (table) AS a, (describe + 1) AS b, count(summarize) FROM t',
+    'SELECT t.table, x.pivot FROM t, x',
+    'SELECT * FROM s PIVOT (sum(v) FOR p IN (\'a\'))',
+    'SELECT * FROM s UNPIVOT (v FOR p IN (a, b))',
+    'SELECT * FROM (SELECT 1 AS table) t WHERE (table AS x) IS NULL OR (describe AND true)',
+    'SELECT \'(TABLE t)\' AS a /* (TABLE t) */ FROM s',
+    'SELECT * FROM (SELECT table FROM s)',
+  ])('leaves a column or a word of that name alone: %s', (sql) => {
+    expect(() => refuseQueryStatements(sql)).not.toThrow()
+  })
+
+  it('is part of the rewrite of the names, so no way round it reaches DuckDB', () => {
+    expect(() => rewriteNames('SELECT * FROM (TABLE wetterdienst.dwd.observation.stations)', CATALOG)).toThrowError(/query-statement/)
   })
 })
 

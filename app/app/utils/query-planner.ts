@@ -47,6 +47,7 @@ export type RefusalCode
     | 'no-list'
     | 'table-by-name'
     | 'reserved-name'
+    | 'query-statement'
 
 /** Why a query is not run, as data: the page words it in the reader's language (`query.refusal.<code>`) */
 export class QueryRefused extends Error {

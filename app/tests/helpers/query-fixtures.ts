@@ -1,6 +1,6 @@
 import type { QueryCatalog, QueryDataset } from '../../app/utils/query-catalog'
 import type { Ast, ListedStation } from '../../app/utils/query-planner'
-import { rewriteNames } from '../../app/utils/query-names'
+import { refuseQueryStatements, rewriteNames } from '../../app/utils/query-names'
 import { vetNames } from '../../app/utils/query-planner'
 import { readSql } from '../../app/utils/query-sql'
 
@@ -66,6 +66,7 @@ export const CATALOG: QueryCatalog = {
 
 /** The tree of a query, which must be readable: what a test hands the planner */
 export async function treeOf(sql: string): Promise<Ast> {
+  refuseQueryStatements(sql)
   vetNames(readSql(sql))
   return readSql(rewriteNames(sql, CATALOG).sql)
 }

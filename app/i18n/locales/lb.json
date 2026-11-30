@@ -1809,7 +1809,8 @@
       "too-many-rows": "{table}: Dat wieren ongeféier {rows} Zeilen, an de Server schéckt héchstens {maximum} an enger Äntwert. Schränk d'Statiounen, d'Parameter oder d'Fënster an.",
       "no-list": "D'Lëscht vun de Statiounen vu(n) {network} ass net gelies ginn.",
       "table-by-name": "{name}() nennt eng Tabell duerch en Text, deen d'Säit net liese kann, fir d'Ufro ze plangen. Schreif d'Tabell an de FROM, wéi wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} ass dat éischt Wuert vun den Nimm vun den Tabellen, dofir kann kee CTE, keen Alias a keng Tabell vun dir esou heeschen. Gëff him en aneren Numm."
+      "reserved-name": "{name} ass dat éischt Wuert vun den Nimm vun den Tabellen, dofir kann kee CTE, keen Alias a keng Tabell vun dir esou heeschen. Gëff him en aneren Numm.",
+      "query-statement": "{statement} {name} gëtt vun dëser Säit net gelies, déi hir Ufroen un de Server aus SELECTe plangt: eng Tabell, déi dran genannt gëtt, géif aus Zeile gelies, déi keng Bedingung agegrenzt huet. Schreif amplaz SELECT * FROM {name}; d'Usiicht Kolonnen vun engem Resultat huet seng Statistik."
     },
     "extensionNote": "Dës Säit lued keng DuckDB-Erweiderungen, dofir ass net verfügbar, wat eng Erweiderung bréngt (Parquet-Dateien, Zäitzonen).",
     "insertLong": "{name} an d'Ufro setzen: eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen",

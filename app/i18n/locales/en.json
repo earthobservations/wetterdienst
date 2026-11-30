@@ -1809,7 +1809,8 @@
       "too-many-rows": "{table}: that would be about {rows} rows, and the server sends at most {maximum} in one answer. Narrow the stations, the parameters or the window.",
       "no-list": "The station list of {network} has not been read.",
       "table-by-name": "{name}() names a table by a text, which the page cannot read to plan the request. Write the table in the FROM, as wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} is the first word of the names of the tables, so no CTE, alias or table of your own can be called that. Call it something else."
+      "reserved-name": "{name} is the first word of the names of the tables, so no CTE, alias or table of your own can be called that. Call it something else.",
+      "query-statement": "{statement} {name} is not read by this page, which plans what it asks the server for from SELECTs: a table named in it would be read from rows no condition narrowed. Write SELECT * FROM {name} instead; the Columns view of a result has its statistics."
     },
     "extensionNote": "This page loads no DuckDB extensions, so what an extension adds (Parquet files, time zones) is not available.",
     "insertLong": "Put {name} into the query: a row for each value, with its quality flags",

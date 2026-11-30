@@ -1809,7 +1809,8 @@
       "too-many-rows": "{table}: det ville være cirka {rows} rækker, og serveren sender højst {maximum} i ét svar. Indsnævr stationerne, parametrene eller vinduet.",
       "no-list": "Stationslisten for {network} er ikke læst.",
       "table-by-name": "{name}() nævner en tabel med en tekst, som siden ikke kan læse for at planlægge forespørgslen. Skriv tabellen i FROM, som wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} er det første ord i tabellernes navne, så ingen af dine egne CTE'er, aliasser eller tabeller kan hedde det. Giv den et andet navn."
+      "reserved-name": "{name} er det første ord i tabellernes navne, så ingen af dine egne CTE'er, aliasser eller tabeller kan hedde det. Giv den et andet navn.",
+      "query-statement": "{statement} {name} læses ikke af denne side, som planlægger sine forespørgsler til serveren ud fra SELECT: en tabel, der nævnes i den, ville blive læst fra rækker, som ingen betingelse har indsnævret. Skriv i stedet SELECT * FROM {name}; visningen Kolonner for et resultat har dets statistik."
     },
     "extensionNote": "Denne side indlæser ingen DuckDB-udvidelser, så det, en udvidelse tilføjer (Parquet-filer, tidszoner), er ikke tilgængeligt.",
     "insertLong": "Sæt {name} ind i forespørgslen: en række for hver værdi med dens kvalitetsflag",
