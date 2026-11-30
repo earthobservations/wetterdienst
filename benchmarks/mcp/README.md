@@ -9,12 +9,15 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of `parameters` as a text or a list, the branch of
-#4538 at label `ad9b62e82`, run on 2026-11-29, a secret gist,
-<https://gist.github.com/gutzbenj/3f1d1f5f262d4a67bdcbcd850d80506c>, file
-`mcpbench-results-change-feat-4319-parameters-text-or-list-ad9b62e82-2026-11-29.json`** (reported on #4319): the server
-as `main` has it since #4538 was merged as `4e6846c27`. The references before it were the comparison run of the shorter
-parameter descriptions of #4534 (label `7e87aa229`, 2026-11-29,
+Part 8 unless you are given another): **the comparison run of `stations` as a text or a list, the branch of
+#4542 at label `b1f9cf40d`, run on 2026-11-30, a secret gist,
+<https://gist.github.com/gutzbenj/26d6bcb919234ee52db75f2c76926e40>, file
+`mcpbench-results-change-feat-4318-stations-text-or-list-b1f9cf40d-2026-11-30.json`** (reported on #4318). `main` has
+that server since #4542 was merged as `8e2123dae`, with two changes landed beside it: the short `unit_targets` text of
+#4539 (checked by a smoke run) and the error text of an unparsable `timestamp` of #4543. The references before it were
+the comparison run of `parameters` as a text or a list of #4538 (label `ad9b62e82`, 2026-11-29,
+<https://gist.github.com/gutzbenj/3f1d1f5f262d4a67bdcbcd850d80506c>), the comparison run of the shorter parameter
+descriptions of #4534 (label `7e87aa229`, 2026-11-29,
 <https://gist.github.com/gutzbenj/6960e0e92bc6250cabf46dfef25155cc>) and the baseline of `main` at label `fafac1fa3`
 (0.203.0, 2026-11-28, <https://gist.github.com/gutzbenj/5ee7a2ab2774a5aed79979d7ead41242>, 370 runs). Before those, the compact comparison of
 #4483 (label `f447d110f`, <https://gist.github.com/gutzbenj/17d7c5874f26b799a998d37d2d1a582d>) and the baseline of

@@ -29,6 +29,9 @@ from wetterdienst.ui.cli import cli
 if TYPE_CHECKING:
     from fastmcp.tools import ToolResult
 
+#: the sentence of the description of the route and the tool (GH-4319): 3 of 9 Haiku runs passed them and were refused
+NO_PROVIDER_SENTENCE = "It takes no `provider` or `network`: it asks every network that lists such ids."
+
 #: Hamburg as three providers list it: the code at DWD's forecasts only, the number at all of them
 HAMBURG = {
     "dwd/observation": [station("01975", "Hamburg-Fuhlsbüttel", wmo_id="10147")],
@@ -284,6 +287,14 @@ def test_rest_the_route_is_described_in_the_openapi_document(client: TestClient)
     for text in ("0-20000-0-10381", "matched_by", "`match`", "about 9 s", "longer on a slow", "network-failed"):
         assert text in operation["description"]
     assert "/api/station-ids" not in schema["paths"]  # the alias is no part of the document
+    assert NO_PROVIDER_SENTENCE in operation["description"]
+
+
+def test_rest_refuses_a_provider_or_network(client: TestClient) -> None:
+    """The route takes neither, as its description says (GH-4319): a call that passes one is a 422."""
+    for name in ("provider", "network"):
+        response = client.get("/api/v1/station-ids", params={"wmo_id": "10147", name: "dwd"})
+        assert response.status_code == 422, name
 
 
 # --- the MCP tool ----------------------------------------------------------------------------------------------------
@@ -321,6 +332,17 @@ def test_the_mcp_tool_says_what_it_finds_and_what_it_costs() -> None:
     assert "about 9 s" in tool.description
     assert "longer on a slow" in tool.description
     assert "Do not repeat it" in tool.description
+    assert NO_PROVIDER_SENTENCE in tool.description
+
+
+def test_the_mcp_tool_refuses_a_provider_and_a_network_and_names_what_it_takes() -> None:
+    """The call that the benchmark models made is refused by naming the arguments the tool does take (GH-4319)."""
+    result = _tool_call({"provider": "dwd", "network": "observation", "wmo_id": "10381"})
+
+    assert result.is_error
+    text = result.content[0].text
+    assert "provider and network are not arguments of station_ids" in text
+    assert "which takes format, icao_id, wigos_id and wmo_id" in text
 
 
 def test_the_instructions_of_the_server_send_an_id_to_the_tool() -> None:
