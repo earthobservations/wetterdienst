@@ -47,6 +47,11 @@ Types of changes:
   and status). REST, OpenAPI and the tools name the units (the tools give an example and
   point to `glossary` for a parameter's quantity), and `--help` points to `glossary`
   (GH-4319)
+- The MCP tools that take `stations` (`stations`, `values`, `statistics`, `history`) accept it as a
+  text as well as a list, as they do `parameters`: `"01975"` is `["01975"]`, `"01975,00433"` is
+  `["01975", "00433"]`, a list sent as JSON text is read as the list, and `null` stays. The schema
+  said list only. The description gives a list in its example. REST, its OpenAPI document, the
+  command line and Python are unchanged (GH-4318)
 
 ### Fixed
 
