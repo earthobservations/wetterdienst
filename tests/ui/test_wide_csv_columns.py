@@ -353,3 +353,17 @@ def test_a_column_a_provider_adds_is_never_dropped_in_silence(
     messages = [record.getMessage() for record in caplog.records if record.name == STREAM_LOG]
     assert len(messages) == 2
     assert f"'{MAX}'" in messages[0]
+
+
+@pytest.mark.parametrize("shape", ["long", "wide"])
+def test_a_csv_carries_no_unit(shape: str) -> None:
+    """The description of `format` says so (GH-4319): no column of the CSV and no header of the answer names one."""
+    response = TestClient(restapi.app, raise_server_exceptions=False).get(
+        "/api/v1/values", params={**_query(shape=shape), "format": "csv"}
+    )
+    assert response.status_code == 200, response.text
+    assert not any("unit" in column for column in _header(response.text))
+    assert not any("unit" in name.lower() for name in response.headers)
+    result, _ = _call(restapi.app, "values", {**_query(shape=shape), "format": "csv"})
+    assert not result.is_error, result.content
+    assert not any("unit" in column for column in _header(result.content[0].text))
