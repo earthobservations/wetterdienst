@@ -786,6 +786,59 @@ def test_options_unit_targets_name_only_the_unknown_quantities(monkeypatch: pyte
     assert "'temperature'" not in message
 
 
+def _unit_targets_message(unit_targets: dict[str, str]) -> str:
+    """Give the refusal of `Options` for unit targets, without pydantic's echo of the input after it."""
+    with pytest.raises(ValidationError) as excinfo:
+        Options(unit_targets=unit_targets)
+    return str(excinfo.value).split(" [type=")[0]
+
+
+def test_options_unit_targets_name_every_wrong_unit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two wrong units are both told, each with the units of its quantity, in the order given (GH-4319)."""
+    monkeypatch.delenv("WD_TS_UNIT_TARGETS", raising=False)
+    message = _unit_targets_message({"speed": "knot", "duration": "minute", "temperature": "kelvin", "pressure": "bar"})
+    assert (
+        "Invalid unit targets: Unit knot not supported for type speed. Supported units are: "
+        "meter_per_second,kilometer_per_hour,knots,beaufort; "
+        "Unit kelvin not supported for type temperature. Supported units are: "
+        "degree_celsius,degree_kelvin,degree_fahrenheit; "
+        "Unit bar not supported for type pressure. Supported units are: pascal,hectopascal,kilopascal"
+    ) in message
+    # the entry that is right is not told
+    assert "duration" not in message
+
+
+def test_options_unit_targets_name_a_wrong_unit_beside_a_wrong_quantity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A wrong unit, a unit of another quantity, a source-only one and unknown quantities come in one (GH-4319)."""
+    monkeypatch.delenv("WD_TS_UNIT_TARGETS", raising=False)
+    message = _unit_targets_message(
+        {
+            "temperature": "degree_fahrenheit",
+            "speed": "knot",
+            "pressure": "meter",
+            "precipitation_intensity": "millimeter_per_second",
+            "wind": "knots",
+            "abc": "x",
+        }
+    )
+    assert "Invalid unit targets: Unit knot not supported for type speed." in message
+    assert "Unit meter not supported for type pressure." in message
+    assert "Unit millimeter_per_second is what a source publishes in and cannot be a target for type" in message
+    assert "quantities not supported: abc, wind. Supported quantities are: angle, " in message
+    # the entry that is right is not told
+    assert "Unit degree_fahrenheit" not in message
+
+
+def test_options_unit_targets_one_wrong_entry_reads_as_it_did(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A single wrong entry gives the text of before, with no separator after it (GH-4319)."""
+    monkeypatch.delenv("WD_TS_UNIT_TARGETS", raising=False)
+    message = _unit_targets_message({"speed": "knot"})
+    assert message == (
+        "1 validation error for Options\nunit_targets\n  Value error, Invalid unit targets: Unit knot not "
+        "supported for type speed. Supported units are: meter_per_second,kilometer_per_hour,knots,beaufort"
+    )
+
+
 def test_options_skip_threshold_takes_one(monkeypatch: pytest.MonkeyPatch) -> None:
     """The upper bound is in the range: 1 asks for every reading (GH-2334)."""
     monkeypatch.setenv("WD_TS_SKIP_THRESHOLD", "1")

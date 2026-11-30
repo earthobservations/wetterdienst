@@ -3848,6 +3848,28 @@ def test_values_a_unit_target_for_an_unknown_quantity_is_a_400(client: TestClien
     assert "Invalid unit targets: quantities not supported: foo." in response.json()["detail"]
 
 
+def test_values_unit_targets_tell_every_bad_entry_in_one_400(client: TestClient) -> None:
+    """Two wrong units and an unknown quantity are all in the one 400, with the units of each quantity (GH-4319)."""
+    response = client.get(
+        "/api/values",
+        params={
+            **_OBSERVATION,
+            "stations": "01048",
+            "unit_targets": json.dumps(
+                {"speed": "knot", "duration": "minute", "temperature": "kelvin", "wind": "knots"}
+            ),
+        },
+    )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "Unit knot not supported for type speed. Supported units are: meter_per_second" in detail
+    assert "Unit kelvin not supported for type temperature. Supported units are: degree_celsius" in detail
+    assert "quantities not supported: wind. Supported quantities are: angle" in detail
+    # the entry that is right is not blamed
+    assert "Unit minute" not in detail
+
+
 def test_values_a_setting_the_server_environment_got_wrong_is_not_the_callers(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
@@ -3940,6 +3962,25 @@ def test_geo_a_unit_target_for_an_unknown_quantity_is_a_400(client: TestClient, 
 
     assert response.status_code == 400
     assert "Invalid unit targets: quantities not supported: foo." in response.json()["detail"]
+
+
+@pytest.mark.parametrize("endpoint", ["/api/interpolate", "/api/summarize"])
+def test_geo_unit_targets_tell_every_bad_entry_in_one_400(client: TestClient, endpoint: str) -> None:
+    """`interpolate` and `summarize` tell every wrong unit target in the one 400, as `values` does (GH-4319)."""
+    response = client.get(
+        endpoint,
+        params={
+            **_OBSERVATION,
+            "station": "01048",
+            "timestamp": "2020-06-30",
+            "unit_targets": json.dumps({"speed": "knot", "pressure": "bar"}),
+        },
+    )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "Unit knot not supported for type speed." in detail
+    assert "Unit bar not supported for type pressure." in detail
 
 
 _ALERTS_LISTING = [

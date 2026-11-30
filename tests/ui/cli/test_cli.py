@@ -828,6 +828,26 @@ def test_cli_values_refuses_unknown_unit_targets_quantity() -> None:
     assert "input_value" not in result.output
 
 
+def test_cli_values_refuses_every_bad_unit_target_in_one_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The usage error names every wrong entry, a unit of one quantity and a quantity that is none (GH-4319)."""
+    monkeypatch.delenv("WD_TS_UNIT_TARGETS", raising=False)
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "values",
+            *_DWD_KL,
+            "--stations=01048",
+            '--unit-targets={"speed": "knot", "duration": "minute", "pressure": "bar", "foo": "x"}',
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert "Unit knot not supported for type speed. Supported units are: meter_per_second" in result.output
+    assert "Unit bar not supported for type pressure." in result.output
+    assert "quantities not supported: foo. Supported quantities are: angle" in result.output
+    assert "Unit minute" not in result.output
+
+
 def test_cli_values_does_not_blame_the_command_line_for_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test a WD_* environment variable Settings refuses is not told as a bad --unit-targets."""
     monkeypatch.setenv("WD_CACHE_DISABLE", "notabool")

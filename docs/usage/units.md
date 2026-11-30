@@ -92,3 +92,8 @@ values = stations.values().all()
 df = values.df
 df
 ```
+
+A quantity that does not exist, or a unit the quantity does not have, is refused before anything is fetched, and the
+error names every such entry of `unit_targets`, not the first, with the units of its quantity (a `ValidationError` of
+`Options`, a 400 of the REST API, a usage error of the command). The quantity of a parameter is its `unit_type` in
+`glossary`.

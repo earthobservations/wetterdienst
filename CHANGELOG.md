@@ -31,6 +31,11 @@ Types of changes:
   text is read as the list. The schema refused a text before the call. The description gives a list
   in its example where it said "comma-separated", and the server's instructions say an argument
   "takes a list". REST, its OpenAPI document, the command line and Python are unchanged (GH-4319)
+- `unit_targets` with several wrong entries is refused with every one named, each with the
+  units of its quantity, not only the first (one wrong entry reads as before; same exception
+  and status). REST, OpenAPI and the tools name the units (the tools give an example and
+  point to `glossary` for a parameter's quantity), and `--help` points to `glossary`
+  (GH-4319)
 
 ### Fixed
 
