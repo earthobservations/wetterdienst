@@ -361,6 +361,11 @@ def test_the_rest_schema_of_each_option_is_an_array_of_texts() -> None:
     for entry in _TEXT_OR_LIST:
         for tool in entry.tools:
             schema = _query_parameters(tool)[entry.option]["schema"]
+            # the REST schema stays an array (or an array or null): it must not become text-or-list
+            assert {member.get("type") for member in schema.get("anyOf", [schema])} <= {"array", "null"}, (
+                tool,
+                entry.option,
+            )
             # an option that may be null is an `anyOf` of the array and null
             array = next(member for member in schema.get("anyOf", [schema]) if member.get("type") == "array")
             assert array["items"] == {"type": "string"}, (tool, entry.option)
