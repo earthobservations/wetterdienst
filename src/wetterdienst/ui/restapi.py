@@ -2418,7 +2418,7 @@ def station_ids(
     station list it comes from (another dataset of the network may list other stations), `station_id` (what you pass
     to `values`), `name`, `latitude`, `longitude`, `elevation`, `wmo_id`, `wigos_id`, `icao_id`, and `matched_by`
     with `match`. One WMO number can sit on several stations of one provider (NOAA GHCN has up to four), so the
-    answer is a list.
+    answer is a list. It takes no `provider` or `network`: it asks every network that lists such ids.
 
     The ids are equivalent: the WIGOS identifier `0-20000-0-10381` and the WMO number `10381` find each other, and
     an ICAO code also searches the WMO numbers of the stations it finds, so `icao_id=EDDH` finds Hamburg's DWD
