@@ -459,8 +459,8 @@ def test_the_tool_definition_is_short() -> None:
     tool = found["statistics"]
     size = len(tool["description"]) + len(json.dumps(tool["input_schema"], separators=(",", ":"), ensure_ascii=False))
     # 7,781 before the tools took `parameters` as a text or a list, whose description shows a list: +63;
-    # 7,869 when measured at this change, 8,026 with the time zone of `timestamp` and that a `csv` carries no unit,
-    # which is 157 more (GH-4319)
+    # 7,869 when measured at this change, 8,033 with the time zone of `timestamp` and that a `csv` carries no unit,
+    # which is 164 more (GH-4319)
     assert size < 8100, size
     assert tool["title"] == "Count, average or add up values per year, month, day or hour"
     properties = tool["input_schema"]["properties"]

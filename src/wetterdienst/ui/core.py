@@ -326,7 +326,7 @@ _ValuesFormatField = Annotated[
         + " `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and "
         "the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed "
         "station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in "
-        "every format, is one body capped at `rows`: see the limits of the server."
+        "every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit."
     ),
 ]
 _PrettyField = Annotated[bool, Field(description="Pretty-print JSON/GeoJSON output.")]
@@ -336,8 +336,8 @@ _ScaleField = Annotated[float | None, Field(gt=0, description="Scale factor of t
 _TIMESTAMP_DESCRIPTION = (
     "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date "
     "covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is "
-    "all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as "
-    "'+02:00' (each end of a range may); a day, month or year is always the UTC one."
+    "all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset "
+    "(`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one."
 )
 _TimestampField = Annotated[str, Field(description=_TIMESTAMP_DESCRIPTION)]
 _TimestampOptField = Annotated[str | None, Field(description=_TIMESTAMP_DESCRIPTION)]

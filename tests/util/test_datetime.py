@@ -407,7 +407,7 @@ def test_check_bound_refusal_names_the_option_and_the_value(option: str, value: 
 
 def test_a_timestamp_is_utc_unless_a_time_carries_an_offset() -> None:
     """What the `timestamp` of the tools says (GH-4319): a day, month or year is UTC, a time may have an offset."""
-    utc = dt.timezone.utc  # noqa: UP017
+    utc = dt.UTC
     assert parse_date_window("2025-07-16") == (
         dt.datetime(2025, 7, 16, tzinfo=utc),
         dt.datetime(2025, 7, 16, 23, 59, 59, 999999, tzinfo=utc),

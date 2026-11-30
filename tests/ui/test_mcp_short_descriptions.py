@@ -39,7 +39,7 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: the characters of the descriptions of every option of every tool, a little above what the short texts reach (26,940
 #: when they were written; the REST texts are 34,378 of the same options; 27,531 with the list that `parameters` of six
 #: tools shows, 27,780 with what `unit_targets` says of its quantities, GH-4319, 27,784 with the list that
-#: `stations` of four shows, GH-4318, and 28,628 with the facts the schemas lacked: the lead times of `issues`, the
+#: `stations` of four shows, GH-4318, and 28,663 with the facts the schemas lacked: the lead times of `issues`, the
 #: default of `min_severity`, the time zone of `timestamp` and that a `csv` has no unit, GH-4319). Raise it only for a
 #: text a model needs
 CEILING = 28_700
@@ -160,8 +160,10 @@ def test_the_descriptions_state_the_facts_the_explain_tasks_found_missing() -> N
     )
     assert "Without it, cells of every severity" in described["storm_cells", "min_severity"]
     for tool in ("stations", "values", "statistics", "interpolate", "summarize"):
-        assert "Read as UTC unless a time carries an offset such as '+02:00'" in described[tool, "timestamp"], tool
+        assert "Read as UTC unless a time carries an offset (`+hh:mm` or `Z`;" in described[tool, "timestamp"], tool
+        assert "the window of a day, month or year is the UTC one" in described[tool, "timestamp"], tool
     for tool in ("alerts", "storm_cells"):
         assert "UTC if no offset" in described[tool, "timestamp"], tool
     for tool in ("values", "statistics", "interpolate", "summarize"):
         assert "A `csv` carries no unit." in described[tool, "format"], tool
+        assert "A `csv` carries no unit." in _rest_description(tool, "format"), tool

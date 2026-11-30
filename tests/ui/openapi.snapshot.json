@@ -1827,10 +1827,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one. Given, only the stations whose record overlaps it are listed, as for `values`: a station is left out when it started after the window, or ended before it by more than the buffer (`station_window_end_buffer`), as the end a source publishes lags a station that is still reporting. A station whose start or end is not published is kept.",
+              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one. Given, only the stations whose record overlaps it are listed, as for `values`: a station is left out when it started after the window, or ended before it by more than the buffer (`station_window_end_buffer`), as the end a source publishes lags a station that is still reporting. A station whose start or end is not published is kept.",
               "title": "Timestamp"
             },
-            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one. Given, only the stations whose record overlaps it are listed, as for `values`: a station is left out when it started after the window, or ended before it by more than the buffer (`station_window_end_buffer`), as the end a source publishes lags a station that is still reporting. A station whose start or end is not published is kept."
+            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one. Given, only the stations whose record overlaps it are listed, as for `values`: a station is left out when it started after the window, or ended before it by more than the buffer (`station_window_end_buffer`), as the end a source publishes lags a station that is still reporting. A station whose start or end is not published is kept."
           },
           {
             "name": "station_window_end_buffer",
@@ -2956,11 +2956,11 @@
                 "pdf"
               ],
               "type": "string",
-              "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server.",
+              "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit.",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server."
+            "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table for each station and dataset, a row for each timestamp and the unit in the column line, about a tenth of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit."
           },
           {
             "name": "pretty",
@@ -3044,10 +3044,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one.",
+              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one.",
               "title": "Timestamp"
             },
-            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one."
+            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one."
           },
           {
             "name": "humanize",
@@ -3926,10 +3926,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one.",
+              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one.",
               "title": "Timestamp"
             },
-            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one."
+            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one."
           },
           {
             "name": "aggregate",
@@ -4322,10 +4322,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one.",
+              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one.",
               "title": "Timestamp"
             },
-            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one."
+            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one."
           },
           {
             "name": "lead_time",
@@ -4868,10 +4868,10 @@
             "required": true,
             "schema": {
               "type": "string",
-              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one.",
+              "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one.",
               "title": "Timestamp"
             },
-            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset such as '+02:00' (each end of a range may); a day, month or year is always the UTC one."
+            "description": "Single date or interval in ISO 8601, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers everything it names: '2020-05' is the month of May and '2020' the year, and a day is all of its readings rather than the one at midnight. Read as UTC unless a time carries an offset (`+hh:mm` or `Z`; each end of a range may); the window of a day, month or year is the UTC one."
           },
           {
             "name": "lead_time",

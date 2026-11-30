@@ -547,7 +547,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "format",
         "values",
-        "7a4b903cacbe",
+        "e84442506b41",
         "`compact` is a text with a header, a table for each station and dataset, a row for each timestamp and the "
         "unit in the column line, about a tenth of the JSON. "
         f"Default of this tool: {VALUES_TOOL_FORMAT}; pass json only when the JSON is needed. One body: a request "
