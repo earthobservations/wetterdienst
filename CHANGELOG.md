@@ -25,6 +25,12 @@ Types of changes:
   library's defaults in the schema are the same (a server may set other defaults). The tools' input
   schemas are 7,434 of 59,351 characters shorter, the descriptions of the options 7,438 of 34,378.
   REST, its OpenAPI document, the command line and Python keep the full texts (GH-4318)
+- The MCP tools that take `parameters` (`stations`, `values`, `statistics`, `interpolate`,
+  `summarize`, `history`) accept it as a text as well as a list: `"daily/kl"` is `["daily/kl"]`,
+  `"daily/kl,daily/more_precip"` is `["daily/kl", "daily/more_precip"]`, and a list sent as JSON
+  text is read as the list. The schema refused a text before the call. The description gives a list
+  in its example where it said "comma-separated", and the server's instructions say an argument
+  "takes a list". REST, its OpenAPI document, the command line and Python are unchanged (GH-4319)
 
 ### Fixed
 

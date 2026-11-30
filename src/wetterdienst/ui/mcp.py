@@ -334,8 +334,8 @@ above it differ; without it the readings are used as they come.
 -- "recent" is roughly the last 1.5 years, "historical" reaches further back -- as do dwd/derived and \
 dwd/phenology. Most other providers have a single period; asking for one their datasets lack is an \
 error.
-- lists: an argument that takes several (`parameters`, `stations`, `periods`) is plural and takes them \
-comma-separated. `interpolate` and `summarize` take one reference `station`.
+- lists: an argument that takes several (`parameters`, `stations`, `periods`) is plural and takes a list. \
+`interpolate` and `summarize` take one reference `station`.
 - Handy DWD datasets: daily/kl (= climate_summary: temperature, precipitation, wind, sunshine), \
 hourly/air_temperature, hourly/precipitation.
 
@@ -509,7 +509,9 @@ def _plausibility_description(check: str) -> str:
 _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     # `provider`, `network` and `parameters` keep their REST texts: with short ones (without "List valid combinations
     # via providers", without "Parameters as ... multiple allowed"), Sonnet wrote the value of `parameters`, the key
-    # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318)
+    # after `network`, unquoted three times as often (the comparison and the bisection of 2026-11-28/29 on #4318).
+    # `parameters` has one change, `_TEXT_OR_LIST`: its sentence is the REST one but for the list in place of
+    # "comma-separated", and its type takes a text too (GH-4319)
     # The options that select stations by place, name and window (`periods`, `name`, `rank`, `region`, `latitude`,
     # `longitude`, `distance`, `timestamp`, `station_window_end_buffer`, `with_metadata`) keep theirs too: with short
     # ones Haiku did the same about twice as often, which their REST texts brought back to main's level (two runs of
@@ -723,6 +725,45 @@ _SHORT_DESCRIPTION_OF: dict[tuple[str, str], str] = {
 
 
 @dataclass(frozen=True)
+class _TextOrList:
+    """An option that the tools take as a text or as a list, with a description that shows a list (GH-4319).
+
+    The route takes a query list (`explode=false`: one text, its items comma-separated, which is what a list is sent
+    as). The model writes it as a text where the schema says array (`"daily/kl"`, which the client refuses before the
+    server), or as a bare word. The tool's schema says string or array of strings and the description gives a list
+    in the example, where the REST text says "comma-separated". A text is sent to the route as it is, which reads
+    `daily/kl,daily/more_precip` as the two, so a text and the list give the same request.
+
+    The REST API's own document is not touched, and the sentence is that of the REST text but for its last clause:
+    with a shorter one that opened with a bare example, the model wrote the value unquoted three times as often
+    (GH-4318), so the structure of the REST text stays. `of` is the fingerprint of the REST text it was written
+    against, held by `tests/ui/test_mcp_text_or_list.py`.
+    """
+
+    option: str
+    tools: tuple[str, ...]
+    of: str
+    text: str
+
+
+_TEXT_OR_LIST: tuple[_TextOrList, ...] = (
+    _TextOrList(
+        "parameters",
+        ("history", "interpolate", "stations", "statistics", "summarize", "values"),
+        "62c44e97fc08",
+        "Parameters as 'resolution/dataset' (e.g. 'daily/kl') or 'resolution/dataset/parameter' (e.g. "
+        "'daily/climate_summary/temperature_air_mean_2m'); multiple allowed, as a list: "
+        '["daily/kl", "daily/more_precip"].',
+    ),
+)
+
+#: the same by the tool and option it is for
+_TEXT_OR_LIST_OF: dict[tuple[str, str], str] = {
+    (tool, entry.option): entry.text for entry in _TEXT_OR_LIST for tool in entry.tools
+}
+
+
+@dataclass(frozen=True)
 class _Route:
     """The REST route a tool is made from: its path and the options of `_REST_ONLY_ARGUMENTS` it took (GH-4318)."""
 
@@ -803,7 +844,9 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
     The tools are generated from the routes' parameters, and FastMCP sends a route only the ones it has, so a
     parameter left out here is neither in the input schema of the tool nor sent. `format` keeps its data formats, and
     its description loses the offer of a chart, and a parameter that has an entry in `_SHORT_DESCRIPTIONS` gets that
-    shorter description. The REST app's own document is not touched: this is a copy.
+    shorter description. A list option that has an entry in `_TEXT_OR_LIST` also changes its type: it takes a text or
+    a list, and has its own description (GH-4319); no option has both entries. The REST app's own document is not
+    touched: this is a copy.
     """
     slim = copy.deepcopy(spec)
     for item in slim.get("paths", {}).values():
@@ -829,10 +872,32 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
 
 def _shorten_description(parameter: dict[str, Any], tool: str | None) -> None:
     """Give a query parameter the short description of `_SHORT_DESCRIPTIONS`, if the tool has one for it (GH-4318)."""
-    text = _SHORT_DESCRIPTION_OF.get((tool or "", parameter.get("name", "")))
+    key = (tool or "", parameter.get("name", ""))
+    if (listed := _TEXT_OR_LIST_OF.get(key)) is not None:
+        _accept_text_or_list(parameter, listed)
+        return
+    text = _SHORT_DESCRIPTION_OF.get(key)
     if text is None:
         return
     for holder in (parameter.get("schema", {}), parameter):
+        if "description" in holder:
+            holder["description"] = text
+
+
+def _accept_text_or_list(parameter: dict[str, Any], text: str) -> None:
+    """Make a list option of a tool one that takes a text or a list of texts, described by a list (GH-4319).
+
+    The `schema` is replaced (the array and its items become the options of an `anyOf`), `style` and `explode` stay:
+    the transport joins a list with commas and sends a text as it is.
+    """
+    schema = parameter.get("schema", {})
+    items = schema.get("items", {"type": "string"})
+    # an option that may be `null` stays so: the other members of its `anyOf` are the array that is replaced
+    nullable = [member for member in schema.get("anyOf", []) if member.get("type") == "null"]
+    schema.pop("type", None)
+    schema.pop("items", None)
+    schema["anyOf"] = [{"type": "string"}, {"type": "array", "items": items}, *nullable]
+    for holder in (schema, parameter):
         if "description" in holder:
             holder["description"] = text
 
@@ -1291,6 +1356,53 @@ def _send_objects_as_json(provider: OpenAPIProvider) -> Middleware:
     return SendObjectsAsJson()
 
 
+def _json_list_of_texts(value: Any) -> list[str] | None:  # noqa: ANN401
+    """Read a text that is a JSON array of strings as that list; give `None` for anything else (GH-4319).
+
+    A model that is told the type is a list may send the list as its JSON text (`'["daily/kl"]'`). Only an array
+    whose items are all strings is read: `'[1, 2]'` and `'[not json'` are no list of texts and stay as given, so the
+    route answers them as it would a text.
+    """
+    if not isinstance(value, str) or not value.lstrip().startswith("["):
+        return None
+    try:
+        items = json.loads(value)
+    except ValueError:
+        return None
+    return items if isinstance(items, list) and all(isinstance(item, str) for item in items) else None
+
+
+def _read_json_lists() -> Middleware:
+    """Build the middleware that reads a JSON array of strings given as a text as the list (`_TEXT_OR_LIST` options).
+
+    The tools take those options as a text or a list (GH-4319). A text that is the JSON of a list is the list, so
+    `'["daily/kl", "daily/more_precip"]'` is sent as `["daily/kl", "daily/more_precip"]`, which the transport joins
+    with commas, as it does for any list. Any other text is left as it is. The REST API, the command line and Python
+    do not read it: it is the tools'.
+    """
+    from fastmcp.server.middleware import Middleware  # noqa: PLC0415
+
+    class ReadJsonLists(Middleware):
+        async def on_call_tool(
+            self,
+            context: MiddlewareContext[Any],
+            call_next: CallNext[Any, ToolResult],
+        ) -> ToolResult:
+            arguments = context.message.arguments or {}
+            read = {
+                name: items
+                for name, value in arguments.items()
+                if (context.message.name, name) in _TEXT_OR_LIST_OF
+                and (items := _json_list_of_texts(value)) is not None
+            }
+            if read:
+                message = context.message.model_copy(update={"arguments": {**arguments, **read}})
+                context = context.copy(message=message)
+            return await call_next(context)
+
+    return ReadJsonLists()
+
+
 # The key of the JSON that carries an answer which is not JSON from the REST app to the tool result.
 _BODY_KEY = "x-wetterdienst-body"
 # The headers of the REST answer that say whose data it is and what to know about it: for the formats with no body to
@@ -1617,6 +1729,7 @@ def build_mcp_server(rest_app: FastAPI) -> FastMCP:
             _refuse_unknown_arguments(provider, _routes_of_tools(spec)),
             _require_a_network_for_coverage(),
             _send_objects_as_json(provider),
+            _read_json_lists(),
             _return_bodies_as_content(provider),
         ],
     )
