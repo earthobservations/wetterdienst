@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} nie jest parametrem {table}. {hint}",
       "too-many-stations": "{table}: zapytanie wskazuje {count} stacji, a serwer wysyła najwyżej {maximum} w jednym żądaniu. Zawęź stacje.",
       "too-many-rows": "{table}: to byłoby około {rows} wierszy, a serwer wysyła najwyżej {maximum} w jednej odpowiedzi. Zawęź stacje, parametry lub okno.",
-      "no-list": "Lista stacji {network} nie została odczytana."
+      "no-list": "Lista stacji {network} nie została odczytana.",
+      "table-by-name": "{name}() wskazuje tabelę tekstem, którego strona nie potrafi odczytać, aby zaplanować żądanie. Zapisz tabelę w FROM jako dostawca.sieć.tabela."
     },
     "extensionNote": "Ta strona nie ładuje żadnych rozszerzeń DuckDB, więc to, co dodaje rozszerzenie (pliki Parquet, strefy czasowe), jest niedostępne."
   }

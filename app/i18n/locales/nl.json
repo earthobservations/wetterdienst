@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} is geen parameter van {table}. {hint}",
       "too-many-stations": "{table}: de zoekopdracht noemt {count} stations, en de server stuurt er hoogstens {maximum} per verzoek. Beperk de stations.",
       "too-many-rows": "{table}: dat zouden ongeveer {rows} rijen zijn, en de server stuurt er hoogstens {maximum} per antwoord. Beperk de stations, de parameters of het venster.",
-      "no-list": "De lijst van stations van {network} is niet gelezen."
+      "no-list": "De lijst van stations van {network} is niet gelezen.",
+      "table-by-name": "{name}() noemt een tabel met een tekst, die de pagina niet kan lezen om het verzoek te plannen. Schrijf de tabel in de FROM, als aanbieder.netwerk.tabel."
     },
     "extensionNote": "Deze pagina laadt geen DuckDB-extensies, dus wat een extensie toevoegt (Parquet-bestanden, tijdzones) is niet beschikbaar."
   }

@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} is keen Parameter vun {table}. {hint}",
       "too-many-stations": "{table}: De Afraag nömmt {count} Stationen, un de Server schickt höchstens {maximum} in een Anfraag. Grenz de Stationen in.",
       "too-many-rows": "{table}: Dat weern rund {rows} Reegen, un de Server schickt höchstens {maximum} in een Antwoort. Grenz de Stationen, de Parameter oder dat Finster in.",
-      "no-list": "De Stationenlist vun {network} is nich lest."
+      "no-list": "De Stationenlist vun {network} is nich lest.",
+      "table-by-name": "{name}() nömmt een Tabell dör een Text, den de Siet nich lesen kann, um de Anfraag to planen. Schriev de Tabell in dat FROM, as anbeder.nettwark.tabell."
     },
     "extensionNote": "Disse Siet lett keen DuckDB-Verwiederungen, dorüm gifft dat nich, wat een Verwiederung bringt (Parquet-Dateien, Tietzonen)."
   }

@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} no es un parámetro de {table}. {hint}",
       "too-many-stations": "{table}: la consulta nombra {count} estaciones, y el servidor envía como máximo {maximum} por petición. Acota las estaciones.",
       "too-many-rows": "{table}: serían unas {rows} filas, y el servidor envía como máximo {maximum} por respuesta. Acota las estaciones, los parámetros o la ventana.",
-      "no-list": "No se ha leído la lista de estaciones de {network}."
+      "no-list": "No se ha leído la lista de estaciones de {network}.",
+      "table-by-name": "{name}() nombra una tabla con un texto, que la página no puede leer para planificar la petición. Escribe la tabla en el FROM, como proveedor.red.tabla."
     },
     "extensionNote": "Esta página no carga ninguna extensión de DuckDB, así que no está disponible lo que aporta una extensión (archivos Parquet, zonas horarias)."
   }

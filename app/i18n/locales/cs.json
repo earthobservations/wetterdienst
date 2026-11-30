@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} není parametr {table}. {hint}",
       "too-many-stations": "{table}: dotaz jmenuje {count} stanic a server jich pošle nejvýše {maximum} v jednom požadavku. Zúži stanice.",
       "too-many-rows": "{table}: bylo by to asi {rows} řádků a server jich pošle nejvýše {maximum} v jedné odpovědi. Zúži stanice, parametry nebo okno.",
-      "no-list": "Seznam stanic {network} nebyl přečten."
+      "no-list": "Seznam stanic {network} nebyl přečten.",
+      "table-by-name": "{name}() pojmenuje tabulku textem, který stránka nedokáže přečíst, aby naplánovala požadavek. Napiš tabulku do FROM jako poskytovatel.síť.tabulka."
     },
     "extensionNote": "Tato stránka nenačítá žádná rozšíření DuckDB, takže to, co rozšíření přidává (soubory Parquet, časová pásma), není k dispozici."
   }

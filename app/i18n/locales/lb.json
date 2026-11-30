@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} ass kee Parameter vu(n) {table}. {hint}",
       "too-many-stations": "{table}: D'Ufro nennt {count} Statiounen, an de Server schéckt héchstens {maximum} an enger Ufro. Schränk d'Statiounen an.",
       "too-many-rows": "{table}: Dat wieren ongeféier {rows} Zeilen, an de Server schéckt héchstens {maximum} an enger Äntwert. Schränk d'Statiounen, d'Parameter oder d'Fënster an.",
-      "no-list": "D'Lëscht vun de Statiounen vu(n) {network} ass net gelies ginn."
+      "no-list": "D'Lëscht vun de Statiounen vu(n) {network} ass net gelies ginn.",
+      "table-by-name": "{name}() nennt eng Tabell duerch en Text, deen d'Säit net liesen kann, fir d'Ufro ze plangen. Schreif d'Tabell am FROM als ubidder.netzwierk.tabell."
     },
     "extensionNote": "Dës Säit lued keng DuckDB-Erweiderungen, dofir ass net verfügbar, wat eng Erweiderung bréngt (Parquet-Dateien, Zäitzonen)."
   }

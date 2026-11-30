@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { analyse, likeRegExp, networksNamed, QueryRefused, resolve } from '../../app/utils/query-planner'
 import { CATALOG, DWD_STATIONS, LIMITS, NOW, treeOf } from '../helpers/query-fixtures'
 
-// The planner of the Query page (GH-4554): from a query, as DuckDB parses it, to the REST requests it needs. Every query here is
-// parsed by DuckDB-wasm's own Node build, so the trees are the ones the page reads.
+// The planner of the Query page (GH-4554): from a query, as the page's own reader gives it (`utils/query-sql.ts`), to the REST requests
+// it needs. `tests/unit/query-differential.test.ts` holds the plans to DuckDB-wasm: the same query on all the rows and on those it fetches.
 
 const DAILY = 'dwd.observation."daily/climate_summary"'
 const STATIONS = 'dwd.observation.stations'
@@ -301,6 +301,74 @@ describe('what is sent', () => {
   it('names and quoting as DuckDB reads them: any case, and a quoted table', async () => {
     const { requests } = await plan(`SELECT * FROM DWD.Observation."DAILY/Climate_Summary" WHERE STATION_ID = '01975' AND Timestamp BETWEEN '2020-01-01' AND '2020-01-31'`)
     expect(requests[0]!.table.name).toBe(DAILY)
+  })
+})
+
+describe('an OR of conditions of several things (a review)', () => {
+  const window = `v.timestamp BETWEEN '2020-01-01' AND '2020-01-31'`
+  const join = `${DAILY} v JOIN ${STATIONS} s USING (station_id)`
+
+  it('takes of each branch what is about the one thing it sends, and drops the rest, which only widens it', async () => {
+    const both = await plan(`SELECT * FROM ${join} WHERE ((s.name = 'Hamburg-Fuhlsbüttel' AND v.parameter = 'temperature_air_mean_2m') OR s.name = 'Potsdam') AND ${window}`)
+    expect(both.requests[0]!.stations).toEqual(['01975', '03987'])
+    // the parameter is the other branch's no condition, so the whole dataset is asked for
+    expect(both.requests[0]!.parameters).toBeNull()
+    const ids = await plan(`SELECT * FROM ${DAILY} v WHERE ((v.station_id = '01975' AND v.parameter <> 'precipitation_height') OR v.station_id = '03987') AND ${window}`)
+    expect(ids.requests[0]!.stations).toEqual(['01975', '03987'])
+  })
+
+  it('takes no window out of a branch: a window is no set of stations', async () => {
+    const { requests } = await plan(`SELECT * FROM ${DAILY} v WHERE ((v.station_id = '01975' AND v.timestamp >= '2020-01-01') OR v.station_id = '03987') AND ${window}`)
+    expect(requests[0]!.stations).toEqual(['01975', '03987'])
+    expect(requests[0]!.window).toEqual({ start: '2020-01-01', end: '2020-01-31' })
+  })
+
+  it('says nothing if a branch says nothing of the thing', async () => {
+    const error = await refusal(`SELECT * FROM ${join} WHERE ((s.name = 'Potsdam' AND v.parameter = 'x') OR v.parameter = 'temperature_air_mean_2m') AND ${window}`)
+    expect(error.code).toBe('no-station')
+  })
+})
+
+describe('what a review found in the details', () => {
+  const join = `${DAILY} v JOIN ${STATIONS} s USING (station_id) WHERE`
+  const window = `v.timestamp BETWEEN '2020-01-01' AND '2020-01-31'`
+
+  it('reads LIKE patterns with hyphens and other punctuation as DuckDB does', async () => {
+    const stations = async (like: string) => (await plan(`SELECT * FROM ${join} s.name ${like} AND ${window}`)).requests[0]!.stations
+    expect(await stations(`LIKE 'Hamburg-Fuhlsb_ttel'`)).toEqual(['01975'])
+    expect(await stations(`ILIKE 'kiel-%'`)).toEqual(['02564'])
+    expect(await stations(`LIKE 'Berlin-Tempelhof'`)).toEqual(['00433'])
+    expect(await stations(`LIKE '%-%'`)).toEqual(['00433', '01975', '02564'])
+  })
+
+  it.each(['a-b', 'a/b', 'a.b', 'a+b', 'a?b', 'a(b)', 'a[b]', 'a{b}', 'a|b', 'a^b', 'a$b', 'a\\b', 'a*b', 'ä-ö', '日本-語'])('has a regular expression for the text %s that matches it, and only it', (text) => {
+    expect(likeRegExp(text, false).test(text)).toBe(true)
+    expect(likeRegExp(text, false).test(`${text}x`)).toBe(false)
+  })
+
+  it('reads the day of a timestamp as the text writes it, whatever offset follows (this build has no ICU)', async () => {
+    const window = async (between: string) => (await plan(`SELECT * FROM ${DAILY} v WHERE v.station_id = '01975' AND v.timestamp ${between}`)).requests[0]!.window
+    expect(await window(`BETWEEN '2020-01-01 00:00:00+01:00' AND '2020-01-31 00:00:00+01:00'`)).toEqual({ start: '2020-01-01', end: '2020-01-31' })
+    expect(await window(`BETWEEN '2020-01-01 22:00:00-05:00' AND '2020-01-31 23:30:00-05:00'`)).toEqual({ start: '2020-01-01', end: '2020-01-31' })
+    expect(await window(`BETWEEN TIMESTAMPTZ '2020-01-01 00:30:00+02:00' AND '2020-02-01'`)).toEqual({ start: '2020-01-01', end: '2020-02-01' })
+  })
+
+  it('reads no condition into a table whose columns are renamed by a list of names', async () => {
+    const sql = `SELECT * FROM ${STATIONS} s(resolution, dataset, station_id, start_timestamp, end_timestamp, elevation, longitude, latitude) JOIN ${DAILY} v USING (station_id) WHERE v.station_id IN ('01975', '03987') AND s.elevation > 50 AND ${window}`
+    const { requests, analysis } = await plan(sql)
+    expect(requests[0]!.stations).toEqual(['01975', '03987'])
+    expect(analysis.local).toEqual([{ reason: 'computed', columns: ['s.elevation'] }])
+  })
+
+  it('reads an ON that has a function named as a join is (left(), right())', async () => {
+    const sql = `SELECT * FROM ${DAILY} v JOIN ${STATIONS} s ON v.station_id = s.station_id AND left(s.name, 1) = 'P' WHERE s.name = 'Potsdam' AND ${window}`
+    expect((await plan(sql)).requests[0]!.stations).toEqual(['03987'])
+  })
+
+  it.each(['query', 'query_table'])('refuses %s, which names a table by a text', async (name) => {
+    const error = await refusal(`SELECT * FROM ${name}('dwd.observation.stations')`)
+    expect(error.code).toBe('table-by-name')
+    expect(error.params.name).toBe(name)
   })
 })
 

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData } from '#imports'
 import { forgetQueryCaches } from '~/composables/useQueryCatalog'
 import QueryPage from '~/pages/query.vue'
+import { QueryEngine } from '~/utils/query-engine'
 import { providersAnswer } from '../fixtures/providers'
 
 // The Query page (GH-4554), with its DuckDB answered by DuckDB-wasm's Node build (the engine of the browser, in its Node build)
@@ -27,7 +28,7 @@ vi.mock('~/components/QueryEditor.vue', async () => {
       emits: ['update:modelValue', 'run', 'plan', 'need'],
       setup(props, { emit, expose }) {
         expose({ focus: () => {}, insert: (text: string) => emit('update:modelValue', `${props.modelValue}${text}`), suggestAgain: () => {} })
-        return () => h('textarea', { 'data-testid': 'query-editor-stand-in', 'aria-label': props.label, 'value': props.modelValue, 'onInput': (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value) })
+        return () => h('textarea', { 'data-testid': 'query-editor-stand-in', 'aria-label': props.label, 'value': props.modelValue, 'onInput': (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value), 'onKeydown': (event: KeyboardEvent) => event.key === 'Enter' && event.ctrlKey && emit('run') })
       },
     }),
   }
@@ -109,6 +110,15 @@ WHERE s.name IN ('Hamburg-Fuhlsbüttel', 'Potsdam')
   AND v.timestamp BETWEEN '2020-01-01' AND '2020-01-31'
   AND v.parameter = 'temperature_air_mean_2m'
 GROUP BY ALL ORDER BY s.name`
+
+/** A gate: a promise that is held until the test lets it go */
+function gate() {
+  let open!: () => void
+  const promise = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return { promise, open }
+}
 
 const mounted: Array<{ unmount: () => void }> = []
 async function mountQuery() {
@@ -228,6 +238,7 @@ describe('the query page', () => {
     ['an unknown provider', `SELECT * FROM dwdd.observation.stations`, 'is not a provider'],
     ['an unknown dataset', `SELECT * FROM dwd.observation."daily/climate_sumary" WHERE station_id = '01975'`, 'is not a table of the providers'],
     ['a table with no provider', `SELECT * FROM stations`, 'is not a table of the providers'],
+    ['a table named by a text', `SELECT * FROM query_table('dwd.observation.stations')`, 'names a table by a text'],
     ['a network that needs credentials', `SELECT * FROM aemet.observation.stations`, 'needs credentials'],
   ])('refuses %s, says what to add, and asks for no values', async (_name, sql, words) => {
     const wrapper = await mountQuery()
@@ -243,6 +254,31 @@ describe('the query page', () => {
     expect(byId(wrapper, 'query-failure').text()).toContain('DuckDB cannot read this query')
     expect(byId(wrapper, 'query-failure').text()).toContain('nope')
     expect(asked.filter(entry => entry.path === 'stations' || entry.path === 'values')).toEqual([])
+  })
+
+  it('leaves a run that was replaced while DuckDB answered: its error does not stand over the newer run\'s result', async () => {
+    const wrapper = await mountQuery()
+    // (the keys of the editor run it while a run is under way, which the Run button does not: it is disabled)
+    const editor = byId(wrapper, 'query-editor-stand-in')
+    // DuckDB is started already: a run that waited for it would leave at once
+    await run(wrapper, 'SELECT 1 AS one')
+    // DuckDB answers the first run's text late, with the error of a text that cannot be read
+    const answer = gate()
+    const check = vi.spyOn(QueryEngine.prototype, 'check').mockImplementationOnce(async () => {
+      await answer.promise
+      throw new Error('Parser Error: late')
+    })
+    await write(wrapper, 'SELECT * FROM (SELECT 1')
+    await editor.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await write(wrapper, `SELECT name FROM dwd.observation.stations WHERE region = 'Bayern'`)
+    await editor.trigger('keydown', { key: 'Enter', ctrlKey: true })
+    await vi.waitFor(() => expect(byId(wrapper, 'query-count').exists()).toBe(true), { timeout: 20_000 })
+    answer.open()
+    await flushPromises()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    check.mockRestore()
+    expect(byId(wrapper, 'query-failure').exists() ? byId(wrapper, 'query-failure').text() : '').toBe('')
+    expect(byId(wrapper, 'query-count').text()).toBe('Rows: 1')
   })
 
   it('says that a statement other than a SELECT is not run, and that an extension is not there', async () => {

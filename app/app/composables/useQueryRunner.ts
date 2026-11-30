@@ -12,7 +12,7 @@ import { creditLines, termsOfProvider } from '~/utils/provider-credit'
 import { networkKey, STATIONS_COLUMNS, VALUES_COLUMNS } from '~/utils/query-catalog'
 import { browserBackend, QueryEngine } from '~/utils/query-engine'
 import { EXPORT_FILE } from '~/utils/query-hardening'
-import { analyse, networksNamed, QueryRefused, resolve, tablesNamed } from '~/utils/query-planner'
+import { analyse, networksNamed, QueryRefused, refuseTablesByName, resolve, tablesNamed } from '~/utils/query-planner'
 import { readSql, UnreadableQuery } from '~/utils/query-sql'
 import { stationsColumns, valuesColumns } from '~/utils/query-tables'
 import { validateQuery } from '~/utils/query-validator'
@@ -20,7 +20,8 @@ import { backendFailure, failureOfError } from '~/utils/request-error'
 
 // From the text of a query to its result (GH-4554), in the steps the page shows as its plan:
 //
-//   1. DuckDB parses the query in the browser (`json_serialize_sql`), and the planner reads from it which tables it names;
+//   1. the query is read here (`utils/query-sql.ts`) and DuckDB reads all of it, on empty tables (`EXPLAIN`), so that its errors come before
+//      anything is asked of the server; the planner reads from the first which tables the query names;
 //   2. the station list of each network a condition needs (or the query reads as `stations`) is read, once for the visit;
 //   3. the planner turns the conditions that can be sent into one `GET /api/values` for each values table, which is shown, with
 //      what it comes to, before anything is asked for;
@@ -161,10 +162,14 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
         catch (reason) {
           message = reason instanceof Error ? reason.message : String(reason)
         }
+        // a run that was left or replaced while DuckDB answered tells nothing
+        if (!current())
+          return
         failure.value = { kind: 'parse', message }
         phase.value = 'idle'
         return
       }
+      refuseTablesByName(tree)
       const named = tablesNamed(tree)
       // a name that has fewer than three parts is the planner's to refuse, with the way to write it
       if (named.every(parts => parts.length === 3)) {

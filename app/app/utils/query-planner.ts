@@ -38,6 +38,7 @@ export type RefusalCode
     | 'too-many-stations'
     | 'too-many-rows'
     | 'no-list'
+    | 'table-by-name'
 
 /** Why a query is not run, as data: the page words it in the reader's language (`query.refusal.<code>`) */
 export class QueryRefused extends Error {
@@ -168,14 +169,17 @@ function constant(node: Ast): string | number | undefined {
 /** A day (`2020-01-31`) from a text or a cast of a text to a date or a timestamp, or undefined */
 function dayOf(node: Ast): string | undefined {
   let text: unknown
-  if (isNode(node) && node.class === 'CAST' && ['DATE', 'TIMESTAMP', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP_MS', 'TIMESTAMP_S'].includes(node.cast_type?.id))
+  if (isNode(node) && node.class === 'CAST' && ['DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP_MS', 'TIMESTAMP_S', 'TIMESTAMP_NS'].includes(node.cast_type?.id))
     text = constant(node.child)
   else
     text = constant(node)
   if (typeof text !== 'string')
     return undefined
-  const date = timestampDate(text)
-  return date ? date.toISOString().slice(0, 10) : undefined
+  // the day as the text writes it, whatever offset follows: this build has no ICU, so DuckDB reads `2020-01-01 22:00:00-05:00` as a
+  // TIMESTAMP at 22:00 on the 1st (tests/unit/query-engine.test.ts holds that to the engine)
+  if (!timestampDate(text))
+    return undefined
+  return /^\d{4}-\d{2}-\d{2}/.exec(text)?.[0]
 }
 
 function conjuncts(expr: Ast): Ast[] {
@@ -207,6 +211,17 @@ export function networksNamed(ast: Ast): string[] {
       found.add(`${node.catalog_name}.${node.schema_name}`.toLowerCase())
   }
   return [...found]
+}
+
+/**
+ * Throws {@link QueryRefused} for a table named by a text (`query_table('dwd.observation.stations')`), which the page cannot plan a
+ * request for. The page asks before DuckDB reads the query, which would only say that the table is not there.
+ */
+export function refuseTablesByName(ast: Ast): void {
+  for (const node of walk(ast)) {
+    if (node.type === 'TABLE_FUNCTION' && ['query', 'query_table'].includes(String(node.function_name).toLowerCase()))
+      throw new QueryRefused('table-by-name', { name: String(node.function_name) })
+  }
 }
 
 /** The tables the query names that are not its own CTEs, as written (lower case): `[provider, network, table]`, or fewer parts where a name has fewer */
@@ -243,6 +258,7 @@ function cteNames(ast: Ast): Set<string> {
  * @param catalog - The networks; those the query names must have their datasets read (`networksNamed` says which)
  */
 export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
+  refuseTablesByName(ast)
   const ctes = cteNames(ast)
   const tables = new Map<string, TableRef>()
   const needs: ValuesNeed[] = []
@@ -514,20 +530,23 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
       if (!isNode(expr))
         return null
       if (expr.type === 'CONJUNCTION_AND') {
+        // an AND of an OR's branch: what it says of several things is kept whole, for the OR to take the one it sends
         const items = expr.children.map(condOf).filter((item: Cond | null): item is Cond => item !== null)
         if (!items.length)
           return null
         return items.length === 1 ? items[0]! : { t: 'and', kind: items[0]!.kind, occ: items[0]!.occ, items }
       }
       if (expr.type === 'CONJUNCTION_OR') {
-        const items = expr.children.map(condOf)
-        // an OR sends nothing unless every branch can be sent, and then only if they are about one table and one thing
-        if (items.includes(null))
+        const branches = expr.children.map(condOf)
+        // an OR sends nothing unless every branch says something of the one table and the one thing it sends
+        if (branches.includes(null))
           return null
-        const [first] = items as Cond[]
-        if ((items as Cond[]).some(item => item.kind !== first!.kind || item.occ !== first!.occ || item.kind === 'window'))
-          return null
-        return { t: 'or', kind: first!.kind, occ: first!.occ, items: items as Cond[] }
+        for (const [kind, occ] of aboutOf(branches as Cond[])) {
+          const items = (branches as Cond[]).map(branch => restrict(branch, kind, occ))
+          if (!items.includes(null))
+            return { t: 'or', kind, occ, items: items as Cond[] }
+        }
+        return null
       }
       return leafOf(expr)
     }
@@ -613,6 +632,42 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
   return { tables: [...tables.values()], needs, sent, local, stationDatasets, needsList: [...needsList] }
 }
 
+/** The kinds of thing and the tables the leaves of the conditions are about, in the order they are met, a window being none of them */
+function aboutOf(conds: readonly Cond[]): [Kind, number][] {
+  const found: [Kind, number][] = []
+  const visit = (cond: Cond) => {
+    if (cond.t === 'window')
+      return
+    if (cond.t === 'leaf') {
+      if (!found.some(([kind, occ]) => kind === cond.kind && occ === cond.occ))
+        found.push([cond.kind, cond.occ])
+      return
+    }
+    cond.items.forEach(visit)
+  }
+  conds.forEach(visit)
+  return found
+}
+
+/**
+ * What a condition says of one kind of thing of one table, or null where it says nothing of it. Inside an AND the parts that are
+ * about another thing are dropped, which only widens what it lets through (the whole condition still runs in the browser); inside an
+ * OR every branch must say something, or the OR says nothing.
+ */
+function restrict(cond: Cond, kind: Kind, occ: number): Cond | null {
+  if (cond.t === 'window')
+    return null
+  if (cond.t === 'leaf')
+    return cond.kind === kind && cond.occ === occ ? cond : null
+  const items = cond.items.map(item => restrict(item, kind, occ))
+  if (cond.t === 'or')
+    return items.includes(null) ? null : { ...cond, kind, occ, items: items as Cond[] }
+  const kept = items.filter((item): item is Cond => item !== null)
+  if (!kept.length)
+    return null
+  return kept.length === 1 ? kept[0]! : { t: 'and', kind, occ, items: kept }
+}
+
 function localOf(expr: Ast): LocalCondition {
   const columns = new Set<string>()
   let reason: LocalCondition['reason'] = expr.type === 'CONJUNCTION_OR' ? 'or' : 'computed'
@@ -682,7 +737,7 @@ export type StationLists = Record<string, readonly ListedStation[]>
 
 /** A SQL LIKE pattern as a regular expression, matching the whole text: `%` any text, `_` any one character */
 export function likeRegExp(pattern: string, ci: boolean): RegExp {
-  const source = [...pattern].map(char => char === '%' ? '[\\s\\S]*' : char === '_' ? '[\\s\\S]' : char.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&')).join('')
+  const source = [...pattern].map(char => char === '%' ? '[\\s\\S]*' : char === '_' ? '[\\s\\S]' : char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('')
   return new RegExp(`^${source}$`, ci ? 'iu' : 'u')
 }
 

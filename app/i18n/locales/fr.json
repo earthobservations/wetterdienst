@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} n'est pas un paramètre de {table}. {hint}",
       "too-many-stations": "{table} : la requête nomme {count} stations, et le serveur en envoie au plus {maximum} par requête. Restreins les stations.",
       "too-many-rows": "{table} : cela ferait environ {rows} lignes, et le serveur en envoie au plus {maximum} par réponse. Restreins les stations, les paramètres ou la fenêtre.",
-      "no-list": "La liste des stations de {network} n'a pas été lue."
+      "no-list": "La liste des stations de {network} n'a pas été lue.",
+      "table-by-name": "{name}() désigne une table par un texte, que la page ne peut pas lire pour planifier la requête. Écris la table dans le FROM, sous la forme fournisseur.réseau.table."
     },
     "extensionNote": "Cette page ne charge aucune extension de DuckDB, ce qu'une extension apporte (fichiers Parquet, fuseaux horaires) n'est donc pas disponible."
   }

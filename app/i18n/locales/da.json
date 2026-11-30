@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} er ikke en parameter i {table}. {hint}",
       "too-many-stations": "{table}: forespørgslen nævner {count} stationer, og serveren sender højst {maximum} i én forespørgsel. Indsnævr stationerne.",
       "too-many-rows": "{table}: det ville være cirka {rows} rækker, og serveren sender højst {maximum} i ét svar. Indsnævr stationerne, parametrene eller vinduet.",
-      "no-list": "Stationslisten for {network} er ikke læst."
+      "no-list": "Stationslisten for {network} er ikke læst.",
+      "table-by-name": "{name}() nævner en tabel med en tekst, som siden ikke kan læse for at planlægge forespørgslen. Skriv tabellen i FROM som udbyder.netværk.tabel."
     },
     "extensionNote": "Denne side indlæser ingen DuckDB-udvidelser, så det, en udvidelse tilføjer (Parquet-filer, tidszoner), er ikke tilgængeligt."
   }

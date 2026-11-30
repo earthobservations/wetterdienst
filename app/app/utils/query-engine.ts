@@ -53,6 +53,8 @@ const LOADING = '__wetterdienst_loading'
 export class QueryEngine {
   private attached = new Set<string>()
   private loaded: string[] = []
+  /** The calls take turns: they share the table a load goes through, the databases attached and the result, and a run is several of them */
+  private tail: Promise<unknown> = Promise.resolve()
 
   private constructor(private backend: Backend) {}
 
@@ -63,24 +65,36 @@ export class QueryEngine {
     return new QueryEngine(backend)
   }
 
+  private enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const next = this.tail.then(job, job)
+    this.tail = next.catch(() => {})
+    return next
+  }
+
   /**
    * Has DuckDB read the query, before anything is asked of the server: on empty tables of the columns the page will give them, which
    * binds the query and says what is wrong with it (a syntax error, a column that is not there, a function DuckDB does not have)
    * in DuckDB's own words. Throws that error.
    */
-  async check(statement: string, tables: Omit<LoadedTable, 'data'>[]): Promise<void> {
-    for (const table of tables)
-      await this.load({ ...table, data: {} })
-    try {
-      await this.backend.query(`EXPLAIN ${statement}`)
-    }
-    finally {
-      await this.clear()
-    }
+  check(statement: string, tables: Omit<LoadedTable, 'data'>[]): Promise<void> {
+    return this.enqueue(async () => {
+      for (const table of tables)
+        await this.loadNow({ ...table, data: {} })
+      try {
+        await this.backend.query(`EXPLAIN ${statement}`)
+      }
+      finally {
+        await this.clearNow()
+      }
+    })
   }
 
   /** Loads rows as the table of its three-part name, replacing what the name held */
-  async load(table: LoadedTable): Promise<void> {
+  load(table: LoadedTable): Promise<void> {
+    return this.enqueue(() => this.loadNow(table))
+  }
+
+  private async loadNow(table: LoadedTable): Promise<void> {
     const columns = Object.fromEntries(await Promise.all(table.columns.map(async column => [column.name, await columnOf(column.type, table.data[column.name] ?? [])] as const)))
     await this.backend.query(`DROP TABLE IF EXISTS ${LOADING}`)
     await this.backend.insert(await ipcOf(columns), LOADING)
@@ -104,7 +118,11 @@ export class QueryEngine {
   }
 
   /** Forgets the tables of the run before */
-  async clear(): Promise<void> {
+  clear(): Promise<void> {
+    return this.enqueue(() => this.clearNow())
+  }
+
+  private async clearNow(): Promise<void> {
     for (const name of this.loaded)
       await this.backend.query(`DROP TABLE IF EXISTS ${name}`)
     this.loaded = []
@@ -114,7 +132,11 @@ export class QueryEngine {
    * Runs the query, keeps its rows and hands back the first `shown`. The query is the statement the validator passed (a SELECT or a
    * WITH, nothing after it).
    */
-  async run(statement: string, signal?: AbortSignal, shown = SHOWN_ROWS): Promise<QueryResult> {
+  run(statement: string, signal?: AbortSignal, shown = SHOWN_ROWS): Promise<QueryResult> {
+    return this.enqueue(() => this.runNow(statement, signal, shown))
+  }
+
+  private async runNow(statement: string, signal: AbortSignal | undefined, shown: number): Promise<QueryResult> {
     await this.backend.query(`CREATE OR REPLACE TABLE ${RESULT} AS ${statement}`, signal)
     const count = await this.backend.query(`SELECT count(*) AS total FROM ${RESULT}`, signal)
     const first = await this.backend.query(`SELECT * FROM ${RESULT} LIMIT ${Math.max(0, Math.floor(shown))}`, signal)
@@ -126,7 +148,11 @@ export class QueryEngine {
   }
 
   /** The last result as CSV, `comments` (the credit) as `#` lines before its header, as the app's other files have them */
-  async exportCsv(comments: readonly string[] = []): Promise<Blob> {
+  exportCsv(comments: readonly string[] = []): Promise<Blob> {
+    return this.enqueue(() => this.exportNow(comments))
+  }
+
+  private async exportNow(comments: readonly string[]): Promise<Blob> {
     await this.backend.query(`COPY ${RESULT} TO '${EXPORT_FILE}' (FORMAT CSV, HEADER)`)
     const bytes = await this.backend.take(EXPORT_FILE)
     const lines = comments.map(line => `# ${line.replace(/[\r\n]+/g, ' ')}\n`)

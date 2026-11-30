@@ -1,6 +1,7 @@
 import type { Value } from '#shared/types/api'
-import type { QueryEngine as Engine } from '../../app/utils/query-engine'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Backend, QueryEngine as Engine } from '../../app/utils/query-engine'
+import net from 'node:net'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { STATIONS_COLUMNS, VALUES_COLUMNS } from '../../app/utils/query-catalog'
 import { QueryEngine } from '../../app/utils/query-engine'
 import { HARDENING } from '../../app/utils/query-hardening'
@@ -10,11 +11,45 @@ import { nodeBackend } from '../helpers/query-node-backend'
 
 // The DuckDB of the Query page (GH-4554), as the page starts and loads it, here on DuckDB-wasm's Node build: the same wasm as the
 // page's, with no network (these tests are run with outbound traffic blocked, which a request to fetch an extension would meet as a
-// hang, and `fetch` is spied on).
+// hang, and every way the page's DuckDB could reach out from Node is watched: `fetch`, `XMLHttpRequest` (which the browser build
+// uses) and a socket being connected).
 
-const fetchSpy = vi.fn()
+/** What was asked of the network: the way and the address */
+const reached: string[] = []
 let engine: Engine
-const original = globalThis.fetch
+const original = { fetch: globalThis.fetch, xhr: (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest }
+const socketConnect = net.Socket.prototype.connect
+function startWatch() {
+  globalThis.fetch = ((input: unknown) => {
+    reached.push(`fetch ${String(input)}`)
+    return Promise.reject(new Error('watched'))
+  }) as never
+  ;(globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = class {
+    constructor() {
+      reached.push('XMLHttpRequest')
+    }
+  }
+  net.Socket.prototype.connect = function (this: net.Socket, ...args: unknown[]) {
+    reached.push(`socket ${JSON.stringify(args[0])}`)
+    return socketConnect.apply(this, args as never)
+  } as never
+}
+function stopWatch() {
+  globalThis.fetch = original.fetch
+  ;(globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = original.xhr
+  net.Socket.prototype.connect = socketConnect
+}
+/** The statements the engine's backend was sent, in order */
+const sent: string[] = []
+function recording(backend: Backend): Backend {
+  return {
+    ...backend,
+    query: (sql, signal) => {
+      sent.push(sql)
+      return backend.query(sql, signal)
+    },
+  }
+}
 
 function long(station: string, parameter: string, day: number, value: number | null): Value {
   return {
@@ -29,8 +64,8 @@ function long(station: string, parameter: string, day: number, value: number | n
 }
 
 beforeAll(async () => {
-  globalThis.fetch = fetchSpy as never
-  engine = await QueryEngine.start(await nodeBackend())
+  startWatch()
+  engine = await QueryEngine.start(recording(await nodeBackend()))
   await engine.load({
     provider: 'dwd',
     network: 'observation',
@@ -55,13 +90,13 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  globalThis.fetch = original
+  stopWatch()
   await engine?.close()
 })
 
 describe('the database', () => {
-  it('is shut before anything of the reader\'s reaches it, in this order', () => {
-    expect(HARDENING).toEqual([
+  it('is shut before anything of the reader\'s reaches it: the statements the engine sent first, in this order', () => {
+    expect(sent.slice(0, 6)).toEqual([
       'SET autoinstall_known_extensions=false',
       'SET autoload_known_extensions=false',
       'SET allow_community_extensions=false',
@@ -69,6 +104,36 @@ describe('the database', () => {
       'SET enable_external_access=false',
       'SET lock_configuration=true',
     ])
+    expect(sent.slice(0, HARDENING.length)).toEqual([...HARDENING])
+  })
+
+  it('has its settings as it said: no installing, no loading, no community extensions, no outside, locked', async () => {
+    const result = await engine.run(`SELECT name, value FROM duckdb_settings() WHERE name IN ('autoinstall_known_extensions', 'autoload_known_extensions', 'allow_community_extensions', 'enable_external_access', 'lock_configuration', 'allowed_paths') ORDER BY name`)
+    expect(result.rows.map(row => [row.name, row.value])).toEqual([
+      ['allow_community_extensions', 'false'],
+      ['allowed_paths', '[tmp_wetterdienst-query.csv, wetterdienst-query.csv]'],
+      ['autoinstall_known_extensions', 'false'],
+      ['autoload_known_extensions', 'false'],
+      ['enable_external_access', 'false'],
+      ['lock_configuration', 'true'],
+    ])
+  })
+
+  it('has a watch of the network that can fail: a fetch, a request and a socket are seen', async () => {
+    const before = reached.length
+    await fetch('http://127.0.0.1:9/').catch(() => {})
+    const Request = (globalThis as unknown as { XMLHttpRequest: new () => unknown }).XMLHttpRequest
+    expect(new Request()).toBeDefined()
+    await new Promise<void>((resolve) => {
+      const socket = net.connect({ port: 9, host: '127.0.0.1' })
+      socket.on('error', () => resolve())
+      socket.on('connect', () => {
+        socket.destroy()
+        resolve()
+      })
+    })
+    expect(reached.slice(before).map(entry => entry.split(' ')[0])).toEqual(['fetch', 'XMLHttpRequest', 'socket'])
+    reached.length = before
   })
 
   it('reads no file and no address: external access is off', async () => {
@@ -92,7 +157,7 @@ describe('the database', () => {
     ]
     for (const sql of asked)
       await expect(engine.run(sql)).rejects.toThrowError(/parquet extension|icu extension|Loading external extensions is disabled|not in the catalog/)
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(reached).toEqual([])
   })
 
   it('writes no Parquet: the Parquet writer is an extension of its own, which this build does not link', async () => {
@@ -113,6 +178,51 @@ describe('the database', () => {
     await expect(engine.check(`SELECT * FROM dwd.observation.stations WHERE (name = 'x'`, [])).rejects.toThrowError(/syntax error|Parser Error/i)
     // the tables it made are gone, and a table of the query that the catalogue does not have is an error
     await expect(engine.run('SELECT count(*) AS n FROM dwd.observation.stations')).rejects.toThrowError(/does not exist/)
+  })
+})
+
+describe('how the engine reads a timestamp with an offset', () => {
+  // the planner sends the day the text writes (`utils/query-planner.ts`, `dayOf`); this is the engine it must agree with: with no ICU,
+  // DuckDB reads `2020-01-31 00:00:00+01:00` as a TIMESTAMP at 00:00 on the 31st, wherever it is written to
+  it.each([
+    ['2020-01-01 22:00:00-05:00', '2020-01-01T22:00:00.000000+00:00'],
+    ['2020-01-31 00:00:00+01:00', '2020-01-31T00:00:00.000000+00:00'],
+    ['2020-01-31 23:30:00+05:30', '2020-01-31T23:30:00.000000+00:00'],
+  ])('%s is the wall-clock moment, UTC, whatever the offset', async (text, expected) => {
+    const result = await engine.run(`SELECT CAST('${text}' AS TIMESTAMP) AS moment`)
+    expect(result.rows[0]!.moment).toBe(expected)
+  })
+
+  it('compares a text with an offset to a timestamp column by that wall-clock moment', async () => {
+    await engine.load({ provider: 'tz', network: 'x', table: 'days', columns: VALUES_COLUMNS, data: valuesColumns([long('a', 'p', 30, 1), long('a', 'p', 31, 2)]) })
+    const result = await engine.run(`SELECT day(timestamp) AS d FROM tz.x.days WHERE timestamp BETWEEN '2020-01-01 00:00:00+01:00' AND '2020-01-31 00:00:00+01:00' ORDER BY 1`)
+    expect(result.rows).toEqual([{ d: 30 }, { d: 31 }])
+  })
+})
+
+describe('calls that overlap', () => {
+  it('take turns: two checks and a load at once leave no table of the loading, and no error of one that exists', async () => {
+    const own = await QueryEngine.start(await nodeBackend())
+    const tables = [{ provider: 'dwd', network: 'observation', table: 'stations', columns: STATIONS_COLUMNS }]
+    const query = 'SELECT count(*) AS n FROM dwd.observation.stations'
+    const results = await Promise.allSettled([
+      own.check(query, tables),
+      own.check(query, tables),
+      own.load({ ...tables[0]!, data: stationsColumns(DWD_STATIONS as never) }),
+      own.run(query),
+      own.check(query, tables),
+    ])
+    expect(results.map(result => result.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled', 'fulfilled'])
+    // in turn: the checks that came before the load cleared what they made, and the one after it cleared the loaded table too
+    await expect(own.run(query)).rejects.toThrowError(/does not exist/)
+  })
+
+  it('go on after one failed', async () => {
+    const own = await QueryEngine.start(await nodeBackend())
+    const failed = own.run('SELECT nope FROM nowhere')
+    const next = own.run('SELECT 1 AS one')
+    await expect(failed).rejects.toThrowError()
+    await expect(next).resolves.toMatchObject({ rows: [{ one: 1 }] })
   })
 })
 
@@ -226,6 +336,6 @@ describe('a run', () => {
   })
 
   it('asked for nothing outside, however it was asked', () => {
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(reached).toEqual([])
   })
 })

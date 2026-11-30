@@ -532,7 +532,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
         const end = closing(tokens, at)
         nested(reader, tokens.slice(at, end + 1))
         at = end + 1
-        result = { type: 'TABLE_FUNCTION' }
+        result = { type: 'TABLE_FUNCTION', function_name: path.at(-1) }
       }
       else {
         const [table, schema = '', catalog = ''] = [...path].reverse()
@@ -551,8 +551,11 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
     if (alias && (alias.kind === 'ident' || (alias.kind === 'word' && !NO_ALIAS.has(alias.upper)))) {
       result.alias = alias.text
       at++
-      if (isPunct(tokens[at], '('))
+      // a list of column names renames the table's columns: none of a condition's is then read as one of it
+      if (isPunct(tokens[at], '(')) {
         at = closing(tokens, at) + 1
+        result.opaque_columns = true
+      }
     }
     while (isWord(tokens[at], 'PIVOT', 'UNPIVOT', 'TABLESAMPLE')) {
       if (isWord(tokens[at], 'PIVOT', 'UNPIVOT'))
@@ -614,7 +617,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
           cases++
         else if (depth === 0 && isWord(next, 'END') && cases > 0)
           cases--
-        else if (depth === 0 && cases === 0 && (isPunct(next, ',') || (next.kind === 'word' && JOINERS.has(next.upper))))
+        else if (depth === 0 && cases === 0 && (isPunct(next, ',') || (next.kind === 'word' && JOINERS.has(next.upper) && !isPunct(tokens[at + 1], '('))))
           break
         at++
       }

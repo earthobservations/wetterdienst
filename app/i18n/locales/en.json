@@ -1806,7 +1806,8 @@
       "unknown-parameter": "{names} is not a parameter of {table}. {hint}",
       "too-many-stations": "{table}: the query names {count} stations, and the server sends at most {maximum} in one request. Narrow the stations.",
       "too-many-rows": "{table}: that would be about {rows} rows, and the server sends at most {maximum} in one answer. Narrow the stations, the parameters or the window.",
-      "no-list": "The station list of {network} has not been read."
+      "no-list": "The station list of {network} has not been read.",
+      "table-by-name": "{name}() names a table by a text, which the page cannot read to plan the request. Write the table in the FROM, as provider.network.table."
     },
     "extensionNote": "This page loads no DuckDB extensions, so what an extension adds (Parquet files, time zones) is not available."
   }
