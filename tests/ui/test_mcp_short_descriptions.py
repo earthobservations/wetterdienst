@@ -38,8 +38,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
 #: the characters of the descriptions of every option of every tool, a little above what the short texts reach (26,940
 #: when they were written; the REST texts are 34,378 of the same options; 27,531 with the list that `parameters` of six
-#: tools shows, GH-4319, and 27,535 with the one of `stations` of four, GH-4318). Raise it only for a text a model needs
-CEILING = 27_600
+#: tools shows, 27,780 with what `unit_targets` says of its quantities, GH-4319, and 27,784 with the list that
+#: `stations` of four shows, GH-4318). Raise it only for a text a model needs
+CEILING = 27_800
 
 
 def _rest_description(tool: str, option: str) -> str:

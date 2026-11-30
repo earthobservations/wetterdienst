@@ -627,7 +627,12 @@ convert_units_opt = _bool_opt(
 unit_targets_opt = click.option(
     "--unit-targets",
     type=click.STRING,
-    help='Unit targets as a JSON map of quantity to unit. Example: {"temperature":"degree_fahrenheit"}',
+    help=(
+        "Unit targets as a JSON map of quantity to unit. "
+        'Example: {"speed":"knots","duration":"minute"}. '
+        "A parameter's quantity is its unit_type in `wetterdienst glossary`. "
+        "Every wrong entry is named in the error, with the units of its quantity"
+    ),
 )
 humanize_opt = _bool_opt(
     "--humanize",
@@ -1076,6 +1081,17 @@ def _resolve_timestamp(timestamp: str | None, start: str | None, end: str | None
         msg = "Use either --timestamp or --start / --end, not both."
         raise click.UsageError(msg)
     if start or end:
+        # each value on its own, so that a refusal names the option the caller gave and not a joined `start/end`
+        # (imported here: the module costs polars, which `--help` must not pay, tests/ui/cli/test_cli_imports.py)
+        from wetterdienst.exceptions import InvalidTimeIntervalError
+        from wetterdienst.util.datetime import check_bound
+
+        try:
+            for option, value in (("--start", start), ("--end", end)):
+                if value:
+                    check_bound(value, option)
+        except InvalidTimeIntervalError as e:
+            raise click.UsageError(str(e)) from e
         first = start or end
         last = end or start
         return f"{first}/{last}" if first != last else first

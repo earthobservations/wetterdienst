@@ -18,6 +18,14 @@ Types of changes:
 
 ### Changed
 
+- An unparsable `timestamp` is refused with a text that names the value as given (quoted, so that
+  an empty end shows), what is wrong (an open range such as `2020/`, more than two parts, a part
+  that is no date) and the accepted forms: a year, a month, a day, a time or a closed range
+  `start/end`. The old texts varied by case (`date_string ... could not be parsed`,
+  `Invalid ISO 8601 time interval`) and listed no form. The command line's `--start` and `--end`
+  are checked one by one and refused by option name; a Python `start=`/`end=` bound now quotes
+  its value as well. The status (400, a usage error on the command line) and
+  `InvalidTimeIntervalError` are the same on every surface (GH-4541)
 - The MCP tools' parameter descriptions are shorter: the long ones (the plausibility modes, `limits`
   and `format`, among others) say what a call needs and leave out what the input schema states, the
   server's `WD_*` settings and the reasons. The options that select stations (`provider`, `network`,
@@ -31,6 +39,11 @@ Types of changes:
   text is read as the list. The schema refused a text before the call. The description gives a list
   in its example where it said "comma-separated", and the server's instructions say an argument
   "takes a list". REST, its OpenAPI document, the command line and Python are unchanged (GH-4319)
+- `unit_targets` with several wrong entries is refused with every one named, each with the
+  units of its quantity, not only the first (one wrong entry reads as before; same exception
+  and status). REST, OpenAPI and the tools name the units (the tools give an example and
+  point to `glossary` for a parameter's quantity), and `--help` points to `glossary`
+  (GH-4319)
 - The MCP tools that take `stations` (`stations`, `values`, `statistics`, `history`) accept it as a
   text as well as a list, as they do `parameters`: `"01975"` is `["01975"]`, `"01975,00433"` is
   `["01975", "00433"]`, a list sent as JSON text is read as the list, and `null` stays. The schema

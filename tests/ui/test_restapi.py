@@ -41,6 +41,7 @@ from wetterdienst.ui.core import (
 from wetterdienst.ui.mcp import _TOOL_NAMES
 from wetterdienst.ui.response_metadata import metadata_to_dict, response_metadata
 from wetterdienst.ui.restapi import REQUEST_EXAMPLES
+from wetterdienst.util.datetime import TIMESTAMP_FORMS
 
 if TYPE_CHECKING:
     from opentelemetry.sdk.metrics.export import InMemoryMetricReader
@@ -3064,6 +3065,9 @@ def _unknown_parameter_detail() -> str:
 
 
 _UNKNOWN_PARAMETER = _unknown_parameter_detail()
+# the refusal of a `timestamp` that is no date says the value as given and the forms that are accepted (GH-4541)
+_FOO_TIMESTAMP = f"timestamp 'foo' could not be parsed. {TIMESTAMP_FORMS}"
+_THREE_PART_TIMESTAMP = f"timestamp '2020/2021/2022' has 3 parts, a range has exactly two, start/end. {TIMESTAMP_FORMS}"
 _UNKNOWN_PERIOD = "foo could not be parsed from Period. Valid values: historical, recent, now, future"
 
 
@@ -3086,29 +3090,57 @@ def _year_10000_message() -> str:
             "/api/values",
             {**_OBSERVATION, "stations": "01048", "timestamp": "foo"},
             400,
-            "date_string foo could not be parsed",
+            _FOO_TIMESTAMP,
             id="values-unparseable-date",
         ),
         pytest.param(
             "/api/interpolate",
             {**_OBSERVATION, "station": "01048", "timestamp": "foo"},
             400,
-            "date_string foo could not be parsed",
+            _FOO_TIMESTAMP,
             id="interpolate-unparseable-date",
         ),
         pytest.param(
             "/api/summarize",
             {**_OBSERVATION, "station": "01048", "timestamp": "foo"},
             400,
-            "date_string foo could not be parsed",
+            _FOO_TIMESTAMP,
             id="summarize-unparseable-date",
         ),
         pytest.param(
             "/api/values",
             {**_OBSERVATION, "stations": "01048", "timestamp": "2020/2021/2022"},
             400,
-            "Invalid ISO 8601 time interval",
+            _THREE_PART_TIMESTAMP,
             id="values-three-part-interval",
+        ),
+        pytest.param(
+            "/api/values",
+            {**_OBSERVATION, "stations": "01048", "timestamp": "2020/"},
+            400,
+            f"timestamp '2020/' is an open range, its end is empty. {TIMESTAMP_FORMS}",
+            id="values-open-range-without-end",
+        ),
+        pytest.param(
+            "/api/values",
+            {**_OBSERVATION, "stations": "01048", "timestamp": "/2020"},
+            400,
+            f"timestamp '/2020' is an open range, its start is empty. {TIMESTAMP_FORMS}",
+            id="values-open-range-without-start",
+        ),
+        pytest.param(
+            "/api/values",
+            {**_OBSERVATION, "stations": "01048", "timestamp": "2020/foo"},
+            400,
+            f"timestamp '2020/foo': its end 'foo' could not be parsed. {TIMESTAMP_FORMS}",
+            id="values-range-with-an-unparseable-end",
+        ),
+        pytest.param(
+            "/api/stations",
+            {**_OBSERVATION, "all": "true", "timestamp": "2020/"},
+            400,
+            f"timestamp '2020/' is an open range, its end is empty. {TIMESTAMP_FORMS}",
+            id="stations-open-range-without-end",
         ),
         pytest.param(
             "/api/values",
@@ -3848,6 +3880,28 @@ def test_values_a_unit_target_for_an_unknown_quantity_is_a_400(client: TestClien
     assert "Invalid unit targets: quantities not supported: foo." in response.json()["detail"]
 
 
+def test_values_unit_targets_tell_every_bad_entry_in_one_400(client: TestClient) -> None:
+    """Two wrong units and an unknown quantity are all in the one 400, with the units of each quantity (GH-4319)."""
+    response = client.get(
+        "/api/values",
+        params={
+            **_OBSERVATION,
+            "stations": "01048",
+            "unit_targets": json.dumps(
+                {"speed": "knot", "duration": "minute", "temperature": "kelvin", "wind": "knots"}
+            ),
+        },
+    )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "Unit knot not supported for type speed. Supported units are: meter_per_second" in detail
+    assert "Unit kelvin not supported for type temperature. Supported units are: degree_celsius" in detail
+    assert "quantities not supported: wind. Supported quantities are: angle" in detail
+    # the entry that is right is not blamed
+    assert "Unit minute" not in detail
+
+
 def test_values_a_setting_the_server_environment_got_wrong_is_not_the_callers(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
@@ -3940,6 +3994,25 @@ def test_geo_a_unit_target_for_an_unknown_quantity_is_a_400(client: TestClient, 
 
     assert response.status_code == 400
     assert "Invalid unit targets: quantities not supported: foo." in response.json()["detail"]
+
+
+@pytest.mark.parametrize("endpoint", ["/api/interpolate", "/api/summarize"])
+def test_geo_unit_targets_tell_every_bad_entry_in_one_400(client: TestClient, endpoint: str) -> None:
+    """`interpolate` and `summarize` tell every wrong unit target in the one 400, as `values` does (GH-4319)."""
+    response = client.get(
+        endpoint,
+        params={
+            **_OBSERVATION,
+            "station": "01048",
+            "timestamp": "2020-06-30",
+            "unit_targets": json.dumps({"speed": "knot", "pressure": "bar"}),
+        },
+    )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert "Unit knot not supported for type speed." in detail
+    assert "Unit bar not supported for type pressure." in detail
 
 
 _ALERTS_LISTING = [
@@ -6976,12 +7049,12 @@ def test_mcp_a_refused_window_is_worded_in_terms_of_timestamp(
     [
         pytest.param(
             {**_OBSERVATION, "stations": "01048", "timestamp": "foo"},
-            "date_string foo could not be parsed",
+            _FOO_TIMESTAMP,
             id="unparseable-date",
         ),
         pytest.param(
             {**_OBSERVATION, "stations": "01048", "timestamp": "2020/2021/2022"},
-            "Invalid ISO 8601 time interval",
+            _THREE_PART_TIMESTAMP,
             id="three-part-interval",
         ),
         pytest.param(

@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, get_args
 from pydantic import Field, PrivateAttr, field_serializer, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
-from wetterdienst.exceptions import InvalidEnumerationError
 from wetterdienst.metadata.aliases import PARAMETER_ALIASES, use_alias
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE, PARAMETERS
 from wetterdienst.metadata.renamed import RENAMED_PARAMETERS, RENAMED_RESOLUTIONS
@@ -171,26 +170,27 @@ def _build_geo_station_distance(
 
 
 def _checked_unit_targets(values: dict[str, str]) -> dict[str, str]:
-    """Check the unit targets, the units as well as the quantities.
+    """Check the unit targets, the units as well as the quantities, and name every entry that is wrong.
 
     A unit the converter has no such name for, or holds back as one a source publishes in, used
     to pass here and be refused only once a values request had fetched its stations (GH-2306).
+    The first wrong entry used to be the only one told, so a caller with two had to ask twice
+    (GH-4319): each is told now, with the units of its quantity, and the quantities that are
+    none, once. A caller with one wrong entry reads the text it always did.
     """
     if not values:
         # the default, which every instance is built with, so no converter is built for it
         return values
     unknown = sorted(values.keys() - _UNIT_CONVERTER_TARGETS)
+    problems = UnitConverter().target_problems({key: unit for key, unit in values.items() if key not in unknown})
     if unknown:
-        msg = (
-            f"Invalid unit targets: quantities not supported: {', '.join(unknown)}. "
+        problems.append(
+            f"quantities not supported: {', '.join(unknown)}. "
             f"Supported quantities are: {', '.join(sorted(_UNIT_CONVERTER_TARGETS))}"
         )
+    if problems:
+        msg = f"Invalid unit targets: {'; '.join(problems)}"
         raise ValueError(msg)
-    try:
-        UnitConverter().update_targets(values)
-    except InvalidEnumerationError as e:
-        msg = f"Invalid unit targets: {e}"
-        raise ValueError(msg) from e
     return values
 
 
