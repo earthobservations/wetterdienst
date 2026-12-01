@@ -17,6 +17,7 @@ from typing_extensions import TypeVar, Unpack
 
 from wetterdienst.exceptions import ProviderContractError
 from wetterdienst.metadata.resolution import count_readings, reading_interval
+from wetterdienst.model.extreme_flags import warn_flagged_rows
 from wetterdienst.model.fetch_ahead import FetchAhead, FilesAhead
 from wetterdienst.model.group_statistics import StatisticsResult, StatisticsRun, parse_statistics
 from wetterdienst.model.judge import SOURCE as SOURCE_COLUMN
@@ -1593,6 +1594,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         df = selection.cap(matching)
         search = search.with_returned(df)
         search.warn_if_capped()
+        warn_flagged_rows(df, selection, self._network())
         return ValuesResult(stations=self.sr, df=df, data_updated_at=newest(updated), search=search)
 
     def statistics(

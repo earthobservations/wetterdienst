@@ -18,6 +18,11 @@ Types of changes:
 
 ### Added
 
+- `values` with `sort` and `first`, and the `min` and `max` of `statistics`, warn when the extreme
+  they put first is a reading flagged as doubtful: `extreme-flagged` names the station, the date,
+  the value and the `quality_flags`, and whether it is incomplete (`completeness:Incomplete`),
+  suspect (`suspect:<check>`) or estimated (EA `Estimated`, CHMI `3`, Hub'Eau `30`). A lowest flow
+  of -135 m3/s flagged `Incomplete` is no longer reported as a record without a word (GH-4574)
 - `noaa/ghcn` `hourly` stations have a `start_timestamp` (the first day of their first month with a
   report), read from NOAA's `ghcnh-inventory.txt`, so that a window before a station began no
   longer counts it, ranks it or reads its file. The hourly list still has no `end_timestamp`: the
