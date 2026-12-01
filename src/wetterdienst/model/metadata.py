@@ -679,27 +679,26 @@ def _the_one_dataset(kind: str, models: list[_NamedModel], *, as_request: bool) 
     return only if isinstance(only, DatasetModel) and only.resolution is not None else None
 
 
-def _as_parameter(
-    item: str, parameter: str | None, dataset: DatasetModel, hints: int
-) -> tuple[str, list[ParameterModel], str]:
-    """Read the dataset a request names, that a resolution of one dataset does not have, as the name of a parameter.
+def _no_dataset_here(item: str, parameter: str | None, dataset: DatasetModel) -> tuple[str, list[ParameterModel], str]:
+    """Say that a dataset a request names is none of a resolution that has one, and list the parameters of the one.
 
     Where a resolution has one dataset what a caller gets wrong in the place of the dataset is no choice of dataset
     but a parameter written there (`daily/flow`), another provider's dataset (`daily/climate_summary`) or the network
     for the dataset (`daily/hydrology/flow`, whose last part is the parameter): 10 of the 11 refusals of the
-    measurement of GH-4575 that had no whole string. The parameter is the one written after the dataset, else the
-    name itself, and the hint is the one a parameter of that name gets (`_suggestion_and_ranking`), unchanged and
-    whole. Where there is none nothing is guessed: the text says that the dataset of the resolution is the one, and
-    the parameters are listed, closest first, with how to write one. Gives the hint, the parameters ranked and the
-    form to write.
+    measurement of GH-4575 that had no whole string. The text says that the dataset of the resolution is the one, and
+    the parameters are listed, closest first to the parameter written (the name itself, or the part after the dataset),
+    with how to write one. Nothing is guessed: a provider's or a network's name is the usual input in that place, and
+    the matcher of a parameter's name would read it as the parameter of a short code. Gives the sentence, the
+    parameters ranked and the form to write.
     """
     resolution = dataset.resolution
     wanted = (parameter or item).strip().lower()
-    suggestion, ranked = _suggestion_and_ranking("parameters", wanted, list(dataset), dataset, None, hints)
-    if suggestion:
-        return suggestion, ranked, ""
+
+    def bucket(model: ParameterModel) -> int:
+        return 2 if _keeps_the_quantity(wanted, model.name.lower(), strict=True) else 3
+
     sentence = f" It is no dataset of '{resolution.name}', whose one dataset is '{dataset.name}'."
-    return sentence, ranked, f"{resolution.name}/{dataset.name}/"
+    return sentence, _ranked(wanted, list(dataset), bucket), f"{resolution.name}/{dataset.name}/"
 
 
 def _hint_and_names(
@@ -719,7 +718,7 @@ def _hint_and_names(
     See `_suggestion_and_ranking`; `budget` is the characters of the names (none for 0). While a request is fitted
     (`_fit_problems`) the hint and the ranking of a name are kept, as only the names that are told change. A dataset
     that was asked for in a request (`as_request`) of a resolution that has one, and that no hint was found for, is
-    read as the name of a parameter (`_as_parameter`), and the parameters are the names that follow.
+    said to be none (`_no_dataset_here`), and the parameters are the names that follow.
     """
     models = list(models)
     elsewhere = tuple(elsewhere)
@@ -735,7 +734,7 @@ def _hint_and_names(
         form = "" if suggestion else _one_dataset_prefix(kind, dataset)
         only = _the_one_dataset(kind, models, as_request=as_request)
         if only is not None and not suggestion:
-            suggestion, ranked, form = _as_parameter(item, parameter, only, hints)
+            suggestion, ranked, form = _no_dataset_here(item, parameter, only)
             names_kind = "parameters"
         if cache is not None:
             cache[key] = (suggestion, ranked, names_kind, form)

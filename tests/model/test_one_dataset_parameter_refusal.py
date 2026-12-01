@@ -45,9 +45,14 @@ def _hint(text: str) -> str | None:
 
 NO_DATASET = "It is no dataset of 'daily', whose one dataset is 'data'."
 
-#: provider, network, what a caller wrote, the hint the base gave (a name, or a source's code) and the whole string
-#: of the parameter it names. The reviewers of the PR found most of these wrong; they are as they were on main, and
-#: only their form is new
+# NOTE: these are the hints of main's matcher, which this PR does not change, and several are WRONG (knmi `sun` is not
+# the relative humidity, dwd/road `precipitation_sum` is not the type of precipitation, aemet `main` is not `tmin`,
+# `water` is not `weather`): the matcher's leniency with short and one-word names, and with source codes, is the
+# subject of #4580. They are pinned here as a regression guard for "same as main, in the whole form", not as the
+# wanted behaviour: when #4580 changes the matcher, this is the table to change with it.
+#
+# provider, network, what a caller wrote, the hint main gave (a name, or a source's code) and the whole string of the
+# parameter it names
 BASE_HINTS = [
     (
         "geosphere",
@@ -119,7 +124,7 @@ BASE_HINTS = [
 def test_the_hint_is_the_one_of_the_base_written_as_the_whole_string(
     provider: str, network: str, asked: str, base: str, whole: str
 ) -> None:
-    """The name, or the parameter a source's code names, of the base's hint is written whole."""
+    """The name, or the parameter a source's code names, of main's hint is written whole (main's matcher: #4580)."""
     text = _refusal(provider, network, asked)
     assert _hint(text) == f"'{whole}'"
     assert len(text) < UNKNOWN_NAME_LIMIT
@@ -251,7 +256,17 @@ SURFACES = [
         id="ea-bare-resolution",
     ),
     pytest.param(
-        "ea", "hydrology", "daily/discharge_mea", "Did you mean 'daily/data/discharge_mean'?", id="ea-typo-as-dataset"
+        "ea", "hydrology", "daily/discharge_mean", "Did you mean 'daily/data/discharge_mean'?", id="ea-name-as-dataset"
+    ),
+    pytest.param(
+        "ea", "hydrology", "daily/discharge_mea", NO_DATASET + " Write 'daily/data/<name>'.", id="ea-typo-as-dataset"
+    ),
+    pytest.param(
+        "geosphere",
+        "observation",
+        "daily/main",
+        NO_DATASET + " Write 'daily/data/<name>'.",
+        id="geosphere-main-as-dataset",
     ),
     pytest.param(
         "geosphere",
@@ -270,7 +285,7 @@ SURFACES = [
     pytest.param(
         "geosphere",
         "observation",
-        "daily/hydrology/precipitaton_amount",
+        "daily/hydrology/precipitation_amount",
         "Did you mean 'daily/data/precipitation_amount'?",
         id="geosphere-network-as-dataset",
     ),
@@ -359,16 +374,16 @@ def test_the_network_written_as_the_dataset_leaves_the_parameter_after_it_to_be_
         "daily/flow not found in EAHydrologyMetadata: 'flow'.",
         "daily/hydrology/flow not found in EAHydrologyMetadata: 'hydrology'.",
     )
-    assert _hint(_refusal("ea", "hydrology", "daily/hydrology/discharge_mea")) == "'daily/data/discharge_mean'"
+    assert _hint(_refusal("ea", "hydrology", "daily/hydrology/discharge_mean")) == "'daily/data/discharge_mean'"
 
 
-def test_a_slot_is_read_as_a_parameter_only_where_the_base_matcher_finds_a_hint() -> None:
-    """`daily/discharge_mea` is a spelling the base hints; `daily/climate_summary` and `daily/flow` are not."""
-    assert _hint(_refusal("ea", "hydrology", "daily/discharge_mea")) == "'daily/data/discharge_mean'"
-    assert _hint(_refusal("geosphere", "observation", "daily/precipitaton_amount")) == (
-        "'daily/data/precipitation_amount'"
-    )
+def test_a_slot_that_is_no_dataset_is_never_read_as_a_parameter_by_spelling() -> None:
+    """A parameter named exactly in the place of the dataset is said (`daily/discharge_mean`); nothing else is."""
+    assert _hint(_refusal("ea", "hydrology", "daily/discharge_mean")) == "'daily/data/discharge_mean'"
+    assert _hint(_refusal("ea", "hydrology", "daily/hydrology/discharge_mean")) == "'daily/data/discharge_mean'"
     for provider, network, asked in (
+        ("ea", "hydrology", "daily/discharge_mea"),
+        ("geosphere", "observation", "daily/precipitaton_amount"),
         ("geosphere", "observation", "daily/climate_summary"),
         ("geosphere", "observation", "daily/flow"),
         ("ea", "hydrology", "daily/flow"),
@@ -376,6 +391,39 @@ def test_a_slot_is_read_as_a_parameter_only_where_the_base_matcher_finds_a_hint(
         text = _refusal(provider, network, asked)
         assert "Did you mean" not in text
         assert NO_DATASET in text
+
+
+#: a provider's, a network's, a statistic's or a short word in the place of the dataset: the usual input there, and on
+#: main "Available datasets": it is no dataset and no parameter, whatever main's matcher makes of it as a parameter
+IN_THE_PLACE_OF_THE_DATASET = [
+    ("aemet", "observation", "daily/main"),
+    ("fmi", "observation", "daily/main"),
+    ("noaa", "ghcn", "daily/main"),
+    ("geosphere", "observation", "hourly/dwd"),
+    ("geosphere", "observation", "monthly/ipma"),
+    ("geosphere", "observation", "10_minutes/chmi"),
+    ("knmi", "observation", "monthly/sun"),
+    ("knmi", "observation", "monthly/observation/sun"),
+    ("dwd", "poi", "hourly/water"),
+    ("dmi", "observation", "daily/moisture"),
+    ("aemet", "observation", "daily/max"),
+    ("chmi", "observation", "daily/max"),
+    ("rmi", "observation", "daily/observation"),
+    ("ea", "hydrology", "daily/flow"),
+    ("ea", "hydrology", "daily/hydrology/flow"),
+]
+
+
+@pytest.mark.parametrize(("provider", "network", "asked"), IN_THE_PLACE_OF_THE_DATASET)
+def test_a_word_in_the_place_of_the_dataset_gets_the_structural_text_and_no_hint(
+    provider: str, network: str, asked: str
+) -> None:
+    """The refusal says there is one dataset and how to write a name, and lists the parameters."""
+    text = _refusal(provider, network, asked)
+    assert "Did you mean" not in text
+    assert f"It is no dataset of '{asked.split('/', maxsplit=1)[0]}'" in text
+    assert f"Write '{asked.split('/', maxsplit=1)[0]}/data/<name>'." in text
+    assert "Available parameters" in text or "Closest parameters" in text
 
 
 def test_the_dataset_of_another_provider_is_named_as_no_dataset_and_the_parameters_are_listed() -> None:
@@ -452,7 +500,7 @@ def test_coverage_asks_for_a_dataset_and_is_not_read_as_a_request() -> None:
 
 def test_a_hint_is_not_followed_by_the_form_nor_by_the_sentence_of_no_dataset() -> None:
     """Where the whole string is given the parameters are listed, and nothing says it again."""
-    text = _refusal("ea", "hydrology", "daily/discharge_mea")
+    text = _refusal("ea", "hydrology", "daily/data/discharge_mea")
     assert "Write '" not in text
     assert "It is no dataset" not in text
     assert "Available parameters (source code in brackets): " in text
