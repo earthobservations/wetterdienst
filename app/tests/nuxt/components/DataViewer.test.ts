@@ -27,7 +27,7 @@ vi.mock('@duckdb/duckdb-wasm', () => ({
     async terminate() {}
     async connect() {
       const query = async (sql: string) => {
-        const rows = /^(?:DROP|CREATE|INSERT) /.test(sql) ? [] : await duckdb.answer(sql)
+        const rows = /^(?:SET|DROP|CREATE|INSERT) /.test(sql) ? [] : await duckdb.answer(sql)
         const { Table, tableFromJSON } = await import('apache-arrow')
         return rows.length > 0 ? tableFromJSON(rows) : new Table()
       }
@@ -37,6 +37,8 @@ vi.mock('@duckdb/duckdb-wasm', () => ({
         // the run's query, read as the batches of the table it answers
         send: async (sql: string) => (await query(sql)).batches,
         cancelSent: async () => false,
+        // the rows, handed over as an Arrow stream: DuckDB's answers are the test's own
+        insertArrowFromIPCStream: async () => {},
       }
     }
   },

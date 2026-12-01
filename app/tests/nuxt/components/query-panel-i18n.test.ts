@@ -12,18 +12,23 @@ import QueryPanel from '~/components/QueryPanel.vue'
 // the panel's DuckDB, answered by DuckDB-wasm's Node build rather than the browser's bundles
 vi.mock('@duckdb/duckdb-wasm', async () => {
   const { nodeDuckDB } = await import('../../duckdb-node')
-  const db = await nodeDuckDB()
   return {
     getPlatformFeatures: async () => ({ wasmExceptions: true }),
     ConsoleLogger: class {},
     AsyncDuckDB: class {
+      // a database of its own for each start, as the page starts one: the settings the panel runs first lock it
+      private opened: ReturnType<typeof nodeDuckDB> | null = null
+
       async instantiate() {}
+
       async connect() {
-        const conn = db.connect()
+        this.opened ??= nodeDuckDB()
+        const conn = (await this.opened).connect()
         return {
           query: async (sql: string) => conn.query(sql),
           send: async (sql: string) => conn.send(sql),
           cancelSent: async () => conn.cancelSent(),
+          insertArrowFromIPCStream: async (stream: Uint8Array, options: { name: string, create: boolean }) => conn.insertArrowFromIPCStream(stream, options),
           close: async () => conn.close(),
         }
       }
