@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { STRIPE_CLASS_COUNT, STRIPE_CLASSES, STRIPE_PALETTES, stripeBand, stripeColour, stripesMirrorNote, stripesReferenceShort, stripesReferenceText, stripesSummaryParams, stripeYears, wrapChartTitle } from '../../app/utils/stripes'
+import { STRIPE_CLASS_COUNT, STRIPE_CLASSES, stripeBand, stripesMirrorNote, stripesReferenceShort, stripesReferenceText, stripesSummaryParams, stripeYears, wrapChartTitle } from '../../app/utils/stripes'
+import { STRIPE_PALETTES, stripeColour } from '../../app/utils/stripes-look'
 import { unitSymbol } from '../../app/utils/unit-targets'
 
 const answer = (...items: [string | null, number | null, number | null, number | null][]) => items.map(([timestamp, value, anomaly, stripe_class]) => ({ timestamp, value, anomaly, stripe_class }))
