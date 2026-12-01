@@ -1829,7 +1829,10 @@
         "empty": "De Afraag geev keen Reegen torüch, dor is also nix to tekenen.",
         "no-number": "Dat Ergebnis hett keen Spalt mit Tahlen, dor is also nix to tekenen. Föög een to, to'n Bispill een Middelweert.",
         "several-times": "Dat Ergebnis hett mehr as een Tiedspalt, un een Diagramm bruukt genau een. Laat een weg.",
-        "shape": "Dit Ergebnis hett keen Diagramm. Een Diagramm bruukt een Tied oder een Datum (oder een eerste Spalt mit hele Tahlen, to'n Bispill een Johr) un Tahlen, een Text un een Tahl oder twee Tahlen."
+        "shape": "Dit Ergebnis hett keen Diagramm. Een Diagramm bruukt een Tied oder een Datum (oder een eerste Spalt mit hele Tahlen, to'n Bispill een Johr) un Tahlen, een Text un een Tahl oder twee Tahlen.",
+        "no-y": "Söök mindestens een Spalt mit Tahlen för de y-Achs ut.",
+        "x-line": "Lien bruukt een Tied, een Datum oder een Tahl op de x-Achs, un disse Spalt is nix dorvun. Söök een anner Spalt oder Balken ut.",
+        "x-scatter": "Punkten bruukt een Tahl op de x-Achs, un disse Spalt is keen. Söök een anner Spalt oder een annern Typ ut."
       },
       "altLine": "Liendiagramm vun {y} över {x}, {lines} Lien",
       "altBar": "Balkendiagramm vun {value} för elk {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "Dat Diagramm tekent de eersten {drawn} vun {total} Lien.",
       "cappedBars": "Dat Diagramm tekent de eersten {drawn} vun {total} Balken.",
       "failed": "Dat Diagramm leet sik nich tekenen.",
-      "hint": "Dat Diagramm wiest dat Ergebnis, dat in dien Browser liggt, un fraagt den Server na nix. De Tabell hett de sülvigen Weerten."
+      "hint": "Dat Diagramm wiest dat Ergebnis, dat in dien Browser liggt, un fraagt den Server na nix. De Tabell hett de sülvigen Weerten.",
+      "settings": "Instellen vun dat Diagramm",
+      "type": "Diagrammtyp",
+      "types": {
+        "line": "Lien",
+        "bar": "Balken",
+        "scatter": "Punkten"
+      },
+      "x": "x-Achs",
+      "y": "y-Achs",
+      "yPlaceholder": "Tahlen utsöken",
+      "split": "Opdelen na",
+      "splitAll": "All Textspalten (Standard)",
+      "splitNone": "Keen",
+      "auto": "Torüch to de automaatsche Wahl"
     },
     "columns": {
       "loading": "De Statistik warrt lesen …",

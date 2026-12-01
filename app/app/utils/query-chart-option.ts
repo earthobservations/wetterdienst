@@ -89,12 +89,14 @@ export function buildQueryChartOption(plan: ChartPlan, context: QueryChartContex
       })),
     }
   }
+  // a number column's name for the legend, with its unit
+  const several = plan.series.length > 1
   if (plan.kind === 'bar') {
-    const color = seriesColour(0, dark)
+    const names = plan.series.map(item => axisName(item.column, units))
     return {
       ...base,
-      legend: { show: false },
-      grid: { ...grid, bottom: 44 },
+      legend: legend(names),
+      grid: { ...grid, top: names.length > 1 ? 64 : 40, bottom: 44 },
       xAxis: {
         type: 'category',
         data: plan.categories,
@@ -106,16 +108,18 @@ export function buildQueryChartOption(plan: ChartPlan, context: QueryChartContex
         axisTick: { show: false },
         axisLabel: { ...axisLabel, interval: 'auto', rotate: plan.categories.length > 8 ? 40 : 0 },
       },
-      yAxis: { ...valueAxis(axisName(plan.value, units)), scale: false },
-      series: [{ type: 'bar', name: plan.value, data: plan.values, itemStyle: { color }, silent: true, animation: false }],
+      yAxis: { ...valueAxis(several ? '' : names[0]!), scale: false },
+      series: plan.series.map((item, index) => ({ type: 'bar', name: names[index], data: item.values, itemStyle: { color: seriesColour(index, dark) }, silent: true, animation: false })),
     }
   }
+  const columnsDrawn = plan.choice.y.length
+  const names = plan.series.map(item => columnsDrawn > 1 ? [item.series, axisName(item.column, units)].filter(Boolean).join(' · ') : item.label)
   return {
     ...base,
-    legend: { show: false },
-    grid: { ...grid, bottom: 44 },
+    legend: legend(names),
+    grid: { ...grid, top: names.length > 1 ? 64 : 40, bottom: 44 },
     xAxis: { ...valueAxis(''), name: axisName(plan.x, units), nameLocation: 'middle', nameGap: 30, nameTextStyle: nameStyle, axisLine, splitLine: { show: false } },
-    yAxis: valueAxis(axisName(plan.y, units)),
-    series: [{ type: 'scatter', name: plan.y, data: plan.points, symbolSize: 6, itemStyle: { color: seriesColour(0, dark), opacity: 0.8 }, silent: true, animation: false }],
+    yAxis: valueAxis(columnsDrawn > 1 ? '' : axisName(plan.choice.y[0]!, units)),
+    series: plan.series.map((item, index) => ({ type: 'scatter', name: names[index], data: item.points, symbolSize: 6, itemStyle: { color: seriesColour(index, dark), opacity: 0.8 }, silent: true, animation: false })),
   }
 }

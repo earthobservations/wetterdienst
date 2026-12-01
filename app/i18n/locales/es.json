@@ -1829,7 +1829,10 @@
         "empty": "La consulta no dio ninguna fila, así que no hay nada que dibujar.",
         "no-number": "El resultado no tiene ninguna columna de números, así que no hay nada que dibujar. Añade una, por ejemplo una media.",
         "several-times": "El resultado tiene más de una columna de tiempo, y un gráfico necesita exactamente una. Quita una.",
-        "shape": "Este resultado no tiene gráfico. Un gráfico necesita un tiempo o una fecha (o una primera columna de enteros, como un año) y números, un texto y un número, o dos números."
+        "shape": "Este resultado no tiene gráfico. Un gráfico necesita un tiempo o una fecha (o una primera columna de enteros, como un año) y números, un texto y un número, o dos números.",
+        "no-y": "Elige al menos una columna de números para el eje y.",
+        "x-line": "Las líneas necesitan un tiempo, una fecha o un número en el eje x, y esta columna no lo es. Elige otra columna o barras.",
+        "x-scatter": "Los puntos necesitan un número en el eje x, y esta columna no lo es. Elige otra columna u otro tipo."
       },
       "altLine": "Gráfico de líneas de {y} según {x}, {lines} líneas",
       "altBar": "Gráfico de barras de {value} para cada {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "El gráfico dibuja las primeras {drawn} de {total} líneas.",
       "cappedBars": "El gráfico dibuja las primeras {drawn} de {total} barras.",
       "failed": "No se pudo dibujar el gráfico.",
-      "hint": "El gráfico muestra el resultado que guarda tu navegador y no pide nada al servidor. La tabla tiene los mismos valores."
+      "hint": "El gráfico muestra el resultado que guarda tu navegador y no pide nada al servidor. La tabla tiene los mismos valores.",
+      "settings": "Ajustes del gráfico",
+      "type": "Tipo de gráfico",
+      "types": {
+        "line": "Líneas",
+        "bar": "Barras",
+        "scatter": "Puntos"
+      },
+      "x": "Eje x",
+      "y": "Eje y",
+      "yPlaceholder": "Elige los números",
+      "split": "Separar por",
+      "splitAll": "Todas las columnas de texto (por defecto)",
+      "splitNone": "Ninguna",
+      "auto": "Volver a la elección automática"
     },
     "columns": {
       "loading": "Leyendo las estadísticas…",

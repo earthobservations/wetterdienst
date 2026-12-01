@@ -1829,7 +1829,10 @@
         "empty": "Forespørgslen gav ingen rækker, så der er intet at tegne.",
         "no-number": "Resultatet har ingen kolonne med tal, så der er intet at tegne. Tilføj en, for eksempel et gennemsnit.",
         "several-times": "Resultatet har mere end én tidskolonne, og et diagram skal bruge præcis én. Udelad en.",
-        "shape": "Dette resultat har intet diagram. Et diagram skal bruge et tidspunkt eller en dato (eller en første kolonne med hele tal, for eksempel et år) og tal, en tekst og ét tal eller to tal."
+        "shape": "Dette resultat har intet diagram. Et diagram skal bruge et tidspunkt eller en dato (eller en første kolonne med hele tal, for eksempel et år) og tal, en tekst og ét tal eller to tal.",
+        "no-y": "Vælg mindst én kolonne med tal til y-aksen.",
+        "x-line": "Linjer skal bruge et tidspunkt, en dato eller et tal på x-aksen, og denne kolonne er ingen af dem. Vælg en anden kolonne eller søjler.",
+        "x-scatter": "Punkter skal bruge et tal på x-aksen, og denne kolonne er ikke et. Vælg en anden kolonne eller en anden type."
       },
       "altLine": "Liniediagram af {y} over {x}, {lines} linjer",
       "altBar": "Søjlediagram af {value} for hver {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "Diagrammet tegner de første {drawn} af {total} linjer.",
       "cappedBars": "Diagrammet tegner de første {drawn} af {total} søjler.",
       "failed": "Diagrammet kunne ikke tegnes.",
-      "hint": "Diagrammet viser resultatet, som din browser har, og beder ikke serveren om noget. Tabellen har de samme værdier."
+      "hint": "Diagrammet viser resultatet, som din browser har, og beder ikke serveren om noget. Tabellen har de samme værdier.",
+      "settings": "Indstillinger for diagrammet",
+      "type": "Diagramtype",
+      "types": {
+        "line": "Linjer",
+        "bar": "Søjler",
+        "scatter": "Punkter"
+      },
+      "x": "x-akse",
+      "y": "y-akse",
+      "yPlaceholder": "Vælg tallene",
+      "split": "Opdel efter",
+      "splitAll": "Alle tekstkolonner (standard)",
+      "splitNone": "Ingen",
+      "auto": "Tilbage til det automatiske valg"
     },
     "columns": {
       "loading": "Læser statistikken…",

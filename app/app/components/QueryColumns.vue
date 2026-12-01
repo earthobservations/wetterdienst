@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ColumnSummary } from '~/utils/query-engine'
+import { summaryFigure } from '~/utils/query-summary'
 
 // The statistics of the result's columns (GH-4554): DuckDB's `SUMMARIZE` of the result, a card for each column (so that it never needs the
 // page to scroll sideways): its type, how many rows and how many of them have no value, the extremes, the mean and the spread of a number,
@@ -13,32 +14,26 @@ const props = defineProps<{
 const { t } = useI18n()
 const formatLanguage = useFormatLanguage()
 const nf = computed(() => new Intl.NumberFormat(formatLanguage.value))
-const decimals = computed(() => new Intl.NumberFormat(formatLanguage.value, { maximumFractionDigits: 3 }))
-
-/** A mean or a spread as DuckDB wrote it, in the reader's number format */
-function figure(value: string | null): string {
-  if (value === null)
-    return ''
-  const number = Number(value)
-  return Number.isFinite(number) ? decimals.value.format(number) : value
-}
+const rows = computed(() => (props.summary ?? []).map((column) => {
+  const figure = (value: string | null) => summaryFigure(value, column.type, formatLanguage.value)
+  return {
+    column,
+    facts: [
+      { key: 'count', value: nf.value.format(column.count) },
+      { key: 'nulls', value: `${nf.value.format(column.nulls)} (${percent(column.nullPercent)})` },
+      // counted where the result is small enough, else DuckDB's estimate, which says so
+      { key: 'distinct', value: column.distinct === null ? '' : `${column.distinctExact ? '' : '≈ '}${nf.value.format(column.distinct)}` },
+      { key: 'min', value: figure(column.min) },
+      { key: 'max', value: figure(column.max) },
+      { key: 'mean', value: figure(column.mean) },
+      { key: 'std', value: figure(column.std) },
+    ].filter(fact => fact.value !== ''),
+  }
+}))
 
 function percent(value: number): string {
-  return `${decimals.value.format(value)} %`.replace(/ /g, ' ')
+  return `${new Intl.NumberFormat(formatLanguage.value, { maximumFractionDigits: 3 }).format(value)} %`.replace(/ /g, '\u00A0')
 }
-
-const rows = computed(() => (props.summary ?? []).map(column => ({
-  column,
-  facts: [
-    { key: 'count', value: nf.value.format(column.count) },
-    { key: 'nulls', value: `${nf.value.format(column.nulls)} (${percent(column.nullPercent)})` },
-    { key: 'distinct', value: column.distinct === null ? '' : `≈ ${nf.value.format(column.distinct)}` },
-    { key: 'min', value: column.min ?? '' },
-    { key: 'max', value: column.max ?? '' },
-    { key: 'mean', value: figure(column.mean) },
-    { key: 'std', value: figure(column.std) },
-  ].filter(fact => fact.value !== ''),
-})))
 </script>
 
 <template>

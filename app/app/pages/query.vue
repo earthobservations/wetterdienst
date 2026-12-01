@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type { Failure } from '~/composables/useQueryRunner'
-import type { ChartPlan } from '~/utils/query-chart'
+import type { ChartChoice, ChartPlan } from '~/utils/query-chart'
 import type { CompletionModel, Suggestions } from '~/utils/query-completion'
 import type { ColumnSummary } from '~/utils/query-engine'
 import ProviderCredit from '~/components/ProviderCredit.vue'
@@ -207,13 +207,33 @@ const chartData = shallowRef<{ source: object, rows: Record<string, unknown>[] }
 const summary = shallowRef<{ source: object, columns: ColumnSummary[] } | null>(null)
 const summaryFailed = ref(false)
 
+/**
+ * What the reader picked of the chart, for the result it was picked for: kept while the columns are the same (a query run again), taken
+ * back to the automatic choice when a query has other columns (their names or kinds), and never stored
+ */
+const picked = shallowRef<{ columns: string, choice: Partial<ChartChoice> } | null>(null)
+const columnsKey = computed(() => (result.value?.columns ?? []).map((column, index) => `${column}:${result.value?.types[index]}`).join('|'))
+const choice = computed(() => picked.value?.columns === columnsKey.value ? picked.value.choice : undefined)
+// a result with other columns than the pick was made for takes the pick away for good, which a run's empty moment between two results does not
+watch(columnsKey, (key) => {
+  if (key && picked.value && picked.value.columns !== key)
+    picked.value = null
+})
+
 const chartPlan = computed<ChartPlan | null>(() => {
   const answered = result.value
   if (!answered)
     return null
   const rows = answered.total > answered.rows.length && chartData.value?.source === answered ? chartData.value.rows : answered.rows
-  return planChart({ columns: answered.columns, types: answered.types, rows, total: answered.total })
+  return planChart({ columns: answered.columns, types: answered.types, rows, total: answered.total }, choice.value)
 })
+const chartColumns = computed(() => (result.value?.columns ?? []).map((name, index) => ({ name, kind: result.value!.types[index]! })))
+
+/** A picker was used: what it says, with the rest as the chart has it (the automatic choice's, to begin with) */
+function chooseChart(patch: Partial<ChartChoice>) {
+  if (chartPlan.value)
+    picked.value = { columns: columnsKey.value, choice: { ...chartPlan.value.choice, ...patch } }
+}
 const summaryColumns = computed(() => summary.value?.source === result.value ? summary.value!.columns : null)
 
 watch([view, result], async ([shown, answered]) => {
@@ -437,7 +457,7 @@ watch([view, result], async ([shown, answered]) => {
                 </div>
               </div>
               <div v-if="view === 'chart' && chartPlan" :id="`${resultId}-panel-chart`" role="tabpanel" :aria-labelledby="`${resultId}-tab-chart`">
-                <QueryChart :plan="chartPlan" :units="units" />
+                <QueryChart :plan="chartPlan" :columns="chartColumns" :units="units" :automatic="!choice" @choose="chooseChart" @reset="picked = null" />
               </div>
               <div v-if="view === 'columns'" :id="`${resultId}-panel-columns`" role="tabpanel" :aria-labelledby="`${resultId}-tab-columns`">
                 <QueryColumns :summary="summaryColumns" :failed="summaryFailed" />

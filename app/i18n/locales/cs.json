@@ -1829,7 +1829,10 @@
         "empty": "Dotaz nevrátil žádné řádky, takže není co kreslit.",
         "no-number": "Výsledek nemá žádný sloupec s čísly, takže není co kreslit. Přidej nějaký, například průměr.",
         "several-times": "Výsledek má více než jeden sloupec s časem a graf potřebuje právě jeden. Jeden vynech.",
-        "shape": "Tento výsledek nemá graf. Graf potřebuje čas nebo datum (nebo první sloupec celých čísel, například rok) a čísla, text a jedno číslo, nebo dvě čísla."
+        "shape": "Tento výsledek nemá graf. Graf potřebuje čas nebo datum (nebo první sloupec celých čísel, například rok) a čísla, text a jedno číslo, nebo dvě čísla.",
+        "no-y": "Vyber pro osu y alespoň jeden sloupec s čísly.",
+        "x-line": "Čáry potřebují na ose x čas, datum nebo číslo, a tento sloupec nic z toho není. Vyber jiný sloupec nebo sloupce grafu.",
+        "x-scatter": "Body potřebují na ose x číslo, a tento sloupec číslem není. Vyber jiný sloupec nebo jiný typ."
       },
       "altLine": "Čárový graf {y} podle {x}, čar: {lines}",
       "altBar": "Sloupcový graf {value} pro každou hodnotu {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "Graf kreslí prvních {drawn} z {total} čar.",
       "cappedBars": "Graf kreslí prvních {drawn} z {total} sloupců.",
       "failed": "Graf se nepodařilo nakreslit.",
-      "hint": "Graf ukazuje výsledek uložený ve tvém prohlížeči a na nic se neptá serveru. Tabulka má stejné hodnoty."
+      "hint": "Graf ukazuje výsledek uložený ve tvém prohlížeči a na nic se neptá serveru. Tabulka má stejné hodnoty.",
+      "settings": "Nastavení grafu",
+      "type": "Typ grafu",
+      "types": {
+        "line": "Čáry",
+        "bar": "Sloupce",
+        "scatter": "Body"
+      },
+      "x": "Osa x",
+      "y": "Osa y",
+      "yPlaceholder": "Vyber čísla",
+      "split": "Rozdělit podle",
+      "splitAll": "Všechny textové sloupce (výchozí)",
+      "splitNone": "Žádný",
+      "auto": "Zpět k automatické volbě"
     },
     "columns": {
       "loading": "Čtení statistik…",

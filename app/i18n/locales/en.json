@@ -1829,7 +1829,10 @@
         "empty": "The query gave no rows, so there is nothing to draw.",
         "no-number": "The result has no column of numbers, so there is nothing to draw. Add one, such as an average.",
         "several-times": "The result has more than one time column, and a chart needs exactly one. Leave one out.",
-        "shape": "This result has no chart. A chart needs a time or a date (or a first column of whole numbers, such as a year) and numbers, a text and one number, or two numbers."
+        "shape": "This result has no chart. A chart needs a time or a date (or a first column of whole numbers, such as a year) and numbers, a text and one number, or two numbers.",
+        "no-y": "Choose at least one column of numbers for the y axis.",
+        "x-line": "Lines need a time, a date or a number on the x axis, which this column is not. Choose another column or bars.",
+        "x-scatter": "Points need a number on the x axis, which this column is not. Choose another column or another type."
       },
       "altLine": "Line chart of {y} over {x}, {lines} lines",
       "altBar": "Bar chart of {value} for each {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "The chart draws the first {drawn} of {total} lines.",
       "cappedBars": "The chart draws the first {drawn} of {total} bars.",
       "failed": "The chart could not be drawn.",
-      "hint": "The chart shows the result held in your browser and asks the server for nothing. The table has the same values."
+      "hint": "The chart shows the result held in your browser and asks the server for nothing. The table has the same values.",
+      "settings": "Chart settings",
+      "type": "Chart type",
+      "types": {
+        "line": "Lines",
+        "bar": "Bars",
+        "scatter": "Points"
+      },
+      "x": "x axis",
+      "y": "y axis",
+      "yPlaceholder": "Choose the numbers",
+      "split": "Split by",
+      "splitAll": "All text columns (default)",
+      "splitNone": "None",
+      "auto": "Back to the automatic choice"
     },
     "columns": {
       "loading": "Reading the statistics…",

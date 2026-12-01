@@ -27,8 +27,9 @@ Types of changes:
   A plan under the editor shows the request, the parameters and its rows before it is made, and
   which conditions are sent and which only filter in the browser. A query that names no station or
   no time window is refused with what to add; the server is never asked for everything. The result
-  is a table, a chart (lines over time or over a year, bars, points) or the statistics of its
-  columns, and downloads as CSV with the credit. Suggestions offer the names of the tables, their
+  is a table, a chart (lines, bars or points; the reader picks its type, the x and y columns and
+  what splits it, starting on the automatic choice) or the statistics of its columns (different
+  values counted, integers with no thousands separator), and downloads as CSV with the credit. Suggestions offer the names of the tables, their
   columns with units, and the names of the stations. DuckDB loads no extension, so there is no
   Parquet. (GH-4554)
 

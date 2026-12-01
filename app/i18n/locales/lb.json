@@ -1829,7 +1829,10 @@
         "empty": "D'Ufro huet keng Zeile ginn, also gëtt et näischt ze zeechnen.",
         "no-number": "D'Resultat huet keng Kolonn mat Zuelen, also gëtt et näischt ze zeechnen. Füügt eng derbäi, zum Beispill e Mëttelwäert.",
         "several-times": "D'Resultat huet méi wéi eng Zäitkolonn, an en Diagramm brauch genee eng. Looss eng fort.",
-        "shape": "Dëst Resultat huet kee Diagramm. En Diagramm brauch eng Zäit oder en Datum (oder eng éischt Kolonn mat ganzen Zuelen, zum Beispill e Joer) an Zuelen, en Text an eng Zuel oder zwou Zuelen."
+        "shape": "Dëst Resultat huet kee Diagramm. En Diagramm brauch eng Zäit oder en Datum (oder eng éischt Kolonn mat ganzen Zuelen, zum Beispill e Joer) an Zuelen, en Text an eng Zuel oder zwou Zuelen.",
+        "no-y": "Wiel op d'mannst eng Kolonn mat Zuelen fir d'y-Achs.",
+        "x-line": "Linne brauchen eng Zäit, en Datum oder eng Zuel op der x-Achs, an dës Kolonn ass näischt dovun. Wiel eng aner Kolonn oder Balken.",
+        "x-scatter": "Punkte brauchen eng Zuel op der x-Achs, an dës Kolonn ass keng. Wiel eng aner Kolonn oder en anere Typ."
       },
       "altLine": "Linnendiagramm vun {y} iwwer {x}, {lines} Linnen",
       "altBar": "Balkendiagramm vun {value} fir all {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "En Diagramm zeechent déi éischt {drawn} vun {total} Linnen.",
       "cappedBars": "En Diagramm zeechent déi éischt {drawn} vun {total} Balken.",
       "failed": "D'Diagramm konnt net gezeechent ginn.",
-      "hint": "D'Diagramm weist d'Resultat, dat däi Browser hält, a freet de Server no näischt. D'Tabell huet dee selwechte Wäerter."
+      "hint": "D'Diagramm weist d'Resultat, dat däi Browser hält, a freet de Server no näischt. D'Tabell huet dee selwechte Wäerter.",
+      "settings": "Astellunge vum Diagramm",
+      "type": "Typ vum Diagramm",
+      "types": {
+        "line": "Linnen",
+        "bar": "Balken",
+        "scatter": "Punkten"
+      },
+      "x": "x-Achs",
+      "y": "y-Achs",
+      "yPlaceholder": "Wiel d'Zuelen",
+      "split": "Opdeele no",
+      "splitAll": "All Textkolonnen (Standard)",
+      "splitNone": "Keng",
+      "auto": "Zeréck zur automatescher Wiel"
     },
     "columns": {
       "loading": "D'Statistik gëtt gelies …",

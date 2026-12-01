@@ -1,15 +1,28 @@
 <script setup lang="ts">
 import type { ECharts } from 'echarts/core'
-import type { ChartPlan } from '~/utils/query-chart'
+import type { ChartChoice, ChartPlan, ChartSplit } from '~/utils/query-chart'
+import type { ColumnKind } from '~/utils/query-engine'
+import { CHART_TYPES } from '~/utils/query-chart'
 import { buildQueryChartOption } from '~/utils/query-chart-option'
 
 // The chart of the Query page's result (GH-4554): the lines, bars or points `planChart` made of it, drawn by ECharts as the Explorer's
 // charts are (the same loader, loaded when a chart is first drawn, the same theme in light and dark), as SVG: nothing needs `eval`.
-// It draws what it is given and fetches nothing. A result that is no chart says why in a line.
+// It draws what it is given and fetches nothing. A result that is no chart says why in a line. The reader picks the column of the x axis,
+// the number columns of the y axis and whether the other text columns split it; the pickers start on the automatic choice (`plan.choice`),
+// and the page keeps what is picked for the result, which it takes back when a query has other columns.
 const props = defineProps<{
   plan: ChartPlan
+  /** The columns of the result, which the pickers choose among */
+  columns: { name: string, kind: ColumnKind }[]
   /** The units of the parameters the query read, by name */
   units: Record<string, string>
+  /** Whether the choice is the automatic one, which a button takes back to otherwise */
+  automatic: boolean
+}>()
+
+const emit = defineEmits<{
+  choose: [patch: Partial<ChartChoice>]
+  reset: []
 }>()
 
 const { t } = useI18n()
@@ -67,7 +80,8 @@ async function draw() {
   }
 }
 
-watch([option, width, height], () => void draw())
+// after the DOM is made: a chart that comes back from a reason has a stage that was not there when its option changed
+watch([option, width, height], () => void draw(), { flush: 'post' })
 onMounted(() => {
   measure()
   if (typeof ResizeObserver !== 'undefined' && root.value) {
@@ -82,15 +96,29 @@ onBeforeUnmount(() => {
   dispose()
 })
 
+// -- what the reader can pick ------------------------------------------------------------------------------------------------
+
+const xItems = computed(() => props.columns.map(column => ({ label: column.name, value: column.name })))
+/** Any number column but the one on the x axis */
+const yItems = computed(() => props.columns.filter(column => (column.kind === 'integer' || column.kind === 'number') && column.name !== props.plan.choice.x).map(column => ({ label: column.name, value: column.name })))
+const typeItems = computed(() => CHART_TYPES.map(type => ({ label: t(`queryPage.chart.types.${type}`), value: type })))
+/** The text columns beside the x axis, which split the chart (a line or a set of points for each value, the categories of bars joined) */
+const texts = computed(() => props.columns.filter(column => column.kind === 'text' && column.name !== props.plan.choice.x).map(column => column.name))
+const splitItems = computed(() => [
+  { label: t('queryPage.chart.splitAll'), value: 'all' },
+  ...texts.value.map(name => ({ label: name, value: `column:${name}` })),
+  { label: t('queryPage.chart.splitNone'), value: 'none' },
+])
+
 /** What the chart is, in words, for whoever cannot see it: a figure's name, which is its text alternative */
 const alt = computed(() => {
   const plan = props.plan
   if (plan.kind === 'line')
     return t('queryPage.chart.altLine', { x: plan.x.column, y: plan.y.join(', '), lines: plan.lines.length })
   if (plan.kind === 'bar')
-    return t('queryPage.chart.altBar', { category: plan.category.join(', '), value: plan.value })
+    return t('queryPage.chart.altBar', { category: plan.category.join(', '), value: plan.series.map(item => item.column).join(', ') })
   if (plan.kind === 'scatter')
-    return t('queryPage.chart.altScatter', { x: plan.x, y: plan.y })
+    return t('queryPage.chart.altScatter', { x: plan.x, y: plan.series.map(item => item.column).join(', ') })
   return ''
 })
 
@@ -104,6 +132,8 @@ const notes = computed(() => {
     found.push(t('queryPage.chart.cappedRows', { drawn: nf.value.format(plan.rowsDrawn), total: nf.value.format(plan.rowsTotal) }))
   if (plan.kind === 'line' && plan.lines.length < plan.linesTotal)
     found.push(t('queryPage.chart.cappedLines', { drawn: nf.value.format(plan.lines.length), total: nf.value.format(plan.linesTotal) }))
+  if (plan.kind === 'scatter' && plan.series.length < plan.seriesTotal)
+    found.push(t('queryPage.chart.cappedLines', { drawn: nf.value.format(plan.series.length), total: nf.value.format(plan.seriesTotal) }))
   if (plan.kind === 'bar' && plan.categories.length < plan.categoriesTotal)
     found.push(t('queryPage.chart.cappedBars', { drawn: nf.value.format(plan.categories.length), total: nf.value.format(plan.categoriesTotal) }))
   return found
@@ -112,6 +142,23 @@ const notes = computed(() => {
 
 <template>
   <div ref="root" class="query-chart" data-testid="query-chart">
+    <div v-if="columns.length > 1" class="query-chart-settings" role="group" :aria-label="t('queryPage.chart.settings')" data-testid="query-chart-settings">
+      <UFormField :label="t('queryPage.chart.type')" class="min-w-0">
+        <USelect :model-value="plan.choice.type" :items="typeItems" class="w-full" data-testid="query-chart-type" @update:model-value="emit('choose', { type: $event as ChartChoice['type'] })" />
+      </UFormField>
+      <UFormField :label="t('queryPage.chart.x')" class="min-w-0">
+        <USelect :model-value="plan.choice.x" :items="xItems" class="w-full" data-testid="query-chart-x" @update:model-value="emit('choose', { x: String($event) })" />
+      </UFormField>
+      <UFormField :label="t('queryPage.chart.y')" class="min-w-0">
+        <USelectMenu :model-value="plan.choice.y" :items="yItems" value-key="value" multiple :placeholder="t('queryPage.chart.yPlaceholder')" class="w-full min-w-0" data-testid="query-chart-y" @update:model-value="emit('choose', { y: ($event as string[]) })" />
+      </UFormField>
+      <UFormField v-if="texts.length" :label="t('queryPage.chart.split')" class="min-w-0">
+        <USelect :model-value="plan.choice.split" :items="splitItems" class="w-full" data-testid="query-chart-split" @update:model-value="emit('choose', { split: $event as ChartSplit })" />
+      </UFormField>
+      <div v-if="!automatic" class="query-chart-options">
+        <UButton :label="t('queryPage.chart.auto')" icon="i-ph-arrow-counter-clockwise" size="sm" color="neutral" variant="outline" data-testid="query-chart-reset" @click="emit('reset')" />
+      </div>
+    </div>
     <p v-if="plan.kind === 'none'" class="query-chart-none" role="status" data-testid="query-chart-none">
       <UIcon name="i-ph-chart-line" class="size-5 shrink-0" aria-hidden="true" />
       <span>{{ t(`queryPage.chart.none.${plan.reason}`) }}</span>
@@ -146,6 +193,32 @@ const notes = computed(() => {
 .query-chart-stage svg {
   max-width: 100%;
   height: auto;
+}
+.query-chart-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.625rem 0.75rem;
+  align-items: end;
+  padding-bottom: 0.5rem;
+}
+@media (min-width: 40rem) {
+  .query-chart-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .query-chart-options {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 64rem) {
+  .query-chart-settings {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+.query-chart-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
 }
 .query-chart-none {
   display: flex;

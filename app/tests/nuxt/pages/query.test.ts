@@ -442,6 +442,127 @@ describe('the views of the result', () => {
     summarize.mockRestore()
   })
 
+  /** A picker of the chart settings, by what it is for: the component Nuxt UI makes of it */
+  const picker = (wrapper: Wrapper, id: string) => {
+    const element = wrapper.find(`[data-testid="${id}"]`).element
+    const found = [...wrapper.findAllComponents({ name: 'USelect' }), ...wrapper.findAllComponents({ name: 'USelectMenu' })]
+    return found.find(component => component.element === element) ?? found.find(component => component.element.contains(element))!
+  }
+  const pick = async (wrapper: Wrapper, id: string, value: unknown) => {
+    picker(wrapper, id).vm.$emit('update:modelValue', value)
+    await flushPromises()
+  }
+  const openChart = async (wrapper: Wrapper, sql: string) => {
+    await run(wrapper, sql)
+    await byId(wrapper, 'query-view-chart').trigger('click')
+    await vi.waitFor(() => expect(echarts.option).not.toBeNull())
+    await flushPromises()
+  }
+
+  it('starts the pickers of the chart on the automatic choice, and draws what is picked', async () => {
+    const wrapper = await mountQuery()
+    echarts.option = null
+    await openChart(wrapper, SERIES)
+    expect(picker(wrapper, 'query-chart-type').props('modelValue')).toBe('line')
+    expect(picker(wrapper, 'query-chart-x').props('modelValue')).toBe('timestamp')
+    expect(picker(wrapper, 'query-chart-y').props('modelValue')).toEqual(['temperature_air_mean_2m'])
+    expect(picker(wrapper, 'query-chart-split').props('modelValue')).toBe('all')
+    expect(byId(wrapper, 'query-chart-reset').exists()).toBe(false)
+    expect(echarts.option!.series.map((line: { name: string }) => line.name)).toEqual(['01975', '03987'])
+    // split by none: one line, and the way back to the automatic choice is offered
+    await pick(wrapper, 'query-chart-split', 'none')
+    await vi.waitFor(() => expect(echarts.option!.series).toHaveLength(1))
+    expect(byId(wrapper, 'query-chart-reset').exists()).toBe(true)
+    // the type: bars of the times, a bar for each row
+    await pick(wrapper, 'query-chart-type', 'bar')
+    await vi.waitFor(() => expect(echarts.option!.series[0].type).toBe('bar'))
+    expect(echarts.option!.xAxis.data).toEqual(['2020-01-01', '2020-01-02', '2020-01-03', '2020-01-01', '2020-01-02', '2020-01-03'])
+    // x and y: the station ids on the x axis, the one number chosen of the numbers there are
+    await pick(wrapper, 'query-chart-x', 'station_id')
+    await vi.waitFor(() => expect(echarts.option!.xAxis.name).toBe('station_id'))
+    expect(echarts.option!.series[0].data).toEqual([11, 12, 13, 21, 22, 23])
+    expect(picker(wrapper, 'query-chart-y').props('modelValue')).toEqual(['temperature_air_mean_2m'])
+  })
+
+  it('says why the type cannot draw the column chosen, and draws again when the choice is mended', async () => {
+    const wrapper = await mountQuery()
+    await openChart(wrapper, SERIES)
+    await pick(wrapper, 'query-chart-x', 'station_id')
+    expect(byId(wrapper, 'query-chart-none').text()).toContain('Lines need a time, a date or a number on the x axis')
+    await pick(wrapper, 'query-chart-type', 'scatter')
+    expect(byId(wrapper, 'query-chart-none').text()).toContain('Points need a number on the x axis')
+    await pick(wrapper, 'query-chart-y', [])
+    expect(byId(wrapper, 'query-chart-none').text()).toContain('Choose at least one column of numbers')
+    await pick(wrapper, 'query-chart-type', 'bar')
+    echarts.option = null
+    await pick(wrapper, 'query-chart-y', ['temperature_air_mean_2m'])
+    expect(byId(wrapper, 'query-chart-none').exists()).toBe(false)
+    // drawn again, in the stage that came back with the chart
+    await vi.waitFor(() => expect(echarts.option?.series[0].type).toBe('bar'))
+  })
+
+  it('keeps what is picked for a result while its columns are the same, and takes the automatic choice back when a query has other columns', async () => {
+    const wrapper = await mountQuery()
+    await openChart(wrapper, SERIES)
+    await pick(wrapper, 'query-chart-split', 'none')
+    await pick(wrapper, 'query-chart-type', 'bar')
+    // the same query again: the same columns, the same choice
+    await run(wrapper, SERIES)
+    expect(picker(wrapper, 'query-chart-type').props('modelValue')).toBe('bar')
+    expect(picker(wrapper, 'query-chart-split').props('modelValue')).toBe('none')
+    // another query with the same columns keeps it, one with other columns does not
+    await run(wrapper, SERIES.replace('ORDER BY 2, 1', 'ORDER BY 1, 2'))
+    expect(picker(wrapper, 'query-chart-type').props('modelValue')).toBe('bar')
+    await run(wrapper, MEAN)
+    expect(picker(wrapper, 'query-chart-type').props('modelValue')).toBe('bar')
+    expect(picker(wrapper, 'query-chart-x').props('modelValue')).toBe('name')
+    expect(picker(wrapper, 'query-chart-y').props('modelValue')).toEqual(['mean'])
+    expect(byId(wrapper, 'query-chart-reset').exists()).toBe(false)
+    // and back to the first columns: the pick was not kept
+    await run(wrapper, SERIES)
+    expect(picker(wrapper, 'query-chart-type').props('modelValue')).toBe('line')
+    expect(picker(wrapper, 'query-chart-split').props('modelValue')).toBe('all')
+  })
+
+  it('takes the reader back to the automatic choice on its button', async () => {
+    const wrapper = await mountQuery()
+    await openChart(wrapper, SERIES)
+    await pick(wrapper, 'query-chart-split', 'none')
+    await pick(wrapper, 'query-chart-type', 'bar')
+    await byId(wrapper, 'query-chart-reset').trigger('click')
+    await flushPromises()
+    expect(picker(wrapper, 'query-chart-type').props('modelValue')).toBe('line')
+    expect(picker(wrapper, 'query-chart-split').props('modelValue')).toBe('all')
+    expect(byId(wrapper, 'query-chart-reset').exists()).toBe(false)
+  })
+
+  it('offers the text columns beside the x axis to split by, all of them first and none last, and any column as x', async () => {
+    const wrapper = await mountQuery()
+    await openChart(wrapper, SERIES)
+    expect(picker(wrapper, 'query-chart-split').props('items')).toEqual([{ label: 'All text columns (default)', value: 'all' }, { label: 'station_id', value: 'column:station_id' }, { label: 'None', value: 'none' }])
+    expect(picker(wrapper, 'query-chart-x').props('items').map((item: { value: string }) => item.value)).toEqual(['timestamp', 'station_id', 'temperature_air_mean_2m'])
+    expect(picker(wrapper, 'query-chart-type').props('items').map((item: { label: string }) => item.label)).toEqual(['Lines', 'Bars', 'Points'])
+    // the numbers but the x axis
+    expect(picker(wrapper, 'query-chart-y').props('items').map((item: { value: string }) => item.value)).toEqual(['temperature_air_mean_2m'])
+    await pick(wrapper, 'query-chart-x', 'temperature_air_mean_2m')
+    expect(picker(wrapper, 'query-chart-y').props('items')).toEqual([])
+  })
+
+  it('writes the statistics of an integer column with no thousands separator, and counts the different values exactly', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, `SELECT 2019 AS year, 1234.5 AS amount, i % 3 AS rest FROM range(6) t(i) UNION ALL SELECT 2020, 99999.5, 7`)
+    await byId(wrapper, 'query-view-columns').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'query-column-card').exists()).toBe(true))
+    const cards = byId(wrapper, 'query-columns').findAll('[data-testid="query-column-card"]')
+    const facts = (card: (typeof cards)[number]) => Object.fromEntries(card.findAll('dt').map((term, index) => [term.text(), card.findAll('dd')[index]!.text()]))
+    expect(facts(cards[0]!)).toMatchObject({ Smallest: '2019', Largest: '2020' })
+    expect(facts(cards[0]!).Mean).toBe('2019.143')
+    // the decimals of an amount keep it, and the rows and the different values are counted
+    expect(facts(cards[1]!).Largest).toBe('99,999.5')
+    expect(facts(cards[2]!)['Different values']).toBe('4')
+    expect(cards[2]!.text()).not.toContain('≈')
+  })
+
   it('moves between the views with the arrow keys, as a set of tabs does', async () => {
     const wrapper = await mountQuery()
     await run(wrapper, MEAN)

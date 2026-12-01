@@ -1829,7 +1829,10 @@
         "empty": "De zoekopdracht gaf geen rijen, dus er valt niets te tekenen.",
         "no-number": "Het resultaat heeft geen kolom met getallen, dus er valt niets te tekenen. Voeg er een toe, bijvoorbeeld een gemiddelde.",
         "several-times": "Het resultaat heeft meer dan één tijdkolom, en een grafiek heeft er precies één nodig. Laat er een weg.",
-        "shape": "Dit resultaat heeft geen grafiek. Een grafiek heeft een tijd of een datum nodig (of een eerste kolom met hele getallen, zoals een jaar) en getallen, een tekst en een getal, of twee getallen."
+        "shape": "Dit resultaat heeft geen grafiek. Een grafiek heeft een tijd of een datum nodig (of een eerste kolom met hele getallen, zoals een jaar) en getallen, een tekst en een getal, of twee getallen.",
+        "no-y": "Kies minstens één kolom met getallen voor de y-as.",
+        "x-line": "Lijnen hebben een tijd, een datum of een getal op de x-as nodig, en deze kolom is dat niet. Kies een andere kolom of staven.",
+        "x-scatter": "Punten hebben een getal op de x-as nodig, en deze kolom is dat niet. Kies een andere kolom of een ander soort."
       },
       "altLine": "Lijngrafiek van {y} over {x}, {lines} lijnen",
       "altBar": "Staafgrafiek van {value} voor elke {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "De grafiek tekent de eerste {drawn} van {total} lijnen.",
       "cappedBars": "De grafiek tekent de eerste {drawn} van {total} staven.",
       "failed": "De grafiek kon niet worden getekend.",
-      "hint": "De grafiek toont het resultaat dat je browser bewaart en vraagt de server om niets. De tabel heeft dezelfde waarden."
+      "hint": "De grafiek toont het resultaat dat je browser bewaart en vraagt de server om niets. De tabel heeft dezelfde waarden.",
+      "settings": "Instellingen van de grafiek",
+      "type": "Soort grafiek",
+      "types": {
+        "line": "Lijnen",
+        "bar": "Staven",
+        "scatter": "Punten"
+      },
+      "x": "x-as",
+      "y": "y-as",
+      "yPlaceholder": "Kies de getallen",
+      "split": "Splitsen op",
+      "splitAll": "Alle tekstkolommen (standaard)",
+      "splitNone": "Geen",
+      "auto": "Terug naar de automatische keuze"
     },
     "columns": {
       "loading": "De statistieken worden gelezen…",

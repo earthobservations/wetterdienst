@@ -340,6 +340,7 @@ interface Same { en?: string[], de?: string[], why: string }
 
 const UI_SAME: Record<string, Same> = {
   'queryPage.longLabel': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: 'the suffix `.long` of a table\'s name, which is SQL and no word' },
+  'queryPage.chart.types.scatter': { en: ['fr'], why: COGNATE },
   'queryPage.exportCsv': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: `the name of a file format, CSV (${NAME})` },
   'queryPage.planOnly': { en: ['da', 'de-hh', 'de', 'es', 'fr', 'nl', 'pl'], why: `the plan of a query, a word of the databases' own language: ${COGNATE}` },
   'queryPage.planTitle': { en: ['da', 'de-hh', 'de', 'es', 'fr', 'nl', 'pl'], why: `the plan of a query, a word of the databases' own language: ${COGNATE}` },

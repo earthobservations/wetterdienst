@@ -1829,7 +1829,10 @@
         "empty": "Zapytanie nie dało żadnych wierszy, więc nie ma czego rysować.",
         "no-number": "Wynik nie ma żadnej kolumny z liczbami, więc nie ma czego rysować. Dodaj taką, na przykład średnią.",
         "several-times": "Wynik ma więcej niż jedną kolumnę czasu, a wykres potrzebuje dokładnie jednej. Usuń jedną.",
-        "shape": "Ten wynik nie ma wykresu. Wykres potrzebuje czasu lub daty (albo pierwszej kolumny liczb całkowitych, jak rok) i liczb, tekstu i jednej liczby albo dwóch liczb."
+        "shape": "Ten wynik nie ma wykresu. Wykres potrzebuje czasu lub daty (albo pierwszej kolumny liczb całkowitych, jak rok) i liczb, tekstu i jednej liczby albo dwóch liczb.",
+        "no-y": "Wybierz co najmniej jedną kolumnę z liczbami dla osi y.",
+        "x-line": "Linie potrzebują czasu, daty lub liczby na osi x, a ta kolumna nią nie jest. Wybierz inną kolumnę albo słupki.",
+        "x-scatter": "Punkty potrzebują liczby na osi x, a ta kolumna nią nie jest. Wybierz inną kolumnę albo inny typ."
       },
       "altLine": "Wykres liniowy {y} względem {x}, linii: {lines}",
       "altBar": "Wykres słupkowy {value} dla każdej wartości {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "Wykres rysuje pierwsze {drawn} z {total} linii.",
       "cappedBars": "Wykres rysuje pierwsze {drawn} z {total} słupków.",
       "failed": "Nie udało się narysować wykresu.",
-      "hint": "Wykres pokazuje wynik przechowywany w twojej przeglądarce i o nic nie prosi serwera. Tabela ma te same wartości."
+      "hint": "Wykres pokazuje wynik przechowywany w twojej przeglądarce i o nic nie prosi serwera. Tabela ma te same wartości.",
+      "settings": "Ustawienia wykresu",
+      "type": "Typ wykresu",
+      "types": {
+        "line": "Linie",
+        "bar": "Słupki",
+        "scatter": "Punkty"
+      },
+      "x": "Oś x",
+      "y": "Oś y",
+      "yPlaceholder": "Wybierz liczby",
+      "split": "Podziel według",
+      "splitAll": "Wszystkie kolumny tekstowe (domyślnie)",
+      "splitNone": "Brak",
+      "auto": "Wróć do wyboru automatycznego"
     },
     "columns": {
       "loading": "Odczytywanie statystyk…",

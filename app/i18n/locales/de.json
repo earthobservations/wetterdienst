@@ -1829,7 +1829,10 @@
         "empty": "Die Abfrage gab keine Zeilen zurück, es gibt also nichts zu zeichnen.",
         "no-number": "Das Ergebnis hat keine Spalte mit Zahlen, es gibt also nichts zu zeichnen. Füge eine hinzu, etwa einen Mittelwert.",
         "several-times": "Das Ergebnis hat mehr als eine Zeitspalte, und ein Diagramm braucht genau eine. Lasse eine weg.",
-        "shape": "Dieses Ergebnis hat kein Diagramm. Ein Diagramm braucht eine Zeit oder ein Datum (oder eine erste Spalte mit ganzen Zahlen, etwa ein Jahr) und Zahlen, einen Text und eine Zahl oder zwei Zahlen."
+        "shape": "Dieses Ergebnis hat kein Diagramm. Ein Diagramm braucht eine Zeit oder ein Datum (oder eine erste Spalte mit ganzen Zahlen, etwa ein Jahr) und Zahlen, einen Text und eine Zahl oder zwei Zahlen.",
+        "no-y": "Wähle mindestens eine Spalte mit Zahlen für die y-Achse.",
+        "x-line": "Linien brauchen eine Zeit, ein Datum oder eine Zahl auf der x-Achse, und diese Spalte ist keines davon. Wähle eine andere Spalte oder Balken.",
+        "x-scatter": "Punkte brauchen eine Zahl auf der x-Achse, und diese Spalte ist keine. Wähle eine andere Spalte oder einen anderen Typ."
       },
       "altLine": "Liniendiagramm von {y} über {x}, {lines} Linien",
       "altBar": "Balkendiagramm von {value} für jedes {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "Das Diagramm zeichnet die ersten {drawn} von {total} Linien.",
       "cappedBars": "Das Diagramm zeichnet die ersten {drawn} von {total} Balken.",
       "failed": "Das Diagramm konnte nicht gezeichnet werden.",
-      "hint": "Das Diagramm zeigt das Ergebnis, das in deinem Browser liegt, und fragt den Server nach nichts. Die Tabelle hat dieselben Werte."
+      "hint": "Das Diagramm zeigt das Ergebnis, das in deinem Browser liegt, und fragt den Server nach nichts. Die Tabelle hat dieselben Werte.",
+      "settings": "Einstellungen des Diagramms",
+      "type": "Diagrammtyp",
+      "types": {
+        "line": "Linien",
+        "bar": "Balken",
+        "scatter": "Punkte"
+      },
+      "x": "x-Achse",
+      "y": "y-Achse",
+      "yPlaceholder": "Zahlen wählen",
+      "split": "Aufteilen nach",
+      "splitAll": "Alle Textspalten (Standard)",
+      "splitNone": "Keine",
+      "auto": "Zurück zur automatischen Wahl"
     },
     "columns": {
       "loading": "Die Statistik wird gelesen …",

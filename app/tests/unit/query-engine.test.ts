@@ -234,11 +234,34 @@ describe('what the page reads of a result: the kinds of its columns, more rows f
     await engine.run(`SELECT station_id, value, timestamp FROM dwd.observation."daily/climate_summary" v ORDER BY 1, 2, timestamp`)
     const summary = await engine.summarize()
     expect(summary.map(column => column.name)).toEqual(['station_id', 'value', 'timestamp'])
-    expect(summary[0]).toMatchObject({ type: 'VARCHAR', count: 5, nulls: 0, nullPercent: 0, min: '01975', max: '03987', mean: null, std: null, distinct: 2 })
+    expect(summary[0]).toMatchObject({ type: 'VARCHAR', count: 5, nulls: 0, nullPercent: 0, min: '01975', max: '03987', mean: null, std: null, distinct: 2, distinctExact: true })
     expect(summary[1]).toMatchObject({ type: 'DOUBLE', count: 5, nulls: 1, nullPercent: 20, min: '0.5', max: '4.0' })
     expect(Number(summary[1]!.mean)).toBeCloseTo(2.125, 3)
     expect(Number(summary[1]!.std)).toBeGreaterThan(0)
     expect(summary[2]).toMatchObject({ type: 'TIMESTAMP', min: '2020-01-01 00:00:00', max: '2020-01-02 00:00:00', mean: null })
+  })
+
+  it('counts the different values of each column where SUMMARIZE only estimates them: exactly, in the same call, never above the rows', async () => {
+    await engine.run(`SELECT i % 7 AS seven, i AS own, CAST(i AS VARCHAR) AS text, CASE WHEN i % 2 = 0 THEN NULL ELSE i % 3 END AS gaps, [i % 2] AS list, "x"."a" FROM (SELECT i, {'a': i % 5} AS "x" FROM range(300) t(i))`)
+    const summary = await engine.summarize()
+    expect(summary.map(column => [column.name, column.distinct, column.distinctExact])).toEqual([['seven', 7, true], ['own', 300, true], ['text', 300, true], ['gaps', 3, true], ['list', 2, true], ['a', 5, true]])
+    // a null is no value that is different from the others
+    expect(summary.find(column => column.name === 'gaps')).toMatchObject({ nulls: 150, count: 300 })
+  })
+
+  it('says the estimate is one where the result is over the rows it counts exactly, and keeps it to the rows that have a value', async () => {
+    await engine.run(`SELECT i AS own, CASE WHEN i % 2 = 0 THEN NULL ELSE i END AS half FROM range(1000) t(i)`)
+    const estimated = await engine.summarize(undefined, 10)
+    expect(estimated.map(column => column.distinctExact)).toEqual([false, false])
+    expect(estimated[0]!.distinct).toBeLessThanOrEqual(1000)
+    expect(estimated[1]!.distinct).toBeLessThanOrEqual(500)
+    expect(estimated[0]!.distinct).toBeGreaterThan(900)
+    expect((await engine.summarize()).map(column => [column.distinct, column.distinctExact])).toEqual([[1000, true], [500, true]])
+  })
+
+  it('counts a column named with a quote and a reserved word', async () => {
+    await engine.run(`SELECT 1 AS "select", 2 AS "a""b"`)
+    expect((await engine.summarize()).map(column => [column.name, column.distinct])).toEqual([['select', 1], ['a"b', 1]])
   })
 
   it('summarizes a result of no rows, and one of a single value', async () => {

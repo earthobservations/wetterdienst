@@ -5,6 +5,7 @@ import { columnOf, ipcOf } from './arrow-columns'
 import { plainRows } from './arrow-rows'
 import { quoteIdentifier } from './query-catalog'
 import { EXPORT_FILE, HARDENING } from './query-hardening'
+import { isNumericType } from './query-summary'
 
 // The DuckDB of the Query page (GH-4554): started once, shut (`query-hardening.ts`), loaded with the rows the page fetched as tables
 // named as the query names them (`<provider>.<network>.<table>`: a database is attached for each provider, in memory, with a schema
@@ -33,6 +34,9 @@ export interface LoadedTable {
   data: Record<string, (string | number | Date | null)[]>
 }
 
+/** The rows with no value, from their share of the rows */
+const nulls = (count: number, percent: number) => Math.round(count * percent / 100)
+
 /** What a result column holds, as far as a chart needs: a date or timestamp, an integer, another number, a text, or anything else */
 export type ColumnKind = 'time' | 'integer' | 'number' | 'text' | 'other'
 
@@ -51,9 +55,13 @@ export interface ColumnSummary {
   /** The mean and the standard deviation, of a number column only */
   mean: string | null
   std: string | null
-  /** The number of different values, as DuckDB estimates it */
+  /** The number of different values: counted where the result is small enough (`distinctExact`), else DuckDB's estimate, at most the rows that have a value */
   distinct: number | null
+  distinctExact: boolean
 }
+
+/** The rows of a result up to which the different values of each column are counted, not estimated: the result is held here, and counting is a pass over it */
+export const EXACT_DISTINCT_ROWS = 500_000
 
 export interface QueryResult {
   columns: string[]
@@ -183,27 +191,43 @@ export class QueryEngine {
    * estimated number of different values. A statement of the page's own, run through the same engine and its queue and under the same
    * settings: the reader's query still may be only a SELECT or a WITH.
    */
-  summarize(signal?: AbortSignal): Promise<ColumnSummary[]> {
+  summarize(signal?: AbortSignal, exactUpTo = EXACT_DISTINCT_ROWS): Promise<ColumnSummary[]> {
     return this.enqueue(async () => {
       const rows = plainRows(await this.backend.query(`SUMMARIZE SELECT * FROM ${RESULT}`, signal))
       const text = (value: unknown) => value === null || value === undefined ? null : String(value)
       const number = (value: unknown) => typeof value === 'number' ? value : Number(value ?? 0)
-      return rows.map((row) => {
+      // SUMMARIZE's number of different values is an estimate, which can be above the rows or the true number: where the result is small
+      // enough the values are counted, in one pass over the result of every column, in the same call
+      let exact: Record<string, unknown> | null = null
+      if (rows.length && Math.max(...rows.map(row => number(row.count))) <= exactUpTo) {
+        const quote = (name: unknown) => `"${String(name).replace(/"/g, '""')}"`
+        try {
+          const counted = plainRows(await this.backend.query(`SELECT ${rows.map((row, index) => `count(DISTINCT ${quote(row.column_name)}) AS d${index}`).join(', ')} FROM ${RESULT}`, signal))
+          exact = counted[0] ?? null
+        }
+        catch (error) {
+          // a column of a type that cannot be counted (or a cancelled call): the estimate stands, and a cancelled call is told as it was
+          if (signal?.aborted)
+            throw error
+        }
+      }
+      return rows.map((row, index) => {
         const count = number(row.count)
         const nullPercent = number(row.null_percentage)
         // DuckDB gives a mean of a timestamp too: only a number's is one that says anything here
-        const numeric = /^(?:U?(?:TINY|SMALL|BIG|HUGE)?INT(?:EGER)?|FLOAT|DOUBLE|DECIMAL)\b/i.test(String(row.column_type))
+        const numeric = isNumericType(String(row.column_type))
         return {
           name: String(row.column_name),
           type: String(row.column_type),
           count,
-          nulls: Math.round(count * nullPercent / 100),
+          nulls: nulls(count, nullPercent),
           nullPercent,
           min: text(row.min),
           max: text(row.max),
           mean: numeric ? text(row.avg) : null,
           std: numeric ? text(row.std) : null,
-          distinct: row.approx_unique === null || row.approx_unique === undefined ? null : number(row.approx_unique),
+          distinct: exact ? number(exact[`d${index}`]) : row.approx_unique === null || row.approx_unique === undefined ? null : Math.min(number(row.approx_unique), count - nulls(count, nullPercent)),
+          distinctExact: exact !== null,
         }
       })
     })

@@ -1829,7 +1829,10 @@
         "empty": "La query non ha dato righe, quindi non c'è nulla da disegnare.",
         "no-number": "Il risultato non ha nessuna colonna di numeri, quindi non c'è nulla da disegnare. Aggiungine una, per esempio una media.",
         "several-times": "Il risultato ha più di una colonna di tempo, e un grafico ne vuole esattamente una. Eliminane una.",
-        "shape": "Questo risultato non ha un grafico. Un grafico vuole un tempo o una data (o una prima colonna di numeri interi, come un anno) e numeri, un testo e un numero, oppure due numeri."
+        "shape": "Questo risultato non ha un grafico. Un grafico vuole un tempo o una data (o una prima colonna di numeri interi, come un anno) e numeri, un testo e un numero, oppure due numeri.",
+        "no-y": "Scegli almeno una colonna di numeri per l'asse y.",
+        "x-line": "Le linee richiedono un tempo, una data o un numero sull'asse x, e questa colonna non lo è. Scegli un'altra colonna o le barre.",
+        "x-scatter": "I punti richiedono un numero sull'asse x, e questa colonna non lo è. Scegli un'altra colonna o un altro tipo."
       },
       "altLine": "Grafico a linee di {y} secondo {x}, {lines} linee",
       "altBar": "Grafico a barre di {value} per ogni {category}",
@@ -1838,7 +1841,21 @@
       "cappedLines": "Il grafico disegna le prime {drawn} linee su {total}.",
       "cappedBars": "Il grafico disegna le prime {drawn} barre su {total}.",
       "failed": "Non è stato possibile disegnare il grafico.",
-      "hint": "Il grafico mostra il risultato che il tuo browser tiene e non chiede nulla al server. La tabella ha gli stessi valori."
+      "hint": "Il grafico mostra il risultato che il tuo browser tiene e non chiede nulla al server. La tabella ha gli stessi valori.",
+      "settings": "Impostazioni del grafico",
+      "type": "Tipo di grafico",
+      "types": {
+        "line": "Linee",
+        "bar": "Barre",
+        "scatter": "Punti"
+      },
+      "x": "Asse x",
+      "y": "Asse y",
+      "yPlaceholder": "Scegli i numeri",
+      "split": "Dividi per",
+      "splitAll": "Tutte le colonne di testo (predefinito)",
+      "splitNone": "Nessuna",
+      "auto": "Torna alla scelta automatica"
     },
     "columns": {
       "loading": "Lettura delle statistiche…",

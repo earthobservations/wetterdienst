@@ -294,6 +294,71 @@ test.describe('the query page on a wide screen', () => {
     expect(seen.foreign).toEqual([])
   })
 
+  test('picks the type, the x and y columns and the split of the chart, and takes the automatic choice back', async ({ page, baseURL }) => {
+    const seen = await open(page, baseURL!)
+    await run(page, SERIES)
+    await page.getByTestId('query-view-chart').click()
+    const stage = page.getByTestId('query-chart-stage')
+    await expect(stage).toHaveAttribute('data-chart-kind', 'line')
+    const choose = async (picker: string, option: string) => {
+      await page.getByTestId(picker).click()
+      await page.getByRole('option', { name: option, exact: true }).click()
+    }
+    // the pickers start on the automatic choice
+    await expect(page.getByTestId('query-chart-type')).toContainText('Lines')
+    await expect(page.getByTestId('query-chart-x')).toContainText('timestamp')
+    await expect(page.getByTestId('query-chart-y')).toContainText('temperature_air_mean_2m')
+    await expect(page.getByTestId('query-chart-split')).toContainText('All text columns (default)')
+    await expect(page.getByTestId('query-chart-reset')).toHaveCount(0)
+    // split by none: one line (the legend names two, split by the station)
+    await expect(stage).toContainText('00011')
+    await choose('query-chart-split', 'None')
+    await expect(stage).not.toContainText('00011')
+    await expect(page.getByTestId('query-chart-reset')).toBeVisible()
+    // the type: bars, and points, which a time cannot be the x axis of
+    await choose('query-chart-type', 'Bars')
+    await expect(stage).toHaveAttribute('data-chart-kind', 'bar')
+    await choose('query-chart-type', 'Points')
+    await expect(page.getByTestId('query-chart-none')).toContainText('Points need a number on the x axis')
+    // the x axis: the number, against which there is nothing else to draw until the y axis has another
+    await choose('query-chart-type', 'Lines')
+    await choose('query-chart-x', 'station_id')
+    await expect(page.getByTestId('query-chart-none')).toContainText('Lines need a time, a date or a number on the x axis')
+    await choose('query-chart-type', 'Bars')
+    await expect(stage).toHaveAttribute('data-chart-kind', 'bar')
+    await expect(stage).toContainText('station_id')
+    // the y axis: its menu offers the number columns but the x axis's
+    await page.getByTestId('query-chart-y').click()
+    await expect(page.getByRole('option', { name: 'temperature_air_mean_2m' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    // back to the automatic choice, and kept where the columns are the same, taken away where a query has other ones
+    await page.getByTestId('query-chart-reset').click()
+    await expect(stage).toHaveAttribute('data-chart-kind', 'line')
+    await expect(page.getByTestId('query-chart-reset')).toHaveCount(0)
+    await choose('query-chart-type', 'Bars')
+    await run(page, SERIES)
+    await expect(page.getByTestId('query-chart-type')).toContainText('Bars')
+    await run(page, MEAN)
+    await expect(page.getByTestId('query-chart-reset')).toHaveCount(0)
+    await expect(page.getByTestId('query-chart-x')).toContainText('name')
+    // the picks asked the server for nothing
+    expect(seen.values).toHaveLength(3)
+    expect(seen.foreign).toEqual([])
+  })
+
+  test('says the statistics of the columns with no thousands separator in an integer column, and counts the different values', async ({ page, baseURL }) => {
+    await open(page, baseURL!)
+    await run(page, `SELECT 2019 AS year, i % 3 AS rest FROM range(6) t(i) UNION ALL SELECT 2020, 7`)
+    await page.getByTestId('query-view-columns').click()
+    const cards = page.getByTestId('query-column-card')
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first()).toContainText('2019')
+    await expect(cards.first()).toContainText('2019.143')
+    await expect(cards.first()).not.toContainText('2,019')
+    await expect(cards.nth(1)).toContainText('Different values')
+    await expect(cards.nth(1)).not.toContainText('≈')
+  })
+
   test('says why a result has no chart', async ({ page, baseURL }) => {
     await open(page, baseURL!)
     await run(page, `SELECT station_id, name FROM ${STATIONS} WHERE region = 'Bayern'`)
@@ -320,6 +385,15 @@ test.describe('the query page on a phone', () => {
     // nor does the chart or the statistics of the columns
     await page.getByTestId('query-view-chart').click()
     await expect(page.getByTestId('query-chart-stage')).toHaveAttribute('data-drawn', 'true')
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    // the pickers of the chart, one under the other, and with a menu open
+    await page.getByTestId('query-chart-type').click()
+    await expect(page.getByRole('option', { name: 'Bars' })).toBeVisible()
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await page.getByRole('option', { name: 'Bars' }).click()
+    await page.getByTestId('query-chart-y').click()
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await page.keyboard.press('Escape')
     expect(await sideways()).toBeLessThanOrEqual(0)
     await page.getByTestId('query-view-columns').click()
     await expect(page.getByTestId('query-column-card')).toHaveCount(2)
