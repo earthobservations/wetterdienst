@@ -31,9 +31,11 @@ STATION_LIST = (
     "AFA00409951,30.283,62.033,550.0,,CHAR-BURJACK,,,,,AF\n"
     "AGM00060676,23.4833,11.2333,912.0,,IN-EZZANE,,,60676,,DZ\n"
     "AGM00060685,22.3167,1.1167,392.0,,BIDON 5,,,60685,,DZ\n"
+    "ASN00073151,-34.428,147.512,280.5,,TEMORA AIRPORT,,,95722,,AU\n"
     "GMI0000EDDH,53.6304,9.9882,16.1,,HAMBURG,,,,EDDH,DE\n"
     "USW00003047,31.6219,-102.8072,830.3,TX,MONAHANS 6 ENE,,,,,US\n"
     "USW00023174,33.9381,-118.3867,29.6,CA,LOS ANGELES INTL AP,,,72295,KLAX,US\n"
+    "USW00094060,48.3083,-105.1017,635.5,MT,WOLF POINT 29 ENE,,,,,US\n"
 )
 
 # rows of `ghcnh-inventory.txt` as NOAA publishes it (read 2026-12-01, the file last modified 2026-10-21): the number
@@ -55,6 +57,9 @@ INVENTORY = (
     "AGM00060676 2026      1     0     0     0     0     0     0     0     0     0     0     0\n"
     "AGM00060685 2012     59    53     7     0     0     0   667   625   640   640   637   688\n"
     "AGM00060685 2025    503   483   605   596   601   603   664   460   490   608    50     0\n"
+    # a station of another kind that begins in January 2005 keeps its start (the 83 of 182 that are no USW)
+    "ASN00073151 2005      3   224   247   240   245   240   247   248   240   246   240   248\n"
+    "ASN00073151 2024    744   696   744   720   744   717   744   731   715   242     0     0\n"
     # April 1928 is the first month (a year may begin with months of none)
     "GMI0000EDDH 1928      0     0     0    30     0     0     0     0     0     0     0     0\n"
     "GMI0000EDDH 2025   2217  1978  2204  2155  2228  2133  2215  2120  2046  1839  1434  1488\n"
@@ -62,8 +67,15 @@ INVENTORY = (
     # the file stops in June 2023 for this station, which reports continuously to November 2026 (the review of #4571)
     "USW00003047 2005    743   672   744   720   744   720   744   744   720   744   720   744\n"
     "USW00003047 2023   8928  7998  8928  8640  8916    49     0     0     0     0     0     0\n"
+    # a USW station with another first month: June 1931
+    "USW00023174 1931      0     0     0     0     0   112   101   120    97    62    46   105\n"
     "USW00023174 2025   1076  1176  1171  1060  1155  1120  1150  1046  1030  1134  1231  1240\n"
     "USW00023174 2026   1096   896     0     0     0     0     0     0     0     0     0     0\n"
+    # begins in January 2005 in the inventory, while its file has temperatures from 2001-12-20 (USW00094060 of the 99
+    # USW stations that begin there, 71 with data before)
+    "USW00094060 2005    743   672   744   720   744   720   744   744   720   744   720   744\n"
+    "USW00094060 2006    744   672   744   720   744   720  1040  8928  8639  8906  8640  8925\n"
+    "USW00094060 2023   8927  8039  8925  8628  8916    49     0     0     0     0     0     0\n"
 )
 
 
@@ -99,10 +111,14 @@ def test_hourly_stations_start_on_the_first_day_of_their_first_month_with_report
         # July 2008 is the first month with a report, whatever the later gaps
         "AGM00060676": dt.datetime(2008, 7, 1, tzinfo=UTC),
         "AGM00060685": dt.datetime(2012, 1, 1, tzinfo=UTC),
+        # a station that is no USW one keeps a start of January 2005
+        "ASN00073151": dt.datetime(2005, 1, 1, tzinfo=UTC),
         # a year may begin with months of none: April 1928
         "GMI0000EDDH": dt.datetime(1928, 4, 1, tzinfo=UTC),
-        "USW00003047": dt.datetime(2005, 1, 1, tzinfo=UTC),
-        "USW00023174": dt.datetime(2025, 1, 1, tzinfo=UTC),
+        # the USW stations whose inventory begins in January 2005 have no start, those of another month keep it
+        "USW00003047": None,
+        "USW00023174": dt.datetime(1931, 6, 1, tzinfo=UTC),
+        "USW00094060": None,
     }
     # the last month of a station is not read: the file lags by source, by up to 3.5 years, so none has an end
     assert {span[1] for span in spans.values()} == {None}
@@ -115,18 +131,22 @@ def test_hourly_station_with_no_row_in_the_inventory_keeps_no_start(
     _serve(monkeypatch)
     spans = _spans(NoaaGhcnRequest(parameters=[("hourly", "data")], settings=default_settings))
     assert spans["AFA00409951"] == (None, None)
-    assert len(spans) == 8
+    assert len(spans) == 10
 
 
 @pytest.mark.parametrize(
     ("start", "end", "read"),
     [
-        # 1900: only the stations that began by then, and the one with no row
-        ("1900-01-01", "1900-01-02", ["ACM00078861", "AFA00409951"]),
-        # 1950
-        ("1950-01-01", "1950-01-02", ["ACM00078861", "AFA00409951", "GMI0000EDDH"]),
-        # 2020: Los Angeles began in 2025; the stations whose file stops early in the inventory are read, as every
-        # station is read for every window after its start
+        # 1900: the stations that began by then, the one with no row and the USW ones that have no start
+        ("1900-01-01", "1900-01-02", ["ACM00078861", "AFA00409951", "USW00003047", "USW00094060"]),
+        # 2003: no inventory start is before 2005, but the two USW stations of the January 2005 cluster are read, as
+        # their files have values from 2001
+        (
+            "2003-06-01",
+            "2003-06-02",
+            ["ACM00078861", "AFA00409951", "GMI0000EDDH", "USW00003047", "USW00023174", "USW00094060"],
+        ),
+        # 2020: the stations that began in 2025 or later are left out (none here); every other is read
         (
             "2020-06-01",
             "2020-06-02",
@@ -136,8 +156,11 @@ def test_hourly_station_with_no_row_in_the_inventory_keeps_no_start(
                 "AFA00409951",
                 "AGM00060676",
                 "AGM00060685",
+                "ASN00073151",
                 "GMI0000EDDH",
                 "USW00003047",
+                "USW00023174",
+                "USW00094060",
             ],
         ),
         # November 2025: MONAHANS 6 ENE (USW00003047), whose last row of the file is June 2023, is read
@@ -150,9 +173,11 @@ def test_hourly_station_with_no_row_in_the_inventory_keeps_no_start(
                 "AFA00409951",
                 "AGM00060676",
                 "AGM00060685",
+                "ASN00073151",
                 "GMI0000EDDH",
                 "USW00003047",
                 "USW00023174",
+                "USW00094060",
             ],
         ),
     ],
@@ -174,7 +199,7 @@ def test_hourly_stations_without_a_window_are_all_counted(
     _serve(monkeypatch)
     stations = NoaaGhcnRequest(parameters=[("hourly", "data")], settings=default_settings).all()
     assert station_ids_read(stations) is None
-    assert selected_station_count(stations) == 8
+    assert selected_station_count(stations) == 10
 
 
 def test_the_search_by_id_does_not_read_the_hourly_inventory(
@@ -186,7 +211,7 @@ def test_the_search_by_id_does_not_read_the_hourly_inventory(
     df = request._stations_for_id_search()  # noqa: SLF001
     assert asked == ["ghcnh-station-list.csv"]
     assert df["start_timestamp"].null_count() == df.height
-    assert df.height == 8
+    assert df.height == 10
 
 
 def test_the_hourly_inventory_is_read_once_for_the_list(
@@ -375,3 +400,49 @@ def test_the_first_month_of_a_station_is_taken_across_the_slices_that_hold_its_r
     assert api.read_hourly_inventory(Settings(cache_disable=True), slice_rows=1).rows() == expected
     assert api.read_hourly_inventory(Settings(cache_disable=True), slice_rows=2).rows() == expected
     assert api.read_hourly_inventory(Settings(cache_disable=True)).rows() == expected
+
+
+def test_a_usw_station_of_the_january_2005_cluster_is_read_and_found_by_name_for_a_window_of_2003(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings
+) -> None:
+    """USW00094060 WOLF POINT 29 ENE has temperatures from 2001-12-20 and an inventory that begins in 2005-01 (GH-4569).
+
+    A start of 2005-01 would leave it out of a window of 2003, even named by id; a station of another kind that begins
+    in January 2005 (TEMORA AIRPORT) is left out of it, as is a window of 2003 of a station that begins in 2008.
+    """
+    _serve(monkeypatch)
+    request = NoaaGhcnRequest(
+        parameters=[("hourly", "data")], start="2003-06-01", end="2003-06-02", settings=default_settings
+    )
+    read = station_ids_read(request.all())
+    assert read is not None
+    assert "USW00094060" in read
+    assert "ASN00073151" not in read
+    assert "AGM00060676" not in read
+    assert request.filter_by_name("WOLF POINT 29 ENE").df["station_id"].to_list() == ["USW00094060"]
+    assert request.filter_by_station_id("USW00094060").df["station_id"].to_list() == ["USW00094060"]
+    assert request.filter_by_name("TEMORA AIRPORT").df.is_empty()
+
+
+def test_the_january_2005_exception_is_for_usw_stations_of_that_month_only() -> None:
+    """The exception names the id and the month: another prefix or another first month keeps its start."""
+    firsts = pl.DataFrame(
+        {
+            "station_id": ["USW00094060", "USW00023174", "ASN00073151", "USC00476718", "USW00094061"],
+            "first_month": [
+                dt.date(2005, 1, 1),
+                dt.date(1931, 6, 1),
+                dt.date(2005, 1, 1),
+                dt.date(2005, 1, 1),
+                dt.date(2005, 2, 1),
+            ],
+        }
+    )
+    out = api._starts_to_timestamps(firsts)  # noqa: SLF001
+    assert dict(zip(out["station_id"], out["start_timestamp"], strict=True)) == {
+        "USW00094060": None,
+        "USW00023174": dt.datetime(1931, 6, 1),  # noqa: DTZ001
+        "ASN00073151": dt.datetime(2005, 1, 1),  # noqa: DTZ001
+        "USC00476718": dt.datetime(2005, 1, 1),  # noqa: DTZ001
+        "USW00094061": dt.datetime(2005, 2, 1),  # noqa: DTZ001
+    }

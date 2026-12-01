@@ -914,15 +914,30 @@ def read_hourly_inventory(settings: Settings, *, slice_rows: int = _INVENTORY_SL
     return starts
 
 
+#: the first month the inventory gives a USW station that is no first month: 99 of the 2,966 USW stations begin there
+#: (2026-12-01) and 71 of them have reports in their `_por.psv` file from 2001 to 2004 (USW00094060 WOLF POINT 29 ENE,
+#: from 2001-12-20), where the inventory has nothing before 2005-01. None of the 1,487 stations of the 8 other kinds of
+#: id that were read, nor of the other 256 USW stations (the 106 of 2004-05 among them), starts before its inventory.
+_USW_INVENTORY_FLOOR = dt.date(2005, 1, 1)
+
+
 def _starts_to_timestamps(df: pl.DataFrame) -> pl.DataFrame:
     """Turn the first month with reports into `start_timestamp`: the first day of that month.
 
+    A USW station whose first month is January 2005 has no start: the inventory begins there for them, and their
+    files hold reports from 2001 on (see `_USW_INVENTORY_FLOOR`), so a start would leave them out of the windows
+    before 2005 although they have values. They count for every window, as before the inventory was read.
+
     There is no `end_timestamp`. The inventory lags by source, not alike, and by as much as 3.5 years: none of the
     1,949 USC (COOP) stations has a row after December 2025 although their files run to October 2026, 153 USW stations
-    stop in June 2023 (USW00003047 MONAHANS 6 ENE reports to November 2026), and some USC stations resume after gaps.
-    No rule on its last month kept stations that still report, so a station is never ended by it (GH-4569).
+    stop in June 2023 (USW00003047 MONAHANS 6 ENE reports continuously to November 2026), and some USC stations resume
+    after gaps. No rule on its last month kept stations that still report, so a station is never ended by it (GH-4569).
     """
-    return df.select("station_id", pl.col("first_month").cast(pl.Datetime("us")).alias("start_timestamp"))
+    floor = pl.col("station_id").str.starts_with("USW") & (pl.col("first_month") == _USW_INVENTORY_FLOOR)
+    return df.select(
+        "station_id",
+        pl.when(~floor).then(pl.col("first_month")).cast(pl.Datetime("us")).alias("start_timestamp"),
+    )
 
 
 @dataclass

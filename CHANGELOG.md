@@ -22,9 +22,10 @@ Types of changes:
   report), read from NOAA's `ghcnh-inventory.txt`, so that a window before a station began no
   longer counts it, ranks it or reads its file. The hourly list still has no `end_timestamp`: the
   file lags by source, by up to 3.5 years, so its last month says nothing of when a station
-  stopped. A station the file has no row for has no start and counts for every window. The 93 MB
-  file is parsed once per cached copy (under a second); a body that is no inventory or is cut off
-  is a `DownloadError`; the search by WMO, WIGOS or ICAO id does not read it (GH-4569)
+  stopped. A station the file has no row for has no start, nor have the 99 USW stations whose
+  inventory begins in 2005-01 (71 have data from 2001 to 2004), and they count for every window.
+  The 93 MB file is parsed once per cached copy (under a second); a body that is no inventory or
+  is cut off is a `DownloadError`; the search by WMO, WIGOS or ICAO id does not read it (GH-4569)
 - `interpolate` and `summarize` warn when no station of a parameter's dataset with a record in the
   window is within its distance, where the answer was an empty `values` with no word:
   `no-station-within-distance` names the distance and the option that set it, the nearest station

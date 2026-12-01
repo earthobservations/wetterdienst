@@ -72,8 +72,13 @@ The hourly list (`ghcnh-station-list.csv`) has no record span. `ghcnh-inventory.
 station and year with the number of reports of each month), gives a start: `start_timestamp` is the first day of the
 first month in which the station has a report, so a window before it neither counts the station nor reads its file.
 The file names no element, so it cannot filter the stations of a parameter, and a month with a single report counts.
-All 38,870 stations of the list have a start. A station of the list that the inventory has no row for has none and
-counts for every window; the real list has none.
+A station of the list that the inventory has no row for has no start and counts for every window; the real list has
+none. So have the 99 USW stations (of 2,966) whose first month is January 2005: for them the inventory begins there,
+and 71 of the 99 have reports in their `_por.psv` file from 2001 to 2004 (USW00094060 WOLF POINT 29 ENE from 2001-12-20),
+so a start of 2005-01 would leave them out of a window before 2005 even when they are named by id. The first line of
+the files of 1,842 stations of all 9 kinds of id was read (2026-12-01): none of the 1,487 stations of the 8 other kinds
+and none of the other 256 USW stations (the 106 that begin in 2004-05 among them) has data before its inventory
+start. The other 38,771 stations have a start.
 
 There is no `end_timestamp`. The inventory lags by source, not alike, and by as much as 3.5 years: on 2026-12-01 it was
 last modified 2026-10-21 and its newest month with reports was February 2026, none of the 1,949 USC (COOP) stations has
