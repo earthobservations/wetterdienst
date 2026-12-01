@@ -39,6 +39,13 @@ Types of changes:
   The exception and the status are the same on every surface. A request of several unknown names
   says what the brackets are once, cuts each list to the closest names and, where that is still
   too long for an error, keeps the lists of the first names and drops those of the rest (GH-4547)
+- The refusal of an unknown parameter at a resolution with one dataset (Geosphere's and the EA's
+  `daily/data`, SMHI's) gives the whole `resolution/dataset/parameter`: for
+  `daily/data/precipitation_sum` it is `Did you mean 'daily/data/precipitation_amount'?`, up to
+  two where they are as close, also for the only parameter that starts with the words of the
+  name. Where none is close the list says `Write 'daily/data/<name>'.`. A rename's text is as
+  before, the whole string follows it. Resolutions with several datasets, the exception and the
+  status are unchanged on every surface (GH-4575)
 - The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
   says `short` is the 78 h run and `long` the 168 h run, `min_severity` of `storm_cells` that
   without it cells of every severity are returned, `timestamp` that it is read as UTC unless a time
