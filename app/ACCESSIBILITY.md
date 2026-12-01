@@ -484,6 +484,12 @@ The measure and the day of the day question of Ask the weather (GH-3764, step 2b
   their count only.
 - **Not checked**: a screen reader pass (VoiceOver, NVDA), text spacing (1.4.12), zoom to 200 % (1.4.4) and
   the nine languages besides English and German, which the scans do not cover.
+- **Not yet in the scan** (GH-4560): the Query page (`/query`, GH-4554) and the Explorer's query panel opened with a
+  query and its answer, a syntax error and a failure that says no extension is loaded. Neither is in `PAGES` or among
+  the states of `accessibility.spec.ts` yet, so axe, the hover and the keyboard walk have not seen them: they are
+  to be added with the next full run, which records their baseline (and, for a page, adds its URL to
+  `tests/e2e/accessibility/lighthouse.mjs`, which `tests/unit/lighthouse-urls.test.ts` holds to the spec's pages).
+  Their behaviour is held by `tests/nuxt/components/QueryPanel.test.ts` and `tests/e2e/query.spec.ts`.
 
 ## Lighthouse
 

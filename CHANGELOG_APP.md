@@ -33,6 +33,16 @@ Types of changes:
   columns with units, and the names of the stations. DuckDB loads no extension, so there is no
   Parquet. (GH-4554)
 
+### Changed
+
+- `[Explorer]` The SQL panel is as shut and as quick as the Query page. DuckDB starts with no
+  extension, no file or address it can read, and its settings locked, so a function that lives in an
+  extension (JSON, time zones) now says so: the error DuckDB gives is followed by "This page loads no
+  DuckDB extensions", where it used to advise installing one, which cannot work here. Rows are
+  loaded as one Arrow table instead of one `INSERT` for each 100 rows, which takes a large answer
+  seconds less to load, and a syntax check runs on a connection of its own that Cancel and a newer
+  check stop. Queries and their results are the same. (GH-4560)
+
 ## [0.61.1] - 2026-11-28
 
 Paired with backend 0.203.0; it needs no route newer than 0.195.0 (the Heavy-rainfall tool reads

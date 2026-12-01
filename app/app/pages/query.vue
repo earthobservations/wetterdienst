@@ -10,6 +10,7 @@ import QueryColumns from '~/components/QueryColumns.vue'
 import QueryEditor from '~/components/QueryEditor.vue'
 import QueryTables from '~/components/QueryTables.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
+import { withExtensionNote } from '~/utils/extension-note'
 import { defaultDataset } from '~/utils/query-catalog'
 import { MAX_POINTS, planChart } from '~/utils/query-chart'
 import { describeRequestError } from '~/utils/request-error'
@@ -138,19 +139,14 @@ function describeFailure(value: Failure): string {
     case 'invalid':
       return t(value.key, value.params ?? {})
     case 'parse':
-      return withExtensionNote(t('queryPage.parseFailed', { message: value.message }), value.message)
+      return withExtensionNote(t('queryPage.parseFailed', { message: value.message }), value.message, t)
     case 'start':
       return t('queryPage.startFailed', { error: value.message })
     case 'request':
       return t('queryPage.requestFailed', { table: value.table, detail: describeRequestError(value.error, t) })
     case 'run':
-      return withExtensionNote(t('queryPage.runFailed', { message: value.message }), value.message)
+      return withExtensionNote(t('queryPage.runFailed', { message: value.message }), value.message, t)
   }
-}
-
-/** DuckDB's own words for a function it lacks ("it exists in the parquet extension, INSTALL it") are no advice here: this page loads no extension */
-function withExtensionNote(text: string, message: string): string {
-  return /extension/i.test(message) ? `${text} ${t('queryPage.extensionNote')}` : text
 }
 
 function warningText(warning: { code: string, params: Record<string, string | number> }): string {

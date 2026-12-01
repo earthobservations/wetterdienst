@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import type { RecordBatch } from 'apache-arrow'
+import type { RecordBatch, Vector } from 'apache-arrow'
 import type { Value } from '#shared/types/api'
 // The files of DuckDB-wasm's build with exception handling (every browser since 2022 has it), which Vite
 // publishes under `/_nuxt/` with the app. The build without it is another 39 MB for browsers nobody has, and the
 // one with threads needs a page that is cross-origin isolated.
 import duckdbWorkerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url'
 import duckdbWasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url'
+import { columnOf, ipcOf, listColumnOf } from '~/utils/arrow-columns'
 import { plainRows } from '~/utils/arrow-rows'
+import { withExtensionNote } from '~/utils/extension-note'
+import { HARDENING } from '~/utils/query-hardening'
 import { validateColumns, validateQuery } from '~/utils/query-validator'
 import { field } from '~/utils/values-export'
 
@@ -121,26 +124,30 @@ async function startDuckDB() {
     database = new duckdb.AsyncDuckDB(logger, worker)
     await database.instantiate(duckdbWasmUrl)
 
+    // Shut before anything else is asked of it, the settings the Query page runs too (`query-hardening.ts`, GH-4560): no extension is
+    // installed or loaded, nothing outside the database is read or written, and none of it can be set again. The panel writes no file,
+    // so the one file the settings leave open is never used here; the Content-Security-Policy stops the same requests a second time
     conn = await database.connect()
+    for (const statement of HARDENING)
+      await conn.query(statement)
     db = database
   }
   catch (err: any) {
     // told by the run that waits for it, not by one left behind or the syntax check
     console.error('Failed to initialize DuckDB:', err)
     database?.terminate().catch(() => {})
+    conn = null
     startFailed = true
     // anything can be thrown, `undefined` included, and reading it must not fail the start's promise
     startError = err?.message || t('query.unknownError')
   }
 }
 
-// Load rows into DuckDB's `data` table, stopping before its next batch once `superseded`, or not
+// Load rows into DuckDB's `data` table, stopping before its next step once `superseded`, or not
 // starting when superseded while it waited for the load before it
 async function loadDataIntoDB(rows: Value[], superseded: () => boolean) {
   if (superseded())
     return
-  // Drop table if exists
-  await conn.query('DROP TABLE IF EXISTS data')
 
   // Every column any row carries, in the order they first appear, a DOUBLE where it holds numbers
   // and nothing else but nulls, found in one pass over the rows: the first row alone left out a
@@ -161,43 +168,36 @@ async function loadDataIntoDB(rows: Value[], superseded: () => boolean) {
       kinds.set(col, kind === 'none' || kind === found ? found : 'text')
     }
   }
-  const columns = [...kinds.keys()]
-  const types = { none: 'VARCHAR', number: 'DOUBLE', list: 'VARCHAR[]', text: 'VARCHAR' }
-  const columnDefs = columns.map(col => `"${col}" ${types[kinds.get(col)!]}`).join(', ')
 
-  await conn.query(`CREATE TABLE data (${columnDefs})`)
-
-  // A value as an SQL string, its single quotes escaped
-  const text = (value: unknown) => `'${String(value).replace(/'/g, '\'\'')}'`
-
-  // Insert data in batches to avoid query size limits
-  const batchSize = 100
-  for (let i = 0; i < rows.length; i += batchSize) {
+  // The rows go to DuckDB as an Arrow table, its columns made from buffers (`arrow-columns.ts`) and handed over as one IPC stream, where
+  // each 100 rows were an `INSERT ... VALUES` text (GH-4560). A value of a text column is its text, as the quoted one was
+  const text = (value: unknown) => value === null || value === undefined ? null : String(value)
+  const columns: Record<string, Vector> = {}
+  for (const [col, kind] of kinds) {
     if (superseded())
       return
-    const batch = rows.slice(i, i + batchSize)
-    const values = batch.map((row) => {
-      const vals = columns.map((col) => {
-        const value = field(row, col)
-        if (value === null || value === undefined)
-          return 'NULL'
-        // a list as a list literal, `['01048', '04411']`
-        if (kinds.get(col) === 'list')
-          return `[${(value as unknown[]).map(item => item === null || item === undefined ? 'NULL' : text(item)).join(', ')}]`
-        if (typeof value === 'number')
-          return value
-        return text(value)
-      }).join(', ')
-      return `(${vals})`
-    }).join(', ')
-
-    await conn.query(`INSERT INTO data VALUES ${values}`)
+    const values = rows.map(row => field(row, col))
+    columns[col] = kind === 'list'
+      ? await listColumnOf(values.map(value => Array.isArray(value) ? value.map(text) : null))
+      : kind === 'number'
+        ? await columnOf('DOUBLE', values as (number | null)[])
+        : await columnOf('VARCHAR', values.map(text))
   }
+  const stream = await ipcOf(columns)
+  if (superseded())
+    return
+
+  // Drop table if exists, and create it from the stream: an ordinary table, as the check and the run each have a connection of their
+  // own and a temporary table belongs to the one that made it
+  await conn.query('DROP TABLE IF EXISTS data')
+  if (superseded())
+    return
+  await conn.insertArrowFromIPCStream(stream, { name: 'data', create: true })
 }
 
 // The load of the panel's rows into the table, which a run and the syntax check await rather than
 // load it each, their statements interleaved. A load of newer rows starts once the one before it
-// has ended, which stops before its next batch rather than insert rows nobody will query. A load
+// has ended, which stops before its next step rather than insert rows nobody will query. A load
 // that failed is tried again by the next run (`again`), not by the syntax check at every pause in
 // typing. `lastLoad` is the one started last, which the next waits for even once it is forgotten
 let tableLoad: { rows: Value[], done: Promise<void>, failed: boolean } | null = null
@@ -217,9 +217,45 @@ function loadTable(rows: Value[], { again = false } = {}): Promise<void> {
   return tableLoad.done
 }
 
+// The connections whose statement DuckDB is running, the run's and the syntax check's: leaving a run, or a newer check, cancels them
+const sending = new Set<any>()
+const checking = new Set<any>()
+
+function cancelAll(connections: Set<any>) {
+  for (const connection of connections)
+    connection.cancelSent().catch(() => {})
+}
+
+// A statement sent on a connection of its own, which DuckDB runs a slice at a time between polls, so
+// that leaving its run, or a newer check, can cancel it (GH-2143, GH-4560): `query()` held DuckDB until the statement ended, and the
+// next run and the syntax check waited for it. Its own, as a statement on the connection of a query
+// under way ends that query, and a later run's query on it would meet this one's result being read.
+// The result is read a batch at a time, and no further once `left`, which a cancel, once
+// the statement has ended, no longer stops. Null where it was left
+async function sendOn(sql: string, left: () => boolean, inFlight: Set<any>) {
+  const connection = await db.connect()
+  try {
+    if (left())
+      return null
+    inFlight.add(connection)
+    const reader = await connection.send(sql)
+    const batches: RecordBatch[] = []
+    for await (const batch of reader) {
+      if (left())
+        return null
+      batches.push(batch)
+    }
+    return batches
+  }
+  finally {
+    inFlight.delete(connection)
+    connection.close().catch(() => {})
+  }
+}
+
 // The check the panel waits for. A newer check and unmounting move it on, and a check that is no
 // longer it, or whose rows a Fetch has replaced, tells nothing: its statements may have met the
-// newer rows' load between its DROP and CREATE, and its answer is about text since edited
+// newer rows' load between its DROP and the Arrow insert, and its answer is about text since edited
 let currentCheck = 0
 // a check has answered, or was answering, about rows a Fetch has since replaced: entering
 // query mode checks the query again, rather than show its answer for the rows before (GH-2142)
@@ -228,6 +264,8 @@ let recheck = false
 // Validate query syntax using DuckDB EXPLAIN
 async function validateQuerySyntax() {
   const check = ++currentCheck
+  // the statement of the check before, which tells nothing now: DuckDB stops it rather than run it on
+  cancelAll(checking)
   recheck = false
   // the text checked, as validated, which can be edited while DuckDB starts or the table loads
   const sql = query.value
@@ -283,15 +321,15 @@ async function validateQuerySyntax() {
         return
     }
 
-    // Try to explain the query - this validates syntax
-    await conn.query(`EXPLAIN ${statement}`)
-    if (!current())
+    // Try to explain the query - this validates syntax. On a connection of its own, which a newer check cancels
+    if (!await sendOn(`EXPLAIN ${statement}`, () => !current(), checking) || !current())
       return
 
     // The statement as a subquery, with no row fetched: the statement, not the text, as a `;` or a
     // `--` comment after it would leave the subquery unclosed. Whatever columns it returns, the
     // table shows them
-    await conn.query(`SELECT * FROM (${statement}) LIMIT 0`)
+    if (!await sendOn(`SELECT * FROM (${statement}) LIMIT 0`, () => !current(), checking))
+      return
 
     // If we get here, the syntax is valid
     answer(null)
@@ -299,7 +337,7 @@ async function validateQuerySyntax() {
   catch (err: any) {
     // Extract meaningful error message
     const message = err.message || t('query.syntaxError')
-    answer(message)
+    answer(withExtensionNote(message, message, t))
   }
   finally {
     if (check === currentCheck)
@@ -327,42 +365,11 @@ watch(query, () => {
 // changes nothing: no result handed on, no error, no spinner stopped under a newer run
 let currentRun = 0
 
-// The connection of the run whose query DuckDB is running, which leaving that run cancels
-let sending: any = null
-
-// A query sent on a connection of its own, which DuckDB runs a slice at a time between polls, so
-// that leaving its run can cancel it (GH-2143): `query()` held DuckDB until the query ended, and the
-// next run and the syntax check waited for it. Its own, as a statement on the connection of a query
-// under way ends that query, and a later run's query on it would meet this one's result being read.
-// The result is read a batch at a time, and no further once the run is left, which a cancel, once
-// the query has ended, no longer stops
-async function sendQuery(sql: string, left: () => boolean) {
-  const connection = await db.connect()
-  try {
-    if (left())
-      return null
-    sending = connection
-    const reader = await connection.send(sql)
-    const batches: RecordBatch[] = []
-    for await (const batch of reader) {
-      if (left())
-        return null
-      batches.push(batch)
-    }
-    return batches
-  }
-  finally {
-    if (sending === connection)
-      sending = null
-    connection.close().catch(() => {})
-  }
-}
-
 // Leave the run under way: it hands on no result, and tells no error, when it answers, and DuckDB
 // cancels its query rather than run it to an end nobody waits for
 function leaveRun() {
   currentRun++
-  sending?.cancelSent().catch(() => {})
+  cancelAll(sending)
 }
 
 // A run that failed: its error, over the fetched rows rather than the rows of the query before it,
@@ -431,7 +438,7 @@ async function executeQuery() {
     if (run !== currentRun)
       return
 
-    const batches = await sendQuery(statement, () => run !== currentRun)
+    const batches = await sendOn(statement, () => run !== currentRun, sending)
 
     // left by Cancel, or by a Fetch whose newer rows the result would replace
     if (!batches || run !== currentRun)
@@ -457,7 +464,7 @@ async function executeQuery() {
   catch (err: any) {
     if (run === currentRun) {
       console.error('Query execution error:', err)
-      fail(t('query.queryFailed', { error: err.message }))
+      fail(withExtensionNote(t('query.queryFailed', { error: err.message }), String(err?.message ?? ''), t))
     }
   }
   finally {
@@ -519,6 +526,7 @@ onUnmounted(async () => {
   // run's query is cancelled, as leaving the run any other way cancels it
   leaveRun()
   currentCheck++
+  cancelAll(checking)
   // and a table load under way stops before its next batch
   tableLoad = null
   // a start under way ends before the database it makes can be
