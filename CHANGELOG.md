@@ -42,10 +42,10 @@ Types of changes:
 - The refusal of an unknown parameter at a resolution with one dataset (Geosphere's and the EA's
   `daily/data`, SMHI's) gives the whole `resolution/dataset/parameter`: for
   `daily/data/precipitation_sum` it is `Did you mean 'daily/data/precipitation_amount'?`, up to
-  two where they are as close, also for the only parameter that starts with the words of the
-  name. Where none is close the list says `Write 'daily/data/<name>'.`. A rename's text is as
-  before, the whole string follows it. Resolutions with several datasets, the exception and the
-  status are unchanged on every surface (GH-4575)
+  three where they are as close (the mean first). A name that only starts like a parameter
+  (`precipitation_duration`, `wind_gust_max`) is not guessed at. Where none is close the list says
+  `Write 'daily/data/<name>'.`. A rename's text is as before, the whole string follows it.
+  Resolutions with several datasets, the exception and the status are unchanged (GH-4575)
 - The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
   says `short` is the 78 h run and `long` the 168 h run, `min_severity` of `storm_cells` that
   without it cells of every severity are returned, `timestamp` that it is read as UTC unless a time

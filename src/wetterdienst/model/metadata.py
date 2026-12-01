@@ -551,8 +551,24 @@ def _said_of_other_resolutions(
 # `discharge` is as near to the maximum, the minimum and the mean, and the first of them is no better a guess than the
 # others
 _SECOND_HINT_MARGIN = 0.05
+# the whole strings a hint offers at most where they are this near each other (the mean, the maximum and the minimum)
+_NEAR_HINTS_SHOWN = 3
 # the letters from which the start of a word is taken for the word (`precip`, `humid`, `press`)
 _ABBREVIATION_LENGTH = 4
+# the words of a name that say how a quantity is summarised, by what they say: `precipitation_sum` and
+# `precipitation_amount` are one, `precipitation_max` is not
+_STATISTICS = {
+    "sum": "sum",
+    "total": "sum",
+    "amount": "sum",
+    "mean": "mean",
+    "average": "mean",
+    "avg": "mean",
+    "max": "max",
+    "maximum": "max",
+    "min": "min",
+    "minimum": "min",
+}
 
 
 def _one_dataset_prefix(kind: str, dataset: DatasetModel | None) -> str:
@@ -574,21 +590,36 @@ def _closest_parameters(item: str, models: list[_NamedModel], hints: int) -> lis
     """Name the parameters of a dataset a name is a near spelling of, closest first, at most `hints` of them.
 
     As the hint of a name does, by either of its names and only of the same quantity (`_keeps_the_quantity`), but each
-    parameter once and by its own name, as that is the one to write; a second one is offered only where it is nearly as
-    close as the first (`_SECOND_HINT_MARGIN`), so the names are the several that the caller may mean, not a near
-    guess padded out. None where none is close enough: a wrong guess costs a call, the list of names is the answer.
+    parameter once and by its own name, as that is the one to write. Others are offered beside the closest where they
+    are nearly as close (`_SECOND_HINT_MARGIN`), up to `_NEAR_HINTS_SHOWN` where `hints` allows more than one, so the
+    names are the several that the caller may mean, not a near guess padded out: a name with no statistic
+    (`discharge`) is the mean as likely as the maximum, and the mean comes first. None where none is close enough: a
+    wrong guess costs a call, the list of names is the answer.
     """
     candidates = {name: model for model in models for name in _names(model) if _keeps_the_quantity(item, name)}
     close = difflib.get_close_matches(item, sorted(candidates), n=max(len(candidates), 1), cutoff=_SUGGESTION_CUTOFF)
-    closest: list[tuple[float, _NamedModel]] = []
+    closest: dict[str, tuple[float, _NamedModel]] = {}
     for name in close:
         model = candidates[name]
-        if all(model is not found for _, found in closest):
-            closest.append((_closeness(item, model), model))
-    closest.sort(key=lambda scored: (-round(scored[0], 6), scored[1].name))
-    if closest:
-        return [model.name for score, model in closest[:hints] if score >= closest[0][0] - _SECOND_HINT_MARGIN]
-    return _only_one_of_the_quantity(item, models)
+        closest.setdefault(model.name, (_closeness(item, model), model))
+    if not closest:
+        return _only_one_of_the_quantity(item, models)
+    best = max(score for score, _ in closest.values())
+    near = [(score, model) for score, model in closest.values() if score >= best - _SECOND_HINT_MARGIN]
+    plain_first = not _statistics_of(item.split("_"))
+
+    def order(scored: tuple[float, _NamedModel]) -> tuple[int, float, str]:
+        score, model = scored
+        statistics = _statistics_of(model.name.lower().split("_"))
+        return (0 if plain_first and statistics <= {"mean"} else 1, -round(score, 6), model.name)
+
+    shown = _NEAR_HINTS_SHOWN if hints >= _HINTS_SHOWN else hints
+    return [model.name for _, model in sorted(near, key=order)[:shown]]
+
+
+def _statistics_of(tokens: list[str]) -> frozenset[str]:
+    """Say which statistics the words of a name state (`sum` for `total` and `amount`), none for a plain name."""
+    return frozenset(_STATISTICS[token] for token in tokens if token in _STATISTICS)
 
 
 def _leads_with(token: str, other: str) -> bool:
@@ -597,36 +628,38 @@ def _leads_with(token: str, other: str) -> bool:
 
 
 def _only_one_of_the_quantity(item: str, models: list[_NamedModel]) -> list[str]:
-    """Name the one parameter of a dataset that leads with the same words as `item`, or none where there are several.
+    """Name the one parameter of a dataset that `item` is, up to how its statistic is written, or none.
 
-    A name that is not spelled like any (`precipitation_sum`, `precipitation`) but starts with what only one parameter
-    of the dataset starts with is that parameter, however its statistic is written: `precipitation_amount` is the only
-    precipitation of Geosphere's `daily/data`. The leading token must be the same, and where it is shared by several
-    parameters the first two (`wind_speed`, not `wind_gust`) have to be, as for the quantity of `_keeps_the_quantity`.
-    Where that leaves several (`temperature_air_...`, `discharge`) it is the stem of a group, nothing is guessed, and
-    the list of names, which puts the group first, is the answer.
+    A name that is not spelled like any (`precipitation_sum`, `precipitation`, `precip`) is still the one parameter
+    whose words are the same once the words of a statistic are put aside: `precipitation_amount` is the only
+    precipitation of Geosphere's `daily/data`. Every other word has to be there, in its place, which is stricter than
+    the leading words of `_keeps_the_quantity` (the gust included): a name that only starts alike is another
+    quantity, statistic or unit, and a hint to it is a wrong answer with a right look. `precipitation_duration` is
+    not the amount, `temperature_air_2m` is not `temperature_dew_point_2m`, `wind_gust_max` is not `wind_speed_mean`.
+    What the caller wrote as a statistic must be that of the parameter (`precipitation_max` is no
+    `precipitation_amount`); a name with none may be any. Where that leaves several (`discharge`, of three
+    statistics) nothing is guessed here.
     """
     tokens = item.split("_")
-    for depth in range(1, _QUANTITY_TOKENS + 1):
-        if len(tokens) < depth:
-            break
-        found = {
-            model.name
-            for model in models
-            if all(
-                _leads_with(a, b) for a, b in zip(tokens[:depth], model.name.lower().split("_")[:depth], strict=False)
-            )
-        }
-        if len(found) == 1:
-            return list(found)
-        if not found:
-            break
-    return []
+    stem = [token for token in tokens if token not in _STATISTICS]
+    statistics = _statistics_of(tokens)
+    found = []
+    for model in models:
+        own = model.name.lower().split("_")
+        own_stem = [token for token in own if token not in _STATISTICS]
+        if (
+            stem
+            and len(stem) == len(own_stem)
+            and all(_leads_with(a, b) for a, b in zip(stem, own_stem, strict=True))
+            and (not statistics or statistics == _statistics_of(own))
+        ):
+            found.append(model.name)
+    return found if len(found) == 1 else []
 
 
 def _spelling_hint(
     kind: str, item: str, candidates: list[str], models: list[_NamedModel], prefix: str, hints: int
-) -> tuple[str, set[str]]:
+) -> tuple[str, list[str]]:
     """Write the hint of the closest names by spelling, and the names it offers: none where none is close.
 
     A parameter's or a dataset's has to be of the same quantity (see `_keeps_the_quantity`); where it is not, nothing is
@@ -636,12 +669,20 @@ def _spelling_hint(
     if prefix:
         close = _closest_parameters(item, models, hints)
         offered = " or ".join(f"'{prefix}{name}'" for name in close)
-        return (f" Did you mean {offered}?" if close else ""), set(close)
+        return (f" Did you mean {offered}?" if close else ""), close
     if kind != "resolutions":
         # a near spelling of another quantity is no hint, the list of available names is the answer then
         candidates = [candidate for candidate in candidates if _keeps_the_quantity(item, candidate)]
     close = difflib.get_close_matches(item, candidates, n=1, cutoff=_SUGGESTION_CUTOFF)
-    return (f" Did you mean '{close[0]}'?" if close else ""), set(close)
+    return (f" Did you mean '{close[0]}'?" if close else ""), close
+
+
+def _hinted_place(hinted: list[str], model: _NamedModel) -> int | None:
+    """Give the place of a model among the names a hint offers, before any other (negative), or None where it is not."""
+    for place, name in enumerate(hinted):
+        if name in _names(model):
+            return place - len(hinted)
+    return None
 
 
 def _suggestion_and_ranking(
@@ -692,7 +733,7 @@ def _suggestion_and_ranking(
     if kind == "resolutions" and RENAMED_RESOLUTIONS.get(item_search) in candidates:
         suggestion = f" It was renamed to '{RENAMED_RESOLUTIONS[item_search]}'."
     named_by_rename = re.search(r"'([^']+)'", renamed)
-    hinted = {named_by_rename.group(1)} if named_by_rename else set()
+    hinted = [named_by_rename.group(1)] if named_by_rename else []
     if prefix and named_by_rename:
         # the rename text is as it was; what to write is said after it, whole where the dataset is no choice
         suggestion += f" Write '{prefix}{named_by_rename.group(1)}'."
@@ -720,8 +761,9 @@ def _suggestion_and_ranking(
     suggestion += _said_of_other_resolutions(where_it_is, whole_there, hints - offered_here, has_hint=bool(suggestion))
 
     def bucket(model: _NamedModel) -> int:
-        if hinted & set(_names(model)):
-            return 0
+        place = _hinted_place(hinted, model)
+        if place is not None:
+            return place
         if kind == "resolutions":
             return 1
         if model.name in holders:

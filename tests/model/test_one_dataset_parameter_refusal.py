@@ -13,7 +13,9 @@ Offline: the names are refused from the metadata before anything is read, on eve
 from __future__ import annotations
 
 import asyncio
+import difflib
 import re
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -22,7 +24,13 @@ from starlette.testclient import TestClient
 
 from wetterdienst.api import Wetterdienst
 from wetterdienst.exceptions import InvalidParameterError
-from wetterdienst.model.metadata import UNKNOWN_NAME_LIMIT, parse_parameters
+from wetterdienst.model.metadata import (
+    _SECOND_HINT_MARGIN,
+    UNKNOWN_NAME_LIMIT,
+    _closest_parameters,
+    _only_one_of_the_quantity,
+    parse_parameters,
+)
 from wetterdienst.ui import restapi
 from wetterdienst.ui.cli import cli
 
@@ -83,11 +91,93 @@ def test_a_rename_keeps_its_text_and_is_followed_by_the_whole_string() -> None:
 
 
 def test_several_close_names_are_offered_together_and_a_lone_best_one_is_not_padded() -> None:
-    """`discharge` is as near to the maximum as to the minimum: both are offered. A typo of the mean has one answer."""
+    """`discharge` is as near to the mean, the maximum and the minimum: all three, the mean first (it has no statistic).
+
+    A typo of the mean has one answer, and the plain name of a statistic-less caller starts with the mean at SMHI too.
+    """
     text = _refusal("ea", "hydrology", "daily/data/discharge")
-    assert _hint(text) == "'daily/data/discharge_max' or 'daily/data/discharge_min'"
+    assert _hint(text) == "'daily/data/discharge_mean' or 'daily/data/discharge_max' or 'daily/data/discharge_min'"
+    # the list starts with the names the hint offers, in its order
+    assert text.split("Available parameters (source code in brackets): ")[1].startswith(
+        "discharge_mean (flow-m-86400), discharge_max (flow-max-86400), discharge_min ("
+    )
+    text = _refusal("smhi", "observation", "daily/data/temperature_air_2m")
+    assert _hint(text) == (
+        "'daily/data/temperature_air_mean_2m' or 'daily/data/temperature_air_max_2m' "
+        "or 'daily/data/temperature_air_min_2m'"
+    )
     text = _refusal("smhi", "observation", "daily/data/temprature_air_mean_2m")
     assert _hint(text) == "'daily/data/temperature_air_mean_2m'"
+
+
+def _models(*names: str) -> list[Any]:
+    return [SimpleNamespace(name=name, name_original=name) for name in names]
+
+
+def test_a_name_is_offered_beside_the_closest_only_inside_the_margin() -> None:
+    """`abcdefghij` is 0.952 from `abcdefghijk`, 0.909 from `abcdefghijkl` (inside 0.05) and 0.870 from `...klm`."""
+    scores = {
+        name: difflib.SequenceMatcher(None, name, "abcdefghij").ratio()
+        for name in ("abcdefghijk", "abcdefghijkl", "abcdefghijklm")
+    }
+    first, inside, outside = scores.values()
+    assert first - inside < _SECOND_HINT_MARGIN < first - outside
+    models = _models("abcdefghijklm", "abcdefghijkl", "abcdefghijk")
+    assert _closest_parameters("abcdefghij", models, 3) == ["abcdefghijk", "abcdefghijkl"]
+
+
+def test_a_cut_hint_offers_what_it_is_told_to() -> None:
+    """While the lists of several names are fitted the hint is one name (`hints=1`), as before."""
+    models = _models("discharge_mean", "discharge_max", "discharge_min")
+    assert _closest_parameters("discharge", models, 1) == ["discharge_mean"]
+    assert len(_closest_parameters("discharge", models, 2)) == 3
+
+
+#: a name that only starts like a parameter is another quantity, unit or statistic: the base gave no hint for any
+STARTS_ALIKE = [
+    ("chmi", "observation", "hourly/data/temperature_air_2m"),
+    ("smhi", "observation", "monthly/data/temperature_dew_point_mean_2m"),
+    ("smhi", "observation", "monthly/data/temperature_soil_mean_2m"),
+    ("metno", "frost", "10_minutes/data/wind_speed"),
+    ("metno", "frost", "10_minutes/data/wind_direction"),
+    ("geosphere", "observation", "monthly/data/wind_gust_max"),
+    ("geosphere", "observation", "monthly/data/wind_direction"),
+    ("smhi", "observation", "hourly/data/wind_direction_gust_max"),
+    ("geosphere", "observation", "daily/data/precipitation_duration"),
+    ("geosphere", "observation", "daily/data/precipitation_form"),
+    ("geosphere", "observation", "daily/data/precipitation_snow"),
+    ("geosphere", "observation", "daily/data/precipitation_max"),
+    ("geosphere", "observation", "daily/data/humidity_absolute"),
+    ("geosphere", "observation", "daily/data/radiation_sky_short_wave_diffuse"),
+    ("noaa", "ghcn", "daily/data/distance_to_coast"),
+]
+
+
+@pytest.mark.parametrize(("provider", "network", "asked"), STARTS_ALIKE)
+def test_a_name_that_only_starts_alike_gets_no_whole_string(provider: str, network: str, asked: str) -> None:
+    """A hint to another quantity, unit or statistic is a wrong answer that looks right: the form is told instead."""
+    text = _refusal(provider, network, asked)
+    assert "Did you mean" not in text
+    assert f"Write '{asked.rsplit('/', 1)[0]}/<name>'." in text
+
+
+def test_an_abbreviation_of_several_parameters_is_not_guessed() -> None:
+    """`disch` starts three names of the EA: none of them is the one meant."""
+    text = _refusal("ea", "hydrology", "daily/data/disch")
+    assert "Did you mean" not in text
+    assert "Write 'daily/data/<name>'." in text
+
+
+def test_only_the_statistic_of_a_name_may_differ_from_the_one_parameter() -> None:
+    """`maximum` and `max` are one, `sum` and `amount` are one, `max` and `amount` are not."""
+    assert _hint(_refusal("ea", "hydrology", "daily/data/discharge_maximum")) == "'daily/data/discharge_max'"
+    assert _only_one_of_the_quantity("precipitation_sum", _models("precipitation_amount", "snow_depth")) == [
+        "precipitation_amount"
+    ]
+    assert _only_one_of_the_quantity("precipitation_max", _models("precipitation_amount", "snow_depth")) == []
+    assert _only_one_of_the_quantity("precipitation_form", _models("precipitation_amount")) == []
+    # a name that is a shorter one is no more the parameter than a longer one: snow is no precipitation
+    assert _only_one_of_the_quantity("precipitation", _models("precipitation_snow")) == []
 
 
 def test_none_close_gives_no_guess_and_says_how_to_write_a_name() -> None:
@@ -149,7 +239,7 @@ SURFACES = [
         id="geosphere-hint",
     ),
     pytest.param(
-        "ea", "hydrology", "daily/data/discharge", "Did you mean 'daily/data/discharge_max' or ", id="ea-hint"
+        "ea", "hydrology", "daily/data/discharge", "Did you mean 'daily/data/discharge_mean' or ", id="ea-hint"
     ),
     pytest.param("ea", "hydrology", "daily/data/flow", "Write 'daily/data/<name>'.", id="ea-form"),
     pytest.param("geosphere", "observation", "daily/data/zzz", "Write 'daily/data/<name>'.", id="geosphere-form"),
