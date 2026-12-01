@@ -335,7 +335,7 @@ what the answer is missing:
   a GeoJSON position, the elevation in metres above mean sea level.
 - **`warnings`** is what the answer is missing but did not fail on, so that a partial answer can be told
   from a whole one. Each has a `code` that stays and a `message` that may be improved. The codes are
-  `unknown-station` (an id of `stations`, `wmo_id`, `wigos_id` or `icao_id` the network has no station for), `station-skipped` (a station with too
+  `unknown-station` (an id of `stations`, `wmo_id`, `wigos_id` or `icao_id` the network has no station for; the `station` of `issues` that DMO's product or MOSMIX-L does not cover, whose runs are then `[]`), `station-skipped` (a station with too
   few readings, by `skip_empty` and `skip_threshold`, whether `drop_nulls` is on or off), `period-not-published`
   and `period-not-narrowing` (a period that was asked for and does not apply), `elevation-unknown` (the stations of unknown
   elevation that an estimate at an elevation had to leave out), `missing-value-marker` (readings that are
