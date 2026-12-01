@@ -214,6 +214,72 @@ describe('what the reader chooses', () => {
   })
 })
 
+describe('what a series is: its raw values, not the text they are joined into', () => {
+  const columns: [string, ColumnKind][] = [['a', 'text'], ['b', 'text'], ['d', 'time'], ['t', 'number']]
+  const labelsOf = (plan: ReturnType<typeof planChart>) => plan.kind === 'line' ? plan.lines.map(line => line.label) : plan.kind === 'bar' ? plan.categories : []
+
+  it('keeps apart two values that join to the same text: a=\'x · y\', b=\'z\' and a=\'x\', b=\'y · z\'', () => {
+    const plan = planChart(input(columns, [['x · y', 'z', day(1), 1], ['x', 'y · z', day(1), 2], ['x · y', 'z', day(2), 3], ['x', 'y · z', day(2), 4]]), { x: 'd', y: ['t'], split: 'all' })
+    expect(plan.kind === 'line' && plan.lines).toHaveLength(2)
+    expect(plan.kind === 'line' && plan.lines.map(line => line.points.length)).toEqual([2, 2])
+    // told apart in the legend too
+    expect(labelsOf(plan)).toEqual(['x · y · z', 'x · y · z (2)'])
+  })
+
+  it('keeps apart a null and an empty text, and shows the null as the label it is given', () => {
+    const data = input(columns, [[null, 'b', day(1), 1], ['', 'b', day(1), 2], [null, 'b', day(2), 3], ['', 'b', day(2), 4]])
+    const plan = planChart({ ...data, nullLabel: '(no value)' }, { x: 'd', y: ['t'], split: 'column:a' })
+    expect(plan.kind === 'line' && plan.lines.map(line => [line.label, line.points.length])).toEqual([['(no value)', 2], ['t', 2]])
+    // an empty text has no name to show, and the line is the column's; a null with no language given is `(null)`
+    expect(labelsOf(planChart(data, { x: 'd', y: ['t'], split: 'column:a' }))).toEqual(['(null)', 't'])
+    // and two nulls of two columns are two nulls, not one text
+    const both = planChart({ ...data, nullLabel: '(no value)' }, { x: 'd', y: ['t'], split: 'all' })
+    expect(labelsOf(both)).toEqual(['(no value) · b', ' · b'])
+  })
+
+  it('gives a label that is the null label itself a number after it, and the same key one label', () => {
+    const plan = planChart(input(columns, [[null, 'b', day(1), 1], ['(null)', 'b', day(1), 2], [null, 'b', day(2), 3]]), { x: 'd', y: ['t'], split: 'column:a' })
+    expect(labelsOf(plan)).toEqual(['(null)', '(null) (2)'])
+    expect(plan.kind === 'line' && plan.lines[0]!.points).toHaveLength(2)
+  })
+
+  it('keys the points of a scatter chart and the categories of bars the same way', () => {
+    const data = input([['a', 'text'], ['b', 'text'], ['n', 'number'], ['m', 'number']], [['x · y', 'z', 1.5, 1], ['x', 'y · z', 2.5, 2], ['x · y', 'z', 3.5, 3]])
+    const points = planChart(data, { type: 'scatter', x: 'n', y: ['m'], split: 'all' })
+    expect(points.kind === 'scatter' && points.series.map(set => [set.label, set.points.length])).toEqual([['x · y · z', 2], ['x · y · z (2)', 1]])
+    const bars = planChart(data, { type: 'bar', x: 'a', y: ['m'], split: 'all' })
+    expect(bars.kind === 'bar' && bars.categories).toEqual(['x · y · z', 'x · y · z (2)', 'x · y · z'])
+    // a bar with no value for its text is the null label
+    const nulls = planChart({ ...input([['a', 'text'], ['m', 'number']], [[null, 1], ['', 2]]), nullLabel: '(no value)' })
+    expect(nulls.kind === 'bar' && nulls.categories).toEqual(['(no value)', ''])
+  })
+
+  it('writes the null of a time or a number x axis of bars as the null label', () => {
+    const plan = planChart({ ...input([['d', 'time'], ['t', 'number']], [[null, 1], [day(1), 2]]), nullLabel: '(no value)' }, { type: 'bar', x: 'd', y: ['t'] })
+    expect(plan.kind === 'bar' && plan.categories).toEqual(['(no value)', '2020-01-01'])
+  })
+})
+
+describe('the number of series a chart draws', () => {
+  const wide = Array.from({ length: MAX_LINES + 8 }, (_, index) => [`c${index}`, 'number'] as [string, ColumnKind])
+  const data = input([['name', 'text'], ['d', 'time'], ...wide], [['a', day(1), ...wide.map((_, index) => index)], ['b', day(2), ...wide.map((_, index) => index)]])
+
+  it.each(['line', 'bar', 'scatter'] as const)('draws the first MAX_LINES number columns of the y axis of %s, and says there were more', (type) => {
+    const x = type === 'bar' ? 'name' : type === 'scatter' ? 'c0' : 'd'
+    const y = wide.map(([name]) => name).filter(name => name !== x)
+    const plan = planChart(data, { type, x, y, split: 'none' })
+    const drawn = plan.kind === 'line' ? plan.lines.length : plan.kind === 'bar' || plan.kind === 'scatter' ? plan.series.length : 0
+    expect(drawn).toBe(MAX_LINES)
+    expect(plan).toMatchObject({ columnsTotal: y.length })
+    // the choice keeps what was picked
+    expect(plan.choice.y).toEqual(y)
+  })
+
+  it('says nothing of columns where the y axis has no more than it draws', () => {
+    expect(planChart(data, { x: 'd', y: ['c0', 'c1'], split: 'none' })).toMatchObject({ columnsTotal: 2 })
+  })
+})
+
 describe('what is capped', () => {
   it('draws the first rows only, and says how many there are', () => {
     const rows = Array.from({ length: MAX_POINTS + 50 }, (_, index) => [index, index * 2])

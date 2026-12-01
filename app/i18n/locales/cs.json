@@ -1855,7 +1855,9 @@
       "split": "Rozdělit podle",
       "splitAll": "Všechny textové sloupce (výchozí)",
       "splitNone": "Žádný",
-      "auto": "Zpět k automatické volbě"
+      "auto": "Zpět k automatické volbě",
+      "noValue": "(žádná hodnota)",
+      "cappedColumns": "Graf kreslí prvních {drawn} z {total} sloupců s čísly."
     },
     "columns": {
       "loading": "Čtení statistik…",

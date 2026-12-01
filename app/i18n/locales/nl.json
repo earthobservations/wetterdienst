@@ -1855,7 +1855,9 @@
       "split": "Splitsen op",
       "splitAll": "Alle tekstkolommen (standaard)",
       "splitNone": "Geen",
-      "auto": "Terug naar de automatische keuze"
+      "auto": "Terug naar de automatische keuze",
+      "noValue": "(geen waarde)",
+      "cappedColumns": "De grafiek tekent de eerste {drawn} van {total} kolommen met getallen."
     },
     "columns": {
       "loading": "De statistieken worden gelezen…",

@@ -78,6 +78,12 @@ describe('plainRows', () => {
     expect(value('SELECT 12.34::DECIMAL(5,2)')).toBe(12.34)
     expect(value('SELECT -0.05::DECIMAL(18,3)')).toBe(-0.05)
     expect(value('SELECT 1.5::DECIMAL(38,10)')).toBe(1.5)
+    // past 15 significant digits a double would lose some: the text DuckDB writes, as for an integer past 2^53
+    expect(value('SELECT 12345678901234567.891::DECIMAL(38,3)')).toBe('12345678901234567.891')
+    expect(value('SELECT -12345678901234567.891::DECIMAL(38,3)')).toBe('-12345678901234567.891')
+    expect(value('SELECT 123456789012345.5::DECIMAL(38,1)')).toBe('123456789012345.5')
+    expect(value('SELECT 12345678901234.5::DECIMAL(38,1)')).toBe(12345678901234.5)
+    expect(value('SELECT 0.000000000000001::DECIMAL(38,15)')).toBe(1e-15)
     // a HUGEINT comes as a decimal of no fraction
     expect(value('SELECT 170141183460469231731687303715884105727::HUGEINT')).toBe('170141183460469231731687303715884105727')
     expect(value('SELECT -7::HUGEINT')).toBe(-7)

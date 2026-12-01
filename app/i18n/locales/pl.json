@@ -1855,7 +1855,9 @@
       "split": "Podziel według",
       "splitAll": "Wszystkie kolumny tekstowe (domyślnie)",
       "splitNone": "Brak",
-      "auto": "Wróć do wyboru automatycznego"
+      "auto": "Wróć do wyboru automatycznego",
+      "noValue": "(brak wartości)",
+      "cappedColumns": "Wykres rysuje pierwsze {drawn} z {total} kolumn z liczbami."
     },
     "columns": {
       "loading": "Odczytywanie statystyk…",

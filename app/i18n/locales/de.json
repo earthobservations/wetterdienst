@@ -1855,7 +1855,9 @@
       "split": "Aufteilen nach",
       "splitAll": "Alle Textspalten (Standard)",
       "splitNone": "Keine",
-      "auto": "Zurück zur automatischen Wahl"
+      "auto": "Zurück zur automatischen Wahl",
+      "noValue": "(kein Wert)",
+      "cappedColumns": "Das Diagramm zeichnet die ersten {drawn} von {total} Zahlenspalten."
     },
     "columns": {
       "loading": "Die Statistik wird gelesen …",

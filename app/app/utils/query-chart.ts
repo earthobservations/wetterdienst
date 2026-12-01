@@ -24,7 +24,12 @@ export interface ChartInput {
   rows: readonly Record<string, unknown>[]
   /** All the rows of the result */
   total: number
+  /** What a value that is null is called where it names a series or a bar, in the reader's language (`(no value)`) */
+  nullLabel?: string
 }
+
+/** What a null is called where no language is given */
+const NO_VALUE = '(null)'
 
 export interface ChartLine {
   /** The name of the line: the values of the text columns, the number column, or both */
@@ -58,6 +63,8 @@ interface Counted {
   rowsTotal: number
   /** The choice the chart is drawn from: the automatic one, or the reader's as far as it can be kept */
   choice: ChartChoice
+  /** How many number columns the y axis has been given, of which the first `MAX_LINES` are drawn */
+  columnsTotal: number
 }
 
 export type ChartPlan
@@ -67,20 +74,53 @@ export type ChartPlan
     | { kind: 'none', reason: NoChartReason, choice: ChartChoice }
 
 const isNumber = (kind: ColumnKind) => kind === 'integer' || kind === 'number'
-const numberOf = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
+// a number, or the text of one that a number cannot hold exactly (a BIGINT past 2^53, a decimal of 20 digits), which a plot draws as the
+// nearest it can
+function numberOf(value: unknown): number | null {
+  if (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value))
+    return Number(value)
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
 function timeOf(value: unknown): number | null {
   if (typeof value !== 'string')
     return null
   const ms = Date.parse(value)
   return Number.isNaN(ms) ? null : ms
 }
-const textOf = (value: unknown): string => value === null || value === undefined ? '' : String(value)
+const isNull = (value: unknown) => value === null || value === undefined
+const textOf = (value: unknown, nullLabel: string): string => isNull(value) ? nullLabel : String(value)
 
-/** A value of the x column as the label of a bar: a time without its time of day where it has none, a number as it is */
-function categoryOf(value: unknown, kind: ColumnKind | undefined): string {
+/** A value of the x column as the label of a bar: a time without its time of day where it has none, a number as it is, a null as the null label */
+function categoryOf(value: unknown, kind: ColumnKind | undefined, nullLabel: string): string {
   if (kind === 'time' && typeof value === 'string')
     return /T00:00:00(?:\.0+)?(?:\+00:00|Z)?$/.test(value) ? value.slice(0, 10) : value.slice(0, 16).replace('T', ' ')
-  return textOf(value)
+  return textOf(value, nullLabel)
+}
+
+/**
+ * What a series or a bar is: the raw values of the columns that split it, as JSON (a null is none of the texts, and `x · y` and `z` are
+ * not `x` and `y · z`), which is the key, and the values joined with a dot as the label to show. Two keys that give one label are told
+ * apart by a number after the second.
+ */
+class Labels {
+  private labels = new Map<string, string>()
+  private taken = new Map<string, number>()
+
+  constructor(private nullLabel: string) {}
+
+  /** The key of a row for the columns, and the label it has (the same each time it is asked for) */
+  of(row: Record<string, unknown>, columns: readonly string[], kinds?: (column: string) => ColumnKind | undefined): { key: string, label: string } {
+    const key = JSON.stringify(columns.map(column => isNull(row[column]) ? null : row[column]))
+    let label = this.labels.get(key)
+    if (label === undefined) {
+      const plain = columns.map(column => kinds ? categoryOf(row[column], kinds(column), this.nullLabel) : textOf(row[column], this.nullLabel)).join(' · ')
+      const seen = this.taken.get(plain) ?? 0
+      this.taken.set(plain, seen + 1)
+      label = seen ? `${plain} (${seen + 1})` : plain
+      this.labels.set(key, label)
+    }
+    return { key, label }
+  }
 }
 
 /** The automatic choice of a result, which the pickers start on, and the reason where it has no chart */
@@ -131,63 +171,70 @@ export function splitColumns(split: ChartSplit, texts: readonly string[]): strin
  */
 export function planChart(input: ChartInput, chosen?: Partial<ChartChoice>): ChartPlan {
   const { columns, types, total } = input
+  const nullLabel = input.nullLabel ?? NO_VALUE
   const rows = input.rows.slice(0, MAX_POINTS)
   const auto = automatic(input)
   if (!chosen && auto.reason)
     return { kind: 'none', reason: auto.reason, choice: auto.choice }
   const x = chosen?.x !== undefined && columns.includes(chosen.x) ? chosen.x : auto.choice.x
   const kindOf = (column: string) => types[columns.indexOf(column)]
-  const y = (chosen?.y ?? auto.choice.y).filter(column => column !== x && columns.includes(column) && isNumber(kindOf(column)!))
+  const yChosen = (chosen?.y ?? auto.choice.y).filter(column => column !== x && columns.includes(column) && isNumber(kindOf(column)!))
+  // no more series than a chart can tell apart, however they are made: the first number columns of the y axis (each type, with the note)
+  const y = yChosen.slice(0, MAX_LINES)
   const type = chosen?.type ?? auto.choice.type
   const split = chosen?.split ?? auto.choice.split
-  const choice: ChartChoice = { type, x, y, split }
+  const choice: ChartChoice = { type, x, y: yChosen, split }
   if (!rows.length)
     return { kind: 'none', reason: 'empty', choice }
   if (!y.length)
     return { kind: 'none', reason: 'no-y', choice }
   const xKind = kindOf(x)
-  const counted = { rowsDrawn: rows.length, rowsTotal: total, choice }
+  const counted = { rowsDrawn: rows.length, rowsTotal: total, choice, columnsTotal: yChosen.length }
   // the text columns that are not the x axis: what splits the chart
   const splitBy = splitColumns(split, columns.filter((column, index) => types[index] === 'text' && column !== x))
   if (type === 'line') {
     if (xKind !== 'time' && xKind !== 'integer' && xKind !== 'number')
       return { kind: 'none', reason: 'x-line', choice }
     const scale = xKind === 'time' ? 'time' : 'value'
-    return { kind: 'line', x: { column: x, scale }, y, split: splitBy, ...linesOf(rows, x, scale, y, splitBy), ...counted }
+    return { kind: 'line', x: { column: x, scale }, y, split: splitBy, ...linesOf(rows, x, scale, y, splitBy, nullLabel), ...counted }
   }
   if (type === 'scatter') {
     if (xKind !== 'integer' && xKind !== 'number')
       return { kind: 'none', reason: 'x-scatter', choice }
-    return { kind: 'scatter', x, split: splitBy, ...pointsOf(rows, x, y, splitBy), ...counted }
+    return { kind: 'scatter', x, split: splitBy, ...pointsOf(rows, x, y, splitBy, nullLabel), ...counted }
   }
   if (xKind === 'other' || xKind === undefined)
     return { kind: 'none', reason: 'shape', choice }
   const category = [x, ...splitBy]
   const shown = rows.slice(0, MAX_BARS)
+  const labels = new Labels(nullLabel)
   return {
     kind: 'bar',
     category,
     series: y.map(column => ({ column, values: shown.map(row => numberOf(row[column])) })),
-    categories: shown.map(row => category.map(name => categoryOf(row[name], kindOf(name))).join(' · ')),
+    categories: shown.map(row => labels.of(row, category, kindOf).label),
     categoriesTotal: rows.length,
     ...counted,
   }
 }
 
 /** The lines of rows over `x`: one for each value of the text columns and each number column, the first `MAX_LINES` */
-function linesOf(rows: readonly Record<string, unknown>[], x: string, scale: 'time' | 'value', numbers: readonly string[], texts: readonly string[]): { lines: ChartLine[], linesTotal: number } {
+function linesOf(rows: readonly Record<string, unknown>[], x: string, scale: 'time' | 'value', numbers: readonly string[], texts: readonly string[], nullLabel: string): { lines: ChartLine[], linesTotal: number } {
   const lines = new Map<string, ChartLine>()
+  const labels = new Labels(nullLabel)
   for (const row of rows) {
     const at = scale === 'time' ? timeOf(row[x]) : numberOf(row[x])
     if (at === null)
       continue
-    const series = texts.map(column => textOf(row[column])).join(' · ')
+    const split = labels.of(row, texts)
+    const series = texts.length ? split.label : ''
     for (const column of numbers) {
+      const key = JSON.stringify([split.key, column])
       const label = [series, numbers.length > 1 || !series ? column : ''].filter(Boolean).join(' · ')
-      let line = lines.get(label)
+      let line = lines.get(key)
       if (!line) {
         line = { label, series, column, points: [] }
-        lines.set(label, line)
+        lines.set(key, line)
       }
       line.points.push([at, numberOf(row[column])])
     }
@@ -199,20 +246,23 @@ function linesOf(rows: readonly Record<string, unknown>[], x: string, scale: 'ti
 }
 
 /** The points of rows against `x`: a set for each value of the text columns and each number column, the first `MAX_LINES` */
-function pointsOf(rows: readonly Record<string, unknown>[], x: string, numbers: readonly string[], texts: readonly string[]) {
+function pointsOf(rows: readonly Record<string, unknown>[], x: string, numbers: readonly string[], texts: readonly string[], nullLabel: string) {
   const sets = new Map<string, { label: string, series: string, column: string, points: [number, number][] }>()
+  const labels = new Labels(nullLabel)
   for (const row of rows) {
     const px = numberOf(row[x])
     if (px === null)
       continue
-    const series = texts.map(column => textOf(row[column])).join(' · ')
+    const split = labels.of(row, texts)
+    const series = texts.length ? split.label : ''
     for (const column of numbers) {
       const py = numberOf(row[column])
+      const key = JSON.stringify([split.key, column])
       const label = [series, numbers.length > 1 || !series ? column : ''].filter(Boolean).join(' · ')
-      let set = sets.get(label)
+      let set = sets.get(key)
       if (!set) {
         set = { label, series, column, points: [] }
-        sets.set(label, set)
+        sets.set(key, set)
       }
       if (py !== null)
         set.points.push([px, py])

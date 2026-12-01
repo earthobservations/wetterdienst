@@ -1855,7 +1855,9 @@
       "split": "Split by",
       "splitAll": "All text columns (default)",
       "splitNone": "None",
-      "auto": "Back to the automatic choice"
+      "auto": "Back to the automatic choice",
+      "noValue": "(no value)",
+      "cappedColumns": "The chart draws the first {drawn} of {total} number columns."
     },
     "columns": {
       "loading": "Reading the statistics…",

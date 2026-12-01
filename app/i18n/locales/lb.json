@@ -1855,7 +1855,9 @@
       "split": "Opdeele no",
       "splitAll": "All Textkolonnen (Standard)",
       "splitNone": "Keng",
-      "auto": "Zeréck zur automatescher Wiel"
+      "auto": "Zeréck zur automatescher Wiel",
+      "noValue": "(kee Wäert)",
+      "cappedColumns": "D'Diagramm zeechent déi éischt {drawn} vun {total} Kolonne mat Zuelen."
     },
     "columns": {
       "loading": "D'Statistik gëtt gelies …",

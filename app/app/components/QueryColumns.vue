@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ColumnSummary } from '~/utils/query-engine'
-import { summaryFigure } from '~/utils/query-summary'
+import { summaryEstimate, summaryFigure } from '~/utils/query-summary'
 
 // The statistics of the result's columns (GH-4554): DuckDB's `SUMMARIZE` of the result, a card for each column (so that it never needs the
 // page to scroll sideways): its type, how many rows and how many of them have no value, the extremes, the mean and the spread of a number,
@@ -16,6 +16,8 @@ const formatLanguage = useFormatLanguage()
 const nf = computed(() => new Intl.NumberFormat(formatLanguage.value))
 const rows = computed(() => (props.summary ?? []).map((column) => {
   const figure = (value: string | null) => summaryFigure(value, column.type, formatLanguage.value)
+  // the mean and the spread are doubles, whatever the column
+  const estimate = (value: string | null) => summaryEstimate(value, column.type, formatLanguage.value)
   return {
     column,
     facts: [
@@ -25,8 +27,8 @@ const rows = computed(() => (props.summary ?? []).map((column) => {
       { key: 'distinct', value: column.distinct === null ? '' : `${column.distinctExact ? '' : '≈ '}${nf.value.format(column.distinct)}` },
       { key: 'min', value: figure(column.min) },
       { key: 'max', value: figure(column.max) },
-      { key: 'mean', value: figure(column.mean) },
-      { key: 'std', value: figure(column.std) },
+      { key: 'mean', value: estimate(column.mean) },
+      { key: 'std', value: estimate(column.std) },
     ].filter(fact => fact.value !== ''),
   }
 }))

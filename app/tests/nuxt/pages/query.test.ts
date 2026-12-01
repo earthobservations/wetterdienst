@@ -563,6 +563,28 @@ describe('the views of the result', () => {
     expect(cards[2]!.text()).not.toContain('≈')
   })
 
+  it('says when the y axis has more number columns than a chart draws, and writes a null series in the language', async () => {
+    const wrapper = await mountQuery()
+    const many = Array.from({ length: 20 }, (_, index) => `i + ${index} AS c${index}`).join(', ')
+    await openChart(wrapper, `SELECT i AS n, ${many} FROM range(5) t(i)`)
+    expect(byId(wrapper, 'query-chart-notes').text()).toContain('The chart draws the first 12 of 20 number columns.')
+    expect(echarts.option!.series).toHaveLength(12)
+    await run(wrapper, `SELECT CAST(NULL AS VARCHAR) AS who, DATE '2020-01-01' + CAST(i AS INTEGER) AS d, i AS n FROM range(3) t(i) UNION ALL SELECT '', DATE '2020-01-01', 7`)
+    expect(byId(wrapper, 'query-failure').exists() ? byId(wrapper, 'query-failure').text() : '').toBe('')
+    await vi.waitFor(() => expect(echarts.option!.series.map((line: { name: string }) => line.name).sort()).toEqual(['(no value)', 'n']))
+  })
+
+  it('shows a decimal of 20 digits and a BIGINT past 2^53 as DuckDB writes them, in the table', async () => {
+    const wrapper = await mountQuery()
+    await run(wrapper, `SELECT 12345678901234567.891::DECIMAL(38,3) AS d, 9007199254740993::BIGINT AS b, 1.5::DECIMAL(9,2) AS ok`)
+    expect(byId(wrapper, 'query-result').findAll('tbody td').map(cell => cell.text())).toEqual(['12345678901234567.891', '9007199254740993', '1.5'])
+    await byId(wrapper, 'query-view-columns').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'query-column-card').exists()).toBe(true))
+    const cards = byId(wrapper, 'query-columns').findAll('[data-testid="query-column-card"]')
+    expect(cards[0]!.text()).toContain('12345678901234567.891')
+    expect(cards[1]!.text()).toContain('9007199254740993')
+  })
+
   it('moves between the views with the arrow keys, as a set of tabs does', async () => {
     const wrapper = await mountQuery()
     await run(wrapper, MEAN)

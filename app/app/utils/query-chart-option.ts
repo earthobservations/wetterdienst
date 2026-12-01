@@ -112,14 +112,14 @@ export function buildQueryChartOption(plan: ChartPlan, context: QueryChartContex
       series: plan.series.map((item, index) => ({ type: 'bar', name: names[index], data: item.values, itemStyle: { color: seriesColour(index, dark) }, silent: true, animation: false })),
     }
   }
-  const columnsDrawn = plan.choice.y.length
+  const columnsDrawn = new Set(plan.series.map(item => item.column)).size
   const names = plan.series.map(item => columnsDrawn > 1 ? [item.series, axisName(item.column, units)].filter(Boolean).join(' · ') : item.label)
   return {
     ...base,
     legend: legend(names),
     grid: { ...grid, top: names.length > 1 ? 64 : 40, bottom: 44 },
     xAxis: { ...valueAxis(''), name: axisName(plan.x, units), nameLocation: 'middle', nameGap: 30, nameTextStyle: nameStyle, axisLine, splitLine: { show: false } },
-    yAxis: valueAxis(columnsDrawn > 1 ? '' : axisName(plan.choice.y[0]!, units)),
+    yAxis: valueAxis(columnsDrawn > 1 ? '' : axisName(plan.series[0]!.column, units)),
     series: plan.series.map((item, index) => ({ type: 'scatter', name: names[index], data: item.points, symbolSize: 6, itemStyle: { color: seriesColour(index, dark), opacity: 0.8 }, silent: true, animation: false })),
   }
 }

@@ -225,7 +225,7 @@ const chartPlan = computed<ChartPlan | null>(() => {
   if (!answered)
     return null
   const rows = answered.total > answered.rows.length && chartData.value?.source === answered ? chartData.value.rows : answered.rows
-  return planChart({ columns: answered.columns, types: answered.types, rows, total: answered.total }, choice.value)
+  return planChart({ columns: answered.columns, types: answered.types, rows, total: answered.total, nullLabel: t('queryPage.chart.noValue') }, choice.value)
 })
 const chartColumns = computed(() => (result.value?.columns ?? []).map((name, index) => ({ name, kind: result.value!.types[index]! })))
 

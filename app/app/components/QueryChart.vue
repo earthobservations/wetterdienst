@@ -2,7 +2,7 @@
 import type { ECharts } from 'echarts/core'
 import type { ChartChoice, ChartPlan, ChartSplit } from '~/utils/query-chart'
 import type { ColumnKind } from '~/utils/query-engine'
-import { CHART_TYPES } from '~/utils/query-chart'
+import { CHART_TYPES, MAX_LINES } from '~/utils/query-chart'
 import { buildQueryChartOption } from '~/utils/query-chart-option'
 
 // The chart of the Query page's result (GH-4554): the lines, bars or points `planChart` made of it, drawn by ECharts as the Explorer's
@@ -130,6 +130,8 @@ const notes = computed(() => {
   const found: string[] = []
   if (plan.rowsDrawn < plan.rowsTotal)
     found.push(t('queryPage.chart.cappedRows', { drawn: nf.value.format(plan.rowsDrawn), total: nf.value.format(plan.rowsTotal) }))
+  if (plan.columnsTotal > MAX_LINES)
+    found.push(t('queryPage.chart.cappedColumns', { drawn: nf.value.format(MAX_LINES), total: nf.value.format(plan.columnsTotal) }))
   if (plan.kind === 'line' && plan.lines.length < plan.linesTotal)
     found.push(t('queryPage.chart.cappedLines', { drawn: nf.value.format(plan.lines.length), total: nf.value.format(plan.linesTotal) }))
   if (plan.kind === 'scatter' && plan.series.length < plan.seriesTotal)

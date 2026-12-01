@@ -1855,7 +1855,9 @@
       "split": "Opdelen na",
       "splitAll": "All Textspalten (Standard)",
       "splitNone": "Keen",
-      "auto": "Torüch to de automaatsche Wahl"
+      "auto": "Torüch to de automaatsche Wahl",
+      "noValue": "(keen Weert)",
+      "cappedColumns": "Dat Diagramm tekent de eersten {drawn} vun {total} Tahlenspalten."
     },
     "columns": {
       "loading": "De Statistik warrt lesen …",

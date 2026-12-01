@@ -1855,7 +1855,9 @@
       "split": "Opdel efter",
       "splitAll": "Alle tekstkolonner (standard)",
       "splitNone": "Ingen",
-      "auto": "Tilbage til det automatiske valg"
+      "auto": "Tilbage til det automatiske valg",
+      "noValue": "(ingen værdi)",
+      "cappedColumns": "Diagrammet tegner de første {drawn} af {total} kolonner med tal."
     },
     "columns": {
       "loading": "Læser statistikken…",

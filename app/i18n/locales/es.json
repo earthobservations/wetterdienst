@@ -1855,7 +1855,9 @@
       "split": "Separar por",
       "splitAll": "Todas las columnas de texto (por defecto)",
       "splitNone": "Ninguna",
-      "auto": "Volver a la elección automática"
+      "auto": "Volver a la elección automática",
+      "noValue": "(sin valor)",
+      "cappedColumns": "El gráfico dibuja las primeras {drawn} de {total} columnas de números."
     },
     "columns": {
       "loading": "Leyendo las estadísticas…",
