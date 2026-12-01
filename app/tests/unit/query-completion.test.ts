@@ -1,0 +1,212 @@
+import type { Suggestions } from '../../app/utils/query-completion'
+import { describe, expect, it } from 'vitest'
+import { suggest, tablesIn } from '../../app/utils/query-completion'
+import { CATALOG, DWD_STATIONS } from '../helpers/query-fixtures'
+
+// What the editor of the Query page offers at the cursor (GH-4554). `|` marks the cursor in the texts.
+
+const model = {
+  catalog: {
+    ...CATALOG,
+    // the datasets of this one are not read yet
+    'noaa.ghcn': { ...CATALOG['noaa.ghcn']!, datasets: null },
+  },
+  stations: (key: string) => key === 'dwd.observation' ? DWD_STATIONS : undefined,
+}
+
+function at(marked: string): Suggestions | null {
+  const cursor = marked.indexOf('|')
+  // the one `|` is the cursor, taken out by its position (a SQL text may hold another, as in `a || b`)
+  const text = marked.slice(0, cursor) + marked.slice(cursor + 1)
+  return suggest(text, cursor, model)
+}
+
+const labels = (suggestions: Suggestions | null) => suggestions?.options.map(option => option.label)
+
+const W = 'wetterdienst'
+
+describe('tables', () => {
+  it('after FROM and JOIN: the first word of the names', () => {
+    expect(labels(at('SELECT * FROM |'))).toEqual([W])
+    expect(labels(at('SELECT * FROM wet|'))).toEqual([W])
+    expect(at('SELECT * FROM wet|')!.from).toBe('SELECT * FROM '.length)
+    expect(labels(at('select * from a join |'))).toEqual([W])
+  })
+
+  it('after the first word: the providers, of the networks that have tables', () => {
+    expect(labels(at(`SELECT * FROM ${W}.|`))).toEqual(['dwd', 'aemet', 'noaa'])
+    expect(labels(at(`SELECT * FROM ${W}.dw|`))).toEqual(['dwd', 'aemet', 'noaa'])
+    expect(at(`SELECT * FROM ${W}.dw|`)!.from).toBe(`SELECT * FROM ${W}.`.length)
+    expect(at('SELECT * FROM dwd.|')).toBeNull()
+  })
+
+  it('after the provider: its networks, with their kind, and a note on one that needs credentials', () => {
+    const networks = at(`SELECT * FROM ${W}.dwd.|`)!
+    expect(networks.options.map(option => [option.label, option.detail])).toEqual([['observation', 'observation'], ['mosmix', 'forecast']])
+    expect(networks.from).toBe(`SELECT * FROM ${W}.dwd.`.length)
+    expect(at(`SELECT * FROM ${W}.aemet.|`)!.options[0]!.info).toBe('needs credentials')
+  })
+
+  it('after the network: stations and each resolution once, with how many datasets it has', () => {
+    const tables = at(`SELECT * FROM ${W}.dwd.observation.|`)!
+    expect(tables.options.map(option => [option.label, option.kind, option.detail])).toEqual([
+      ['stations', 'table', 'stations'],
+      ['daily', 'resolution', '1'],
+      ['hourly', 'resolution', '1'],
+      ['10_minutes', 'resolution', '1'],
+      ['annual', 'resolution', '1'],
+    ])
+  })
+
+  it('after the resolution: its datasets, with how many parameters each has', () => {
+    const tables = at(`SELECT * FROM ${W}.dwd.observation.daily.|`)!
+    expect(tables.options.map(option => [option.label, option.detail])).toEqual([['climate_summary', '5']])
+    expect(labels(at(`SELECT * FROM ${W}.dwd.observation.10_minutes.|`))).toEqual(['precipitation'])
+    expect(labels(at(`SELECT * FROM ${W}.dwd.observation."daily".cl|`))).toEqual(['climate_summary'])
+    expect(at(`SELECT * FROM ${W}.dwd.observation."daily".cl|`)!.from).toBe(`SELECT * FROM ${W}.dwd.observation."daily".`.length)
+  })
+
+  it('after the dataset: long, the table of a row for each value', () => {
+    const tables = at(`SELECT * FROM ${W}.dwd.observation.daily.climate_summary.|`)!
+    expect(tables.options.map(option => option.label)).toEqual(['long'])
+    expect(tables.options[0]!.info).toContain('quality flags')
+    expect(at(`SELECT * FROM ${W}.dwd.observation.daily.nothing.|`)).toBeNull()
+  })
+
+  it('asks for the datasets of a network whose are not read', () => {
+    const tables = at(`SELECT * FROM ${W}.noaa.ghcn.|`)!
+    expect(labels(tables)).toEqual(['stations'])
+    expect(tables.needs.coverage).toEqual(['noaa.ghcn'])
+  })
+
+  it('nothing for a network that is none, or after a table', () => {
+    expect(at(`SELECT * FROM ${W}.dwd.nothing.|`)).toBeNull()
+    expect(at(`SELECT * FROM ${W}.dwd.observation.stations.|`)).toBeNull()
+    expect(at(`SELECT * FROM ${W}.dwd.observation.daily.climate_summary.long.|`)).toBeNull()
+  })
+})
+
+describe('columns', () => {
+  const wide = `${W}.dwd.observation.daily.climate_summary`
+  const from = `FROM ${wide} v JOIN ${wide}.long l USING (station_id) JOIN ${W}.dwd.observation.stations AS s USING (station_id)`
+
+  it('of a wide table after its alias: what a row is of, then the parameters with their unit', () => {
+    const columns = at(`SELECT v.| ${from}`)!
+    expect(labels(columns)).toEqual(['station_id', 'resolution', 'dataset', 'timestamp', 'temperature_air_mean_2m', 'temperature_air_max_2m', 'temperature_air_min_2m', 'precipitation_height', 'sunshine_duration'])
+    expect(columns.options.find(option => option.label === 'timestamp')).toMatchObject({ kind: 'column', detail: 'TIMESTAMP' })
+    expect(columns.options.find(option => option.label === 'precipitation_height')).toMatchObject({ kind: 'parameter' })
+    expect(columns.options.some(option => option.label === 'value' || option.label === 'parameter')).toBe(false)
+  })
+
+  it('of a long table: the row of a value', () => {
+    expect(labels(at(`SELECT l.| ${from}`))).toEqual(['station_id', 'resolution', 'dataset', 'parameter', 'timestamp', 'value', 'quality_flags'])
+  })
+
+  it('of the stations', () => {
+    expect(labels(at(`SELECT s.na| ${from}`))).toContain('name')
+    expect(labels(at(`SELECT s.na| ${from}`))).toContain('wmo_id')
+    expect(at(`SELECT x.| ${from}`)).toBeNull()
+  })
+
+  it('of the tables of the query, each once, where no alias is typed', () => {
+    const columns = labels(at(`SELECT | ${from}`))!
+    expect(columns.filter(column => column === 'station_id')).toHaveLength(1)
+    expect(columns).toContain('value')
+    expect(columns).toContain('precipitation_height')
+    expect(columns).toContain('latitude')
+  })
+
+  it('of a table that has no alias: the stations by their name, a dataset by its whole name', () => {
+    expect(labels(at(`SELECT stations.| FROM ${W}.dwd.observation.stations`))).toContain('elevation')
+    expect(labels(at(`SELECT ${wide}.| FROM ${wide}`))).toContain('sunshine_duration')
+    expect(labels(at(`SELECT ${wide}.long.| FROM ${wide}.long`))).toContain('quality_flags')
+    expect(at(`SELECT climate_summary.| FROM ${wide}`)).toBeNull()
+  })
+
+  it('asks for the datasets of a network whose are not read', () => {
+    expect(at(`SELECT v.| FROM ${W}.noaa.ghcn.daily.data v`)!.needs.coverage).toEqual(['noaa.ghcn'])
+  })
+})
+
+describe('parameters', () => {
+  const from = `FROM ${W}.dwd.observation.daily.climate_summary.long v`
+
+  it('inside the string of a condition on a long table, with the unit and the words of the glossary', () => {
+    const suggestions = at(`SELECT * ${from} WHERE v.parameter = 'temp|`)!
+    expect(labels(suggestions)).toContain('temperature_air_mean_2m')
+    expect(suggestions.from).toBe(`SELECT * ${from} WHERE v.parameter = '`.length)
+  })
+
+  it('after IN, in a list, and after LIKE', () => {
+    expect(labels(at(`SELECT * ${from} WHERE parameter IN ('precipitation_height', '|`))).toContain('sunshine_duration')
+    expect(labels(at(`SELECT * ${from} WHERE parameter NOT LIKE 'p|`))).toContain('precipitation_height')
+  })
+
+  it('of the datasets the query reads, each once', () => {
+    const suggestions = at(`SELECT * ${from} JOIN ${W}.dwd.observation.hourly.temperature_air.long h USING (station_id) WHERE parameter = '|`)!
+    expect(labels(suggestions)!.filter(label => label === 'temperature_air_mean_2m')).toHaveLength(1)
+    expect(labels(suggestions)).toContain('humidity')
+  })
+
+  it('none where the query reads no long table: a wide one has no such column, and the stations none', () => {
+    expect(labels(at(`SELECT * FROM ${W}.dwd.observation.stations WHERE parameter = '|`))).toEqual([])
+    expect(labels(at(`SELECT * FROM ${W}.dwd.observation.daily.climate_summary WHERE parameter = '|`))).toEqual([])
+  })
+})
+
+describe('stations', () => {
+  const from = `FROM ${W}.dwd.observation.stations s`
+
+  it('their names after name =, name IN ( and name LIKE, inside a string, with the id', () => {
+    const suggestions = at(`SELECT * ${from} WHERE s.name = 'Pots|`)!
+    expect(labels(suggestions)).toContain('Potsdam')
+    expect(suggestions.options.find(option => option.label === 'Potsdam')!.detail).toBe('03987')
+    expect(labels(at(`SELECT * ${from} WHERE name IN ('Potsdam', '|`))).toContain('Kiel-Holtenau')
+    expect(labels(at(`SELECT * ${from} WHERE name ILIKE '|`))).toContain('Zugspitze')
+  })
+
+  it('a quote in a name is doubled as SQL wants it', () => {
+    const list = [{ station_id: '1', name: 'Val d\'Isère' }]
+    const suggestions = suggest(`SELECT * FROM ${W}.dwd.observation.stations WHERE name = '`, `SELECT * FROM ${W}.dwd.observation.stations WHERE name = '`.length, { catalog: CATALOG, stations: () => list })!
+    expect(suggestions.options[0]!.insert).toBe('Val d\'\'Isère')
+  })
+
+  it('their ids after station_id, with the names, and the regions once', () => {
+    const ids = at(`SELECT * ${from} WHERE station_id = '|`)!
+    expect(ids.options.find(option => option.label === '03987')!.detail).toBe('Potsdam')
+    expect(labels(at(`SELECT * ${from} WHERE region = '|`))).toEqual(['Hamburg', 'Brandenburg', 'Berlin', 'Bayern', 'Schleswig-Holstein'])
+  })
+
+  it('ask for the list of a network that is not read', () => {
+    const suggestions = at(`SELECT * FROM ${W}.noaa.ghcn.stations WHERE name = '|`)!
+    expect(suggestions.options).toEqual([])
+    expect(suggestions.needs.stations).toEqual(['noaa.ghcn'])
+  })
+})
+
+describe('where the page offers nothing', () => {
+  it('inside a string that is no value of a column it knows', () => {
+    expect(at(`SELECT * FROM ${W}.dwd.observation.stations WHERE region = 'Berlin' AND note = 'x|`)).toBeNull()
+  })
+})
+
+describe('tablesIn', () => {
+  it('reads the tables and the aliases, as the text has them so far', () => {
+    expect(tablesIn(`SELECT * FROM ${W}.dwd.observation.daily.climate_summary v, ${W}.dwd.mosmix.hourly.small.long AS m JOIN ${W}.dwd.observation.stations USING (station_id) WHERE 1`)).toEqual([
+      { network: 'dwd.observation', table: 'daily/climate_summary', shape: 'wide', alias: 'v', parts: [W, 'dwd', 'observation', 'daily', 'climate_summary'] },
+      { network: 'dwd.mosmix', table: 'hourly/small', shape: 'long', alias: 'm', parts: [W, 'dwd', 'mosmix', 'hourly', 'small', 'long'] },
+      { network: 'dwd.observation', table: 'stations', shape: 'stations', alias: 'stations', parts: [W, 'dwd', 'observation', 'stations'] },
+    ])
+  })
+
+  it('reads quoted parts, parts with a digit first, any case, and no name of the form before', () => {
+    expect(tablesIn(`SELECT * FROM "WetterDienst".DWD."observation".10_minutes."Precipitation"`).map(use => use.table)).toEqual(['10_minutes/precipitation'])
+    expect(tablesIn(`SELECT * FROM dwd.observation.stations, dwd.observation."daily/climate_summary" x`)).toEqual([])
+  })
+
+  it('takes no keyword for an alias', () => {
+    expect(tablesIn(`SELECT * FROM ${W}.dwd.observation.stations WHERE 1`)[0]!.alias).toBe('stations')
+    expect(tablesIn(`SELECT * FROM ${W}.dwd.observation.stations LEFT JOIN ${W}.dwd.observation.stations b ON 1`)).toHaveLength(2)
+    expect(tablesIn(`SELECT * FROM ${W}.dwd.observation.daily.climate_summary NATURAL JOIN ${W}.dwd.observation.stations`).map(use => use.alias)).toEqual(['', 'stations'])
+  })
+})

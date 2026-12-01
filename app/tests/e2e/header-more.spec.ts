@@ -11,7 +11,7 @@ import { mockBackend } from './accessibility/mock-backend'
 const LANGUAGES = ['en', 'de', 'de-hh', 'fr', 'es', 'it', 'nl', 'pl', 'cs', 'da', 'lb'] as const
 const WIDTHS = [1024, 1280, 1440]
 /** The tools in the order of the header, by their link */
-const ORDER = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra']
+const ORDER = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query']
 
 const messages = (code: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${code}.json`, import.meta.url)), 'utf-8'))
 
@@ -59,7 +59,7 @@ for (const language of LANGUAGES) {
         await open(page, baseURL!, language)
         const header = await readHeader(page)
 
-        // every tool is one click away: the tabs of the row and the items of the menu are the seven, in the order of the header
+        // every tool is one click away: the tabs of the row and the items of the menu are the eight, in the order of the header
         let inMenu: string[] = []
         if (header.hasMore) {
           await page.getByTestId('nav-more-button').click()
@@ -73,13 +73,13 @@ for (const language of LANGUAGES) {
         expect(header.pageOverflows, 'the page').toBeLessThanOrEqual(0)
         expect(header.contentRight, 'the row ends before the search').toBeLessThanOrEqual(header.actionsLeft + 0.5)
 
-        // the menu holds exactly what does not fit: the row as it is fits the room, and one tab more would not (the button is gone where all seven are in)
+        // the menu holds exactly what does not fit: the row as it is fits the room, and one tab more would not (the button is gone where all eight are in)
         const shown = header.tabs.length
         const widths = { widths: header.natural, gap: header.gap, fixed: header.fixed, more: header.more }
-        expect(rowWidth(widths, shown, shown < 7), 'the row as it is fits the room').toBeLessThanOrEqual(header.room + 0.5)
-        if (shown < 7) {
+        expect(rowWidth(widths, shown, shown < 8), 'the row as it is fits the room').toBeLessThanOrEqual(header.room + 0.5)
+        if (shown < 8) {
           expect(header.hasMore, 'tabs that go have a menu').toBe(true)
-          expect(rowWidth(widths, shown + 1, shown + 1 < 7), 'the next tab would not fit').toBeGreaterThan(header.room + 0.5)
+          expect(rowWidth(widths, shown + 1, shown + 1 < 8), 'the next tab would not fit').toBeGreaterThan(header.room + 0.5)
         }
         else {
           expect(header.hasMore, 'no menu where every tab fits').toBe(false)
@@ -165,7 +165,7 @@ test.describe('the More menu', () => {
     expect(header.hasMore).toBe(true)
     await page.getByTestId('nav-more-button').click()
     const inMenu = await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/history', '/radar', '/stripes', '/explorer', '/meteogram'])
+    expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/history', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
   })
 
   test('does not jump on load: the row is not seen until it is measured, and what is seen is never a row that changes', async ({ page, baseURL }) => {

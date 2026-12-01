@@ -517,8 +517,15 @@ function getSortIcon(column: string) {
 // other text is none: digits within 2^53, such as a station's `01048`, and digits with a leading
 // zero, which would tie with the same value written without. Text shorter than 2^53's sixteen digits
 // is told at once, as the comparator asks for each value many times over
-function bigIntegerValue(value: unknown): bigint | undefined {
-  if (typeof value !== 'string' || value.length < 16 || !/^-?[1-9]\d*$/.test(value))
+// A decimal of more significant digits than a double holds (a DECIMAL(38,3)'s 12345678901234567.891), which plainRows writes as its
+// text as well, is a number by the nearest double: it sorts among the numbers and is plotted. A decimal a double holds is a number
+// already, with the zeros of its scale left out (plainRows counts the digits without them), and any other text with a dot is none
+function bigIntegerValue(value: unknown): bigint | number | undefined {
+  if (typeof value !== 'string' || value.length < 16)
+    return undefined
+  if (/^-?(?:0|[1-9]\d*)\.\d+$/.test(value))
+    return value.replace(/^-/, '').replace('.', '').replace(/^0+/, '').replace(/0+$/, '').length > 15 ? Number(value) : undefined
+  if (!/^-?[1-9]\d*$/.test(value))
     return undefined
   const integer = BigInt(value)
   return Number.isSafeInteger(Number(integer)) ? undefined : integer

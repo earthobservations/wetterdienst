@@ -35,6 +35,7 @@ export const SEO_ROUTES: readonly SeoRoute[] = [
   { path: '/map', title: 'mapTool.title', description: 'seo.pages.map' },
   { path: '/radar', title: 'radar.title', description: 'seo.pages.radar' },
   { path: '/kostra', title: 'kostra.title', description: 'seo.pages.kostra' },
+  { path: '/query', title: 'queryPage.title', description: 'seo.pages.query' },
   { path: '/api', title: 'api.title', description: 'seo.pages.api' },
   { path: '/providers', title: 'providers.title', description: 'seo.pages.providers' },
   { path: '/glossary', title: 'glossary.title', description: 'seo.pages.glossary' },

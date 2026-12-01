@@ -309,7 +309,8 @@
       "support": "Ünnerstütt Wetterdienst: meld een Fehler, bring Code bi oder spend.",
       "map": "Een Kaart vun de Stationen vun den Düütschen Wedderdeenst: Söök di een Station oder een Punkt ut un kiek Utsicht, Klimastrepen un Meetweerten dorto an.",
       "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de nächsten twee un de Dunnerwedder-Zellen dorop.",
-      "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Dag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha)."
+      "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Dag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
+      "query": "SQL över de Weddersdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Daten, un se löppt in dien Browser op de Reegen, de de Server schickt."
     }
   },
   "values": {
@@ -355,7 +356,8 @@
     "support": "Ünnerstütten",
     "map": "Kaart",
     "radar": "Radar",
-    "kostra": "Starkregen"
+    "kostra": "Starkregen",
+    "query": "Afraag"
   },
   "shell": {
     "skipToContent": "Na'n Inholt springen",
@@ -775,7 +777,8 @@
     "explorer": "Söök Parameter ut, denn een Station oder een Punkt – per Söök oder op de Kaart – un klick op „Wiesen“, denn warrt de Daten laadt.",
     "stripes": "Söök na een Station oder söök een op de Kaart ut un klick op „Wiesen“ – denn gifft dat Klimastrepen.",
     "history": "Söök na Stationen oder söök se op de Kaart ut un klick op „Wiesen“ – denn warrt ehr Chronik laadt.",
-    "kostra": "Söök na een Oort, bruuk dien Standort oder klick op de Kaart, un denn süchst du den Bemeetnisregen vun dat Punkt"
+    "kostra": "Söök na een Oort, bruuk dien Standort oder klick op de Kaart, un denn süchst du den Bemeetnisregen vun dat Punkt",
+    "query": "Schriev een Afraag un föhr se ut, dann steiht ehr Resultat hier"
   },
   "meteogram": {
     "title": "Wedderutsicht",
@@ -1712,5 +1715,160 @@
     "copyLink": "Link to dissen Punkt koperen",
     "linkCopied": "Link kopeert.",
     "linkNotCopied": "De Link leet sik nich koperen."
+  },
+  "queryPage": {
+    "title": "Afraag",
+    "subtitle": "SQL över de Daten vun all Anbeders. De Afraag löppt in dien Browser; de Server schickt bloots de Reegen, de se nömmt.",
+    "aboutButton": "Över dit Warktüüch",
+    "about1": "Schriev een SELECT över de Tabellen vun de Anbeders, to'n Bispill wetterdienst.dwd.observation.stations. De Siet liest ut de Afraag, wecke Stationen, Parameter un Daten se nömmt, fraagt den Server genau dorna mit de sülvigen Anfragen as de Explorer un föhrt den Rest (Joins, Gruppen, Utreken) in dien Browser mit DuckDB ut.",
+    "about2": "Een Afraag mutt seggen, wecke Stationen se will: mit ehr Kennen, ehren Naam, ehr Regioon oder en Rechteck vun Posietschonen, un bi Beobachtungen en Tietfinster. Ahn dat warrt se afwiest: de Server warrt nienich na allens fraagt. De Plan unner den Editor wiest, wat de Server fraagt warrt un wat de Browser sülvst deit.",
+    "about3": "Een Tabell heet wetterdienst, denn ehr Anbeder, ehr Nettwark un ehr Tabell: wetterdienst.dwd.observation.stations sünd de Stationen vun een Nettwark, un wetterdienst.dwd.observation.daily.climate_summary is een Datensatz mit een Spalt för jeden Parameter. Fraagt warrt blots na de Parameter, de de Afraag as Spalten nömmt. Mit .long dorachter gifft dat een Reeg för jeden Weert, mit sien Kwaliteetskennteken. Tieden sünd in UTC. Dat warrt keen SQL an den Server schickt, blots de Anfragen vun den Plan.",
+    "tablesTitle": "Tabellen",
+    "filterLabel": "Tabellen un Parameter filtern",
+    "filterPlaceholder": "Tabellen, Parameter filtern …",
+    "filterHint": "Datensätz un Parameter warrt bloots in Nettwarken funnen, de du apen maakt hest.",
+    "needsCredentials": "Disse Server hett keen Togangsdaten för dit Nettwark.",
+    "insertTable": "{name} in de Afraag tofögen",
+    "insertParameter": "De Spalt {name} in de Afraag insetten",
+    "parametersOf": "Parameter vun {name} wiesen ({count})",
+    "loadingDatasets": "De Datensätz warrt lest …",
+    "nothingMatches": "Nix passt.",
+    "editorLabel": "SQL-Afraag",
+    "editorHint": "{keys} föhrt de Afraag ut. Strg+Leertast maakt de Vörslääg apen, Esc maakt se to. Mit Tab verlettst du den Editor.",
+    "run": "Utföhren",
+    "runHint": "Afraag utföhren ({keys})",
+    "planOnly": "Plan",
+    "planHint": "Wiesen, wat de Server fraagt warrt, ahn de Weerten aftofragen",
+    "cancel": "Afbreken",
+    "examplesLabel": "Bispelen",
+    "examples": {
+      "mean": "Middel Temperatur pro Johr",
+      "rain": "Regen pro Maand an een Station",
+      "stations": "Stationen vun een Bundsland",
+      "flags": "Kwaliteetskennteken vun een Parameter (lange Tabell)"
+    },
+    "privacyNote": "DuckDB löppt in dien Browser. De Server kriggt bloots de Anfragen vun den Plan, nienich dat SQL.",
+    "planTitle": "Plan",
+    "planEmpty": "Föhr een Afraag ut oder wies ehren Plan, um to sehn, wat se vun den Server will.",
+    "planStations": "Stationen",
+    "planNoList": "Dat warrt keen Stationenlist brukt.",
+    "planList": "{network}: List vun {datasets}, Stationen: {count}",
+    "planValues": "Weerten",
+    "planNoRequest": "Dat warrt keen Weerten fraagt; de Afraag liest bloots de Stationenlist.",
+    "planNoTable": "De Afraag nömmt keen Tabell vun de Anbeders un löppt dorüm hier, as se is.",
+    "planRequest": "Stationen: {stations}, Parameter: {parameters}",
+    "rowsUpTo": "Weerten: bit to rund {rows}",
+    "rowsUnknown": "Woveel Reegen dat sünd, is vörher nich bekannt",
+    "sentLabel": "Bedingungen, de an den Server gaht",
+    "localLabel": "Bedingungen, de de Browser anwendt",
+    "planHere": "In dien Browser",
+    "planHereBody": "De hele Afraag löppt op de Reegen, de ankamen, dorüm gellt allens, wat du schreven hest: Joins, Gruppen, Utreken un jede Bedingung.",
+    "local": {
+      "or": "Een OR över {columns}",
+      "subquery": "En Unnerafraag, de {columns} liest",
+      "computed": "En utrekent Weert oder en Spalt, de nich schickt warrt ({columns})",
+      "stations": "En Bedingung an de Stationenlist ({columns}), de heel lest warrt"
+    },
+    "warning": {
+      "window-until-today": "{table}: Dat Finster hett keen Enn un löppt dorüm bit {to}.",
+      "unknown-parameter": "{table}: {name} is keen Parameter vun disse Datensatz. {hint}"
+    },
+    "didYouMean": "Meenst du {names}?",
+    "phase": {
+      "starting": "DuckDB warrt startet …",
+      "planning": "De Afraag warrt lest …",
+      "stations": "De Stationenlist vun {network} warrt lest …",
+      "fetching": "De Server warrt na de Weerten vun {table} fraagt ({done} vun {total}) …",
+      "loading": "De Reegen warrt in DuckDB laadt …",
+      "running": "De Afraag löppt hier …"
+    },
+    "resultTitle": "Resultat",
+    "rowsCount": "Reegen: {count}",
+    "timings": "{fetch} s vun den Server, {run} s hier",
+    "shown": "De eersten {shown} vun {total} Reegen warrt wiest. De CSV hett all.",
+    "empty": "De Afraag is lopen un geev keen Reegen.",
+    "exportCsv": "CSV",
+    "exportLabel": "Dat Resultat as CSV runnerladen",
+    "serverSaid": "De Server see: {message}",
+    "parseFailed": "DuckDB kann disse Afraag nich lesen: {message}",
+    "startFailed": "DuckDB kunn nich startet warrn: {error}",
+    "requestFailed": "De Server kunn de Weerten vun {table} nich geven. {detail}",
+    "runFailed": "De Afraag is fehlslagen: {message}",
+    "refusal": {
+      "unknown-provider": "{name} is keen Anbeder. {hint} De Anbeders sünd {providers}. Een Tabell heet wetterdienst, denn ehr Anbeder, ehr Nettwark, ehr Oplösen un ehr Datensatz, as in wetterdienst.dwd.observation.daily.climate_summary.",
+      "unknown-network": "{provider} hett keen Nettwark {name}. Sien Nettwarken sünd {networks}. {hint}",
+      "unknown-table": "{name} is keen Tabell vun de Anbeders. {hint} De Stationen vun een Nettwark sünd wetterdienst.dwd.observation.stations, een Datensatz is wetterdienst.dwd.observation.daily.climate_summary, mit .long dorachter för een Reeg je Weert. De Tabellen staht blangen den Editor.",
+      "needs-credentials": "{provider}.{network} bruukt Togangsdaten, de disse Server nich hett, dorüm köönt sien Daten nich fraagt warrn.",
+      "no-station": "{table} hett keen Bedingung, de Stationen nömmt. Nööm se mit ehr Kennen (station_id = '01975') oder verbinn de Tabell stations över station_id un nööm se mit Naam, Regioon oder een Rechteck ut Breed un Läng. De Server warrt nienich na allens fraagt.",
+      "no-window": "{table} hett keen Tietfinster. Föög een to, to'n Bispill timestamp BETWEEN '2020-01-01' AND '2020-12-31' oder year(timestamp) = 2020. De Server warrt nienich na allens fraagt, wat een Station opteekent hett.",
+      "window-open-start": "{table}: Dat Tietfinster hett een Enn, man keen Anfang. Giff ok den Anfang an.",
+      "window-empty": "{table}: Dat Tietfinster vun {from} bit {to} is leddig.",
+      "no-stations-match": "Keen Station passt to de Bedingungen an {table}.",
+      "unknown-parameter": "{names} is keen Parameter vun {table}. {hint}",
+      "too-many-stations": "{table}: De Afraag nömmt {count} Stationen, un de Server schickt höchstens {maximum} in een Anfraag. Grenz de Stationen in.",
+      "too-many-rows": "{table}: Dat weern rund {rows} Reegen, un de Server schickt höchstens {maximum} in een Antwoort. Grenz de Stationen, de Parameter oder dat Finster in.",
+      "no-list": "De Stationenlist vun {network} is nich lest.",
+      "table-by-name": "{name}() nömmt een Tabell dör een Text, den de Siet nich lesen kann, um de Anfraag to plannen. Schriev de Tabell in dat FROM, to'n Bispill wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} is dat eerste Woort vun de Namen vun de Tabellen, dorüm kann keen CTE, Alias oder Tabell vun di so heten. Nöhm dat anners.",
+      "query-statement": "{statement} {name} warrt vun disse Siet nich lesen, denn se plant ehr Anfragen an den Server ut SELECTs: een Tabell dorin warrt ut Reegen lesen, de keen Bedingung inschränkt hett. Schriev dorför SELECT * FROM {name}; de Ansicht Spalten vun een Ergebnis hett sien Statistik."
+    },
+    "extensionNote": "Disse Siet lett keen DuckDB-Verwiederungen, dorüm gifft dat nich, wat een Verwiederung bringt (Parquet-Dateien, Tietzonen).",
+    "insertLong": "{name} in de Afraag insetten: een Reeg för jeden Weert, mit sien Kwaliteetskennteken",
+    "longLabel": ".long",
+    "planParameters": "Fraagte Parameter: {names}",
+    "planParametersAll": "Elk Parameter vun den Datensatz ({count}), wiel de Afraag hele Reegen nimmt oder keen Spalt nömmt",
+    "tableRowsUpTo": "Reegen vun de Tabell: bit to rund {rows}",
+    "view": {
+      "label": "Ansichten vun dat Ergebnis",
+      "table": "Tabell",
+      "chart": "Diagramm",
+      "columns": "Spalten"
+    },
+    "chart": {
+      "none": {
+        "empty": "De Afraag geev keen Reegen torüch, dor is also nix to tekenen.",
+        "no-number": "Dat Ergebnis hett keen Spalt mit Tahlen, dor is also nix to tekenen. Föög een to, to'n Bispill een Middelweert.",
+        "several-times": "Dat Ergebnis hett mehr as een Tiedspalt, un een Diagramm bruukt genau een. Laat een weg.",
+        "shape": "Dit Ergebnis hett keen Diagramm. Een Diagramm bruukt een Tied oder een Datum (oder een eerste Spalt mit hele Tahlen, to'n Bispill een Johr) un Tahlen, een Text un een Tahl oder twee Tahlen.",
+        "no-y": "Söök mindestens een Spalt mit Tahlen för de y-Achs ut.",
+        "x-line": "Lien bruukt een Tied, een Datum oder een Tahl op de x-Achs, un disse Spalt is nix dorvun. Söök een anner Spalt oder Balken ut.",
+        "x-scatter": "Punkten bruukt een Tahl op de x-Achs, un disse Spalt is keen. Söök een anner Spalt oder een annern Typ ut."
+      },
+      "altLine": "Liendiagramm vun {y} över {x}, {lines} Lien",
+      "altBar": "Balkendiagramm vun {value} för elk {category}",
+      "altScatter": "Streudiagramm vun {y} gegen {x}",
+      "cappedRows": "Dat Diagramm tekent de eersten {drawn} vun {total} Reegen.",
+      "cappedLines": "Dat Diagramm tekent de eersten {drawn} vun {total} Lien.",
+      "cappedBars": "Dat Diagramm tekent de eersten {drawn} vun {total} Balken.",
+      "failed": "Dat Diagramm leet sik nich tekenen.",
+      "hint": "Dat Diagramm wiest dat Ergebnis, dat in dien Browser liggt, un fraagt den Server na nix. De Tabell hett de sülvigen Weerten.",
+      "settings": "Instellen vun dat Diagramm",
+      "type": "Diagrammtyp",
+      "types": {
+        "line": "Lien",
+        "bar": "Balken",
+        "scatter": "Punkten"
+      },
+      "x": "x-Achs",
+      "y": "y-Achs",
+      "yPlaceholder": "Tahlen utsöken",
+      "split": "Opdelen na",
+      "splitAll": "All Textspalten (Standard)",
+      "splitNone": "Keen",
+      "auto": "Torüch to de automaatsche Wahl",
+      "noValue": "(keen Weert)",
+      "cappedColumns": "Dat Diagramm tekent de eersten {drawn} vun {total} Tahlenspalten."
+    },
+    "columns": {
+      "loading": "De Statistik warrt lesen …",
+      "failed": "De Statistik vun de Spalten leet sik nich lesen.",
+      "count": "Reegen",
+      "nulls": "Ahn Weert",
+      "distinct": "Verscheden Weerten",
+      "min": "Lüttste",
+      "max": "Grötste",
+      "mean": "Middelweert",
+      "std": "Standardafwieken"
+    }
   }
 }
