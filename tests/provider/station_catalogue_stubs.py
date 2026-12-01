@@ -399,8 +399,8 @@ def _ghcn_hourly(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         "RUU71-00102,135.117,48.8,-999.9,,CHABAROWKA,,,,,XX\n"
         "RUU71-00113,104.367,52.283,-999.9,,IRKUTSK,,,,,XX\n"
     )
-    # the first and the last year of each station in `ghcnh-inventory.txt` (read 2026-12-01), which gives the record
-    # span (GH-4569); the newest month of the whole file is February 2026, Hamburg's, so only it has no end
+    # the first and the last year of each station in `ghcnh-inventory.txt` (read 2026-12-01), which gives the start
+    # of each station (GH-4569); its last month is not read, the file lags by source
     inventory = (
         "GHCNh_ID    YEAR    JAN   FEB   MAR   APR   MAY   JUN   JUL   AUG   SEP   OCT   NOV   DEC\n"
         "GMI0000EDDH 1928      0     0     0    30     0     0     0     0     0     0     0     0\n"

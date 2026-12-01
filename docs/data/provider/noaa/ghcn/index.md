@@ -66,28 +66,29 @@ of the named elements is no station of the request: `values` answers empty with 
 `interpolate` and `summarize` by its id raise a 404. The whole dataset has no such filter, and a latitude and longitude
 need no id.
 
-## The hourly station list and its record span
+## The hourly station list and its start
 
 The hourly list (`ghcnh-station-list.csv`) has no record span. `ghcnh-inventory.txt`, beside it (93 MB, a row for each
-station and year with the number of reports of each month), gives it: `start_timestamp` is the first day of the first
-month in which the station has a report. The file names no element, so it cannot filter the stations of a parameter,
-and a month with a single report counts.
+station and year with the number of reports of each month), gives a start: `start_timestamp` is the first day of the
+first month in which the station has a report, so a window before it neither counts the station nor reads its file.
+The file names no element, so it cannot filter the stations of a parameter, and a month with a single report counts.
+All 38,870 stations of the list have a start. A station of the list that the inventory has no row for has none and
+counts for every window; the real list has none.
 
-`end_timestamp`, the last day of the last month with a report, is set only where the station is long closed: where that
-month is at least two years before the newest month of the inventory (never later than this month). Any other station
-has no end, as one the provider has not closed. The file lags by source, not alike: on 2026-12-01 it was last modified
-2026-10-21 and its newest month with reports was February 2026, and none of the 1,949 USC (COOP) stations has a row
-after December 2025, although their `_por.psv` files run to October 2026. An end at the last month of the file would
-leave such a station out of the window rule and the name search while it has values. Of the 38,870 stations, 21,681
-have an end by this rule and the others have none. A station of the list that the inventory has no row for has no span
-and counts for every window; the real list has none.
+There is no `end_timestamp`. The inventory lags by source, not alike, and by as much as 3.5 years: on 2026-12-01 it was
+last modified 2026-10-21 and its newest month with reports was February 2026, none of the 1,949 USC (COOP) stations has
+a row after December 2025 although their `_por.psv` files run to October 2026, 153 USW stations stop in June 2023
+(USW00003047, MONAHANS 6 ENE, reports continuously to November 2026), and some USC stations resume after gaps. Of 1,588
+stations that an end at the last month with a row (a threshold of two years before the newest month) would have
+ended, 217 had data after it, 201 of them in November 2026 (the review of the pull request). So the last month is not
+read, and no rule on it was found that does not end stations that still report.
 
-The inventory is read with the list (cached as long as the list is) and parsed once per cached copy, in under a second and with about 310 MB more at the peak
-than the 93 MB body held (485 MB in all, from 173 MB); a list built again in the process reuses the result, which is
-38,870 rows, and the second parse that every rank, name or values call made is gone. The cached body is still read
-from disk for each list. A body that is no
-inventory (an empty one, a page of an outage with a 200, a file with no header or no row) is a `DownloadError` that
-names the URL, never a list without spans. The search for a WMO, WIGOS or ICAO id does not read it.
+The inventory is read with the list (cached as long as the list is) and parsed once per cached copy, in under a second
+and with about 260 MB more at the peak than the 93 MB body held; a list built again in the process reuses the result
+(38,870 rows), so the second parse that every rank, name or values call made is gone. The cached body is still read from
+disk for each list. A body that is no inventory (an empty one, a page of an outage with a 200, a file with no header or
+no row) or is cut off in its last line is a `DownloadError` that names the URL, never a list without starts. The search
+for a WMO, WIGOS or ICAO id does not read it.
 
 ## Where the daily files are read
 

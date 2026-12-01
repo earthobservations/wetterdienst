@@ -931,10 +931,10 @@ def test_noaa_ghcn_hourly_stations_missing_elevation(
 
 
 def test_noaa_ghcn_stations_hourly_and_daily(monkeypatch: pytest.MonkeyPatch, default_settings: Settings) -> None:
-    """A request for both resolutions lists the stations of each, each with the span its inventory gives (GH-2267).
+    """A request for both resolutions lists the stations of each, each with the dates its inventory gives (GH-2267).
 
-    The stub's hourly inventory gives every station a record from 1900 to its newest month, so none has an end
-    (GH-4569); the dates of the daily rows are those of the daily inventory.
+    The stub's hourly inventory gives every station a first month of 1900, and the hourly list has no end (GH-4569);
+    the dates of the daily rows are those of the daily inventory.
     """
     monkeypatch.setattr("wetterdienst.provider.noaa.ghcn.api.download_file", _fake_ghcn_download_file)
     df = NoaaGhcnRequest(parameters=[("hourly", "data"), ("daily", "data")], settings=default_settings).all().df

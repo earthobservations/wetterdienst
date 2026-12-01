@@ -203,8 +203,8 @@ def ghcnh_inventory_row(station: str, year: int, reports: list[int]) -> str:
 def ghcnh_inventory(stations: bytes | str, *, first_year: int = 1900, last_year: int = 2020) -> bytes:
     """Write `ghcnh-inventory.txt` with a record from `first_year` to the end of `last_year` for every listed station.
 
-    For a test that is about something else than the span: the stations stay in every window the test asks for, and
-    all end in one month, the newest of the inventory, so that none has an end (GH-4569).
+    For a test that is about something else than the start: the stations stay in every window after `first_year`
+    (GH-4569).
     """
     text = stations.decode("utf8") if isinstance(stations, bytes) else stations
     ids = [line.split(",", 1)[0] for line in text.splitlines()[1:] if line.strip()]

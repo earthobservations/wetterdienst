@@ -18,15 +18,13 @@ Types of changes:
 
 ### Added
 
-- `noaa/ghcn` `hourly` stations have `start_timestamp` (the first month with a report) and, where
-  they are long closed, `end_timestamp`, read from NOAA's `ghcnh-inventory.txt`, so that a window
-  that a station has no reports around no longer counts it, ranks it or reads its file. A station
-  has an end only where its last month in the file is two years or more before the newest month of
-  the file, since the file lags by source (none of the USC stations has a row after 2025-12 though
-  their files run to 2026-10). A station the file has no row for has no span and counts for every
-  window. The 93 MB file is read with the station list and parsed once per cached copy (under a
-  second); a body that is no inventory is a `DownloadError`; the search by WMO, WIGOS or ICAO id
-  does not read it (GH-4569)
+- `noaa/ghcn` `hourly` stations have a `start_timestamp` (the first day of their first month with a
+  report), read from NOAA's `ghcnh-inventory.txt`, so that a window before a station began no
+  longer counts it, ranks it or reads its file. The hourly list still has no `end_timestamp`: the
+  file lags by source, by up to 3.5 years, so its last month says nothing of when a station
+  stopped. A station the file has no row for has no start and counts for every window. The 93 MB
+  file is parsed once per cached copy (under a second); a body that is no inventory or is cut off
+  is a `DownloadError`; the search by WMO, WIGOS or ICAO id does not read it (GH-4569)
 - `interpolate` and `summarize` warn when no station of a parameter's dataset with a record in the
   window is within its distance, where the answer was an empty `values` with no word:
   `no-station-within-distance` names the distance and the option that set it, the nearest station
