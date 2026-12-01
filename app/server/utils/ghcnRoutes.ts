@@ -145,7 +145,10 @@ function closedBy(event: Parameters<Parameters<typeof defineEventHandler>[0]>[0]
 const limit = createLimiter(CONCURRENT_READS, { maxWaiting: MAX_WAITING_READS, maxWaitMs: MAX_WAIT_MS })
 
 /** Reads a station's annual values, from the memory of the process or from the backend: what `GET /_ghcn/annual` answers, and the stripes of `/stripes.svg` are made of */
-export type AnnualSource = (apiBase: string, requestId: string, request: { kind: AnnualKind, station: string, unitTargets?: Record<string, string> }, signal?: AbortSignal) => Promise<GhcnAnnualAnswer>
+export type AnnualSource = (apiBase: string, requestId: string, request: { kind: AnnualKind, station: string, unitTargets?: Record<string, string> }, signal?: AbortSignal, queue?: ReadQueue) => Promise<GhcnAnnualAnswer>
+
+/** A queue the reads of the backend wait in (`createLimiter`): the process's own, or one of a route that must not take the places of the others (`/stripes.svg`, GH-4581) */
+export type ReadQueue = ReturnType<typeof createLimiter>
 
 /**
  * The reading of a station's annual values with the cache of them, at most `ANNUAL_ENTRIES` for `GHCN_TTL_MS`, and the queue of reads `limit`.
@@ -155,17 +158,15 @@ export function createAnnualSource({ reader = backendReader }: Handlers = {}): A
   // an answer read from the mirror (the `source-fallback` warning it carries) is held for 5 minutes, not 12 hours: the record of the
   // mirror may end months early, and the full one is wanted back when NCEI is (GH-4390)
   const cache = new TtlCache<GhcnAnnualAnswer>({ ttlMs: GHCN_TTL_MS, maxEntries: ANNUAL_ENTRIES, ttlOf: answer => readFromMirror(answer) ? MIRROR_TTL_MS : GHCN_TTL_MS })
-  return (apiBase, requestId, { kind, station, unitTargets }, signal) => {
+  // a read the cache does not hold waits in `queue`: the process's own unless the asker brings another, whose reads are then none of this one's places
+  return (apiBase, requestId, { kind, station, unitTargets }, signal, queue = limit) => {
     const key = [kind, station, JSON.stringify(unitTargets ?? {})].join('|')
-    return cache.get(key, abort => limit(() => readGhcnAnnual(reader(apiBase, requestId, abort), { kind, station, unitTargets }), abort), signal)
+    return cache.get(key, abort => queue(() => readGhcnAnnual(reader(apiBase, requestId, abort), { kind, station, unitTargets }), abort), signal)
   }
 }
 
 /** The source of the process, which the two routes of the app are given (a handler made without one has a cache of its own, as the tests make them) */
 export const sharedAnnualSource: AnnualSource = createAnnualSource()
-
-/** Runs a read of the backend in the queue of the process (`CONCURRENT_READS` at a time, `MAX_WAITING_READS` waiting): the refusals are `QueueFullError` and `QueueTimeoutError` */
-export const queuedRead: typeof limit = limit
 
 /** The 503 problem a refused read is told as, for the routes that answer a failure in their own way */
 export function busyProblem(raised: unknown): UpstreamProblem | undefined {

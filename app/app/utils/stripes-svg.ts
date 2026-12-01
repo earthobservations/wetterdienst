@@ -47,9 +47,22 @@ export interface StripesSvgOptions {
   label?: string
 }
 
-/** Text as it may stand in XML: the five characters it reserves written as entities */
+/** Whether a code point is one XML 1.0 allows in a document (`Char`), the C1 controls (U+007F to U+009F) left out as well, which it allows but discourages */
+function isXmlChar(code: number): boolean {
+  return code === 0x9 || code === 0xA || code === 0xD
+    || (code >= 0x20 && code < 0x7F)
+    || (code >= 0xA0 && code <= 0xD7FF)
+    || (code >= 0xE000 && code <= 0xFFFD)
+    || (code >= 0x10000 && code <= 0x10FFFF)
+}
+
+/**
+ * Text as it may stand in XML: the characters XML does not allow at all (the C0 and C1 controls but tab, line feed and carriage
+ * return, a lone surrogate, U+FFFE and U+FFFF) are left out, which would make the document not well-formed (an image that does not
+ * show), and the five characters it reserves are written as entities. Backend text (a station's name, a credit line) comes through here.
+ */
 function escapeXml(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll('\'', '&apos;')
+  return Array.from(text).filter(character => isXmlChar(character.codePointAt(0)!)).join('').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll('\'', '&apos;')
 }
 
 /** The number of px of `value` kept inside `[min, max]`, whole */

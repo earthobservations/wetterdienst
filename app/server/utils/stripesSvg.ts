@@ -1,6 +1,6 @@
 import type { StripesFetch, StripesSource } from '../../app/utils/stripes-source'
 import type { StripesKind, StripesStation, StripesValuesResponse } from '../../shared/types/api'
-import type { AnnualSource } from './ghcnRoutes'
+import type { AnnualSource, ReadQueue } from './ghcnRoutes'
 import type { BackendRead } from './ghcnStripes'
 import { createHash } from 'node:crypto'
 import { checkStripesWindow, StripesRefusedError } from '../../app/utils/stripes-scale'
@@ -8,10 +8,10 @@ import { DWD_STRIPES_PARAMETER, fetchStripes } from '../../app/utils/stripes-sou
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH, MAX_HEIGHT, MAX_LABEL_LENGTH, MAX_WIDTH, MIN_HEIGHT, MIN_WIDTH, stripesErrorSvg, stripesSvg, tidyText } from '../../app/utils/stripes-svg'
 import { stripesUnitTargets } from '../../app/utils/unit-targets'
 import { useApiBase } from './apiBase'
-import { busyProblem, parseAnnualQuery, queuedRead, sharedAnnualSource } from './ghcnRoutes'
+import { busyProblem, parseAnnualQuery, sharedAnnualSource } from './ghcnRoutes'
 import { backendReader, GHCN_TTL_MS, UpstreamProblem } from './ghcnStripes'
 import { requestIdOf } from './requestId'
-import { AbortedError, TtlCache } from './ttlCache'
+import { AbortedError, createLimiter, TtlCache } from './ttlCache'
 
 // `GET /stripes.svg` (GH-4581): the climate stripes of a station as an SVG image, for a place that can show an image and not a page: the
 // README, a blog, a chat. The same stripes as the stripes page, not a second implementation of them: the years are `fetchStripes`
@@ -23,18 +23,24 @@ import { AbortedError, TtlCache } from './ttlCache'
 //   provider, network  `dwd` and `observation` (the default), or `noaa` and `ghcn`: the two sources the page offers
 //   kind               `temperature` (the default) or `precipitation`
 //   station            DWD's number (`02290`) or the id of a station of GHCN daily (`GME00102292`); the only one that is required
-//   start_year, end_year  the window of years, both inclusive; the colours are the whole record's whatever the window
+//   start_year, end_year  the window of years, both inclusive; the colours are the whole record's whatever the window. Without an
+//                      `end_year` the window ends with the last complete year (the year before this one), so a picture follows the data
+//                      as the years end and shows no running year (a partial year is no stripe)
 // and how it is drawn: `width` and `height` (px, 1600 by 200 by default) and `label`, a line under the stripes.
 //
 // A GitHub README shows an image through its image proxy (camo), which asks for the address again now and then, and so does every viewer
 // of any page that has the image. So the answer carries a day's `Cache-Control` and an `ETag` (a conditional request is a 304), and
 // the server keeps what it read for `GHCN_TTL_MS`, at most `STRIPES_MEMO_ENTRIES` answers of the backend: a station's years are read once for any
-// number of askers, and for any window and size of them. Where the stripes cannot be made the answer is a small SVG that says so, with
+// number of askers, and for any window and size of them. Only an answer that is data is kept (`stripesAnswerIsUsable`): one that says a listing of the
+// provider was skipped, that the station is unknown, or that has no rows is an outage or an absence that may pass, and the next request reads again; a station
+// that is not there is remembered for `STRIPES_ERROR_MAX_AGE_SECONDS` only (`absentStations`), which is how a loop over ids costs the backend one read each, not more. Where the stripes cannot be made the answer is a small SVG that says so, with
 // the status of the failure; it is no broken image, and it is kept for a short time or not at all (`STRIPES_ERROR_MAX_AGE_SECONDS`).
 //
 // The route is not counted by the limit per client (`server/utils/rateLimit.ts`): a refusal would be a 429 with a JSON body where an
 // image stands, and an address in a README is asked for by GitHub's proxy for everyone who reads it. What a client can cost the backend is
-// bounded otherwise: the reads wait in the queue of the process (`queuedRead`, which the `/_ghcn` routes share), and one more than it holds is a 503.
+// bounded otherwise: the reads of this route wait in a queue of their own, a small one (`STRIPES_CONCURRENT_READS` running, `STRIPES_MAX_WAITING_READS`
+// waiting; one more is a 503 with a `Retry-After`), apart from the queue of the `/_ghcn` routes and the map, so that a client that asks for many
+// stations can starve this route and no other. The picture is an image: it carries a policy that lets nothing run in it, and `nosniff`.
 
 /** How long a browser and a proxy may keep the picture of a station: a day, as the annual values change with the year that ends and the corrections of the provider */
 export const STRIPES_MAX_AGE_SECONDS = 24 * 60 * 60
@@ -42,6 +48,14 @@ export const STRIPES_MAX_AGE_SECONDS = 24 * 60 * 60
 export const STRIPES_ERROR_MAX_AGE_SECONDS = 300
 /** How many answers of the backend the server keeps: a station's annual values are tens of kilobytes (DWD's, with the metadata of the answer), so up to a few MB */
 export const STRIPES_MEMO_ENTRIES = 200
+/** How many reads of the backend this route runs side by side, and how many wait for their turn (30 seconds at the most), apart from the queue of the `/_ghcn` routes */
+export const STRIPES_CONCURRENT_READS = 2
+export const STRIPES_MAX_WAITING_READS = 8
+const STRIPES_MAX_WAIT_MS = 30_000
+/** What a browser keeps the picture of a station's remembered absence for is `STRIPES_ERROR_MAX_AGE_SECONDS`; this many stations are remembered */
+const UNKNOWN_ENTRIES = 500
+/** What an image may do: nothing; its own style attributes are inline */
+export const STRIPES_IMAGE_CSP = 'default-src \'none\'; style-src \'unsafe-inline\''
 
 const KINDS: readonly StripesKind[] = ['temperature', 'precipitation']
 /** DWD's station numbers are five digits; one with fewer is padded, as the API reads it */
@@ -167,6 +181,40 @@ export function stripesSvgFailure(raised: unknown): StripesSvgFailure | undefine
   return undefined
 }
 
+/**
+ * Whether an answer of the backend is data worth keeping for hours: a body with rows, that does not say a listing of the provider was skipped
+ * (`file-skipped`: DWD's server did not list a directory) or that the station is unknown (`unknown-station`, which for a station that exists is the same
+ * outage). Anything else (no rows, a `null` body, a page that is no answer) is passed on to the asker and read again by the next.
+ */
+export function stripesAnswerIsUsable(answer: unknown): boolean {
+  if (!answer || typeof answer !== 'object')
+    return false
+  const body = answer as { values?: unknown, stations?: unknown, metadata?: { warnings?: unknown } }
+  const warnings = Array.isArray(body.metadata?.warnings) ? body.metadata.warnings as Array<{ code?: unknown } | null> : []
+  if (warnings.some(warning => warning?.code === 'file-skipped' || warning?.code === 'unknown-station'))
+    return false
+  const rows = 'values' in body ? body.values : body.stations
+  return Array.isArray(rows) && rows.length > 0
+}
+
+/** The last year that is complete: the one before the year of `now`, in UTC */
+export function stripesLastCompleteYear(now: Date): number {
+  return now.getUTCFullYear() - 1
+}
+
+/** The failure of something that was not expected, as a 502: logged with the request's id, and nothing of it is written into the image */
+function unexpected(raised: unknown, requestId: string): StripesSvgFailure {
+  console.error(`Request ${requestId} for /stripes.svg failed unexpectedly:`, raised)
+  return { status: 502, detail: 'The data provider answered something unexpected', retryAfter: 30 }
+}
+
+/** What the backend answered, if it is a JSON object: a `null`, a number or a list is no answer of its generic API, and is told as a failure of the provider's side, never as no data */
+function expectObject(answer: unknown, url: string): Record<string, unknown> {
+  if (!answer || typeof answer !== 'object' || Array.isArray(answer))
+    throw new UpstreamProblem(502, { type: 'urn:wetterdienst:problem:upstream-failed', title: 'Bad Gateway', status: 502, detail: `The backend answered ${url} with something that is no answer.` }, 30)
+  return answer as Record<string, unknown>
+}
+
 type EventOf = Parameters<Parameters<typeof defineEventHandler>[0]>[0]
 
 /** Aborts where the client closes the connection before the answer is sent: the reads that only it waits for are given up */
@@ -196,6 +244,10 @@ interface Handlers {
   reader?: (apiBase: string, requestId: string, signal?: AbortSignal) => BackendRead
   /** Reads the annual values of GHCN daily; the app's is shared with `/_ghcn/annual` */
   annual?: AnnualSource
+  /** The queue this route's reads wait in; the tests give a smaller or a larger one */
+  queue?: ReadQueue
+  /** The clock, which sets the last complete year; the tests move it */
+  now?: () => Date
 }
 
 /** The name of the station, as the stations of the API list it (the stripes page's own lookup of a station by its id) */
@@ -206,21 +258,28 @@ function stationQuery(request: StripesSvgRequest): Record<string, string> {
 }
 
 /** The handler of `GET /stripes.svg` */
-export function stripesSvgHandler({ reader = backendReader, annual = sharedAnnualSource }: Handlers = {}) {
-  // what the backend answered, for any number of pictures of the station (any window, size and label): the expensive part
-  const memo = new TtlCache<unknown>({ ttlMs: GHCN_TTL_MS, maxEntries: STRIPES_MEMO_ENTRIES })
+export function stripesSvgHandler({
+  reader = backendReader,
+  annual = sharedAnnualSource,
+  queue = createLimiter(STRIPES_CONCURRENT_READS, { maxWaiting: STRIPES_MAX_WAITING_READS, maxWaitMs: STRIPES_MAX_WAIT_MS }),
+  now = () => new Date(),
+}: Handlers = {}) {
+  // what the backend answered, for any number of pictures of the station (any window, size and label): the expensive part. Only data is kept
+  const memo = new TtlCache<unknown>({ ttlMs: GHCN_TTL_MS, maxEntries: STRIPES_MEMO_ENTRIES, ttlOf: answer => stripesAnswerIsUsable(answer) ? GHCN_TTL_MS : 0 })
+  // the stations that were not found, for a few minutes: the answer for a station that is not there is no data, and is asked for again until then
+  const absentStations = new TtlCache<true>({ ttlMs: STRIPES_ERROR_MAX_AGE_SECONDS * 1000, maxEntries: UNKNOWN_ENTRIES })
 
   function fetchFor(apiBase: string, requestId: string, signal: AbortSignal): StripesFetch {
     return async <T>(url: string, options?: { query?: Record<string, string> }): Promise<T> => {
       const query = options?.query ?? {}
       if (url === '/_ghcn/annual') {
         const { kind, station, unitTargets } = parseAnnualQuery(query)
-        return await annual(apiBase, requestId, { kind, station, unitTargets }, signal) as T
+        return await annual(apiBase, requestId, { kind, station, unitTargets }, signal, queue) as T
       }
       if (url !== '/api/values' && url !== '/api/stations')
         throw new Error(`The stripes asked for ${url}, which this route does not read.`)
       const key = `${url}?${new URLSearchParams(Object.entries(query).sort(([a], [b]) => a < b ? -1 : 1))}`
-      return await memo.get(key, abort => queuedRead(() => reader(apiBase, requestId, abort)(url.slice('/api'.length), query), abort), signal) as T
+      return await memo.get(key, abort => queue(async () => expectObject(await reader(apiBase, requestId, abort)(url.slice('/api'.length), query), url), abort), signal) as T
     }
   }
 
@@ -238,10 +297,17 @@ export function stripesSvgHandler({ reader = backendReader, annual = sharedAnnua
     }
   }
 
+  /** The headers every answer has: an image that nothing may run in, that a browser does not take for anything else */
+  function imageHeaders(event: EventOf, requestId: string) {
+    setResponseHeader(event, 'content-type', 'image/svg+xml; charset=utf-8')
+    setResponseHeader(event, 'content-security-policy', STRIPES_IMAGE_CSP)
+    setResponseHeader(event, 'x-content-type-options', 'nosniff')
+    setResponseHeader(event, 'x-request-id', requestId)
+  }
+
   function sendFailure(event: EventOf, requestId: string, failure: StripesSvgFailure, size: { width: number, height: number }): string {
     setResponseStatus(event, failure.status)
-    setResponseHeader(event, 'content-type', 'image/svg+xml; charset=utf-8')
-    setResponseHeader(event, 'x-request-id', requestId)
+    imageHeaders(event, requestId)
     // a wrong request stays wrong and a station that is not there is told for a while; what is the server's or the provider's to answer is asked again
     setResponseHeader(event, 'cache-control', failure.status < 500 && failure.status !== 429 ? `public, max-age=${STRIPES_ERROR_MAX_AGE_SECONDS}` : 'no-store')
     if (failure.retryAfter)
@@ -256,18 +322,35 @@ export function stripesSvgHandler({ reader = backendReader, annual = sharedAnnua
     const closed = closedBy(event)
     try {
       const request = parseStripesSvgQuery(query)
+      const absent = `${request.source}|${request.station}`
+      if (absentStations.has(absent))
+        throw new StripesRefusedError(404, `No station with a station_id similar to '${request.station}' found`)
       const fetch = fetchFor(useApiBase(), requestId, closed)
-      const [data, station] = await Promise.all([
-        fetchStripes(fetch, {
-          source: request.source,
-          kind: request.kind,
-          station: { station_id: request.station, name: request.station },
-          startYear: request.startYear,
-          endYear: request.endYear,
-          unitTargets: stripesUnitTargets(request.kind, {}),
-        }),
-        stationOf(request, fetch),
-      ])
+      // without an `end_year` the stripes end with the last complete year: a running year is no stripe, whatever the source holds of it
+      const last = stripesLastCompleteYear(now())
+      if (request.endYear === null && request.startYear !== null && request.startYear >= last)
+        throw new StripesRefusedError(400, `At least two years with data are required to create climate stripes; start_year ${request.startYear} is not before the last complete year`, undefined, 'window-too-short')
+      let data: StripesValuesResponse
+      let station: StripesStation | undefined
+      try {
+        [data, station] = await Promise.all([
+          fetchStripes(fetch, {
+            source: request.source,
+            kind: request.kind,
+            station: { station_id: request.station, name: request.station },
+            startYear: request.startYear,
+            endYear: request.endYear ?? last,
+            unitTargets: stripesUnitTargets(request.kind, {}),
+          }),
+          stationOf(request, fetch),
+        ])
+      }
+      catch (notRead) {
+        // a station the backend does not know is remembered for a few minutes (a 404, not a 502 of a listing that went without)
+        if (notRead instanceof StripesRefusedError ? notRead.statusCode === 404 : notRead instanceof UpstreamProblem && notRead.status === 404)
+          await absentStations.get(absent, async () => true)
+        throw notRead
+      }
       const named: StripesValuesResponse = station?.name ? { ...data, series: { ...data.series, station: { ...data.series.station, name: station.name } } } : data
       const body = stripesSvg(named, { kind: request.kind, width: request.width, height: request.height, label: request.label })
       if (!body)
@@ -275,8 +358,7 @@ export function stripesSvgHandler({ reader = backendReader, annual = sharedAnnua
       const etag = stripesSvgEtag(body)
       setResponseHeader(event, 'etag', etag)
       setResponseHeader(event, 'cache-control', `public, max-age=${STRIPES_MAX_AGE_SECONDS}`)
-      setResponseHeader(event, 'x-request-id', requestId)
-      setResponseHeader(event, 'content-type', 'image/svg+xml; charset=utf-8')
+      imageHeaders(event, requestId)
       if (ifNoneMatchHits(getRequestHeader(event, 'if-none-match'), etag)) {
         setResponseStatus(event, 304)
         return ''
@@ -287,9 +369,9 @@ export function stripesSvgHandler({ reader = backendReader, annual = sharedAnnua
       // the client has gone: nobody is left to tell
       if (raised instanceof AbortedError)
         return undefined
-      const failure = stripesSvgFailure(raised)
-      if (!failure)
-        throw raised
+      // anything that is not a failure this route knows is the backend's answer being something it was not (a body with no values, a page): a 502 that is
+      // asked again, as an image, never the JSON of an error where an image stands
+      const failure = stripesSvgFailure(raised) ?? unexpected(raised, requestId)
       return sendFailure(event, requestId, failure, size)
     }
   })

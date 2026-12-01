@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STRIPE_PALETTES, stripeColour } from '../../app/utils/stripes-look'
+import * as ghcnStub from '../helpers/ghcn-stripes-stub'
 import { recordOf, stripesAnswer } from '../helpers/stripes-answer'
 import { ghcnAnnualAnswer, valuesAnswer } from '../helpers/stripes-backend'
 
@@ -16,7 +17,7 @@ const h3 = nuxtRequire('h3') as typeof import('h3')
 const config = { apiBase: '' }
 let backendServer: Server
 const mounted: Server[] = []
-let mount: (options?: { annual?: (...args: any[]) => Promise<unknown> }) => Promise<void>
+let mount: (options?: { annual?: (...args: any[]) => Promise<unknown>, now?: () => Date, queue?: unknown }) => Promise<void>
 let app: string
 let backend: string
 let closed: string
@@ -47,7 +48,17 @@ function backendHandler(request: IncomingMessage, response: ServerResponse): voi
     answer(request, response, url.searchParams)
     return
   }
-  if (url.pathname === '/api/values') {
+  respondDefault(url, send)
+}
+
+/** What the backend answers when a test says nothing else: DWD's annual values, the station list, and GHCN's days */
+function respondDefault(url: URL, send: (status: number, body: unknown) => void): void {
+  if (url.pathname === '/api/values' && url.searchParams.get('provider') === 'noaa') {
+    const names = (url.searchParams.get('parameters') ?? '').split(',').map(parameter => parameter.split('/')[2]!)
+    const rows = ghcnStub.stubRows().filter(row => names.includes(row.parameter)).map(row => ({ station_id: url.searchParams.get('stations'), resolution: 'daily', dataset: 'data', ...row }))
+    send(200, { metadata: { provider: { name_local: 'NOAA', attribution: 'NOAA NCEI', license: { spdx_id: 'CC0-1.0', name: 'CC0', url: 'https://creativecommons.org/publicdomain/zero/1.0/' } }, parameters: names.map(name => ({ name, unit: name.startsWith('temperature') ? '°C' : 'mm' })), warnings: [] }, values: rows })
+  }
+  else if (url.pathname === '/api/values') {
     const precipitation = url.searchParams.get('parameters')!.includes('precipitation')
     send(200, valuesAnswer(RECORD, { parameter: precipitation ? 'precipitation_amount' : 'temperature_air_mean_2m', unit: precipitation ? 'mm' : '°C' }))
   }
@@ -92,7 +103,7 @@ beforeAll(async () => {
   }))
     vi.stubGlobal(name, value)
   const { stripesSvgHandler } = await import('../../server/utils/stripesSvg')
-  const { createAnnualSource } = await import('../../server/utils/ghcnRoutes')
+  const { createAnnualSource, ghcnAnnualHandler } = await import('../../server/utils/ghcnRoutes')
   const { backendReader } = await import('../../server/utils/ghcnStripes')
   backendServer = createServer(backendHandler)
   backend = await listen(backendServer)
@@ -101,9 +112,12 @@ beforeAll(async () => {
   await close(deadServer)
 
   // each test has a route of its own, so that what one cached is not served to the next
-  mount = async ({ annual } = {}) => {
+  mount = async ({ annual, now, queue } = {}) => {
     const router = h3.createApp()
-    router.use('/stripes.svg', stripesSvgHandler({ annual: annual as never ?? createAnnualSource({ reader: backendReader }) }))
+    const source = annual as never ?? createAnnualSource({ reader: backendReader })
+    router.use('/stripes.svg', stripesSvgHandler({ annual: source, ...(now ? { now } : {}), ...(queue ? { queue: queue as never } : {}) }))
+    // the route of the map and the page, on the same source, to see what the picture's reads do to it
+    router.use('/_ghcn/annual', ghcnAnnualHandler({ source }))
     const server = createServer(h3.toNodeListener(router))
     mounted.push(server)
     app = await listen(server)
@@ -123,6 +137,8 @@ afterEach(async () => {
 
 afterAll(async () => {
   vi.unstubAllGlobals()
+  // a read the app gave up (a client that left) may still be open at the backend
+  backendServer.closeAllConnections()
   await close(backendServer)
 })
 
@@ -313,7 +329,7 @@ describe('a station of NOAA\'s GHCN daily', () => {
 
     expect(status).toBe(200)
     expect(annual).toHaveBeenCalledTimes(1)
-    expect(annual.mock.calls[0]).toEqual([`${backend}/api`, expect.any(String), { kind: 'temperature', station: 'GM000010147', unitTargets: { temperature: 'degree_celsius' } }, expect.any(AbortSignal)])
+    expect(annual.mock.calls[0]).toEqual([`${backend}/api`, expect.any(String), { kind: 'temperature', station: 'GM000010147', unitTargets: { temperature: 'degree_celsius' } }, expect.any(AbortSignal), expect.any(Function)])
     const drawn = rects(text)
     expect(drawn).toHaveLength(YEARS - 1)
     drawn.forEach(rect => expect(rect.fill).toBe(pageColour(FIRST + rect.x / 10)))
@@ -434,5 +450,318 @@ describe('where the stripes cannot be made', () => {
     const { text } = await failure('/stripes.svg?station=x&width=99999&height=abc', 422)
 
     expect(text).toContain('width="1600" height="200"')
+  })
+})
+
+/** The answer of the backend that says DWD's server went without a listing: an outage, which passes */
+const OUTAGE = { metadata: { warnings: [{ code: 'unknown-station', message: 'none' }, { code: 'file-skipped', message: 'skipped' }] }, values: [] }
+
+function answerWith(status: number, body: unknown) {
+  answer = (_request, response) => {
+    response.writeHead(status, { 'content-type': 'application/json' })
+    response.end(JSON.stringify(body))
+  }
+}
+
+describe('what the server keeps (GH-4581, the review of the first version)', () => {
+  it.each([
+    ['an outage that lists no directory', OUTAGE],
+    ['an answer with no rows', { metadata: { warnings: [{ code: 'file-skipped', message: 'skipped' }] }, values: [] }],
+    ['an answer with no rows and no warning', { metadata: { warnings: [] }, values: [] }],
+  ])('does not keep %s: the next request reads the backend again, and is the picture once it has recovered', async (_name, outage) => {
+    answerWith(200, outage)
+    const failed = await raw(QUERY)
+    expect(failed.status).toBeGreaterThanOrEqual(400)
+    expect(failed.headers.get('cache-control')).not.toContain('max-age=86400')
+    const reads = seen.length
+
+    answer = null
+    const recovered = await raw(QUERY)
+
+    expect(recovered.status).toBe(200)
+    expect(seen.length).toBeGreaterThan(reads)
+    expect(rects(recovered.text)).toHaveLength(YEARS - 1)
+  })
+
+  it('does not keep a station list with no station: the name is asked for again', async () => {
+    answer = (_request, response, query) => {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(response.req.url?.includes('/api/stations') ? { stations: [] } : valuesAnswer(RECORD)))
+      void query
+    }
+    expect((await raw(QUERY)).text).toContain('Climate stripes of 02290: ')
+    answer = null
+    expect((await raw(QUERY)).text).toContain('Climate stripes of Hohenpeißenberg (02290)')
+  })
+
+  it('keeps data: a station is read once, though the next request is for another window', async () => {
+    await raw(QUERY)
+    const reads = seen.length
+    await raw(`${QUERY}&start_year=1950`)
+    expect(seen).toHaveLength(reads)
+  })
+
+  it('remembers a station that is not there for 5 minutes, so that a loop over ids costs the backend one read each, and asks again after them', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T10:00:00Z') })
+    try {
+      await mount()
+      answerWith(200, { metadata: { warnings: [{ code: 'unknown-station', message: 'none' }] }, values: [] })
+      expect((await raw('/stripes.svg?station=99999')).status).toBe(404)
+      const reads = seen.length
+      expect((await raw('/stripes.svg?station=99999&kind=precipitation&width=500')).status).toBe(404)
+      expect((await raw('/stripes.svg?station=99999')).status).toBe(404)
+      expect(seen).toHaveLength(reads)
+      // another station is asked for
+      expect((await raw('/stripes.svg?station=99998')).status).toBe(404)
+      expect(seen.length).toBeGreaterThan(reads)
+      // it appears in the list after the 5 minutes
+      answer = null
+      vi.setSystemTime(new Date('2026-12-01T10:05:01Z'))
+      expect((await raw('/stripes.svg?station=99999')).status).toBe(200)
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('answers a body that is no answer (null, a number, a list) as a 502 image, never the JSON of an error, and keeps none of it', async () => {
+    for (const body of [null, 7, [], 'text']) {
+      answerWith(200, body)
+      const { status, text, headers } = await raw(QUERY)
+      expect(status, JSON.stringify(body)).toBe(502)
+      expect(headers.get('content-type')).toBe('image/svg+xml; charset=utf-8')
+      expect(headers.get('cache-control')).toBe('no-store')
+      expect(text).toMatch(/^<svg xmlns=/)
+      expect(text).toContain('Climate stripes unavailable')
+    }
+    answer = null
+    expect((await raw(QUERY)).status).toBe(200)
+  })
+})
+
+describe('the window without an end_year', () => {
+  /** The record of the station to 2021, which the year of the test's clock is still running in */
+  const RUNNING = recordOf(FIRST, 2021, year => 8 + 0.02 * (year - FIRST), [GAP])
+
+  function recordAnswer() {
+    answer = (_request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(response.req.url?.includes('/api/stations') ? { stations: [STATION] } : valuesAnswer(RUNNING)))
+    }
+  }
+
+  it('ends with the last complete year, the one before this year: a running year with a value is no stripe', async () => {
+    await mount({ now: () => new Date('2021-06-15T00:00:00Z') })
+    recordAnswer()
+    const open = rects((await raw(`/stripes.svg?station=02290&width=1210&height=100`)).text)
+    // 1900 to 2020, 121 years of 10 px, one blank
+    expect(open.at(-1)).toMatchObject({ x: 1200 })
+    expect(open).toHaveLength(YEARS - 1)
+    // end_year says so for itself: the running year is drawn where it is asked for
+    const asked = rects((await raw(`/stripes.svg?station=02290&width=1220&height=100&end_year=2021`)).text)
+    expect(asked.at(-1)).toMatchObject({ x: 1210 })
+    expect(asked).toHaveLength(YEARS)
+  })
+
+  it('has the colours of the whole record whichever end it has', async () => {
+    await mount({ now: () => new Date('2021-06-15T00:00:00Z') })
+    recordAnswer()
+    const open = rects((await raw(`/stripes.svg?station=02290&width=1210&height=100`)).text)
+    const asked = rects((await raw(`/stripes.svg?station=02290&width=1220&height=100&end_year=2021`)).text)
+    expect(open.map(rect => rect.fill)).toEqual(asked.slice(0, open.length).map(rect => rect.fill))
+  })
+
+  it('follows the data as a year ends: the year after, the last stripe is the year that has just ended', async () => {
+    await mount({ now: () => new Date('2022-01-02T00:00:00Z') })
+    recordAnswer()
+    const { text } = await raw('/stripes.svg?station=02290&width=1220&height=100')
+
+    expect(rects(text).at(-1)).toMatchObject({ x: 1210 })
+    expect(text).toContain('1900 to 2021')
+  })
+
+  it('stops where the record does where that is before the last complete year', async () => {
+    await mount({ now: () => new Date('2040-01-01T00:00:00Z') })
+    const { text } = await raw(QUERY)
+
+    expect(text).toContain('1900 to 2020')
+  })
+
+  it('refuses a start_year that is not before the last complete year, as a window with fewer than two years', async () => {
+    await mount({ now: () => new Date('2021-06-15T00:00:00Z') })
+    const { status, text } = await raw('/stripes.svg?station=02290&start_year=2020')
+
+    expect(status).toBe(400)
+    expect(text).toContain('Fewer than two years with data in this window')
+    expect(seen).toHaveLength(0)
+  })
+
+  it('takes an end_year that is asked for as it is', async () => {
+    await mount({ now: () => new Date('2021-06-15T00:00:00Z') })
+    const { text } = await raw('/stripes.svg?station=02290&start_year=1990&end_year=2000&width=110&height=100')
+
+    expect(rects(text)).toHaveLength(11)
+  })
+})
+
+describe('what is in the picture of what the backend wrote', () => {
+  const HOSTILE = '</title><script>alert(1)</script>]]>&"\'<!-- \u0001\u0008\u000B￾￿\uD800 \u0085 end'
+  /** Whether every character of the text is one XML allows in a document (`Char`), a lone surrogate being none */
+  const onlyXmlChars = (text: string) => Array.from(text).every((character) => {
+    const code = character.codePointAt(0)!
+    return code === 0x9 || code === 0xA || code === 0xD || (code >= 0x20 && code <= 0xD7FF) || (code >= 0xE000 && code <= 0xFFFD) || (code >= 0x10000 && code <= 0x10FFFF)
+  })
+
+  function hostile() {
+    answer = (request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      if (request.url?.includes('/api/stations')) {
+        response.end(JSON.stringify({ stations: [{ ...STATION, name: `Name ${HOSTILE}` }] }))
+        return
+      }
+      const body = valuesAnswer(RECORD, { provider: { attribution: `Source ${HOSTILE}`, license: { name: `Licence ${HOSTILE}`, url: 'x', spdx_id: 'x' } } })
+      response.end(JSON.stringify(body))
+    }
+  }
+
+  it('is written as text: the title and the description hold what the backend wrote, escaped, and nothing opens a tag', async () => {
+    hostile()
+    const { status, text } = await raw(QUERY)
+
+    expect(status).toBe(200)
+    expect(text).not.toContain('<script')
+    expect(text).not.toContain('</title><script')
+    expect(text).not.toContain('<!--')
+    expect(text.match(/<title/g)).toHaveLength(1)
+    expect(text.match(/<desc/g)).toHaveLength(1)
+    expect(text).toContain('<title id="title">Climate stripes of Name &lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;]]&gt;&amp;&quot;&apos;&lt;!-- ')
+    expect(text).toContain('Source &lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;]]&gt;&amp;&quot;&apos;&lt;!-- ')
+    expect(text).toContain('(Licence &lt;/title&gt;')
+  })
+
+  it('holds no character XML does not allow (controls, U+FFFE, U+FFFF, a lone surrogate): the document is well-formed', async () => {
+    hostile()
+    const { text } = await raw(`${QUERY}&label=${encodeURIComponent(`label ${HOSTILE.replace('\uD800', '')}`)}`)
+
+    expect(onlyXmlChars(text)).toBe(true)
+    // the text around them is kept
+    expect(text).toContain(' end (02290): ')
+    expect(text).toContain('label ')
+  })
+
+  it('does the same for the failure image, whose detail is the route\'s own, and for a label that is all controls', async () => {
+    const { text } = await raw('/stripes.svg?station=02290&label=%01%02%03')
+
+    expect(onlyXmlChars(text)).toBe(true)
+    expect(text).not.toContain('<text')
+  })
+})
+
+describe('the headers of an image', () => {
+  it.each([
+    ['the picture', QUERY, 200],
+    ['a failure', '/stripes.svg?station=02290&kind=wind', 422],
+  ])('are a policy that lets nothing run in %s, and nosniff', async (_name, path, status) => {
+    const { headers, status: got } = await raw(path)
+
+    expect(got).toBe(status)
+    expect(headers.get('content-security-policy')).toBe('default-src \'none\'; style-src \'unsafe-inline\'')
+    expect(headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it('are on a 304 too', async () => {
+    const etag = (await raw(QUERY)).headers.get('etag')!
+    const { status, headers } = await raw(QUERY, { 'if-none-match': etag })
+
+    expect(status).toBe(304)
+    expect(headers.get('content-security-policy')).toBe('default-src \'none\'; style-src \'unsafe-inline\'')
+    expect(headers.get('x-content-type-options')).toBe('nosniff')
+  })
+})
+
+describe('the queue of the route', () => {
+  /** The reads of the backend of DWD that wait for the test to answer them */
+  let held: Array<() => void> = []
+
+  function holdDwd() {
+    held = []
+    answer = (request, response, query) => {
+      const url = new URL(request.url ?? '/', 'http://backend')
+      const send = (status: number, body: unknown) => {
+        response.writeHead(status, { 'content-type': 'application/json' })
+        response.end(JSON.stringify(body))
+      }
+      if (query.get('provider') === 'dwd')
+        held.push(() => respondDefault(url, send))
+      else
+        respondDefault(url, send)
+    }
+  }
+
+  /** Answers what is held, and what then comes to be, until `done` */
+  function release<T>(done: Promise<T>): Promise<T> {
+    answer = null
+    const timer = setInterval(() => held.splice(0).forEach(answerHeld => answerHeld()), 10)
+    return done.finally(() => clearInterval(timer))
+  }
+
+  it('is a small one of its own: a client that asks for many stations gets the 503 image with a Retry-After, and the annual values of GHCN are still answered', async () => {
+    holdDwd()
+    const pending = Array.from({ length: 30 }, (_, index) => raw(`/stripes.svg?station=${String(100 + index).padStart(5, '0')}`))
+    await vi.waitFor(() => expect(held.length).toBeGreaterThanOrEqual(2))
+    // the picture's reads that wait: 2 run and 8 wait, the others are refused at once
+    const refused = (await Promise.all(pending.map(read => Promise.race([read, new Promise<null>(resolve => setTimeout(resolve, 300, null))])))).filter(Boolean)
+    expect(refused.length).toBeGreaterThanOrEqual(15)
+    for (const result of refused) {
+      expect(result!.status).toBe(503)
+      expect(result!.headers.get('retry-after')).toBe('10')
+      expect(result!.headers.get('cache-control')).toBe('no-store')
+      expect(result!.headers.get('content-type')).toBe('image/svg+xml; charset=utf-8')
+      expect(result!.text).toContain('try again later')
+    }
+
+    // the queue of the map and the page has all its places
+    const ghcn = await raw('/_ghcn/annual?kind=temperature&station=USW00000001')
+    expect(ghcn.status).toBe(200)
+    expect(JSON.parse(ghcn.text).series.station_id).toBe('USW00000001')
+    // the picture of a station of GHCN waits in the route's queue as well: it is the picture's own, whatever it reads
+    expect((await raw('/stripes.svg?provider=noaa&station=USW00000002')).status).toBe(503)
+
+    const all = await release(Promise.all(pending))
+    expect(all.some(result => result.status === 200)).toBe(true)
+  })
+
+  it('refuses the name\'s lookup too where the queue is full, instead of drawing the picture without the name', async () => {
+    // the years of the station are held (the answer for the list of stations has none, so it is not), and the queue is filled with other stations
+    answer = (request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(request.url?.includes('/api/stations') ? { stations: [] } : valuesAnswer(RECORD)))
+    }
+    expect((await raw(QUERY)).status).toBe(200)
+    const reads = seen.length
+
+    holdDwd()
+    const others = Array.from({ length: 12 }, (_, index) => raw(`/stripes.svg?station=${String(200 + index).padStart(5, '0')}`))
+    await vi.waitFor(() => expect(held.length).toBeGreaterThanOrEqual(2))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const { status, headers } = await raw(QUERY)
+
+    // the years come from the memory, the name is a read that finds no place
+    expect(status).toBe(503)
+    expect(headers.get('retry-after')).toBe('10')
+    expect(seen.length).toBeGreaterThan(reads)
+    await release(Promise.all(others))
+  })
+
+  it('has a queue the tests may give: a read waits for its turn in it', async () => {
+    const { createLimiter } = await import('../../server/utils/ttlCache')
+    const queue = createLimiter(1, { maxWaiting: 0 })
+    await mount({ queue })
+    holdDwd()
+    const first = raw('/stripes.svg?station=00001')
+    await vi.waitFor(() => expect(held.length).toBe(1))
+    // one place, and none to wait in: the second read of the same request (the name) and any other request are refused
+    expect((await raw('/stripes.svg?station=00002')).status).toBe(503)
+    await release(first)
   })
 })

@@ -14,7 +14,7 @@ export interface TtlCacheOptions<T = unknown> {
   maxEntries: number
   /** The clock, in milliseconds; the tests move it */
   now?: () => number
-  /** How long one value is served, in milliseconds, where that is not `ttlMs` (a shorter life for an answer that is a stopgap, GH-4390) */
+  /** How long one value is served, in milliseconds, where that is not `ttlMs` (a shorter life for an answer that is a stopgap, GH-4390; 0 or less: not kept at all) */
   ttlOf?: (value: T) => number
 }
 
@@ -133,7 +133,11 @@ export class TtlCache<T> {
 
   private store(key: string, value: T): void {
     this.entries.delete(key)
-    this.entries.set(key, { value, expires: this.now() + (this.ttlOf?.(value) ?? this.ttlMs) })
+    const ttl = this.ttlOf?.(value) ?? this.ttlMs
+    // a value that is to be served for no time is not kept (and does not push a good one out): the askers that waited for it got it
+    if (ttl <= 0)
+      return
+    this.entries.set(key, { value, expires: this.now() + ttl })
     while (this.entries.size > this.maxEntries) {
       const oldest = this.entries.keys().next().value
       if (oldest === undefined)
