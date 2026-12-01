@@ -7,7 +7,7 @@ import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData, useSettings } from '#imports'
 import MapStripes from '~/components/MapStripes.vue'
-import { STRIPE_PALETTES, stripeColour } from '~/utils/stripes'
+import { STRIPE_PALETTES, stripeColour } from '~/utils/stripes-look'
 import { stripesAnswer } from '../../helpers/stripes-answer'
 import { ghcnAnnualAnswer, valuesAnswer } from '../../helpers/stripes-backend'
 

@@ -245,3 +245,22 @@ export function visibleYears(window: YearWindow, model: Pick<StripesModel, 'minY
 export function sameWindow(a: YearWindow, b: YearWindow): boolean {
   return Math.abs(a.start - b.start) < 0.01 && Math.abs(a.end - b.end) < 0.01
 }
+
+/**
+ * The edges of the stripe of `year`, in whole pixels: it is at least a px wide, so that a stripe of a crowded chart is not
+ * lost, and two stripes that meet share an edge.
+ */
+function stripeEdges(year: number, coordOf: (year: number) => number): [number, number] {
+  const x0 = Math.round(coordOf(year - 0.5))
+  const x1 = Math.round(coordOf(year + 0.5))
+  return [x0, Math.max(x0 + 1, x1)]
+}
+
+/**
+ * The edges of the bar of a run of years, in whole pixels: the left edge of its first stripe to the right edge of its last,
+ * as they are drawn (a stripe is the run of its year), so that the bar ends where its stripes do, to the pixel, however
+ * narrow they are. A lone year is as wide as its stripe.
+ */
+export function runEdges(run: YearRun, coordOf: (year: number) => number): [number, number] {
+  return [stripeEdges(run.first, coordOf)[0], stripeEdges(run.last, coordOf)[1]]
+}
