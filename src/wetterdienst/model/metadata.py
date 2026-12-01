@@ -452,14 +452,15 @@ def _ranked(item: str, models: list[_NamedModel], bucket: Callable[[_NamedModel]
     return sorted(models, key=lambda model: (bucket(model), -round(_closeness(item, model), 6), model.name))
 
 
-def _names_text(kind: str, ranked: list[_NamedModel], budget: int, form: str = "") -> str:
+def _names_text(kind: str, ranked: list[_NamedModel], budget: int, form: str = "", *, closest: bool = True) -> str:
     """List the names of a not-found message, closest first, within `budget` characters, none for a `budget` of 0.
 
     Whole as `Available <kind>: ...` where they fit, else the closest ones and how many there are in all, with where
     they are listed: `coverage` is a command, a route and a tool on every surface. A list with an entry that has a
     source code says in its header what the brackets are (`Available parameters (source code in brackets): ...`); the
     header is not counted in the budget, as it was not before. `form` is what to write in front of a name to make it a
-    request (`daily/data/`, `_one_dataset_prefix`); it is said before the list, once, and not by every entry.
+    request (`daily/data/`, `_one_dataset_prefix`): it is said before the list, once, and not by every entry. A list
+    that is not ranked by a name (`closest` off) is `Available` also where it is cut.
     """
     if budget <= 0:
         return ""
@@ -480,7 +481,8 @@ def _names_text(kind: str, ranked: list[_NamedModel], budget: int, form: str = "
             break
         shown.append(label)
         used += len(label) + 2
-    return f"{header(shown, 'Closest')} {', '.join(shown)} ({total} in all; `coverage` lists them all)"
+    word = "Closest" if closest else "Available"
+    return f"{header(shown, word)} {', '.join(shown)} ({total} in all; `coverage` lists them all)"
 
 
 def _whole_strings(item: str, datasets: Iterable[DatasetModel], parameter: str) -> list[tuple[DatasetModel, str]]:
@@ -547,30 +549,6 @@ def _said_of_other_resolutions(
     return f"{sentence} There: {offered}." if has_hint else f"{sentence} Did you mean {offered}?"
 
 
-# how much less close than the closest a second name may be and still be offered beside it (GH-4575): a typo of
-# `discharge` is as near to the maximum, the minimum and the mean, and the first of them is no better a guess than the
-# others
-_SECOND_HINT_MARGIN = 0.05
-# the whole strings a hint offers at most where they are this near each other (the mean, the maximum and the minimum)
-_NEAR_HINTS_SHOWN = 3
-# the letters from which the start of a word is taken for the word (`precip`, `humid`, `press`)
-_ABBREVIATION_LENGTH = 4
-# the words of a name that say how a quantity is summarised, by what they say: `precipitation_sum` and
-# `precipitation_amount` are one, `precipitation_max` is not
-_STATISTICS = {
-    "sum": "sum",
-    "total": "sum",
-    "amount": "sum",
-    "mean": "mean",
-    "average": "mean",
-    "avg": "mean",
-    "max": "max",
-    "maximum": "max",
-    "min": "min",
-    "minimum": "min",
-}
-
-
 def _one_dataset_prefix(kind: str, dataset: DatasetModel | None) -> str:
     """Write `resolution/dataset/` of a parameter's dataset where its resolution has no other dataset, else nothing.
 
@@ -586,184 +564,21 @@ def _one_dataset_prefix(kind: str, dataset: DatasetModel | None) -> str:
     return f"{dataset.resolution.name}/{dataset.name}/"
 
 
-# the letters from which the source's own name of a parameter may be what a caller wrote: a code of 2 to 4 letters
-# (`un`, `dd`, `tmin`) is reached by one edit from any short word, and none of them is a name a caller writes by
-# mistake for it
-_CODE_LETTERS = 5
-# how near a name has to be to the source's own name of a parameter: a hyphen for an underscore (`rs-ind-01`) is
-# 0.78 and one edit of a 5-letter code 0.8, but a name that is another code and a letter away (`tmax`, `hrmax`) is 0.75
-_CODE_CUTOFF = 0.76
-# how near a name has to be to a parameter where it is written in the place of the dataset: a provider's, a network's
-# or a dataset's name (`water`, `sun`, `main`) is the usual input there, and one edit of a five-letter word is 0.8
-_DATASET_SLOT_CUTOFF = 0.85
+def _write_after_rename(named: re.Match[str] | None, prefix: str) -> str:
+    """Say what to write for the name a rename gives, in the whole form of a resolution of one dataset, else nothing."""
+    return f" Write '{prefix}{named.group(1)}'." if prefix and named else ""
 
 
-def _letters(name: str) -> int:
-    return len(name.replace("_", ""))
+def _written_whole(name: str, models: list[_NamedModel], prefix: str) -> str:
+    """Write a name the spelling hint offers as the whole string to write, where the dataset is no choice (`prefix`).
 
-
-def _stem(name: str) -> list[str]:
-    """Give the words of a name that say which quantity it is: all but those of a statistic (`sum`, `mean`, `max`)."""
-    return [token for token in name.split("_") if token not in _STATISTICS]
-
-
-def _as_statistic(token: str) -> str:
-    """Give the word of a statistic a token is with a letter more at its end (`maxx`), else the token (`tmax`)."""
-    return next((word for word in _STATISTICS if token.startswith(word) and len(token) == len(word) + 1), token)
-
-
-def _is_the_code_misspelled(item: str, code: str) -> bool:
-    """Say whether `item` is a source's own name of several words with a letter or a word wrong, and no other.
-
-    The words that are no statistic have to be the code's, each in its place (one may have a letter more or less:
-    `tm_mesx`, `past_weather_1x`), and the statistic the same: a code that starts with a statistic (DMI's `mean_temp`)
-    is not met by a name that begins with it alone (`mean_temp_dew`, `mean_daily_max_wind`).
+    The name is the parameter's own or its source's code; the whole string is that of the parameter either names,
+    so what is hinted is as before, in the form a request takes (GH-4575).
     """
-    written = [_as_statistic(token) for token in item.split("_")]
-    stem, code_stem = _stem("_".join(written)), _stem(code)
-    return (
-        "_" in code
-        and bool(stem)
-        and len(stem) == len(code_stem)
-        and _statistics_of(written) == _statistics_of(code.split("_"))
-        and all(_same_token(a, b) or a.startswith(b) or b.startswith(a) for a, b in zip(stem, code_stem, strict=True))
-    )
-
-
-def _spelled_as(item: str, model: _NamedModel, name: str, cutoff: float, *, codes: bool) -> float | None:
-    """Give how near `item` is to a name of a parameter that it may be a spelling of, or None where it may not.
-
-    The parameter's own name is one where the quantity is kept (`_keeps_the_quantity`). The source's own name is one
-    only if `codes`, and if the caller's name or the code has `_CODE_LETTERS` letters (so that a word of 3 letters is
-    not a code of 2), and either the parameter it is the code of keeps the quantity too (`precipitationType` is no
-    `precipitation_sum`) or the code is of several words and the caller's name begins with its first (`sun_duratio` is
-    `sun_duration`, the code of `sunshine_duration`); it must be nearer than `_CODE_CUTOFF`, but for the code itself.
-    """
-    ratio = difflib.SequenceMatcher(None, name, item).ratio()
-    if name == model.name.lower():
-        return ratio if _keeps_the_quantity(item, name) and ratio >= cutoff else None
-    if not codes or not _keeps_the_quantity(item, name):
-        return None
-    if item == name:
-        # the code as it is, with the stray separator taken off (`tmax_`)
-        return ratio
-    if max(_letters(item), _letters(name)) < _CODE_LETTERS or ratio < max(cutoff, _CODE_CUTOFF):
-        return None
-    return ratio if _keeps_the_quantity(item, model.name.lower()) or _is_the_code_misspelled(item, name) else None
-
-
-def _closest_parameters(
-    item: str, models: list[_NamedModel], hints: int, cutoff: float = _SUGGESTION_CUTOFF, *, codes: bool = True
-) -> list[str]:
-    """Name the parameters of a dataset a name is a near spelling of, closest first, at most `hints` of them.
-
-    As the hint of a name does, by either of its names and only of the same quantity (`_keeps_the_quantity`, see
-    `_spelled_as` for the source's own names), but each parameter once and by its own name, as that is the one to write.
-    Others are offered beside the closest where they are nearly as close (`_SECOND_HINT_MARGIN`), up to
-    `_NEAR_HINTS_SHOWN` where `hints` allows more than one, so the names are the several that the caller may mean, not a
-    near guess padded out: a name with no statistic (`discharge`) is the mean as likely as the maximum, and the mean
-    comes first. None for a name of nothing but statistics (`max`: of any quantity), and where none is close enough: a
-    wrong guess costs a call, the list of names is the answer.
-    """
-    # a stray separator at either end is no part of the name
-    item = item.strip("_")
-    if not item or all(token in _STATISTICS for token in item.split("_")):
-        return []
-    closest: dict[str, tuple[float, _NamedModel]] = {}
-    for model in models:
-        scores = [_spelled_as(item, model, name, cutoff, codes=codes) for name in _names(model)]
-        if best_of := max((score for score in scores if score is not None), default=None):
-            closest[model.name] = (best_of, model)
-    if not closest:
-        return _only_one_of_the_quantity(item, models)
-    best = max(score for score, _ in closest.values())
-    near = [(score, model) for score, model in closest.values() if score >= best - _SECOND_HINT_MARGIN]
-    plain_first = not _statistics_of(item.split("_"))
-
-    def order(scored: tuple[float, _NamedModel]) -> tuple[int, float, str]:
-        score, model = scored
-        statistics = _statistics_of(model.name.lower().split("_"))
-        return (0 if plain_first and statistics <= {"mean"} else 1, -round(score, 6), model.name)
-
-    shown = _NEAR_HINTS_SHOWN if hints >= _HINTS_SHOWN else hints
-    ordered = [model.name for _, model in sorted(near, key=order)]
-    # beside the first only what differs from it by a statistic: the mean, the maximum and the minimum of one quantity
-    return [name for name in ordered if _stem(name.lower()) == _stem(ordered[0].lower())][:shown]
-
-
-def _statistics_of(tokens: list[str]) -> frozenset[str]:
-    """Say which statistics the words of a name state (`sum` for `total` and `amount`), none for a plain name."""
-    return frozenset(_STATISTICS[token] for token in tokens if token in _STATISTICS)
-
-
-def _leads_with(token: str, other: str) -> bool:
-    """Say whether a token is another, up to a near misspelling or an abbreviation of four letters (`precip`).
-
-    A misspelling has to be nearer than between the words of one name (`_same_token`): `water` is no `weather`.
-    """
-    return (
-        token == other
-        or difflib.SequenceMatcher(None, token, other).ratio() >= _DATASET_SLOT_CUTOFF
-        or (len(token) >= _ABBREVIATION_LENGTH and other.startswith(token))
-    )
-
-
-def _only_one_of_the_quantity(item: str, models: list[_NamedModel]) -> list[str]:
-    """Name the one parameter of a dataset that `item` is, up to how its statistic is written, or none.
-
-    A name that is not spelled like any (`precipitation_sum`, `precipitation`, `precip`) is still the one parameter
-    whose words are the same once the words of a statistic are put aside: `precipitation_amount` is the only
-    precipitation of Geosphere's `daily/data`. Every other word has to be there, in its place, which is stricter than
-    the leading words of `_keeps_the_quantity` (the gust included): a name that only starts alike is another
-    quantity, statistic or unit, and a hint to it is a wrong answer with a right look. `precipitation_duration` is
-    not the amount, `temperature_air_2m` is not `temperature_dew_point_2m`, `wind_gust_max` is not `wind_speed_mean`.
-    What the caller wrote as a statistic must be that of the parameter (`precipitation_max` is no
-    `precipitation_amount`); a name with none may be any. Where that leaves several (`discharge`, of three
-    statistics) nothing is guessed here.
-    """
-    tokens = item.split("_")
-    stem = _stem(item)
-    statistics = _statistics_of(tokens)
-    found = []
-    for model in models:
-        own = model.name.lower().split("_")
-        own_stem = _stem(model.name.lower())
-        if (
-            stem
-            and len(stem) == len(own_stem)
-            and all(_leads_with(a, b) for a, b in zip(stem, own_stem, strict=True))
-            and (not statistics or statistics == _statistics_of(own))
-        ):
-            found.append(model.name)
-    return found if len(found) == 1 else []
-
-
-def _spelling_hint(
-    kind: str, item: str, candidates: list[str], models: list[_NamedModel], prefix: str, hints: int
-) -> tuple[str, list[str]]:
-    """Write the hint of the closest names by spelling, and the names it offers: none where none is close.
-
-    A parameter's or a dataset's has to be of the same quantity (see `_keeps_the_quantity`); where it is not, nothing is
-    guessed. Where the dataset is no choice (`prefix`, `_one_dataset_prefix`) the parameters are the closest of
-    `_closest_parameters`, written whole.
-    """
-    if prefix:
-        close = _closest_parameters(item, models, hints)
-        offered = " or ".join(f"'{prefix}{name}'" for name in close)
-        return (f" Did you mean {offered}?" if close else ""), close
-    if kind != "resolutions":
-        # a near spelling of another quantity is no hint, the list of available names is the answer then
-        candidates = [candidate for candidate in candidates if _keeps_the_quantity(item, candidate)]
-    close = difflib.get_close_matches(item, candidates, n=1, cutoff=_SUGGESTION_CUTOFF)
-    return (f" Did you mean '{close[0]}'?" if close else ""), close
-
-
-def _hinted_place(hinted: list[str], model: _NamedModel) -> int | None:
-    """Give the place of a model among the names a hint offers, before any other (negative), or None where it is not."""
-    for place, name in enumerate(hinted):
-        if name in _names(model):
-            return place - len(hinted)
-    return None
+    if not prefix:
+        return name
+    own = next((model.name for model in models if name in _names(model)), name)
+    return f"{prefix}{own}"
 
 
 def _suggestion_and_ranking(
@@ -788,10 +603,9 @@ def _suggestion_and_ranking(
        or the name itself where it is the parameter written in the place of the dataset (`daily/temperature_air_2m`);
        for a parameter that is not found, the parameter itself (`daily/data/temperature_air_mean_2m`, GH-4466);
     3. the closest name by spelling. A parameter's or a dataset's has to be of the same quantity (see
-       `_keeps_the_quantity`); where it is not, nothing is guessed. At a resolution with one dataset the name is
-       written whole, up to two of them where they are nearly as close, or the one parameter that leads with the
-       words of the name (`_closest_parameters`, `_one_dataset_prefix`, GH-4575); where there is none the list of
-       names says how to write one.
+       `_keeps_the_quantity`); where it is not, nothing is guessed. At a resolution with one dataset a parameter's
+       hint is written whole (`_written_whole`, `_one_dataset_prefix`, GH-4575), the parameter its code names if it
+       is a code; where there is none the list of names says how to write one.
 
     A dataset that is not found but is one of another resolution (`daily/air_temperature`, a dataset of `hourly` and
     `10_minutes`) is said to be that (`_of_other_resolutions`), after the hint of this resolution (its whole strings or
@@ -814,10 +628,9 @@ def _suggestion_and_ranking(
     if kind == "resolutions" and RENAMED_RESOLUTIONS.get(item_search) in candidates:
         suggestion = f" It was renamed to '{RENAMED_RESOLUTIONS[item_search]}'."
     named_by_rename = re.search(r"'([^']+)'", renamed)
-    hinted = [named_by_rename.group(1)] if named_by_rename else []
-    if prefix and named_by_rename:
-        # the rename text is as it was; what to write is said after it, whole where the dataset is no choice
-        suggestion += f" Write '{prefix}{named_by_rename.group(1)}'."
+    hinted = {named_by_rename.group(1)} if named_by_rename else set()
+    # the rename text is as it was; what to write is said after it, whole where the dataset is no choice
+    suggestion += _write_after_rename(named_by_rename, prefix)
     holders: set[str] = set()
     offered_here = 0
     where_it_is, whole_there = (
@@ -838,13 +651,17 @@ def _suggestion_and_ranking(
             suggestion = " Did you mean " + " or ".join(f"'{text}'" for _, text in whole[:hints]) + "?"
             offered_here = min(len(whole), hints)
     if not suggestion:
-        suggestion, hinted = _spelling_hint(kind, item_search, candidates, models, prefix, hints)
+        if kind != "resolutions":
+            # a near spelling of another quantity is no hint, the list of available names is the answer then
+            candidates = [candidate for candidate in candidates if _keeps_the_quantity(item_search, candidate)]
+        close = difflib.get_close_matches(item_search, candidates, n=1, cutoff=_SUGGESTION_CUTOFF)
+        suggestion = f" Did you mean '{_written_whole(close[0], models, prefix)}'?" if close else ""
+        hinted = set(close)
     suggestion += _said_of_other_resolutions(where_it_is, whole_there, hints - offered_here, has_hint=bool(suggestion))
 
     def bucket(model: _NamedModel) -> int:
-        place = _hinted_place(hinted, model)
-        if place is not None:
-            return place
+        if hinted & set(_names(model)):
+            return 0
         if kind == "resolutions":
             return 1
         if model.name in holders:
@@ -870,32 +687,19 @@ def _as_parameter(
     Where a resolution has one dataset what a caller gets wrong in the place of the dataset is no choice of dataset
     but a parameter written there (`daily/flow`), another provider's dataset (`daily/climate_summary`) or the network
     for the dataset (`daily/hydrology/flow`, whose last part is the parameter): 10 of the 11 refusals of the
-    measurement of GH-4575 that had no whole string. The parameter is the one written after the dataset, else
-    the name itself, and is matched as a parameter of the one dataset is (`_closest_parameters`: the same quantity,
-    the words in place, the words of a statistic put aside), with the parameters' own names only and a spelling that
-    has to be nearer than for a name that is known to be one (`observation` is no `sun_duration`, `water` no
-    `weather`). Where one is found the hint is its whole string. Where none is, nothing is guessed: the text says that
-    the dataset of the resolution is the one, and the parameters are
-    listed, closest first, with how to write one. Gives the hint, the parameters ranked and the form to write.
+    measurement of GH-4575 that had no whole string. The parameter is the one written after the dataset, else the
+    name itself, and the hint is the one a parameter of that name gets (`_suggestion_and_ranking`), unchanged and
+    whole. Where there is none nothing is guessed: the text says that the dataset of the resolution is the one, and
+    the parameters are listed, closest first, with how to write one. Gives the hint, the parameters ranked and the
+    form to write.
     """
     resolution = dataset.resolution
-    prefix = f"{resolution.name}/{dataset.name}/"
     wanted = (parameter or item).strip().lower()
-    close = _closest_parameters(wanted, list(dataset), hints, _DATASET_SLOT_CUTOFF, codes=False)
-    if close:
-        offered = " or ".join(f"'{prefix}{name}'" for name in close)
-        suggestion, form = f" Did you mean {offered}?", ""
-    else:
-        suggestion = f" It is no dataset of '{resolution.name}', whose one dataset is '{dataset.name}'."
-        form = prefix
-
-    def bucket(model: ParameterModel) -> int:
-        place = _hinted_place(close, model)
-        if place is not None:
-            return place
-        return 2 if _keeps_the_quantity(wanted, model.name.lower(), strict=True) else 3
-
-    return suggestion, _ranked(wanted, list(dataset), bucket), form
+    suggestion, ranked = _suggestion_and_ranking("parameters", wanted, list(dataset), dataset, None, hints)
+    if suggestion:
+        return suggestion, ranked, ""
+    sentence = f" It is no dataset of '{resolution.name}', whose one dataset is '{dataset.name}'."
+    return sentence, ranked, f"{resolution.name}/{dataset.name}/"
 
 
 def _hint_and_names(
@@ -1919,11 +1723,13 @@ def _fit_with_lists(
     return None
 
 
-def _form_of_bare_resolution(parameter: object, metadata: MetadataModel) -> str:
+def _form_of_bare_resolution(parameter: object, metadata: MetadataModel, *, listed: bool) -> str:
     """Say how to write a parameter where only a resolution of one dataset was written (`daily`), else nothing.
 
     The refusal of a name that is no `resolution/dataset` keeps its text; where the one part is a resolution that has
-    one dataset, the whole form is known and is told after it (GH-4575): `Write 'daily/data/<name>'.`.
+    one dataset, the whole form is known and is told after it, with the parameters of the dataset (the shortest list
+    `_names_text` makes, none after the first of a request) so that the caller need not ask `coverage` (GH-4575):
+    `Write 'daily/data/<name>'. Available parameters: ...`.
     """
     if isinstance(parameter, str):
         normalized = parameter
@@ -1939,7 +1745,9 @@ def _form_of_bare_resolution(parameter: object, metadata: MetadataModel) -> str:
     resolution = _find(metadata.resolutions, parts[0]) if len(parts) == 1 else None
     if not isinstance(resolution, ResolutionModel) or len(resolution.datasets) != 1:
         return ""
-    return f". Write '{resolution.name}/{resolution.datasets[0].name}/<name>'."
+    dataset = resolution.datasets[0]
+    names = _names_text("parameters", list(dataset), _NAMES_BUDGET if listed else 0, closest=False)
+    return f". Write '{resolution.name}/{dataset.name}/<name>'.{names}"
 
 
 def parse_parameters(
@@ -1966,13 +1774,16 @@ def parse_parameters(
     # the problems that are an unknown name, by their place in `problems`: said again, shorter, where together they
     # pass the limit of an error text (GH-4466)
     unknown: dict[int, ParameterSearch] = {}
+    # the parameters of a resolution written alone are listed once, by the first
+    bare_listed = False
     for parameter in entries:
         try:
             parameter_search = ParameterSearch.parse(parameter)
             found = metadata.search_parameter(parameter_search)
         except ValueError as e:
             # malformed, e.g. a trailing separator
-            form = _form_of_bare_resolution(parameter, metadata)
+            form = _form_of_bare_resolution(parameter, metadata, listed=not bare_listed)
+            bare_listed = bare_listed or bool(form)
             problems.append(f"{parameter!r} could not be parsed as a parameter: {e.args[0]}{form}")
             continue
         except KeyError as e:
