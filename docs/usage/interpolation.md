@@ -485,15 +485,19 @@ Three things leave an interpolation or a summary with no value, and only the fir
   say that station has a value of the parameter, so a wider radius is not sure to give one. Nothing more is read to find
   it. Where no station of the list has a record in the window the text says so and suggests no radius (another window
   is what helps); where the radius is the option times a resolution factor of 0 no value of the option reaches a
-  station, and it says that. A server's request (REST, the tools) ranks only the stations with a record in the window,
-  the library ranks them all and says nothing where a station in reach closed before the window.
+  station, and it says that. Every surface (the library, the command line, REST and the tools) ranks and counts only the
+  stations whose list record reaches the window (its end is not before the window by more than the
+  `station_window_end_buffer` of the request, 2 days up to daily resolution), so a station in reach whose record ended
+  before the window is not counted and not named. A network whose list cannot say who has data (ECCC) is not cut.
 - **Stations were found, and no four of them surround the point** (an interpolation only; a summary takes the nearest
   station's value and needs no station around the point). The answer has a row for every timestamp with a null
   `value`, `taken_station_ids` empty, and a `point-not-surrounded` warning says how many stations within the radius
   gave a value, how near the nearest is, and that a wider radius may reach stations on the other side. A point at sea
   or at the edge of the network is outside the area its stations cover. It is told where a parameter has no value at
   any timestamp and the stations it took cannot surround the point; where four of them do surround it and the nulls are
-  timestamps at which one of the four has no reading, nothing is said.
+  timestamps at which one of the four has no reading, nothing is said. Each parameter keeps taking stations until four of
+  its own surround the point (the stations other parameters took do not count), so a parameter has the same value
+  asked for alone or with others; a request reads further out only where a parameter's own stations lie on one side.
 - **Stations in reach hold nothing for the window.** They were read, so the radius is not the cause and neither warning
   is told; the answer is empty or null, and what was left out of the readings is told as
   [above](#what-the-source-left-out) where the provider let it go.

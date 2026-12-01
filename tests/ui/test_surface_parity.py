@@ -2349,7 +2349,8 @@ def test_an_estimate_tells_a_file_let_go_once_and_not_of_each_station(
     assert [w for w in recorded_warnings() if w["code"] == _FILE_SKIPPED] == []
     (summary,) = [w for w in recorded_warnings() if w["code"] == "source-data-left-out"]
     assert summary["stations"] == ["00002", "00001"]
-    assert "at 2 of the 7 stations it read." in summary["message"]
+    # 00007, the nearest, closed a century ago and is not ranked (GH-4557): six stations are read, not seven
+    assert "at 2 of the 6 stations it read." in summary["message"]
 
 
 def test_a_station_a_rank_walk_passed_over_is_not_named(monkeypatch: pytest.MonkeyPatch) -> None:

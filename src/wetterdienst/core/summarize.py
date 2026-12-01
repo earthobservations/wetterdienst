@@ -24,6 +24,7 @@ from wetterdienst.core.util import (
     no_elevation_in_reach_error,
     one_row_per_station,
     open_parameter_data,
+    parameters_out_of_range,
     parameters_still_in_reach,
     place_station,
     reduce_to_elevation,
@@ -163,8 +164,8 @@ def request_stations(
     # no files are fetched ahead of this walk: it stops where the stations found are enough, which only the data says,
     # so what was fetched ahead of that point would be downloaded and never read (GH-3454)
     values._fetch_ahead_allowed = False  # noqa: SLF001
-    # nor does it leave out the stations that closed before the window: its stations are ranked from a point and counted
-    # by the check of its own (`hold_stations_in_reach`), and it reads as it did (GH-4426)
+    # nor does it apply the window rule of the walk to the stations it reads: they are ranked from a point and cut
+    # to the window once, by `hold_stations_in_reach` above, on every surface (GH-4426, GH-4557)
     values._window_rule_allowed = False  # noqa: SLF001
     # what it hands out is an estimate, not the readings of the source: the markers of the stations it reads are not
     # the markers of its answer (GH-3554)
@@ -188,7 +189,9 @@ def request_stations(
         result_df = leave_out_suspect(result.df)
         # check if all parameters found enough stations and the stations build a valid station group
         if collection_is_done(
-            param_dict, dropped_for_elevation.keys() & parameters_still_in_reach(counts, station["distance"])
+            param_dict,
+            dropped_for_elevation.keys() & parameters_still_in_reach(counts, station["distance"]),
+            parameters_out_of_range(param_dict, options, station["distance"]),
         ):
             break
         used = left_out.mark()
@@ -216,6 +219,7 @@ def request_stations(
             counts=counts,
             param_dict=param_dict,
             dropped_for_elevation=dropped_for_elevation,
+            options=options,
         ),
     )
     left_out.warn()

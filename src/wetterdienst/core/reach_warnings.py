@@ -97,7 +97,7 @@ def _nearest_listed(
     df = df.filter(pl.col("latitude").is_not_null() & pl.col("longitude").is_not_null())
     if df.is_empty():
         return _NO_POSITION
-    if {"start_timestamp", "end_timestamp"} <= set(df.columns):
+    if request.station_list_bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df.columns):
         df = limit_to_window(
             df,
             cast("dt.datetime | None", request.start),
