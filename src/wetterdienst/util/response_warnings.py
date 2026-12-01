@@ -124,6 +124,13 @@ ANSWER_TRUNCATED = "answer-truncated"
 #: size budget raises; where both are told, the `answer-truncated` note counts the rows that `max_rows` left
 ROWS_CAPPED = "rows-capped"
 
+#: the code of the warning an answer carries when an extreme it puts first is a reading that is flagged as doubtful
+#: (GH-4574): a row `sort` and `first` of `values` chose, or the `min` or `max` of a group of `statistics`, whose
+#: `quality_flags` hold `suspect:<check>`, `completeness:Incomplete` or a code the provider words as an estimate
+#: (`model/extreme_flags.py`). It names the row, its value and its flag, because an agent that reads a record reads its
+#: value and not the flag beside it. Independent of the completeness of a group (`incomplete-groups`): both are told
+EXTREME_FLAGGED = "extreme-flagged"
+
 #: the code of the warning an MCP tool's `values` answer for a forecast network carries when it starts at now
 #: (`ui.forecast_start`, GH-4025): the rows of the model run stamped before the current hour are left out, and the
 #: `message` says which `timestamp` window asks for them. Only a tool's answer is cut so; the REST API, the command

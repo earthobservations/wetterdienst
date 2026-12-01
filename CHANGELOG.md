@@ -18,6 +18,11 @@ Types of changes:
 
 ### Added
 
+- `values` with `sort` and `first`, and the `min` and `max` of `statistics`, warn when the extreme
+  they put first is a reading flagged as doubtful: `extreme-flagged` names the station, the date,
+  the value and the `quality_flags`, and whether it is incomplete (`completeness:Incomplete`),
+  suspect (`suspect:<check>`) or estimated (EA `Estimated`, CHMI `3`, Hub'Eau `30`). A lowest flow
+  of -135 m3/s flagged `Incomplete` is no longer reported as a record without a word (GH-4574)
 - `interpolate` and `summarize` warn when no station of a parameter's dataset with a record in the
   window is within its distance, where the answer was an empty `values` with no word:
   `no-station-within-distance` names the distance and the option that set it, the nearest station

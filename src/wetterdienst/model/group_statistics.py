@@ -1196,11 +1196,16 @@ def reduce_series(  # noqa: C901
 
     # ---- the aggregates, of the values that count ------------------------------------------------------------------
     if matched.height:
-        base = base.join(matched.group_by(keys).agg(_aggregates(plan)), on=keys, how="left")
+        base = base.join(
+            matched.group_by(keys).agg(_aggregates(plan, flags="quality_flags" in matched.columns)), on=keys, how="left"
+        )
     for column in ("_matched", *plan.aggregate, *(f"{a}_at" for a in plan.aggregate if a in DATED)):
         if column not in base.columns:
             dtype = pl.Datetime("us", "UTC") if column.endswith("_at") else pl.Float64
             base = base.with_columns(pl.lit(None, pl.UInt32 if column == "_matched" else dtype).alias(column))
+    for column in _hidden_columns(plan):
+        if column not in base.columns:
+            base = base.with_columns(pl.lit(None, pl.String).alias(column))
     base = base.with_columns(pl.col("_matched").fill_null(0))
 
     # ---- completeness: an incomplete group has no mean and no sum --------------------------------------------------
@@ -1243,6 +1248,7 @@ def reduce_series(  # noqa: C901
         }
     base = base.drop("_matched", "_all", "_cmin", "_cmax", strict=False)
     selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", "complete", "_incomplete"]
+    selected += _hidden_columns(plan)
     base = base.select(selected)
     return SeriesStatistics(
         station_id=series.station_id,
@@ -1267,6 +1273,16 @@ def reduce_series(  # noqa: C901
     )
 
 
+def _flags_of(aggregate: str) -> str:
+    """Name the hidden column that holds the flags of the reading a `min` or a `max` is attained at."""
+    return f"_{aggregate}_flags"
+
+
+def _hidden_columns(plan: StatisticsPlan) -> list[str]:
+    """Name the hidden columns of a group: the flags of the readings its `min` and `max` are attained at."""
+    return [_flags_of(name) for name in plan.aggregate if name in ("min", "max")]
+
+
 def _aggregate_columns(plan: StatisticsPlan) -> list[str]:
     """Give the columns the aggregates make, in the order they are asked for, a dated one followed by its date."""
     columns: list[str] = []
@@ -1277,8 +1293,12 @@ def _aggregate_columns(plan: StatisticsPlan) -> list[str]:
     return columns
 
 
-def _aggregates(plan: StatisticsPlan) -> list[pl.Expr]:
-    """Write the aggregates of a group of the values that count, which are in the order of their time."""
+def _aggregates(plan: StatisticsPlan, *, flags: bool = False) -> list[pl.Expr]:
+    """Write the aggregates of a group of the values that count, which are in the order of their time.
+
+    With `flags` the `quality_flags` of the reading that attains a `min` or a `max` go with it, as `_min_flags` and
+    `_max_flags` (`extreme-flagged`, GH-4574); they are no column of the answer.
+    """
     import polars as pl  # noqa: PLC0415
 
     value, stamp = pl.col("value"), pl.col("timestamp")
@@ -1293,6 +1313,8 @@ def _aggregates(plan: StatisticsPlan) -> list[pl.Expr]:
             out.append(extreme.alias(name))
             # a tie gives the earliest date
             out.append(stamp.filter(value == extreme).first().alias(f"{name}_at"))
+            if flags:
+                out.append(pl.col("quality_flags").filter(value == extreme).first().alias(_flags_of(name)))
         elif name in ("earliest", "latest"):
             out.append((value.first() if name == "earliest" else value.last()).alias(name))
             out.append((stamp.first() if name == "earliest" else stamp.last()).alias(f"{name}_at"))
@@ -1520,7 +1542,7 @@ class StatisticsRun:
                 dataset,
                 parameter,
                 self.meta_of(resolution, dataset, parameter),
-                frame.select("timestamp", "value"),
+                frame.select("timestamp", "value", *(["quality_flags"] if "quality_flags" in frame.columns else [])),
                 forecast=self.forecast,
             )
             stats = reduce_series(self.plan, series, reports.get(key), self.window, self.now)
@@ -1763,7 +1785,7 @@ class StatisticsResult:
         """Give one row per group: the series, `rank` (`per=none`), the columns of `by`, the aggregates, the counts."""
         import polars as pl  # noqa: PLC0415
 
-        frames = [self._identified(s, s.frame.drop("_incomplete")) for s in self.series]
+        frames = [self._identified(s, s.frame.drop("_incomplete", *_hidden_columns(self.plan))) for s in self.series]
         if not frames:
             return pl.DataFrame(schema=_schema(self.plan))
         return pl.concat(frames, how="diagonal_relaxed").with_columns(pl.col("complete").cast(pl.Boolean))
@@ -1835,6 +1857,7 @@ class StatisticsResult:
                 count_response_warning(
                     COMPLETENESS_UNKNOWN, 1, COMPLETENESS_UNKNOWN_MESSAGE, station=s.station_id, station_name=name
                 )
+        self._warn_flagged_extremes()
         if self.tied:
             warn_response(
                 log,
@@ -1855,6 +1878,36 @@ class StatisticsResult:
                 "`metadata.search.totals` counts all that matched.",
                 level=logging.INFO,
             )
+
+    def _warn_flagged_extremes(self) -> None:
+        """Tell the groups of the answer whose `min` or `max` is a reading that is flagged as doubtful (GH-4574).
+
+        Of the groups the answer holds, after `having`, `sort`, `first` and `max_rows`: a group that is not `complete`
+        still reports its extremes (only its `mean` and `sum` are null), so this does not depend on `incomplete-groups`
+        and both are told. Nothing for an `aggregate` without `min` or `max`.
+        """
+        from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+        from wetterdienst.model.extreme_flags import flagged_groups, warn  # noqa: PLC0415
+
+        if not {"min", "max"} & set(self.plan.aggregate):
+            return
+        network = Wetterdienst._network_of(type(getattr(self.stations, "request", None)))  # noqa: SLF001
+        told: list[str] = []
+        series: list[tuple[str, str, str]] = []
+        stations: list[str] = []
+        for s in self.series:
+            items = flagged_groups(
+                s.frame,
+                self.plan,
+                network=network,
+                series=(s.resolution, s.dataset, s.parameter),
+                station_id=s.station_id,
+            )
+            told += items
+            series += [(s.resolution, s.dataset, s.parameter)] * len(items)
+            stations += [s.station_id] * len(items)
+        if told:
+            warn(told, series, stations, what="the extremes of the groups")
 
     # -- the answer ------------------------------------------------------------------------------------------------
 

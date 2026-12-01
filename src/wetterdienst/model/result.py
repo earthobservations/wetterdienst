@@ -1092,6 +1092,8 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
                 or beside a parameter's name; names with parameters of several resolutions.
 
         """
+        from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+        from wetterdienst.model.extreme_flags import warn_flagged_rows  # noqa: PLC0415
         from wetterdienst.model.row_selection import (  # noqa: PLC0415
             ParameterNames,
             RowSelectionRefusedError,
@@ -1136,6 +1138,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         report = Searched(series=searched, selection=selection, window=window)
         report = report.with_matched(matching).with_returned(df)
         report.warn_if_capped()
+        warn_flagged_rows(df, selection, Wetterdienst._network_of(type(self.stations.request)))  # noqa: SLF001
         return replace(self, df=df, search=report)
 
     def statistics(
