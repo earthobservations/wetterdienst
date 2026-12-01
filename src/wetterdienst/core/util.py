@@ -265,11 +265,13 @@ def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: Stations
     """Give the stations of a ranking the walk reads, and hand their number to the check of the request, if it has one.
 
     The stations a point is ranked against are what the walk may read, one by one, until it has what it needs. They are
-    the stations with a record in the window (`limit_to_window`, the rule of every list that is cut to one), on every
-    surface: the ranking selects from the whole station list, with the stations that closed long before the window,
-    which have no readings to read, and which would otherwise be ranked, counted against the distance, and told as the
-    station "within reach" that none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the
-    count of what each parameter has in its radius read this list too, so they agree wherever the request is made.
+    the stations whose list record reaches the window (`limit_to_window`: its end is not before the window by more than
+    the request's `station_window_end_buffer`, its start not after it), on every surface: the ranking selects from the
+    whole station list, with the stations whose record ended before the window, which are unlikely to have readings in
+    it, and which would otherwise be ranked, counted against the distance, and told as the station "within reach" that
+    none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the count of what each parameter has
+    in its radius read this list too, so they agree wherever the request is made. A network whose list bounds are no
+    statement of its data (`station_list_bounds_hold = False`, ECCC) is not cut.
 
     Where the request has a check of the number (`_check_reach`: the REST API and MCP set one, to hold a request to the
     limit of the server, `ui.limits`), it is handed the number of these stations before the first is read. The library
@@ -278,7 +280,9 @@ def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: Stations
     from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
 
     df = stations_ranked.df
-    if {"start_timestamp", "end_timestamp"} <= set(df.columns):
+    # a network whose list start is not its first value (`station_list_bounds_hold = False`: ECCC) is not cut by it,
+    # as no other rule of the window cuts it: its list cannot say who has data in the window
+    if request.station_list_bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df.columns):
         df = limit_to_window(
             df,
             cast("dt.datetime | None", request.start),
@@ -447,7 +451,25 @@ def no_elevation_in_reach_error(
     return NoStationsWithElevationError(msg)
 
 
-def collection_is_done(param_dict: dict, waiting_on: set[tuple[str, str, str]]) -> bool:
+def parameters_out_of_range(param_dict: dict, options: Options, station_distance: float) -> set[tuple[str, str, str]]:
+    """Find the parameters of the walk no station this far out, or further, can still be taken for (GH-4556).
+
+    The walk goes outwards, and a parameter takes only the stations within its own radius
+    (`geo_station_distance_for`): once a station stands beyond it, none after it can add to the parameter, finished
+    or not, so one that is not finished (its stations never surround the point) does not keep the walk reading.
+    """
+    return {
+        param_key
+        for param_key in param_dict
+        if station_distance > options.geo_station_distance_for(param_key[2], param_key[0])
+    }
+
+
+def collection_is_done(
+    param_dict: dict,
+    waiting_on: set[tuple[str, str, str]],
+    out_of_range: Collection[tuple[str, str, str]] = (),
+) -> bool:
     """Whether every parameter has the stations it needs, so the walk down the ranking can stop.
 
     A parameter every station so far was turned away from for having no elevation never opened an
@@ -460,10 +482,13 @@ def collection_is_done(param_dict: dict, waiting_on: set[tuple[str, str, str]]) 
     station of known elevation anywhere inside its radius is not among them, since holding the walk
     open for it would download the rest of the ranking to arrive at the answer the fourth station
     already gave.
+
+    `out_of_range` are the parameters (`parameters_out_of_range`) no further station can be taken for: they hold the
+    walk open no more than a finished one.
     """
     return (
         bool(param_dict)
-        and all(param_data.finished for param_data in param_dict.values())
+        and all(param_data.finished or param_key in out_of_range for param_key, param_data in param_dict.items())
         and not waiting_on.difference(param_dict)
     )
 
@@ -475,16 +500,20 @@ def walk_was_done_at(
     counts: dict,
     param_dict: dict,
     dropped_for_elevation: dict,
+    options: Options | None = None,
     valid_group: bool = True,
 ) -> bool:
     """Whether `collection_is_done` held for the station: what is still in reach shrinks with its distance.
 
     For `EstimateLeftOut.forget_since`, which asks it of the stations the walk read once the answer was complete and
     passed over for want of rows. `valid_group` is the interpolation's other condition, that four stations surround
-    the point, which the stations the walk used have settled and which a station without rows cannot change.
+    the point, which the stations the walk used have settled and which a station without rows cannot change. With
+    `options`, a parameter whose radius the station is beyond is not waited for (`parameters_out_of_range`).
     """
-    in_reach = parameters_still_in_reach(counts, stations_by_id[station_id]["distance"])
-    return valid_group and collection_is_done(param_dict, dropped_for_elevation.keys() & in_reach)
+    distance = stations_by_id[station_id]["distance"]
+    in_reach = parameters_still_in_reach(counts, distance)
+    out_of_range = parameters_out_of_range(param_dict, options, distance) if options is not None else ()
+    return valid_group and collection_is_done(param_dict, dropped_for_elevation.keys() & in_reach, out_of_range)
 
 
 def report_elevation_exclusions(

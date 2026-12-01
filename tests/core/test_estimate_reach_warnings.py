@@ -14,6 +14,7 @@ Offline: the stations and their readings are served from memory.
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -628,6 +629,169 @@ def test_the_stations_worked_through_for_one_parameter_are_not_taken_for_another
     assert set(SOUTH) & taken["temperature_air_mean_2m"]
     assert taken["humidity_relative_mean"] == taken_for_humidity_alone["humidity_relative_mean"]
     assert not taken["humidity_relative_mean"] & (set(SOUTH) | set(NORTH))
+
+
+def test_a_station_that_holds_two_parameters_is_asked_about_the_stations_of_each(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Humidity is held at the four northernmost stations too: its stations surround the point, temperature's do not.
+
+    At the last of them humidity (asked first, still taking its three additional stations) has a group of its own and
+    temperature, which has taken its own three, has none: what is asked of one is not what is asked of the other, so
+    the answer is kept per set of stations, and temperature goes on to the southern ones.
+    """
+    far_north = [k for k in NORTH if k > "20004"]
+    readings = {
+        **_on(NORTH, "temperature_air_mean_2m"),
+        **_on(SOUTH, "temperature_air_mean_2m"),
+        **_on(CLOSE, "humidity_relative_mean"),
+    }
+    for station_id in far_north:
+        readings[station_id] = {**readings[station_id], "humidity_relative_mean": {DAY: 40.0 + int(station_id[-1])}}
+    _serve(monkeypatch, {**NORTH, **SOUTH, **CLOSE}, readings)
+
+    together = _estimate("interpolate", INSIDE, HUMIDITY, TEMPERATURE)
+    alone = _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    assert _value_of(alone, "temperature_air_mean_2m") is not None
+    assert _value_of(together, "temperature_air_mean_2m") == _value_of(alone, "temperature_air_mean_2m")
+    assert recorded_warnings() == []
+
+
+def _downloaded(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Give the list the ids of the stations a download is made for are put into, in the order of the downloads."""
+    downloaded: list[str] = []
+    served = DwdObservationValues._collect_station_parameter_or_dataset  # noqa: SLF001
+
+    def collect(self: DwdObservationValues, station_id: str, parameter_or_dataset: Any) -> pl.DataFrame:  # noqa: ANN401
+        downloaded.append(station_id)
+        return served(self, station_id, parameter_or_dataset)
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", collect)
+    return downloaded
+
+
+def test_a_parameter_that_can_take_no_station_further_out_does_not_keep_the_walk_reading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Precipitation has 15 km and stations only north of the point, so it has no group and never finishes.
+
+    The stations beyond 15 km, 24 of them, are no stations it can take: the walk reads what the parameters read alone.
+    """
+    far = {
+        f"4{i:03d}": (52.0 + 0.30 * math.cos(math.pi * i / 12), 8.0 + 0.48 * math.sin(math.pi * i / 12), f"F{i}")
+        for i in range(24)
+    }
+    north = {
+        **{k: v for k, v in NORTH.items() if k <= "20004"},
+        "20005": (52.07, 8.00, "N5"),
+        "20006": (52.08, 8.03, "N6"),
+        "20007": (52.09, 7.97, "N7"),
+        "20008": (52.10, 8.00, "N8"),
+    }
+    stations = {**north, **AROUND, **CLOSE, **far}
+    readings = {
+        **_on(north, "precipitation_amount"),
+        **_on(AROUND, "temperature_air_mean_2m"),
+        **_on(CLOSE, "temperature_air_mean_2m"),
+        **_on(far, "temperature_air_mean_2m", "precipitation_amount"),
+    }
+    _serve(monkeypatch, stations, readings)
+    downloaded = _downloaded(monkeypatch)
+    options = Options(geo_station_distance={"precipitation_amount": 15.0})
+
+    def read(*parameters: str) -> set[str]:
+        downloaded.clear()
+        _estimate("interpolate", INSIDE, *parameters, options=options)
+        return set(downloaded)
+
+    together = read(TEMPERATURE, PRECIPITATION)
+    alone = read(TEMPERATURE) | read(PRECIPITATION)
+
+    assert together <= alone
+    assert len(together) < len(stations)
+    # precipitation, with no group of its own within 15 km, is told as such, where it was silent when it was null
+    assert [w["parameter"] for w in _told(POINT_NOT_SURROUNDED)] == [PRECIPITATION]
+
+
+#: ECCC lists a station from the day of its first value of the whole list, not of the parameter: 27174 lists 2013 and
+#: holds precipitation from 2007, so its list says nothing of the window (`station_list_bounds_hold = False`)
+ECCC = "hourly/data/precipitation_amount"
+ECCC_WINDOW = (dt.datetime(2010, 6, 1, tzinfo=UTC), dt.datetime(2010, 6, 2, tzinfo=UTC))
+
+
+def _eccc_list(monkeypatch: pytest.MonkeyPatch, *starts: dt.datetime) -> None:
+    """Serve two ECCC stations near 49.0 N 123.0 W, listed from `starts`."""
+    from wetterdienst.provider.eccc.observation import EcccObservationRequest  # noqa: PLC0415
+
+    frame = pl.DataFrame(
+        {
+            "resolution": ["hourly"] * 2,
+            "dataset": ["data"] * 2,
+            "station_id": ["27174", "11111"],
+            "start_timestamp": list(starts),
+            "end_timestamp": [None, None],
+            "latitude": [49.0, 49.1],
+            "longitude": [-123.0, -123.1],
+            "elevation": [10.0, 10.0],
+            "name": ["A", "B"],
+            "state": ["BC", "BC"],
+        },
+        schema_overrides={"end_timestamp": pl.Datetime(time_zone="UTC")},
+    )
+    monkeypatch.setattr(EcccObservationRequest, "_all", lambda _self: frame.lazy())
+
+
+def _eccc_request() -> Any:  # noqa: ANN401
+    from wetterdienst.provider.eccc.observation import EcccObservationRequest  # noqa: PLC0415
+
+    return EcccObservationRequest(
+        parameters=ECCC, start=ECCC_WINDOW[0], end=ECCC_WINDOW[1], settings=Settings(cache_disable=True)
+    )
+
+
+def test_a_network_whose_list_bounds_state_nothing_is_not_cut_to_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both stations are held, with or without the check of the number that REST and MCP set."""
+    from wetterdienst.core.util import hold_stations_in_reach  # noqa: PLC0415
+
+    _eccc_list(monkeypatch, dt.datetime(2013, 12, 10, tzinfo=UTC), dt.datetime(1950, 1, 1, tzinfo=UTC))
+    request = _eccc_request()
+    ranked = request.filter_by_distance(latlon=(49.0, -123.0), distance=40)
+    assert request.station_list_bounds_hold is False
+
+    library = hold_stations_in_reach(request, ranked)
+    counted: list[int] = []
+    request._check_reach = counted.append  # noqa: SLF001
+    checked = hold_stations_in_reach(request, ranked)
+
+    assert library.df.get_column("station_id").to_list() == ["27174", "11111"]
+    assert checked.df.get_column("station_id").to_list() == ["27174", "11111"]
+    assert counted == [2]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_network_whose_list_bounds_state_nothing_is_told_alike_on_every_surface(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Both stations list 2013 and the window is 2010: not cut, so the nearest is named, not "no record"."""
+    _eccc_list(monkeypatch, dt.datetime(2013, 12, 10, tzinfo=UTC), dt.datetime(2013, 12, 10, tzinfo=UTC))
+    point = (50.0, -123.0)
+    arguments = {
+        "provider": "eccc",
+        "network": "observation",
+        "parameters": ECCC,
+        "latitude": str(point[0]),
+        "longitude": str(point[1]),
+        "timestamp": "2010-06-01/2010-06-02",
+    }
+
+    told = _surfaces(lambda: getattr(_eccc_request(), estimate)(point), arguments, estimate)
+
+    (warning,) = told["rest"]
+    assert warning["code"] == NO_STATION_WITHIN_DISTANCE
+    assert "The nearest station with a record in the window, 11111 (B), is" in warning["message"]
+    assert "No station of the list has a record in the window" not in warning["message"]
+    assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
 
 
 def test_a_parameter_with_no_group_of_its_own_in_reach_is_told_as_such_whatever_the_others_hold(

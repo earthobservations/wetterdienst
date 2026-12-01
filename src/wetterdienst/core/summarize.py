@@ -24,6 +24,7 @@ from wetterdienst.core.util import (
     no_elevation_in_reach_error,
     one_row_per_station,
     open_parameter_data,
+    parameters_out_of_range,
     parameters_still_in_reach,
     place_station,
     reduce_to_elevation,
@@ -188,7 +189,9 @@ def request_stations(
         result_df = leave_out_suspect(result.df)
         # check if all parameters found enough stations and the stations build a valid station group
         if collection_is_done(
-            param_dict, dropped_for_elevation.keys() & parameters_still_in_reach(counts, station["distance"])
+            param_dict,
+            dropped_for_elevation.keys() & parameters_still_in_reach(counts, station["distance"]),
+            parameters_out_of_range(param_dict, options, station["distance"]),
         ):
             break
         used = left_out.mark()
@@ -216,6 +219,7 @@ def request_stations(
             counts=counts,
             param_dict=param_dict,
             dropped_for_elevation=dropped_for_elevation,
+            options=options,
         ),
     )
     left_out.warn()

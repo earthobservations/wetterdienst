@@ -27,10 +27,12 @@ Types of changes:
 
 ### Changed
 
-- `interpolate` and `summarize` in the library rank and count only the stations with a record in
-  the window, as REST and MCP did: a station in reach that closed before the window no longer
-  counts as within the distance, so `no-station-within-distance` is told (and names the nearest
-  station that has a record) on every surface alike, where the library said nothing (GH-4557)
+- `interpolate` and `summarize` in the library rank and count only the stations whose list record
+  reaches the window, as REST and MCP did: a station in reach whose list ends before the window (by
+  more than the request's `station_window_end_buffer`, 2 days up to daily) no longer counts as
+  within the distance, so `no-station-within-distance` is told (and names the nearest station that
+  has a record) on every surface alike, where the library said nothing. ECCC, whose list says
+  nothing of its data, is not cut on any surface, REST and MCP included (GH-4557)
 - The refusal of an unknown parameter or resolution name lists each name with its source code in
   brackets, `temperature_air_2m (tt_tu)`, under a header that says so (`Available parameters
   (source code in brackets):`), not as `temperature_air_2m/tt_tu`, which a model read as a path.
@@ -81,10 +83,11 @@ Types of changes:
 
 - `interpolate` takes stations for a parameter until four of its **own** surround the point. It
   stopped once four stations of the whole request did, which another parameter's stations could
-  satisfy: a parameter with stations on one side of the point then came back null at every
-  timestamp, with no warning, and a number when asked for on its own. It now reads on, so such a
-  request has the number, the same as the parameter alone, and reads a few more stations, only in
-  this case. `summarize` was never affected (GH-4556)
+  satisfy: a parameter with its stations on one side of the point then came back null at every
+  timestamp, with no warning, and a number when asked on its own. It now reads on, within its own
+  distance, so it has that number where stations further out do surround the point. Where none do
+  it stays null, and `point-not-surrounded` now says so, where nothing was said before.
+  `summarize` was never affected (GH-4556)
 - Six option texts of REST (the OpenAPI document), the command line and the MCP tools stated wrong
   or incomplete facts. `periods`: a period the datasets are not published under is skipped with a
   warning, and only none published is rejected. `limits`: the mode is the query parameter

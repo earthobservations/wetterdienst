@@ -486,7 +486,9 @@ Three things leave an interpolation or a summary with no value, and only the fir
   it. Where no station of the list has a record in the window the text says so and suggests no radius (another window
   is what helps); where the radius is the option times a resolution factor of 0 no value of the option reaches a
   station, and it says that. Every surface (the library, the command line, REST and the tools) ranks and counts only the
-  stations with a record in the window, so a station in reach that closed before the window is not counted and not named.
+  stations whose list record reaches the window (its end is not before the window by more than the
+  `station_window_end_buffer` of the request, 2 days up to daily resolution), so a station in reach whose record ended
+  before the window is not counted and not named. A network whose list cannot say who has data (ECCC) is not cut.
 - **Stations were found, and no four of them surround the point** (an interpolation only; a summary takes the nearest
   station's value and needs no station around the point). The answer has a row for every timestamp with a null
   `value`, `taken_station_ids` empty, and a `point-not-surrounded` warning says how many stations within the radius
