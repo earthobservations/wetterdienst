@@ -11,7 +11,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from tests.provider.value_stubs import ghcnd_by_station
+from tests.provider.value_stubs import ghcnd_by_station, ghcnh_inventory
 from wetterdienst import Settings
 from wetterdienst.core.util import one_row_per_station
 from wetterdienst.exceptions import (
@@ -292,6 +292,7 @@ def _serve_daily_and_hourly(monkeypatch: pytest.MonkeyPatch) -> None:
         "ghcnd-inventory.txt": _ELEMENT_INVENTORY,
         "ghcnh-station-list.csv": hourly,
     }
+    contents["ghcnh-inventory.txt"] = ghcnh_inventory(contents["ghcnh-station-list.csv"]).decode("utf8")
     monkeypatch.setattr(
         "wetterdienst.provider.noaa.ghcn.api.download_file",
         lambda url, **_kwargs: File(
@@ -862,6 +863,7 @@ def test_noaa_ghcn_stations_hourly_and_daily_lost_sign_take_the_daily_elevation(
         "ghcnd-stations.txt": "UKW00015033  52.3667    0.2167   49.1    HUNTINGTON                                  \n",
         "ghcnd-inventory.txt": "UKW00015033  52.3667    0.2167 TMAX 1950 2026\n",
     }
+    contents["ghcnh-inventory.txt"] = ghcnh_inventory(contents["ghcnh-station-list.csv"]).decode("utf8")
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
         return File(url=url, content=BytesIO(contents[url.rsplit("/", 1)[-1]].encode("utf8")), status=200)
@@ -890,9 +892,11 @@ def _fake_ghcn_download_file(url: str, **_kwargs: object) -> File:
     """Serve the GHCN station lists from the fixtures in this module, by file name."""
     contents = {
         "ghcnh-station-list.csv": GHCNH_STATION_LIST,
+        "ghcnh-inventory.txt": ghcnh_inventory(GHCNH_STATION_LIST).decode("utf8"),
         "ghcnd-stations.txt": GHCND_STATIONS,
         "ghcnd-inventory.txt": GHCND_INVENTORY,
     }
+    contents["ghcnh-inventory.txt"] = ghcnh_inventory(contents["ghcnh-station-list.csv"]).decode("utf8")
     content = contents[url.rsplit("/", 1)[-1]]
     return File(url=url, content=BytesIO(content.encode("utf8")), status=200)
 
@@ -916,17 +920,18 @@ def test_noaa_ghcn_hourly_stations_missing_elevation(
 
 
 def test_noaa_ghcn_stations_hourly_and_daily(monkeypatch: pytest.MonkeyPatch, default_settings: Settings) -> None:
-    """A request for both resolutions lists the stations of each, the hourly ones without dates (GH-2267).
+    """A request for both resolutions lists the stations of each, each with the span its inventory gives (GH-2267).
 
-    Only the daily list has an inventory, so only the daily stations have a start and end date.
+    The stub's hourly inventory gives every station a record from 1900 to its newest month, so none has an end
+    (GH-4569); the dates of the daily rows are those of the daily inventory.
     """
     monkeypatch.setattr("wetterdienst.provider.noaa.ghcn.api.download_file", _fake_ghcn_download_file)
     df = NoaaGhcnRequest(parameters=[("hourly", "data"), ("daily", "data")], settings=default_settings).all().df
     utc = ZoneInfo("UTC")
     assert df.select("resolution", "station_id", "start_timestamp", "end_timestamp", "elevation").rows() == [
-        ("hourly", "ACM00078861", None, None, 10.0),
-        ("hourly", "AGM00060350", None, None, None),
-        ("hourly", "AOM00066116", None, None, None),
+        ("hourly", "ACM00078861", dt.datetime(1900, 1, 1, tzinfo=utc), None, 10.0),
+        ("hourly", "AGM00060350", dt.datetime(1900, 1, 1, tzinfo=utc), None, None),
+        ("hourly", "AOM00066116", dt.datetime(1900, 1, 1, tzinfo=utc), None, None),
         ("daily", "ACW00011604", dt.datetime(1949, 1, 1, tzinfo=utc), dt.datetime(1949, 12, 31, tzinfo=utc), 10.1),
     ]
 
@@ -1011,6 +1016,7 @@ def test_noaa_ghcn_stations_hourly_and_daily_without_an_inventory_line_keep_the_
         "ghcnd-stations.txt": "CAN03010010  54.2833 -112.9667  664.0 AB ABEE AGDM                              71285\n",
         "ghcnd-inventory.txt": "GM000010147  53.6350    9.9900 TMAX 1891 1990\n",
     }
+    contents["ghcnh-inventory.txt"] = ghcnh_inventory(contents["ghcnh-station-list.csv"]).decode("utf8")
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
         return File(url=url, content=BytesIO(contents[url.rsplit("/", 1)[-1]].encode("utf8")), status=200)
@@ -1039,6 +1045,7 @@ def test_noaa_ghcn_hourly_stations_placeholder_elevation(
         "ghcnd-stations.txt": "UPM00033732  48.5000   34.6000  148.0    DNEPRODZERJINSK                        33732\n",
         "ghcnd-inventory.txt": "UPM00033732  48.5000   34.6000 PRCP 1965 1990\n",
     }
+    contents["ghcnh-inventory.txt"] = ghcnh_inventory(contents["ghcnh-station-list.csv"]).decode("utf8")
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
         content = contents[url.rsplit("/", 1)[-1]]
@@ -1076,7 +1083,11 @@ GHCN_STATION_LISTS_DISAGREEING = {
 
 def _fake_ghcn_download_file_disagreeing(url: str, **_kwargs: object) -> File:
     """Serve the disagreeing GHCN station lists above, by file name."""
-    content = GHCN_STATION_LISTS_DISAGREEING[url.rsplit("/", 1)[-1]]
+    file_name = url.rsplit("/", 1)[-1]
+    if file_name == "ghcnh-inventory.txt":
+        content = ghcnh_inventory(GHCN_STATION_LISTS_DISAGREEING["ghcnh-station-list.csv"]).decode("utf8")
+    else:
+        content = GHCN_STATION_LISTS_DISAGREEING[file_name]
     return File(url=url, content=BytesIO(content.encode("utf8")), status=200)
 
 
@@ -1100,7 +1111,12 @@ def test_noaa_ghcn_stations_carry_the_wmo_number(monkeypatch: pytest.MonkeyPatch
         "SPN00000293,42.0,3.2,200.0,,BEGUR (CAP),,,400,,ES\n"
         "BPU40-00001,-3.0,30.0,800.0,,OPEN STATION,,,open,,BI\n"
     )
-    contents = {"ghcnd-stations.txt": stations, "ghcnd-inventory.txt": inventory, "ghcnh-station-list.csv": hourly}
+    contents = {
+        "ghcnd-stations.txt": stations,
+        "ghcnd-inventory.txt": inventory,
+        "ghcnh-station-list.csv": hourly,
+        "ghcnh-inventory.txt": ghcnh_inventory(hourly).decode("utf8"),
+    }
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
         return File(url=url, content=BytesIO(contents[url.rsplit("/", 1)[-1]].encode("utf8")), status=200)
@@ -1253,6 +1269,7 @@ def test_noaa_ghcn_stations_hourly_and_daily_keep_their_own_elevation(
         "ghcnd-stations.txt": GHCND_STATIONS_FAR_APART_OR_ZERO,
         "ghcnd-inventory.txt": GHCND_INVENTORY_FAR_APART_OR_ZERO,
     }
+    contents["ghcnh-inventory.txt"] = ghcnh_inventory(contents["ghcnh-station-list.csv"]).decode("utf8")
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
         content = contents[url.rsplit("/", 1)[-1]]
@@ -1304,6 +1321,8 @@ def _fake_ghcn_download_file_without_position(url: str, **_kwargs: object) -> Fi
     file_name = url.rsplit("/", 1)[-1]
     if file_name == "ghcnh-station-list.csv":
         content = GHCNH_WITHOUT_POSITION
+    elif file_name == "ghcnh-inventory.txt":
+        content = ghcnh_inventory(GHCNH_WITHOUT_POSITION).decode("utf8")
     else:
         content = _ghcnh_hourly_data(file_name.removeprefix("GHCNh_").removesuffix("_por.psv"))
     return File(url=url, content=BytesIO(content.encode("utf8")), status=200)
@@ -1415,6 +1434,7 @@ def test_noaa_ghcn_stations_position_by_id_from_the_row_that_has_one(
         "ghcnd-stations.txt": "AUM00011158  47.1170   13.7330 1100.0    BOGUS AUSTRIAN                         11158\n",
         "ghcnd-inventory.txt": "AUM00011158  47.1170   13.7330 TMAX 1938 1943\n",
     }
+    contents["ghcnh-inventory.txt"] = ghcnh_inventory(contents["ghcnh-station-list.csv"]).decode("utf8")
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
         content = contents[url.rsplit("/", 1)[-1]]
@@ -1441,6 +1461,7 @@ def test_noaa_ghcn_daily_values_are_stamped_though_the_first_row_has_no_position
         "AUM00011158.csv.gz": ghcnd_by_station([("AUM00011158", "19380102", "TMAX", "-50", "", "", "E")]),
         "GHCNh_AUM00011158_por.psv": _ghcnh_hourly_data("AUM00011158"),
     }
+    contents["ghcnh-inventory.txt"] = ghcnh_inventory(contents["ghcnh-station-list.csv"]).decode("utf8")
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
         content = contents[url.rsplit("/", 1)[-1]]

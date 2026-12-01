@@ -51,9 +51,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-#: whether the daily station list is read without the inventory beside it, which the search for a WMO, WIGOS or ICAO id
-#: does (`NoaaGhcnRequest._stations_for_id_search`, GH-4075): it needs the stations file only, and the inventory is
-#: 36 MB beside the 11 MB of the stations file
+#: whether the station lists are read without the inventory beside them, which the search for a WMO, WIGOS or ICAO id
+#: does (`NoaaGhcnRequest._stations_for_id_search`, GH-4075): it needs the stations file only, and the daily inventory
+#: is 36 MB beside the 11 MB of the stations file, the hourly one 93 MB beside 4 MB (GH-4569)
 _WITHOUT_INVENTORY: ContextVar[bool] = ContextVar("wetterdienst_ghcn_without_inventory", default=False)
 
 # how far apart the hourly and the daily list may put a station and still be taken to mean one place
@@ -779,6 +779,108 @@ def _years_to_timestamps(df: pl.DataFrame, start: str, end: str) -> pl.DataFrame
     )
 
 
+_HOURLY_INVENTORY_URL = (
+    "https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh-inventory.txt"
+)
+
+_INVENTORY_SLICE_ROWS = 100_000
+
+
+def _month_bounds(lines: pl.DataFrame) -> pl.DataFrame:
+    """Give the first and last month with reports of the stations in some lines of `ghcnh-inventory.txt`.
+
+    The columns are `station_id`, `first_month` and `last_month`, both as the number of months since year 0 (the year
+    times twelve and the month from 0 to 11): the lines of a station may be in another slice, so they are joined
+    before they are turned into dates.
+    """
+    # the year and the twelve counts of a row, which the header and a ragged line do not have
+    numbers = pl.col("line").str.slice(12).str.extract_all(r"\d+").list.eval(pl.element().cast(pl.Int64))
+    rows = (
+        lines.select(pl.col("line").str.slice(0, 11).str.strip_chars().alias("station_id"), numbers.alias("numbers"))
+        .filter(pl.col("numbers").list.len() == 13)
+        .select(
+            "station_id",
+            pl.col("numbers").list.first().cast(pl.Int32).alias("year"),
+            pl.col("numbers").list.slice(1).alias("reports"),
+        )
+        .filter(pl.col("reports").list.max() > 0)
+    )
+    # the month of the year as 0 to 11, counted from the first and from the last
+    first = pl.col("reports").list.eval(pl.element().gt(0).arg_max()).list.first()
+    last = 11 - pl.col("reports").list.reverse().list.eval(pl.element().gt(0).arg_max()).list.first()
+    return rows.group_by("station_id").agg(
+        (pl.col("year") * 12 + first).min().alias("first_month"),
+        (pl.col("year") * 12 + last).max().alias("last_month"),
+    )
+
+
+def read_hourly_inventory(settings: Settings) -> pl.DataFrame:
+    """Read `ghcnh-inventory.txt`: one row per station with its first and last month with reports (GH-4569).
+
+    The file has a row per station and year, with the number of reports of each month (`AFI0000OAGN 2012  687 709 ...`,
+    93 MB, a million rows). It names no element, so it gives a station's record span and nothing about its parameters.
+    The columns are `station_id`, `first_month` and `last_month`, both the first day of the month as a date: the
+    first and the last month in which the station has at least one report, whatever the count. A year with no report
+    in any month has no part in it. The numbers of a row are read as numbers, not at a position, so a wider count
+    moves nothing, and a line that is not a station's row (the header) is left out. A file that cannot be read is
+    raised, as the `NoInternetError` or `DownloadError` of its download: a station list that is given its spans by it
+    must never be given none by a failure.
+    """
+    from typing import cast  # noqa: PLC0415
+
+    inventory_file = download_file(
+        url=_HOURLY_INVENTORY_URL,
+        cache_dir=settings.cache_dir,
+        ttl=CacheExpiry.METAINDEX,
+        client_kwargs=settings.fsspec_client_kwargs,
+        cache_disable=settings.cache_disable,
+        use_certifi=settings.use_certifi,
+    )
+    inventory_file.raise_if_exception()
+    # one column, so that nothing is split: the separator is a byte that the file does not hold
+    lines = pl.read_csv(
+        cast("BytesIO", inventory_file.content),
+        has_header=False,
+        separator="\x1f",
+        quote_char=None,
+        new_columns=["line"],
+        schema_overrides={"line": pl.String},
+    )
+    # in slices, so that the numbers of the million rows are never all in memory at once
+    bounds = (
+        pl.concat(_month_bounds(chunk) for chunk in lines.iter_slices(_INVENTORY_SLICE_ROWS))
+        .group_by("station_id")
+        .agg(pl.col("first_month").min(), pl.col("last_month").max())
+    )
+
+    def month_start(column: str) -> pl.Expr:
+        return pl.date(pl.col(column) // 12, pl.col(column) % 12 + 1, 1).alias(column)
+
+    return bounds.select("station_id", month_start("first_month"), month_start("last_month")).sort("station_id")
+
+
+def _months_to_timestamps(df: pl.DataFrame, now: dt.datetime | None = None) -> pl.DataFrame:
+    """Turn the first and last month with reports into `start_timestamp` and `end_timestamp`.
+
+    The record starts on the first day of its first month and ends on the last day of its last. A station that is
+    still reporting has no end, as for one the provider has not closed (GH-2643, as the daily list does): one whose
+    last month is the newest the inventory holds, or the month before it. The newest month is the inventory's own,
+    never later than the current month, since the file is not written with the data (on 2026-12-01 it was last
+    modified 2026-10-21 and its newest month with reports was February 2026): judged by the calendar alone every
+    station would end there, and be left out of a window a year later than that.
+    """
+    now = now or dt.datetime.now(dt.UTC)
+    this_month = dt.date(now.year, now.month, 1)
+    newest = pl.min_horizontal(pl.col("last_month").max(), pl.lit(this_month))
+    still_reporting = pl.col("last_month") >= newest.dt.offset_by("-1mo")
+    return df.with_columns(
+        pl.col("first_month").cast(pl.Datetime("us")).alias("start_timestamp"),
+        pl.when(~still_reporting)
+        .then(pl.col("last_month").dt.month_end().cast(pl.Datetime("us")))
+        .alias("end_timestamp"),
+    )
+
+
 @dataclass
 class NoaaGhcnRequest(TimeseriesRequest):
     """Request class for NOAA GHCN data provider."""
@@ -801,8 +903,8 @@ class NoaaGhcnRequest(TimeseriesRequest):
         data = [d for d in data if d.collect_schema().names()]
         if not data:
             return pl.LazyFrame()
-        # only the daily frame has start_timestamp and end_timestamp, from its inventory; the hourly stations
-        # get nulls
+        # both lists have start_timestamp and end_timestamp, from their inventory: the daily by element, the hourly by
+        # station (null for a station the hourly inventory has no row for, GH-4569)
         df = pl.concat(data, how="diagonal")
         # a request for one resolution has no pairs to settle
         if len(data) > 1:
@@ -989,7 +1091,14 @@ class NoaaGhcnRequest(TimeseriesRequest):
             pl.when(no_position).then(None).otherwise(pl.col(column)).alias(column)
             for column in ("latitude", "longitude")
         )
-        return df.lazy()
+        if _WITHOUT_INVENTORY.get():
+            return df.lazy()
+        # a left join: a station the inventory has no row for (it has no report in any year) keeps no span, so that it
+        # counts for every window, as every hourly station did before (GH-4569)
+        inventory_df = _months_to_timestamps(read_hourly_inventory(settings)).select(
+            "station_id", "start_timestamp", "end_timestamp"
+        )
+        return df.join(inventory_df, how="left", on="station_id", maintain_order="left").lazy()
 
     def _create_metaindex_for_ghcn_daily(self, parameters: list[ParameterModel], dataset: DatasetModel) -> pl.LazyFrame:
         """Acquire station listing for ghcn daily.

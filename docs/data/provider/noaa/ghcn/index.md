@@ -66,6 +66,19 @@ of the named elements is no station of the request: `values` answers empty with 
 `interpolate` and `summarize` by its id raise a 404. The whole dataset has no such filter, and a latitude and longitude
 need no id.
 
+## The hourly station list and its record span
+
+The hourly list (`ghcnh-station-list.csv`) has no record span. `ghcnh-inventory.txt`, beside it (93 MB, a row for each
+station and year with the number of reports of each month), gives it: `start_timestamp` is the first day of the first
+month in which the station has a report, and `end_timestamp` the last day of the last. The file names no element, so it
+cannot filter the stations of a parameter, and a month with a single report counts. A station is still reporting, and
+has no end, where its last month is the newest of the inventory or the month before (and never later than this
+month): NOAA does not rewrite the file with the data (on 2026-12-01 it was last modified 2026-10-21 and its newest
+month with reports was February 2026, 10,313 of the 38,870 stations ending in it or the month before), so the calendar
+alone would end every station there. A station of the list that the inventory has no row for has no span and counts for
+every window, as the whole list did before. The inventory is read once for a list, kept as long as the list is, and
+parsed in about 0.8 s and under 0.5 GB; the search for a WMO, WIGOS or ICAO id does not read it.
+
 ## Where the daily files are read
 
 `daily` reads the per-station files of NCEI, `https://www.ncei.noaa.gov/pub/data/ghcn/daily/by_station/<id>.csv.gz`

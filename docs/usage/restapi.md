@@ -1902,7 +1902,7 @@ word. Not cut by the rule:
 - a `rank`, which counts as its rank and is walked as it was;
 - a `name`, which `filter_by_name` has cut already with the `station_window_end_buffer` of the request (two days up to
   daily, 62 for monthly, 732 for annual, or the option), not with the fixed lag;
-- a list that publishes no start or end (`noaa/ghcn` hourly, `imgw`): every station counts;
+- a list that publishes no start or end (`imgw`): every station counts, as does a `noaa/ghcn` hourly station that `ghcnh-inventory.txt` has no row for;
 - ECCC, whose list start is after the first value of most stations, so its list cannot say who has data: every
   station counts;
 - `interpolate` and `summarize`, which count the stations in reach by their own limit.

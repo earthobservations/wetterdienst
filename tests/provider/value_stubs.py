@@ -191,6 +191,27 @@ def ghcnh_psv(station: str, columns: list[str], rows: list[tuple[str, dict[str, 
     return "\n".join(lines).encode("utf8")
 
 
+GHCNH_INVENTORY_HEADER = "GHCNh_ID    YEAR    JAN   FEB   MAR   APR   MAY   JUN   JUL   AUG   SEP   OCT   NOV   DEC\n"
+
+
+def ghcnh_inventory_row(station: str, year: int, reports: list[int]) -> str:
+    """Write a row of `ghcnh-inventory.txt` as NOAA does: the id, the year and the number of reports of each month."""
+    assert len(reports) == 12
+    return f"{station} {year}" + f"{reports[0]:7d}" + "".join(f"{count:6d}" for count in reports[1:]) + "\n"
+
+
+def ghcnh_inventory(stations: bytes | str, *, first_year: int = 1900, last_year: int = 2020) -> bytes:
+    """Write `ghcnh-inventory.txt` with a record from `first_year` to the end of `last_year` for every listed station.
+
+    For a test that is about something else than the span: the stations stay in every window the test asks for, and
+    all end in one month, the newest of the inventory, so that none has an end (GH-4569).
+    """
+    text = stations.decode("utf8") if isinstance(stations, bytes) else stations
+    ids = [line.split(",", 1)[0] for line in text.splitlines()[1:] if line.strip()]
+    rows = [ghcnh_inventory_row(station, year, [10] * 12) for station in ids for year in (first_year, last_year)]
+    return (GHCNH_INVENTORY_HEADER + "".join(rows)).encode("utf8")
+
+
 def ghcnd_by_station(rows: list[tuple[str, str, str, str, str, str, str]]) -> bytes:
     """Write a GHCN daily by-station file of the AWS bucket (`csv.gz/by_station/<id>.csv.gz`): gzipped, no header.
 
@@ -1005,7 +1026,11 @@ def _ghcn_hourly(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl
         columns,
         [(f"1942-01-17T{hour:02d}:00:00", row) for hour, row in zip((2, 3, 14, 15, 16, 17), rows, strict=True)],
     )
-    serve(monkeypatch, ghcn_api, {"ghcnh-station-list": stations, "GHCNh_ACM00078861": body})
+    serve(
+        monkeypatch,
+        ghcn_api,
+        {"ghcnh-station-list": stations, "ghcnh-inventory": ghcnh_inventory(stations), "GHCNh_ACM00078861": body},
+    )
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data")],
         start=_day(1942, 1, 17),

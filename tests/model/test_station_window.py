@@ -157,7 +157,7 @@ def test_a_station_with_several_rows_counts_when_any_row_passes() -> None:
 
 
 def test_no_bounds_no_cut() -> None:
-    """A list that publishes none (noaa/ghcn hourly, imgw) has every station counted and read."""
+    """A list that publishes none (imgw) has every station counted and read."""
     request = _dwd(start="2022-02-18", end="2022-02-18")
     df = _frame([(f"{i:05d}", None, None) for i in range(5)], resolution="daily", dataset="climate_summary")
 

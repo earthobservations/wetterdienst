@@ -18,6 +18,12 @@ Types of changes:
 
 ### Added
 
+- `noaa/ghcn` `hourly` stations have `start_timestamp` and `end_timestamp`, read from NOAA's
+  `ghcnh-inventory.txt` (the first and last month with a report; no end for a station still
+  reporting), so that a window with no reports of a station no longer counts it, ranks it or
+  reads its file. A station the inventory has no row for has no span and counts for every window.
+  The 93 MB file is read with the station list, which costs about 0.8 s once per refresh of
+  that list; the search by WMO, WIGOS or ICAO id does not read it (GH-4569)
 - `interpolate` and `summarize` warn when no station of a parameter's dataset with a record in the
   window is within its distance, where the answer was an empty `values` with no word:
   `no-station-within-distance` names the distance and the option that set it, the nearest station
