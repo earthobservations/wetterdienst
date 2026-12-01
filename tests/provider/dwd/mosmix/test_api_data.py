@@ -600,10 +600,15 @@ def test_mosmix_available_issues_answers_rather_than_raises(
     Reached by a station whose directory DWD has emptied or retired, a missing path being answered
     with no entries rather than an error.
     """
+    from wetterdienst.provider.dwd import issue_coverage  # noqa: PLC0415
     from wetterdienst.provider.dwd.mosmix import api  # noqa: PLC0415
 
     caplog.set_level(logging.WARNING)
     monkeypatch.setattr(api, "list_remote_files_fsspec", lambda *_args, **_kwargs: listing)
+    # the station is one MOSMIX-L covers, so an empty directory of it is no unknown station (GH-4566)
+    monkeypatch.setattr(
+        issue_coverage, "list_remote_directory_fsspec", lambda *_a, **_k: [{"name": "x/01001/", "type": "directory"}]
+    )
 
     assert DwdMosmixRequest.available_issues("01001", Settings()) == expected
     # a listing that came back empty is also what a path that no longer exists lists as, so

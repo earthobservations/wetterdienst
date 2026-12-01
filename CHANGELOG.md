@@ -75,6 +75,10 @@ Types of changes:
 
 ### Fixed
 
+- `issues` of a station that DMO's `icon` or `icon_eu`, or MOSMIX-L, does not cover answers `[]`
+  with an `unknown-station` warning naming the station, as `values` of it does, where it answered
+  `[]` with only a log line, which read as "no runs issued". On every surface (library, CLI, REST,
+  MCP); a covered station whose directory holds no run is unchanged (GH-4566)
 - Six option texts of REST (the OpenAPI document), the command line and the MCP tools stated wrong
   or incomplete facts. `periods`: a period the datasets are not published under is skipped with a
   warning, and only none published is rejected. `limits`: the mode is the query parameter
