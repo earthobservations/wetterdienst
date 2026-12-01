@@ -86,7 +86,9 @@ Types of changes:
   further out than those (but within its own distance) came back with no value at all, and a
   number when asked on its own. It now has that number: values that were missing in a request of
   several parameters change from nothing to a value. A parameter is waited for no further than its
-  own distance, so a request still reads no more than its parameters read alone (GH-4567)
+  own distance, so a request still reads no more than its parameters read alone: one whose dataset
+  has stations in reach but no readings there now holds the walk to the end of its distance, as
+  when asked alone (GH-4567)
 - `interpolate` takes stations for a parameter until four of its **own** surround the point. It
   stopped once four stations of the whole request did, which another parameter's stations could
   satisfy: a parameter with its stations on one side of the point then came back null at every

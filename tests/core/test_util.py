@@ -579,6 +579,10 @@ def test_parameters_awaiting_a_station_stops_at_the_last_station_that_has_an_ele
     }
 
     assert parameters_awaiting_a_station(counts, {}, options, 200.0, 8.0) == {TEMPERATURE, PRECIPITATION}
+    # the furthest station that reports an elevation is itself still to be read: at exactly its distance the
+    # parameter is waited for, a hair beyond it is not
+    assert parameters_awaiting_a_station(counts, {}, options, 200.0, 12.0) == {TEMPERATURE, PRECIPITATION}
+    assert parameters_awaiting_a_station(counts, {}, options, 200.0, 12.0001) == {PRECIPITATION}
     assert parameters_awaiting_a_station(counts, {}, options, 200.0, 13.0) == {PRECIPITATION}
     no_elevation = {**counts, TEMPERATURE: StationsInReach(total=9, with_elevation=0, furthest_with_elevation=None)}
     assert parameters_awaiting_a_station(no_elevation, {}, options, 200.0, 8.0) == {PRECIPITATION}
