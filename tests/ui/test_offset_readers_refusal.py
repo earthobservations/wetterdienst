@@ -242,3 +242,99 @@ def test_cli_refuses_the_issue(value: str, wrong: str) -> None:
     )
     assert result.exit_code == 2, result.output
     assert f"issue {value!r} {wrong}" in result.output.replace("\n", " ")
+
+
+#: what the readers take besides a time: the days 01 to 23 are a month and an offset to a pattern that looks for one
+_PLAIN = ["2025-07-01", "2025-07-12", "2025-07-16", "2025-07-23", "2025-07-31", "2025-07", "2025", "20250716"]
+
+
+@pytest.mark.parametrize("text", _PLAIN)
+@pytest.mark.parametrize("request_class", [DwdWeatherAlertRequest, DwdStormCellsRequest], ids=["alerts", "storm_cells"])
+def test_a_plain_date_is_still_the_timestamp_of_alerts_and_storm_cells(
+    request_class: type[DwdWeatherAlertRequest | DwdStormCellsRequest], text: str
+) -> None:
+    """A date, as `fromisoformat` reads it (the first instant, UTC), is not refused: only a span with an offset is."""
+    if text in {"2025-07", "2025"}:
+        # a month and a year are no date to `fromisoformat` of Python 3.11: refused as they were, as no ISO 8601 time
+        with pytest.raises(RequestError, match="Invalid isoformat string") as raised:
+            request_class._parse_timestamp(text)  # noqa: SLF001
+        assert "with an offset" not in str(raised.value)
+        return
+    parsed = request_class._parse_timestamp(text)  # noqa: SLF001
+    assert parsed is not None
+    assert (parsed.year, parsed.month) == (2025, 7)
+    assert parsed.utcoffset() == dt.timedelta(0)
+
+
+@pytest.mark.parametrize("text", _PLAIN)
+@pytest.mark.parametrize("route", ["/api/alerts", "/api/storm-cells"])
+def test_rest_does_not_refuse_a_plain_date_as_the_timestamp_of_alerts_and_storm_cells(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, route: str, text: str
+) -> None:
+    """The request is built and goes on to its query (stopped here), where it was a 400 for the days 01 to 23."""
+    for request_class in (DwdWeatherAlertRequest, DwdStormCellsRequest):
+        monkeypatch.setattr(request_class, "query", _stopped)
+    response = client.get(route, params={"timestamp": text})
+    assert "with an offset" not in response.text
+    if text not in {"2025-07", "2025"}:
+        assert response.status_code != 400, response.text
+
+
+def _stopped(*_args: object, **_kwargs: object) -> None:
+    """Stand for the query, which would go to the network."""
+    msg = "stopped before the query"
+    raise RuntimeError(msg)
+
+
+@pytest.mark.parametrize("text", _PLAIN)
+def test_a_plain_date_is_still_the_time_and_run_of_a_radar_frame(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    """`parse_instant` reads it as it did, and `/api/radar/frame` is not a 400 for it."""
+    from wetterdienst.provider.dwd.radar.frames import DwdRadarFrames  # noqa: PLC0415
+
+    if text not in {"2025-07", "2025"}:
+        assert parse_instant(text).year == 2025
+    monkeypatch.setattr(DwdRadarFrames, "frame", _stopped)
+    response = client.get("/api/radar/frame", params={"time": text, "run": text})
+    assert "with an offset" not in response.text
+    if text not in {"2025-07", "2025"}:
+        assert response.status_code != 400, response.text
+
+
+@pytest.mark.parametrize("text", _PLAIN)
+@pytest.mark.parametrize("bound", ["start", "end"])
+def test_a_plain_date_is_still_a_bound_of_dwd_radar(bound: str, text: str) -> None:
+    """The bound is read as it was: refused or not by `fromisoformat`, never as a span with an offset."""
+    kwargs = {"start": "2025-07-15T00:00", "end": "2025-07-17T00:00", bound: text}
+    refusal = ""
+    try:
+        DwdRadarValues(parameter=DwdRadarParameter.DX_REFLECTIVITY, site=DwdRadarSite.BOO, **kwargs)  # ty: ignore[invalid-argument-type]
+    except ValueError as e:
+        refusal = str(e)
+    assert "with an offset" not in refusal
+
+
+@pytest.mark.parametrize("text", _PLAIN)
+@pytest.mark.parametrize(
+    ("request_class", "parameters"),
+    [
+        (DwdDmoRequest, "hourly/icon/temperature_air_2m"),
+        (DwdMosmixRequest, "hourly/small/temperature_air_2m"),
+        (DwdSwsmosRequest, "hourly/data/temperature_air"),
+    ],
+    ids=["dmo", "mosmix", "swsmos"],
+)
+def test_a_plain_date_is_still_the_issue_of_the_forecast_networks(
+    request_class: type, parameters: str, text: str
+) -> None:
+    """The issue is read as before: a day is that day's first run, and never refused as a span with an offset."""
+    refusal = ""
+    try:
+        request = request_class(parameters=parameters, issue=text)
+    except InvalidTimeIntervalError as e:
+        refusal = str(e)
+    else:
+        assert request.issue.year == 2025
+        assert request.issue.month == 7
+    assert "with an offset" not in refusal

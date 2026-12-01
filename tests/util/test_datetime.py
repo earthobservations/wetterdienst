@@ -28,6 +28,7 @@ from wetterdienst.util.datetime import (
     parse_date_window,
     parse_source_date,
     raster_minutes,
+    refuse_span_with_offset,
     round_minutes,
     span_with_offset,
     timestamp_parts,
@@ -585,3 +586,50 @@ def test_a_year_with_a_plus_offset_or_minutes_is_one() -> None:
     for text, kind in (("2025+07", "year"), ("2025-07:00", "year")):
         assert span_with_offset(text) is not None
         assert f"is a {kind} with an offset" in str(span_with_offset(text))
+
+
+#: every plain form of a year, a month and a day that the pattern for an offset could split into a span and an offset
+_PLAIN_SPANS = [
+    "2025-07-16",
+    "2025-07-01",
+    "2025-07-23",
+    "2025-07-31",
+    "2025-07",
+    "2025-12",
+    "2025",
+    "20250716",
+    "2025-W07",
+    "2025-W07-3",
+    "2025-016",
+    "2025-07-16T12",
+    "2025-07-16T12:00",
+    "2025-07-16 12:00",
+]
+
+
+@pytest.mark.parametrize("text", _PLAIN_SPANS)
+def test_a_plain_span_is_not_a_span_with_an_offset(text: str) -> None:
+    """`2025-07-16` is the month 2025-07 and the offset -16 to the pattern, and is neither (GH-4553).
+
+    Held for the helper every reader asks, so that none can refuse a plain day, week or ordinal date. It fails where
+    the whole text is not read as a span first.
+    """
+    assert span_with_offset(text) is None
+    refuse_span_with_offset(text, "timestamp")
+
+
+def test_every_day_of_a_leap_year_is_not_a_span_with_an_offset() -> None:
+    """Days 01 to 23 are a month and an offset to the pattern, 24 to 31 are not an offset: none is refused."""
+    day = dt.date(2024, 1, 1)
+    while day.year == 2024:
+        assert span_with_offset(day.isoformat()) is None, day
+        assert span_with_offset(day.strftime("%Y%m%d")) is None, day
+        day += dt.timedelta(days=1)
+
+
+@pytest.mark.parametrize("text", ["2025-07-16-05:00", "2025-07-16-05", "2025-07-23+01", "2025-07+02:00"])
+def test_a_span_with_an_offset_is_refused_by_the_helper_every_reader_asks(text: str) -> None:
+    """The refusal the readers share, with the class they ask for."""
+    assert span_with_offset(text) is not None
+    with pytest.raises(InvalidTimeIntervalError, match="with an offset"):
+        refuse_span_with_offset(text, "issue")

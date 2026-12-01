@@ -172,6 +172,10 @@ def span_with_offset(date_string: str) -> str | None:
         is no span with an offset
 
     """
+    # a plain day, month or year first: `2025-07-16` is the month 2025-07 and the offset -16 to the pattern, and
+    # `2025-07` the year 2025 and -07, which they are not
+    if _parse_span(date_string) is not None:
+        return None
     match = _SPAN_WITH_OFFSET.fullmatch(date_string)
     if match is None:
         return None
@@ -181,7 +185,7 @@ def span_with_offset(date_string: str) -> str | None:
         return None
     precision, first = parsed
     if precision == _YEAR and offset[0] == "-" and len(offset) == 3:
-        # `2025-07` is a month and `2020-13` a month that is none, not the year 2025 at -07 hours or 2020 at -13
+        # `2020-13` is a month that is none, not the year 2020 at -13 hours
         return None
     return (
         f"is a {precision} with an offset, which only a time takes: a {precision} is read in UTC, so write {span!r}, "
