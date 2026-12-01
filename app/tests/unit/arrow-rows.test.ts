@@ -84,6 +84,15 @@ describe('plainRows', () => {
     expect(value('SELECT 123456789012345.5::DECIMAL(38,1)')).toBe('123456789012345.5')
     expect(value('SELECT 12345678901234.5::DECIMAL(38,1)')).toBe(12345678901234.5)
     expect(value('SELECT 0.000000000000001::DECIMAL(38,15)')).toBe(1e-15)
+    // the zeros a scale writes after the last digit are none that a double loses: a number, whatever the scale
+    expect(value('SELECT 1234.5::DECIMAL(38,12)')).toBe(1234.5)
+    expect(value('SELECT -98765.25::DECIMAL(38,12)')).toBe(-98765.25)
+    expect(value('SELECT 12.5::DECIMAL(38,12)')).toBe(12.5)
+    expect(value('SELECT 100000000000000000000.0::DECIMAL(38,12)')).toBe(1e20)
+    expect(value('SELECT 123456789012345.0::DECIMAL(38,12)')).toBe(123456789012345)
+    // and a string only where digits would be lost, with its zeros as DuckDB writes them
+    expect(value('SELECT 1234567890123456.5::DECIMAL(38,12)')).toBe('1234567890123456.500000000000')
+    expect(value('SELECT 0.1234567890123456::DECIMAL(38,16)')).toBe('0.1234567890123456')
     // a HUGEINT comes as a decimal of no fraction
     expect(value('SELECT 170141183460469231731687303715884105727::HUGEINT')).toBe('170141183460469231731687303715884105727')
     expect(value('SELECT -7::HUGEINT')).toBe(-7)
@@ -236,5 +245,15 @@ describe('plainRows of a GEOMETRY', () => {
       const note: string = JSON.parse(readFileSync(`${dir}/${name}`, 'utf-8')).validation.misreadTypes
       expect(note, name).toMatch(/GEOMETRY.*WKB.*CAST\(\w+ AS VARCHAR\)/)
     }
+  })
+})
+
+describe('a decimal column that mixes values a double holds with the zeros of its scale', () => {
+  it('is all numbers where each value fits a double, so a column keeps one type', () => {
+    expect(rows('SELECT v, CAST(v AS DECIMAL(38,12)) AS d FROM (VALUES (12.5), (1234.5), (-98765.25)) x(v)')).toEqual([
+      { v: 12.5, d: 12.5 },
+      { v: 1234.5, d: 1234.5 },
+      { v: -98765.25, d: -98765.25 },
+    ])
   })
 })

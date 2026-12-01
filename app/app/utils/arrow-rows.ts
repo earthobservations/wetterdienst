@@ -100,7 +100,9 @@ function bignumValue(bytes: Uint8Array): number | string {
 // A decimal, which Arrow gives as its unscaled integer (a DecimalBigNum, whose text is that integer's
 // digits): one of no scale as integerValue writes it, and one with a scale as the double nearest it,
 // as the REST API's values are doubles; where a double cannot hold its digits (more than 15 significant
-// ones, as DECIMAL(38,3) has) the text DuckDB writes, as an integer past 2^53 is
+// ones, as DECIMAL(38,3) has) the text DuckDB writes, as an integer past 2^53 is. The zeros a scale
+// writes after the last digit (12.5 in a DECIMAL(38,12) is 12.500000000000) are no digits that a
+// double would lose: the significant ones are counted without them, as without the zeros before the first
 function decimalValue(value: object, scale: number): number | string {
   const unscaled = BigInt(String(value))
   if (scale === 0)
@@ -108,7 +110,7 @@ function decimalValue(value: object, scale: number): number | string {
   const sign = unscaled < 0n ? '-' : ''
   const digits = (unscaled < 0n ? -unscaled : unscaled).toString().padStart(scale + 1, '0')
   const text = `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`
-  return digits.replace(/^0+/, '').length > 15 ? text : Number(text)
+  return digits.replace(/^0+/, '').replace(/0+$/, '').length > 15 ? text : Number(text)
 }
 
 // A value Arrow's getter gives exactly, made plain by its type. A BLOB's bytes become the list of them,

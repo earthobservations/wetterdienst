@@ -226,6 +226,16 @@ describe('what a series is: its raw values, not the text they are joined into', 
     expect(labelsOf(plan)).toEqual(['x · y · z', 'x · y · z (2)'])
   })
 
+  it('gives each key a label of its own, also where a number that is free is a value some row has: z and z (2)', () => {
+    const plan = planChart(input(columns, [['x · y', 'z', day(1), 1], ['x', 'y · z', day(1), 2], ['x · y', 'z (2)', day(1), 3], ['x', 'y · z (2)', day(1), 4]]), { x: 'd', y: ['t'], split: 'all' })
+    const labels = labelsOf(plan)
+    expect(labels).toEqual(['x · y · z', 'x · y · z (2)', 'x · y · z (2) (2)', 'x · y · z (2) (3)'])
+    expect(new Set(labels).size).toBe(4)
+    // the same key is the same label however often it comes
+    const again = planChart(input(columns, [['a', 'b', day(1), 1], ['a', 'b', day(2), 2], ['a · b', '', day(1), 3]]), { x: 'd', y: ['t'], split: 'all' })
+    expect(labelsOf(again)).toEqual(['a · b', 'a · b · '])
+  })
+
   it('keeps apart a null and an empty text, and shows the null as the label it is given', () => {
     const data = input(columns, [[null, 'b', day(1), 1], ['', 'b', day(1), 2], [null, 'b', day(2), 3], ['', 'b', day(2), 4]])
     const plan = planChart({ ...data, nullLabel: '(no value)' }, { x: 'd', y: ['t'], split: 'column:a' })

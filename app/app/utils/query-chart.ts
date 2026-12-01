@@ -100,11 +100,12 @@ function categoryOf(value: unknown, kind: ColumnKind | undefined, nullLabel: str
 /**
  * What a series or a bar is: the raw values of the columns that split it, as JSON (a null is none of the texts, and `x · y` and `z` are
  * not `x` and `y · z`), which is the key, and the values joined with a dot as the label to show. Two keys that give one label are told
- * apart by a number after the second.
+ * apart by a number after the first, the next number that no label has (not a real value's, such as `z (2)`).
  */
 class Labels {
   private labels = new Map<string, string>()
-  private taken = new Map<string, number>()
+  /** Every label given out, the generated ones included: a suffix is free only if no label has it */
+  private used = new Set<string>()
 
   constructor(private nullLabel: string) {}
 
@@ -114,9 +115,10 @@ class Labels {
     let label = this.labels.get(key)
     if (label === undefined) {
       const plain = columns.map(column => kinds ? categoryOf(row[column], kinds(column), this.nullLabel) : textOf(row[column], this.nullLabel)).join(' · ')
-      const seen = this.taken.get(plain) ?? 0
-      this.taken.set(plain, seen + 1)
-      label = seen ? `${plain} (${seen + 1})` : plain
+      label = plain
+      for (let number = 2; this.used.has(label); number++)
+        label = `${plain} (${number})`
+      this.used.add(label)
       this.labels.set(key, label)
     }
     return { key, label }
