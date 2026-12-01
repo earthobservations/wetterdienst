@@ -44,7 +44,10 @@ Types of changes:
   `daily/data/precipitation_sum` it is `Did you mean 'daily/data/precipitation_amount'?`, up to
   three where they are as close (the mean first). A name that only starts like a parameter
   (`precipitation_duration`, `wind_gust_max`) is not guessed at. Where none is close the list says
-  `Write 'daily/data/<name>'.`. A rename's text is as before, the whole string follows it.
+  `Write 'daily/data/<name>'.`. The forms models wrote there are answered alike: a parameter,
+  another provider's dataset or the network in the place of the dataset (`daily/flow`,
+  `daily/climate_summary`, `daily/hydrology/flow`) is read as a parameter of the one dataset, and
+  a resolution alone (`daily`) gets the form after its parse error. A rename's text is as before.
   Resolutions with several datasets, the exception and the status are unchanged (GH-4575)
 - The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
   says `short` is the 78 h run and `long` the 168 h run, `min_severity` of `storm_cells` that

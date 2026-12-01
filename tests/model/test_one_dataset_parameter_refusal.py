@@ -23,7 +23,7 @@ from click.testing import CliRunner
 from starlette.testclient import TestClient
 
 from wetterdienst.api import Wetterdienst
-from wetterdienst.exceptions import InvalidParameterError
+from wetterdienst.exceptions import InvalidParameterError, MetadataNotFoundError
 from wetterdienst.model.metadata import (
     _SECOND_HINT_MARGIN,
     UNKNOWN_NAME_LIMIT,
@@ -229,6 +229,8 @@ def test_several_unknown_names_at_one_resolution_stay_under_the_limit() -> None:
     assert "daily/data/precipitation_amount" in text
 
 
+NO_DATASET = "It is no dataset of 'daily', whose one dataset is 'data'."
+
 #: provider, network, a parameter that is not there, and what the refusal says of it on every surface
 SURFACES = [
     pytest.param(
@@ -243,6 +245,46 @@ SURFACES = [
     ),
     pytest.param("ea", "hydrology", "daily/data/flow", "Write 'daily/data/<name>'.", id="ea-form"),
     pytest.param("geosphere", "observation", "daily/data/zzz", "Write 'daily/data/<name>'.", id="geosphere-form"),
+    # what the measurement of GH-4575 found the models wrote: the parameter, another provider's dataset or the network
+    # in the place of the dataset, and the resolution alone
+    pytest.param("ea", "hydrology", "daily/flow", NO_DATASET + " Write 'daily/data/<name>'.", id="ea-flow-as-dataset"),
+    pytest.param(
+        "ea",
+        "hydrology",
+        "daily/hydrology/flow",
+        NO_DATASET + " Write 'daily/data/<name>'.",
+        id="ea-network-as-dataset",
+    ),
+    pytest.param("ea", "hydrology", "daily", "Write 'daily/data/<name>'.", id="ea-bare-resolution"),
+    pytest.param(
+        "ea",
+        "hydrology",
+        "daily/discharge_mea",
+        "Did you mean 'daily/data/discharge_mean'?",
+        id="ea-typo-as-dataset",
+    ),
+    pytest.param(
+        "geosphere",
+        "observation",
+        "daily/climate_summary",
+        NO_DATASET + " Write 'daily/data/<name>'.",
+        id="geosphere-other-providers-dataset",
+    ),
+    pytest.param(
+        "geosphere",
+        "observation",
+        "daily/flow",
+        NO_DATASET + " Write 'daily/data/<name>'.",
+        id="geosphere-flow-as-dataset",
+    ),
+    pytest.param(
+        "geosphere",
+        "observation",
+        "daily/hydrology/precipitation_sum",
+        "Did you mean 'daily/data/precipitation_amount'?",
+        id="geosphere-network-as-dataset",
+    ),
+    pytest.param("geosphere", "observation", "daily", "Write 'daily/data/<name>'.", id="geosphere-bare-resolution"),
 ]
 
 
@@ -257,7 +299,8 @@ def test_rest_answers_400_with_the_text_of_the_library(
     response = TestClient(restapi.app, raise_server_exceptions=False).get(endpoint, params=params)
     assert response.status_code == 400
     detail = response.json()["detail"]
-    assert detail == _refusal(provider, network, asked)
+    # the route hands the request over as its parts, which is how a refusal of a bare resolution quotes it
+    assert detail == _refusal(provider, network, asked.split("/"))  # ty: ignore[invalid-argument-type]
     assert says in detail
 
 
@@ -295,3 +338,110 @@ def test_mcp_tool_error_carries_the_text_of_the_library(provider: str, network: 
     assert "HTTP error 400" in message
     assert says in message
     assert "(truncated)" not in message
+
+
+_DWD_DAILY_DATASETS = (
+    "Available datasets: climate_summary, precipitation_more, solar, temperature_soil, water_equivalent, "
+    "weather_phenomena, weather_phenomena_more"
+)
+
+
+def test_a_parameter_written_as_the_dataset_is_read_as_a_parameter_of_the_one_dataset() -> None:
+    """`daily/flow`, whose last part is no dataset: the parameters of `daily/data` are listed, with how to write one."""
+    text = _refusal("ea", "hydrology", "daily/flow")
+    assert text == (
+        "daily/flow not found in EAHydrologyMetadata: 'flow'. It is no dataset of 'daily', whose one dataset is "
+        "'data'. Write 'daily/data/<name>'. Available parameters (source code in brackets): discharge_mean "
+        "(flow-m-86400), discharge_max (flow-max-86400), discharge_min (flow-min-86400), stage_max "
+        "(level-max-86400), stage_min (level-min-86400)"
+    )
+
+
+def test_the_network_written_as_the_dataset_leaves_the_parameter_after_it_to_be_matched() -> None:
+    """`daily/hydrology/flow`: no dataset, so the last part is the parameter, and it is matched as one."""
+    assert _refusal("ea", "hydrology", "daily/hydrology/flow") == _refusal("ea", "hydrology", "daily/flow").replace(
+        "daily/flow not found in EAHydrologyMetadata: 'flow'.",
+        "daily/hydrology/flow not found in EAHydrologyMetadata: 'hydrology'.",
+    )
+    text = _refusal("ea", "hydrology", "daily/hydrology/discharge_mea")
+    assert _hint(text) == "'daily/data/discharge_mean'"
+
+
+def test_the_dataset_of_another_provider_is_named_as_no_dataset_and_the_parameters_are_listed() -> None:
+    """`daily/climate_summary` is DWD's: Geosphere has the one dataset `data`, and its parameters follow."""
+    text = _refusal("geosphere", "observation", "daily/climate_summary")
+    assert text.startswith(
+        "daily/climate_summary not found in GeosphereObservationMetadata: 'climate_summary'. "
+        "It is no dataset of 'daily', whose one dataset is 'data'. Write 'daily/data/<name>'. "
+        "Closest parameters (source code in brackets): "
+    )
+    assert "Did you mean" not in text
+    assert text.endswith("(16 in all; `coverage` lists them all)")
+
+
+def test_the_form_is_told_after_the_parse_error_of_a_resolution_alone() -> None:
+    """`daily` stays the `InvalidParameterError` it was, with its text, and says how to write a parameter."""
+    text = _refusal("ea", "hydrology", "daily")
+    assert text == (
+        "'daily' could not be parsed as a parameter: 'daily': expected 'resolution/dataset' or "
+        "'resolution/dataset/parameter' (separator any of ('/', '.', ':')), or the same as a tuple of its parts. "
+        "Write 'daily/data/<name>'."
+    )
+    # the same for a trailing separator and for the parts a route hands over; a name that is no resolution, and a
+    # resolution of several datasets, keep the text they had
+    assert _refusal("ea", "hydrology", "daily/").endswith("Write 'daily/data/<name>'.")
+    assert _refusal("ea", "hydrology", ["daily"]).endswith("Write 'daily/data/<name>'.")
+    assert not _refusal("ea", "hydrology", "dayly").endswith("<name>'.")
+    assert not _refusal("dwd", "observation", "daily").endswith("<name>'.")
+
+
+def test_the_forms_are_refused_by_the_request_in_the_same_words() -> None:
+    """A request raises the text of the library, with the hint to pass `on_unknown` after it where others resolve."""
+    request = Wetterdienst.resolve("ea", "hydrology")
+    for asked in ("daily/flow", "daily/hydrology/flow", "daily"):
+        with pytest.raises(InvalidParameterError) as raised:
+            request(parameters=[asked])
+        assert "Write 'daily/data/<name>'." in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("asked", "item"), [("daily/flow", "flow"), ("daily/hydrology/flow", "hydrology")], ids=["flow", "network"]
+)
+def test_a_resolution_with_several_datasets_keeps_the_text_of_the_dataset_slot(asked: str, item: str) -> None:
+    """At DWD `daily` the caller chooses a dataset: the refusal is what the base said, but for the datasets' order."""
+    head, listed = _refusal("dwd", "observation", asked).split(" Available datasets: ")
+    assert head == f"{asked} not found in DwdObservationMetadata: '{item}'."
+    assert sorted(listed.split(", ")) == sorted(_DWD_DAILY_DATASETS.removeprefix("Available datasets: ").split(", "))
+
+
+def test_a_source_code_does_not_make_another_quantity_pass() -> None:
+    """`precipitationType` is the source's code of `precipitation_type_flags`: no `precipitation_sum`, as its name."""
+    for asked in ("15_minutes/data/precipitation_sum", "15_minutes/precipitation_sum"):
+        # the one hint is the precipitation, not the type or the intensity of it, whose codes are one word
+        assert _hint(_refusal("dwd", "road", asked)) == "'15_minutes/data/precipitation_amount'"
+
+
+def test_a_name_in_the_place_of_the_dataset_is_matched_more_strictly_than_a_parameter() -> None:
+    """`observation` is near RMI's `sun_duration` (0.57 by spelling, as the source's name): nothing is guessed."""
+    text = _refusal("rmi", "observation", "daily/observation")
+    assert "Did you mean" not in text
+    assert "Write 'daily/data/<name>'." in text
+    # a typo is a hint in that place as well
+    assert _hint(_refusal("ea", "hydrology", "daily/discharge_mea")) == "'daily/data/discharge_mean'"
+
+
+def test_coverage_asks_for_a_dataset_and_is_not_read_as_a_request() -> None:
+    """`coverage` takes dataset names, not parameters: its refusal of `flow` is the list of datasets it was."""
+    request = Wetterdienst.resolve("geosphere", "observation")
+    for kwargs in ({"datasets": "flow"}, {"datasets": "flow", "resolutions": "daily"}):
+        with pytest.raises(MetadataNotFoundError) as raised:
+            request.discover(**kwargs)  # ty: ignore[unresolved-attribute]
+        assert str(raised.value).endswith(" Available datasets: data")
+
+
+def test_a_hint_is_not_followed_by_the_form_nor_by_the_sentence_of_no_dataset() -> None:
+    """Where the whole string is given the parameters are listed, and nothing says it again."""
+    text = _refusal("ea", "hydrology", "daily/discharge_mea")
+    assert "Write '" not in text
+    assert "It is no dataset" not in text
+    assert "Available parameters (source code in brackets): discharge_mean (flow-m-86400), " in text
