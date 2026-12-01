@@ -14,12 +14,20 @@ Offline: the names are refused from the metadata before anything is read.
 from __future__ import annotations
 
 import re
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from wetterdienst.api import Wetterdienst
 from wetterdienst.exceptions import InvalidParameterError
-from wetterdienst.model.metadata import UNKNOWN_NAME_LIMIT, _carries_the_statistic, _stated_statistic, parse_parameters
+from wetterdienst.model.metadata import (
+    UNKNOWN_NAME_LIMIT,
+    _carries_the_statistic,
+    _stated_statistic,
+    _without_statistics,
+    parse_parameters,
+)
 
 
 def _refusal(provider: str, network: str, asked: str) -> str:
@@ -47,6 +55,8 @@ def _hint(text: str) -> str | None:
         ("rainfall_sum", "sum"),
         # a function wins over a last token
         ("max(wind_speed P1D)_min", "max"),
+        # a `min` after something else than a number is the minimum
+        ("wind_speed_last_min", "min"),
     ],
 )
 def test_a_name_states_a_statistic_as_a_function_or_a_last_token(item: str, statistic: str) -> None:
@@ -61,6 +71,11 @@ def test_a_name_states_a_statistic_as_a_function_or_a_last_token(item: str, stat
         "temperature_air_maxx",
         "temperature_air_mxa",
         "maximum(air_temperature",
+        # a `min` after a number is minutes
+        "wind_speed_10_min",
+        "precipitation_duration_10_min",
+        "wind_speed_mean_last_5_min",
+        "wind_speed_mean_last_10min",
         # a statistic in the middle or at the start is not read (the quantity rules of #4580 are not these)
         "temperature_air_max_2m",
         "max_temperature",
@@ -85,8 +100,18 @@ def test_a_name_that_states_no_statistic_is_held_to_none(item: str) -> None:
         ("metno", "frost", "daily/data/wind_speed_rolling_mean_max", "mean", True),
         ("metno", "frost", "daily/data/precipitation_amount", "sum", True),
         ("metno", "frost", "daily/data/precipitation_amount", "max", False),
-        # a reading is no statistic
-        ("dwd", "poi", "hourly/data/temperature_air_2m", "mean", False),
+        # a parameter that declares no aggregation and has no statistic word carries a stated mean, and none else
+        ("rmi", "observation", "daily/data/wind_speed", "mean", True),
+        ("rmi", "observation", "daily/data/wind_speed", "max", False),
+        ("rmi", "observation", "daily/data/wind_speed", "min", False),
+        ("rmi", "observation", "daily/data/wind_speed", "sum", False),
+        # one that has a statistic word, or an aggregation, carries that one
+        ("metno", "frost", "daily/data/temperature_air_max_2m", "mean", False),
+        # the minutes of `last_10_min` are no minimum
+        ("smhi", "observation", "hourly/data/wind_speed_mean_last_10min", "min", False),
+        # a reading the source declares (`instant`) is no statistic; one that declares nothing may be the mean
+        ("aemet", "observation", "hourly/data/temperature_air_2m", "mean", False),
+        ("dwd", "poi", "hourly/data/temperature_air_2m", "mean", True),
         # a word of its own, not a part of one (`last_10min`)
         ("dmi", "observation", "hourly/data/wind_direction_mean_last_10min", "min", False),
         ("dmi", "observation", "hourly/data/wind_direction_mean_last_10min", "mean", True),
@@ -129,6 +154,10 @@ NO_HINT = [
     # a name of two statistics (the mean of the daily maxima) is not turned into the one it ends with
     ("knmi", "observation", "daily/data/temperature_air_mean_daily_max", "daily/data/temperature_air_mean_2m"),
     ("metno", "frost", "daily/data/wind_speed_max", "daily/data/wind_speed_mean"),
+    # a parameter that declares no aggregation is no maximum, no minimum and no sum
+    ("rmi", "observation", "daily/data/wind_speed_max", "daily/data/wind_speed"),
+    ("rmi", "observation", "daily/data/pressure_min", "daily/data/pressure_air_site"),
+    ("imgw", "hydrology", "daily/hydrology/discharge_sum", "daily/hydrology/discharge"),
 ]
 
 
@@ -156,6 +185,23 @@ KEPT_HINT = [
     ("dwd", "observation", "daily/climate_summary/temperature_air_max", "'temperature_air_max_2m'"),
     ("dwd", "observation", "daily/climate_summary/temperature_air_mean", "'temperature_air_mean_2m'"),
     ("rmi", "observation", "daily/data/temperature_air_max", "'daily/data/temperature_air_max_2m'"),
+    # the `_min` of minutes (`10_min`) is no minimum: main's hint stays
+    ("smhi", "observation", "hourly/data/wind_speed_mean_last_10_min", "'hourly/data/wind_speed_mean_last_10min'"),
+    (
+        "smhi",
+        "observation",
+        "hourly/data/wind_direction_mean_last_10_min",
+        "'hourly/data/wind_direction_mean_last_10min'",
+    ),
+    ("dwd", "observation", "10_minutes/precipitation/precipitation_duration_10_min", "'precipitation_duration'"),
+    ("ipma", "observation", "hourly/data/wind_speed_10_min", "'hourly/data/wind_speed'"),
+    # a stated mean is carried by a parameter that declares no aggregation: main's hint stays
+    ("rmi", "observation", "daily/data/wind_speed_mean", "'daily/data/wind_speed'"),
+    ("rmi", "observation", "daily/data/pressure_mean", "'daily/data/pressure_air_site'"),
+    ("imgw", "hydrology", "daily/hydrology/discharge_mean", "'daily/hydrology/discharge'"),
+    ("imgw", "hydrology", "daily/hydrology/stage_mean", "'daily/hydrology/stage'"),
+    ("ipma", "observation", "hourly/data/wind_speed_mean", "'hourly/data/wind_speed'"),
+    ("geosphere", "observation", "hourly/data/temperature_air_mean", "'hourly/data/temperature_air_2m'"),
 ]
 
 #: the guess was the right quantity of another statistic: the hint is the same parameter with the stated one (the
@@ -191,3 +237,48 @@ def test_a_name_that_states_no_statistic_is_hinted_as_before() -> None:
     assert _hint(_refusal("geosphere", "observation", "daily/data/precipitaton_amount")) == (
         "'daily/data/precipitation_amount'"
     )
+
+
+def _declared(name: str, code: str, aggregation: str | None) -> Any:  # noqa: ANN401
+    """Build a parameter as far as the rule reads one: its names and its aggregation."""
+    return SimpleNamespace(name=name, name_original=code, effective_aggregation=aggregation)
+
+
+@pytest.mark.parametrize(
+    ("name", "code", "aggregation", "statistic", "carries"),
+    [
+        # no aggregation and no statistic word: a stated mean only
+        ("wind_speed", "ff", None, "mean", True),
+        ("wind_speed", "ff", None, "max", False),
+        # no aggregation, a statistic word of the code that is not the mean: the word decides, not the absence
+        ("wind_speed", "max(ff P1D)", None, "mean", False),
+        ("wind_speed", "max(ff P1D)", None, "max", True),
+        # an aggregation that is declared decides
+        ("wind_speed", "ff", "instant", "mean", False),
+        ("wind_speed", "ff", "sum", "sum", True),
+    ],
+)
+def test_a_parameter_of_no_aggregation_carries_a_stated_mean_only_where_it_has_no_statistic_word(
+    name: str,
+    code: str,
+    aggregation: str | None,
+    statistic: str,
+    carries: bool,  # noqa: FBT001
+) -> None:
+    """The absence of a declaration counts for the mean, and only where nothing else in the names says otherwise."""
+    assert _carries_the_statistic(_declared(name, code, aggregation), statistic) is carries
+
+
+@pytest.mark.parametrize(
+    ("name", "stripped"),
+    [
+        ("temperature_air_min_2m", "temperature_air_2m"),
+        ("temperature_air_max_2m_mean", "temperature_air_2m"),
+        # the minutes of a window are no statistic word of the name
+        ("wind_speed_10_min", "wind_speed_10_min"),
+        ("precipitation_amount_last_5_min", "precipitation_amount_last_5_min"),
+    ],
+)
+def test_a_name_loses_its_statistic_words_and_not_its_minutes(name: str, stripped: str) -> None:
+    """The twin of a parameter is found by the name without `min`, `max`, `mean` and `sum`, not without `10_min`."""
+    assert _without_statistics(_declared(name, name, None)) == stripped

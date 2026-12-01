@@ -402,19 +402,32 @@ _STATISTIC_WORDS = frozenset({"min", "max", "mean", "sum"})
 _STATISTIC_CALL = re.compile(r"^(min|max|mean|sum)\(")
 
 
+def _is_statistic_word(words: list[str], index: int) -> bool:
+    """Say whether a word of a name is a statistic: not the `min` of `10_min`, which is minutes (GH-4578)."""
+    word = words[index]
+    return word in _STATISTIC_WORDS and not (word == "min" and index > 0 and words[index - 1].isdigit())
+
+
+def _statistic_words(text: str) -> set[str]:
+    """Give the statistic words of a name or a source code (`mean(x P1D)` has `mean`, `wind_speed_10_min` none)."""
+    words = _words(text)
+    return {word for index, word in enumerate(words) if _is_statistic_word(words, index)}
+
+
 def _stated_statistic(item: str) -> str | None:
     """Return the statistic a name states, or None.
 
     It is a leading `min(`, `max(`, `mean(` or `sum(`, or a last token `min`, `max`, `mean` or `sum` (`x_max`). Only
     these are read, and a misspelling of one is none (`maxx`): a name that states nothing is held to nothing, as
-    before. Frost's codes write the statistic as a function, so `min(relative` was no statistic word to the matcher and
-    a name of the minimum was answered with the mean (GH-4578).
+    before. A `min` after a number is minutes (`wind_speed_10_min`, `10min`), not the minimum. Frost's codes write the
+    statistic as a function, so `min(relative` was no statistic word to the matcher and a name of the minimum was
+    answered with the mean (GH-4578).
     """
     call = _STATISTIC_CALL.match(item)
     if call:
         return call.group(1)
-    last = item.rsplit("_", 1)[-1]
-    return last if last in _STATISTIC_WORDS else None
+    tokens = item.split("_")
+    return tokens[-1] if _is_statistic_word(tokens, len(tokens) - 1) else None
 
 
 def _words(text: str) -> list[str]:
@@ -427,16 +440,19 @@ def _carries_the_statistic(model: _NamedModel, statistic: str) -> bool:
 
     `precipitation_amount` has no such word, and is a sum by its aggregation (and by its Frost code
     `sum(precipitation_amount P1D)`); `temperature_air_2m` is a reading, no statistic, so no name that states one is
-    answered with it.
+    answered with it. A stated mean is also carried by a parameter that declares no aggregation and has no statistic
+    word (`wind_speed`, `discharge`): a source that does not say what its value is may well give the mean, and main's
+    hint stays for it. A stated minimum, maximum or sum is not carried by one.
     """
-    return statistic in {word for name in _names(model) for word in _words(name)} or (
-        getattr(model, "effective_aggregation", None) == statistic
-    )
+    words = {word for name in _names(model) for word in _statistic_words(name)}
+    aggregation = getattr(model, "effective_aggregation", None)
+    return statistic in words or aggregation == statistic or (statistic == "mean" and aggregation is None and not words)
 
 
 def _without_statistics(model: _NamedModel) -> str:
     """Write a parameter's name without its statistic words: `temperature_air_min_2m` is `temperature_air_2m`."""
-    return "_".join(token for token in model.name.lower().split("_") if token not in _STATISTIC_WORDS)
+    tokens = model.name.lower().split("_")
+    return "_".join(token for index, token in enumerate(tokens) if not _is_statistic_word(tokens, index))
 
 
 def _closest_name(kind: str, item: str, models: list[_NamedModel], candidates: list[str]) -> list[str]:
@@ -456,7 +472,7 @@ def _closest_name(kind: str, item: str, models: list[_NamedModel], candidates: l
     owner = {name: model for model in models for name in _names(model)}
     if _carries_the_statistic(owner[close[0]], statistic):
         return close
-    if len(_STATISTIC_WORDS.intersection(_words(item))) != 1:
+    if len(_statistic_words(item)) != 1:
         return []
     twins = [
         candidate
