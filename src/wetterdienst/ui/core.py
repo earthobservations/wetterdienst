@@ -2117,7 +2117,8 @@ class IssuesRequest(_RefusesRenamedParameters):
         Literal["short", "long"] | None,
         Field(
             description="DWD DMO forecast lead time to list issues for ('short' or 'long'), default 'short'; "
-            "DMO only, refused for MOSMIX and SWSMOS. 'short' is the 78 h run, 'long' the 168 h run.",
+            "DMO only, refused for MOSMIX and SWSMOS. 'short' is the 78 h run, 'long' the 168 h run "
+            "('icon_eu' has none: refused).",
         ),
     ] = None
 

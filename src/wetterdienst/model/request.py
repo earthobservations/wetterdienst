@@ -164,7 +164,8 @@ _DATETIME_TYPE = str | dt.date | dt.datetime | None
 # what `start` and `end` accept, for the error that refuses one
 _BOUND_FORMS = (
     'a day ("2020-05-01" or a datetime.date), a month ("2020-05") or a year ("2020") is the whole span, '
-    'a time ("2020-05-01T12:00", with an offset or without) or a datetime.datetime is that instant'
+    'a time ("2020-05-01T12:00", with an offset or without) or a datetime.datetime is that instant; '
+    "a day, month or year takes no offset"
 )
 # either of
 # str: "recent"  # noqa: ERA001

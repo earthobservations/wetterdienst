@@ -92,8 +92,13 @@ def test_parse_date_span_time_names_one_instant() -> None:
     utc = ZoneInfo("UTC")
     for date_string in ("2020-02-02T02", "2020-02-02t02", "2020-02-02 02"):
         assert parse_date_span(date_string) == (dt.datetime(2020, 2, 2, 2, tzinfo=utc), None), date_string
-    # a zone offset is a time of day too, however unusually it is written
-    assert parse_date_span("2020-02-02+02:00")[1] is None
+    # a time with an offset is an instant too; a day with an offset is no time and is refused (GH-4553)
+    assert parse_date_span("2020-02-02T02:00+02:00") == (
+        dt.datetime(2020, 2, 2, 2, tzinfo=dt.timezone(dt.timedelta(hours=2))),
+        None,
+    )
+    with pytest.raises(InvalidTimeIntervalError, match="is a day with an offset"):
+        parse_date_span("2020-02-02+02:00")
 
 
 def test_parse_date_window() -> None:
@@ -310,6 +315,10 @@ _ACCEPTED_TIMESTAMPS = [
     ("2020-05-01T12", ["2020-05-01T12"]),
     ("2020-05-01T12:00:00Z", ["2020-05-01T12:00:00Z"]),
     ("2020-05-01T12:00:00+02:00", ["2020-05-01T12:00:00+02:00"]),
+    ("2020-05-01T12:00+02:00", ["2020-05-01T12:00+02:00"]),
+    ("2020-05-01T12:00-05:00", ["2020-05-01T12:00-05:00"]),
+    ("2020-05-01T12:00+0200", ["2020-05-01T12:00+0200"]),
+    ("2025-07-16T00:00+02:00/2025-07-17T00:00+02:00", ["2025-07-16T00:00+02:00", "2025-07-17T00:00+02:00"]),
     ("2020-05-01 12:00", ["2020-05-01 12:00"]),
     ("2020-05-01/2020-05-05", ["2020-05-01", "2020-05-05"]),
     ("2019/2020", ["2019", "2020"]),
@@ -327,7 +336,15 @@ def test_timestamp_parts_accepts_the_forms(timestamp: str, parts: list[str]) -> 
 def test_timestamp_forms_examples_are_accepted() -> None:
     """The examples of the refusal's text are held to the parser, so the text claims no form that is refused."""
     examples = re.findall(r"'([^']+)'", TIMESTAMP_FORMS)
-    assert examples == ["2020", "2020-05", "2020-05-01", "2020-05-01T12:00:00Z", "2020-05-01/2020-05-05", "2019/2020"]
+    assert examples == [
+        "2020",
+        "2020-05",
+        "2020-05-01",
+        "2020-05-01T12:00:00Z",
+        "2020-05-01T12:00+02:00",
+        "2020-05-01/2020-05-05",
+        "2019/2020",
+    ]
     for example in examples:
         assert timestamp_parts(example)
 
@@ -377,12 +394,14 @@ def test_a_reversed_range_is_not_refused_by_the_parser() -> None:
     assert timestamp_parts("2021/2020") == ["2021", "2020"]
 
 
-@pytest.mark.parametrize("value", ["2020", "2020-05", "2020-05-01", "2020-05-01T12:00:00Z", "2020-05-01T12"])
+@pytest.mark.parametrize(
+    "value", ["2020", "2020-05", "2020-05-01", "2020-05-01T12:00:00Z", "2020-05-01T12", "2020-05-01T12:00+02:00"]
+)
 def test_check_bound_accepts_the_forms_of_one_point(value: str) -> None:
     """A year, a month, a day and a time are the forms `--start` and `--end` take, each held by the examples."""
     check_bound(value, "--start")
     examples = re.findall(r"'([^']+)'", POINT_FORMS)
-    assert examples == ["2020", "2020-05", "2020-05-01", "2020-05-01T12:00:00Z"]
+    assert examples == ["2020", "2020-05", "2020-05-01", "2020-05-01T12:00:00Z", "2020-05-01T12:00+02:00"]
     for example in examples:
         check_bound(example, "--end")
 
@@ -420,7 +439,118 @@ def test_a_timestamp_is_utc_unless_a_time_carries_an_offset() -> None:
         parse_date_window(part)[0] for part in timestamp_parts("2025-07-16T00:00:00+02:00/2025-07-17T00:00:00+02:00")
     )
     assert (start, end) == (dt.datetime(2025, 7, 15, 22, tzinfo=utc), dt.datetime(2025, 7, 16, 22, tzinfo=utc))
-    # a month and a year take none
-    for text in ("2025-07+02:00", "2025+02:00"):
+    # a day, a month and a year take none
+    for text in ("2025-07-16+02:00", "2025-07+02:00", "2025+02:00"):
         with pytest.raises(InvalidTimeIntervalError):
             parse_date_window(text)
+
+
+#: a day, a month and a year with an offset, each written as the offset can be: `+hh:mm`, `-hh:mm`, `+hhmm`, `+hh`, `Z`
+_SPANS_WITH_OFFSET = [
+    ("2025-07-16+02:00", "day", "2025-07-16", "2025-07-16T00:00+02:00"),
+    ("2025-07-16-05:00", "day", "2025-07-16", "2025-07-16T00:00-05:00"),
+    ("2025-07-16+0200", "day", "2025-07-16", "2025-07-16T00:00+0200"),
+    ("2025-07-16-0500", "day", "2025-07-16", "2025-07-16T00:00-0500"),
+    ("2025-07-16+02", "day", "2025-07-16", "2025-07-16T00:00+02"),
+    ("2025-07-16Z", "day", "2025-07-16", "2025-07-16T00:00Z"),
+    ("20250716+02:00", "day", "20250716", "2025-07-16T00:00+02:00"),
+    ("2025-07+02:00", "month", "2025-07", "2025-07-01T00:00+02:00"),
+    ("2025-07Z", "month", "2025-07", "2025-07-01T00:00Z"),
+    ("2025+02:00", "year", "2025", "2025-01-01T00:00+02:00"),
+    ("2025Z", "year", "2025", "2025-01-01T00:00Z"),
+]
+
+
+def _day_with_offset_text(kind: str, plain: str, with_time: str) -> str:
+    """Give the sentence that says what is wrong with a span written with an offset and what to write."""
+    return (
+        f"is a {kind} with an offset, which only a time takes: a {kind} is read in UTC, so write {plain!r}, "
+        f"or write the time with its offset, {with_time!r}."
+    )
+
+
+@pytest.mark.parametrize(("text", "kind", "plain", "with_time"), _SPANS_WITH_OFFSET)
+def test_a_day_month_or_year_with_an_offset_is_refused(text: str, kind: str, plain: str, with_time: str) -> None:
+    """A day with an offset was read as a time of day (`2025-07-16+02:00` is 02:00 UTC), an empty answer (GH-4553).
+
+    Refused like a month and a year with one since GH-4541, by every reader of a date: the text says what is
+    wrong, and what to write instead, and the instant it suggests is accepted.
+    """
+    wrong = _day_with_offset_text(kind, plain, with_time)
+    for read in (parse_date, parse_date_span, parse_date_window):
+        with pytest.raises(InvalidTimeIntervalError) as raised:
+            read(text)
+        assert str(raised.value) == f"date_string {text!r} {wrong}"
+    # what it suggests is a time, which is an instant, and the plain form is the span
+    assert parse_date_span(with_time)[1] is None
+    assert parse_date_span(plain)[1] is not None
+
+
+@pytest.mark.parametrize(("text", "kind", "plain", "with_time"), _SPANS_WITH_OFFSET)
+def test_timestamp_parts_refuses_a_span_with_an_offset_and_says_what_to_write(
+    text: str, kind: str, plain: str, with_time: str
+) -> None:
+    """`timestamp` names the value as given, what is wrong and the accepted forms, alone and as an end of a range."""
+    wrong = _day_with_offset_text(kind, plain, with_time)
+    with pytest.raises(InvalidTimeIntervalError) as raised:
+        timestamp_parts(text)
+    assert str(raised.value) == f"timestamp {text!r} {wrong} {TIMESTAMP_FORMS}"
+    with pytest.raises(InvalidTimeIntervalError) as raised:
+        timestamp_parts(f"2025-01-01/{text}")
+    assert str(raised.value) == f"timestamp '2025-01-01/{text}': its end {text!r} {wrong} {TIMESTAMP_FORMS}"
+    with pytest.raises(InvalidTimeIntervalError) as raised:
+        timestamp_parts(f"{text}/2026-01-01")
+    assert str(raised.value) == f"timestamp '{text}/2026-01-01': its start {text!r} {wrong} {TIMESTAMP_FORMS}"
+
+
+@pytest.mark.parametrize(("text", "kind", "plain", "with_time"), _SPANS_WITH_OFFSET)
+@pytest.mark.parametrize("option", ["--start", "--end"])
+def test_check_bound_refuses_a_span_with_an_offset(
+    option: str, text: str, kind: str, plain: str, with_time: str
+) -> None:
+    """`--start` and `--end` name their option and the value as given, as for any other value that is refused."""
+    with pytest.raises(InvalidTimeIntervalError) as raised:
+        check_bound(text, option)
+    assert str(raised.value) == f"{option} {text!r} {_day_with_offset_text(kind, plain, with_time)} {POINT_FORMS}"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2025-07",
+        "2025-07-16",
+        "2025-07-16T00:00+02:00",
+        "2025-07-16T00:00-05:00",
+        "2025-07-16T00:00+0200",
+        "2025-07-16T00+02",
+        "2025-07-16T00:00Z",
+        "2025-07-16T00Z",
+        "2025-07-16 12:00",
+        "2025-07-16t02",
+    ],
+)
+def test_what_is_not_a_span_with_an_offset_is_left_alone(text: str) -> None:
+    """A month is not the year 2025 with the offset -07; a time with an offset or a zone stays accepted (GH-4553)."""
+    parse_date_window(text)
+    assert timestamp_parts(text) == [text]
+    check_bound(text, "--start")
+
+
+def test_a_time_with_an_offset_keeps_its_instant() -> None:
+    """`2025-07-16T00:00+02:00` is 22:00 UTC of the day before, as it was."""
+    assert parse_date_window("2025-07-16T00:00+02:00") == (
+        dt.datetime(2025, 7, 15, 22, tzinfo=dt.UTC),
+        dt.datetime(2025, 7, 15, 22, tzinfo=dt.UTC),
+    )
+
+
+def test_a_span_with_an_offset_is_refused_by_the_python_readers() -> None:
+    """`create_date_range` and `filter_by_date` refuse it as the REST route does, an end of a range included."""
+    frame = pl.DataFrame({"timestamp": []}, schema={"timestamp": pl.Datetime("us", "UTC")})
+    wrong = _day_with_offset_text("day", "2025-07-16", "2025-07-16T00:00+02:00")
+    for call in (lambda date: create_date_range(date, Resolution.DAILY), lambda date: filter_by_date(frame, date)):
+        with pytest.raises(InvalidTimeIntervalError) as raised:
+            call("2025-07-16+02:00")
+        assert str(raised.value) == f"timestamp '2025-07-16+02:00' {wrong} {TIMESTAMP_FORMS}"
+        with pytest.raises(InvalidTimeIntervalError, match="its end '2025-07-16\\+02:00' is a day with an offset"):
+            call("2025-07-01/2025-07-16+02:00")

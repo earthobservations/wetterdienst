@@ -131,8 +131,9 @@ def date_only(date_string: str) -> dt.date | None:
 
     "2020-05-01", "20200501" or "2020-W01-1" each name a whole day. Asking `date` rather than looking
     for a separator is what tells them from a datetime -- `datetime.fromisoformat` takes any single
-    character between the two, so "2020-05-01t12" and "2020-05-01+02:00" are times of day however
-    unusually they are written. A month ("2020-05") or a year ("2020") is no day, and is ``None`` too.
+    character between the two, so "2020-05-01t12" is a time of day however unusually it is written, and
+    "2020-05-01+02:00", which it reads as 02:00, is refused (`_span_with_offset`, GH-4553).
+    A month ("2020-05") or a year ("2020") is no day, and is ``None`` too.
 
     Args:
         date_string: Date string to read
@@ -147,6 +148,61 @@ def date_only(date_string: str) -> dt.date | None:
         return None
 
 
+# a year, a month or a day followed by an offset (`+02:00`, `-0500`, `+02`) or `Z`
+_SPAN_WITH_OFFSET = re.compile(r"(?P<span>.+?)(?P<offset>Z|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)")
+
+
+def _span_with_offset(date_string: str) -> str | None:
+    """Tell what is wrong with a day, a month or a year written with an offset, `2025-07-16+02:00`; null for any other.
+
+    Such a string names no span the way a time names an instant, and it was read as a time of day
+    (`datetime.fromisoformat` takes the offset's sign for the separator and its hours for the time:
+    `2025-07-16+02:00` is 02:00 UTC), so the answer was a window that is none of the day, with no hint (GH-4553).
+    A month and a year with an offset were refused as no date; the three are refused alike, with what to write
+    instead. A time with an offset is not one of them.
+
+    Args:
+        date_string: Date string to check
+
+    Returns:
+        What is wrong with it and what to write instead, as the end of a sentence that names the string; null where it
+        is no span with an offset
+
+    """
+    match = _SPAN_WITH_OFFSET.fullmatch(date_string)
+    if match is None:
+        return None
+    span, offset = match["span"], match["offset"]
+    # `2025-07` is a month, not the year 2025 with the offset -07: the whole string is read first
+    if _parse_span(date_string) is not None:
+        return None
+    parsed = _parse_span(span)
+    if parsed is None:
+        return None
+    precision, first = parsed
+    if precision == _YEAR and offset[0] == "-" and len(offset) == 3:
+        # `2020-13` is a month that is none, not the year 2020 at -13 hours
+        return None
+    return (
+        f"is a {precision} with an offset, which only a time takes: a {precision} is read in UTC, so write {span!r}, "
+        f"or write the time with its offset, '{first}T00:00{offset}'."
+    )
+
+
+def _parse_span(date_string: str) -> tuple[str, str] | None:
+    """Read a text that is a day, a month or a year and nothing else as its precision and its first day, else null."""
+    day = date_only(date_string)
+    if day is not None:
+        return _DAY, day.isoformat()
+    for fmt, precision in (("%Y-%m", _MONTH), ("%Y", _YEAR)):
+        try:
+            first = dt.datetime.strptime(date_string, fmt)  # noqa: DTZ007
+        except ValueError:
+            continue
+        return precision, first.date().isoformat()
+    return None
+
+
 def _parse_date_with_precision(date_string: str) -> tuple[dt.datetime, str]:
     """Parse a date string to its first instant and the precision it was written with.
 
@@ -156,10 +212,17 @@ def _parse_date_with_precision(date_string: str) -> tuple[dt.datetime, str]:
     Returns:
         The first instant the string names and one of the precisions above
 
+    Raises:
+        InvalidTimeIntervalError: the string is no year, month, day or time, or is one of the first three with an offset
+
     """
     day = date_only(date_string)
     if day is not None:
         return _as_utc(dt.datetime.combine(day, dt.time())), _DAY
+    wrong = _span_with_offset(date_string)
+    if wrong is not None:
+        msg = f"date_string {date_string!r} {wrong}"
+        raise InvalidTimeIntervalError(msg)
     try:
         date_parsed = dt.datetime.fromisoformat(date_string)
     except ValueError:
@@ -180,13 +243,17 @@ def _parse_date_with_precision(date_string: str) -> tuple[dt.datetime, str]:
 # (GH-4541): what `_parse_date_with_precision` reads, one or two of them with a slash between. The tests of
 # `tests/util/test_datetime.py` hold each example to the parser.
 TIMESTAMP_FORMS = (
-    "Accepted: a year ('2020'), a month ('2020-05'), a day ('2020-05-01'), a time ('2020-05-01T12:00:00Z') "
+    "Accepted: a year ('2020'), a month ('2020-05'), a day ('2020-05-01'), a time ('2020-05-01T12:00:00Z', or "
+    "'2020-05-01T12:00+02:00' with an offset: only a time takes one) "
     "or a closed range of two of these, start/end ('2020-05-01/2020-05-05', '2019/2020'): both ends are required."
 )
 _ROLES = ("start", "end")
 _SLASHED_DAY = re.compile(r"\d{1,4}/\d{1,2}/\d{1,4}")
 # the forms of one end of the command line's --start / --end, which is one point and no range
-POINT_FORMS = "Accepted: a year ('2020'), a month ('2020-05'), a day ('2020-05-01') or a time ('2020-05-01T12:00:00Z')."
+POINT_FORMS = (
+    "Accepted: a year ('2020'), a month ('2020-05'), a day ('2020-05-01') or a time ('2020-05-01T12:00:00Z', or "
+    "'2020-05-01T12:00+02:00' with an offset: only a time takes one)."
+)
 
 
 def timestamp_parts(timestamp: str) -> list[str]:
@@ -194,7 +261,8 @@ def timestamp_parts(timestamp: str) -> list[str]:
 
     Everything that is wrong with it is told in one message that names the value as given, quoted so that an empty
     part shows, and the forms that are accepted (`TIMESTAMP_FORMS`): a range of more than two parts, an open range
-    (`2020/` or `/2020`, which has no end or no start) and a part that is no date. It raises
+    (`2020/` or `/2020`, which has no end or no start), a part that is no date and a day, month or year with an
+    offset (`2020-05-01+02:00`, GH-4553), which is told what to write instead. It raises
     `InvalidTimeIntervalError`, as the parts do alone.
 
     Args:
@@ -224,10 +292,14 @@ def timestamp_parts(timestamp: str) -> list[str]:
         try:
             _parse_date_with_precision(part)
         except InvalidTimeIntervalError as e:
+            # a day, month or year with an offset is told what to write instead (GH-4553)
+            wrong = _span_with_offset(part)
             if len(parts) == 1:
-                msg = f"timestamp {timestamp!r} could not be parsed. {TIMESTAMP_FORMS}"
+                msg = f"timestamp {timestamp!r} {wrong or 'could not be parsed.'} {TIMESTAMP_FORMS}"
             else:
-                msg = f"timestamp {timestamp!r}: its {role} {part!r} could not be parsed. {TIMESTAMP_FORMS}"
+                msg = (
+                    f"timestamp {timestamp!r}: its {role} {part!r} {wrong or 'could not be parsed.'} {TIMESTAMP_FORMS}"
+                )
             raise InvalidTimeIntervalError(msg) from e
     return parts
 
@@ -243,7 +315,7 @@ def check_bound(value: str, option: str) -> None:
         option: its name with the dashes, e.g. `--start`
 
     Raises:
-        InvalidTimeIntervalError: the value holds a `/` or is no date or time
+        InvalidTimeIntervalError: the value holds a `/`, is no date or time, or is a day, month or year with an offset
 
     """
     if "/" in value:
@@ -255,7 +327,7 @@ def check_bound(value: str, option: str) -> None:
     try:
         _parse_date_with_precision(value)
     except InvalidTimeIntervalError as e:
-        msg = f"{option} {value!r} could not be parsed. {POINT_FORMS}"
+        msg = f"{option} {value!r} {_span_with_offset(value) or 'could not be parsed.'} {POINT_FORMS}"
         raise InvalidTimeIntervalError(msg) from e
 
 

@@ -82,6 +82,15 @@ Types of changes:
   (the Python `Options` description too): for `floor`, `hard` sets the value to 0.0. `elevation`
   (`interpolate`, `summarize`): a station of unknown elevation is left out for a quantity that
   falls with height. The heterogeneous radius is times 1.5 at 6-hourly and subdaily (GH-4535)
+- `issues` for `dwd/dmo` with `dataset=icon_eu` and `lead_time=long` is refused (a 400, a usage
+  error on the command line, `ParameterNotCarriedError` in Python), as `values` refuses it: `icon_eu`
+  publishes no 168 h run. It answered an empty list, which read as "no runs were issued"
+  (GH-4552)
+- A `timestamp`, `date` or `start`/`end` bound that is a day with an offset (`2025-07-16+02:00`,
+  `-05:00`, `+0200`, `Z`) is refused with what to write instead, `2025-07-16` (read as UTC) or
+  `2025-07-16T00:00+02:00`, as a month and a year with an offset already were. It was read as a
+  time of day (02:00 UTC), so the answer was empty with no hint. A time with an offset is
+  accepted as before; the accepted forms in the refusals now show one (GH-4553)
 
 ## [0.203.0] - 2026-11-28
 
