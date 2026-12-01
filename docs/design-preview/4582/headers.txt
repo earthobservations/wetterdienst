@@ -1,0 +1,11 @@
+no-warning: 200 cache-control=public, max-age=300 etag="OkTE0Xsr3rbOokh7ZSSEEjfeWGR" retry-after=null
+minor-real: 200 cache-control=public, max-age=300 etag="dnb5DtuCXDqdIQYB9tc7KTQ1BJO" retry-after=null
+none-found: 200 cache-control=public, max-age=300 etag="CABNMWGSlsKwUz6cug74zuUWZOh" retry-after=null
+outside-germany: 200 cache-control=public, max-age=3600 etag="uXPQfWm288u86N6Ee68wMMP3Fum" retry-after=null
+orange-synthetic: 200 cache-control=public, max-age=300 etag="o_1nU1Q2LYFaZt8GjNOzqpXnHlV" retry-after=null
+several-severe-synthetic: 200 cache-control=public, max-age=300 etag="_eKost55TVsBwYhHzQ2vlTdiQNz" retry-after=null
+extreme-synthetic: 200 cache-control=public, max-age=300 etag="O0Ygkg2lEasMAzf48WLqGD9Mi9O" retry-after=null
+announced-synthetic: 200 cache-control=public, max-age=300 etag="1Gh68gJehIUTtO4RxxYDag4iZ-n" retry-after=null
+preliminary-synthetic: 200 cache-control=public, max-age=300 etag="KFF0ToHEjpF9aTKV3BxVPcA-YyH" retry-after=null
+backend-error: 503 cache-control=no-store etag=null retry-after=30
+invalid-request: 422 cache-control=public, max-age=300 etag=null retry-after=null
