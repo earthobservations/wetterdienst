@@ -1,4 +1,4 @@
-import type { StripesKind, StripesValuesResponse } from '#shared/types/api'
+import type { StripesValuesResponse } from '#shared/types/api'
 
 /**
  * The words a stripe's class is told in, for the table and the readout: the 16 classes of the colour scale in five bands,
@@ -170,57 +170,6 @@ export function referencePeriod(stat: StripesReferenceStatView, t: (key: string,
 export function barsSubtitle(reference: StripesReferenceView, unit: string, t: (key: string, params?: Record<string, unknown>) => string): string {
   const text = t('stripes.barsRelativeTo', { period: referencePeriod(reference.centre, t) })
   return unit ? `${text} [${unit}]` : text
-}
-
-/**
- * The 16 colours of the stripes, from the lowest class (0) to the highest (15), which `tests/unit/stripes.test.ts` holds to their sources
- * (the backend's image had the same until it was removed, GH-4258). Temperature: the eight most saturated classes of
- * ColorBrewer's 9-class Blues, below the mean of the reference, and Reds above it, as Ed Hawkins' stripes have them.
- * Precipitation: the two halves of ColorBrewer's BrBG, brown for dry and teal for wet, eight sampled along each.
- */
-export const STRIPE_PALETTES: Record<StripesKind, readonly string[]> = {
-  temperature: [
-    '#08306b',
-    '#08519c',
-    '#2171b5',
-    '#4292c6',
-    '#6baed6',
-    '#9ecae1',
-    '#c6dbef',
-    '#deebf7',
-    '#fee0d2',
-    '#fcbba1',
-    '#fc9272',
-    '#fb6a4a',
-    '#ef3b2c',
-    '#cb181d',
-    '#a50f15',
-    '#67000d',
-  ],
-  precipitation: [
-    '#543005',
-    '#744308',
-    '#93580f',
-    '#b07323',
-    '#c89444',
-    '#dab972',
-    '#e9d29b',
-    '#f6e8c3',
-    '#c7eae5',
-    '#9ed9d0',
-    '#75c5ba',
-    '#4aa69d',
-    '#268981',
-    '#086d65',
-    '#01544a',
-    '#003c30',
-  ],
-}
-
-/** The colour of a class of the scale, 0 to 15 (a class outside them takes the end it lies at) */
-export function stripeColour(kind: StripesKind, stripeClass: number): string {
-  const palette = STRIPE_PALETTES[kind]
-  return palette[Math.min(palette.length - 1, Math.max(0, Math.round(stripeClass)))]!
 }
 
 /**

@@ -493,6 +493,23 @@ connection is given up, in the queue or under way, unless another client waits f
 does not answer in 90 seconds is a `504`. Neither route is part of the backend's API: a deployment that serves the app serves them, one that serves the backend
 alone does not.
 
+The stripes of a station are also an image, for a page that can show an image and not a page of the app (the README of the
+repository shows one): `GET /stripes.svg?station=02290` answers SVG, drawn from the same years, the same colours (the palette
+of the page, whole-pixel edges, a year with no value left blank) and the same reference as the Climate stripes page, made by the
+app's server and nothing else (no browser, no chart library). The query names what the page's link does: `station` (required: DWD's
+number, or the id of a station of GHCN daily with `provider=noaa&network=ghcn`), `kind` (`temperature`, the default, or
+`precipitation`), `start_year` and `end_year` (the window; the colours are the whole record's whatever it is), and `width` and
+`height` in px (1600 by 200 by default, 100 to 4000 by 20 to 2000) and `label`, a line of up to 120 characters under the stripes.
+The image names the station, the years, what the colours are relative to and the provider's credit in its title and description.
+It is answered with `Cache-Control: public, max-age=86400` and an `ETag` (a request that holds it is a `304`), since GitHub's image
+proxy fetches the address again now and then. The server keeps what the backend answered for twelve hours (at most 200 answers, the
+one used longest ago going first; GHCN's years are the cache of `/_ghcn/annual`), so any window, size and label of a station is
+one read, and the reads wait in the queue the two `/_ghcn` routes share (a read beyond it is a `503`). Where the stripes cannot be made the
+answer is a small SVG that says so, with the status of the failure: `404` for a station that is not there, `422` for a parameter
+that is not valid (the image names it, not its value), `400` for a record too short for stripes, and `502`, `503` or `504` for a
+backend that failed or is busy (`Cache-Control: no-store`, and `Retry-After`); the others are kept for five minutes. The route is not counted by the limit per client
+(a refusal would be a `429` with a JSON body where an image stands). Like the other routes of the app's server it is not part of the backend's API.
+
 The app does not forward the cookies or the `Authorization` of a client to the backend, on `/api` or on `/mcp`.
 The `/api` and `/mcp` proxies are for their own path of the backend and nothing else: a request whose path resolves
 to somewhere else (`/api/../health`, `/mcp/../health`) is a `404`, and the backend is not asked.

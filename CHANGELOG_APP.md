@@ -18,6 +18,12 @@ Types of changes:
 
 ### Added
 
+- `[Climate stripes]` The stripes of a station as an SVG image at `/stripes.svg?station=02290` (`provider` and
+  `network` for GHCN daily, `kind`, `start_year`, `end_year`, `width`, `height`, `label`), drawn by the app's server
+  in the page's colours from the same years, for a README or any page that shows an image and not a page. It
+  carries a day's `Cache-Control` and an `ETag`, and a station that is not found or a failed read is a small
+  image that says so, with the status. The README now shows its picture from this route and no longer from a
+  committed PNG (GH-4581).
 - `[Query]` A new tool at `/query`: SQL over the tables of every provider, run in the browser with
   DuckDB. A table is `wetterdienst.dwd.observation.stations` or a dataset such as
   `wetterdienst.dwd.observation.daily.climate_summary`, with a column for each parameter (add `.long`
