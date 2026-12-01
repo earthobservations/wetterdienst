@@ -59,7 +59,12 @@ from wetterdienst.provider.dwd.radar.util import (
 from wetterdienst.provider.eumetnet.opera.sites import OperaRadarSites
 from wetterdienst.settings import Settings
 from wetterdienst.util.archive import open_tar, read_unpacked
-from wetterdienst.util.datetime import _parse_datetime_from_formats, raster_minutes, round_minutes
+from wetterdienst.util.datetime import (
+    _parse_datetime_from_formats,
+    raster_minutes,
+    refuse_span_with_offset,
+    round_minutes,
+)
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.network import download_file
 
@@ -309,8 +314,10 @@ class DwdRadarValues:  # noqa: PLW1641
         # Evaluate any datetime for "start".
         else:
             if isinstance(start, str):
+                refuse_span_with_offset(start, "start")
                 start = dt.datetime.fromisoformat(start)
             if end and isinstance(end, str):
+                refuse_span_with_offset(end, "end")
                 end = dt.datetime.fromisoformat(end)
             # a naive bound is UTC and an aware one is the instant it names, in UTC: the files are
             # selected and aligned on the UTC clock they are published on, so a bound left in its

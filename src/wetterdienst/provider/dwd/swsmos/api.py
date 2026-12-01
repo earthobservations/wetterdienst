@@ -34,6 +34,7 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.swsmos.metadata import DwdSwsmosMetadata
 from wetterdienst.util.archive import bunzip2
+from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.network import download_file, list_remote_files_fsspec
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
@@ -449,6 +450,7 @@ class DwdSwsmosRequest(TimeseriesRequest):
                 issue = parse_enumeration_from_template(issue, DwdForecastDate)
         if issue is not DwdForecastDate.LATEST:
             if isinstance(issue, str):
+                refuse_span_with_offset(issue, "issue")
                 try:
                     issue = dt.datetime.fromisoformat(issue)
                 except ValueError as e:

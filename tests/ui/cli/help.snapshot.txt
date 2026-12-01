@@ -442,7 +442,8 @@ Options:
                                   small or snow (default large); refused for SWSMOS and for the
                                   other network's product.
   --lead-time [short|long]        DWD DMO forecast lead time; DMO only, refused for MOSMIX and
-                                  SWSMOS. Default: short
+                                  SWSMOS. 'long' is refused for icon_eu, which publishes the short
+                                  run alone. Default: short
   --debug BOOLEAN                 Log at debug level. Default: false
   --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
                                   with --debug. Default: false

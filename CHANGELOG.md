@@ -82,6 +82,19 @@ Types of changes:
   (the Python `Options` description too): for `floor`, `hard` sets the value to 0.0. `elevation`
   (`interpolate`, `summarize`): a station of unknown elevation is left out for a quantity that
   falls with height. The heterogeneous radius is times 1.5 at 6-hourly and subdaily (GH-4535)
+- `issues` for `dwd/dmo` with `dataset=icon_eu` and `lead_time=long` is refused (a 400, a usage
+  error on the command line, `ParameterNotCarriedError` in Python), as `values` refuses it: `icon_eu`
+  publishes no 168 h run. It answered an empty list, which read as "no runs were issued"
+  (GH-4552)
+- A `timestamp`, `date`, `start`/`end` bound or `issue` that is a day, month or year with an offset
+  (`2025-07-16+02:00`, `-05:00`, `+0200`, `+02:00:00`) is refused with what to write instead,
+  `2025-07-16` (read as UTC) or `2025-07-16T00:00+02:00`. A day was read as a time of day (02:00
+  UTC) by `datetime.fromisoformat`, so the answer was empty with no hint; a month and a year with
+  an offset were refused already, and so was `Z`. This holds for the `timestamp` of `values`,
+  `stations`, `interpolate`, `summarize`, `statistics`, `alerts` and `storm_cells`, the `issue` of
+  `dwd/dmo`, `dwd/mosmix` and `dwd/swsmos`, the `time` and `run` of the radar frames and the
+  library's `start`/`end` of `dwd/radar`. A time with an offset is accepted as before; the accepted
+  forms in the refusals now show one (GH-4553, GH-4565)
 
 ## [0.203.0] - 2026-11-28
 
