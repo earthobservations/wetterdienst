@@ -588,7 +588,7 @@ def test_a_name_of_another_quantity_is_not_guessed_at(
         assert "Did you mean 'hourly/large/error_absolute_temperature_air_2m'?" in caplog.text
     else:
         assert "Did you mean" not in caplog.text
-    assert re.search(r"(Available|Closest) parameters:", caplog.text)
+    assert re.search(r"(Available|Closest) parameters( \(source code in brackets\))?:", caplog.text)
 
 
 @pytest.mark.parametrize(
@@ -1038,8 +1038,8 @@ def test_a_renamed_resolution_is_refused_with_the_new_value_named() -> None:
     with pytest.raises(ValueError, match="'6_hour' is not a valid Resolution"):
         Resolution("6_hour")
 
-    message = "'6_hour'. It was renamed to '6_hours'. Available resolutions:"
-    with pytest.raises(InvalidParameterError, match=re.escape(message)):
+    message = r"'6_hour'\. It was renamed to '6_hours'\. Available resolutions( \(source code in brackets\))?:"
+    with pytest.raises(InvalidParameterError, match=message):
         parse_parameters("6_hour/data/precipitation_amount", MetnoFrostMetadata)
     assert [parameter.name for parameter in parse_parameters("6_hours/data", MetnoFrostMetadata)] == [
         "precipitation_amount"

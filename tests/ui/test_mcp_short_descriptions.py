@@ -38,9 +38,11 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
 #: the characters of the descriptions of every option of every tool, a little above what the short texts reach (26,940
 #: when they were written; the REST texts are 34,378 of the same options; 27,531 with the list that `parameters` of six
-#: tools shows, 27,780 with what `unit_targets` says of its quantities, GH-4319, and 27,784 with the list that
-#: `stations` of four shows, GH-4318). Raise it only for a text a model needs
-CEILING = 27_800
+#: tools shows, 27,780 with what `unit_targets` says of its quantities, GH-4319, 27,784 with the list that
+#: `stations` of four shows, GH-4318, and 28,663 with the facts the schemas lacked: the lead times of `issues`, the
+#: default of `min_severity`, the time zone of `timestamp` and that a `csv` has no unit, GH-4319). Raise it only for a
+#: text a model needs
+CEILING = 28_700
 
 
 def _rest_description(tool: str, option: str) -> str:
@@ -140,3 +142,28 @@ def test_the_descriptions_of_the_options_stay_under_the_ceiling() -> None:
     # about a quarter less than the REST ones, which are written for a reader of the documentation; the options that
     # select stations keep their REST texts (GH-4318)
     assert mcp < 0.8 * rest, (mcp, rest)
+
+
+def test_the_descriptions_state_the_facts_the_explain_tasks_found_missing() -> None:
+    """The lead times of `issues`, the default of `min_severity`, the time zone of `timestamp`, the unit of a `csv`.
+
+    The understanding tests (GH-4415, GH-4416) found each missing from the schema; a model that reads it can say them
+    (the facts themselves are held where they are made: `DwdDmoLeadTime`, `min_severity=None`, `parse_date_window`
+    and the CSV header of `values`).
+    """
+    from wetterdienst.provider.dwd.dmo.api import DwdDmoLeadTime  # noqa: PLC0415
+
+    described = _mcp_descriptions()
+    lead_time = described["issues", "lead_time"]
+    assert (
+        f"'short' is the {DwdDmoLeadTime.SHORT.value} h run, 'long' the {DwdDmoLeadTime.LONG.value} h run" in lead_time
+    )
+    assert "Without it, cells of every severity" in described["storm_cells", "min_severity"]
+    for tool in ("stations", "values", "statistics", "interpolate", "summarize"):
+        assert "Read as UTC unless a time carries an offset (`+hh:mm` or `Z`;" in described[tool, "timestamp"], tool
+        assert "the window of a day, month or year is the UTC one" in described[tool, "timestamp"], tool
+    for tool in ("alerts", "storm_cells"):
+        assert "UTC if no offset" in described[tool, "timestamp"], tool
+    for tool in ("values", "statistics", "interpolate", "summarize"):
+        assert "A `csv` carries no unit." in described[tool, "format"], tool
+        assert "A `csv` carries no unit." in _rest_description(tool, "format"), tool

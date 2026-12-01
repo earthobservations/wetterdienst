@@ -472,6 +472,32 @@ df = values.df
 df
 ```
 
+### When the answer is empty or null
+
+Three things leave an interpolation or a summary with no value, and only the first two are about the radius.
+
+- **No station of a dataset with a record in the window is within the radius** of a parameter. The ranking finds none,
+  nothing is read and the answer has no rows for it: an empty `values`. The answer carries a `no-station-within-distance` warning, for each
+  parameter (those of a dataset with the same radius in one): the radius that was used and the option that set it
+  (`interpolation_station_distance_homogeneous`, `..._heterogeneous` or the per-parameter `interpolation_station_distance`,
+  `summary_` for a summary; `geo_station_distance*` of `Options` in the library), the nearest station of the station
+  list with a record in the window and how far it is, and the value of the option that reaches it. The list does not
+  say that station has a value of the parameter, so a wider radius is not sure to give one. Nothing more is read to find
+  it. Where no station of the list has a record in the window the text says so and suggests no radius (another window
+  is what helps); where the radius is the option times a resolution factor of 0 no value of the option reaches a
+  station, and it says that. A server's request (REST, the tools) ranks only the stations with a record in the window,
+  the library ranks them all and says nothing where a station in reach closed before the window.
+- **Stations were found, and no four of them surround the point** (an interpolation only; a summary takes the nearest
+  station's value and needs no station around the point). The answer has a row for every timestamp with a null
+  `value`, `taken_station_ids` empty, and a `point-not-surrounded` warning says how many stations within the radius
+  gave a value, how near the nearest is, and that a wider radius may reach stations on the other side. A point at sea
+  or at the edge of the network is outside the area its stations cover. It is told where a parameter has no value at
+  any timestamp and the stations it took cannot surround the point; where four of them do surround it and the nulls are
+  timestamps at which one of the four has no reading, nothing is said.
+- **Stations in reach hold nothing for the window.** They were read, so the radius is not the cause and neither warning
+  is told; the answer is empty or null, and what was left out of the readings is told as
+  [above](#what-the-source-left-out) where the provider let it go.
+
 ### Other options
 
 Three more options control which stations are drawn on (see also the

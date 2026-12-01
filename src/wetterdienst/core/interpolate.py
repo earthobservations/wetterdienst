@@ -19,6 +19,11 @@ from shapely.geometry import MultiPoint, Point
 from tqdm import tqdm
 from utm.error import OutOfRangeError
 
+from wetterdienst.core.reach_warnings import (
+    SurroundedParameter,
+    warn_no_station_within_distance,
+    warn_point_not_surrounded,
+)
 from wetterdienst.core.util import (
     DroppedForElevation,
     can_answer_at_elevation,
@@ -136,6 +141,7 @@ def get_interpolated_df(
         placements=placements,
     )
     df = calculate_interpolation(utm_x, utm_y, stations_dict, param_dict, options.geo_use_nearby_station_distance)
+    warn_unsurrounded(df, param_dict, stations_dict, dropped_for_elevation, utm_x, utm_y, options)
     # after the frame is built, not before: a parameter the exclusions left with three stations
     # holds columns and still interpolates to nothing, and only the frame knows that
     report_elevation_exclusions(
@@ -148,6 +154,48 @@ def get_interpolated_df(
         unanswerable=unanswerable,
     )
     return df
+
+
+def warn_unsurrounded(
+    df: pl.DataFrame,
+    param_dict: dict,
+    stations_dict: dict,
+    dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation],
+    utm_x: float,
+    utm_y: float,
+    options: Options,
+) -> None:
+    """Tell (`point-not-surrounded`) of each parameter that took stations and came back null at every timestamp.
+
+    Read off the finished frame, as `report_elevation_exclusions` reads it: a parameter some row answered has a value
+    and nothing to tell. One whose stations were left out for their elevation is that function's to tell, and one
+    the walk finished (it stopped taking stations once a group surrounded the point) is not told. Where four
+    of the stations it took do surround the point, the nulls are timestamps at which one of them has no reading, and
+    this says nothing: the whole hull of the stations decides it, as `has_valid_station_group` does, which a group
+    search that stopped at its cap cannot contradict.
+    """
+    answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
+    unanswered = []
+    for param_key, param_data in param_dict.items():
+        # one the walk finished took no more stations once a group surrounded the point (of any parameter): the
+        # stations it holds are not all that gave a value, so the count would say less than is so
+        if param_key in answered or param_key in dropped_for_elevation or param_data.finished:
+            continue
+        if param_data.values.width < 2:
+            continue
+        station_ids = [column for column in param_data.values.columns if column in stations_dict]
+        unanswered.append(
+            SurroundedParameter(
+                *param_key,
+                station_ids=station_ids,
+                distances=[stations_dict[station_id][2] for station_id in station_ids],
+            )
+        )
+    warn_point_not_surrounded(
+        options,
+        [parameter for parameter in unanswered if parameter.station_ids],
+        lambda station_ids: has_valid_station_group({s: stations_dict[s] for s in station_ids}, utm_x, utm_y),
+    )
 
 
 def request_stations(
@@ -223,6 +271,7 @@ def request_stations(
         request.interpolatable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
+    warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="interpolation")
     unanswerable = unanswerable_at_elevation(counts, elevation, STATIONS_NEEDED)
     if unanswerable and unanswerable == set(counts):
         # every parameter asked for falls with height and not one station in reach reports one:

@@ -7,7 +7,6 @@ import { clearNuxtData, clearNuxtState } from '#app'
 import { useSettings } from '#imports'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
-import { defaultSeason } from '~/utils/answers'
 import { dayValues, KIEL_MOSMIX, rainValues, summerValues } from '../../e2e/accessibility/ask-backend'
 import { alertsAnswer, emptyAlerts } from '../../helpers/warnings-answer'
 import { providersAnswer } from '../fixtures/providers'
@@ -153,6 +152,16 @@ registerEndpoint('/api/coverage', (event) => {
 /** What the day question asks the backend to convert to: one target for each quantity it reads (the sunshine always in hours) */
 const DAY_TARGETS = { speed: 'meter_per_second', precipitation: 'millimeter', temperature: 'degree_celsius', length_short: 'centimeter', duration: 'hour' }
 
+// The calendar is held (GH-4561): the questions open on the season completed most recently, which changes on 1 September,
+// 1 December, 1 March and 1 June, and the fixtures (the last season's mean, the 2026 summer of the flat record, the
+// days of December 2025) are those of this day. 22 November 2026 is a day on which the summer is the latest over; only
+// the clock is faked, so that the timers of the waits stay real.
+const TODAY = '2026-11-22T12:00:00Z'
+function holdClock(at = TODAY) {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(at))
+}
+
 const mounted: Array<{ unmount: () => void }> = []
 async function mountAsk(route = '/') {
   const wrapper = await mountSuspended(AskTheWeather, { attachTo: document.body, route })
@@ -164,6 +173,7 @@ const verdict = (wrapper: Awaited<ReturnType<typeof mountAsk>>) => wrapper.find(
 const asked = (path: string) => requests.filter(request => request.path === path)
 
 beforeEach(() => {
+  holdClock()
   failValues = false
   failFirstProviders = false
   quietSky = false
@@ -171,6 +181,7 @@ beforeEach(() => {
   usePlace().place.value = DEFAULT_PLACE
 })
 afterEach(() => {
+  vi.useRealTimers()
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   clearNuxtData()
   // the services found for the visit are kept, and the next test is another visit
@@ -239,14 +250,24 @@ describe('the suggestions', () => {
     expect(buttons.map(button => button.attributes('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false'])
     expect(buttons.map(button => button.attributes('type'))).toEqual(['button', 'button', 'button', 'button', 'button'])
     expect(buttons[0]!.text()).toBe('Will it rain in Kiel-Holtenau tomorrow?')
-    // the question opens on the season completed most recently
-    const opens = defaultSeason(DateTime.now())
-    expect(buttons[1]!.text()).toBe(`Was last ${opens} ${{ spring: 'warmer', summer: 'hotter', autumn: 'warmer', winter: 'colder' }[opens]} than usual here?`)
+    // the question opens on the season completed most recently: on 22 November the summer
+    expect(buttons[1]!.text()).toBe('Was last summer hotter than usual here?')
     expect(buttons[3]!.text()).toBe('Are there warnings here?')
     expect(buttons[4]!.text()).toBe('Where can I download hourly temperatures?')
     expect(wrapper.find('[data-testid="ask-idle"]').text()).toBe('Pick a question and it is answered here, from live data.')
     expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
     expect(requests).toEqual([])
+  })
+
+  // from 1 December the autumn is the latest season over (the first day of the next season is the turn, in UTC)
+  it.each([
+    ['2026-11-30T23:59:00Z', 'summer', 'hotter'],
+    ['2026-12-01T00:00:00Z', 'autumn', 'warmer'],
+    ['2027-03-01T00:00:00Z', 'winter', 'colder'],
+  ])('open on the season completed most recently, as of %s: %s', async (at, season, comparison) => {
+    holdClock(at)
+    const wrapper = await mountAsk()
+    expect(chip(wrapper, 'season').text()).toBe(`Was last ${season} ${comparison} than usual here?`)
   })
 
   it('carry no colour of a tile: the tiles are the tools\' marks, and only the links into the tools have one', async () => {
