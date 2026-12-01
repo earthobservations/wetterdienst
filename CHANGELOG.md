@@ -89,6 +89,10 @@ Types of changes:
   own distance, so a request still reads no more than its parameters read alone: one whose dataset
   has stations in reach but no readings there now holds the walk to the end of its distance, as
   when asked alone (GH-4567)
+- `issues` of a station that DMO's `icon` or `icon_eu`, or MOSMIX-L, does not cover answers `[]`
+  with an `unknown-station` warning naming the station, as `values` of it does, where it answered
+  `[]` with only a log line, which read as "no runs issued". On every surface (library, CLI, REST,
+  MCP); a covered station whose directory holds no run is unchanged (GH-4566)
 - `interpolate` takes stations for a parameter until four of its **own** surround the point. It
   stopped once four stations of the whole request did, which another parameter's stations could
   satisfy: a parameter with its stations on one side of the point then came back null at every

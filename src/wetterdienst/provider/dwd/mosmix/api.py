@@ -31,6 +31,7 @@ from wetterdienst.model.quality_flags import join_quality_flags, unpivot_with_ra
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.catalogue import MOSMIX_STATION_CATALOGUE_URL, read_mosmix_station_catalogue
+from wetterdienst.provider.dwd.issue_coverage import warn_if_station_not_covered
 from wetterdienst.provider.dwd.mosmix.access import KMLReader
 from wetterdienst.provider.dwd.mosmix.metadata import DwdMosmixMetadata
 from wetterdienst.util.datetime import refuse_span_with_offset
@@ -47,6 +48,7 @@ log = logging.getLogger(__name__)
 
 DWD_MOSMIX_S_PATH = "weather/local_forecasts/mos/MOSMIX_S/all_stations/kml/"
 DWD_MOSMIX_L_PATH = "weather/local_forecasts/mos/MOSMIX_L/all_stations/kml/"
+DWD_MOSMIX_L_STATIONS_PATH = "weather/local_forecasts/mos/MOSMIX_L/single_stations/"
 DWD_MOSMIX_L_SINGLE_PATH = "weather/local_forecasts/mos/MOSMIX_L/single_stations/{station_id}/kml/"
 DWD_MOSMIX_SNOW_PATH = "weather/local_forecasts/mos/MOSMIX-SNOW_S/all_stations/kml/"
 
@@ -503,6 +505,16 @@ class DwdMosmixRequest(TimeseriesRequest):
             # Warned about rather than simply answered, because a path that no longer exists lists as
             # empty too, as does the 404 of a station id that does not exist. A listing that failed
             # is not that: it raises, and offline it raises `NoInternetError` (GH-2640).
+            #
+            # a station MOSMIX-L does not cover has no directory at all: told as `values` tells it, `unknown-station`,
+            # rather than left to read as no runs issued (GH-4566)
+            if dataset == "large" and warn_if_station_not_covered(
+                station_id,
+                "DWD MOSMIX-L",
+                urljoin("https://opendata.dwd.de", DWD_MOSMIX_L_STATIONS_PATH),
+                settings,
+            ):
+                return []
             log.warning(f"No MOSMIX run listed within {url}; a missing directory lists as empty")
             return []
         df = pl.DataFrame({"url": urls}, orient="col")

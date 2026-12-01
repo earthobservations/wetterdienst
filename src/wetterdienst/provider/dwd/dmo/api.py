@@ -35,6 +35,7 @@ from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.catalogue import correct_station_positions, with_wmo_id_of_station_id
 from wetterdienst.provider.dwd.dmo.metadata import DwdDmoMetadata
+from wetterdienst.provider.dwd.issue_coverage import warn_if_station_not_covered
 from wetterdienst.provider.dwd.mosmix.access import KMLReader
 from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
@@ -806,6 +807,17 @@ class DwdDmoRequest(TimeseriesRequest):
             # Warned about rather than simply answered, because a directory that does not exist lists
             # as empty too, and an unremarked `[]` would make that a fact about the station. A listing
             # that failed is not that: it raises, offline as `NoInternetError` (GH-2640)
+            #
+            # a station the product does not cover has no directory at all, and that is told as `values` tells it
+            # (`unknown-station`) rather than left to read as no runs issued (GH-4566)
+            if group is DwdDmoStationGroup.SINGLE_STATIONS and warn_if_station_not_covered(
+                station_id,
+                f"DWD DMO's {name_original}",
+                urljoin("https://opendata.dwd.de", _dmo_station_dir(name_original)),
+                settings,
+                list_remote_directory_fsspec,
+            ):
+                return []
             log.warning(f"No DMO run listed within {url}; a missing directory lists as empty")
             return []
         df = pl.DataFrame({"url": urls}, orient="col")
