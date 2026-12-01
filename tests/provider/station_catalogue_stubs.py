@@ -399,7 +399,31 @@ def _ghcn_hourly(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         "RUU71-00102,135.117,48.8,-999.9,,CHABAROWKA,,,,,XX\n"
         "RUU71-00113,104.367,52.283,-999.9,,IRKUTSK,,,,,XX\n"
     )
-    _serve(monkeypatch, ghcn_api, {"ghcnh-station-list": catalogue.encode("utf8")})
+    # the first and the last year of each station in `ghcnh-inventory.txt` (read 2026-12-01), which gives the start
+    # of each station (GH-4569); its last month is not read, the file lags by source
+    inventory = (
+        "GHCNh_ID    YEAR    JAN   FEB   MAR   APR   MAY   JUN   JUL   AUG   SEP   OCT   NOV   DEC\n"
+        "GMI0000EDDH 1928      0     0     0    30     0     0     0     0     0     0     0     0\n"
+        "GMI0000EDDH 2026   1477  1233     0     0     0     0     0     0     0     0     0     0\n"
+        "FRU65344001 1949    180   221   248   236   248   240   248   248   240   248   240   248\n"
+        "FRU65344001 2024    744   696   744   676     0     0     0     0     0     0     0     0\n"
+        "UKU68-00010 1900     93    84    93    90    93    90    93    93    90    93    90    93\n"
+        "UKU68-00010 1910     93    84    93    90    93    90    93    93    90    93    90    93\n"
+        "BRA00822001 1984      0     0     0     0     0     0     0     0     0     0     1     0\n"
+        "RUU71-00102 1878    186   168   186   180   186   180   186   186   180   186   180   186\n"
+        "RUU71-00102 1880    186   174   186   180   186   180   186   186   180   186   180   186\n"
+        "RUU71-00113 1873    112   168   180   175   182   168   178   178   176   163   168   174\n"
+        "RUU71-00113 1879    186   168   186   180   186   180   186   186   180   186   180   185\n"
+        "ARM00087500 1939      0     0     0     0     0    89    92    92    90    93    90     0\n"
+        "ARM00087500 1942     93    84    93    89    92    90    92    93     0     0     0     0\n"
+        "ARM00087869 1974      0     0     0     0     0     0     0     0     0     0     0    10\n"
+        "ARM00087869 1975      0     0     0     0     0     2     0     0     0     0     0     0\n"
+    )
+    _serve(
+        monkeypatch,
+        ghcn_api,
+        {"ghcnh-station-list": catalogue.encode("utf8"), "ghcnh-inventory": inventory.encode("utf8")},
+    )
     return _stations(NoaaGhcnRequest, ("hourly", "data"))
 
 

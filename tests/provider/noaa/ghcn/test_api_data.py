@@ -116,7 +116,7 @@ def test_api_hourly_wind_direction_999_is_no_direction(monkeypatch: pytest.Monke
     1942-01-28 14:00 reads 999 with no code and a wind speed of 4.1. The documentation words the missing precipitation
     as -9999.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -133,7 +133,11 @@ def test_api_hourly_wind_direction_999_is_no_direction(monkeypatch: pytest.Monke
         5: {"wind_direction": "999", "wind_speed": "4.1", "sea_level_pressure": "1000.0", "precipitation": "-9999.0"},
     }
     body = ghcnh_psv("ACM00078861", columns, [(f"1942-01-17T{hour:02d}:00:00", row) for hour, row in rows.items()])
-    serve(monkeypatch, api, {"ghcnh-station-list": stations, "GHCNh_ACM00078861": body})
+    serve(
+        monkeypatch,
+        api,
+        {"ghcnh-station-list": stations, "ghcnh-inventory": ghcnh_inventory(stations), "GHCNh_ACM00078861": body},
+    )
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data")],
         start=dt.datetime(1942, 1, 17, tzinfo=ZoneInfo("UTC")),
@@ -177,7 +181,7 @@ def test_api_hourly_precipitation_is_the_total_of_the_report_that_closes_the_hou
     hour's, and 02:10 a SPECI of 1.0 mm whose amount does not stand in for it. The other elements keep one reading for
     each full hour (GH-3000), the 22 rows of the temperature being 11.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -229,7 +233,11 @@ def test_api_hourly_precipitation_is_the_total_of_the_report_that_closes_the_hou
     serve(
         monkeypatch,
         api,
-        {"ghcnh-station-list": stations, "GHCNh_USW00023174": ghcnh_psv("USW00023174", columns, rows)},
+        {
+            "ghcnh-station-list": stations,
+            "ghcnh-inventory": ghcnh_inventory(stations),
+            "GHCNh_USW00023174": ghcnh_psv("USW00023174", columns, rows),
+        },
     )
     request = NoaaGhcnRequest(
         parameters=[
@@ -278,7 +286,7 @@ def test_api_hourly_has_one_reading_for_each_parameter_and_full_hour_stamped_wit
     level pressure that of the nearest report that has one: 22:59 reads 17.8 degrees, the METAR of 22:53 the 1013.7.
     The reading is stamped with the full hour it is nearest to, 22:59 with 23:00.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -322,7 +330,11 @@ def test_api_hourly_has_one_reading_for_each_parameter_and_full_hour_stamped_wit
     serve(
         monkeypatch,
         api,
-        {"ghcnh-station-list": stations, "GHCNh_USW00003017": ghcnh_psv("USW00003017", columns, rows)},
+        {
+            "ghcnh-station-list": stations,
+            "ghcnh-inventory": ghcnh_inventory(stations),
+            "GHCNh_USW00003017": ghcnh_psv("USW00003017", columns, rows),
+        },
     )
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data", "temperature_air_2m"), ("hourly", "data", "pressure_air_sea_level")],
@@ -370,7 +382,7 @@ def test_api_hourly_precipitation_of_source_412_is_kept_and_says_its_source(monk
     They are no amount of the hour, and no 3- or 6-hour total that can be told from the file. They are returned as the
     file gives them, and the source code is the only mark of them; whether to null them is open.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -401,7 +413,11 @@ def test_api_hourly_precipitation_of_source_412_is_kept_and_says_its_source(monk
     serve(
         monkeypatch,
         api,
-        {"ghcnh-station-list": stations, "GHCNh_USW00003017": ghcnh_psv("USW00003017", columns, rows)},
+        {
+            "ghcnh-station-list": stations,
+            "ghcnh-inventory": ghcnh_inventory(stations),
+            "GHCNh_USW00003017": ghcnh_psv("USW00003017", columns, rows),
+        },
     )
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data", "precipitation_amount_since_last_routine_report")],
@@ -433,7 +449,7 @@ def test_api_hourly_wind_direction_000_of_a_calm_is_null_with_the_text_the_file_
     The 0 beside 0.0 is null, with `raw:0` after the flags; the 0 beside 1.5 m/s stays, as a 0 beside a wind that blows
     does in every provider. The speed of 0.0 is a reading.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -451,7 +467,11 @@ def test_api_hourly_wind_direction_000_of_a_calm_is_null_with_the_text_the_file_
     serve(
         monkeypatch,
         api,
-        {"ghcnh-station-list": stations, "GHCNh_USW00023174": ghcnh_psv("USW00023174", columns, rows)},
+        {
+            "ghcnh-station-list": stations,
+            "ghcnh-inventory": ghcnh_inventory(stations),
+            "GHCNh_USW00023174": ghcnh_psv("USW00023174", columns, rows),
+        },
     )
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data", "wind_direction"), ("hourly", "data", "wind_speed")],
@@ -479,7 +499,7 @@ def test_api_hourly_snow_depth_is_millimeters(monkeypatch: pytest.MonkeyPatch) -
     number on, so the declared unit is what says what it is: millimeters, which the default unit target
     (centimeters) turns into 91.0.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -495,7 +515,11 @@ def test_api_hourly_snow_depth_is_millimeters(monkeypatch: pytest.MonkeyPatch) -
     serve(
         monkeypatch,
         api,
-        {"ghcnh-station-list": stations, "GHCNh_USW00026451": ghcnh_psv("USW00026451", columns, rows)},
+        {
+            "ghcnh-station-list": stations,
+            "ghcnh-inventory": ghcnh_inventory(stations),
+            "GHCNh_USW00026451": ghcnh_psv("USW00026451", columns, rows),
+        },
     )
 
     def values(options: Options) -> list[float]:
@@ -524,7 +548,7 @@ def test_api_hourly_quality_code_is_the_plain_flag_and_the_value_stays(monkeypat
     leaves out the code 1 that the Antigua file gives the wind speeds of 1988-01-27 11:00 and 1942-01-17 02:00, to have
     values without a code, which have no flag.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -565,6 +589,7 @@ def test_api_hourly_quality_code_is_the_plain_flag_and_the_value_stays(monkeypat
         api,
         {
             "ghcnh-station-list": stations,
+            "ghcnh-inventory": ghcnh_inventory(stations),
             "GHCNh_ACM00078861": ghcnh_psv("ACM00078861", columns, antigua),
             "GHCNh_USW00026451": ghcnh_psv("USW00026451", columns, anchorage),
         },
@@ -614,7 +639,7 @@ def test_api_hourly_quality_code_of_a_verdict_is_judged_by_the_check_source_in_t
     temperature of 50.0 with code 2 and source 220, in the tropics), stamped 00:00 here; the other rows are made up
     from the lists above, at 40.1 to 41.3 degrees so that no jump (the check `step`) is among them.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -655,7 +680,11 @@ def test_api_hourly_quality_code_of_a_verdict_is_judged_by_the_check_source_in_t
     serve(
         monkeypatch,
         api,
-        {"ghcnh-station-list": stations, "GHCNh_ACM00078861": ghcnh_psv("ACM00078861", columns, rows)},
+        {
+            "ghcnh-station-list": stations,
+            "ghcnh-inventory": ghcnh_inventory(stations),
+            "GHCNh_ACM00078861": ghcnh_psv("ACM00078861", columns, rows),
+        },
     )
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data", "temperature_air_2m")],
@@ -700,7 +729,7 @@ def test_api_hourly_codes_worded_for_some_parameters_are_judged_for_those_parame
     and 14 `o` of source 223 on the relative humidity; the rows here are made up from the table. Soft flags every
     verdict; hard nulls `3` and `o`, and still only flags `f`, the milder level.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -745,7 +774,11 @@ def test_api_hourly_codes_worded_for_some_parameters_are_judged_for_those_parame
     serve(
         monkeypatch,
         api,
-        {"ghcnh-station-list": stations, "GHCNh_ACM00078861": ghcnh_psv("ACM00078861", columns, rows)},
+        {
+            "ghcnh-station-list": stations,
+            "ghcnh-inventory": ghcnh_inventory(stations),
+            "GHCNh_ACM00078861": ghcnh_psv("ACM00078861", columns, rows),
+        },
     )
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data", name) for name in elements],
@@ -789,7 +822,7 @@ def test_api_hourly_measurement_and_source_codes_follow_the_quality_code(monkeyp
     the quality code 1 and source 220: the text of the sentinel stays the last token. CAMU0019904 writes the text
     `Null` for a code it has none of (source 245), which is no code.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -840,7 +873,7 @@ def test_api_hourly_measurement_and_source_codes_follow_the_quality_code(monkeyp
     serve(
         monkeypatch,
         api,
-        {"ghcnh-station-list": stations}
+        {"ghcnh-station-list": stations, "ghcnh-inventory": ghcnh_inventory(stations)}
         | {f"GHCNh_{station}": ghcnh_psv(station, columns, rows) for station, rows in files.items()},
     )
     request = NoaaGhcnRequest(
@@ -885,7 +918,7 @@ def test_api_hourly_a_value_that_is_no_number_is_null_and_does_not_raise(monkeyp
     that was none and lost the station with it. The core now reads the text as the number it writes and a cell that
     writes none as null, with one debug line for the frame.
     """
-    from tests.provider.value_stubs import ghcnh_psv, serve  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api  # noqa: PLC0415
 
     stations = (
@@ -900,7 +933,11 @@ def test_api_hourly_a_value_that_is_no_number_is_null_and_does_not_raise(monkeyp
         3: {"temperature": "21.5", "wind_speed": "1.0"},
     }
     body = ghcnh_psv("ACM00078861", columns, [(f"1942-01-17T{hour:02d}:00:00", row) for hour, row in rows.items()])
-    serve(monkeypatch, api, {"ghcnh-station-list": stations, "GHCNh_ACM00078861": body})
+    serve(
+        monkeypatch,
+        api,
+        {"ghcnh-station-list": stations, "ghcnh-inventory": ghcnh_inventory(stations), "GHCNh_ACM00078861": body},
+    )
     request = NoaaGhcnRequest(
         parameters=[("hourly", "data")],
         start=dt.datetime(1942, 1, 17, tzinfo=ZoneInfo("UTC")),
