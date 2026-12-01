@@ -138,7 +138,8 @@ export interface Badge {
 /** The moment as DWD's times are told here: UTC, to the minute */
 function utcMinute(iso: string | null): string {
   const at = iso ? timestampDate(iso) : null
-  return at ? `${at.toISOString().slice(0, 10)} ${at.toISOString().slice(11, 16)} UTC` : ''
+  // ISO 8601 to the minute, which is the same in every language: the badge's words are English, and a date in them is a standard's
+  return at ? `${at.toISOString().slice(0, 16).replace('T', ' ')} UTC` : ''
 }
 
 /** The credit of the answer in a sentence: the line the provider asks for, and the licence it states */
