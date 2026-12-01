@@ -101,7 +101,7 @@ test.describe('the map tool on a wide screen', () => {
       await more.click()
       inMenu.push(...(await nav.getByTestId('nav-more-panel').locator('a span.font-semibold').allInnerTexts()).map(name => name.trim()))
     }
-    expect([...tabs, ...inMenu]).toEqual([en.nav.meteogram, en.nav.explorer, en.nav.stripes, en.nav.radar, en.nav.history, en.nav.map, en.nav.kostra])
+    expect([...tabs, ...inMenu]).toEqual([en.nav.meteogram, en.nav.explorer, en.nav.stripes, en.nav.radar, en.nav.history, en.nav.map, en.nav.kostra, en.nav.query])
     // and it marks itself as the page one is on: its tab where it is in the row, else the More button and its item in the menu
     if (tabs.includes(en.nav.map)) {
       await expect(nav.getByRole('link', { name: en.nav.map, exact: true })).toHaveAttribute('aria-current', 'page')

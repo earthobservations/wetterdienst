@@ -1653,6 +1653,33 @@ describe('dataViewer sort of integers past 2^53', () => {
   })
 })
 
+describe('dataViewer sort of decimals', () => {
+  // a query's DECIMAL(38,12) column as plainRows writes it: a number wherever a double holds the value (the zeros of the scale are no
+  // digits), the text only for the value of 16 significant digits, which a double would round
+  const decimals = [
+    { d: 1234.5 },
+    { d: '1234567890123456.500000000000' },
+    { d: -98765.25 },
+    { d: 12.5 },
+    { d: '-1234567890123456.500000000000' },
+  ]
+
+  it('sorts a decimal of more digits than a double holds by its value among the numbers, in either direction', async () => {
+    registerEndpoint('/api/values', () => ({ values: [row] }))
+    const { wrapper, viewer } = await mountDataViewer()
+    await fetchData(viewer)
+    wrapper.findComponent(QueryPanel).vm.$emit('dataTransformed', [...decimals, { d: '3.5' }, { d: 'x' }])
+    await wrapper.vm.$nextTick()
+    const d = () => wrapper.findAll('thead th span').find(span => span.text().replace(/[↕↑↓]/g, '') === 'd')!
+    // the text '3.5' is text, as ever: after the numbers, before the other text
+    const ascending = ['-1234567890123456.500000000000', '-98765.25', '12.5', '1234.5', '1234567890123456.500000000000', '3.5', 'x']
+    await d().trigger('click')
+    expect(wrapper.findAll('tbody td').map(td => td.text())).toEqual(ascending)
+    await d().trigger('click')
+    expect(wrapper.findAll('tbody td').map(td => td.text())).toEqual(ascending.toReversed())
+  })
+})
+
 describe('dataViewer query of no rows', () => {
   it('shows an empty table for a query that returned no rows, and the fetched rows on leaving query mode', async () => {
     // the table went on showing every fetched row, as if the query had filtered nothing
@@ -1728,6 +1755,15 @@ describe('dataViewer chart of a query\'s values that are no number', () => {
     const [line, trend] = linesOf(lastDrawn().option)
     expect(line.data).toEqual([[Date.UTC(2020, 0, 1), 1.5], [Date.UTC(2020, 0, 2), 2.5]])
     expect(trend.data.map((point: [number, number]) => [point[0], Math.round(point[1] * 1e6) / 1e6])).toEqual([[Date.UTC(2020, 0, 1), 1.5], [Date.UTC(2020, 0, 2), 2.5]])
+  })
+
+  it('plots a DECIMAL(38,12) column: the numbers as they are, and a value of more digits than a double holds as its nearest number', async () => {
+    forgetDrawings()
+    const days = ['2020-01-01', '2020-01-02', '2020-01-03', '2020-01-04']
+    const { wrapper } = await withChartQuery([12.5, 1234.5, -98765.25, '1234567890123456.500000000000'].map((value, index) => ({ ...row, timestamp: `${days[index]}T00:00:00Z`, value })))
+    await showChart(wrapper, false)
+    await vi.waitFor(() => expect(drawings().length).toBeGreaterThan(0))
+    expect(linesOf(lastDrawn().option)[0].data.map((point: [number, number]) => point[1])).toEqual([12.5, 1234.5, -98765.25, 1234567890123456.5])
   })
 
   it('plots an integer past 2^53, which plainRows writes as its digits, as its number', async () => {
