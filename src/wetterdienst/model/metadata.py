@@ -586,31 +586,68 @@ def _one_dataset_prefix(kind: str, dataset: DatasetModel | None) -> str:
     return f"{dataset.resolution.name}/{dataset.name}/"
 
 
+# the letters from which the source's own name of a parameter may be what a caller wrote: a code of 2 to 4 letters
+# (`un`, `dd`, `tmin`) is reached by one edit from any short word, and none of them is a name a caller writes by
+# mistake for it
+_CODE_LETTERS = 5
+# how near a name has to be to the source's own name of a parameter: a hyphen for an underscore (`rs-ind-01`) is
+# 0.78 and one edit of a 5-letter code 0.8, but a name that is another code and a letter away (`tmax`, `hrmax`) is 0.75
+_CODE_CUTOFF = 0.76
+# how near a name has to be to a parameter where it is written in the place of the dataset: a provider's, a network's
+# or a dataset's name (`water`, `sun`, `main`) is the usual input there, and one edit of a five-letter word is 0.8
+_DATASET_SLOT_CUTOFF = 0.85
+
+
+def _letters(name: str) -> int:
+    return len(name.replace("_", ""))
+
+
+def _spelled_as(item: str, model: _NamedModel, name: str, cutoff: float, *, codes: bool) -> float | None:
+    """Give how near `item` is to a name of a parameter that it may be a spelling of, or None where it may not.
+
+    The parameter's own name is one where the quantity is kept (`_keeps_the_quantity`). The source's own name is one
+    only if `codes`, and if the caller's name or the code has `_CODE_LETTERS` letters (so that a word of 3 letters is
+    not a code of 2), and either the parameter it is the code of keeps the quantity too (`precipitationType` is no
+    `precipitation_sum`) or the code is of several words and the caller's name begins with its first (`sun_duratio` is
+    `sun_duration`, the code of `sunshine_duration`); it must be nearer than `_CODE_CUTOFF`, but for the code itself.
+    """
+    ratio = difflib.SequenceMatcher(None, name, item).ratio()
+    if name == model.name.lower():
+        return ratio if _keeps_the_quantity(item, name) and ratio >= cutoff else None
+    if not codes or not _keeps_the_quantity(item, name):
+        return None
+    if item == name:
+        # the code as it is, with the stray separator taken off (`tmax_`)
+        return ratio
+    if max(_letters(item), _letters(name)) < _CODE_LETTERS or ratio < max(cutoff, _CODE_CUTOFF):
+        return None
+    leading = name.split("_", maxsplit=1)[0]
+    begins = "_" in name and _same_token(item.split("_", maxsplit=1)[0], leading)
+    return ratio if _keeps_the_quantity(item, model.name.lower()) or begins else None
+
+
 def _closest_parameters(
-    item: str, models: list[_NamedModel], hints: int, cutoff: float = _SUGGESTION_CUTOFF
+    item: str, models: list[_NamedModel], hints: int, cutoff: float = _SUGGESTION_CUTOFF, *, codes: bool = True
 ) -> list[str]:
     """Name the parameters of a dataset a name is a near spelling of, closest first, at most `hints` of them.
 
-    As the hint of a name does, by either of its names and only of the same quantity (`_keeps_the_quantity`), but each
-    parameter once and by its own name, as that is the one to write. Others are offered beside the closest where they
-    are nearly as close (`_SECOND_HINT_MARGIN`), up to `_NEAR_HINTS_SHOWN` where `hints` allows more than one, so the
-    names are the several that the caller may mean, not a near guess padded out: a name with no statistic
-    (`discharge`) is the mean as likely as the maximum, and the mean comes first. None where none is close enough: a
+    As the hint of a name does, by either of its names and only of the same quantity (`_keeps_the_quantity`, see
+    `_spelled_as` for the source's own names), but each parameter once and by its own name, as that is the one to write.
+    Others are offered beside the closest where they are nearly as close (`_SECOND_HINT_MARGIN`), up to
+    `_NEAR_HINTS_SHOWN` where `hints` allows more than one, so the names are the several that the caller may mean, not a
+    near guess padded out: a name with no statistic (`discharge`) is the mean as likely as the maximum, and the mean
+    comes first. None for a name of nothing but statistics (`max`: of any quantity), and where none is close enough: a
     wrong guess costs a call, the list of names is the answer.
     """
-    # the source's own name is a candidate too, but it must not make a name of another quantity pass: the parameter it
-    # is the code of has to be of the quantity as well (`precipitationType` is no `precipitation_sum`)
-    candidates = {
-        name: model
-        for model in models
-        for name in _names(model)
-        if _keeps_the_quantity(item, name) and _keeps_the_quantity(item, model.name.lower())
-    }
-    close = difflib.get_close_matches(item, sorted(candidates), n=max(len(candidates), 1), cutoff=cutoff)
+    # a stray separator at either end is no part of the name
+    item = item.strip("_")
+    if not item or all(token in _STATISTICS for token in item.split("_")):
+        return []
     closest: dict[str, tuple[float, _NamedModel]] = {}
-    for name in close:
-        model = candidates[name]
-        closest.setdefault(model.name, (_closeness(item, model), model))
+    for model in models:
+        scores = [_spelled_as(item, model, name, cutoff, codes=codes) for name in _names(model)]
+        if best_of := max((score for score in scores if score is not None), default=None):
+            closest[model.name] = (best_of, model)
     if not closest:
         return _only_one_of_the_quantity(item, models)
     best = max(score for score, _ in closest.values())
@@ -632,8 +669,15 @@ def _statistics_of(tokens: list[str]) -> frozenset[str]:
 
 
 def _leads_with(token: str, other: str) -> bool:
-    """Say whether a token is another, up to a misspelling or an abbreviation of at least four letters (`precip`)."""
-    return _same_token(token, other) or (len(token) >= _ABBREVIATION_LENGTH and other.startswith(token))
+    """Say whether a token is another, up to a near misspelling or an abbreviation of four letters (`precip`).
+
+    A misspelling has to be nearer than between the words of one name (`_same_token`): `water` is no `weather`.
+    """
+    return (
+        token == other
+        or difflib.SequenceMatcher(None, token, other).ratio() >= _DATASET_SLOT_CUTOFF
+        or (len(token) >= _ABBREVIATION_LENGTH and other.startswith(token))
+    )
 
 
 def _only_one_of_the_quantity(item: str, models: list[_NamedModel]) -> list[str]:
@@ -800,15 +844,16 @@ def _as_parameter(
     for the dataset (`daily/hydrology/flow`, whose last part is the parameter): 10 of the 11 refusals of the
     measurement of GH-4575 that had no whole string. The parameter is the one written after the dataset, else
     the name itself, and is matched as a parameter of the one dataset is (`_closest_parameters`: the same quantity,
-    the words in place, the words of a statistic put aside), with a spelling that has to be nearer than for a name that
-    is known to be one (`observation` is no `sun_duration`). Where one is found the hint is its whole string. Where
-    none is, nothing is guessed: the text says that the dataset of the resolution is the one, and the parameters are
+    the words in place, the words of a statistic put aside), with the parameters' own names only and a spelling that
+    has to be nearer than for a name that is known to be one (`observation` is no `sun_duration`, `water` no
+    `weather`). Where one is found the hint is its whole string. Where none is, nothing is guessed: the text says that
+    the dataset of the resolution is the one, and the parameters are
     listed, closest first, with how to write one. Gives the hint, the parameters ranked and the form to write.
     """
     resolution = dataset.resolution
     prefix = f"{resolution.name}/{dataset.name}/"
     wanted = (parameter or item).strip().lower()
-    close = _closest_parameters(wanted, list(dataset), hints, _TOKEN_CUTOFF)
+    close = _closest_parameters(wanted, list(dataset), hints, _DATASET_SLOT_CUTOFF, codes=False)
     if close:
         offered = " or ".join(f"'{prefix}{name}'" for name in close)
         suggestion, form = f" Did you mean {offered}?", ""

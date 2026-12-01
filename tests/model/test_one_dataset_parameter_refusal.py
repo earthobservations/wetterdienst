@@ -42,8 +42,8 @@ CASES = [
     ("geosphere", "observation", "daily/data/precip", "daily/data/precipitation_amount"),
     # a near spelling
     ("geosphere", "observation", "daily/data/precipitaton_amount", "daily/data/precipitation_amount"),
-    # the source's own code, mistyped: the name to write is the parameter's own
-    ("geosphere", "observation", "daily/data/rrr", "daily/data/precipitation_amount"),
+    # the source's own code (of 5 letters or more), mistyped: the name to write is the parameter's own
+    ("geosphere", "observation", "daily/data/rf_mittelx", "daily/data/humidity_relative_mean"),
     ("ea", "hydrology", "daily/data/discharge_mea", "daily/data/discharge_mean"),
 ]
 
@@ -445,3 +445,85 @@ def test_a_hint_is_not_followed_by_the_form_nor_by_the_sentence_of_no_dataset() 
     assert "Write '" not in text
     assert "It is no dataset" not in text
     assert "Available parameters (source code in brackets): discharge_mean (flow-m-86400), " in text
+
+
+#: a provider's, a network's or a statistic's word, or a short one: no parameter, and no whole string is given for it
+NOT_A_PARAMETER = [
+    ("knmi", "observation", "monthly/sun"),
+    ("knmi", "observation", "monthly/data/sun"),
+    ("geosphere", "observation", "hourly/dwd"),
+    ("aemet", "observation", "daily/main"),
+    ("fmi", "observation", "daily/main"),
+    ("noaa", "ghcn", "daily/main"),
+    ("geosphere", "observation", "monthly/ipma"),
+    ("geosphere", "observation", "10_minutes/chmi"),
+    ("dwd", "poi", "hourly/water"),
+    ("dmi", "observation", "daily/moisture"),
+    ("aemet", "observation", "daily/max"),
+    ("chmi", "observation", "daily/max"),
+    ("aemet", "observation", "daily/min"),
+    ("ea", "hydrology", "daily/mean"),
+    ("geosphere", "observation", "daily/sum"),
+    # the same words in the place of the parameter
+    ("aemet", "observation", "daily/data/max"),
+    # the source's own name is not looked for in the place of the dataset: a provider's word is the usual input there
+    ("geosphere", "observation", "daily/rf_mittelx"),
+    # a code of 2 letters is not reached by one edit of a word of 3
+    ("geosphere", "observation", "daily/data/rrr"),
+    ("geosphere", "observation", "daily/data/mean_max"),
+]
+
+
+@pytest.mark.parametrize(("provider", "network", "asked"), NOT_A_PARAMETER)
+def test_a_word_that_is_no_parameter_gets_no_whole_string(provider: str, network: str, asked: str) -> None:
+    """A single edit reaches a 2 to 4 letter source code from a short word, and a statistic fits any quantity."""
+    text = _refusal(provider, network, asked)
+    assert "Did you mean" not in text
+    assert f"Write '{asked.split('/', maxsplit=1)[0]}/data/<name>'." in text
+
+
+#: a misspelling of a source's own name of several words reaches its parameter
+MISSPELLED_CODES = [
+    ("rmi", "observation", "daily/data/sun_duratio", "daily/data/sunshine_duration"),
+    ("noaa", "ghcn", "hourly/data/dew_point_temperaturex", "hourly/data/temperature_dew_point_2m"),
+    ("aemet", "observation", "monthly/data/tm_mesx", "monthly/data/temperature_air_mean_2m"),
+    ("aemet", "observation", "hourly/data/pres_nma", "hourly/data/pressure_air_sea_level"),
+    ("dmi", "observation", "daily/data/mean_vapour_pressur", "daily/data/pressure_vapor_mean"),
+    ("dmi", "observation", "daily/data/mean_tempx", "daily/data/temperature_air_mean_2m"),
+    ("dwd", "poi", "hourly/data/past_weather_1x", "hourly/data/weather_past"),
+    # a hyphen for an underscore, and the code with a stray separator
+    ("dwd", "observation", "1_minute/precipitation/rs-ind-01", "1_minute/precipitation/precipitation_index"),
+    ("aemet", "observation", "daily/data/tmax_", "daily/data/temperature_air_max_2m"),
+]
+
+
+@pytest.mark.parametrize(("provider", "network", "asked", "whole"), MISSPELLED_CODES)
+def test_a_misspelled_source_name_reaches_its_parameter(provider: str, network: str, asked: str, whole: str) -> None:
+    """The base gave the bare code; the whole string is the parameter that code names, and no other."""
+    assert _hint(_refusal(provider, network, asked)) == f"'{whole}'"
+
+
+def test_a_code_of_another_quantity_does_not_come_with_a_name_that_shares_its_first_word() -> None:
+    """`precipitation_sum` shares its first word with `precipitationType`, a code of one word: that is no way in."""
+    text = _refusal("dwd", "road", "15_minutes/data/precipitation_sum")
+    assert _hint(text) == "'15_minutes/data/precipitation_amount'"
+
+
+def test_a_code_of_four_letters_is_reached_by_one_edit_and_not_by_a_neighbour() -> None:
+    """`tmaxx` is `tmax`, the code of the maximum air temperature, not `hrmax`, that of the relative humidity."""
+    assert _hint(_refusal("aemet", "observation", "daily/data/tmaxx")) == "'daily/data/temperature_air_max_2m'"
+    assert "Did you mean" not in _refusal("aemet", "observation", "daily/data/tmx")
+
+
+def test_a_code_that_is_another_code_and_a_letter_away_is_not_the_one_written() -> None:
+    """`tmaxx` is 0.73 from `hrmaxx`: with no code of its own in the dataset it is no hint, as one edit (0.9) is."""
+    models: Any = [SimpleNamespace(name="humidity_relative_max", name_original="hrmaxx")]
+    assert _closest_parameters("tmaxx", models, 2) == []
+    assert _closest_parameters("hrmaxxx", models, 2) == ["humidity_relative_max"]
+
+
+def test_a_name_of_statistics_alone_is_no_hint_even_where_a_code_is_near() -> None:
+    """`maximum` is 0.92 from a code of 6 letters of another quantity: a statistic fits any of them."""
+    models: Any = [SimpleNamespace(name="wind_speed_max", name_original="maximu")]
+    assert _closest_parameters("maximum", models, 2) == []
+    assert _closest_parameters("maximu_x", models, 2) == []
