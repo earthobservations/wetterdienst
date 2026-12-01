@@ -217,6 +217,8 @@ Each warning shows the time DWD issued it, and the page the time it last asked. 
 where DWD writes them (German, English, Spanish and French as products of their own, Polish from the multilingual one);
 in any other language DWD's German text is shown, with a note. The link carries the chip (`warnings=1`).
 
+The warnings for a place are also a badge, an image for a README or a status page: see "What the app serves itself" below (`/warnings.svg`).
+
 ### Large selections
 
 The Explorer asks the REST API, so a request it makes is held to the [limits](restapi.md#limits) of the backend, and it
@@ -528,6 +530,54 @@ that is not valid (the image names it, not its value), `400` for a record too sh
 backend that failed, answered something that is no answer, or is busy (`Cache-Control: no-store`, and `Retry-After`); the others are kept for five
 minutes. The route is not counted by the limit per client (a refusal would be a `429` with a JSON body where an image stands).
 Like the other routes of the app's server it is not part of the backend's API.
+
+DWD's weather warnings for a place are a badge too, for a page that can show an image and no script (a README, a wiki, a status
+page, an e-mail): `GET /warnings.svg?lat=53.55&lon=9.99` answers a small SVG in the style of a badge of shields.io, 20 px high,
+the label on the left and the answer on the right. It asks the backend's `GET /api/alerts` (the community product, as the
+[Weather warnings](#weather-warnings) of the app do) with the rules of the API: a point (`lat` and `lon`, both or none, rounded to
+four decimals, 11 m), a `name` as `alerts` takes it (DWD's German names, matched as words in the areas of the warnings in force, or a
+warn cell id), or both, and `language` (`en`, the default, `de`, `es`, `fr` or `mul`: the language of DWD's names of the events in the
+description; the words of the badge are English). `label` replaces the left part, which is "DWD" and the name (or the point) otherwise,
+up to 32 characters.
+
+| The badge says | Fill | When |
+|---|---|---|
+| `no warnings` | green | a point that no warning of DWD in force or announced has an area for |
+| `2 warnings, orange` | DWD's colour of the highest level (yellow, orange, red, dark red) and the word of it | the warnings in force or announced for the place; `1 announced, red` where none is in force yet; DWD's preliminary information on severe weather is counted apart (`preliminary info` where it is all there is, in its own colour) |
+| `none found` | blue | a `name` (alone or with a point) that no warning lists: a name is matched with the areas of the warnings in force and with no other, so a place without a warning and a name that is not DWD's own (`München`, not `Munich`) look alike. This is no all-clear, and the badge is not green: ask by point to be sure |
+| `Germany only` | blue | a point outside Germany and the sea round it (the box of DWD's network, 3° to 16° E and 47° to 56° N): no source of warnings covers it, and the backend is not asked |
+| `unavailable`, `invalid request` | grey | the badge could not be made, with the status of the failure (never a broken image) |
+
+Both parts carry their own colours, so the badge reads on a light page and on a dark one (the text is white or near black as the
+fill needs, 4.5:1 at least; level 3's red is a shade darker than DWD's, `#d32f2f` for `#e53935`, for that). The text is in the
+image, in its `<title>` (the label and the answer, as the accessible name has to hold the words that are seen) and in its `<desc>`:
+what DWD has for the place, how many are in force and how many announced, the highest level, the events with their levels (up to
+six), when DWD last issued a warning, and DWD's credit line and licence. A point is not matched to the warnings that name only an area
+(the sea, a coast), which the description says.
+
+To show it in Markdown (the README of a repository, a wiki) or in HTML:
+
+```markdown
+![DWD weather warnings for Hamburg](https://wetterdienst.eobs.org/warnings.svg?lat=53.55&lon=9.99&label=Hamburg)
+```
+
+```html
+<img src="https://wetterdienst.eobs.org/warnings.svg?lat=53.55&amp;lon=9.99&amp;label=Hamburg" alt="DWD weather warnings for Hamburg" height="20"/>
+```
+
+Warnings change within minutes, and DWD renews its snapshot every five: the answer carries `Cache-Control: public, max-age=300` and an
+`ETag` (a request that holds it is a `304`), and the server keeps what it read of a place for the same five minutes and no longer, so
+that many views of one badge ask the backend once (at most 500 places, the one used longest ago going first; what is kept is the
+warnings without their outlines, and only an answer that is whole: a backend that failed, answered something that is no answer or
+said that a part of the data was skipped is passed on and read again by the next request). A badge can thus be up to ten minutes
+behind DWD. The time in the description is that of DWD's last issue, not of the reading, so the `ETag` stays the same until the
+warnings change. A failure is `Cache-Control: no-store` with a `Retry-After` (`502`, `503` for a busy server, `504`, `429`);
+a request that is wrong (`422`, the badge names the parameter, not its value) is kept five minutes, and a place outside Germany an hour.
+Every answer carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` and `X-Content-Type-Options: nosniff`.
+As the stripes' image, the route is not counted by the limit per client (a refusal would be a `429` with a JSON body where an image
+stands); its reads wait in a queue of its own, two at a time with eight waiting (a read beyond that is a `503` badge with a
+`Retry-After` of 10 seconds), apart from the queues of the stripes and the `/_ghcn` routes. Like them it is not part of the
+backend's API.
 
 The app does not forward the cookies or the `Authorization` of a client to the backend, on `/api` or on `/mcp`.
 The `/api` and `/mcp` proxies are for their own path of the backend and nothing else: a request whose path resolves

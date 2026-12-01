@@ -2,14 +2,16 @@ import type { StripesFetch, StripesSource } from '../../app/utils/stripes-source
 import type { StripesKind, StripesStation, StripesValuesResponse } from '../../shared/types/api'
 import type { AnnualSource, ReadQueue } from './ghcnRoutes'
 import type { BackendRead } from './ghcnStripes'
-import { createHash } from 'node:crypto'
+import type { ImageEvent } from './imageRoute'
 import { checkStripesWindow, StripesRefusedError } from '../../app/utils/stripes-scale'
 import { DWD_STRIPES_PARAMETER, fetchStripes } from '../../app/utils/stripes-source'
-import { DEFAULT_HEIGHT, DEFAULT_WIDTH, MAX_HEIGHT, MAX_LABEL_LENGTH, MAX_WIDTH, MIN_HEIGHT, MIN_WIDTH, stripesErrorSvg, stripesSvg, tidyText } from '../../app/utils/stripes-svg'
+import { DEFAULT_HEIGHT, DEFAULT_WIDTH, MAX_HEIGHT, MAX_LABEL_LENGTH, MAX_WIDTH, MIN_HEIGHT, MIN_WIDTH, stripesErrorSvg, stripesSvg } from '../../app/utils/stripes-svg'
+import { tidyText } from '../../app/utils/svg-text'
 import { stripesUnitTargets } from '../../app/utils/unit-targets'
 import { useApiBase } from './apiBase'
 import { busyProblem, parseAnnualQuery, sharedAnnualSource } from './ghcnRoutes'
 import { backendReader, GHCN_TTL_MS, UpstreamProblem } from './ghcnStripes'
+import { closedBy, expectObject, ifNoneMatchHits, imageEtag, queryText, setImageHeaders } from './imageRoute'
 import { requestIdOf } from './requestId'
 import { AbortedError, createLimiter, TtlCache } from './ttlCache'
 
@@ -54,8 +56,6 @@ export const STRIPES_MAX_WAITING_READS = 8
 const STRIPES_MAX_WAIT_MS = 30_000
 /** What a browser keeps the picture of a station's remembered absence for is `STRIPES_ERROR_MAX_AGE_SECONDS`; this many stations are remembered */
 const UNKNOWN_ENTRIES = 500
-/** What an image may do: nothing; its own style attributes are inline */
-export const STRIPES_IMAGE_CSP = 'default-src \'none\'; style-src \'unsafe-inline\''
 
 const KINDS: readonly StripesKind[] = ['temperature', 'precipitation']
 /** DWD's station numbers are five digits; one with fewer is padded, as the API reads it */
@@ -75,19 +75,13 @@ export interface StripesSvgRequest {
   label: string
 }
 
-/** The one string of a query value (`?a=1&a=2` is the first), else undefined */
-function textOf(value: unknown): string | undefined {
-  const first = Array.isArray(value) ? value[0] : value
-  return typeof first === 'string' ? first : undefined
-}
-
 function refuse(parameter: string, msg: string): never {
   throw new StripesRefusedError(422, `${parameter}: ${msg}`, [{ loc: ['query', parameter], msg }])
 }
 
 /** A whole number in `[min, max]`, or the default where the parameter is not there; anything else is refused */
 function integerOf(query: Record<string, unknown>, parameter: string, fallback: number | null, min: number, max: number): number | null {
-  const text = textOf(query[parameter])
+  const text = queryText(query[parameter])
   if (text === undefined || text === '')
     return fallback
   if (!/^-?\d{1,6}$/.test(text.trim()) || Number(text) < min || Number(text) > max)
@@ -98,7 +92,7 @@ function integerOf(query: Record<string, unknown>, parameter: string, fallback: 
 /** The size the request names, where it is one: the size of the image that tells a failure, so that it takes the place of the stripes */
 export function stripesSvgSize(query: Record<string, unknown>): { width: number, height: number } {
   const size = (parameter: string, fallback: number, min: number, max: number) => {
-    const text = textOf(query[parameter])
+    const text = queryText(query[parameter])
     const number = text !== undefined && /^\d{1,6}$/.test(text.trim()) ? Number(text) : Number.NaN
     return number >= min && number <= max ? number : fallback
   }
@@ -113,15 +107,15 @@ export function stripesSvgSize(query: Record<string, unknown>): { width: number,
  * @throws {StripesRefusedError} A 422 that names the parameter that is wrong
  */
 export function parseStripesSvgQuery(query: Record<string, unknown>): StripesSvgRequest {
-  const provider = textOf(query.provider) || 'dwd'
-  const network = textOf(query.network) || (provider === 'noaa' ? 'ghcn' : 'observation')
+  const provider = queryText(query.provider) || 'dwd'
+  const network = queryText(query.network) || (provider === 'noaa' ? 'ghcn' : 'observation')
   const source: StripesSource | undefined = provider === 'dwd' && network === 'observation' ? 'dwd' : provider === 'noaa' && network === 'ghcn' ? 'ghcn' : undefined
   if (!source)
     refuse(provider === 'dwd' || provider === 'noaa' ? 'network' : 'provider', 'Input should be provider=dwd with network=observation, or provider=noaa with network=ghcn')
-  const kind = textOf(query.kind) || 'temperature'
+  const kind = queryText(query.kind) || 'temperature'
   if (!KINDS.includes(kind as StripesKind))
     refuse('kind', 'Input should be \'temperature\' or \'precipitation\'')
-  const given = (textOf(query.station) ?? '').trim()
+  const given = (queryText(query.station) ?? '').trim()
   if (!given)
     refuse('station', 'Field required')
   if (!(source === 'dwd' ? DWD_STATION : GHCN_STATION).test(given))
@@ -130,7 +124,7 @@ export function parseStripesSvgQuery(query: Record<string, unknown>): StripesSvg
   const endYear = integerOf(query, 'end_year', null, 1, 9999)
   // a window whose end does not follow its start is refused before anything is read, as the page's own check does
   checkStripesWindow(startYear, endYear)
-  const label = textOf(query.label) ?? ''
+  const label = queryText(query.label) ?? ''
   if ([...label].length > MAX_LABEL_LENGTH * 4)
     refuse('label', `Input should be at most ${MAX_LABEL_LENGTH} characters`)
   return {
@@ -208,37 +202,6 @@ function unexpected(raised: unknown, requestId: string): StripesSvgFailure {
   return { status: 502, detail: 'The data provider answered something unexpected', retryAfter: 30 }
 }
 
-/** What the backend answered, if it is a JSON object: a `null`, a number or a list is no answer of its generic API, and is told as a failure of the provider's side, never as no data */
-function expectObject(answer: unknown, url: string): Record<string, unknown> {
-  if (!answer || typeof answer !== 'object' || Array.isArray(answer))
-    throw new UpstreamProblem(502, { type: 'urn:wetterdienst:problem:upstream-failed', title: 'Bad Gateway', status: 502, detail: `The backend answered ${url} with something that is no answer.` }, 30)
-  return answer as Record<string, unknown>
-}
-
-type EventOf = Parameters<Parameters<typeof defineEventHandler>[0]>[0]
-
-/** Aborts where the client closes the connection before the answer is sent: the reads that only it waits for are given up */
-function closedBy(event: EventOf): AbortSignal {
-  const controller = new AbortController()
-  event.node.res.once('close', () => {
-    if (!event.node.res.writableEnded)
-      controller.abort()
-  })
-  return controller.signal
-}
-
-/** The strong validator of a body: the same picture has the same ETag, on any process */
-export function stripesSvgEtag(body: string): string {
-  return `"${createHash('sha256').update(body).digest('base64url').slice(0, 27)}"`
-}
-
-/** Whether the request's `If-None-Match` names `etag` (a list of them, weak ones too, or `*`) */
-export function ifNoneMatchHits(header: string | undefined, etag: string): boolean {
-  if (!header)
-    return false
-  return header.split(',').some(candidate => candidate.trim() === '*' || candidate.trim().replace(/^W\//, '') === etag)
-}
-
 interface Handlers {
   /** Reads the backend, as `backendReader` does; the tests give another */
   reader?: (apiBase: string, requestId: string, signal?: AbortSignal) => BackendRead
@@ -297,17 +260,9 @@ export function stripesSvgHandler({
     }
   }
 
-  /** The headers every answer has: an image that nothing may run in, that a browser does not take for anything else */
-  function imageHeaders(event: EventOf, requestId: string) {
-    setResponseHeader(event, 'content-type', 'image/svg+xml; charset=utf-8')
-    setResponseHeader(event, 'content-security-policy', STRIPES_IMAGE_CSP)
-    setResponseHeader(event, 'x-content-type-options', 'nosniff')
-    setResponseHeader(event, 'x-request-id', requestId)
-  }
-
-  function sendFailure(event: EventOf, requestId: string, failure: StripesSvgFailure, size: { width: number, height: number }): string {
+  function sendFailure(event: ImageEvent, requestId: string, failure: StripesSvgFailure, size: { width: number, height: number }): string {
     setResponseStatus(event, failure.status)
-    imageHeaders(event, requestId)
+    setImageHeaders(event, requestId)
     // a wrong request stays wrong and a station that is not there is told for a while; what is the server's or the provider's to answer is asked again
     setResponseHeader(event, 'cache-control', failure.status < 500 && failure.status !== 429 ? `public, max-age=${STRIPES_ERROR_MAX_AGE_SECONDS}` : 'no-store')
     if (failure.retryAfter)
@@ -356,10 +311,10 @@ export function stripesSvgHandler({
       const body = stripesSvg(named, { kind: request.kind, width: request.width, height: request.height, label: request.label })
       if (!body)
         return sendFailure(event, requestId, { status: 400, detail: 'Fewer than two years with data in this window' }, size)
-      const etag = stripesSvgEtag(body)
+      const etag = imageEtag(body)
       setResponseHeader(event, 'etag', etag)
       setResponseHeader(event, 'cache-control', `public, max-age=${STRIPES_MAX_AGE_SECONDS}`)
-      imageHeaders(event, requestId)
+      setImageHeaders(event, requestId)
       if (ifNoneMatchHits(getRequestHeader(event, 'if-none-match'), etag)) {
         setResponseStatus(event, 304)
         return ''

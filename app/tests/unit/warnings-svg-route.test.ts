@@ -1,0 +1,916 @@
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BADGE_FILLS, LEVEL_FILLS } from '../../app/utils/warnings-badge'
+import { ALERTS, alertsAnswer, emptyAlerts } from '../helpers/warnings-answer'
+
+// `GET /warnings.svg` (GH-4582), run for real on an h3 server with Nitro's auto-imports given as globals, and the backend a server of this test that
+// answers as its `/api/alerts` does: what a README's image proxy sees is read off a real response, and what the backend is asked is noted.
+const nuxtRequire = createRequire(createRequire(import.meta.url).resolve('nuxt/package.json'))
+const h3 = nuxtRequire('h3') as typeof import('h3')
+
+const config = { apiBase: '' }
+let backendServer: Server
+const mounted: Server[] = []
+let mount: (options?: { now?: () => Date, queue?: unknown, reader?: unknown }) => Promise<void>
+let app: string
+let backend: string
+let closed: string
+
+interface Seen { path: string, query: URLSearchParams }
+const seen: Seen[] = []
+type Answer = (request: IncomingMessage, response: ServerResponse, query: URLSearchParams) => void
+let answer: Answer | null = null
+
+type Fixture = typeof ALERTS[number]
+/** The clock of the tests: the warnings of the fixture are relative to it */
+const NOW = Date.parse('2026-12-01T12:00:00Z')
+let clock = NOW
+const [WIND, THUNDER, FOG, NEAR_GALE, PRELIMINARY, GLAZE] = [0, 1, 2, 3, 4, 5].map(index => ALERTS[index]!) as [Fixture, Fixture, Fixture, Fixture, Fixture, Fixture]
+/** The point of the tests: Hamburg */
+const POINT = 'lat=53.55&lon=9.99'
+
+/** What the backend answers for a place, which it filters itself: the alerts the test names, the quiet day's where none */
+let alerts: typeof ALERTS = []
+
+function respond(response: ServerResponse, status: number, body: unknown, type = 'application/json') {
+  response.writeHead(status, { 'content-type': type })
+  response.end(typeof body === 'string' ? body : JSON.stringify(body))
+}
+
+function backendHandler(request: IncomingMessage, response: ServerResponse): void {
+  const url = new URL(request.url ?? '/', 'http://backend')
+  seen.push({ path: url.pathname, query: url.searchParams })
+  if (answer) {
+    answer(request, response, url.searchParams)
+    return
+  }
+  respondDefault(response, url)
+}
+
+function respondDefault(response: ServerResponse, url: URL): void {
+  if (url.pathname === '/api/alerts')
+    respond(response, 200, alertsAnswer({ now: NOW, alerts, language: url.searchParams.get('language') ?? 'en' }))
+  else
+    respond(response, 404, { type: 'urn:wetterdienst:problem:not-found', title: 'Not Found', status: 404, detail: 'Not Found' })
+}
+
+async function raw(path: string, headers: Record<string, string> = {}) {
+  const response = await fetch(`${app}${path}`, { headers })
+  const text = await response.text()
+  return { status: response.status, headers: response.headers, text }
+}
+
+/** The parts of a badge: what it says on the left and the right, the colours of its two parts, and the sentences */
+const decode = (text: string | undefined) => text?.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&apos;', '\'').replaceAll('&amp;', '&')
+
+function badge(svg: string) {
+  const texts = [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map(match => decode(match[1])!)
+  const fills = [...svg.matchAll(/<rect [^>]*fill="(#[0-9a-f]{6})"/g)].map(match => match[1]!)
+  return {
+    label: texts[0],
+    value: texts[1],
+    labelFill: fills[0],
+    fill: fills[1],
+    title: decode(/<title id="title">([^<]*)<\/title>/.exec(svg)?.[1]),
+    desc: decode(/<desc id="desc">([^<]*)<\/desc>/.exec(svg)?.[1]),
+    ink: /<text [^>]*fill="(#[0-9a-f]{6})"[^>]*>[^<]*<\/text><\/g><\/svg>$/.exec(svg)?.[1],
+  }
+}
+
+const listen = (server: Server) => new Promise<string>(resolve => server.listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server.address() as AddressInfo).port}`)))
+const close = (server: Server) => new Promise<void>(resolve => server.close(() => resolve()))
+
+const reads = () => seen.filter(read => read.path === '/api/alerts')
+/** A point in Germany for each index, so that a test that asks twice asks for two places and the server's memory does not answer the second */
+const point = (index: number) => `lat=${(50 + index / 100).toFixed(2)}&lon=9`
+
+beforeAll(async () => {
+  for (const [name, value] of Object.entries({
+    defineEventHandler: h3.defineEventHandler,
+    getQuery: h3.getQuery,
+    getRequestHeader: h3.getRequestHeader,
+    setResponseStatus: h3.setResponseStatus,
+    setResponseHeader: h3.setResponseHeader,
+    useRuntimeConfig: () => config,
+  }))
+    vi.stubGlobal(name, value)
+  const { warningsBadgeHandler } = await import('../../server/utils/warningsBadge')
+  const { createAnnualSource, ghcnAnnualHandler } = await import('../../server/utils/ghcnRoutes')
+  const { backendReader } = await import('../../server/utils/ghcnStripes')
+  backendServer = createServer(backendHandler)
+  backend = await listen(backendServer)
+  const deadServer = createServer()
+  closed = await listen(deadServer)
+  await close(deadServer)
+
+  // each test has a route of its own, so that what one kept is not served to the next
+  mount = async ({ now, queue, reader } = {}) => {
+    const router = h3.createApp()
+    router.use('/warnings.svg', warningsBadgeHandler({ now: now ?? (() => new Date(clock)), ...(queue ? { queue: queue as never } : {}), ...(reader ? { reader: reader as never } : {}) }))
+    // the route of the map and the page, to see what the badge's reads do to it
+    router.use('/_ghcn/annual', ghcnAnnualHandler({ source: createAnnualSource({ reader: backendReader }) }))
+    const server = createServer(h3.toNodeListener(router))
+    mounted.push(server)
+    app = await listen(server)
+  }
+})
+
+beforeEach(async () => {
+  seen.length = 0
+  answer = null
+  alerts = []
+  clock = NOW
+  config.apiBase = `${backend}/api`
+  await mount()
+})
+
+afterEach(async () => {
+  await Promise.all(mounted.splice(0).map(close))
+})
+
+afterAll(async () => {
+  vi.unstubAllGlobals()
+  // a read the app gave up (a client that left) may still be open at the backend
+  backendServer.closeAllConnections()
+  await close(backendServer)
+})
+
+describe('the badge of a point', () => {
+  it('is green and says "no warnings" for a place no warning has an area for, with the point in the label', async () => {
+    const { status, text, headers } = await raw(`/warnings.svg?${POINT}`)
+
+    expect(status).toBe(200)
+    expect(headers.get('content-type')).toBe('image/svg+xml; charset=utf-8')
+    expect(text).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="\d+" height="20" viewBox="0 0 \d+ 20" role="img"/)
+    const parts = badge(text)
+    expect(parts.label).toBe('DWD · 53.55, 9.99')
+    expect(parts.value).toBe('no warnings')
+    expect(parts.fill).toBe(BADGE_FILLS.clear)
+    expect(parts.title).toBe('DWD · 53.55, 9.99: no warnings')
+    expect(parts.desc).toContain('No warning of DWD has an area that contains the point 53.55, 9.99.')
+    // what it does not say: a warning that names only an area is not matched to a point, and DWD warns for Germany
+    expect(parts.desc).toContain('Warnings that name only an area (the sea, a coast) are not matched to a point.')
+    expect(parts.desc).toContain('cover Germany and the sea round its coast')
+  })
+
+  it('asks the backend for the community product, in English, with the point and nothing else', async () => {
+    await raw(`/warnings.svg?${POINT}`)
+
+    expect(reads()).toHaveLength(1)
+    expect(Object.fromEntries(reads()[0]!.query)).toEqual({ granularity: 'community', language: 'en', latitude: '53.55', longitude: '9.99' })
+  })
+
+  it('counts the warnings of the answer and gives the highest level in DWD\'s colour and in a word', async () => {
+    alerts = [FOG, WIND, THUNDER]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('3 warnings, red')
+    expect(parts.fill).toBe(LEVEL_FILLS[3])
+    expect(parts.title).toBe('DWD · 53.55, 9.99: 3 warnings, red')
+    expect(parts.desc).toContain('DWD has 3 warnings for the point 53.55, 9.99: 3 in force, 0 announced.')
+    expect(parts.desc).toContain('The highest level is 3 of 4 (red).')
+    // the events in the language asked for, the most severe first, with the level
+    expect(parts.desc).toContain('thunderstorm (level 3), wind gusts (level 2), fog (level 1).')
+    expect(parts.desc).toContain('DWD last issued a warning at 2026-12-01 11:45 UTC.')
+    expect(parts.desc).toContain('Source: Deutscher Wetterdienst (Creative Commons Attribution 4.0 International).')
+  })
+
+  it.each([
+    [{ ...FOG }, '1 warning, yellow', 1],
+    [{ ...WIND }, '1 warning, orange', 2],
+    [{ ...THUNDER }, '1 warning, red', 3],
+    [{ ...THUNDER, severity: 'Extreme' }, '1 warning, dark red', 4],
+  ])('has the colour of the level of the highest warning: %#', async (alert, value, level) => {
+    alerts = [alert as typeof FOG]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe(value)
+    expect(parts.fill).toBe(LEVEL_FILLS[level as 1])
+  })
+
+  it('writes the text in the ink that reads on the fill: dark on DWD\'s yellow and orange, white on its red and dark pink and on the green', async () => {
+    let index = 0
+    const ink = async (alert?: typeof FOG) => {
+      alerts = alert ? [alert] : []
+      return badge((await raw(`/warnings.svg?${point(index++)}`)).text).ink
+    }
+    expect(await ink(FOG)).toBe('#1f2328')
+    expect(await ink(WIND)).toBe('#1f2328')
+    expect(await ink(THUNDER)).toBe('#ffffff')
+    expect(await ink({ ...THUNDER, severity: 'Extreme' })).toBe('#ffffff')
+    expect(await ink()).toBe('#ffffff')
+  })
+
+  it('does not count a warning that is over, and counts one that is announced, which it says where none is in force', async () => {
+    const over = { ...FOG, alert_id: 'over', onsetHours: -6, endHours: -1 }
+    alerts = [over, GLAZE]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    // the glaze begins in 3 hours: announced, not in force; the fog ended an hour ago
+    expect(parts.value).toBe('1 announced, red')
+    expect(parts.desc).toContain('DWD has 1 warning for the point 53.55, 9.99: 0 in force, 1 announced.')
+    expect(parts.desc).not.toContain('fog')
+    // a warning that is in force too: the highest is still the announced glaze, and the badge counts both
+    alerts = [over, GLAZE, WIND]
+    expect(badge((await raw(`/warnings.svg?${point(1)}`)).text).value).toBe('2 warnings, red')
+  })
+
+  it('reads the glaze that is announced, in force and over as the clock moves, the server asking the backend again after 5 minutes', async () => {
+    alerts = [GLAZE]
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('1 announced, red')
+    // 4 hours on the glaze (from +3 h to +9 h) is in force
+    clock = NOW + 4 * 3_600_000
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('1 warning, red')
+    // 10 hours on it is over
+    clock = NOW + 10 * 3_600_000
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('no warnings')
+    expect(reads()).toHaveLength(3)
+  })
+
+  it('judges what is in force at the moment it answers, not at the moment it read: a warning that ends inside the 5 minutes the read is kept is over', async () => {
+    // it ends in 3 minutes
+    alerts = [{ ...FOG, alert_id: 'short', endHours: 0.05 }]
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('1 warning, yellow')
+    clock = NOW + 4 * 60_000
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('no warnings')
+    expect(reads()).toHaveLength(1)
+  })
+
+  it('counts the preliminary information on severe weather apart: a badge of it alone says so, in its own colour, and no level is taken from it', async () => {
+    alerts = [PRELIMINARY]
+    let parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('preliminary info')
+    expect(parts.fill).toBe(LEVEL_FILLS.preliminary)
+    expect(parts.desc).toContain('preliminary information on severe weather')
+    alerts = [PRELIMINARY, FOG]
+    parts = badge((await raw(`/warnings.svg?${point(1)}`)).text)
+    // the warning's yellow, and the preliminary information is told in the description
+    expect(parts.value).toBe('1 warning, yellow')
+    expect(parts.desc).toContain('Also 1 message of preliminary information on severe weather.')
+  })
+
+  it('names the level where DWD gives none: grey, and "level not given"', async () => {
+    alerts = [{ ...FOG, severity: 'Unknown' }]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('1 warning, level not given')
+    expect(parts.fill).toBe(LEVEL_FILLS.unknown)
+    expect(parts.desc).toContain('The level of the highest is not given.')
+  })
+
+  it('names at most six events and counts the others', async () => {
+    alerts = Array.from({ length: 8 }, (_, index) => ({ ...WIND, alert_id: `wind-${index}` }))
+    const { desc } = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(desc!.match(/wind gusts/g)).toHaveLength(6)
+    expect(desc).toContain('and 2 more.')
+  })
+
+  it('tells a warning of a language: the events are DWD\'s own words in the product asked for, the badge\'s are English', async () => {
+    alerts = [THUNDER]
+    const german = badge((await raw(`/warnings.svg?${POINT}&language=de`)).text)
+    const multi = badge((await raw(`/warnings.svg?${POINT}&language=mul`)).text)
+
+    expect(Object.fromEntries(reads()[0]!.query).language).toBe('de')
+    expect(Object.fromEntries(reads()[1]!.query).language).toBe('mul')
+    expect(german.desc).toContain('GEWITTER (level 3)')
+    // `mul` writes the first block in German
+    expect(multi.desc).toContain('GEWITTER (level 3)')
+    expect(german.value).toBe('1 warning, red')
+  })
+})
+
+describe('the badge of a name', () => {
+  it('asks the backend for the name as `alerts` takes it, names the badge by it, and counts what the backend names', async () => {
+    alerts = [THUNDER]
+    const parts = badge((await raw('/warnings.svg?name=Hamburg')).text)
+
+    expect(Object.fromEntries(reads()[0]!.query)).toEqual({ granularity: 'community', language: 'en', name: 'Hamburg' })
+    expect(parts.label).toBe('DWD · Hamburg')
+    expect(parts.value).toBe('1 warning, red')
+    expect(parts.desc).toContain('for an area named \'Hamburg\'')
+  })
+
+  it('counts a warning for the sea, which has no polygon and which only a name finds', async () => {
+    alerts = [NEAR_GALE]
+    const parts = badge((await raw('/warnings.svg?name=Ostfriesische%20K%C3%BCste')).text)
+
+    expect(parts.value).toBe('1 warning, yellow')
+    expect(parts.desc).toContain('near gale (level 1)')
+  })
+
+  it('is blue and says "none found", never green, where no warning lists the name: a name that matches nothing is no all-clear', async () => {
+    const parts = badge((await raw('/warnings.svg?name=Munich')).text)
+
+    expect(parts.value).toBe('none found')
+    expect(parts.fill).toBe(BADGE_FILLS.info)
+    expect(parts.fill).not.toBe(BADGE_FILLS.clear)
+    expect(parts.desc).toContain('No warning of DWD lists an area named \'Munich\'.')
+    expect(parts.desc).toContain('this is no all-clear')
+    expect(parts.desc).toContain('Ask by point')
+  })
+
+  it('is as careful with a point and a name together: both go to the backend, and none found is blue', async () => {
+    const parts = badge((await raw(`/warnings.svg?${POINT}&name=Hamburg`)).text)
+
+    expect(Object.fromEntries(reads()[0]!.query)).toEqual({ granularity: 'community', language: 'en', latitude: '53.55', longitude: '9.99', name: 'Hamburg' })
+    expect(parts.label).toBe('DWD · Hamburg')
+    expect(parts.value).toBe('none found')
+    expect(parts.desc).toContain('the point 53.55, 9.99 and an area named \'Hamburg\'')
+  })
+
+  it('takes the label of the request in place of the place', async () => {
+    const parts = badge((await raw(`/warnings.svg?${POINT}&label=${encodeURIComponent('Hamburg Hbf')}`)).text)
+
+    expect(parts.label).toBe('Hamburg Hbf')
+    expect(parts.title).toBe('Hamburg Hbf: no warnings')
+  })
+})
+
+describe('a place outside Germany', () => {
+  it.each([
+    ['Paris', 'lat=48.85&lon=2.35'],
+    ['Madrid', 'lat=40.4&lon=-3.7'],
+    ['Reykjavik', 'lat=64.1&lon=-21.9'],
+    ['the south', 'lat=-33.9&lon=151.2'],
+    ['a point and a name', 'lat=48.85&lon=2.35&name=Hamburg'],
+  ])('says that DWD\'s warnings do not cover %s and asks the backend nothing', async (_name, query) => {
+    const { status, text, headers } = await raw(`/warnings.svg?${query}`)
+
+    expect(status).toBe(200)
+    const parts = badge(text)
+    expect(parts.value).toBe('Germany only')
+    expect(parts.fill).toBe(BADGE_FILLS.info)
+    expect(parts.desc).toContain('DWD\'s warnings cover Germany only. No warnings source covers the point')
+    expect(seen).toHaveLength(0)
+    // the answer does not change with the warnings: kept longer
+    expect(headers.get('cache-control')).toBe('public, max-age=3600')
+    expect(headers.get('etag')).toMatch(/^"[\w-]{27}"$/)
+  })
+
+  it('draws the edge of the box of DWD\'s warnings as inside: the sea and the border towns are asked about', async () => {
+    for (const edge of ['lat=47&lon=3', 'lat=56&lon=16', 'lat=55.9&lon=15.9'])
+      expect(badge((await raw(`/warnings.svg?${edge}`)).text).value, edge).toBe('no warnings')
+    expect(badge((await raw('/warnings.svg?lat=46.99&lon=9')).text).value).toBe('Germany only')
+    expect(badge((await raw('/warnings.svg?lat=50&lon=16.01')).text).value).toBe('Germany only')
+  })
+})
+
+describe('what the request may be', () => {
+  it.each([
+    ['', 'lat', 'Give lat and lon, or name'],
+    ['name=', 'lat', 'Give lat and lon, or name'],
+    ['name=%20%20', 'lat', 'Give lat and lon, or name'],
+    ['lat=53.55', 'lon', 'Give lat and lon together'],
+    ['lon=9.99', 'lat', 'Give lat and lon together'],
+    ['lat=53.55&lon=', 'lon', 'Give lat and lon together'],
+    ['lat=north&lon=9.99', 'lat', 'Invalid parameter: lat'],
+    ['lat=53.55&lon=east', 'lon', 'Invalid parameter: lon'],
+    ['lat=91&lon=9.99', 'lat', 'Invalid parameter: lat'],
+    ['lat=-90.0001&lon=9.99', 'lat', 'Invalid parameter: lat'],
+    ['lat=53.55&lon=180.5', 'lon', 'Invalid parameter: lon'],
+    ['lat=1e1&lon=9.99', 'lat', 'Invalid parameter: lat'],
+    ['lat=0x10&lon=9.99', 'lat', 'Invalid parameter: lat'],
+    ['lat=NaN&lon=9.99', 'lat', 'Invalid parameter: lat'],
+    ['lat=Infinity&lon=9.99', 'lat', 'Invalid parameter: lat'],
+    ['lat=1234&lon=9.99', 'lat', 'Invalid parameter: lat'],
+    [`${POINT}&language=ru`, 'language', 'Invalid parameter: language'],
+    [`name=${'x'.repeat(101)}`, 'name', 'Input should be at most 100 characters'],
+    [`${POINT}&label=${'x'.repeat(200)}`, 'label', 'Input should be at most 32 characters'],
+  ])('answers /warnings.svg?%s with a 422 and a grey badge that names the parameter, asking the backend nothing', async (query, _parameter, detail) => {
+    const { status, text, headers } = await raw(`/warnings.svg?${query}`)
+
+    expect(status).toBe(422)
+    expect(headers.get('content-type')).toBe('image/svg+xml; charset=utf-8')
+    const parts = badge(text)
+    expect(parts.label).toBe('DWD warnings')
+    expect(parts.value).toBe('invalid request')
+    expect(parts.fill).toBe(BADGE_FILLS.failure)
+    expect(parts.desc).toBe(detail)
+    expect(seen).toHaveLength(0)
+    // a wrong request stays wrong: kept for 5 minutes
+    expect(headers.get('cache-control')).toBe('public, max-age=300')
+  })
+
+  it('writes no value of the request into the badge of a refusal', async () => {
+    const { text } = await raw(`/warnings.svg?lat=${encodeURIComponent('<script>alert(1)</script>')}&lon=9.99&name=secret-name`)
+
+    expect(text).not.toContain('script')
+    expect(text).not.toContain('alert')
+    expect(text).not.toContain('secret-name')
+  })
+
+  it('reads a coordinate to 4 decimals (11 m) and as the one number it is: one key, one read, and what the backend is asked', async () => {
+    await raw('/warnings.svg?lat=53.55&lon=9.99')
+    await raw('/warnings.svg?lat=53.550000&lon=9.990001')
+    await raw('/warnings.svg?lat=%2053.55004&lon=9.99%20')
+    await raw('/warnings.svg?lat=53.5501&lon=9.99')
+
+    expect(reads().map(read => [read.query.get('latitude'), read.query.get('longitude')])).toEqual([['53.55', '9.99'], ['53.5501', '9.99']])
+  })
+
+  it('reads a coordinate that rounds to zero as 0, never -0, which would be another key and another text', async () => {
+    const { parseWarningsQuery } = await import('../../server/utils/warningsBadge')
+    const parsed = parseWarningsQuery({ lat: '-0.00001', lon: '-0' })
+
+    expect(Object.is(parsed.latitude, 0)).toBe(true)
+    expect(Object.is(parsed.longitude, 0)).toBe(true)
+    expect(String(parsed.latitude)).toBe('0')
+  })
+
+  it('takes the first of a query value given twice, as the stripes\' route does', async () => {
+    await raw('/warnings.svg?lat=53.55&lat=1&lon=9.99&lon=2')
+
+    expect(reads()[0]!.query.get('latitude')).toBe('53.55')
+  })
+
+  it('takes a latitude and longitude at the limits, and leaves a name of 100 characters', async () => {
+    expect((await raw('/warnings.svg?lat=-90&lon=-180')).status).toBe(200)
+    expect((await raw(`/warnings.svg?name=${'x'.repeat(100)}`)).status).toBe(200)
+  })
+
+  it('collapses the white space and the controls of a name, as a line', async () => {
+    await raw(`/warnings.svg?name=${encodeURIComponent('  Bad   Doberan\n\t')}`)
+
+    expect(reads()[0]!.query.get('name')).toBe('Bad Doberan')
+  })
+})
+
+describe('the headers', () => {
+  it('let a browser and GitHub\'s image proxy keep the badge for 5 minutes, and carry an ETag and the request\'s id', async () => {
+    const { headers } = await raw(`/warnings.svg?${POINT}`, { 'x-request-id': 'my-request' })
+
+    expect(headers.get('cache-control')).toBe('public, max-age=300')
+    expect(headers.get('etag')).toMatch(/^"[\w-]{27}"$/)
+    expect(headers.get('x-request-id')).toBe('my-request')
+  })
+
+  it('give the same ETag to the same badge, and another to another', async () => {
+    const first = (await raw(`/warnings.svg?${POINT}`)).headers.get('etag')
+    const again = (await raw(`/warnings.svg?${POINT}`)).headers.get('etag')
+    alerts = [WIND]
+    const other = (await raw(`/warnings.svg?lat=53.5501&lon=9.99`)).headers.get('etag')
+
+    expect(again).toBe(first)
+    expect(other).not.toBe(first)
+  })
+
+  it('keep the ETag while nothing the badge says changes, though the backend is read again: its body holds no moment of the reading', async () => {
+    alerts = [WIND]
+    const first = (await raw(`/warnings.svg?${POINT}`)).headers.get('etag')
+    // 6 minutes on: the read is kept no longer, and the backend answers with another `retrieved_at` of the same snapshot
+    clock = NOW + 6 * 60_000
+    const again = (await raw(`/warnings.svg?${POINT}`)).headers.get('etag')
+
+    expect(reads()).toHaveLength(2)
+    expect(again).toBe(first)
+  })
+
+  it('answer a request that holds the ETag with a 304 and no body, still with the headers of the badge', async () => {
+    alerts = [WIND]
+    const etag = (await raw(`/warnings.svg?${POINT}`)).headers.get('etag')!
+    for (const header of [etag, `W/${etag}`, `"other", ${etag}`, '*']) {
+      const { status, text, headers } = await raw(`/warnings.svg?${POINT}`, { 'if-none-match': header })
+      expect(status, header).toBe(304)
+      expect(text).toBe('')
+      expect(headers.get('etag')).toBe(etag)
+      expect(headers.get('cache-control')).toBe('public, max-age=300')
+    }
+    expect((await raw(`/warnings.svg?${POINT}`, { 'if-none-match': '"stale"' })).status).toBe(200)
+  })
+
+  it.each([
+    ['a badge', `/warnings.svg?${POINT}`, 200],
+    ['a place outside Germany', '/warnings.svg?lat=48.85&lon=2.35', 200],
+    ['a refusal', '/warnings.svg?lat=north&lon=1', 422],
+  ])('are a policy that lets nothing run in %s, and nosniff', async (_name, path, status) => {
+    const { headers, status: got } = await raw(path)
+
+    expect(got).toBe(status)
+    expect(headers.get('content-security-policy')).toBe('default-src \'none\'; style-src \'unsafe-inline\'')
+    expect(headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
+  it('are on a 304 too', async () => {
+    const etag = (await raw(`/warnings.svg?${POINT}`)).headers.get('etag')!
+    const { status, headers } = await raw(`/warnings.svg?${POINT}`, { 'if-none-match': etag })
+
+    expect(status).toBe(304)
+    expect(headers.get('content-security-policy')).toBe('default-src \'none\'; style-src \'unsafe-inline\'')
+    expect(headers.get('x-content-type-options')).toBe('nosniff')
+  })
+})
+
+describe('the server\'s memory', () => {
+  it('reads a place once for any number of askers, and for any label', async () => {
+    alerts = [WIND]
+    await Promise.all([raw(`/warnings.svg?${POINT}`), raw(`/warnings.svg?${POINT}`), raw(`/warnings.svg?${POINT}&label=a`)])
+    await raw(`/warnings.svg?${POINT}&label=b`)
+
+    expect(reads()).toHaveLength(1)
+  })
+
+  it('reads another place, another name and another language again', async () => {
+    await raw(`/warnings.svg?${POINT}`)
+    await raw('/warnings.svg?lat=52.52&lon=13.4')
+    await raw(`/warnings.svg?${POINT}&name=Hamburg`)
+    await raw(`/warnings.svg?${POINT}&language=de`)
+    await raw('/warnings.svg?name=Hamburg')
+    await raw('/warnings.svg?name=hamburg')
+
+    expect(reads()).toHaveLength(6)
+  })
+
+  it('keeps an answer for the 5 minutes the browsers keep a badge, and no longer', async () => {
+    await raw(`/warnings.svg?${POINT}`)
+    clock = NOW + 299_999
+    await raw(`/warnings.svg?${POINT}`)
+    expect(reads()).toHaveLength(1)
+    clock = NOW + 300_000
+    await raw(`/warnings.svg?${POINT}`)
+    expect(reads()).toHaveLength(2)
+  })
+
+  it('keeps a bounded number of places: the least recently used goes first', { timeout: 30_000 }, async () => {
+    const { WARNINGS_MEMO_ENTRIES } = await import('../../server/utils/warningsBadge')
+    const first = `/warnings.svg?${point(1)}`
+    const second = `/warnings.svg?${point(2)}`
+    await raw(first)
+    await raw(second)
+    // enough other places to fill what is left; the second is used again on the way, the first is not
+    for (let index = 0; index < WARNINGS_MEMO_ENTRIES - 2; index++)
+      await raw(`/warnings.svg?lat=51.${String(index).padStart(4, '0')}&lon=9`)
+    await raw(second)
+    await raw('/warnings.svg?lat=52.0001&lon=9')
+    const before = reads().length
+    // the second was used last and is held; the first is the oldest and is gone
+    await raw(second)
+    expect(reads()).toHaveLength(before)
+    await raw(first)
+    expect(reads()).toHaveLength(before + 1)
+  })
+
+  it('keeps the facts, not the answer: a place that was read does not hold the outlines of its warnings', async () => {
+    alerts = [THUNDER, WIND]
+    await raw(`/warnings.svg?${POINT}`)
+    const { badgeFactsOf } = await import('../../app/utils/warnings-badge')
+    const facts = badgeFactsOf(alertsAnswer({ now: NOW, alerts }), 'en')
+
+    expect(Object.keys(facts.warnings[0]!).sort()).toEqual(['event', 'expires', 'kind', 'level', 'onset'])
+    expect(JSON.stringify(facts)).not.toContain('coordinates')
+  })
+})
+
+describe('what the server keeps is data (the review of the stripes\' route)', () => {
+  const OUTAGE_BODIES: Array<[string, Answer]> = [
+    ['a 500', (_request, response) => respond(response, 500, { type: 'urn:wetterdienst:problem:internal', title: 'Internal Server Error', status: 500, detail: 'boom' })],
+    ['a 503', (_request, response) => respond(response, 503, { type: 'urn:wetterdienst:problem:unavailable', title: 'Service Unavailable', status: 503, detail: 'later' })],
+    ['a web page', (_request, response) => respond(response, 200, '<html>Error</html>', 'text/html')],
+    ['text that is no JSON', (_request, response) => respond(response, 200, 'oops', 'application/json')],
+    ['null', (_request, response) => respond(response, 200, 'null')],
+    ['a number', (_request, response) => respond(response, 200, '7')],
+    ['a list', (_request, response) => respond(response, 200, '[]')],
+    ['an object with no list of warnings', (_request, response) => respond(response, 200, { metadata: {}, alerts: 'none' })],
+    ['an empty object', (_request, response) => respond(response, 200, {})],
+  ]
+
+  it.each(OUTAGE_BODIES)('does not keep %s: the badge says so with a 5xx, and the next request reads again and is the recovered backend\'s', async (_name, broken) => {
+    answer = broken
+    const outage = await raw(`/warnings.svg?${POINT}`)
+    expect(outage.status).toBeGreaterThanOrEqual(500)
+    expect(badge(outage.text).value).toBe('unavailable')
+    expect(outage.headers.get('cache-control')).toBe('no-store')
+    // a green badge for a backend that was down is the lie this is held against
+    expect(outage.text).not.toContain('no warnings')
+
+    answer = null
+    alerts = [WIND]
+    const recovered = await raw(`/warnings.svg?${POINT}`)
+    expect(recovered.status).toBe(200)
+    expect(badge(recovered.text).value).toBe('1 warning, orange')
+    expect(reads()).toHaveLength(2)
+  })
+
+  it('answers an answer that carries a warning of the backend\'s own, but keeps it for no time: the next request reads again', async () => {
+    answer = (_request, response) => {
+      const body = alertsAnswer({ now: NOW, alerts: [WIND] })
+      body.metadata.warnings = [{ code: 'file-skipped', message: 'a listing was skipped' }] as never
+      respond(response, 200, body)
+    }
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('1 warning, orange')
+    answer = null
+    alerts = [WIND, FOG]
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('2 warnings, orange')
+    expect(reads()).toHaveLength(2)
+  })
+
+  it('keeps an answer whose only warning is that none is for the place: it is an answer', async () => {
+    answer = (_request, response) => {
+      const body = emptyAlerts(NOW)
+      body.metadata.warnings = [{ code: 'no-alerts-for-place', message: 'No warning of the snapshot has an area that contains the point' }] as never
+      respond(response, 200, body)
+    }
+    await raw(`/warnings.svg?${POINT}`)
+    await raw(`/warnings.svg?${POINT}`)
+
+    expect(reads()).toHaveLength(1)
+  })
+
+  it('has no negative memory: a name that found none is asked again when the snapshot has it, 5 minutes on', async () => {
+    expect(badge((await raw('/warnings.svg?name=Hamburg')).text).value).toBe('none found')
+    alerts = [THUNDER]
+    // inside the 5 minutes the answer of the place is kept; after them it is read again, and a name that was found by no warning is found by one
+    clock = NOW + 300_000
+    expect(badge((await raw('/warnings.svg?name=Hamburg')).text).value).toBe('1 warning, red')
+    // and the key is the name and its words, not the place's part of it
+    expect(badge((await raw('/warnings.svg?name=Hamburg%20Mitte')).text).value).toBe('1 warning, red')
+    expect(reads()).toHaveLength(3)
+  })
+})
+
+describe('where the badge cannot be made', () => {
+  async function failure(path: string, status: number) {
+    const result = await raw(path)
+    expect(result.status).toBe(status)
+    expect(result.headers.get('content-type')).toBe('image/svg+xml; charset=utf-8')
+    expect(result.text).toMatch(/^<svg xmlns=/)
+    const parts = badge(result.text)
+    expect(parts.label).toBe('DWD warnings')
+    expect(parts.value).toBe('unavailable')
+    expect(parts.fill).toBe(BADGE_FILLS.failure)
+    expect(parts.title).toBe('DWD warnings: unavailable')
+    return { ...result, parts }
+  }
+
+  const problem = (status: number) => ({ type: 'urn:wetterdienst:problem:x', title: 'x', status, detail: 'a detail' })
+
+  it.each([
+    [500, 502],
+    [502, 502],
+    [404, 502],
+    [422, 502],
+    [400, 502],
+    [503, 503],
+    [504, 504],
+    [429, 429],
+  ])('answers a backend that answers %i with %i and a grey badge, not kept, asked again by the next', async (upstream, status) => {
+    answer = (_request, response) => respond(response, upstream, problem(upstream))
+    const { headers, parts } = await failure(`/warnings.svg?${POINT}`, status)
+
+    expect(headers.get('cache-control')).toBe('no-store')
+    expect(headers.get('retry-after')).toBeTruthy()
+    expect(parts.desc).toMatch(/could not be read|try again later/)
+    await raw(`/warnings.svg?${POINT}`)
+    expect(reads()).toHaveLength(2)
+  })
+
+  it('answers a backend that cannot be reached with a 502 and a grey badge', async () => {
+    config.apiBase = `${closed}/api`
+    const { headers } = await failure(`/warnings.svg?${POINT}`, 502)
+
+    expect(headers.get('cache-control')).toBe('no-store')
+  })
+
+  it('answers a backend that answers a web page with a 502, as an outage never reads as no warning', async () => {
+    answer = (_request, response) => respond(response, 200, '<html>Error</html>', 'text/html')
+    await failure(`/warnings.svg?${POINT}`, 502)
+  })
+
+  it('tells nothing of the request in the badge of a failure, a name that is hostile included', async () => {
+    answer = (_request, response) => respond(response, 500, problem(500))
+    const { text } = await failure(`/warnings.svg?name=${encodeURIComponent('<script>alert(1)</script>Kiel')}`, 502)
+
+    expect(text).not.toContain('Kiel')
+    expect(text).not.toContain('script')
+  })
+
+  it('answers something it does not know as a 502 badge, logged with the request\'s id, never the JSON of an error', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await mount({ reader: () => async () => {
+        throw new TypeError('nobody expected this')
+      } })
+      const { status, text, headers } = await raw(`/warnings.svg?${POINT}`, { 'x-request-id': 'unexpected-1' })
+
+      expect(status).toBe(502)
+      expect(headers.get('content-type')).toBe('image/svg+xml; charset=utf-8')
+      expect(headers.get('cache-control')).toBe('no-store')
+      expect(headers.get('retry-after')).toBe('30')
+      expect(text).toMatch(/^<svg xmlns=/)
+      expect(text).toContain('something unexpected')
+      expect(log.mock.calls.flat().some(argument => String(argument).includes('unexpected-1'))).toBe(true)
+      expect(text).not.toContain('TypeError')
+      expect(text).not.toContain('nobody expected')
+    }
+    finally {
+      log.mockRestore()
+    }
+  })
+
+  it('gives a read up where the client has gone: nothing is answered and the backend\'s read is told to stop', async () => {
+    let aborted = false
+    answer = (request) => {
+      // never answered: the client leaves, and the read of the server is aborted
+      request.once('close', () => {
+        aborted = true
+      })
+    }
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const controller = new AbortController()
+    const pending = fetch(`${app}/warnings.svg?${POINT}`, { signal: controller.signal }).catch(() => 'gone')
+    await vi.waitFor(() => expect(reads()).toHaveLength(1))
+    controller.abort()
+    expect(await pending).toBe('gone')
+    await vi.waitFor(() => expect(aborted).toBe(true))
+    // a client that has gone is no failure to log, nor to answer
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(log.mock.calls.flat().some(argument => String(argument).includes('failed unexpectedly'))).toBe(false)
+    log.mockRestore()
+    // and nothing was kept
+    answer = null
+    expect((await raw(`/warnings.svg?${POINT}`)).status).toBe(200)
+    expect(reads()).toHaveLength(2)
+  })
+})
+
+describe('what is in the badge of what the backend and the caller wrote', () => {
+  const HOSTILE = '</title><script>alert(1)</script>]]>&"\'<!-- \u0001\u0008\u000B￾￿\uD800 \u0085 end'
+  /** Whether every character of the text is one XML allows in a document (`Char`), a lone surrogate being none */
+  const onlyXmlChars = (text: string) => Array.from(text).every((character) => {
+    const code = character.codePointAt(0)!
+    return code === 0x9 || code === 0xA || code === 0xD || (code >= 0x20 && code <= 0xD7FF) || (code >= 0xE000 && code <= 0xFFFD) || (code >= 0x10000 && code <= 0x10FFFF)
+  })
+
+  it('is written as text: the name, the label, the events and the credit are escaped, and nothing opens a tag', async () => {
+    const hostileAlert = { ...WIND, texts: { ...WIND.texts, en: { ...WIND.texts.en, event: `event ${HOSTILE}` } } }
+    answer = (_request, response) => {
+      const body = alertsAnswer({ now: NOW, alerts: [hostileAlert] })
+      body.metadata.provider.attribution = `Source ${HOSTILE}`
+      body.metadata.provider.license.name = `Licence ${HOSTILE}`
+      respond(response, 200, body)
+    }
+    const { status, text } = await raw(`/warnings.svg?name=${encodeURIComponent(`Name ${HOSTILE.replace('\uD800', '')}`)}`)
+
+    expect(status).toBe(200)
+    const ESCAPED = '&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;]]&gt;&amp;&quot;&apos;&lt;!-- '
+    expect(text).not.toContain('<script')
+    expect(text).not.toContain('<!--')
+    expect(text.match(/<title/g)).toHaveLength(1)
+    expect(text.match(/<desc/g)).toHaveLength(1)
+    expect(text.match(/<text /g)).toHaveLength(2)
+    // the label is cut at 32 characters, the rest of the places it is written in are whole
+    expect(text).toContain('<title id="title">DWD · Name &lt;/title&gt;&lt;script&gt;aler…: ')
+    expect(text).toContain(`an area named &apos;Name ${ESCAPED}`)
+    expect(text).toContain(`event ${ESCAPED}`)
+    expect(text).toContain(`Source ${ESCAPED}`)
+    expect(text).toContain('(Licence &lt;/title&gt;')
+  })
+
+  it('holds no character XML does not allow (controls, U+FFFE, U+FFFF, a lone surrogate): the document is well-formed', async () => {
+    const hostileAlert = { ...WIND, texts: { ...WIND.texts, en: { ...WIND.texts.en, event: `e${HOSTILE}` } } }
+    alerts = [hostileAlert]
+    const { text } = await raw(`/warnings.svg?name=${encodeURIComponent(`n${HOSTILE.replace('\uD800', '')}`)}&label=${encodeURIComponent(`label ${HOSTILE.replace('\uD800', '')}`)}`)
+
+    expect(onlyXmlChars(text)).toBe(true)
+    // the text around them is kept
+    expect(text).toContain('label ')
+    expect(text).toContain(' end')
+  })
+
+  it('does the same for the badge of a failure, whose words are the route\'s own, and for a label that is all controls', async () => {
+    const refused = await raw('/warnings.svg?lat=%01&lon=1&label=%01%02%03')
+
+    expect(onlyXmlChars(refused.text)).toBe(true)
+    const plain = await raw(`/warnings.svg?${POINT}&label=%01%02%03`)
+    // a label that is nothing is the place's
+    expect(badge(plain.text).label).toBe('DWD · 53.55, 9.99')
+  })
+
+  it('is as wide as its text: the width of each part is set, so that a font that is not there cannot make it overflow', async () => {
+    alerts = [THUNDER]
+    const { text } = await raw(`/warnings.svg?${POINT}`)
+
+    const width = Number(/<svg [^>]* width="(\d+)"/.exec(text)![1])
+    const lengths = [...text.matchAll(/textLength="(\d+)"/g)].map(match => Number(match[1]))
+    expect(lengths).toHaveLength(2)
+    // 6 px of space each side of each text
+    expect(width).toBe(lengths[0]! + lengths[1]! + 24)
+    expect(text).toContain('lengthAdjust="spacingAndGlyphs"')
+  })
+})
+
+describe('the queue of the route', () => {
+  /** The reads of the backend of one path that wait for the test to answer them */
+  let held: Array<() => void> = []
+
+  function hold(path: string) {
+    held = []
+    answer = (_request, response, _query) => {
+      const url = new URL(path, 'http://backend')
+      if (_request.url?.startsWith(path))
+        held.push(() => respondDefault(response, url))
+      else
+        respondDefault(response, new URL(_request.url ?? '/', 'http://backend'))
+    }
+  }
+
+  /** Answers what is held, and what then comes to be, until `done` */
+  function release<T>(done: Promise<T>): Promise<T> {
+    answer = null
+    const timer = setInterval(() => held.splice(0).forEach(answerHeld => answerHeld()), 10)
+    return done.finally(() => clearInterval(timer))
+  }
+
+  it('runs 2 reads at once and lets 8 wait: of 11 concurrent places the 11th is refused with the 503 badge, and 2 are at the backend', async () => {
+    hold('/api/alerts')
+    const settled: Array<{ index: number, status: number, retryAfter: string | null, text: string }> = []
+    const pending = Array.from({ length: 11 }, (_, index) => raw(`/warnings.svg?${point(index)}`).then((result) => {
+      settled.push({ index, status: result.status, retryAfter: result.headers.get('retry-after'), text: result.text })
+      return result
+    }))
+    await vi.waitFor(() => expect(settled).toHaveLength(1))
+    await new Promise(resolve => setTimeout(resolve, 150))
+
+    // only the 11th found no place: 2 of the 10 others run and 8 wait
+    expect(settled).toHaveLength(1)
+    expect(settled[0]).toMatchObject({ index: 10, status: 503, retryAfter: '10' })
+    expect(badge(settled[0]!.text).value).toBe('unavailable')
+    expect(settled[0]!.text).not.toContain('no warnings')
+    expect(held).toHaveLength(2)
+    const done = await release(Promise.all(pending))
+    expect(done.filter(result => result.status === 200)).toHaveLength(10)
+    // the refused place is read when it is asked for again
+    expect((await raw(`/warnings.svg?${point(10)}`)).status).toBe(200)
+  })
+
+  it('is a small one of its own: a client that asks for many places gets the 503 badge, no-store and with a Retry-After, and a route with the queue of the process is still answered', async () => {
+    hold('/api/alerts')
+    const pending = Array.from({ length: 30 }, (_, index) => raw(`/warnings.svg?${point(index)}`))
+    await vi.waitFor(() => expect(held.length).toBeGreaterThanOrEqual(2))
+    const refused = (await Promise.all(pending.map(read => Promise.race([read, new Promise<null>(resolve => setTimeout(resolve, 300, null))])))).filter(Boolean)
+    expect(refused.length).toBeGreaterThanOrEqual(15)
+    for (const result of refused) {
+      expect(result!.status).toBe(503)
+      expect(result!.headers.get('cache-control')).toBe('no-store')
+      expect(result!.headers.get('retry-after')).toBe('10')
+    }
+    // `/_ghcn/annual` waits in the queue of the process, which none of this has used: its read reaches the backend (which has no values here: a problem, not a wait)
+    const other = await raw('/_ghcn/annual?kind=temperature&station=USW00000001')
+    expect(other.status).not.toBe(503)
+    await release(Promise.all(pending))
+  })
+
+  it('is not starved by a route with the queue of the process: with its places held, the badge is still read', async () => {
+    hold('/api/values')
+    // the queue of the process takes as many reads as it takes, and holds the rest
+    const crowd = Array.from({ length: 12 }, (_, index) => raw(`/_ghcn/annual?kind=temperature&station=USW0000${String(index).padStart(4, '0')}`))
+    await vi.waitFor(() => expect(held.length).toBeGreaterThanOrEqual(2))
+    alerts = [WIND]
+    const badgeAnswer = await Promise.race([raw(`/warnings.svg?${POINT}`), new Promise<null>(resolve => setTimeout(resolve, 2000, null))])
+    expect(badgeAnswer?.status).toBe(200)
+    expect(badge(badgeAnswer!.text).value).toBe('1 warning, orange')
+    await release(Promise.all(crowd))
+  })
+
+  it('has a queue the tests may give: a read waits for its turn in it', async () => {
+    const { createLimiter } = await import('../../server/utils/ttlCache')
+    await mount({ queue: createLimiter(1, { maxWaiting: 0 }) })
+    hold('/api/alerts')
+    const first = raw(`/warnings.svg?${point(1)}`)
+    await vi.waitFor(() => expect(held.length).toBe(1))
+    expect((await raw(`/warnings.svg?${point(2)}`)).status).toBe(503)
+    await release(first)
+  })
+
+  it('has a queue per handler: the place a handler holds is none of another\'s', async () => {
+    const { warningsBadgeHandler } = await import('../../server/utils/warningsBadge')
+    const router = h3.createApp()
+    router.use('/one', warningsBadgeHandler({ now: () => new Date(clock) }))
+    router.use('/two', warningsBadgeHandler({ now: () => new Date(clock) }))
+    const server = createServer(h3.toNodeListener(router))
+    mounted.push(server)
+    const url = await listen(server)
+    hold('/api/alerts')
+    // fill the 10 places of the first handler and one over: the 11th is refused; the second handler has all of its own
+    const first = Array.from({ length: 11 }, (_, index) => fetch(`${url}/one?${point(index)}`).then(response => response.status))
+    await vi.waitFor(() => expect(held).toHaveLength(2))
+    expect(await first[10]).toBe(503)
+    const second = fetch(`${url}/two?${point(20)}`).then(response => response.status)
+    await vi.waitFor(() => expect(held).toHaveLength(3))
+    await release(Promise.all([...first, second]))
+    expect(await second).toBe(200)
+  })
+})
+
+describe('the limit per client', () => {
+  it('does not count the route: it is out of the paths the middleware counts', async () => {
+    const { isLimited } = await import('../../server/utils/rateLimit')
+
+    expect(isLimited('/warnings.svg?lat=53.55&lon=9.99')).toBe(false)
+    expect(isLimited('/warnings.svg')).toBe(false)
+  })
+})

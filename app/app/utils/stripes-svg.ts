@@ -2,6 +2,7 @@ import type { StripesKind, StripesValuesResponse } from '#shared/types/api'
 import { stripeColour, STRIPES_FONT_FAMILY } from './stripes-look'
 import { buildStripesModel, runEdges } from './stripes-model'
 import { CENTRE_PERIOD } from './stripes-scale'
+import { clampSize, escapeSvgText, tidyText } from './svg-text'
 
 /**
  * The climate stripes as an SVG document (GH-4581): what the app's server answers at `/stripes.svg`, for a place that can show an
@@ -45,40 +46,6 @@ export interface StripesSvgOptions {
   height?: number
   /** A line of text under the stripes, left out where empty */
   label?: string
-}
-
-/** Whether a code point is one XML 1.0 allows in a document (`Char`), the C1 controls (U+007F to U+009F) left out as well, which it allows but discourages */
-function isXmlChar(code: number): boolean {
-  return code === 0x9 || code === 0xA || code === 0xD
-    || (code >= 0x20 && code < 0x7F)
-    || (code >= 0xA0 && code <= 0xD7FF)
-    || (code >= 0xE000 && code <= 0xFFFD)
-    || (code >= 0x10000 && code <= 0x10FFFF)
-}
-
-/**
- * Text as it may stand in XML: the characters XML does not allow at all (the C0 and C1 controls but tab, line feed and carriage
- * return, a lone surrogate, U+FFFE and U+FFFF) are left out, which would make the document not well-formed (an image that does not
- * show), and the five characters it reserves are written as entities. Backend text (a station's name, a credit line) comes through here.
- */
-function escapeXml(text: string): string {
-  return Array.from(text).filter(character => isXmlChar(character.codePointAt(0)!)).join('').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll('\'', '&apos;')
-}
-
-/** The number of px of `value` kept inside `[min, max]`, whole */
-export function clampSize(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, Math.round(value)))
-}
-
-/** Text with no control character, cut to `max` characters with an ellipsis where it is longer */
-export function tidyText(text: string, max: number): string {
-  // a line: no newline, tab or other control character, however it came
-  const plain = Array.from(text, (character) => {
-    const code = character.codePointAt(0)!
-    return code < 32 || (code >= 127 && code <= 159) ? ' ' : character
-  }).join('').replace(/ {2,}/g, ' ').trim()
-  const characters = [...plain]
-  return characters.length > max ? `${characters.slice(0, max - 1).join('').trimEnd()}…` : plain
 }
 
 /** Text that fits `width` px at `size` px type (Arial's average character is about half an em), cut with an ellipsis where it would not */
@@ -135,11 +102,11 @@ export function stripesSvg(data: Pick<StripesValuesResponse, 'series' | 'values'
   const size = Math.round(band * 0.6)
   const text = label
     ? `<style>text{fill:${TEXT_LIGHT}}@media (prefers-color-scheme:dark){text{fill:${TEXT_DARK}}}</style>`
-    + `<text x="${width / 2}" y="${stripesHeight + Math.round(band * 0.72)}" font-family="${STRIPES_FONT_FAMILY}" font-size="${size}" text-anchor="middle">${escapeXml(fitted(label, width, size))}</text>`
+    + `<text x="${width / 2}" y="${stripesHeight + Math.round(band * 0.72)}" font-family="${STRIPES_FONT_FAMILY}" font-size="${size}" text-anchor="middle">${escapeSvgText(fitted(label, width, size))}</text>`
     : ''
   const title = stripesTitle(data, model.minYear, model.maxYear, options.kind)
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">`
-    + `<title id="title">${escapeXml(title)}</title><desc id="desc">${escapeXml(stripesDescription(data, options.kind))}</desc>`
+    + `<title id="title">${escapeSvgText(title)}</title><desc id="desc">${escapeSvgText(stripesDescription(data, options.kind))}</desc>`
     + `<g shape-rendering="crispEdges">${rects.join('')}</g>${text}</svg>`
 }
 
@@ -168,9 +135,9 @@ export function stripesErrorSvg(options: ErrorSvgOptions): string {
   const lineGap = Math.round(size * 0.35)
   const blockTop = (height - (size + lineGap + small)) / 2
   const font = `font-family="${STRIPES_FONT_FAMILY}"`
-  const detail = escapeXml(fitted(options.detail, width - 16, small))
+  const detail = escapeSvgText(fitted(options.detail, width - 16, small))
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title">`
-    + `<title id="title">${escapeXml(`${head}: ${tidyText(options.detail, MAX_LABEL_LENGTH)}`)}</title>`
+    + `<title id="title">${escapeSvgText(`${head}: ${tidyText(options.detail, MAX_LABEL_LENGTH)}`)}</title>`
     + `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="${MESSAGE_PAPER}" stroke="${MESSAGE_BORDER}"/>`
     + `<text x="${width / 2}" y="${Math.round(blockTop + size * 0.85)}" ${font} font-size="${size}" font-weight="bold" text-anchor="middle" fill="${MESSAGE_TEXT}">${head}</text>`
     + `<text x="${width / 2}" y="${Math.round(blockTop + size + lineGap + small * 0.85)}" ${font} font-size="${small}" text-anchor="middle" fill="${MESSAGE_MUTED}">${detail}</text>`
