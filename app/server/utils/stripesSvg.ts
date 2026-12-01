@@ -322,7 +322,8 @@ export function stripesSvgHandler({
     const closed = closedBy(event)
     try {
       const request = parseStripesSvgQuery(query)
-      const absent = `${request.source}|${request.station}`
+      // the kind is in the key: a station that has no annual temperature may have an annual precipitation (DWD's two datasets list different stations)
+      const absent = `${request.source}|${request.kind}|${request.station}`
       if (absentStations.has(absent))
         throw new StripesRefusedError(404, `No station with a station_id similar to '${request.station}' found`)
       const fetch = fetchFor(useApiBase(), requestId, closed)

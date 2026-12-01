@@ -508,7 +508,7 @@ describe('what the server keeps (GH-4581, the review of the first version)', () 
       answerWith(200, { metadata: { warnings: [{ code: 'unknown-station', message: 'none' }] }, values: [] })
       expect((await raw('/stripes.svg?station=99999')).status).toBe(404)
       const reads = seen.length
-      expect((await raw('/stripes.svg?station=99999&kind=precipitation&width=500')).status).toBe(404)
+      expect((await raw('/stripes.svg?station=99999&width=500&label=x')).status).toBe(404)
       expect((await raw('/stripes.svg?station=99999')).status).toBe(404)
       expect(seen).toHaveLength(reads)
       // another station is asked for
@@ -522,6 +522,49 @@ describe('what the server keeps (GH-4581, the review of the first version)', () 
     finally {
       vi.useRealTimers()
     }
+  })
+
+  it('remembers a station that is not there for the kind that was asked for only: DWD lists other stations for the precipitation than for the temperature', async () => {
+    // 00048 has an annual precipitation and no annual temperature
+    answer = (request, response) => {
+      const url = new URL(request.url ?? '/', 'http://backend')
+      response.writeHead(200, { 'content-type': 'application/json' })
+      const precipitation = url.searchParams.get('parameters')!.includes('precipitation')
+      if (url.pathname === '/api/stations')
+        response.end(JSON.stringify({ stations: [{ ...STATION, station_id: '00048' }] }))
+      else if (precipitation)
+        response.end(JSON.stringify(valuesAnswer(RECORD, { parameter: 'precipitation_amount', unit: 'mm' })))
+      else
+        response.end(JSON.stringify({ metadata: { warnings: [{ code: 'unknown-station', message: 'none' }] }, values: [] }))
+    }
+    expect((await raw('/stripes.svg?station=00048&kind=temperature')).status).toBe(404)
+    const reads = seen.length
+
+    // the precipitation of the same station is read, and is a picture
+    expect((await raw('/stripes.svg?station=00048&kind=precipitation')).status).toBe(200)
+    expect(seen.length).toBeGreaterThan(reads)
+    // the temperature stays not found, from the memory of that kind
+    const again = seen.length
+    expect((await raw('/stripes.svg?station=00048&kind=temperature&width=500')).status).toBe(404)
+    expect(seen).toHaveLength(again)
+  })
+
+  it('remembers it the other way round too: a precipitation that is not there leaves the temperature of the station to be read', async () => {
+    answer = (request, response) => {
+      const url = new URL(request.url ?? '/', 'http://backend')
+      response.writeHead(200, { 'content-type': 'application/json' })
+      const precipitation = url.searchParams.get('parameters')!.includes('precipitation')
+      if (url.pathname === '/api/stations')
+        response.end(JSON.stringify({ stations: [{ ...STATION, station_id: '00049' }] }))
+      else if (precipitation)
+        response.end(JSON.stringify({ metadata: { warnings: [{ code: 'unknown-station', message: 'none' }] }, values: [] }))
+      else
+        response.end(JSON.stringify(valuesAnswer(RECORD)))
+    }
+    expect((await raw('/stripes.svg?station=00049&kind=precipitation')).status).toBe(404)
+    const reads = seen.length
+    expect((await raw('/stripes.svg?station=00049&kind=temperature')).status).toBe(200)
+    expect(seen.length).toBeGreaterThan(reads)
   })
 
   it('answers a body that is no answer (null, a number, a list) as a 502 image, never the JSON of an error, and keeps none of it', async () => {
@@ -763,5 +806,90 @@ describe('the queue of the route', () => {
     // one place, and none to wait in: the second read of the same request (the name) and any other request are refused
     expect((await raw('/stripes.svg?station=00002')).status).toBe(503)
     await release(first)
+  })
+
+  it('runs 2 reads at once and lets 8 wait: of 11 concurrent reads the 11th is refused with the 503 image, and 2 are at the backend', async () => {
+    // the names of 11 stations are held in memory, their years are not: each request is one read
+    answer = (request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(request.url?.includes('/api/stations') ? { stations: [STATION] } : OUTAGE))
+    }
+    const ids = Array.from({ length: 11 }, (_, index) => String(300 + index).padStart(5, '0'))
+    for (const id of ids)
+      expect((await raw(`/stripes.svg?station=${id}`)).status).toBe(502)
+
+    holdDwd()
+    const settled: Array<{ id: string, status: number, retryAfter: string | null }> = []
+    const pending = ids.map(id => raw(`/stripes.svg?station=${id}`).then((result) => {
+      settled.push({ id, status: result.status, retryAfter: result.headers.get('retry-after') })
+      return result
+    }))
+    await vi.waitFor(() => expect(settled).toHaveLength(1))
+    await new Promise(resolve => setTimeout(resolve, 150))
+
+    // only the 11th read found no place; 2 of the 10 others run, and 8 wait
+    expect(settled).toEqual([{ id: ids[10], status: 503, retryAfter: '10' }])
+    expect(held).toHaveLength(2)
+    await release(Promise.all(pending))
+  })
+
+  it('answers a failure of its own that it does not know (here an answer of GHCN that is not what the route reads) as a 502 image, never JSON, kept by nobody', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await mount({ annual: async () => ({ metadata: {}, series: {}, values: 7 }) })
+      const { status, text, headers } = await raw('/stripes.svg?provider=noaa&station=USW00000001', { 'x-request-id': 'unexpected-1' })
+
+      expect(status).toBe(502)
+      expect(headers.get('content-type')).toBe('image/svg+xml; charset=utf-8')
+      expect(headers.get('cache-control')).toBe('no-store')
+      expect(headers.get('retry-after')).toBe('30')
+      expect(text).toMatch(/^<svg xmlns=/)
+      expect(text).toContain('something unexpected')
+      // what went wrong is in the log, with the request's id, and in no part of the image
+      expect(log.mock.calls.flat().some(argument => String(argument).includes('unexpected-1'))).toBe(true)
+      expect(text).not.toContain('TypeError')
+    }
+    finally {
+      log.mockRestore()
+    }
+  })
+})
+
+describe('the last complete year at the turn of a year, wherever the server is', () => {
+  const OLD_TZ = process.env.TZ
+  afterEach(() => {
+    if (OLD_TZ === undefined)
+      delete process.env.TZ
+    else
+      process.env.TZ = OLD_TZ
+  })
+
+  /** A zone 13 hours east of UTC: where it is already 1 January 2027 while it is 31 December 2026 in UTC */
+  function inAuckland() {
+    process.env.TZ = 'Pacific/Auckland'
+    // the test means nothing where the zone did not change, so it says so
+    expect(new Date('2026-12-31T23:30:00Z').getFullYear(), 'the process did not take the zone').toBe(2027)
+  }
+
+  it('is the year before the year in UTC, not the year before the one on the local clock', async () => {
+    const { stripesLastCompleteYear } = await import('../../server/utils/stripesSvg')
+    inAuckland()
+
+    expect(stripesLastCompleteYear(new Date('2026-12-31T23:30:00Z'))).toBe(2025)
+    expect(stripesLastCompleteYear(new Date('2027-01-01T00:00:00Z'))).toBe(2026)
+  })
+
+  it('ends the picture of a station with it: 2025 at 23:30 UTC on 31 December 2026, though the record holds 2026', async () => {
+    inAuckland()
+    await mount({ now: () => new Date('2026-12-31T23:30:00Z') })
+    const record = recordOf(FIRST, 2026, year => 8 + 0.02 * (year - FIRST), [GAP])
+    answer = (request, response) => {
+      response.writeHead(200, { 'content-type': 'application/json' })
+      response.end(JSON.stringify(request.url?.includes('/api/stations') ? { stations: [STATION] } : valuesAnswer(record)))
+    }
+    const { text } = await raw('/stripes.svg?station=02290&width=1260&height=100')
+
+    expect(text).toContain('1900 to 2025')
+    expect(rects(text).at(-1)).toMatchObject({ x: 1250 })
   })
 })
