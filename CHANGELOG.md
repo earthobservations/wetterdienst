@@ -49,7 +49,8 @@ Types of changes:
   `daily/climate_summary`, `daily/hydrology/flow`) is read as a parameter of the one dataset, and
   a resolution alone (`daily`) gets the form after its parse error. A word of statistics (`max`),
   a provider's name or a short word is no parameter and gets no whole string, nor does a code of
-  2 to 4 letters match by one edit. A rename's text is as before.
+  2 to 4 letters match by one edit. Names beside the first hint differ from it by a statistic only.
+  A rename's text is as before.
   Resolutions with several datasets, the exception and the status are unchanged (GH-4575)
 - The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
   says `short` is the 78 h run and `long` the 168 h run, `min_severity` of `storm_cells` that

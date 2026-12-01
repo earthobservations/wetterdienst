@@ -27,6 +27,7 @@ from wetterdienst.exceptions import InvalidParameterError, MetadataNotFoundError
 from wetterdienst.model.metadata import (
     _SECOND_HINT_MARGIN,
     UNKNOWN_NAME_LIMIT,
+    _as_statistic,
     _closest_parameters,
     _only_one_of_the_quantity,
     parse_parameters,
@@ -115,15 +116,16 @@ def _models(*names: str) -> list[Any]:
 
 
 def test_a_name_is_offered_beside_the_closest_only_inside_the_margin() -> None:
-    """`abcdefghij` is 0.952 from `abcdefghijk`, 0.909 from `abcdefghijkl` (inside 0.05) and 0.870 from `...klm`."""
+    """Of one quantity with three statistics: 0.938 and 0.923 are inside the margin, 0.882 is outside."""
+    item = "abcdefghijklmnopqrstuvwxyzabcd"
     scores = {
-        name: difflib.SequenceMatcher(None, name, "abcdefghij").ratio()
-        for name in ("abcdefghijk", "abcdefghijkl", "abcdefghijklm")
+        suffix: difflib.SequenceMatcher(None, f"{item}_{suffix}", item).ratio() for suffix in ("max", "mean", "maximum")
     }
-    first, inside, outside = scores.values()
+    first, inside, outside = scores["max"], scores["mean"], scores["maximum"]
     assert first - inside < _SECOND_HINT_MARGIN < first - outside
-    models = _models("abcdefghijklm", "abcdefghijkl", "abcdefghijk")
-    assert _closest_parameters("abcdefghij", models, 3) == ["abcdefghijk", "abcdefghijkl"]
+    models = _models(f"{item}_maximum", f"{item}_mean", f"{item}_max")
+    # the mean first, the name has no statistic
+    assert _closest_parameters(item, models, 3) == [f"{item}_mean", f"{item}_max"]
 
 
 def test_a_cut_hint_offers_what_it_is_told_to() -> None:
@@ -491,6 +493,8 @@ MISSPELLED_CODES = [
     ("dmi", "observation", "daily/data/mean_vapour_pressur", "daily/data/pressure_vapor_mean"),
     ("dmi", "observation", "daily/data/mean_tempx", "daily/data/temperature_air_mean_2m"),
     ("dwd", "poi", "hourly/data/past_weather_1x", "hourly/data/weather_past"),
+    # a letter too many in the word of a statistic
+    ("aemet", "observation", "monthly/data/tm_maxx", "monthly/data/temperature_air_max_2m_mean"),
     # a hyphen for an underscore, and the code with a stray separator
     ("dwd", "observation", "1_minute/precipitation/rs-ind-01", "1_minute/precipitation/precipitation_index"),
     ("aemet", "observation", "daily/data/tmax_", "daily/data/temperature_air_max_2m"),
@@ -527,3 +531,77 @@ def test_a_name_of_statistics_alone_is_no_hint_even_where_a_code_is_near() -> No
     models: Any = [SimpleNamespace(name="wind_speed_max", name_original="maximu")]
     assert _closest_parameters("maximum", models, 2) == []
     assert _closest_parameters("maximu_x", models, 2) == []
+
+
+#: DMI's codes start with a statistic (`mean_temp`): a name that begins with it alone is of another quantity
+BEGINS_LIKE_A_CODE = [
+    "daily/data/mean_temp_dew",
+    "hourly/data/mean_temp_dew",
+    "annual/data/mean_temp_dew",
+    "daily/data/min_temp_dew",
+    # several soil depths and the grass have codes of their own (`temp_soil_10`, `temp_soil_30`, `temp_grass`):
+    # none is reached from the air temperature, and the name is too short of them to say which
+    "daily/data/mean_temp_soil",
+    "daily/data/mean_temp_gras",
+    "annual/data/mean_daily_max_wind",
+]
+
+
+@pytest.mark.parametrize("asked", BEGINS_LIKE_A_CODE)
+def test_a_name_that_begins_like_a_code_of_a_statistic_is_not_that_code(asked: str) -> None:
+    """The first word of `mean_temp_dew` is a statistic, and the words after it are not those of `mean_temp`."""
+    text = _refusal("dmi", "observation", asked)
+    assert "Did you mean" not in text
+    assert f"Write '{asked.split('/', maxsplit=1)[0]}/data/<name>'." in text
+
+
+def test_a_code_that_starts_with_a_statistic_is_reached_by_its_own_misspelling() -> None:
+    """`mean_tempx` and `mean_vapour_pressur` are `mean_temp` and `mean_vapour_pressure`; the statistic the same."""
+    assert _hint(_refusal("dmi", "observation", "daily/data/mean_tempx")) == "'daily/data/temperature_air_mean_2m'"
+    assert _hint(_refusal("dmi", "observation", "daily/data/mean_vapour_pressur")) == "'daily/data/pressure_vapor_mean'"
+    # not the minimum for a name of the mean, though it is a letter away
+    models: Any = [SimpleNamespace(name="temperature_air_min_2m", name_original="min_temperx")]
+    assert _closest_parameters("max_temperx", models, 2) == []
+
+
+@pytest.mark.parametrize(
+    ("provider", "network", "asked", "only"),
+    [
+        ("geosphere", "observation", "hourly/data/temperature", "'hourly/data/temperature_air_2m'"),
+        ("eccc", "observation", "hourly/data/temperature", "'hourly/data/temperature_air_2m'"),
+        ("rmi", "observation", "hourly/data/temperature", "'hourly/data/temperature_air_mean_2m'"),
+        ("geosphere", "observation", "monthly/data/snow_depth", "'monthly/data/snow_depth_new'"),
+    ],
+)
+def test_a_second_hint_is_the_same_quantity_with_another_statistic_or_none(
+    provider: str, network: str, asked: str, only: str
+) -> None:
+    """The second and third hint of a one-word name are no other quantity (`temperature_soil_1m`, `..._humidex`)."""
+    assert _hint(_refusal(provider, network, asked)) == only
+
+
+def test_the_second_hint_differs_from_the_first_by_a_statistic_only() -> None:
+    """The mean, the maximum and the minimum of one quantity are offered together, and what else is near is not."""
+    models: Any = _models("temperature_air_mean_2m", "temperature_air_max_2m", "temperature_air_min_2m")
+    models += _models("temperature_soil_mean_1m", "temperature_air_2m_humidex")
+    assert _closest_parameters("temperature", models, 2) == [
+        "temperature_air_mean_2m",
+        "temperature_air_max_2m",
+        "temperature_air_min_2m",
+    ]
+
+
+def test_a_statistic_is_a_word_with_a_letter_more_and_not_a_near_word() -> None:
+    """`maxx` is `max`; `main` and `tmax` are 0.86 from `min` and `max` and are not."""
+    tokens = ("maxx", "minx", "summ", "meanx", "maxxx", "main", "tmax", "temp", "ma")
+    assert [_as_statistic(token) for token in tokens] == [
+        "max",
+        "min",
+        "sum",
+        "mean",
+        "maxxx",
+        "main",
+        "tmax",
+        "temp",
+        "ma",
+    ]

@@ -602,6 +602,34 @@ def _letters(name: str) -> int:
     return len(name.replace("_", ""))
 
 
+def _stem(name: str) -> list[str]:
+    """Give the words of a name that say which quantity it is: all but those of a statistic (`sum`, `mean`, `max`)."""
+    return [token for token in name.split("_") if token not in _STATISTICS]
+
+
+def _as_statistic(token: str) -> str:
+    """Give the word of a statistic a token is with a letter more at its end (`maxx`), else the token (`tmax`)."""
+    return next((word for word in _STATISTICS if token.startswith(word) and len(token) == len(word) + 1), token)
+
+
+def _is_the_code_misspelled(item: str, code: str) -> bool:
+    """Say whether `item` is a source's own name of several words with a letter or a word wrong, and no other.
+
+    The words that are no statistic have to be the code's, each in its place (one may have a letter more or less:
+    `tm_mesx`, `past_weather_1x`), and the statistic the same: a code that starts with a statistic (DMI's `mean_temp`)
+    is not met by a name that begins with it alone (`mean_temp_dew`, `mean_daily_max_wind`).
+    """
+    written = [_as_statistic(token) for token in item.split("_")]
+    stem, code_stem = _stem("_".join(written)), _stem(code)
+    return (
+        "_" in code
+        and bool(stem)
+        and len(stem) == len(code_stem)
+        and _statistics_of(written) == _statistics_of(code.split("_"))
+        and all(_same_token(a, b) or a.startswith(b) or b.startswith(a) for a, b in zip(stem, code_stem, strict=True))
+    )
+
+
 def _spelled_as(item: str, model: _NamedModel, name: str, cutoff: float, *, codes: bool) -> float | None:
     """Give how near `item` is to a name of a parameter that it may be a spelling of, or None where it may not.
 
@@ -621,9 +649,7 @@ def _spelled_as(item: str, model: _NamedModel, name: str, cutoff: float, *, code
         return ratio
     if max(_letters(item), _letters(name)) < _CODE_LETTERS or ratio < max(cutoff, _CODE_CUTOFF):
         return None
-    leading = name.split("_", maxsplit=1)[0]
-    begins = "_" in name and _same_token(item.split("_", maxsplit=1)[0], leading)
-    return ratio if _keeps_the_quantity(item, model.name.lower()) or begins else None
+    return ratio if _keeps_the_quantity(item, model.name.lower()) or _is_the_code_misspelled(item, name) else None
 
 
 def _closest_parameters(
@@ -660,7 +686,9 @@ def _closest_parameters(
         return (0 if plain_first and statistics <= {"mean"} else 1, -round(score, 6), model.name)
 
     shown = _NEAR_HINTS_SHOWN if hints >= _HINTS_SHOWN else hints
-    return [model.name for _, model in sorted(near, key=order)[:shown]]
+    ordered = [model.name for _, model in sorted(near, key=order)]
+    # beside the first only what differs from it by a statistic: the mean, the maximum and the minimum of one quantity
+    return [name for name in ordered if _stem(name.lower()) == _stem(ordered[0].lower())][:shown]
 
 
 def _statistics_of(tokens: list[str]) -> frozenset[str]:
@@ -694,12 +722,12 @@ def _only_one_of_the_quantity(item: str, models: list[_NamedModel]) -> list[str]
     statistics) nothing is guessed here.
     """
     tokens = item.split("_")
-    stem = [token for token in tokens if token not in _STATISTICS]
+    stem = _stem(item)
     statistics = _statistics_of(tokens)
     found = []
     for model in models:
         own = model.name.lower().split("_")
-        own_stem = [token for token in own if token not in _STATISTICS]
+        own_stem = _stem(model.name.lower())
         if (
             stem
             and len(stem) == len(own_stem)
