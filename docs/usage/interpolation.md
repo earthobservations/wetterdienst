@@ -497,7 +497,8 @@ Three things leave an interpolation or a summary with no value, and only the fir
   any timestamp and the stations it took cannot surround the point; where four of them do surround it and the nulls are
   timestamps at which one of the four has no reading, nothing is said. Each parameter keeps taking stations until four of
   its own surround the point (the stations other parameters took do not count), so a parameter has the same value
-  asked for alone or with others; a request reads further out only where a parameter's own stations lie on one side.
+  asked for alone or with others; a request reads further out only where a parameter's own stations lie on one side, or all lie
+  further out than the stations that finished the others (within its own distance, it is waited for).
 - **Stations in reach hold nothing for the window.** They were read, so the radius is not the cause and neither warning
   is told; the answer is empty or null, and what was left out of the readings is told as
   [above](#what-the-source-left-out) where the provider let it go.

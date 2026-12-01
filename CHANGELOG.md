@@ -81,6 +81,14 @@ Types of changes:
 
 ### Fixed
 
+- `interpolate` and `summarize` read on for a parameter that has met no station yet. The walk
+  ended once the parameters met so far were finished, so a parameter whose stations all lie
+  further out than those (but within its own distance) came back with no value at all, and a
+  number when asked on its own. It now has that number: values that were missing in a request of
+  several parameters change from nothing to a value. A parameter is waited for no further than its
+  own distance, so a request still reads no more than its parameters read alone: one whose dataset
+  has stations in reach but no readings there now holds the walk to the end of its distance, as
+  when asked alone (GH-4567)
 - `issues` of a station that DMO's `icon` or `icon_eu`, or MOSMIX-L, does not cover answers `[]`
   with an `unknown-station` warning naming the station, as `values` of it does, where it answered
   `[]` with only a log line, which read as "no runs issued". On every surface (library, CLI, REST,
