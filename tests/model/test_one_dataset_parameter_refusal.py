@@ -46,10 +46,10 @@ def _hint(text: str) -> str | None:
 NO_DATASET = "It is no dataset of 'daily', whose one dataset is 'data'."
 
 # NOTE: these are the hints of main's matcher, which this PR does not change, and several are WRONG (knmi `sun` is not
-# the relative humidity, dwd/road `precipitation_sum` is not the type of precipitation, aemet `main` is not `tmin`,
-# `water` is not `weather`): the matcher's leniency with short and one-word names, and with source codes, is the
-# subject of #4580. They are pinned here as a regression guard for "same as main, in the whole form", not as the
-# wanted behaviour: when #4580 changes the matcher, this is the table to change with it.
+# the relative humidity, aemet `main` is not `tmin`, `water` is not `weather`): the matcher's leniency with short and
+# one-word names, and with source codes, is the subject of #4580. They are pinned here as a regression guard for
+# "same as main, in the whole form", not as the wanted behaviour: when #4580 changes the matcher, this is the table to
+# change with it. A name of a statistic is held to it (GH-4578), so `precipitation_sum` has no hint here.
 #
 # provider, network, what a caller wrote, the hint main gave (a name, or a source's code) and the whole string of the
 # parameter it names
@@ -109,13 +109,6 @@ BASE_HINTS = [
     ("aemet", "observation", "daily/data/tmaxx", "tmax", "daily/data/temperature_air_max_2m"),
     ("chmi", "observation", "daily/data/max", "fmax", "daily/data/wind_speed_max"),
     ("noaa", "ghcn", "daily/data/main", "tmin", "daily/data/temperature_air_min_2m"),
-    (
-        "dwd",
-        "road",
-        "15_minutes/data/precipitation_sum",
-        "precipitationtype",
-        "15_minutes/data/precipitation_type_flags",
-    ),
     ("rmi", "observation", "daily/data/sun_duratio", "sun_duration", "daily/data/sunshine_duration"),
 ]
 
@@ -157,6 +150,8 @@ NO_BASE_HINT = [
     ("chmi", "observation", "hourly/data/temperature_air_2m"),
     ("metno", "frost", "10_minutes/data/wind_speed"),
     ("noaa", "ghcn", "daily/data/distance_to_coast"),
+    # main hinted `precipitationtype` (the type of precipitation, no sum): a name of a statistic is held to it (GH-4578)
+    ("dwd", "road", "15_minutes/data/precipitation_sum"),
 ]
 
 

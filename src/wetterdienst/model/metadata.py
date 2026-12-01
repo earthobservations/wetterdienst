@@ -397,6 +397,92 @@ def _names_a_gust(tokens: list[str]) -> bool:
     return any(_same_token(token, _GUST_TOKEN) for token in tokens)
 
 
+# the statistic words a name can state: `mean(relative_humidity P1D)` (Frost's codes write one as a function), `x_max`
+_STATISTIC_WORDS = frozenset({"min", "max", "mean", "sum"})
+_STATISTIC_CALL = re.compile(r"^(min|max|mean|sum)\(")
+
+
+def _is_statistic_word(words: list[str], index: int) -> bool:
+    """Say whether a word of a name is a statistic: not the `min` of `10_min`, which is minutes (GH-4578)."""
+    word = words[index]
+    return word in _STATISTIC_WORDS and not (word == "min" and index > 0 and words[index - 1].isdigit())
+
+
+def _statistic_words(text: str) -> set[str]:
+    """Give the statistic words of a name or a source code (`mean(x P1D)` has `mean`, `wind_speed_10_min` none)."""
+    words = _words(text)
+    return {word for index, word in enumerate(words) if _is_statistic_word(words, index)}
+
+
+def _stated_statistic(item: str) -> str | None:
+    """Return the statistic a name states, or None.
+
+    It is a leading `min(`, `max(`, `mean(` or `sum(`, or a last token `min`, `max`, `mean` or `sum` (`x_max`). Only
+    these are read, and a misspelling of one is none (`maxx`): a name that states nothing is held to nothing, as
+    before. A `min` after a number is minutes (`wind_speed_10_min`, `10min`), not the minimum. Frost's codes write the
+    statistic as a function, so `min(relative` was no statistic word to the matcher and a name of the minimum was
+    answered with the mean (GH-4578).
+    """
+    call = _STATISTIC_CALL.match(item)
+    if call:
+        return call.group(1)
+    tokens = item.split("_")
+    return tokens[-1] if _is_statistic_word(tokens, len(tokens) - 1) else None
+
+
+def _words(text: str) -> list[str]:
+    """Split a name or a source code into its words (`10min` is one, `mean(x P1D)` is `mean`, `x`, `p1d`)."""
+    return re.findall(r"[a-z0-9]+", text)
+
+
+def _carries_the_statistic(model: _NamedModel, statistic: str) -> bool:
+    """Say whether a parameter is the statistic: a word of its name or its source code, or its declared aggregation.
+
+    `precipitation_amount` has no such word, and is a sum by its aggregation (and by its Frost code
+    `sum(precipitation_amount P1D)`); `temperature_air_2m` is a reading, no statistic, so no name that states one is
+    answered with it. A stated mean is also carried by a parameter that declares no aggregation and has no statistic
+    word (`wind_speed`, `discharge`): a source that does not say what its value is may well give the mean, and main's
+    hint stays for it. A stated minimum, maximum or sum is not carried by one.
+    """
+    words = {word for name in _names(model) for word in _statistic_words(name)}
+    aggregation = getattr(model, "effective_aggregation", None)
+    return statistic in words or aggregation == statistic or (statistic == "mean" and aggregation is None and not words)
+
+
+def _without_statistics(model: _NamedModel) -> str:
+    """Write a parameter's name without its statistic words: `temperature_air_min_2m` is `temperature_air_2m`."""
+    tokens = model.name.lower().split("_")
+    return "_".join(token for index, token in enumerate(tokens) if not _is_statistic_word(tokens, index))
+
+
+def _closest_name(kind: str, item: str, models: list[_NamedModel], candidates: list[str]) -> list[str]:
+    """Give the candidate that is the hint by spelling, or none: held to the statistic that the name states (GH-4578).
+
+    The closest candidate is the base's, as it was. Where the name states a statistic and that candidate is another,
+    the hint is the same parameter with the statistic stated (`max(air_temperature` is not answered with
+    `temperature_air_min_2m` but with `temperature_air_max_2m`), or none. The same parameter is the one whose name
+    differs from the first guess only in its statistic words; a name that states two statistics
+    (`temperature_air_mean_daily_max`) is not guessed at, and a parameter with no such twin (`precipitation_amount`
+    for `precip_quantity_max`) is no hint.
+    """
+    close = difflib.get_close_matches(item, candidates, n=1, cutoff=_SUGGESTION_CUTOFF)
+    statistic = _stated_statistic(item) if kind == "parameters" else None
+    if statistic is None or not close:
+        return close
+    owner = {name: model for model in models for name in _names(model)}
+    if _carries_the_statistic(owner[close[0]], statistic):
+        return close
+    if len(_statistic_words(item)) != 1:
+        return []
+    twins = [
+        candidate
+        for candidate in candidates
+        if _carries_the_statistic(owner[candidate], statistic)
+        and _without_statistics(owner[candidate]) == _without_statistics(owner[close[0]])
+    ]
+    return difflib.get_close_matches(item, twins, n=1, cutoff=_SUGGESTION_CUTOFF)
+
+
 # What the error of an unknown name spends on the names it offers (GH-4466). Its readers are people and models, and
 # fastmcp cuts a tool error's text at 1,000 characters, so a dataset of 210 parameters (`noaa/ghcn`: 8,148
 # characters) cannot list them all: the closest come first, then how many there are and where the rest is. A list whose
@@ -603,7 +689,8 @@ def _suggestion_and_ranking(
        or the name itself where it is the parameter written in the place of the dataset (`daily/temperature_air_2m`);
        for a parameter that is not found, the parameter itself (`daily/data/temperature_air_mean_2m`, GH-4466);
     3. the closest name by spelling. A parameter's or a dataset's has to be of the same quantity (see
-       `_keeps_the_quantity`); where it is not, nothing is guessed. At a resolution with one dataset a parameter's
+       `_keeps_the_quantity`) and, for a parameter whose name states a statistic (`_stated_statistic`), the guess is
+       held to it (`_closest_name`); where it is not, nothing is guessed. At a resolution with one dataset a parameter's
        hint is written whole (`_written_whole`, `_one_dataset_prefix`, GH-4575), the parameter its code names if it
        is a code; where there is none the list of names says how to write one.
 
@@ -654,7 +741,7 @@ def _suggestion_and_ranking(
         if kind != "resolutions":
             # a near spelling of another quantity is no hint, the list of available names is the answer then
             candidates = [candidate for candidate in candidates if _keeps_the_quantity(item_search, candidate)]
-        close = difflib.get_close_matches(item_search, candidates, n=1, cutoff=_SUGGESTION_CUTOFF)
+        close = _closest_name(kind, item_search, models, candidates)
         suggestion = f" Did you mean '{_written_whole(close[0], models, prefix)}'?" if close else ""
         hinted = set(close)
     suggestion += _said_of_other_resolutions(where_it_is, whole_there, hints - offered_here, has_hint=bool(suggestion))
