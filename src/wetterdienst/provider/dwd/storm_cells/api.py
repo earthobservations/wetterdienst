@@ -41,7 +41,7 @@ from wetterdienst.provider.dwd.storm_cells.metadata import (
 from wetterdienst.provider.dwd.storm_cells.parser import Scan, parse_scan
 from wetterdienst.provider.dwd.storm_cells.place import check_place, is_for_box, is_for_point
 from wetterdienst.settings import Settings
-from wetterdienst.util.datetime import format_timestamp
+from wetterdienst.util.datetime import format_timestamp, refuse_span_with_offset
 from wetterdienst.util.json_util import dumps_json, json_indent
 from wetterdienst.util.network import download_file, list_remote_directory_fsspec
 from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, record_response_warning, warn_response
@@ -427,6 +427,7 @@ class DwdStormCellsRequest:
             timestamp = timestamp.strip()
             if not timestamp:
                 return None
+            refuse_span_with_offset(timestamp, "timestamp", RequestError)
             try:
                 parsed = dt.datetime.fromisoformat(timestamp)
             except ValueError as e:

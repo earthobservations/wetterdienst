@@ -46,7 +46,7 @@ from wetterdienst.provider.dwd.alerts.place import check_name, check_point, is_f
 from wetterdienst.provider.dwd.metadata import _METADATA
 from wetterdienst.settings import Settings
 from wetterdienst.util.archive import check_zip, read_unpacked
-from wetterdienst.util.datetime import format_timestamp, timestamps_to_string
+from wetterdienst.util.datetime import format_timestamp, refuse_span_with_offset, timestamps_to_string
 from wetterdienst.util.json_util import dumps_json, json_indent
 from wetterdienst.util.network import download_file, list_remote_directory_fsspec
 from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, record_response_warning
@@ -536,6 +536,7 @@ class DwdWeatherAlertRequest:
             timestamp = timestamp.strip()
             if not timestamp:
                 return None
+            refuse_span_with_offset(timestamp, "timestamp", RequestError)
             try:
                 parsed = dt.datetime.fromisoformat(timestamp)
             except ValueError as e:

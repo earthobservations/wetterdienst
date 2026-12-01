@@ -29,6 +29,7 @@ from wetterdienst.util.datetime import (
     parse_source_date,
     raster_minutes,
     round_minutes,
+    span_with_offset,
     timestamp_parts,
 )
 
@@ -453,6 +454,12 @@ _SPANS_WITH_OFFSET = [
     ("2025-07-16-0500", "day", "2025-07-16", "2025-07-16T00:00-0500"),
     ("2025-07-16+02", "day", "2025-07-16", "2025-07-16T00:00+02"),
     ("2025-07-16Z", "day", "2025-07-16", "2025-07-16T00:00Z"),
+    ("2025-07-16+02:00:00", "day", "2025-07-16", "2025-07-16T00:00+02:00:00"),
+    ("2025-07-16-05:00:00", "day", "2025-07-16", "2025-07-16T00:00-05:00:00"),
+    ("2025-07-16+02:00:00.5", "day", "2025-07-16", "2025-07-16T00:00+02:00:00.5"),
+    ("2025-07-16+020000", "day", "2025-07-16", "2025-07-16T00:00+020000"),
+    ("2025-07+02:00:00", "month", "2025-07", "2025-07-01T00:00+02:00:00"),
+    ("2025+02:00:00", "year", "2025", "2025-01-01T00:00+02:00:00"),
     ("20250716+02:00", "day", "20250716", "2025-07-16T00:00+02:00"),
     ("2025-07+02:00", "month", "2025-07", "2025-07-01T00:00+02:00"),
     ("2025-07Z", "month", "2025-07", "2025-07-01T00:00Z"),
@@ -525,6 +532,7 @@ def test_check_bound_refuses_a_span_with_an_offset(
         "2025-07-16T00+02",
         "2025-07-16T00:00Z",
         "2025-07-16T00Z",
+        "2025-07-16T00:00+02:00:00",
         "2025-07-16 12:00",
         "2025-07-16t02",
     ],
@@ -554,3 +562,26 @@ def test_a_span_with_an_offset_is_refused_by_the_python_readers() -> None:
         assert str(raised.value) == f"timestamp '2025-07-16+02:00' {wrong} {TIMESTAMP_FORMS}"
         with pytest.raises(InvalidTimeIntervalError, match="its end '2025-07-16\\+02:00' is a day with an offset"):
             call("2025-07-01/2025-07-16+02:00")
+
+
+@pytest.mark.parametrize("month", ["2025-01", "2025-07", "2025-12", "2020-13", "2020-23", "2020-24"])
+def test_a_month_is_not_a_year_with_an_offset(month: str) -> None:
+    """`2025-07` reads as the year 2025 at -07 hours to a pattern that looks for an offset: the month is a month.
+
+    The rule that holds it is the year's, which takes a `-hh` for no offset (`span_with_offset`); a month that is
+    none (`2020-13`, `2020-23`) is no date, and is told so rather than as an offset. The test fails where the rule
+    is removed: `2025-07` would be refused as a year with an offset.
+    """
+    assert span_with_offset(month) is None
+    if month.endswith(("-13", "-23", "-24")):
+        with pytest.raises(InvalidTimeIntervalError, match="could not be parsed"):
+            parse_date_window(month)
+    else:
+        assert parse_date_window(month)[1] > parse_date_window(month)[0]
+
+
+def test_a_year_with_a_plus_offset_or_minutes_is_one() -> None:
+    """The year's `-hh` rule is for `-hh` alone: `2025+07` and `2025-07:00` are a year with an offset."""
+    for text, kind in (("2025+07", "year"), ("2025-07:00", "year")):
+        assert span_with_offset(text) is not None
+        assert f"is a {kind} with an offset" in str(span_with_offset(text))

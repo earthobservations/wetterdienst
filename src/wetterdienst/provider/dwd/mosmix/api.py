@@ -33,6 +33,7 @@ from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.catalogue import MOSMIX_STATION_CATALOGUE_URL, read_mosmix_station_catalogue
 from wetterdienst.provider.dwd.mosmix.access import KMLReader
 from wetterdienst.provider.dwd.mosmix.metadata import DwdMosmixMetadata
+from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.network import list_remote_files_fsspec
 
@@ -548,6 +549,7 @@ class DwdMosmixRequest(TimeseriesRequest):
                 issue = parse_enumeration_from_template(issue, DwdForecastDate)
         if issue is not DwdForecastDate.LATEST:
             if isinstance(issue, str):
+                refuse_span_with_offset(issue, "issue")
                 try:
                     issue = dt.datetime.fromisoformat(issue)
                 except ValueError as e:

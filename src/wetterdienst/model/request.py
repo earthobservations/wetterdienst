@@ -731,7 +731,7 @@ class TimeseriesRequest:
             try:
                 window = parse_date_window(bound)
             except InvalidTimeIntervalError as e:
-                msg = f"{name}={bound!r} is refused: {e}; {_BOUND_FORMS}"
+                msg = f"{name}={bound!r} is refused: {str(e).removesuffix('.')}; {_BOUND_FORMS}"
                 raise InvalidTimeIntervalError(msg) from e
         first, last = (
             instant.replace(tzinfo=ZoneInfo("UTC")) if not instant.tzinfo else instant.astimezone(ZoneInfo("UTC"))

@@ -205,7 +205,9 @@ def test_python_request_refuses_a_span_with_an_offset(bound: str, value: str, wr
     with pytest.raises(InvalidTimeIntervalError) as raised:
         DwdObservationRequest(parameters=_OBSERVATION["parameters"], **{bound: value})  # ty: ignore[invalid-argument-type]
     text = str(raised.value)
-    assert text.startswith(f"{bound}={value!r} is refused: date_string {value!r} {wrong};")
+    # one full stop, the sentence's own, before the forms that follow a `;`
+    assert text.startswith(f"{bound}={value!r} is refused: date_string {value!r} {wrong.removesuffix('.')}; ")
+    assert ".;" not in text
     assert "a day, month or year takes no offset" in text
 
 

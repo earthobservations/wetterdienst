@@ -36,6 +36,7 @@ from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.catalogue import correct_station_positions, with_wmo_id_of_station_id
 from wetterdienst.provider.dwd.dmo.metadata import DwdDmoMetadata
 from wetterdienst.provider.dwd.mosmix.access import KMLReader
+from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.geo import convert_dm_to_dd
 from wetterdienst.util.network import download_file, list_remote_directory_fsspec, list_remote_files_fsspec
@@ -845,6 +846,7 @@ class DwdDmoRequest(TimeseriesRequest):
                 issue = parse_enumeration_from_template(issue, DwdForecastDate)
         if issue is not DwdForecastDate.LATEST:
             if isinstance(issue, str):
+                refuse_span_with_offset(issue, "issue")
                 try:
                     issue = dt.datetime.fromisoformat(issue)
                 except ValueError as e:
