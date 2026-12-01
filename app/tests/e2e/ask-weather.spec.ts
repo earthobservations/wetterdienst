@@ -245,7 +245,8 @@ test.describe('the suggestions', () => {
     await expect(page.getByTestId('answer').getByText(en.ask.failed)).toBeVisible()
     backend.handlers.values = values
     await page.getByTestId('answer').getByRole('button', { name: en.common.retry }).click()
-    await expect(page.getByTestId('answer-verdict')).toContainText(/^(Yes|No), /)
+    // the season the question opens on moves with the calendar, and with it the mock's verdict (a "Not really: about as ...")
+    await expect(page.getByTestId('answer-verdict')).toContainText(/^(Yes, |No, |Not really: )/)
   })
 
   test('open from a link, for the place the link names', async ({ page, baseURL }) => {
