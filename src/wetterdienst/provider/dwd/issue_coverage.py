@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from wetterdienst.exceptions import NoInternetError, ProviderRateLimitError
+from wetterdienst.exceptions import UpstreamError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.util.network import list_remote_directory_fsspec
 from wetterdienst.util.response_warnings import warn_response
@@ -53,8 +53,10 @@ def warn_if_station_not_covered(
     """Warn `unknown-station` where the directory `url` holds no directory of `station_id`, and say whether it did.
 
     Asked only where the listing of the station's own runs came back empty, so a station with runs costs nothing.
-    Answers False, and says nothing, where the listing of the stations cannot be told (it failed or names nothing: a
-    reorganised tree is no list of stations) or holds the station, whose directory is then empty or has no run.
+    Answers False, and says nothing, where the listing of the stations cannot be told (the directory is not there, or
+    it names nothing: a reorganised tree is no list of stations) or holds the station, whose directory is then empty
+    or has no run. A listing that failed upstream (`UpstreamError`: no connection, a limit, an outage) is raised, as
+    the next request meets it too.
 
     Args:
         station_id: The station `issues` was asked for.
@@ -66,7 +68,9 @@ def warn_if_station_not_covered(
     """
     try:
         covered = station_directory_names(url, settings, lister)
-    except (NoInternetError, ProviderRateLimitError):
+    except UpstreamError:
+        # no connection, a limit, an outage, a page that is no listing: the next request meets it too, and `[]` would
+        # read as a fact about the station. Only a directory that is not there leaves the station untold
         raise
     except Exception as ex:  # noqa: BLE001
         log.warning(f"Unable to list the stations {product} covers within {url} ({ex!r})")
@@ -76,8 +80,8 @@ def warn_if_station_not_covered(
     warn_response(
         log,
         "unknown-station",
-        f"No station with station_id {station_id} for {product}: it does not cover this station, so it has no "
-        f"runs of it to list. `stations` lists the stations it covers.",
+        f"No station with station_id {station_id} for {product}, which does not cover it, so there are no runs "
+        f"to list. `stations` lists the stations it covers.",
         stations=[station_id],
     )
     return True

@@ -18,6 +18,7 @@ from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
 from wetterdienst import Settings
+from wetterdienst.exceptions import DownloadError, NoInternetError
 from wetterdienst.provider.dwd import issue_coverage
 from wetterdienst.provider.dwd.dmo import DwdDmoRequest
 from wetterdienst.provider.dwd.dmo import api as dmo_api
@@ -78,8 +79,13 @@ def _warnings() -> list[dict]:
 # --- the library -----------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("dataset", ["icon_eu", "icon"])
-def test_library_dmo_uncovered_station_is_told_unknown(monkeypatch: pytest.MonkeyPatch, dataset: str) -> None:
+@pytest.mark.parametrize(
+    ("dataset", "directory"),
+    [("icon_eu", "dmo/icon-eu/single_stations"), ("icon", "dmo/icon/single_stations")],
+)
+def test_library_dmo_uncovered_station_is_told_unknown(
+    monkeypatch: pytest.MonkeyPatch, dataset: str, directory: str
+) -> None:
     """An empty list and the warning `values` gives for a station the product has none of, naming the station."""
     server = _serve(monkeypatch, [_RUN])
     begin_response()
@@ -88,8 +94,10 @@ def test_library_dmo_uncovered_station_is_told_unknown(monkeypatch: pytest.Monke
     assert warning["code"] == "unknown-station"
     assert warning["stations"] == ["99999"]
     assert f"DWD DMO's {dataset}" in warning["message"]
-    assert "does not cover" in warning["message"]
-    assert len(server.station_listings) == 1
+    assert warning["message"].startswith("No station with station_id 99999 for ")
+    assert "does not cover it" in warning["message"]
+    # the stations of the product's own directory, which is the one `values` narrows its stations by
+    assert server.station_listings == [f"https://opendata.dwd.de/weather/local_forecasts/{directory}"]
 
 
 def test_library_dmo_covered_station_is_listed_and_the_stations_are_not_asked(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -113,20 +121,41 @@ def test_library_dmo_covered_station_without_runs_has_no_unknown_warning(
     assert "No DMO run listed" in caplog.text
 
 
-@pytest.mark.parametrize("failure", [RuntimeError("outage page"), FileNotFoundError("not there")])
-def test_library_dmo_unreadable_station_listing_keeps_the_old_answer(
+def test_library_dmo_missing_station_listing_keeps_the_old_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Where the product's directory is not there nothing is claimed about the station: `[]` and the log line."""
+    _serve(monkeypatch, [_RUN])
+
+    missing = FileNotFoundError("not there")
+
+    def failing(*_args: object, **_kwargs: object) -> list[dict]:
+        raise missing
+
+    monkeypatch.setattr(dmo_api, "list_remote_directory_fsspec", failing)
+    begin_response()
+    assert DwdDmoRequest.available_issues("99999", Settings(), dataset="icon_eu") == []
+    assert _warnings() == []
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [DownloadError("https://example.com/", "502 Bad Gateway"), NoInternetError("offline")],
+    ids=["outage", "offline"],
+)
+def test_library_listing_failed_upstream_is_raised_not_read_as_no_runs(
     monkeypatch: pytest.MonkeyPatch, failure: Exception
 ) -> None:
-    """Where the stations cannot be listed nothing is claimed about the station: `[]` and the log line, as before."""
+    """An outage of the station listing is raised, as every download failure is: `[]` would read as a fact."""
     _serve(monkeypatch, [_RUN])
 
     def failing(*_args: object, **_kwargs: object) -> list[dict]:
         raise failure
 
     monkeypatch.setattr(dmo_api, "list_remote_directory_fsspec", failing)
-    begin_response()
-    assert DwdDmoRequest.available_issues("99999", Settings(), dataset="icon_eu") == []
-    assert _warnings() == []
+    monkeypatch.setattr(issue_coverage, "list_remote_directory_fsspec", failing)
+    with pytest.raises(type(failure)):
+        DwdDmoRequest.available_issues("99999", Settings(), dataset="icon_eu")
+    with pytest.raises(type(failure)):
+        DwdMosmixRequest.available_issues("99999", Settings())
 
 
 def test_library_dmo_listing_that_names_no_station_claims_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
