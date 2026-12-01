@@ -27,6 +27,10 @@ Types of changes:
 
 ### Changed
 
+- `interpolate` and `summarize` in the library rank and count only the stations with a record in
+  the window, as REST and MCP did: a station in reach that closed before the window no longer
+  counts as within the distance, so `no-station-within-distance` is told (and names the nearest
+  station that has a record) on every surface alike, where the library said nothing (GH-4557)
 - The refusal of an unknown parameter or resolution name lists each name with its source code in
   brackets, `temperature_air_2m (tt_tu)`, under a header that says so (`Available parameters
   (source code in brackets):`), not as `temperature_air_2m/tt_tu`, which a model read as a path.
@@ -75,6 +79,11 @@ Types of changes:
 
 ### Fixed
 
+- An `interpolate` parameter with four or more stations of its own that do not surround the point
+  answered null at every timestamp with no warning when the stations of another parameter of the
+  request did: it now carries `point-not-surrounded`, which says these were the stations taken for
+  it, that stations further out may surround the point, and that asked on its own the search goes on
+  (GH-4556)
 - Six option texts of REST (the OpenAPI document), the command line and the MCP tools stated wrong
   or incomplete facts. `periods`: a period the datasets are not published under is skipped with a
   warning, and only none published is rejected. `limits`: the mode is the query parameter

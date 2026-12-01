@@ -264,15 +264,17 @@ def widest_station_distance(request: TimeseriesRequest) -> float:
 def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: StationsResult) -> StationsResult:
     """Give the stations of a ranking the walk reads, and hand their number to the check of the request, if it has one.
 
-    The stations a point is ranked against are what the walk may read, one by one, until it has what it needs: a
-    check of the number raises before the first is. Where the request has one, the walk is held to the stations
-    with a record in the window, which are the ones counted: the ranking selects from the whole station list, with
-    the stations that closed long before the window, which have no readings to read. The library sets no check, and
-    walks the ranking as it is; the REST API and MCP set one, to hold a request to the limit of the server
-    (`ui.limits`).
+    The stations a point is ranked against are what the walk may read, one by one, until it has what it needs. They are
+    the stations with a record in the window (`limit_to_window`, the rule of every list that is cut to one), on every
+    surface: the ranking selects from the whole station list, with the stations that closed long before the window,
+    which have no readings to read, and which would otherwise be ranked, counted against the distance, and told as the
+    station "within reach" that none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the
+    count of what each parameter has in its radius read this list too, so they agree wherever the request is made.
+
+    Where the request has a check of the number (`_check_reach`: the REST API and MCP set one, to hold a request to the
+    limit of the server, `ui.limits`), it is handed the number of these stations before the first is read. The library
+    sets none.
     """
-    if request._check_reach is None:  # noqa: SLF001
-        return stations_ranked
     from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
 
     df = stations_ranked.df
@@ -283,7 +285,8 @@ def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: Stations
             cast("dt.datetime | None", request.end),
             cast("Options", request.options).station_window_end_buffer,
         )
-    request._check_reach(df.get_column("station_id").n_unique())  # noqa: SLF001
+    if request._check_reach is not None:  # noqa: SLF001
+        request._check_reach(df.get_column("station_id").n_unique())  # noqa: SLF001
     return replace(stations_ranked, df=df)
 
 

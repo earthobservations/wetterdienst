@@ -168,18 +168,20 @@ def warn_unsurrounded(
     """Tell (`point-not-surrounded`) of each parameter that took stations and came back null at every timestamp.
 
     Read off the finished frame, as `report_elevation_exclusions` reads it: a parameter some row answered has a value
-    and nothing to tell. One whose stations were left out for their elevation is that function's to tell, and one
-    the walk finished (it stopped taking stations once a group surrounded the point) is not told. Where four
+    and nothing to tell. One whose stations were left out for their elevation is that function's to tell. Where four
     of the stations it took do surround the point, the nulls are timestamps at which one of them has no reading, and
     this says nothing: the whole hull of the stations decides it, as `has_valid_station_group` does, which a group
     search that stopped at its cap cannot contradict.
+
+    A parameter the walk finished is told as well (GH-4556). It stops taking stations once it has four and a group of
+    the stations of the request, of all parameters together, surrounds the point, and that group need not be of its
+    own stations: with four of its own on one side of the point it answers null at every timestamp, and nothing
+    else would say why. Its stations are the ones it took, which the warning says (`SurroundedParameter.stopped`).
     """
     answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
     unanswered = []
     for param_key, param_data in param_dict.items():
-        # one the walk finished took no more stations once a group surrounded the point (of any parameter): the
-        # stations it holds are not all that gave a value, so the count would say less than is so
-        if param_key in answered or param_key in dropped_for_elevation or param_data.finished:
+        if param_key in answered or param_key in dropped_for_elevation:
             continue
         if param_data.values.width < 2:
             continue
@@ -189,6 +191,9 @@ def warn_unsurrounded(
                 *param_key,
                 station_ids=station_ids,
                 distances=[stations_dict[station_id][2] for station_id in station_ids],
+                # it took no more stations once a group surrounded the point (of any parameter): the stations it
+                # holds are not all that gave a value, so the text must not say they are
+                stopped=param_data.finished,
             )
         )
     warn_point_not_surrounded(
@@ -282,8 +287,8 @@ def request_stations(
     # no files are fetched ahead of this walk: it stops where the stations found are enough, which only the data says,
     # so what was fetched ahead of that point would be downloaded and never read (GH-3454)
     values._fetch_ahead_allowed = False  # noqa: SLF001
-    # nor does it leave out the stations that closed before the window: its stations are ranked from a point and counted
-    # by the check of its own (`hold_stations_in_reach`), and it reads as it did (GH-4426)
+    # nor does it apply the window rule of the walk to the stations it reads: they are ranked from a point and cut
+    # to the window once, by `hold_stations_in_reach` above, on every surface (GH-4426, GH-4557)
     values._window_rule_allowed = False  # noqa: SLF001
     # what it hands out is an estimate, not the readings of the source: the markers of the stations it reads are not
     # the markers of its answer (GH-3554)

@@ -468,8 +468,9 @@ class TimeseriesRequest:
     # like it.
     on_unknown: Literal["raise", "warn"] = field(default="raise", kw_only=True)
     # Not an argument: what the REST API and MCP hold `interpolate` and `summarize` to. Given the number of stations
-    # within reach of the point once they are ranked, before the first value is downloaded, it refuses the request
-    # by raising. The library sets none (`core.util.hold_stations_in_reach`)
+    # with a record in the window within reach of the point once they are ranked, before the first value is
+    # downloaded, it refuses the request by raising. The library sets none; the cut of the ranking to the window is
+    # the same for all (`core.util.hold_stations_in_reach`)
     _check_reach: Callable[[int], None] | None = field(default=None, init=False, repr=False, compare=False)
     # Not an argument: the periods a request asked for by name when that narrowed what it reads (`_selects_by_period`),
     # which `parameter-without-rows` says it was held to; empty where none was asked for or all were
