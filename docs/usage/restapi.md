@@ -1905,7 +1905,9 @@ word. Not cut by the rule:
 - a list that publishes no start or end (`noaa/ghcn` hourly, `imgw`): every station counts;
 - ECCC, whose list start is after the first value of most stations, so its list cannot say who has data: every
   station counts;
-- `interpolate` and `summarize`, which count the stations in reach by their own limit.
+- `interpolate` and `summarize`, which cut the stations they rank to the window themselves, on every surface, with the
+  `station_window_end_buffer` of the request (as a `name` does) and not the fixed lag; a list with no bounds, and
+  ECCC's, are not cut. They count the stations in reach by their own limit.
 
 A walk that read no station is told in one `no-station-read` warning, so that an answer with no rows is not read as a
 request that failed. Where every station of the selection was left out because its list begins after the window (the

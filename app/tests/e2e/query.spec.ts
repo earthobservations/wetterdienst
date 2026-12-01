@@ -175,6 +175,7 @@ test.describe('the query page on a wide screen', () => {
     await run(page, `SELECT * FROM read_parquet('x.parquet')`)
     await expect(page.getByTestId('query-failure')).toContainText('parquet extension')
     await expect(page.getByTestId('query-failure')).toContainText('This page loads no DuckDB extensions')
+    await expect(page.getByTestId('query-failure-note')).toHaveText(/^This page loads no DuckDB extensions/)
     await run(page, `SELECT * FROM read_csv('https://example.com/a.csv')`)
     await expect(page.getByTestId('query-failure')).toContainText('disabled by configuration')
     await run(page, `SELECT year(TIMESTAMPTZ '2020-01-01 00:00:00+00') AS y`)
