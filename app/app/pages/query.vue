@@ -10,6 +10,7 @@ import QueryColumns from '~/components/QueryColumns.vue'
 import QueryEditor from '~/components/QueryEditor.vue'
 import QueryTables from '~/components/QueryTables.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
+import { extensionNote } from '~/utils/extension-note'
 import { defaultDataset } from '~/utils/query-catalog'
 import { MAX_POINTS, planChart } from '~/utils/query-chart'
 import { describeRequestError } from '~/utils/request-error'
@@ -129,6 +130,9 @@ const phaseText = computed(() => PHASES.has(phase.value) ? t(`queryPage.phase.${
 
 const failureText = computed(() => failure.value ? describeFailure(failure.value) : '')
 
+/** DuckDB's own words for a function it lacks ("it exists in the parquet extension, INSTALL it") are no advice here: the note under them says this page loads no extension */
+const failureNote = computed(() => failure.value && (failure.value.kind === 'parse' || failure.value.kind === 'run') ? extensionNote(failure.value.message, t) : null)
+
 function describeFailure(value: Failure): string {
   switch (value.kind) {
     case 'refused': {
@@ -138,19 +142,14 @@ function describeFailure(value: Failure): string {
     case 'invalid':
       return t(value.key, value.params ?? {})
     case 'parse':
-      return withExtensionNote(t('queryPage.parseFailed', { message: value.message }), value.message)
+      return t('queryPage.parseFailed', { message: value.message })
     case 'start':
       return t('queryPage.startFailed', { error: value.message })
     case 'request':
       return t('queryPage.requestFailed', { table: value.table, detail: describeRequestError(value.error, t) })
     case 'run':
-      return withExtensionNote(t('queryPage.runFailed', { message: value.message }), value.message)
+      return t('queryPage.runFailed', { message: value.message })
   }
-}
-
-/** DuckDB's own words for a function it lacks ("it exists in the parquet extension, INSTALL it") are no advice here: this page loads no extension */
-function withExtensionNote(text: string, message: string): string {
-  return /extension/i.test(message) ? `${text} ${t('queryPage.extensionNote')}` : text
 }
 
 function warningText(warning: { code: string, params: Record<string, string | number> }): string {
@@ -391,10 +390,15 @@ watch([view, result], async ([shown, answered]) => {
                 </li>
               </ul>
             </div>
-            <p v-if="failureText" class="query-failure" role="alert" data-testid="query-failure">
+            <div v-if="failureText" class="query-failure" role="alert" data-testid="query-failure">
               <UIcon name="i-ph-warning" class="size-5 shrink-0" aria-hidden="true" />
-              <span>{{ failureText }}</span>
-            </p>
+              <div class="query-failure-text">
+                <p>{{ failureText }}</p>
+                <p v-if="failureNote" class="query-failure-note" data-testid="query-failure-note">
+                  {{ failureNote }}
+                </p>
+              </div>
+            </div>
           </section>
 
           <section class="query-card" :aria-labelledby="`${resultId}-title`" :aria-busy="busy">
@@ -641,6 +645,15 @@ watch([view, result], async ([shown, answered]) => {
   font-size: 0.9375rem;
   color: var(--ui-text-highlighted);
   background: color-mix(in srgb, var(--color-tile-heat) 9%, var(--ui-bg));
+}
+.query-failure-text {
+  min-width: 0;
+}
+.query-failure-text p {
+  margin: 0;
+}
+.query-failure-text .query-failure-note {
+  margin-top: 0.5rem;
 }
 .query-result-head {
   display: flex;

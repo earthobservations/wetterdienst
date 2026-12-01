@@ -14,6 +14,7 @@ Offline: the stations and their readings are served from memory.
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -334,16 +335,58 @@ def _with_a_closed_station_near(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)
-def test_the_library_says_nothing_for_a_station_in_reach_that_closed_before_the_window(
+def test_the_library_does_not_count_a_station_in_reach_that_closed_before_the_window(
     monkeypatch: pytest.MonkeyPatch, estimate: str
 ) -> None:
-    """The library counts every station in reach, closed or not: one is there, so no false "none within" is told."""
+    """The library cuts the ranking to the window as REST does: 09999 (8 km, closed in 1990) is not "within reach"."""
     _with_a_closed_station_near(monkeypatch)
 
     result = _estimate(estimate, POINT, TEMPERATURE)
 
-    assert result.df.get_column("value").drop_nulls().is_empty()
-    assert _told(NO_STATION_WITHIN_DISTANCE) == []
+    assert result.df.is_empty()
+    (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    assert "The nearest station with a record in the window, 00001 (Alpha), is 64.4 km away" in warning["message"]
+    assert "09999" not in warning["message"]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_station_that_closed_before_the_window_is_told_alike_on_every_surface(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The library, the command line, REST and the tool rank and tell the same where the nearest station is closed."""
+    _with_a_closed_station_near(monkeypatch)
+
+    told = _surfaces(
+        lambda: getattr(_request(TEMPERATURE), estimate)(POINT),
+        _arguments(TEMPERATURE, POINT),
+        estimate,
+    )
+
+    (warning,) = told["rest"]
+    assert warning["code"] == NO_STATION_WITHIN_DISTANCE
+    assert "00001 (Alpha), is 64.4 km away" in warning["message"]
+    assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
+
+
+def test_the_ranking_is_cut_to_the_window_with_or_without_a_check_of_the_number(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One rule: the library (no check) and a server (a check) hold the same stations, and the check counts them."""
+    from wetterdienst.core.util import hold_stations_in_reach  # noqa: PLC0415
+
+    _with_a_closed_station_near(monkeypatch)
+    request = _request(TEMPERATURE)
+    ranked = request.filter_by_distance(latlon=POINT, distance=120)
+    assert "09999" in ranked.df.get_column("station_id").to_list()
+
+    without_check = hold_stations_in_reach(request, ranked)
+    counted: list[int] = []
+    request._check_reach = counted.append  # noqa: SLF001
+    with_check = hold_stations_in_reach(request, ranked)
+
+    assert without_check.df.get_column("station_id").to_list() == with_check.df.get_column("station_id").to_list()
+    assert sorted(without_check.df.get_column("station_id").to_list()) == sorted(SOUTH_EAST)
+    assert counted == [4]
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)
@@ -474,6 +517,489 @@ def test_stations_that_surround_the_point_but_hold_no_four_readings_at_one_time_
 
     assert result.df.get_column("value").drop_nulls().is_empty()
     assert recorded_warnings() == []
+
+
+# a parameter with stations of its own on one side of the point, and the stations of another around it (GH-4556)
+#: eight stations north of INSIDE, 3 to 29 km away: none of them, nor all, surround it
+NORTH = {
+    "20001": (52.03, 8.00, "N1"),
+    "20002": (52.04, 8.02, "N2"),
+    "20003": (52.05, 7.98, "N3"),
+    "20004": (52.055, 8.01, "N4"),
+    "20005": (52.20, 8.00, "N5"),
+    "20006": (52.22, 8.05, "N6"),
+    "20007": (52.24, 7.95, "N7"),
+    "20008": (52.26, 8.00, "N8"),
+}
+#: three stations south of it, 32 to 36 km away, further than the eight northern ones: with them they surround it
+SOUTH = {"20009": (51.70, 8.0, "S1"), "20010": (51.72, 7.9, "S2"), "20011": (51.68, 8.1, "S3")}
+#: four stations close around INSIDE, which with AROUND are eight stations that hold humidity: more than the four it
+#: needs and the three it takes in addition, so the eighth is turned away and humidity is finished
+CLOSE = {
+    "10005": (52.02, 8.03, "c1"),
+    "10006": (51.98, 7.97, "c2"),
+    "10007": (52.01, 7.96, "c3"),
+    "10008": (51.97, 8.04, "c4"),
+}
+HUMIDITY = "daily/climate_summary/humidity_relative_mean"
+
+
+def _worked_through(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Give the list the ids of the stations the interpolation works through are put into, as it takes them up.
+
+    The stations the walk is handed, which hold something of what was asked for: a station that reads but holds nothing
+    of the parameter asked is not one (every station of a real network's list has its dataset's file, so those are the
+    stations the walk works through, not the ones a download is made for).
+    """
+    from wetterdienst.core import interpolate  # noqa: PLC0415
+
+    worked: list[str] = []
+    apply = interpolate.apply_station_values_per_parameter
+
+    def spy(result_df: pl.DataFrame, stations_ranked: Any, param_dict: Any, station: dict, *a: Any, **k: Any) -> bool:  # noqa: ANN401
+        worked.append(station["station_id"])
+        return apply(result_df, stations_ranked, param_dict, station, *a, **k)
+
+    monkeypatch.setattr(interpolate, "apply_station_values_per_parameter", spy)
+    return worked
+
+
+def _value_of(result: Any, name: str) -> float | None:  # noqa: ANN401
+    return result.df.filter(pl.col("parameter").eq(name)).get_column("value").to_list()[0]
+
+
+def test_a_parameter_whose_own_stations_lie_on_one_side_keeps_taking_stations_and_has_the_value_it_has_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Humidity's stations surround the point from the start, temperature's do not until the southern ones: GH-4556.
+
+    The walk used to call temperature finished once it had its stations and any four of the request surrounded the
+    point, which humidity's did: temperature was null, and with no word. It takes the southern stations now, and has
+    the value it has when asked for on its own.
+    """
+    readings = {
+        **_on(NORTH, "temperature_air_mean_2m"),
+        **_on(SOUTH, "temperature_air_mean_2m"),
+        **_on(AROUND, "humidity_relative_mean"),
+        **_on(CLOSE, "humidity_relative_mean"),
+    }
+    _serve(monkeypatch, {**NORTH, **SOUTH, **AROUND, **CLOSE}, readings)
+
+    together = _estimate("interpolate", INSIDE, TEMPERATURE, HUMIDITY)
+    alone = _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    assert _value_of(alone, "temperature_air_mean_2m") is not None
+    assert _value_of(together, "temperature_air_mean_2m") == _value_of(alone, "temperature_air_mean_2m")
+    assert _value_of(together, "humidity_relative_mean") is not None
+    assert recorded_warnings() == []
+
+
+def test_the_stations_worked_through_for_one_parameter_are_not_taken_for_another_that_is_finished(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Temperature reads on to the south; humidity, finished with its own eight, takes none of them and none north."""
+    from wetterdienst.core.interpolate import request_stations  # noqa: PLC0415
+
+    readings = {
+        **_on(NORTH, "temperature_air_mean_2m"),
+        **_on(SOUTH, "temperature_air_mean_2m"),
+        **_on(AROUND, "humidity_relative_mean"),
+        **_on(CLOSE, "humidity_relative_mean"),
+    }
+    _serve(monkeypatch, {**NORTH, **SOUTH, **AROUND, **CLOSE}, readings)
+    read = _worked_through(monkeypatch)
+
+    def walk(*parameters: str) -> tuple[set[str], dict[Any, Any]]:
+        read.clear()
+        request = _request(*parameters)
+        _, param_dict, _, _ = request_stations(request, *INSIDE, *_utm(INSIDE))
+        return set(read), {key[2]: set(data.values.columns) - {"timestamp"} for key, data in param_dict.items()}
+
+    read_for_humidity, taken_for_humidity_alone = walk(HUMIDITY)
+    read_together, taken = walk(TEMPERATURE, HUMIDITY)
+
+    # humidity alone works through its eight stations and no more; the southern ones are worked through because
+    # temperature has no group of its own before them
+    assert read_for_humidity == set(CLOSE) | set(AROUND)
+    assert set(SOUTH) & read_together
+    assert read_for_humidity < read_together
+    # and only temperature takes them (with the four and the three in addition of the northern ones it has no group
+    # yet, so it goes on until one forms): humidity holds what it held alone
+    assert set(NORTH) <= taken["temperature_air_mean_2m"]
+    assert set(SOUTH) & taken["temperature_air_mean_2m"]
+    assert taken["humidity_relative_mean"] == taken_for_humidity_alone["humidity_relative_mean"]
+    assert not taken["humidity_relative_mean"] & (set(SOUTH) | set(NORTH))
+
+
+def test_a_station_that_holds_two_parameters_is_asked_about_the_stations_of_each(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Humidity is held at the four northernmost stations too: its stations surround the point, temperature's do not.
+
+    At the last of them humidity (asked first, still taking its three additional stations) has a group of its own and
+    temperature, which has taken its own three, has none: what is asked of one is not what is asked of the other, so
+    the answer is kept per set of stations, and temperature goes on to the southern ones.
+    """
+    far_north = [k for k in NORTH if k > "20004"]
+    readings = {
+        **_on(NORTH, "temperature_air_mean_2m"),
+        **_on(SOUTH, "temperature_air_mean_2m"),
+        **_on(CLOSE, "humidity_relative_mean"),
+    }
+    for station_id in far_north:
+        readings[station_id] = {**readings[station_id], "humidity_relative_mean": {DAY: 40.0 + int(station_id[-1])}}
+    _serve(monkeypatch, {**NORTH, **SOUTH, **CLOSE}, readings)
+
+    together = _estimate("interpolate", INSIDE, HUMIDITY, TEMPERATURE)
+    alone = _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    assert _value_of(alone, "temperature_air_mean_2m") is not None
+    assert _value_of(together, "temperature_air_mean_2m") == _value_of(alone, "temperature_air_mean_2m")
+    assert recorded_warnings() == []
+
+
+def _downloaded(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Give the list the ids of the stations a download is made for are put into, in the order of the downloads."""
+    downloaded: list[str] = []
+    served = DwdObservationValues._collect_station_parameter_or_dataset  # noqa: SLF001
+
+    def collect(self: DwdObservationValues, station_id: str, parameter_or_dataset: Any) -> pl.DataFrame:  # noqa: ANN401
+        downloaded.append(station_id)
+        return served(self, station_id, parameter_or_dataset)
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", collect)
+    return downloaded
+
+
+def test_a_parameter_that_can_take_no_station_further_out_does_not_keep_the_walk_reading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Precipitation has 15 km and stations only north of the point, so it has no group and never finishes.
+
+    The stations beyond 15 km, 24 of them, are no stations it can take: the walk reads what the parameters read alone.
+    """
+    far = {
+        f"4{i:03d}": (52.0 + 0.30 * math.cos(math.pi * i / 12), 8.0 + 0.48 * math.sin(math.pi * i / 12), f"F{i}")
+        for i in range(24)
+    }
+    north = {
+        **{k: v for k, v in NORTH.items() if k <= "20004"},
+        "20005": (52.07, 8.00, "N5"),
+        "20006": (52.08, 8.03, "N6"),
+        "20007": (52.09, 7.97, "N7"),
+        "20008": (52.10, 8.00, "N8"),
+    }
+    stations = {**north, **AROUND, **CLOSE, **far}
+    readings = {
+        **_on(north, "precipitation_amount"),
+        **_on(AROUND, "temperature_air_mean_2m"),
+        **_on(CLOSE, "temperature_air_mean_2m"),
+        **_on(far, "temperature_air_mean_2m", "precipitation_amount"),
+    }
+    _serve(monkeypatch, stations, readings)
+    downloaded = _downloaded(monkeypatch)
+    options = Options(geo_station_distance={"precipitation_amount": 15.0})
+
+    def read(*parameters: str) -> set[str]:
+        downloaded.clear()
+        _estimate("interpolate", INSIDE, *parameters, options=options)
+        return set(downloaded)
+
+    together = read(TEMPERATURE, PRECIPITATION)
+    alone = read(TEMPERATURE) | read(PRECIPITATION)
+
+    assert together <= alone
+    assert len(together) < len(stations)
+    # precipitation, with no group of its own within 15 km, is told as such, where it was silent when it was null
+    assert [w["parameter"] for w in _told(POINT_NOT_SURROUNDED)] == [PRECIPITATION]
+
+
+def test_the_loss_of_a_station_read_after_the_walk_was_done_by_the_radius_is_not_told(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The walk is done once temperature is finished and precipitation, with 15 km, has no station left to take.
+
+    Precipitation has four stations north of the point within 15 km and no group, so it never finishes; the station
+    after them, 22 km out, has lost its file. That station was read once the answer was complete, and the answer is
+    not made of it: what it lost is not told (`source-data-left-out`), as for a station read after the answer was done
+    by a finished parameter.
+    """
+    from tests.ui.test_surface_parity import _withdrawing  # noqa: PLC0415
+
+    near_north = {k: v for k, v in NORTH.items() if k <= "20004"}
+    stations = {**NORTH, **AROUND, **CLOSE}
+    readings = {
+        **_on(near_north, "precipitation_amount"),
+        **_on({k: v for k, v in NORTH.items() if k > "20004"}, "precipitation_amount"),
+        **_on(AROUND, "temperature_air_mean_2m"),
+        **_on(CLOSE, "temperature_air_mean_2m"),
+    }
+    _serve(monkeypatch, stations, readings)
+    _withdrawing(monkeypatch, "20005")
+    options = Options(geo_station_distance={"precipitation_amount": 15.0})
+
+    _estimate("interpolate", INSIDE, TEMPERATURE, PRECIPITATION, options=options)
+
+    assert [w for w in recorded_warnings() if w["code"] in ("source-data-left-out", "file-skipped")] == []
+
+
+def test_a_station_exactly_at_the_radius_is_still_taken_and_the_walk_does_not_stop_before_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The radius is the distance of the farthest of the four stations around the point: it is within it.
+
+    A parameter is out of range only for a station beyond its radius, so the walk goes on to that one.
+    """
+    _serve(monkeypatch, AROUND, _on(AROUND, "temperature_air_mean_2m"))
+    ranked = _request(TEMPERATURE).filter_by_distance(latlon=INSIDE, distance=40)
+    distances = dict(zip(ranked.df.get_column("station_id"), ranked.df.get_column("distance"), strict=True))
+    farthest = max(distances, key=distances.__getitem__)
+    options = Options(geo_station_distance={"temperature_air_mean_2m": distances[farthest]})
+
+    result = _estimate("interpolate", INSIDE, TEMPERATURE, options=options)
+
+    assert _value_of(result, "temperature_air_mean_2m") is not None
+    assert farthest in result.df.get_column("taken_station_ids").to_list()[0]
+    assert recorded_warnings() == []
+
+
+#: four stations around INSIDE, 27 to 28 km away: further out than the eight stations that finish temperature, within
+#: the 40 km of temperature and of precipitation (20 km times 2 at daily resolution) alike
+RING = {
+    "50001": (52.25, 8.00, "R1"),
+    "50002": (52.00, 8.40, "R2"),
+    "50003": (51.75, 8.00, "R3"),
+    "50004": (52.00, 7.60, "R4"),
+}
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_parameter_whose_stations_are_all_further_out_holds_the_walk_open_and_has_the_value_it_has_alone(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Temperature is finished by the eight stations near the point, precipitation is held by the four of the ring.
+
+    The walk used to end at the first station after the eight: precipitation had met no station, so it had no entry
+    and held nothing open, and came back with no value where the stations within its distance hold one (GH-4567).
+    """
+    readings = {
+        **_on(AROUND, "temperature_air_mean_2m"),
+        **_on(CLOSE, "temperature_air_mean_2m"),
+        **_on(RING, "precipitation_amount"),
+    }
+    _serve(monkeypatch, {**AROUND, **CLOSE, **RING}, readings)
+
+    together = _estimate(estimate, INSIDE, TEMPERATURE, PRECIPITATION)
+    alone = _estimate(estimate, INSIDE, PRECIPITATION)
+    alone_temperature = _estimate(estimate, INSIDE, TEMPERATURE)
+
+    assert _value_of(alone, "precipitation_amount") is not None
+    # with the walk ended early the parameter has no rows at all
+    assert not together.df.filter(pl.col("parameter").eq("precipitation_amount")).is_empty()
+    assert _value_of(together, "precipitation_amount") == _value_of(alone, "precipitation_amount")
+    assert _value_of(together, "temperature_air_mean_2m") == _value_of(alone_temperature, "temperature_air_mean_2m")
+    assert recorded_warnings() == []
+
+
+def test_the_walk_that_finished_every_parameter_on_the_same_stations_stops_where_it_did(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three parameters held by the same eight stations: the walk works through those and no more.
+
+    Waiting for a parameter that has met no station is no cost where every parameter has: all three are in `param_dict`
+    from the first station on, and the stations further out (the ring, which holds all three) are not worked through.
+    """
+    from wetterdienst.core.interpolate import request_stations  # noqa: PLC0415
+
+    names = ("temperature_air_mean_2m", "humidity_relative_mean", "precipitation_amount")
+    eight = {**AROUND, **CLOSE}
+    _serve(monkeypatch, {**eight, **RING}, {**_on(eight, *names), **_on(RING, *names)})
+    read = _worked_through(monkeypatch)
+    downloaded = _downloaded(monkeypatch)
+
+    request = _request(TEMPERATURE, HUMIDITY, PRECIPITATION)
+    request_stations(request, *INSIDE, *_utm(INSIDE))
+
+    assert set(read) == set(eight)
+    # the station the walk stopped at is downloaded, as the one that tells it is done
+    assert set(downloaded) <= set(eight) | set(RING)
+    assert len(downloaded) <= len(eight) + 1
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_parameter_that_no_station_within_its_radius_holds_does_not_keep_the_walk_reading(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Precipitation has 40 km and every station within it holds only temperature: it is waited for no further.
+
+    The stations are in its radius, so the walk reads on to the end of it, as precipitation does asked alone; but
+    stations beyond 40 km, which the 90 km of temperature ranks, are no stations it waits for.
+    """
+    beyond = {
+        f"6{i:03d}": (52.0 + 0.5 * math.cos(math.pi * i / 3), 8.0 + 0.8 * math.sin(math.pi * i / 3), f"B{i}")
+        for i in range(6)
+    }
+    readings = {
+        **_on(AROUND, "temperature_air_mean_2m"),
+        **_on(CLOSE, "temperature_air_mean_2m"),
+        **_on(beyond, "temperature_air_mean_2m"),
+    }
+    _serve(monkeypatch, {**AROUND, **CLOSE, **beyond}, readings)
+    downloaded = _downloaded(monkeypatch)
+    options = Options(geo_station_distance={"temperature_air_mean_2m": 90.0})
+
+    def read(*parameters: str) -> set[str]:
+        downloaded.clear()
+        _estimate(estimate, INSIDE, *parameters, options=options)
+        return set(downloaded)
+
+    together = read(TEMPERATURE, PRECIPITATION)
+    alone = read(TEMPERATURE) | read(PRECIPITATION)
+
+    # precipitation holds the walk to 40 km, which is as far as the eight stations near the point: the six beyond it
+    # are read for nothing but the one that tells the walk it is done, as when the parameters are asked alone
+    assert together <= alone
+    assert len(together) < len(AROUND) + len(CLOSE) + len(beyond)
+
+
+#: ECCC lists a station from the day of its first value of the whole list, not of the parameter: 27174 lists 2013 and
+#: holds precipitation from 2007, so its list says nothing of the window (`station_list_bounds_hold = False`)
+ECCC = "hourly/data/precipitation_amount"
+ECCC_WINDOW = (dt.datetime(2010, 6, 1, tzinfo=UTC), dt.datetime(2010, 6, 2, tzinfo=UTC))
+
+
+def _eccc_list(monkeypatch: pytest.MonkeyPatch, *starts: dt.datetime) -> None:
+    """Serve two ECCC stations near 49.0 N 123.0 W, listed from `starts`."""
+    from wetterdienst.provider.eccc.observation import EcccObservationRequest  # noqa: PLC0415
+
+    frame = pl.DataFrame(
+        {
+            "resolution": ["hourly"] * 2,
+            "dataset": ["data"] * 2,
+            "station_id": ["27174", "11111"],
+            "start_timestamp": list(starts),
+            "end_timestamp": [None, None],
+            "latitude": [49.0, 49.1],
+            "longitude": [-123.0, -123.1],
+            "elevation": [10.0, 10.0],
+            "name": ["A", "B"],
+            "state": ["BC", "BC"],
+        },
+        schema_overrides={"end_timestamp": pl.Datetime(time_zone="UTC")},
+    )
+    monkeypatch.setattr(EcccObservationRequest, "_all", lambda _self: frame.lazy())
+
+
+def _eccc_request() -> Any:  # noqa: ANN401
+    from wetterdienst.provider.eccc.observation import EcccObservationRequest  # noqa: PLC0415
+
+    return EcccObservationRequest(
+        parameters=ECCC, start=ECCC_WINDOW[0], end=ECCC_WINDOW[1], settings=Settings(cache_disable=True)
+    )
+
+
+def test_a_network_whose_list_bounds_state_nothing_is_not_cut_to_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both stations are held, with or without the check of the number that REST and MCP set."""
+    from wetterdienst.core.util import hold_stations_in_reach  # noqa: PLC0415
+
+    _eccc_list(monkeypatch, dt.datetime(2013, 12, 10, tzinfo=UTC), dt.datetime(1950, 1, 1, tzinfo=UTC))
+    request = _eccc_request()
+    ranked = request.filter_by_distance(latlon=(49.0, -123.0), distance=40)
+    assert request.station_list_bounds_hold is False
+
+    library = hold_stations_in_reach(request, ranked)
+    counted: list[int] = []
+    request._check_reach = counted.append  # noqa: SLF001
+    checked = hold_stations_in_reach(request, ranked)
+
+    assert library.df.get_column("station_id").to_list() == ["27174", "11111"]
+    assert checked.df.get_column("station_id").to_list() == ["27174", "11111"]
+    assert counted == [2]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_network_whose_list_bounds_state_nothing_is_told_alike_on_every_surface(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Both stations list 2013 and the window is 2010: not cut, so the nearest is named, not "no record"."""
+    _eccc_list(monkeypatch, dt.datetime(2013, 12, 10, tzinfo=UTC), dt.datetime(2013, 12, 10, tzinfo=UTC))
+    point = (50.0, -123.0)
+    arguments = {
+        "provider": "eccc",
+        "network": "observation",
+        "parameters": ECCC,
+        "latitude": str(point[0]),
+        "longitude": str(point[1]),
+        "timestamp": "2010-06-01/2010-06-02",
+    }
+
+    told = _surfaces(lambda: getattr(_eccc_request(), estimate)(point), arguments, estimate)
+
+    (warning,) = told["rest"]
+    assert warning["code"] == NO_STATION_WITHIN_DISTANCE
+    assert "The nearest station with a record in the window, 11111 (B), is" in warning["message"]
+    assert "No station of the list has a record in the window" not in warning["message"]
+    assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
+
+
+def test_a_parameter_with_no_group_of_its_own_in_reach_is_told_as_such_whatever_the_others_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Temperature has eight stations, all north of the point, and humidity four around it: the ordinary warning."""
+    readings = {
+        **_on(NORTH, "temperature_air_mean_2m"),
+        **_on(AROUND, "humidity_relative_mean"),
+    }
+    _serve(monkeypatch, {**NORTH, **AROUND}, readings)
+
+    result = _estimate("interpolate", INSIDE, TEMPERATURE, HUMIDITY)
+
+    assert _value_of(result, "temperature_air_mean_2m") is None
+    assert _value_of(result, "humidity_relative_mean") is not None
+    (warning,) = _told(POINT_NOT_SURROUNDED)
+    assert warning["parameter"] == TEMPERATURE
+    message = warning["message"]
+    assert "8 stations within 40 km gave a value (the nearest 3.3 km away), and no four of them surround" in message
+    assert "stopped" not in message
+
+
+def test_a_parameter_the_walk_finished_whose_own_stations_surround_the_point_is_told_by_neither(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The four around the point each read on one day only, six more stand north-east: the gaps are the cause."""
+    from wetterdienst.core.interpolate import request_stations  # noqa: PLC0415
+
+    east = {
+        "30001": (52.10, 8.10, "E1"),
+        "30002": (52.11, 8.12, "E2"),
+        "30003": (52.12, 8.14, "E3"),
+        "30004": (52.13, 8.16, "E4"),
+        "30005": (52.14, 8.18, "E5"),
+        "30006": (52.15, 8.20, "E6"),
+    }
+    days = (DAY, NEXT_DAY)
+    readings = {
+        **{station_id: {"temperature_air_mean_2m": {days[i // 2]: 10.0 + i}} for i, station_id in enumerate(AROUND)},
+        **{station_id: {"temperature_air_mean_2m": {DAY: 20.0 + i}} for i, station_id in enumerate(east)},
+    }
+    _serve(monkeypatch, {**AROUND, **east}, readings)
+    request = _request(TEMPERATURE, end=NEXT_DAY)
+    begin_response()
+
+    _, param_dict, _, _ = request_stations(request, *INSIDE, *_utm(INSIDE))
+    result = request.interpolate(INSIDE)
+
+    # the walk did finish the parameter, which is what the warning used to skip
+    (parameter,) = param_dict.values()
+    assert parameter.finished
+    assert result.df.get_column("value").drop_nulls().is_empty()
+    assert recorded_warnings() == []
+
+
+def _utm(point: tuple[float, float]) -> tuple[float, float]:
+    import utm  # noqa: PLC0415
+
+    return utm.from_latlon(*point)[:2]
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)

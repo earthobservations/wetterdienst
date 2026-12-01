@@ -163,8 +163,8 @@ NO_STATION_READ = "no-station-read"
 #: names the distance and the option that set it, the nearest station with a record in the window and how far it is
 #: (not that it holds the parameter, which the list does not say), and the value of the option that reaches it; where
 #: no station of the list has a record in the window, or the distance is the option times a factor of 0, it says that
-#: and suggests no distance. A request with a reach check (REST, MCP) ranks the stations with a record in the window
-#: only; the library ranks them all, and says nothing for a station in reach that closed before the window. Not told
+#: and suggests no distance. Every surface ranks only the stations whose list record reaches the window (GH-4557),
+#: so a station in reach whose record ended before it is neither counted nor named (ECCC's list is not cut). Not told
 #: for a parameter whose stations are in reach and hold no value (the answer is empty for another cause), nor where
 #: `positions-unavailable` explains it
 NO_STATION_WITHIN_DISTANCE = "no-station-within-distance"

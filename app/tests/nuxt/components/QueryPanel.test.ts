@@ -2,8 +2,9 @@ import type { Value } from '#shared/types/api'
 import { AsyncDuckDB } from '@duckdb/duckdb-wasm'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import QueryPanel from '~/components/QueryPanel.vue'
+import { HARDENING } from '~/utils/query-hardening'
 
 // the panel's DuckDB, answered by DuckDB-wasm's Node build rather than the browser's bundle, which
 // runs in a worker
@@ -13,21 +14,25 @@ const browser = vi.hoisted(() => ({ features: async () => ({ wasmExceptions: tru
 const started = vi.hoisted(() => ({ workers: [] as unknown[], modules: [] as unknown[] }))
 vi.mock('@duckdb/duckdb-wasm', async () => {
   const { nodeDuckDB } = await import('../../duckdb-node')
-  const db = await nodeDuckDB()
   return {
     getPlatformFeatures: async () => browser.features(),
     ConsoleLogger: class {},
     AsyncDuckDB: class {
+      // a database of its own for each start, as the page starts one: the settings the panel runs first lock it
+      private opened: ReturnType<typeof nodeDuckDB> | null = null
+
       async instantiate(...args: unknown[]) {
         started.modules.push(...args)
       }
 
       async connect() {
-        const conn = db.connect()
+        this.opened ??= nodeDuckDB()
+        const conn = (await this.opened).connect()
         return {
           query: async (sql: string) => conn.query(sql),
           send: async (sql: string) => conn.send(sql),
           cancelSent: async () => conn.cancelSent(),
+          insertArrowFromIPCStream: async (stream: Uint8Array, options: { name: string, create: boolean }) => conn.insertArrowFromIPCStream(stream, options),
           close: async () => conn.close(),
         }
       }
@@ -56,6 +61,17 @@ const data: Value[] = [{
 
 const mounted: { unmount: () => void }[] = []
 
+// What a test waits for, with room for a busy machine: every start of the panel opens a DuckDB of its own (see below), and the default
+// second is short for that when the whole suite runs at once
+const waitFor = <T>(callback: () => T | Promise<T>) => vi.waitFor(callback, { timeout: 15_000 })
+
+// Each start of the panel opens a DuckDB of its own (the settings it runs first lock one), the first of which loads the Node build's
+// files: that load is not the first test's to wait for
+beforeAll(async () => {
+  const { nodeDuckDB } = await import('../../duckdb-node')
+  await nodeDuckDB()
+})
+
 afterEach(() => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
 })
@@ -68,7 +84,7 @@ async function transform(query: string) {
   await wrapper.find('textarea').setValue(query)
   const run = wrapper.findAll('button').find(button => button.text() === 'Run Query')!
   await run.trigger('click')
-  await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+  await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
   return wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]
 }
 
@@ -147,6 +163,7 @@ function watchStatements(hold: (sql: string) => Promise<void> | undefined = () =
     const query = conn.query.bind(conn)
     const send = conn.send.bind(conn)
     const close = conn.close.bind(conn)
+    const insert = conn.insertArrowFromIPCStream.bind(conn)
     // the query sent on this connection and held, which DuckDB runs between polls: a cancel ends it,
     // and so does a statement on the same connection
     let pending: { sql: string, end: (reason: Error) => void } | null = null
@@ -168,6 +185,14 @@ function watchStatements(hold: (sql: string) => Promise<void> | undefined = () =
         })
         ran.push(sql)
         return send(sql)
+      },
+      // the rows handed over as an Arrow stream, told as a statement of its own: `ARROW data`
+      insertArrowFromIPCStream: async (stream: Uint8Array, options: { name: string, create: boolean }) => {
+        const sql = `ARROW ${options.name}`
+        statements.push(sql)
+        await hold(sql)
+        ran.push(sql)
+        return insert(stream, options)
       },
       cancelSent: async () => {
         if (!pending)
@@ -215,7 +240,121 @@ async function editNow(wrapper: Awaited<ReturnType<typeof queryMode>>, sql: stri
   await flushPromises()
 }
 
-const creates = (statements: string[]) => statements.filter(sql => sql.startsWith('CREATE TABLE'))
+// the loads of the table, each one Arrow stream
+const creates = (statements: string[]) => statements.filter(sql => sql.startsWith('ARROW '))
+
+// a panel in query mode that the test unmounts itself
+async function unmountableWith(rows: Value[]) {
+  const wrapper = await mountSuspended(QueryPanel, { props: { data: rows, expectedColumns: Object.keys(rows[0]!) } })
+  await wrapper.find('button').trigger('click')
+  return wrapper
+}
+
+describe('queryPanel hardening (GH-4560)', () => {
+  it('shuts DuckDB before anything else is asked of it, as the Query page does', async () => {
+    // autoinstall, autoload, community extensions, files and addresses, and the configuration itself
+    const statements = watchStatements()
+    await transform('SELECT * FROM data LIMIT 1')
+    expect(statements.slice(0, HARDENING.length)).toEqual([...HARDENING])
+    expect(statements.slice(HARDENING.length).filter(sql => sql.startsWith('SET '))).toEqual([])
+    expect(statements[HARDENING.length]).toBe('DROP TABLE IF EXISTS data')
+  })
+
+  it('loads the rows as one Arrow stream into an ordinary table, not as INSERT statements', async () => {
+    // a temporary table belongs to the connection that made it, and the check and the run each have one of their own
+    const statements = watchStatements()
+    const wrapper = await queryMode()
+    await wrapper.find('textarea').setValue('SELECT temporary FROM duckdb_tables() WHERE table_name = \'data\'')
+    await runButton(wrapper).trigger('click')
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual([{ temporary: false }])
+    expect(statements.filter(sql => /^(?:INSERT|CREATE) /.test(sql))).toEqual([])
+    expect(statements.filter(sql => sql.startsWith('ARROW '))).toEqual(['ARROW data'])
+  })
+
+  const NOTE = 'This page loads no DuckDB extensions, so what an extension adds (Parquet files, time zones) is not available.'
+  // the elements that hold the note itself: one, holding nothing else, so that it is not run on from DuckDB's own words
+  const noteElements = (wrapper: Awaited<ReturnType<typeof queryMode>>) => wrapper.findAll('*').filter(element => (element.element.textContent ?? '').includes('This page loads no DuckDB extensions') && !element.findAll('*').some(child => (child.element.textContent ?? '').includes('This page loads no DuckDB extensions')))
+
+  it.each([
+    { sql: 'SELECT json_extract(\'{}\', \'$.a\')', note: 'the run', fails: 'Query error' },
+  ])('loads no extension for a function of one, and says so after DuckDB\'s own words: $note', async ({ sql, fails }) => {
+    const wrapper = await queryMode()
+    await wrapper.find('textarea').setValue(sql)
+    await runButton(wrapper).trigger('click')
+    await waitFor(() => expect(wrapper.text()).toContain(fails))
+    expect(wrapper.text()).toContain('This page loads no DuckDB extensions')
+    // in a paragraph of its own under DuckDB's message, which is left as DuckDB wrote it
+    const notes = noteElements(wrapper)
+    expect(notes.map(element => element.text())).toEqual([NOTE])
+    expect(wrapper.text()).toContain('Please try installing and loading the json extension')
+  })
+
+  it('says so in the syntax check too', async () => {
+    const wrapper = await queryMode()
+    await editNow(wrapper, 'SELECT json_extract(\'{}\', \'$.a\')')
+    await waitFor(() => expect(wrapper.text()).toContain('Syntax Error'))
+    expect(wrapper.text()).toContain('This page loads no DuckDB extensions')
+    expect(noteElements(wrapper).map(element => element.text())).toEqual([NOTE])
+    expect(wrapper.find('[data-testid="query-syntax-note"]').text()).toBe(NOTE)
+    // DuckDB's message is not changed and does not end in the note
+    expect(wrapper.text()).toContain('SET autoload_known_extensions=1;')
+    expect(wrapper.text()).not.toContain('autoload_known_extensions=1; This page')
+  })
+
+  // queries DuckDB reads and refuses, whose message quotes the word
+  const QUOTING = [
+    'SELECT * FROM data WHERE station_id = \'extension\' AND nope > 1',
+    'SELECT extensio FROM data',
+    'SELECT 1 FROM duckdb_extensions() WHERE nonexist',
+  ]
+
+  it.each(QUOTING)('adds no note to a run\'s error that only quotes the word: %s', async (sql) => {
+    // DuckDB's message quotes the query and the columns it could have meant, and the word in them is the reader's own
+    const wrapper = await queryMode()
+    await wrapper.find('textarea').setValue(sql)
+    await runButton(wrapper).trigger('click')
+    await waitFor(() => expect(wrapper.text()).toContain('Query error'))
+    expect(noteElements(wrapper)).toHaveLength(0)
+  })
+
+  it.each(QUOTING)('adds no note to a syntax error that only quotes the word: %s', async (sql) => {
+    const wrapper = await queryMode()
+    await editNow(wrapper, sql)
+    await waitFor(() => expect(wrapper.text()).toContain('Syntax Error'))
+    expect(noteElements(wrapper)).toHaveLength(0)
+    expect(wrapper.find('[data-testid="query-syntax-note"]').exists()).toBe(false)
+  })
+
+  it.each([
+    'SELECT * FROM read_parquet(\'x.parquet\')',
+    'SELECT TIMESTAMP \'2020-01-01 00:00:00\' AT TIME ZONE \'Europe/Berlin\'',
+    'SELECT * FROM data WHERE json_valid(station_id)',
+  ])('adds the note to an error DuckDB gives for an extension: %s', async (sql) => {
+    const wrapper = await queryMode()
+    await editNow(wrapper, sql)
+    await waitFor(() => expect(wrapper.find('[data-testid="query-syntax-note"]').text()).toBe(NOTE))
+  })
+
+  it('drops the note of a check when the next text is refused before DuckDB reads it', async () => {
+    // the note belongs to DuckDB's message of the check before; a text the validator refuses has no DuckDB message
+    const wrapper = await queryMode()
+    await editNow(wrapper, 'SELECT json_extract(\'{}\', \'$.a\')')
+    await waitFor(() => expect(wrapper.find('[data-testid="query-syntax-note"]').exists()).toBe(true))
+    await editNow(wrapper, 'SELECT 1; SELECT 2')
+    expect(wrapper.text()).toContain('Only one statement can run at a time')
+    expect(wrapper.find('[data-testid="query-syntax-note"]').exists()).toBe(false)
+    expect(noteElements(wrapper)).toHaveLength(0)
+  })
+
+  it('adds no note to an error that is about no extension', async () => {
+    const wrapper = await queryMode()
+    await wrapper.find('textarea').setValue('SELECT * FROM data WHERE valu > 1')
+    await runButton(wrapper).trigger('click')
+    await waitFor(() => expect(wrapper.text()).toContain('Query error'))
+    expect(wrapper.text()).not.toContain('This page loads no DuckDB extensions')
+  })
+})
 
 describe('queryPanel DuckDB files', () => {
   it('starts DuckDB from files of the app itself, a worker from its URL and no script made on the spot', async () => {
@@ -240,20 +379,20 @@ describe('queryPanel table load', () => {
   it('offers no second run while the first starts DuckDB and loads the table', async () => {
     // Run Query stayed clickable until the table was loaded, and two runs loaded it interleaved
     const hold = gate()
-    const statements = watchStatements(sql => sql.startsWith('CREATE TABLE') ? hold.opened : undefined)
+    const statements = watchStatements(sql => sql.startsWith('ARROW ') ? hold.opened : undefined)
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+    await waitFor(() => expect(creates(statements)).toHaveLength(1))
     expect(runButton(wrapper).attributes('disabled')).toBeDefined()
     hold.open()
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual(data)
   })
 
   it('loads the table once for a run and the syntax check made while it loads', async () => {
     // the check loaded the table as well, its DROP and CREATE between the run's statements
     const hold = gate()
-    const statements = watchStatements(sql => sql.startsWith('CREATE TABLE') ? hold.opened : undefined)
+    const statements = watchStatements(sql => sql.startsWith('ARROW ') ? hold.opened : undefined)
     const instantiate = vi.spyOn(AsyncDuckDB.prototype, 'instantiate')
     unwatched.push(() => instantiate.mockRestore())
     const wrapper = await queryMode()
@@ -261,7 +400,7 @@ describe('queryPanel table load', () => {
     try {
       await wrapper.find('textarea').setValue('SELECT * FROM data')
       await runButton(wrapper).trigger('click')
-      await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+      await waitFor(() => expect(creates(statements)).toHaveLength(1))
       // the check, 500 ms after the edit, while the run's load is under way
       vi.advanceTimersByTime(500)
     }
@@ -271,8 +410,8 @@ describe('queryPanel table load', () => {
     await flushPromises()
     expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(true)
     hold.open()
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
-    await vi.waitFor(() => expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(false))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(false))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual(data)
     expect(creates(statements)).toHaveLength(1)
     // and one database, which the check found started
@@ -285,7 +424,7 @@ describe('queryPanel table load', () => {
     const hold = gate()
     let held = false
     const statements = watchStatements((sql) => {
-      if (!held && sql.startsWith('CREATE TABLE')) {
+      if (!held && sql.startsWith('ARROW ')) {
         held = true
         return hold.opened
       }
@@ -293,7 +432,7 @@ describe('queryPanel table load', () => {
     })
     const wrapper = await queryMode()
     await editNow(wrapper, 'SELECT * FROM data LIMIT 10')
-    await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+    await waitFor(() => expect(creates(statements)).toHaveLength(1))
     const newer = [{ ...data[0]!, station_id: '04411' }]
     await wrapper.setProps({ data: newer })
     await buttonLabelled(wrapper, 'Transform with SQL Query').trigger('click')
@@ -301,8 +440,8 @@ describe('queryPanel table load', () => {
     await flushPromises()
     hold.open()
     // the rows handed back as query mode was left, then the run's result
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
-    await vi.waitFor(() => expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(false))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
+    await waitFor(() => expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(false))
     expect(wrapper.text()).not.toContain('Syntax Error')
     expect(runButton(wrapper).attributes('disabled')).toBeUndefined()
   })
@@ -318,7 +457,7 @@ describe('queryPanel run left behind', () => {
     const statements = watchStatements(sql => sql === opening ? hold.opened : undefined)
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(statements).toContain(opening))
+    await waitFor(() => expect(statements).toContain(opening))
     await buttonLabelled(wrapper, 'Cancel').trigger('click')
     hold.open()
     await flushPromises()
@@ -328,13 +467,13 @@ describe('queryPanel run left behind', () => {
   it('runs no query left by Cancel while the table loaded', async () => {
     // it ran once the table was loaded, keeping DuckDB from a newer run's query
     const hold = gate()
-    const statements = watchStatements(sql => sql.startsWith('CREATE TABLE') ? hold.opened : undefined)
+    const statements = watchStatements(sql => sql.startsWith('ARROW ') ? hold.opened : undefined)
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+    await waitFor(() => expect(creates(statements)).toHaveLength(1))
     await buttonLabelled(wrapper, 'Cancel').trigger('click')
     hold.open()
-    await vi.waitFor(() => expect(statements.some(sql => sql.startsWith('INSERT'))).toBe(true))
+    await waitFor(() => expect(statements.ran).toContain('ARROW data'))
     await flushPromises()
     expect(statements).not.toContain(opening)
   })
@@ -347,7 +486,7 @@ describe('queryPanel run left behind', () => {
       return () => statements.includes(opening)
     },
     'the table\'s load': (hold: Promise<void>) => {
-      const statements = watchStatements(sql => sql.startsWith('CREATE TABLE') ? hold.then(() => Promise.reject(new Error('lost'))) : undefined)
+      const statements = watchStatements(sql => sql.startsWith('ARROW ') ? hold.then(() => Promise.reject(new Error('lost'))) : undefined)
       return () => creates(statements).length > 0
     },
     'DuckDB\'s start': (hold: Promise<void>) => {
@@ -364,7 +503,7 @@ describe('queryPanel run left behind', () => {
     const reached = failing[step](hold.opened)
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(reached()).toBe(true))
+    await waitFor(() => expect(reached()).toBe(true))
     await buttonLabelled(wrapper, 'Cancel').trigger('click')
     hold.open()
     await flushPromises()
@@ -381,18 +520,18 @@ describe('queryPanel run left behind', () => {
     const statements = watchStatements(sql => sql === opening ? first.opened : sql === newer ? second.opened : undefined)
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(statements).toContain(opening))
+    await waitFor(() => expect(statements).toContain(opening))
     await buttonLabelled(wrapper, 'Cancel').trigger('click')
     await buttonLabelled(wrapper, 'Transform with SQL Query').trigger('click')
     expect(runButton(wrapper).attributes('disabled')).toBeUndefined()
     await wrapper.find('textarea').setValue(newer)
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(statements).toContain(newer))
+    await waitFor(() => expect(statements).toContain(newer))
     first.open()
     await flushPromises()
     expect(runButton(wrapper).attributes('disabled')).toBeDefined()
     second.open()
-    await vi.waitFor(() => expect(runButton(wrapper).attributes('disabled')).toBeUndefined())
+    await waitFor(() => expect(runButton(wrapper).attributes('disabled')).toBeUndefined())
     expect(wrapper.emitted('dataTransformed')).toEqual([[data], [data]])
   })
 })
@@ -435,12 +574,13 @@ describe('queryPanel unmounted', () => {
     const statements = watchStatements()
     const wrapper = await unmountable()
     await start(wrapper)
-    await vi.waitFor(() => expect(instantiate).toHaveBeenCalled())
+    await waitFor(() => expect(instantiate).toHaveBeenCalled())
     wrapper.unmount()
     hold.open()
-    await vi.waitFor(() => expect(terminate).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(terminate).toHaveBeenCalledTimes(1))
     await flushPromises()
-    expect([...statements]).toEqual([])
+    // the settings that shut the database, which it is started with, and nothing of the rows
+    expect(statements.filter(sql => !sql.startsWith('SET '))).toEqual([])
   })
 
   it.each([
@@ -449,19 +589,20 @@ describe('queryPanel unmounted', () => {
   ])('stops the table load $starter has under way, and queries nothing, once unmounted', async ({ start }) => {
     // the load went on inserting, and the check or run queried, a connection being closed
     const hold = gate()
-    // the connection still open while the load's CREATE answers, as a slow close leaves it
+    // the connection still open while the load's DROP answers, as a slow close leaves it
     const closing = gate()
-    const statements = watchStatements(sql => sql.startsWith('CREATE TABLE') ? hold.opened : undefined, () => closing.opened)
+    const statements = watchStatements(sql => sql.startsWith('DROP ') ? hold.opened : undefined, () => closing.opened)
     const wrapper = await unmountable()
     await start(wrapper)
-    await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+    await waitFor(() => expect(statements.filter(sql => sql.startsWith('DROP '))).toHaveLength(1))
     wrapper.unmount()
     hold.open()
     await flushPromises()
     closing.open()
     await flushPromises()
-    expect(verbs(statements)).toEqual(['DROP', 'CREATE'])
-    expect(statements.filter(sql => !/^(?:DROP|CREATE) /.test(sql))).toEqual([])
+    // the rows are never handed over
+    expect(verbs(statements)).toEqual(['DROP'])
+    expect(statements.filter(sql => !/^(?:SET|DROP) /.test(sql))).toEqual([])
   })
 
   it('ends the database when its connection fails to close', async () => {
@@ -470,9 +611,9 @@ describe('queryPanel unmounted', () => {
     watchStatements(undefined, () => Promise.reject(new Error('lost')))
     const wrapper = await unmountable()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     wrapper.unmount()
-    await vi.waitFor(() => expect(terminate).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(terminate).toHaveBeenCalledTimes(1))
   })
 
   it('logs a database that fails to end, rather than fail the unmount', async () => {
@@ -481,9 +622,9 @@ describe('queryPanel unmounted', () => {
     unwatched.push(() => terminate.mockRestore(), () => logged.mockRestore())
     const wrapper = await unmountable()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     wrapper.unmount()
-    await vi.waitFor(() => expect(logged).toHaveBeenCalledWith('Failed to terminate DuckDB:', expect.any(Error)))
+    await waitFor(() => expect(logged).toHaveBeenCalledWith('Failed to terminate DuckDB:', expect.any(Error)))
   })
 })
 
@@ -502,7 +643,7 @@ describe('queryPanel failed start or load', () => {
     }))
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to initialize database: blocked'))
+    await waitFor(() => expect(wrapper.text()).toContain('Failed to initialize database: blocked'))
   })
 
   it('says so when the browser lacks WebAssembly exception handling, which the only build the app serves needs', async () => {
@@ -514,7 +655,7 @@ describe('queryPanel failed start or load', () => {
     started.workers.length = 0
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to initialize database: this browser lacks WebAssembly exception handling'))
+    await waitFor(() => expect(wrapper.text()).toContain('Failed to initialize database: this browser lacks WebAssembly exception handling'))
     expect(started.workers).toEqual([])
   })
 
@@ -524,14 +665,14 @@ describe('queryPanel failed start or load', () => {
     unwatched.push(() => instantiate.mockRestore(), () => terminate.mockRestore())
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to initialize database'))
+    await waitFor(() => expect(wrapper.text()).toContain('Failed to initialize database'))
     expect(terminate).toHaveBeenCalledTimes(1)
-    await vi.waitFor(() => expect(runButton(wrapper).attributes('disabled')).toBeUndefined())
+    await waitFor(() => expect(runButton(wrapper).attributes('disabled')).toBeUndefined())
     // the syntax check leaves it to the run, rather than start it again at every pause in typing
     await editNow(wrapper, 'SELECT * FROM data LIMIT 10')
     expect(instantiate).toHaveBeenCalledTimes(1)
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual(data)
     expect(instantiate).toHaveBeenCalledTimes(2)
   })
@@ -539,7 +680,7 @@ describe('queryPanel failed start or load', () => {
   it('loads the table again for the next run after its load failed, not for the syntax check', async () => {
     let failed = false
     const statements = watchStatements((sql) => {
-      if (!failed && sql.startsWith('CREATE TABLE')) {
+      if (!failed && sql.startsWith('ARROW ')) {
         failed = true
         return Promise.reject(new Error('lost'))
       }
@@ -547,14 +688,14 @@ describe('queryPanel failed start or load', () => {
     })
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to load data: lost'))
-    await vi.waitFor(() => expect(runButton(wrapper).attributes('disabled')).toBeUndefined())
+    await waitFor(() => expect(wrapper.text()).toContain('Failed to load data: lost'))
+    await waitFor(() => expect(runButton(wrapper).attributes('disabled')).toBeUndefined())
     // the check leaves it to the run, rather than load every row again at every pause in typing
     await editNow(wrapper, 'SELECT * FROM data LIMIT 50')
     await flushPromises()
     expect(creates(statements)).toHaveLength(1)
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual(data)
   })
 
@@ -564,16 +705,16 @@ describe('queryPanel failed start or load', () => {
     unwatched.push(() => instantiate.mockRestore())
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Failed to initialize database: Unknown error'))
+    await waitFor(() => expect(wrapper.text()).toContain('Failed to initialize database: Unknown error'))
   })
 
   it('inserts no more of the rows a Fetch replaced, with no run to load newer ones', async () => {
-    // their load ran every batch, keeping DuckDB busy and the rows held, until the next run
+    // their load went on to hand the rows over, keeping DuckDB busy and the rows held, until the next run
     const older = Array.from({ length: 250 }, (_, i) => ({ ...data[0]!, value: i }))
     const hold = gate()
     let held = false
     const statements = watchStatements((sql) => {
-      if (!held && sql.startsWith('INSERT')) {
+      if (!held && sql.startsWith('DROP ')) {
         held = true
         return hold.opened
       }
@@ -581,11 +722,11 @@ describe('queryPanel failed start or load', () => {
     })
     const wrapper = await queryMode(older)
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(held).toBe(true))
+    await waitFor(() => expect(held).toBe(true))
     await wrapper.setProps({ data })
     hold.open()
     await flushPromises()
-    expect(verbs(statements.ran)).toEqual(['DROP', 'CREATE', 'INSERT'])
+    expect(verbs(statements.ran)).toEqual(['DROP'])
   })
 
   it('starts no load for rows a Fetch replaced while it waited for the load before it', async () => {
@@ -594,7 +735,7 @@ describe('queryPanel failed start or load', () => {
     const hold = gate()
     let held = false
     const statements = watchStatements((sql) => {
-      if (!held && sql.startsWith('INSERT')) {
+      if (!held && sql.startsWith('DROP ')) {
         held = true
         return hold.opened
       }
@@ -602,7 +743,7 @@ describe('queryPanel failed start or load', () => {
     })
     const wrapper = await queryMode(older)
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(held).toBe(true))
+    await waitFor(() => expect(held).toBe(true))
     for (const rows of [[...older], data]) {
       await wrapper.setProps({ data: rows })
       await buttonLabelled(wrapper, 'Transform with SQL Query').trigger('click')
@@ -610,21 +751,21 @@ describe('queryPanel failed start or load', () => {
     }
     hold.open()
     // each Fetch's rows handed back as query mode was left, then the last run's result
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(3))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(3))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![2]![0]).toEqual(data)
-    expect(verbs(statements.ran)).toEqual(['DROP', 'CREATE', 'INSERT', 'DROP', 'CREATE', 'INSERT'])
+    expect(verbs(statements.ran)).toEqual(['DROP', 'DROP', 'ARROW'])
   })
 
   it.each([
-    { ended: 'stopped', fails: false, loads: ['DROP', 'CREATE', 'DROP', 'CREATE', 'INSERT'] },
-    { ended: 'failed', fails: true, loads: ['DROP', 'DROP', 'CREATE', 'INSERT'] },
+    { ended: 'stopped', fails: false, loads: ['DROP', 'ARROW', 'DROP', 'ARROW'] },
+    { ended: 'failed', fails: true, loads: ['DROP', 'DROP', 'ARROW'] },
   ])('loads newer rows once the load of the rows before them has $ended', async ({ fails, loads }) => {
     // a Fetch's rows loaded while the run before it still loaded the older ones would drop and
     // create the table between that load's statements; nor does the older load's failure fail them
     const hold = gate()
     let held = false
     const statements = watchStatements((sql) => {
-      if (!held && sql.startsWith('CREATE TABLE')) {
+      if (!held && sql.startsWith('ARROW ')) {
         held = true
         return fails ? hold.opened.then(() => Promise.reject(new Error('lost'))) : hold.opened
       }
@@ -632,7 +773,7 @@ describe('queryPanel failed start or load', () => {
     })
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+    await waitFor(() => expect(creates(statements)).toHaveLength(1))
     const newer = [{ ...data[0]!, station_id: '04411' }]
     await wrapper.setProps({ data: newer })
     await buttonLabelled(wrapper, 'Transform with SQL Query').trigger('click')
@@ -640,18 +781,18 @@ describe('queryPanel failed start or load', () => {
     await flushPromises()
     hold.open()
     // the rows handed back as query mode was left, then the newer run's result
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![1]![0]).toEqual(newer)
     expect(verbs(statements.ran)).toEqual(loads)
   })
 
   it('inserts no more of the rows a Fetch replaced while they loaded', async () => {
-    // their load ran every batch, and the newer rows' load waited for it
+    // their load handed the rows over, and the newer rows' load waited for it
     const older = Array.from({ length: 250 }, (_, i) => ({ ...data[0]!, value: i }))
     const hold = gate()
     let held = false
     const statements = watchStatements((sql) => {
-      if (!held && sql.startsWith('INSERT')) {
+      if (!held && sql.startsWith('DROP ')) {
         held = true
         return hold.opened
       }
@@ -659,14 +800,14 @@ describe('queryPanel failed start or load', () => {
     })
     const wrapper = await queryMode(older)
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(held).toBe(true))
+    await waitFor(() => expect(held).toBe(true))
     await wrapper.setProps({ data })
     await buttonLabelled(wrapper, 'Transform with SQL Query').trigger('click')
     await runButton(wrapper).trigger('click')
     hold.open()
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![1]![0]).toEqual(data)
-    expect(verbs(statements.ran)).toEqual(['DROP', 'CREATE', 'INSERT', 'DROP', 'CREATE', 'INSERT'])
+    expect(verbs(statements.ran)).toEqual(['DROP', 'DROP', 'ARROW'])
   })
 })
 
@@ -674,10 +815,10 @@ describe('queryPanel syntax check', () => {
   it('checks the text it validated, not the text edited while it waited for the table', async () => {
     // it read the query again for EXPLAIN, so it ran text validateQuery never saw: here a DROP
     const hold = gate()
-    const statements = watchStatements(sql => sql.startsWith('CREATE TABLE') ? hold.opened : undefined)
+    const statements = watchStatements(sql => sql.startsWith('ARROW ') ? hold.opened : undefined)
     const wrapper = await queryMode()
     await editNow(wrapper, 'SELECT * FROM data LIMIT 10')
-    await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+    await waitFor(() => expect(creates(statements)).toHaveLength(1))
     // edited, with the next check's delay on a fake timer that never fires, so it cannot move the
     // check under way on however slow the runner
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -688,7 +829,7 @@ describe('queryPanel syntax check', () => {
       vi.useRealTimers()
     }
     hold.open()
-    await vi.waitFor(() => expect(statements).toContain('SELECT * FROM (SELECT * FROM data LIMIT 10) LIMIT 0'))
+    await waitFor(() => expect(statements).toContain('SELECT * FROM (SELECT * FROM data LIMIT 10) LIMIT 0'))
     expect(statements.filter(sql => sql.includes('; DROP TABLE data'))).toEqual([])
   })
 
@@ -696,17 +837,17 @@ describe('queryPanel syntax check', () => {
     // the older check answered last, clearing the newer one's error, and its spinner showed until
     // the table was loaded
     const hold = gate()
-    const statements = watchStatements(sql => sql.startsWith('CREATE TABLE') ? hold.opened : undefined)
+    const statements = watchStatements(sql => sql.startsWith('ARROW ') ? hold.opened : undefined)
     const wrapper = await queryMode()
     await editNow(wrapper, 'SELECT * FROM data LIMIT 10')
-    await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+    await waitFor(() => expect(creates(statements)).toHaveLength(1))
     const spinner = () => wrapper.find('div.absolute.top-2.right-2').exists()
     expect(spinner()).toBe(true)
     await editNow(wrapper, 'SELECT * FROM data LIMIT 10; DROP TABLE data')
     expect(wrapper.text()).toContain('Syntax Error')
     expect(spinner()).toBe(false)
     hold.open()
-    await vi.waitFor(() => expect(statements.some(sql => sql.startsWith('INSERT'))).toBe(true))
+    await waitFor(() => expect(statements.ran).toContain('ARROW data'))
     await flushPromises()
     expect(wrapper.text()).toContain('Syntax Error')
     expect(spinner()).toBe(false)
@@ -716,21 +857,21 @@ describe('queryPanel syntax check', () => {
     const newer = 'SELECT * FROM data LIMIT 20'
     const loaded = gate()
     const explained = gate()
-    const statements = watchStatements(sql => sql.startsWith('CREATE TABLE')
+    const statements = watchStatements(sql => sql.startsWith('ARROW ')
       ? loaded.opened
       : sql === `EXPLAIN ${newer}` ? explained.opened : undefined)
     const wrapper = await queryMode()
     const spinner = () => wrapper.find('div.absolute.top-2.right-2').exists()
     await editNow(wrapper, 'SELECT * FROM data LIMIT 10')
-    await vi.waitFor(() => expect(creates(statements)).toHaveLength(1))
+    await waitFor(() => expect(creates(statements)).toHaveLength(1))
     await editNow(wrapper, newer)
     loaded.open()
-    await vi.waitFor(() => expect(statements).toContain(`EXPLAIN ${newer}`))
+    await waitFor(() => expect(statements).toContain(`EXPLAIN ${newer}`))
     await flushPromises()
     // the newer check is still under way
     expect(spinner()).toBe(true)
     explained.open()
-    await vi.waitFor(() => expect(spinner()).toBe(false))
+    await waitFor(() => expect(spinner()).toBe(false))
   })
 
   it('asks for no schema for a check left behind while DuckDB explained it', async () => {
@@ -739,18 +880,31 @@ describe('queryPanel syntax check', () => {
     const statements = watchStatements(sql => sql === `EXPLAIN ${older}` ? explained.opened : undefined)
     const wrapper = await queryMode()
     await editNow(wrapper, older)
-    await vi.waitFor(() => expect(statements).toContain(`EXPLAIN ${older}`))
+    await waitFor(() => expect(statements).toContain(`EXPLAIN ${older}`))
     await editNow(wrapper, 'SELECT * FROM data LIMIT 20')
     explained.open()
-    await vi.waitFor(() => expect(statements).toContain('SELECT * FROM (SELECT * FROM data LIMIT 20) LIMIT 0'))
+    await waitFor(() => expect(statements).toContain('SELECT * FROM (SELECT * FROM data LIMIT 20) LIMIT 0'))
     await flushPromises()
     expect(statements).not.toContain(`SELECT * FROM (${older}) LIMIT 0`)
+    // and DuckDB was told to stop it, on the connection it ran on (GH-4560), not left to run on
+    expect(statements.cancelled).toEqual([`EXPLAIN ${older}`])
+  })
+
+  it('cancels the statement of a check under way as the panel goes', async () => {
+    const older = 'SELECT * FROM data LIMIT 10'
+    const statements = watchStatements(sql => sql === `EXPLAIN ${older}` ? new Promise<void>(() => {}) : undefined)
+    const wrapper = await unmountableWith(data)
+    await editNow(wrapper, older)
+    await waitFor(() => expect(statements).toContain(`EXPLAIN ${older}`))
+    wrapper.unmount()
+    await flushPromises()
+    expect(statements.cancelled).toEqual([`EXPLAIN ${older}`])
   })
 })
 
 // the statements that loaded the table, by their first word
 function verbs(statements: string[]) {
-  return statements.map(sql => sql.split(' ')[0]).filter(verb => verb !== 'SELECT' && verb !== 'EXPLAIN')
+  return statements.map(sql => sql.split(' ')[0]).filter(verb => verb !== 'SELECT' && verb !== 'EXPLAIN' && verb !== 'SET')
 }
 
 describe('queryPanel note on misread types', () => {
@@ -804,11 +958,11 @@ describe('queryPanel statements', () => {
     const statements = watchStatements()
     const wrapper = await queryMode()
     await editNow(wrapper, 'SELECT * FROM data LIMIT 10; -- done')
-    await vi.waitFor(() => expect(statements).toContain('SELECT * FROM (SELECT * FROM data LIMIT 10) LIMIT 0'))
-    await vi.waitFor(() => expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(false))
+    await waitFor(() => expect(statements).toContain('SELECT * FROM (SELECT * FROM data LIMIT 10) LIMIT 0'))
+    await waitFor(() => expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(false))
     expect(wrapper.text()).not.toContain('Syntax Error')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual(data)
     // the check explains, and the run runs, the statement as checked, and nothing after it
     expect(statements).toContain('EXPLAIN SELECT * FROM data LIMIT 10')
@@ -834,8 +988,8 @@ describe('queryPanel check after a Fetch', () => {
     mounted.push(wrapper)
     // each check explains the query, and ends once it has
     const checked = async (times: number) => {
-      await vi.waitFor(() => expect(statements.filter(statement => statement === `EXPLAIN ${sql}`)).toHaveLength(times))
-      await vi.waitFor(() => expect(spinner(wrapper)).toBe(false))
+      await waitFor(() => expect(statements.filter(statement => statement === `EXPLAIN ${sql}`)).toHaveLength(times))
+      await waitFor(() => expect(spinner(wrapper)).toBe(false))
     }
     await wrapper.find('button').trigger('click')
     await editNow(wrapper, sql)
@@ -854,11 +1008,11 @@ describe('queryPanel check after a Fetch', () => {
     const explained = () => statements.filter(statement => statement === `EXPLAIN ${sql}`)
     const wrapper = await queryMode()
     await editNow(wrapper, sql)
-    await vi.waitFor(() => expect(explained()).toHaveLength(1))
+    await waitFor(() => expect(explained()).toHaveLength(1))
     await wrapper.setProps({ data: [{ ...data[0]!, station_id: '04411' }] })
     await buttonLabelled(wrapper, 'Transform with SQL Query').trigger('click')
-    await vi.waitFor(() => expect(explained()).toHaveLength(2))
-    await vi.waitFor(() => expect(spinner(wrapper)).toBe(false))
+    await waitFor(() => expect(explained()).toHaveLength(2))
+    await waitFor(() => expect(spinner(wrapper)).toBe(false))
     await buttonLabelled(wrapper, 'Cancel').trigger('click')
     await buttonLabelled(wrapper, 'Transform with SQL Query').trigger('click')
     await flushPromises()
@@ -886,8 +1040,8 @@ describe('queryPanel check after a Fetch', () => {
     await flushPromises()
     expect(instantiate).not.toHaveBeenCalled()
     await buttonLabelled(wrapper, 'Transform with SQL Query').trigger('click')
-    await vi.waitFor(() => expect(explained()).toHaveLength(1))
-    await vi.waitFor(() => expect(spinner(wrapper)).toBe(false))
+    await waitFor(() => expect(explained()).toHaveLength(1))
+    await waitFor(() => expect(spinner(wrapper)).toBe(false))
     expect(explained()).toHaveLength(1)
   })
 
@@ -914,7 +1068,7 @@ describe('queryPanel table columns', () => {
     const wrapper = await queryMode(rows)
     await wrapper.find('textarea').setValue('SELECT *, avg(value) OVER () AS mean FROM data ORDER BY timestamp')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual([
       { ...rows[0], distance: null, mean: 2.5 },
       { ...rows[1], mean: 2.5 },
@@ -928,7 +1082,7 @@ describe('queryPanel table columns', () => {
     const wrapper = await queryMode(rows)
     await wrapper.find('textarea').setValue('SELECT * FROM data WHERE taken_station_id IS NULL OR taken_station_id LIKE \'01%\'')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual(rows)
   })
 })
@@ -969,7 +1123,7 @@ describe('queryPanel columns of the rows queried', () => {
     for (const [i, example] of examples.entries()) {
       await buttonLabelled(wrapper, example).trigger('click')
       await runButton(wrapper).trigger('click')
-      await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(i + 1))
+      await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(i + 1))
     }
   })
 
@@ -979,8 +1133,8 @@ describe('queryPanel columns of the rows queried', () => {
     const statements = watchStatements()
     const wrapper = await queryMode(shapes[1]!.rows)
     await editNow(wrapper, sql)
-    await vi.waitFor(() => expect(statements).toContain(`SELECT * FROM (${sql}) LIMIT 0`))
-    await vi.waitFor(() => expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(false))
+    await waitFor(() => expect(statements).toContain(`SELECT * FROM (${sql}) LIMIT 0`))
+    await waitFor(() => expect(wrapper.find('div.absolute.top-2.right-2').exists()).toBe(false))
     expect(wrapper.text()).not.toContain('Syntax Error')
     expect(runButton(wrapper).attributes('disabled')).toBeUndefined()
   })
@@ -989,7 +1143,7 @@ describe('queryPanel columns of the rows queried', () => {
     const wrapper = await queryMode()
     await wrapper.find('textarea').setValue('SELECT parameter, avg(value) AS mean FROM data GROUP BY parameter')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual([{ parameter: 'temperature_air_mean_2m', mean: 1.5 }])
     expect(wrapper.text()).toContain('missing expected columns: station_id, resolution, dataset, timestamp, value, quality_flags')
   })
@@ -1003,11 +1157,11 @@ describe('queryPanel failed run', () => {
     // the table went on showing the previous query's rows under the new query's error, as its output
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).not.toBe(data)
     await wrapper.find('textarea').setValue(sql)
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![1]![0]).toBe(data)
     expect(wrapper.text()).toContain(told)
     expect(wrapper.text()).not.toContain('Query executed successfully')
@@ -1017,7 +1171,7 @@ describe('queryPanel failed run', () => {
     const wrapper = await queryMode()
     await wrapper.find('textarea').setValue('SELECT * FROM data WHERE valu > 1')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Query error'))
+    await waitFor(() => expect(wrapper.text()).toContain('Query error'))
     expect(wrapper.emitted('dataTransformed')).toBeUndefined()
   })
 })
@@ -1035,7 +1189,7 @@ describe('queryPanel query left running', () => {
     const statements = watchStatements(sql => sql === opening ? new Promise<void>(() => {}) : undefined)
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(statements).toContain(opening))
+    await waitFor(() => expect(statements).toContain(opening))
     await leave(wrapper)
     await flushPromises()
     expect(statements.cancelled).toEqual([opening])
@@ -1043,7 +1197,7 @@ describe('queryPanel query left running', () => {
     await wrapper.find('textarea').setValue('SELECT * FROM data LIMIT 50')
     await runButton(wrapper).trigger('click')
     // the rows handed back as query mode was left, then the next run's result
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![1]![0]).toEqual(rows)
     expect(wrapper.text()).not.toMatch(/Query error|Failed to/)
   })
@@ -1054,7 +1208,7 @@ describe('queryPanel query left running', () => {
     const wrapper = await mountSuspended(QueryPanel, { props: { data, expectedColumns: Object.keys(data[0]!), mode: 'station' } })
     await wrapper.find('button').trigger('click')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(statements).toContain(opening))
+    await waitFor(() => expect(statements).toContain(opening))
     wrapper.unmount()
     await flushPromises()
     expect(statements.cancelled).toEqual([opening])
@@ -1066,11 +1220,11 @@ describe('queryPanel query left running', () => {
     const statements = watchStatements(sql => sql === opening ? hold.opened : undefined)
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(statements).toContain(opening))
+    await waitFor(() => expect(statements).toContain(opening))
     await editNow(wrapper, 'SELECT * FROM data LIMIT 10')
-    await vi.waitFor(() => expect(statements).toContain('EXPLAIN SELECT * FROM data LIMIT 10'))
+    await waitFor(() => expect(statements).toContain('EXPLAIN SELECT * FROM data LIMIT 10'))
     hold.open()
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual(data)
     expect(wrapper.text()).not.toContain('Query error')
   })
@@ -1097,7 +1251,7 @@ describe('queryPanel query left running', () => {
     unwatched.push(() => held.mockRestore())
     const wrapper = await queryMode()
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(connects).toBe(2))
+    await waitFor(() => expect(connects).toBe(2))
     await buttonLabelled(wrapper, 'Cancel').trigger('click')
     hold.open()
     await flushPromises()
@@ -1116,6 +1270,9 @@ describe('queryPanel query left running', () => {
         // the result's batches, the second held until the test opens it
         send: async (sql: string) => {
           const reader = await send(sql)
+          // the syntax check's statements, which send a batch of their own, are not the run's result
+          if (sql !== 'SELECT * FROM data')
+            return reader
           return (async function* () {
             for (const batch of reader) {
               if (read === 1)
@@ -1133,7 +1290,7 @@ describe('queryPanel query left running', () => {
     const wrapper = await queryMode(rows)
     await wrapper.find('textarea').setValue('SELECT * FROM data')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(read).toBe(1))
+    await waitFor(() => expect(read).toBe(1))
     await buttonLabelled(wrapper, 'Cancel').trigger('click')
     hold.open()
     await flushPromises()
@@ -1147,7 +1304,7 @@ describe('queryPanel query left running', () => {
     const wrapper = await queryMode(rows)
     await wrapper.find('textarea').setValue('SELECT * FROM data ORDER BY value')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual(rows)
   })
 })
@@ -1163,14 +1320,14 @@ describe('queryPanel column of lists', () => {
     const wrapper = await queryMode(rows)
     await wrapper.find('textarea').setValue('SELECT *, len(taken_station_ids) AS n FROM data WHERE list_contains(taken_station_ids, \'01048\') OR list_contains(taken_station_ids, \'O\'\'Hare\') ORDER BY value')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual([
       { ...rows[0], n: 2 },
       { ...rows[1], n: 2 },
     ])
     await wrapper.find('textarea').setValue('SELECT unnest(taken_station_ids) AS id FROM data ORDER BY id')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![1]![0]).toEqual([{ id: '01048' }, { id: '04411' }, { id: 'O\'Hare' }, { id: null }])
   })
 
@@ -1181,7 +1338,7 @@ describe('queryPanel column of lists', () => {
     const wrapper = await queryMode(rows as unknown as Value[])
     await wrapper.find('textarea').setValue('SELECT taken_station_ids FROM data ORDER BY value')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual([{ taken_station_ids: '01048' }, { taken_station_ids: '01048,04411' }])
   })
 })
@@ -1192,12 +1349,12 @@ describe('queryPanel result of no rows', () => {
     const wrapper = await queryMode()
     await wrapper.find('textarea').setValue('SELECT * FROM data WHERE value > 100000')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(1))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![0]![0]).toEqual([])
     expect(wrapper.text()).toContain('Query executed successfully: 0 row(s) returned')
     await wrapper.find('textarea').setValue('SELECT * FROM data WHERE valu > 1')
     await runButton(wrapper).trigger('click')
-    await vi.waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
+    await waitFor(() => expect(wrapper.emitted('dataTransformed')).toHaveLength(2))
     expect(wrapper.emitted<[Value[]]>('dataTransformed')![1]![0]).toBe(data)
     expect(wrapper.text()).toContain('Query error')
     expect(wrapper.text()).not.toContain('Query executed successfully')

@@ -324,25 +324,21 @@ def test_collection_is_done_waits_for_a_parameter_that_has_yet_to_take_a_station
 def test_walk_was_done_at_asks_what_was_still_in_reach_at_the_distance_of_the_station() -> None:
     """The walk that stopped at a far station was not done at a nearer one that was passed over (GH-3848).
 
-    Temperature is finished, and precipitation lost stations for want of an elevation and has no column yet. Its
+    Precipitation is finished, and temperature has no column yet and lost stations for want of an elevation. Its
     furthest station with an elevation is at 10 km, so a station at 12 km finds nothing to wait for and the walk done,
-    and one at 8 km finds it waiting for precipitation. The interpolation's other condition, that four stations
+    and one at 8 km finds it waiting for temperature. The interpolation's other condition, that four stations
     surround the point, is the caller's.
     """
-    from wetterdienst.core.util import (  # noqa: PLC0415
-        DroppedForElevation,
-        StationsInReach,
-        _ParameterData,
-        walk_was_done_at,
-    )
+    from wetterdienst.core.util import _ParameterData, walk_was_done_at  # noqa: PLC0415
 
     grid = build_date_grid(Resolution.DAILY, dt.datetime(2022, 1, 1, tzinfo=UTC), dt.datetime(2022, 1, 3, tzinfo=UTC))
     finished = _ParameterData(grid.with_columns(pl.Series("00011", [1.0, 2.0, 3.0])), finished=True)
     arguments = {
         "stations_by_id": {"near": {"distance": 8.0}, "far": {"distance": 12.0}},
-        "counts": {TEMPERATURE: StationsInReach(3, 3, 5.0), PRECIPITATION: StationsInReach(3, 3, 10.0)},
-        "param_dict": {TEMPERATURE: finished},
-        "dropped_for_elevation": {PRECIPITATION: DroppedForElevation(2)},
+        "counts": {PRECIPITATION: StationsInReach(3, 3, 5.0), TEMPERATURE: StationsInReach(3, 3, 10.0)},
+        "param_dict": {PRECIPITATION: finished},
+        "options": Options(geo_station_distance_homogeneous=40, geo_station_distance_heterogeneous=20),
+        "elevation": 200.0,
     }
 
     assert walk_was_done_at("far", **arguments)
@@ -537,22 +533,61 @@ def test_count_stations_in_reach_reads_the_nearest_row_of_a_station() -> None:
     }
 
 
-def test_parameters_still_in_reach_stops_at_the_last_station_that_has_an_elevation() -> None:
-    """Past the furthest station of known elevation, no station left to visit can answer.
+def _finished_temperature() -> dict:
+    from wetterdienst.core.util import _ParameterData  # noqa: PLC0415
 
-    A parameter with one such station in reach that turns out to hold no data would otherwise hold
-    the walk open to the end of the ranking, downloading every station left to learn what the
-    ranking already said.
+    grid = build_date_grid(Resolution.DAILY, dt.datetime(2022, 1, 1, tzinfo=UTC), dt.datetime(2022, 1, 3, tzinfo=UTC))
+    return {TEMPERATURE: _ParameterData(grid.with_columns(pl.Series("00011", [1.0, 2.0, 3.0])), finished=True)}
+
+
+def test_parameters_awaiting_a_station_holds_a_parameter_with_no_station_yet_to_the_end_of_its_radius() -> None:
+    """A parameter that has met no station waits for its first one until its own radius is passed (GH-4567).
+
+    Precipitation has 40 km (the daily 20 km times 2) and 9 stations in reach, none met yet while temperature is
+    finished: a station at 39 km can still give it a value, one at 41 km cannot. One with no station of its dataset in
+    reach holds nothing open, and one that has a column of its own is `finished` or not, never waited for here.
     """
-    from wetterdienst.core.util import parameters_still_in_reach  # noqa: PLC0415
+    from wetterdienst.core.util import parameters_awaiting_a_station  # noqa: PLC0415
 
+    options = Options()
+    counts = {TEMPERATURE: StationsInReach(9, 0, None), PRECIPITATION: StationsInReach(9, 0, None)}
+    taken = _finished_temperature()
+
+    assert parameters_awaiting_a_station(counts, taken, options, None, 14.0) == {PRECIPITATION}
+    assert parameters_awaiting_a_station(counts, taken, options, None, 40.0) == {PRECIPITATION}
+    assert parameters_awaiting_a_station(counts, taken, options, None, 40.1) == set()
+    assert parameters_awaiting_a_station(counts, {}, options, None, 14.0) == {TEMPERATURE, PRECIPITATION}
+    # no station of its dataset within its radius: nothing to wait for
+    nothing = {**counts, PRECIPITATION: StationsInReach(0, 0, None)}
+    assert parameters_awaiting_a_station(nothing, taken, options, None, 14.0) == set()
+
+
+def test_parameters_awaiting_a_station_stops_at_the_last_station_that_has_an_elevation() -> None:
+    """Where an elevation is asked about, a quantity that falls with height waits to the last station that reports one.
+
+    Past the furthest station of known elevation no station left to visit can answer. A parameter with one such
+    station in reach that turns out to hold no data would otherwise hold the walk open to the end of the ranking,
+    downloading every station left to learn what the ranking already said; and one with no such station in reach
+    (FMI, which publishes none) never holds it open. A quantity that does not fall with height waits for any station.
+    """
+    from wetterdienst.core.util import parameters_awaiting_a_station  # noqa: PLC0415
+
+    options = Options()
     counts = {
         TEMPERATURE: StationsInReach(total=9, with_elevation=1, furthest_with_elevation=12.0),
-        PRECIPITATION: StationsInReach(total=9, with_elevation=4, furthest_with_elevation=30.0),
+        PRECIPITATION: StationsInReach(total=9, with_elevation=0, furthest_with_elevation=None),
     }
-    assert parameters_still_in_reach(counts, 8.0) == {TEMPERATURE, PRECIPITATION}
-    assert parameters_still_in_reach(counts, 20.0) == {PRECIPITATION}
-    assert parameters_still_in_reach(counts, 31.0) == set()
+
+    assert parameters_awaiting_a_station(counts, {}, options, 200.0, 8.0) == {TEMPERATURE, PRECIPITATION}
+    # the furthest station that reports an elevation is itself still to be read: at exactly its distance the
+    # parameter is waited for, a hair beyond it is not
+    assert parameters_awaiting_a_station(counts, {}, options, 200.0, 12.0) == {TEMPERATURE, PRECIPITATION}
+    assert parameters_awaiting_a_station(counts, {}, options, 200.0, 12.0001) == {PRECIPITATION}
+    assert parameters_awaiting_a_station(counts, {}, options, 200.0, 13.0) == {PRECIPITATION}
+    no_elevation = {**counts, TEMPERATURE: StationsInReach(total=9, with_elevation=0, furthest_with_elevation=None)}
+    assert parameters_awaiting_a_station(no_elevation, {}, options, 200.0, 8.0) == {PRECIPITATION}
+    # no elevation asked about: the elevations of the stations do not matter
+    assert parameters_awaiting_a_station(no_elevation, {}, options, None, 8.0) == {TEMPERATURE, PRECIPITATION}
 
 
 def test_no_elevation_in_reach_error_says_what_the_ranking_alone_can_say() -> None:

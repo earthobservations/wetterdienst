@@ -264,26 +264,33 @@ def widest_station_distance(request: TimeseriesRequest) -> float:
 def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: StationsResult) -> StationsResult:
     """Give the stations of a ranking the walk reads, and hand their number to the check of the request, if it has one.
 
-    The stations a point is ranked against are what the walk may read, one by one, until it has what it needs: a
-    check of the number raises before the first is. Where the request has one, the walk is held to the stations
-    with a record in the window, which are the ones counted: the ranking selects from the whole station list, with
-    the stations that closed long before the window, which have no readings to read. The library sets no check, and
-    walks the ranking as it is; the REST API and MCP set one, to hold a request to the limit of the server
-    (`ui.limits`).
+    The stations a point is ranked against are what the walk may read, one by one, until it has what it needs. They are
+    the stations whose list record reaches the window (`limit_to_window`: its end is not before the window by more than
+    the request's `station_window_end_buffer`, its start not after it), on every surface: the ranking selects from the
+    whole station list, with the stations whose record ended before the window, which are unlikely to have readings in
+    it, and which would otherwise be ranked, counted against the distance, and told as the station "within reach" that
+    none was (GH-4557). The warnings that read the ranking (`reach_warnings`) and the count of what each parameter has
+    in its radius read this list too, so they agree wherever the request is made. A network whose list bounds are no
+    statement of its data (`station_list_bounds_hold = False`, ECCC) is not cut.
+
+    Where the request has a check of the number (`_check_reach`: the REST API and MCP set one, to hold a request to the
+    limit of the server, `ui.limits`), it is handed the number of these stations before the first is read. The library
+    sets none.
     """
-    if request._check_reach is None:  # noqa: SLF001
-        return stations_ranked
     from wetterdienst.model.request import limit_to_window  # noqa: PLC0415
 
     df = stations_ranked.df
-    if {"start_timestamp", "end_timestamp"} <= set(df.columns):
+    # a network whose list start is not its first value (`station_list_bounds_hold = False`: ECCC) is not cut by it,
+    # as no other rule of the window cuts it: its list cannot say who has data in the window
+    if request.station_list_bounds_hold and {"start_timestamp", "end_timestamp"} <= set(df.columns):
         df = limit_to_window(
             df,
             cast("dt.datetime | None", request.start),
             cast("dt.datetime | None", request.end),
             cast("Options", request.options).station_window_end_buffer,
         )
-    request._check_reach(df.get_column("station_id").n_unique())  # noqa: SLF001
+    if request._check_reach is not None:  # noqa: SLF001
+        request._check_reach(df.get_column("station_id").n_unique())  # noqa: SLF001
     return replace(stations_ranked, df=df)
 
 
@@ -406,22 +413,39 @@ def unanswerable_at_elevation(
     }
 
 
-def parameters_still_in_reach(
+def parameters_awaiting_a_station(
     counts: dict[tuple[str, str, str], StationsInReach],
+    param_dict: dict,
+    options: Options,
+    elevation: float | None,
     station_distance: float,
 ) -> set[tuple[str, str, str]]:
-    """Find the parameters a station this far out, or further, could still contribute to.
+    """Find the parameters with no station yet that a station this far out, or further, could still be taken for.
 
-    Only one that reports an elevation can, an elevation having been asked about, and the walk goes
-    outwards -- so a parameter whose furthest station of known elevation stands nearer than this has
-    nothing left coming. Waiting for it downloads the rest of the ranking to no end, which is what
-    happens when its one station of known elevation turns out to hold no data.
+    A parameter opens an entry of its own in `param_dict` only at the first station it takes, so one whose stations
+    are all further out than those the others finished on is not in it, and `all(finished)` over `param_dict` would
+    let the walk end before it: it would have no value, where asked alone it has one (GH-4567). Every parameter asked
+    for waits for its first station until the walk is past its own radius (`geo_station_distance_for`), and not at
+    all where the ranking holds no station of its dataset within it.
+
+    One that falls with height, where an elevation is asked about, can be answered only by a station that reports
+    one: it waits to the furthest station of its radius that does, and not at all where none does. Waiting for it
+    would download the rest of the ranking, to arrive at the answer the stations already read gave (FMI has an
+    elevation for none of its 441 stations). A parameter that lost stations for having none is such a parameter:
+    it keeps the walk going while a station further out, which has an elevation, could answer it.
     """
-    return {
-        param_key
-        for param_key, in_reach in counts.items()
-        if in_reach.furthest_with_elevation is not None and station_distance <= in_reach.furthest_with_elevation
-    }
+    awaiting = set()
+    for param_key, in_reach in counts.items():
+        if param_key in param_dict or not in_reach.total:
+            continue
+        if station_distance > options.geo_station_distance_for(param_key[2], param_key[0]):
+            continue
+        if elevation is not None and PARAMETERS[param_key[2]].lapse_rate:
+            furthest = in_reach.furthest_with_elevation
+            if furthest is None or station_distance > furthest:
+                continue
+        awaiting.add(param_key)
+    return awaiting
 
 
 def no_elevation_in_reach_error(
@@ -444,24 +468,44 @@ def no_elevation_in_reach_error(
     return NoStationsWithElevationError(msg)
 
 
-def collection_is_done(param_dict: dict, waiting_on: set[tuple[str, str, str]]) -> bool:
+def parameters_out_of_range(param_dict: dict, options: Options, station_distance: float) -> set[tuple[str, str, str]]:
+    """Find the parameters of the walk no station this far out, or further, can still be taken for (GH-4556).
+
+    The walk goes outwards, and a parameter takes only the stations within its own radius
+    (`geo_station_distance_for`): once a station stands beyond it, none after it can add to the parameter, finished
+    or not, so one that is not finished (its stations never surround the point) does not keep the walk reading.
+    """
+    return {
+        param_key
+        for param_key in param_dict
+        if station_distance > options.geo_station_distance_for(param_key[2], param_key[0])
+    }
+
+
+def collection_is_done(
+    param_dict: dict,
+    waiting_on: Collection[tuple[str, str, str]] = (),
+    out_of_range: Collection[tuple[str, str, str]] = (),
+) -> bool:
     """Whether every parameter has the stations it needs, so the walk down the ranking can stop.
 
-    A parameter every station so far was turned away from for having no elevation never opened an
-    entry of its own, so it cannot hold the walk open by being unfinished. Stopping there would
-    report it as unanswerable while a station further out, still inside the radius, has an elevation
-    and could have answered it -- so a parameter that lost a station and has yet to take one keeps
-    the walk going.
+    A parameter that has yet to take its first station has no entry in `param_dict`, so it cannot hold the walk open
+    by being unfinished: one every station so far was turned away from for having no elevation, or whose stations are
+    all further out than those the others finished on. Stopping there would leave it with no value while a station
+    further out, still inside its radius, could have answered it.
 
-    `waiting_on` is those of them that a further station could still answer: a parameter with no
-    station of known elevation anywhere inside its radius is not among them, since holding the walk
-    open for it would download the rest of the ranking to arrive at the answer the fourth station
-    already gave.
+    `waiting_on` is those of them that a further station could still answer (`parameters_awaiting_a_station`): a
+    parameter with no station of known elevation anywhere inside its radius, where an elevation is asked about, is not
+    among them, since holding the walk open for it would download the rest of the ranking to arrive at the answer the
+    fourth station already gave.
+
+    `out_of_range` are the parameters (`parameters_out_of_range`) no further station can be taken for: they hold the
+    walk open no more than a finished one.
     """
     return (
         bool(param_dict)
-        and all(param_data.finished for param_data in param_dict.values())
-        and not waiting_on.difference(param_dict)
+        and all(param_data.finished or param_key in out_of_range for param_key, param_data in param_dict.items())
+        and not set(waiting_on).difference(param_dict)
     )
 
 
@@ -471,17 +515,23 @@ def walk_was_done_at(
     stations_by_id: dict[str, dict],
     counts: dict,
     param_dict: dict,
-    dropped_for_elevation: dict,
+    options: Options,
+    elevation: float | None = None,
     valid_group: bool = True,
 ) -> bool:
     """Whether `collection_is_done` held for the station: what is still in reach shrinks with its distance.
 
     For `EstimateLeftOut.forget_since`, which asks it of the stations the walk read once the answer was complete and
     passed over for want of rows. `valid_group` is the interpolation's other condition, that four stations surround
-    the point, which the stations the walk used have settled and which a station without rows cannot change.
+    the point, which the stations the walk used have settled and which a station without rows cannot change. A
+    parameter whose radius the station is beyond is not waited for (`parameters_out_of_range`), and one with no
+    station taken waits as long as it can still take one (`parameters_awaiting_a_station`).
     """
-    in_reach = parameters_still_in_reach(counts, stations_by_id[station_id]["distance"])
-    return valid_group and collection_is_done(param_dict, dropped_for_elevation.keys() & in_reach)
+    distance = stations_by_id[station_id]["distance"]
+    awaiting = parameters_awaiting_a_station(counts, param_dict, options, elevation, distance)
+    return valid_group and collection_is_done(
+        param_dict, awaiting, parameters_out_of_range(param_dict, options, distance)
+    )
 
 
 def report_elevation_exclusions(

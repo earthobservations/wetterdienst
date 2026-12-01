@@ -200,6 +200,10 @@ def test_dmo_available_issues_answers_rather_than_raises(
 
     caplog.set_level(logging.WARNING)
     monkeypatch.setattr(api, "list_remote_files_fsspec", lambda *_args, **_kwargs: listing)
+    # the station is one the product covers, so an empty directory of it is no unknown station (GH-4566)
+    monkeypatch.setattr(
+        api, "list_remote_directory_fsspec", lambda *_a, **_k: [{"name": "x/01001/", "type": "directory"}]
+    )
 
     assert DwdDmoRequest.available_issues("01001", Settings()) == []
     assert expected_warning in caplog.text
@@ -424,6 +428,10 @@ def test_dmo_available_issues_reads_the_directory_the_values_path_reads(
         return []
 
     monkeypatch.setattr(api, "list_remote_files_fsspec", listing)
+    # the station is one the product covers, so an empty directory of it is no unknown station (GH-4566)
+    monkeypatch.setattr(
+        api, "list_remote_directory_fsspec", lambda *_a, **_k: [{"name": "x/01001/", "type": "directory"}]
+    )
     DwdDmoRequest.available_issues("01001", Settings(), dataset=dataset, station_group=station_group)
 
     assert listed == [f"https://opendata.dwd.de/weather/local_forecasts/{expected}"]

@@ -321,8 +321,9 @@ rename on all, and the parity tests below fail when they drift.
 `_for_estimating`, whatever the caller's options are) and compute one series for the point: `get_interpolated_df`
 blends the stations, `get_summarized_df` takes the nearest station that has a reading. How far a station may be, per
 parameter and resolution, is `Options.geo_*` together with the `interpolation` property of the canonical parameter,
-which decides whether a quantity is interpolated at all. The REST API and MCP set a check
-(`TimeseriesRequest._check_reach`) that refuses a point with too many stations in reach before the first download.
+which decides whether a quantity is interpolated at all. The ranking is cut to the stations with a record in the window
+(`hold_stations_in_reach`) on every surface; the REST API and MCP also set a check (`TimeseriesRequest._check_reach`) that
+refuses a point with too many of them in reach before the first download.
 
 **Export** (`wetterdienst/io/export.py`) is `ExportMixin`, shared by the stations and values results. It renders to a
 dictionary, JSON, an OGC feature collection and GeoJSON, CSV, a plot and an image, and writes to a target named by a

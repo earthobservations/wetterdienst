@@ -335,7 +335,7 @@ what the answer is missing:
   a GeoJSON position, the elevation in metres above mean sea level.
 - **`warnings`** is what the answer is missing but did not fail on, so that a partial answer can be told
   from a whole one. Each has a `code` that stays and a `message` that may be improved. The codes are
-  `unknown-station` (an id of `stations`, `wmo_id`, `wigos_id` or `icao_id` the network has no station for), `station-skipped` (a station with too
+  `unknown-station` (an id of `stations`, `wmo_id`, `wigos_id` or `icao_id` the network has no station for; the `station` of `issues` that DMO's product or MOSMIX-L does not cover, whose runs are then `[]`), `station-skipped` (a station with too
   few readings, by `skip_empty` and `skip_threshold`, whether `drop_nulls` is on or off), `period-not-published`
   and `period-not-narrowing` (a period that was asked for and does not apply), `elevation-unknown` (the stations of unknown
   elevation that an estimate at an elevation had to leave out), `missing-value-marker` (readings that are
@@ -1905,7 +1905,9 @@ word. Not cut by the rule:
 - a list that publishes no start or end (`imgw`): every station counts, as does a `noaa/ghcn` hourly station that `ghcnh-inventory.txt` has no row for;
 - ECCC, whose list start is after the first value of most stations, so its list cannot say who has data: every
   station counts;
-- `interpolate` and `summarize`, which count the stations in reach by their own limit.
+- `interpolate` and `summarize`, which cut the stations they rank to the window themselves, on every surface, with the
+  `station_window_end_buffer` of the request (as a `name` does) and not the fixed lag; a list with no bounds, and
+  ECCC's, are not cut. They count the stations in reach by their own limit.
 
 A walk that read no station is told in one `no-station-read` warning, so that an answer with no rows is not read as a
 request that failed. Where every station of the selection was left out because its list begins after the window (the
