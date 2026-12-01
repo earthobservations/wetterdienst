@@ -79,11 +79,12 @@ Types of changes:
 
 ### Fixed
 
-- An `interpolate` parameter with four or more stations of its own that do not surround the point
-  answered null at every timestamp with no warning when the stations of another parameter of the
-  request did: it now carries `point-not-surrounded`, which says these were the stations taken for
-  it, that stations further out may surround the point, and that asked on its own the search goes on
-  (GH-4556)
+- `interpolate` takes stations for a parameter until four of its **own** surround the point. It
+  stopped once four stations of the whole request did, which another parameter's stations could
+  satisfy: a parameter with stations on one side of the point then came back null at every
+  timestamp, with no warning, and a number when asked for on its own. It now reads on, so such a
+  request has the number, the same as the parameter alone, and reads a few more stations, only in
+  this case. `summarize` was never affected (GH-4556)
 - Six option texts of REST (the OpenAPI document), the command line and the MCP tools stated wrong
   or incomplete facts. `periods`: a period the datasets are not published under is skipped with a
   warning, and only none published is rejected. `limits`: the mode is the query parameter

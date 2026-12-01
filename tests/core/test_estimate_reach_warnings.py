@@ -518,8 +518,8 @@ def test_stations_that_surround_the_point_but_hold_no_four_readings_at_one_time_
     assert recorded_warnings() == []
 
 
-# a parameter with four stations of its own on one side of the point, and the stations of another around it (GH-4556)
-#: seven stations north of INSIDE, 3 to 29 km away: none of them, nor all, surround it
+# a parameter with stations of its own on one side of the point, and the stations of another around it (GH-4556)
+#: eight stations north of INSIDE, 3 to 29 km away: none of them, nor all, surround it
 NORTH = {
     "20001": (52.03, 8.00, "N1"),
     "20002": (52.04, 8.02, "N2"),
@@ -530,82 +530,125 @@ NORTH = {
     "20007": (52.24, 7.95, "N7"),
     "20008": (52.26, 8.00, "N8"),
 }
+#: three stations south of it, 32 to 36 km away, further than the eight northern ones: with them they surround it
+SOUTH = {"20009": (51.70, 8.0, "S1"), "20010": (51.72, 7.9, "S2"), "20011": (51.68, 8.1, "S3")}
+#: four stations close around INSIDE, which with AROUND are eight stations that hold humidity: more than the four it
+#: needs and the three it takes in addition, so the eighth is turned away and humidity is finished
+CLOSE = {
+    "10005": (52.02, 8.03, "c1"),
+    "10006": (51.98, 7.97, "c2"),
+    "10007": (52.01, 7.96, "c3"),
+    "10008": (51.97, 8.04, "c4"),
+}
 HUMIDITY = "daily/climate_summary/humidity_relative_mean"
 
 
-def _temperature_north_and_humidity_around(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Serve temperature at the stations north of the point and humidity at the four around it.
+def _worked_through(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Give the list the ids of the stations the interpolation works through are put into, as it takes them up.
 
-    The walk takes the four nearest northern stations, then the four around the point (which holds a group that
-    surrounds it, of the stations of both parameters), then three more northern ones that temperature takes as
-    additional stations, and turns the eighth away: temperature is finished with four stations of its own that do
-    not surround the point.
+    The stations the walk is handed, which hold something of what was asked for: a station that reads but holds nothing
+    of the parameter asked is not one (every station of a real network's list has its dataset's file, so those are the
+    stations the walk works through, not the ones a download is made for).
     """
+    from wetterdienst.core import interpolate  # noqa: PLC0415
+
+    worked: list[str] = []
+    apply = interpolate.apply_station_values_per_parameter
+
+    def spy(result_df: pl.DataFrame, stations_ranked: Any, param_dict: Any, station: dict, *a: Any, **k: Any) -> bool:  # noqa: ANN401
+        worked.append(station["station_id"])
+        return apply(result_df, stations_ranked, param_dict, station, *a, **k)
+
+    monkeypatch.setattr(interpolate, "apply_station_values_per_parameter", spy)
+    return worked
+
+
+def _value_of(result: Any, name: str) -> float | None:  # noqa: ANN401
+    return result.df.filter(pl.col("parameter").eq(name)).get_column("value").to_list()[0]
+
+
+def test_a_parameter_whose_own_stations_lie_on_one_side_keeps_taking_stations_and_has_the_value_it_has_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Humidity's stations surround the point from the start, temperature's do not until the southern ones: GH-4556.
+
+    The walk used to call temperature finished once it had its stations and any four of the request surrounded the
+    point, which humidity's did: temperature was null, and with no word. It takes the southern stations now, and has
+    the value it has when asked for on its own.
+    """
+    readings = {
+        **_on(NORTH, "temperature_air_mean_2m"),
+        **_on(SOUTH, "temperature_air_mean_2m"),
+        **_on(AROUND, "humidity_relative_mean"),
+        **_on(CLOSE, "humidity_relative_mean"),
+    }
+    _serve(monkeypatch, {**NORTH, **SOUTH, **AROUND, **CLOSE}, readings)
+
+    together = _estimate("interpolate", INSIDE, TEMPERATURE, HUMIDITY)
+    alone = _estimate("interpolate", INSIDE, TEMPERATURE)
+
+    assert _value_of(alone, "temperature_air_mean_2m") is not None
+    assert _value_of(together, "temperature_air_mean_2m") == _value_of(alone, "temperature_air_mean_2m")
+    assert _value_of(together, "humidity_relative_mean") is not None
+    assert recorded_warnings() == []
+
+
+def test_the_stations_worked_through_for_one_parameter_are_not_taken_for_another_that_is_finished(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Temperature reads on to the south; humidity, finished with its own eight, takes none of them and none north."""
+    from wetterdienst.core.interpolate import request_stations  # noqa: PLC0415
+
+    readings = {
+        **_on(NORTH, "temperature_air_mean_2m"),
+        **_on(SOUTH, "temperature_air_mean_2m"),
+        **_on(AROUND, "humidity_relative_mean"),
+        **_on(CLOSE, "humidity_relative_mean"),
+    }
+    _serve(monkeypatch, {**NORTH, **SOUTH, **AROUND, **CLOSE}, readings)
+    read = _worked_through(monkeypatch)
+
+    def walk(*parameters: str) -> tuple[set[str], dict[Any, Any]]:
+        read.clear()
+        request = _request(*parameters)
+        _, param_dict, _, _ = request_stations(request, *INSIDE, *_utm(INSIDE))
+        return set(read), {key[2]: set(data.values.columns) - {"timestamp"} for key, data in param_dict.items()}
+
+    read_for_humidity, taken_for_humidity_alone = walk(HUMIDITY)
+    read_together, taken = walk(TEMPERATURE, HUMIDITY)
+
+    # humidity alone works through its eight stations and no more; the southern ones are worked through because
+    # temperature has no group of its own before them
+    assert read_for_humidity == set(CLOSE) | set(AROUND)
+    assert set(SOUTH) & read_together
+    assert read_for_humidity < read_together
+    # and only temperature takes them (with the four and the three in addition of the northern ones it has no group
+    # yet, so it goes on until one forms): humidity holds what it held alone
+    assert set(NORTH) <= taken["temperature_air_mean_2m"]
+    assert set(SOUTH) & taken["temperature_air_mean_2m"]
+    assert taken["humidity_relative_mean"] == taken_for_humidity_alone["humidity_relative_mean"]
+    assert not taken["humidity_relative_mean"] & (set(SOUTH) | set(NORTH))
+
+
+def test_a_parameter_with_no_group_of_its_own_in_reach_is_told_as_such_whatever_the_others_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Temperature has eight stations, all north of the point, and humidity four around it: the ordinary warning."""
     readings = {
         **_on(NORTH, "temperature_air_mean_2m"),
         **_on(AROUND, "humidity_relative_mean"),
     }
     _serve(monkeypatch, {**NORTH, **AROUND}, readings)
 
-
-def test_a_parameter_the_walk_finished_without_a_group_of_its_own_says_why_it_is_null(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Humidity has a value; temperature is null at the one timestamp, and the warning is its own, not humidity's."""
-    _temperature_north_and_humidity_around(monkeypatch)
-
     result = _estimate("interpolate", INSIDE, TEMPERATURE, HUMIDITY)
 
-    by_parameter = {
-        name: group.get_column("value").to_list() for (name,), group in result.df.group_by("parameter").__iter__()
-    }
-    assert by_parameter["temperature_air_mean_2m"] == [None]
-    assert by_parameter["humidity_relative_mean"][0] is not None
+    assert _value_of(result, "temperature_air_mean_2m") is None
+    assert _value_of(result, "humidity_relative_mean") is not None
     (warning,) = _told(POINT_NOT_SURROUNDED)
     assert warning["parameter"] == TEMPERATURE
     message = warning["message"]
-    assert (
-        "the 7 stations within 40 km that were taken for it (the nearest 3.3 km away) have no four that surround"
-        in message
-    )
-    assert (
-        "Taking stations stopped once the stations of the request, of all its parameters together, surrounded"
-        in message
-    )
-    assert "Asked for on its own, the search goes on until its own stations surround the point" in message
-    # no claim that these were all the stations in reach, nor that a wider distance finds more for it
-    assert "gave a value" not in message
-    assert "A wider distance" not in message
-
-
-def test_the_parameter_the_walk_finished_is_answered_when_asked_for_on_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The warning's advice holds: alone, the search goes on to the stations of its own that surround the point."""
-    south = {"20009": (51.80, 8.0, "S1"), "20010": (51.85, 7.9, "S2"), "20011": (51.82, 8.1, "S3")}
-    readings = {**_on(NORTH, "temperature_air_mean_2m"), **_on(south, "temperature_air_mean_2m")}
-    _serve(monkeypatch, {**NORTH, **south}, readings)
-
-    result = _estimate("interpolate", INSIDE, TEMPERATURE)
-
-    assert result.df.get_column("value").drop_nulls().len() == 1
-    assert _told(POINT_NOT_SURROUNDED) == []
-
-
-def test_the_finished_parameter_is_in_the_warning_text_of_another_with_the_same_stations_once(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Two parameters of a dataset finished the same way are one warning about the dataset."""
-    readings = {
-        **_on(NORTH, "temperature_air_mean_2m", "temperature_air_max_2m"),
-        **_on(AROUND, "humidity_relative_mean"),
-    }
-    _serve(monkeypatch, {**NORTH, **AROUND}, readings)
-    maximum = "daily/climate_summary/temperature_air_max_2m"
-
-    _estimate("interpolate", INSIDE, TEMPERATURE, maximum, HUMIDITY)
-
-    (warning,) = _told(POINT_NOT_SURROUNDED)
-    assert warning["parameter"] == "daily/climate_summary"
-    assert "temperature_air_mean_2m, temperature_air_max_2m" in warning["message"]
+    assert "8 stations within 40 km gave a value (the nearest 3.3 km away), and no four of them surround" in message
+    assert "stopped" not in message
 
 
 def test_a_parameter_the_walk_finished_whose_own_stations_surround_the_point_is_told_by_neither(

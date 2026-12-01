@@ -221,9 +221,6 @@ class SurroundedParameter(NamedTuple):
     station_ids: list[str]
     #: their distances from the point, in km
     distances: list[float]
-    #: the walk stopped taking stations for it before four of them surrounded the point (`_ParameterData.finished`):
-    #: it had four, and the stations taken for all parameters together did surround the point (GH-4556)
-    stopped: bool = False
 
 
 def warn_point_not_surrounded(
@@ -237,13 +234,8 @@ def warn_point_not_surrounded(
     four of the stations given surround the point, which then leaves the nulls to the gaps of the stations (a
     timestamp wants all four to have a reading), which this does not tell. Parameters of a dataset with the same
     stations and distance are one warning.
-
-    A parameter the walk `stopped` for took four stations or more, and the group that surrounds the point, which let the
-    walk stop, is of the stations of the request as a whole: the stations it holds are the ones it took, not all that
-    are in its distance and could have given a value, so its text says that, and does not say that a wider distance
-    reaches more (the walk takes no more for it, whatever the distance).
     """
-    groups: dict[tuple[str, str, float, DistanceOption, int, float, bool], list[str]] = {}
+    groups: dict[tuple[str, str, float, DistanceOption, int, float], list[str]] = {}
     for parameter in unanswered:
         if surrounds(parameter.station_ids):
             continue
@@ -254,24 +246,9 @@ def warn_point_not_surrounded(
             distance_option(options, parameter.name, parameter.resolution),
             len(parameter.distances),
             min(parameter.distances),
-            parameter.stopped,
         )
         groups.setdefault(key, []).append(parameter.name)
-    for (resolution, dataset, radius, option, count, nearest, stopped), names in groups.items():
-        if stopped:
-            warn_response(
-                log,
-                POINT_NOT_SURROUNDED,
-                f"No value could be interpolated for {', '.join(names)} of {resolution}/{dataset}: the {count} "
-                f"stations within {radius:g} km that were taken for it (the nearest {_km(nearest)} km away) have no "
-                "four that surround the point, which an interpolation needs. Taking stations stopped once the stations "
-                "of the request, of all its parameters together, surrounded the point, so stations further out, "
-                "which may surround it, were not read for it. Asked for on its own, the search goes on until its own "
-                f"stations surround the point or none is left within the distance ({option.names('interpolation')}); "
-                "`summarize` takes the nearest station's value, with none around the point.",
-                parameter=_parameter_of(resolution, dataset, names),
-            )
-            continue
+    for (resolution, dataset, radius, option, count, nearest), names in groups.items():
         taken = (
             f"{count} stations within {radius:g} km gave a value"
             if count > 1

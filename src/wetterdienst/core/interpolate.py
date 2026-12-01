@@ -168,20 +168,16 @@ def warn_unsurrounded(
     """Tell (`point-not-surrounded`) of each parameter that took stations and came back null at every timestamp.
 
     Read off the finished frame, as `report_elevation_exclusions` reads it: a parameter some row answered has a value
-    and nothing to tell. One whose stations were left out for their elevation is that function's to tell. Where four
-    of the stations it took do surround the point, the nulls are timestamps at which one of them has no reading, and
-    this says nothing: the whole hull of the stations decides it, as `has_valid_station_group` does, which a group
-    search that stopped at its cap cannot contradict.
-
-    A parameter the walk finished is told as well (GH-4556). It stops taking stations once it has four and a group of
-    the stations of the request, of all parameters together, surrounds the point, and that group need not be of its
-    own stations: with four of its own on one side of the point it answers null at every timestamp, and nothing
-    else would say why. Its stations are the ones it took, which the warning says (`SurroundedParameter.stopped`).
+    and nothing to tell. One whose stations were left out for their elevation is that function's to tell, and one
+    the walk finished is not told: it stops taking stations only once four of its own surround the point (GH-4556), so
+    the nulls it has are timestamps at which one of them has no reading. Where four of the stations it took do
+    surround the point, the nulls are such gaps, and this says nothing: the whole hull of the stations decides it, as
+    `has_valid_station_group` does, which a group search that stopped at its cap cannot contradict.
     """
     answered = set(df.drop_nulls("value").select("resolution", "dataset", "parameter").unique().iter_rows())
     unanswered = []
     for param_key, param_data in param_dict.items():
-        if param_key in answered or param_key in dropped_for_elevation:
+        if param_key in answered or param_key in dropped_for_elevation or param_data.finished:
             continue
         if param_data.values.width < 2:
             continue
@@ -191,9 +187,6 @@ def warn_unsurrounded(
                 *param_key,
                 station_ids=station_ids,
                 distances=[stations_dict[station_id][2] for station_id in station_ids],
-                # it took no more stations once a group surrounded the point (of any parameter): the stations it
-                # holds are not all that gave a value, so the text must not say they are
-                stopped=param_data.finished,
             )
         )
     warn_point_not_surrounded(
@@ -335,7 +328,8 @@ def request_stations(
             station,
             elevation,
             dropped_for_elevation=dropped_for_elevation,
-            valid_station_groups_exists=valid_station_groups_exists,
+            stations_dict=stations_dict,
+            point=(utm_x, utm_y),
         )
         # only a station that gave something is one of the stations the interpolation has: the hull
         # that says whether four of them surround the point is built from this, and a station
@@ -370,6 +364,24 @@ def request_stations(
     return stations_dict, param_dict, dropped_for_elevation, unanswerable
 
 
+def own_stations_surround_point(
+    columns: list[str],
+    stations_dict: dict,
+    point: tuple[float, float],
+    asked: dict[tuple[str, ...], bool],
+) -> bool:
+    """Say whether four of the stations a parameter holds (its columns) surround the point.
+
+    The stations of its own, not those other parameters took (GH-4556). With fewer than four no group is asked about,
+    as a station is taken whatever the group. `asked` holds the answers for the sets met at this station, since
+    parameters of one dataset often hold the same.
+    """
+    own = tuple(column for column in columns if column in stations_dict)
+    if own not in asked:
+        asked[own] = len(own) >= STATIONS_NEEDED and has_valid_station_group({s: stations_dict[s] for s in own}, *point)
+    return asked[own]
+
+
 def apply_station_values_per_parameter(
     result_df: pl.DataFrame,
     stations_ranked: StationsResult,
@@ -378,9 +390,15 @@ def apply_station_values_per_parameter(
     elevation: float | None = None,
     *,
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation],
-    valid_station_groups_exists: bool,
+    stations_dict: dict,
+    point: tuple[float, float],
 ) -> bool:
     """Apply the station values to the parameter data.
+
+    A parameter is finished (takes no more stations) only once four stations of its own surround the point, as it
+    would be asked for on its own (GH-4556): the stations other parameters took do not count, since they are no
+    stations of its. A parameter whose stations lie on one side of the point therefore keeps taking stations, though
+    the stations of the others surround the point already.
 
     Args:
         result_df: DataFrame containing the station values
@@ -391,13 +409,17 @@ def apply_station_values_per_parameter(
         dropped_for_elevation: how many stations each parameter lost for having no elevation
         min_gain_of_value_pairs: minimum gain of value pairs to add a station
         num_additional_stations: number of additional stations to add if the gain is not reached
-        valid_station_groups_exists: bool indicating if valid station groups exist
+        stations_dict: the stations taken so far, by id, with their place in the frame of the point and their distance
+        point: the point in that frame
 
     Returns:
         Whether the station gave a value to any parameter; the parameter data is updated in place
 
     """
     contributed = False
+    # whether four of a set of stations surround the point, for the sets met at this station: parameters of one
+    # dataset often hold the same
+    own_group: dict[tuple[str, ...], bool] = {}
     options = stations_ranked.options
     # once, not once per parameter per station: `values()` builds a `TimeseriesValues` and with it a
     # `UnitConverter`, whose tables run to a couple of hundred entries
@@ -463,6 +485,7 @@ def apply_station_values_per_parameter(
         if reduced is None:  # pragma: no cover - the check above turns such a station away already
             continue
         result_series_param = reduced.rename(station["station_id"])
+        own = own_stations_surround_point(param_data.values.columns, stations_dict, point, own_group)
         # only a column actually taken makes this a station the answer draws on: `finished` turns
         # one away, and counting it would put a station with no column of its own into the hull
         contributed |= extract_station_values(
@@ -470,7 +493,7 @@ def apply_station_values_per_parameter(
             result_series_param,
             min_gain_of_value_pairs=stations_ranked.options.geo_min_gain_of_value_pairs,
             num_additional_stations=stations_ranked.options.geo_num_additional_stations,
-            valid_station_groups_exists=valid_station_groups_exists,
+            valid_station_groups_exists=own,
         )
     return contributed
 
