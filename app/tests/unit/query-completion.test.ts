@@ -16,7 +16,8 @@ const model = {
 
 function at(marked: string): Suggestions | null {
   const cursor = marked.indexOf('|')
-  const text = marked.replace('|', '')
+  // the one `|` is the cursor, taken out by its position (a SQL text may hold another, as in `a || b`)
+  const text = marked.slice(0, cursor) + marked.slice(cursor + 1)
   return suggest(text, cursor, model)
 }
 
