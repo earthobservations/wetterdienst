@@ -763,6 +763,105 @@ def test_a_station_exactly_at_the_radius_is_still_taken_and_the_walk_does_not_st
     assert recorded_warnings() == []
 
 
+#: four stations around INSIDE, 27 to 28 km away: further out than the eight stations that finish temperature, within
+#: the 40 km of temperature and of precipitation (20 km times 2 at daily resolution) alike
+RING = {
+    "50001": (52.25, 8.00, "R1"),
+    "50002": (52.00, 8.40, "R2"),
+    "50003": (51.75, 8.00, "R3"),
+    "50004": (52.00, 7.60, "R4"),
+}
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_parameter_whose_stations_are_all_further_out_holds_the_walk_open_and_has_the_value_it_has_alone(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Temperature is finished by the eight stations near the point, precipitation is held by the four of the ring.
+
+    The walk used to end at the first station after the eight: precipitation had met no station, so it had no entry
+    and held nothing open, and came back with no value where the stations within its distance hold one (GH-4567).
+    """
+    readings = {
+        **_on(AROUND, "temperature_air_mean_2m"),
+        **_on(CLOSE, "temperature_air_mean_2m"),
+        **_on(RING, "precipitation_amount"),
+    }
+    _serve(monkeypatch, {**AROUND, **CLOSE, **RING}, readings)
+
+    together = _estimate(estimate, INSIDE, TEMPERATURE, PRECIPITATION)
+    alone = _estimate(estimate, INSIDE, PRECIPITATION)
+    alone_temperature = _estimate(estimate, INSIDE, TEMPERATURE)
+
+    assert _value_of(alone, "precipitation_amount") is not None
+    # with the walk ended early the parameter has no rows at all
+    assert not together.df.filter(pl.col("parameter").eq("precipitation_amount")).is_empty()
+    assert _value_of(together, "precipitation_amount") == _value_of(alone, "precipitation_amount")
+    assert _value_of(together, "temperature_air_mean_2m") == _value_of(alone_temperature, "temperature_air_mean_2m")
+    assert recorded_warnings() == []
+
+
+def test_the_walk_that_finished_every_parameter_on_the_same_stations_stops_where_it_did(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three parameters held by the same eight stations: the walk works through those and no more.
+
+    Waiting for a parameter that has met no station is no cost where every parameter has: all three are in `param_dict`
+    from the first station on, and the stations further out (the ring, which holds all three) are not worked through.
+    """
+    from wetterdienst.core.interpolate import request_stations  # noqa: PLC0415
+
+    names = ("temperature_air_mean_2m", "humidity_relative_mean", "precipitation_amount")
+    eight = {**AROUND, **CLOSE}
+    _serve(monkeypatch, {**eight, **RING}, {**_on(eight, *names), **_on(RING, *names)})
+    read = _worked_through(monkeypatch)
+    downloaded = _downloaded(monkeypatch)
+
+    request = _request(TEMPERATURE, HUMIDITY, PRECIPITATION)
+    request_stations(request, *INSIDE, *_utm(INSIDE))
+
+    assert set(read) == set(eight)
+    # the station the walk stopped at is downloaded, as the one that tells it is done
+    assert set(downloaded) <= set(eight) | set(RING)
+    assert len(downloaded) <= len(eight) + 1
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_parameter_that_no_station_within_its_radius_holds_does_not_keep_the_walk_reading(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Precipitation has 40 km and every station within it holds only temperature: it is waited for no further.
+
+    The stations are in its radius, so the walk reads on to the end of it, as precipitation does asked alone; but
+    stations beyond 40 km, which the 90 km of temperature ranks, are no stations it waits for.
+    """
+    beyond = {
+        f"6{i:03d}": (52.0 + 0.5 * math.cos(math.pi * i / 3), 8.0 + 0.8 * math.sin(math.pi * i / 3), f"B{i}")
+        for i in range(6)
+    }
+    readings = {
+        **_on(AROUND, "temperature_air_mean_2m"),
+        **_on(CLOSE, "temperature_air_mean_2m"),
+        **_on(beyond, "temperature_air_mean_2m"),
+    }
+    _serve(monkeypatch, {**AROUND, **CLOSE, **beyond}, readings)
+    downloaded = _downloaded(monkeypatch)
+    options = Options(geo_station_distance={"temperature_air_mean_2m": 90.0})
+
+    def read(*parameters: str) -> set[str]:
+        downloaded.clear()
+        _estimate(estimate, INSIDE, *parameters, options=options)
+        return set(downloaded)
+
+    together = read(TEMPERATURE, PRECIPITATION)
+    alone = read(TEMPERATURE) | read(PRECIPITATION)
+
+    # precipitation holds the walk to 40 km, which is as far as the eight stations near the point: the six beyond it
+    # are read for nothing but the one that tells the walk it is done, as when the parameters are asked alone
+    assert together <= alone
+    assert len(together) < len(AROUND) + len(CLOSE) + len(beyond)
+
+
 #: ECCC lists a station from the day of its first value of the whole list, not of the parameter: 27174 lists 2013 and
 #: holds precipitation from 2007, so its list says nothing of the window (`station_list_bounds_hold = False`)
 ECCC = "hourly/data/precipitation_amount"
