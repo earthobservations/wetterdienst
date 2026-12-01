@@ -373,16 +373,17 @@ def test_the_tool_says_what_statistics_cannot_do_and_not_to_estimate_it() -> Non
 
 
 def test_the_instructions_say_it_too_within_the_cap() -> None:
-    """One sentence of the server's instructions, which stay under 7,800 characters."""
+    """One sentence of the server's instructions, which stay under the cap."""
     pytest.importorskip("fastmcp")
+    from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS  # noqa: PLC0415
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
     flat = " ".join(INSTRUCTIONS.split())
     assert (
         "`statistics` has no runs (dry spells), moving windows (the wettest 3-day total), percentiles or medians: "
-        "say so, do not estimate." in flat
+        "say so, do not estimate, unless a short window fits in one `values` answer." in flat
     )
-    assert len(INSTRUCTIONS) < 7_800
+    assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 
 
 def test_max_missing_says_to_keep_it_0_to_rank_on_every_surface() -> None:

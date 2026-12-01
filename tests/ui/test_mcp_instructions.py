@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS
 from wetterdienst.ui import restapi
 from wetterdienst.ui.mcp import INSTRUCTIONS
 from wetterdienst.ui.providers import Provider
@@ -81,8 +82,8 @@ def test_the_instructions_name_no_network_for_its_reach() -> None:
 
 
 def test_the_instructions_stay_compact() -> None:
-    """They are read on every connection: 5,500 characters, 30 % under the 7,800 they had (GH-4319)."""
-    assert len(INSTRUCTIONS) < 5500
+    """They are read on every connection: the cap is in `instructions_limit.py`, about 25 % under what they were."""
+    assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 
 
 def test_the_country_of_a_provider_is_described_as_the_operators() -> None:

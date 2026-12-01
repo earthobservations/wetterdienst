@@ -276,7 +276,7 @@ default, plus NOAA, ECCC, Météo-France and more).
             parameters="daily/climate_summary/temperature_air_mean_2m",
             stations="01975", timestamp="2026-07-25")
 
-The same two steps serve a network of any `kind` (`observation`, `forecast`, ...). Without \
+The same two steps serve a network of any `kind` (`observation`, `forecast`, ...; see `providers`). Without \
 a name, give `stations` a point: `latitude`, `longitude` and `rank` (the N nearest) or `distance` (km):
      stations(provider=<provider>, network=<network>, parameters=<parameters>, latitude=<lat>, longitude=<lon>, rank=3)
 A provider's `country` is its operator's, NOT the extent of its data: never conclude from it that a network \
@@ -297,7 +297,8 @@ duration and return period), use `kostra`. For a WMO, WIGOS or ICAO id, use `sta
 
 For counts, sums or means per year, month or day (frost days, the coldest winter) use `statistics`; \
 for a record or the hottest days, `values` with `sort` and `first`. `statistics` has no runs (dry spells), \
-moving windows (the wettest 3-day total), percentiles or medians: say so, do not estimate.
+moving windows (the wettest 3-day total), percentiles or medians: say so, do not estimate, unless a short \
+window fits in one `values` answer.
 
 `glossary` answers what a parameter *means* and which unit its values come back in -- use it when \
 the user asks what something is, or what unit a number is in; it knows nothing about providers or \
@@ -306,18 +307,20 @@ answers what a provider *is* (the country of its operator, not where its station
 credit line to cite, `attribution` not `copyright`) and its networks with the `extent` of each: use it for \
 "may I reuse this data" and "which providers' networks reach a place".
 
-`auth` checks whether the provider accepts the credentials this server holds for one provider and \
-network that needs them: `valid` is true, false or null (not told: unknown, \
-not rejected). `providers` says only whether they are `configured`.
+`auth` checks whether a provider accepts the credentials this server holds for one network that \
+needs them: `valid` is true, false or null (not told: unknown, not rejected). `providers` says only \
+whether they are `configured`.
 
 ## Conventions
-- provider/network: use "dwd"/"observation" for German ground observations; `providers` lists the rest.
+- provider/network: use "dwd"/"observation" for German ground observations. Call `providers` to list \
+every provider and its networks.
 - parameters: "resolution/dataset" (e.g. "daily/kl") for a whole dataset, or \
 "resolution/dataset/parameter" (e.g. "daily/climate_summary/temperature_air_mean_2m") for a single \
 measurement. Names are snake_case; `coverage(provider="dwd", network="observation", \
-datasets="climate_summary")` lists them, each level with a `description`. `unit` is what `values` \
-return; `unit_source` only if it differs. Each parameter has `aggregation` (its `instant` is a single \
-reading) and `timestamp_position`; `null` means not stated, not a reading.
+datasets="climate_summary")` lists them; its answer is keyed by resolution, `datasets`, `parameters`, \
+each level with a `description`. `unit` is what `values` return; `unit_source` only if it differs. \
+Each parameter has `aggregation` (its `instant` is a single reading) and `timestamp_position`; \
+`null` means not stated, not a reading.
 - periods: leave it out unless the provider splits its record into releases \
 (dwd/observation, dwd/derived, dwd/phenology: "recent" is roughly the last 1.5 years, "historical" \
 reaches further back).
@@ -327,7 +330,7 @@ hourly/air_temperature, hourly/precipitation.
 
 ## Reading results
 - `values` answers compact text by default; format="json" returns JSON, where a parameter's LATEST timestamp \
-is the LAST item of its group, not of the array. `quality_flags` is the source's own flags: the flag \
+is the LAST item of its group, not of the array. `quality_flags` is null or the source's own flags: the flag \
 first, then `kind:code` tokens (`G,measurement:T`), and a last `raw:<text>` token for a missing-value \
 code.
 - Always give `values` a `timestamp` window and a single "resolution/dataset/parameter": a tool answer \
@@ -336,9 +339,9 @@ covers everything it names; name the hour (timestamp="2026-07-25T12") for one re
 latest day is its `end_timestamp` from `stations` where it has one; null means no end given, not data \
 up to today.
 - An empty `values` or `stations` is an answer, not an error: a day with no reading yet, a name nothing \
-matches, an id the network lacks. Do not retry the same request; widen the `timestamp`, check the \
-spelling, or try another station. A `name` gives `stations` its best five matches and `values` the \
-one best match; `rank` asks for another number.
+matches, an id the network lacks (the rest is answered). Do not retry the same request; widen the \
+`timestamp`, check the spelling, or try another station. A `name` gives `stations` its best five \
+matches and `values` the one best match; `rank` asks for another number.
 - Do NOT re-request the same data in another format.
 """
 
