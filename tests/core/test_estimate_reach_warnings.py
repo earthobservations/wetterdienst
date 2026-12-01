@@ -714,6 +714,55 @@ def test_a_parameter_that_can_take_no_station_further_out_does_not_keep_the_walk
     assert [w["parameter"] for w in _told(POINT_NOT_SURROUNDED)] == [PRECIPITATION]
 
 
+def test_the_loss_of_a_station_read_after_the_walk_was_done_by_the_radius_is_not_told(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The walk is done once temperature is finished and precipitation, with 15 km, has no station left to take.
+
+    Precipitation has four stations north of the point within 15 km and no group, so it never finishes; the station
+    after them, 22 km out, has lost its file. That station was read once the answer was complete, and the answer is
+    not made of it: what it lost is not told (`source-data-left-out`), as for a station read after the answer was done
+    by a finished parameter.
+    """
+    from tests.ui.test_surface_parity import _withdrawing  # noqa: PLC0415
+
+    near_north = {k: v for k, v in NORTH.items() if k <= "20004"}
+    stations = {**NORTH, **AROUND, **CLOSE}
+    readings = {
+        **_on(near_north, "precipitation_amount"),
+        **_on({k: v for k, v in NORTH.items() if k > "20004"}, "precipitation_amount"),
+        **_on(AROUND, "temperature_air_mean_2m"),
+        **_on(CLOSE, "temperature_air_mean_2m"),
+    }
+    _serve(monkeypatch, stations, readings)
+    _withdrawing(monkeypatch, "20005")
+    options = Options(geo_station_distance={"precipitation_amount": 15.0})
+
+    _estimate("interpolate", INSIDE, TEMPERATURE, PRECIPITATION, options=options)
+
+    assert [w for w in recorded_warnings() if w["code"] in ("source-data-left-out", "file-skipped")] == []
+
+
+def test_a_station_exactly_at_the_radius_is_still_taken_and_the_walk_does_not_stop_before_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The radius is the distance of the farthest of the four stations around the point: it is within it.
+
+    A parameter is out of range only for a station beyond its radius, so the walk goes on to that one.
+    """
+    _serve(monkeypatch, AROUND, _on(AROUND, "temperature_air_mean_2m"))
+    ranked = _request(TEMPERATURE).filter_by_distance(latlon=INSIDE, distance=40)
+    distances = dict(zip(ranked.df.get_column("station_id"), ranked.df.get_column("distance"), strict=True))
+    farthest = max(distances, key=distances.__getitem__)
+    options = Options(geo_station_distance={"temperature_air_mean_2m": distances[farthest]})
+
+    result = _estimate("interpolate", INSIDE, TEMPERATURE, options=options)
+
+    assert _value_of(result, "temperature_air_mean_2m") is not None
+    assert farthest in result.df.get_column("taken_station_ids").to_list()[0]
+    assert recorded_warnings() == []
+
+
 #: ECCC lists a station from the day of its first value of the whole list, not of the parameter: 27174 lists 2013 and
 #: holds precipitation from 2007, so its list says nothing of the window (`station_list_bounds_hold = False`)
 ECCC = "hourly/data/precipitation_amount"
