@@ -81,8 +81,8 @@ def test_the_instructions_name_no_network_for_its_reach() -> None:
 
 
 def test_the_instructions_stay_compact() -> None:
-    """They are read on every connection: the paragraph on the country and the point fits in what it costs."""
-    assert len(INSTRUCTIONS) < 7800
+    """They are read on every connection: 5,500 characters, 30 % under the 7,800 they had (GH-4319)."""
+    assert len(INSTRUCTIONS) < 5500
 
 
 def test_the_country_of_a_provider_is_described_as_the_operators() -> None:

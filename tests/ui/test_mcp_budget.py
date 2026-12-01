@@ -966,7 +966,7 @@ def test_the_instructions_window_their_values_examples_and_say_of_the_budget() -
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
     calls = re.findall(r"values\((.*?)\)", INSTRUCTIONS, flags=re.DOTALL)
-    assert len(calls) == 2
+    assert len(calls) == 1
     for call in calls:
         assert 'timestamp="' in call
         assert "periods" not in call

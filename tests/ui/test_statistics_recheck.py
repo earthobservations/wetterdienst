@@ -380,7 +380,7 @@ def test_the_instructions_say_it_too_within_the_cap() -> None:
     flat = " ".join(INSTRUCTIONS.split())
     assert (
         "`statistics` has no runs (dry spells), moving windows (the wettest 3-day total), percentiles or medians: "
-        "say so, do not estimate, unless a short window fits in one `values` answer." in flat
+        "say so, do not estimate." in flat
     )
     assert len(INSTRUCTIONS) < 7_800
 

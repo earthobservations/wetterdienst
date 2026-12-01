@@ -101,6 +101,12 @@ Types of changes:
   `["01975", "00433"]`, a list sent as JSON text is read as the list, and `null` stays. The schema
   said list only. The description gives a list in its example. REST, its OpenAPI document, the
   command line and Python are unchanged (GH-4318)
+- The MCP server's `instructions`, which a client reads once per session, are 5,430 characters
+  where they were 7,767. The repeated example (the same two calls twice) is gone, and what the
+  tool descriptions already say (the JSON shape, the stations' window, the interpolation
+  elevation, the short-window exception to the limits of `statistics`) is left to them. The workflow, the choice of tool,
+  the `parameters` format, the defaults and the `glossary`, `providers` and `auth` distinctions
+  stay. REST, the command line and Python are unchanged (GH-4319)
 
 ### Fixed
 
