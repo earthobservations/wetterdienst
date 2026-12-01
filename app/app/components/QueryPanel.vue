@@ -8,7 +8,7 @@ import duckdbWorkerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.j
 import duckdbWasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url'
 import { columnOf, ipcOf, listColumnOf } from '~/utils/arrow-columns'
 import { plainRows } from '~/utils/arrow-rows'
-import { withExtensionNote } from '~/utils/extension-note'
+import { extensionNote } from '~/utils/extension-note'
 import { HARDENING } from '~/utils/query-hardening'
 import { validateColumns, validateQuery } from '~/utils/query-validator'
 import { field } from '~/utils/values-export'
@@ -39,9 +39,12 @@ const query = ref(`SELECT * FROM data LIMIT 100`)
 const queryResults = ref<Value[] | null>(null)
 const isExecuting = ref(false)
 const error = ref<string | null>(null)
+const errorNote = ref<string | null>(null)
 const warning = ref<string | null>(null)
 const columnValidationMessage = ref<string | null>(null)
 const syntaxError = ref<string | null>(null)
+// what is said under DuckDB's message, which is shown as it is: that no extension is loaded, where the message is about one
+const syntaxNote = ref<string | null>(null)
 const isValidating = ref(false)
 
 // The example queries, each with the columns it reads, offered where the rows carry them: a wide
@@ -272,10 +275,13 @@ async function validateQuerySyntax() {
   const rows = props.data
   const current = () => check === currentCheck && rows === props.data
   const answer = (message: string | null) => {
-    if (current())
+    if (current()) {
       syntaxError.value = message
+      syntaxNote.value = extensionNote(message, t)
+    }
   }
   syntaxError.value = null
+  syntaxNote.value = null
   // the spinner of a check left behind, which no longer stops it
   isValidating.value = false
 
@@ -337,7 +343,7 @@ async function validateQuerySyntax() {
   catch (err: any) {
     // Extract meaningful error message
     const message = err.message || t('query.syntaxError')
-    answer(withExtensionNote(message, message, t))
+    answer(message)
   }
   finally {
     if (check === currentCheck)
@@ -374,8 +380,9 @@ function leaveRun() {
 
 // A run that failed: its error, over the fetched rows rather than the rows of the query before it,
 // which would read as its own (GH-2138)
-function fail(message: string) {
+function fail(message: string, note: string | null = null) {
   error.value = message
+  errorNote.value = note
   if (queryResults.value) {
     queryResults.value = null
     emit('dataTransformed', props.data)
@@ -389,6 +396,7 @@ async function executeQuery() {
   // the query as it was validated, which can be edited while DuckDB starts or the table loads
   const sql = query.value
   error.value = null
+  errorNote.value = null
   warning.value = null
   columnValidationMessage.value = null
 
@@ -464,7 +472,7 @@ async function executeQuery() {
   catch (err: any) {
     if (run === currentRun) {
       console.error('Query execution error:', err)
-      fail(withExtensionNote(t('query.queryFailed', { error: err.message }), String(err?.message ?? ''), t))
+      fail(t('query.queryFailed', { error: err.message }), extensionNote(String(err?.message ?? ''), t))
     }
   }
   finally {
@@ -492,6 +500,7 @@ function disableQueryMode() {
   isQueryMode.value = false
   queryResults.value = null
   error.value = null
+  errorNote.value = null
   warning.value = null
   columnValidationMessage.value = null
   emit('dataTransformed', props.data) // Reset to original data
@@ -604,8 +613,14 @@ onUnmounted(async () => {
             variant="soft"
             icon="i-ph-warning"
             :title="t('query.syntaxError')"
-            :description="syntaxError"
-          />
+          >
+            <template #description>
+              <p>{{ syntaxError }}</p>
+              <p v-if="syntaxNote" class="mt-2" data-testid="query-syntax-note">
+                {{ syntaxNote }}
+              </p>
+            </template>
+          </UAlert>
 
           <div class="text-xs text-gray-500 dark:text-gray-400">
             <i18n-t keypath="query.hint" tag="span">
@@ -653,6 +668,7 @@ onUnmounted(async () => {
           color="error"
           variant="soft"
           :title="error"
+          :description="errorNote ?? undefined"
           :close-button="{ icon: 'i-ph-x', color: 'neutral', variant: 'link' }"
           @close="error = null"
         />

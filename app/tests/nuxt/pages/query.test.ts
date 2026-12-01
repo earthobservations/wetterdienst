@@ -335,6 +335,9 @@ describe('the query page', () => {
     expect(byId(wrapper, 'query-failure').text()).toContain('Only SELECT queries are allowed')
     await run(wrapper, `SELECT * FROM read_parquet('x.parquet')`)
     expect(byId(wrapper, 'query-failure').text()).toContain('This page loads no DuckDB extensions')
+    // a paragraph of its own under DuckDB's message, which is not run on into
+    expect(byId(wrapper, 'query-failure-note').text()).toBe('This page loads no DuckDB extensions, so what an extension adds (Parquet files, time zones) is not available.')
+    expect(byId(wrapper, 'query-failure').findAll('p').filter(paragraph => paragraph.text().includes('parquet extension'))[0]!.text()).not.toContain('This page loads no')
   })
 
   it('surfaces the server\'s own refusal text of a request over its limits', async () => {

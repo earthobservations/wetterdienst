@@ -58,7 +58,7 @@ test.describe('the explorer\'s query panel', () => {
     // the syntax check, which DuckDB answers with its own words, and the note after them
     await expect(page.getByText('Syntax Error')).toBeVisible({ timeout: 60_000 })
     await expect(page.getByText(/exists in the json extension/)).toBeVisible()
-    await expect(page.getByText('This page loads no DuckDB extensions', { exact: false })).toBeVisible()
+    await expect(page.getByTestId('query-syntax-note')).toHaveText(/^This page loads no DuckDB extensions/)
     await expect(page.getByRole('button', { name: 'Run Query' })).toBeDisabled()
     expect(seen.foreign).toEqual([])
     expect(seen.policy).toEqual([])

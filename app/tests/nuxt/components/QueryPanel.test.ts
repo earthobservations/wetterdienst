@@ -272,6 +272,10 @@ describe('queryPanel hardening (GH-4560)', () => {
     expect(statements.filter(sql => sql.startsWith('ARROW '))).toEqual(['ARROW data'])
   })
 
+  const NOTE = 'This page loads no DuckDB extensions, so what an extension adds (Parquet files, time zones) is not available.'
+  // the elements that hold the note itself: one, holding nothing else, so that it is not run on from DuckDB's own words
+  const noteElements = (wrapper: Awaited<ReturnType<typeof queryMode>>) => wrapper.findAll('*').filter(element => (element.element.textContent ?? '').includes('This page loads no DuckDB extensions') && !element.findAll('*').some(child => (child.element.textContent ?? '').includes('This page loads no DuckDB extensions')))
+
   it.each([
     { sql: 'SELECT json_extract(\'{}\', \'$.a\')', note: 'the run', fails: 'Query error' },
   ])('loads no extension for a function of one, and says so after DuckDB\'s own words: $note', async ({ sql, fails }) => {
@@ -280,6 +284,10 @@ describe('queryPanel hardening (GH-4560)', () => {
     await runButton(wrapper).trigger('click')
     await waitFor(() => expect(wrapper.text()).toContain(fails))
     expect(wrapper.text()).toContain('This page loads no DuckDB extensions')
+    // in a paragraph of its own under DuckDB's message, which is left as DuckDB wrote it
+    const notes = noteElements(wrapper)
+    expect(notes.map(element => element.text())).toEqual([NOTE])
+    expect(wrapper.text()).toContain('Please try installing and loading the json extension')
   })
 
   it('says so in the syntax check too', async () => {
@@ -287,6 +295,11 @@ describe('queryPanel hardening (GH-4560)', () => {
     await editNow(wrapper, 'SELECT json_extract(\'{}\', \'$.a\')')
     await waitFor(() => expect(wrapper.text()).toContain('Syntax Error'))
     expect(wrapper.text()).toContain('This page loads no DuckDB extensions')
+    expect(noteElements(wrapper).map(element => element.text())).toEqual([NOTE])
+    expect(wrapper.find('[data-testid="query-syntax-note"]').text()).toBe(NOTE)
+    // DuckDB's message is not changed and does not end in the note
+    expect(wrapper.text()).toContain('SET autoload_known_extensions=1;')
+    expect(wrapper.text()).not.toContain('autoload_known_extensions=1; This page')
   })
 
   it('adds no note to an error that is about no extension', async () => {
