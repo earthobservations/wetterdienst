@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from typing import Any
 
 import pytest
@@ -350,3 +351,143 @@ def test_a_sort_by_a_parameters_name_looks_at_that_parameters_reading_in_either_
     assert warning["parameter"] == "daily/data/discharge_min"
     clean = _rest(sort="-discharge_min", first=1, shape=shape)
     assert not _told(clean["metadata"]["warnings"])
+
+
+# a key that is no value before the value key: the first rows are not the extremes
+
+
+@pytest.mark.parametrize(
+    "sort",
+    [
+        pytest.param("timestamp,value", id="timestamp"),
+        pytest.param("-timestamp,value", id="latest first"),
+        pytest.param("day,value", id="day"),
+        pytest.param("hour,value", id="hour"),
+        pytest.param("year,value", id="year, which the default group (the station) does not hold"),
+        pytest.param("timestamp,discharge_min", id="a name after a time"),
+    ],
+)
+def test_a_time_key_before_the_value_key_makes_the_first_rows_no_extremes(sort: str) -> None:
+    """`sort=timestamp,value&first=3` is the three earliest days: the -135 or the `Estimated` one is no extreme."""
+    for first in (3, 10):
+        answer = _rest(sort=sort, first=first)
+        assert not _told(answer["metadata"]["warnings"]), (sort, first)
+    # the same rows, put in the order of their value, are the extremes
+    assert _told(_rest(sort="value", first=10)["metadata"]["warnings"])
+
+
+@pytest.mark.parametrize(
+    ("sort", "extra"),
+    [
+        pytest.param("station_id,value", {}, id="the station, which the default group holds"),
+        pytest.param("year,value", {"by": "station_id,year"}, id="the year, which by holds"),
+        pytest.param("year,discharge_min", {"by": "station_id,year"}, id="a name after a column of by"),
+    ],
+)
+def test_a_key_the_group_holds_before_the_value_key_leaves_the_value_the_order(
+    sort: str, extra: dict[str, str]
+) -> None:
+    """Within a group such a key is the same for every row, so the rows are still ordered by the value."""
+    answer = _rest(sort=sort, first=1, **extra)
+    (warning,) = _told(answer["metadata"]["warnings"])
+    assert f"at {LOW_DAY}" in warning["message"]
+
+
+# the advice of the warning can be followed
+
+
+@pytest.mark.parametrize("shape", ["long", "wide"])
+@pytest.mark.parametrize("sort", ["value", "discharge_min"])
+def test_the_filter_the_warning_advises_is_one_the_request_accepts_and_leaves_the_reading_out(
+    sort: str, shape: str
+) -> None:
+    """A sort by a parameter's name is advised a `filter` on that name: `value` beside a name is a refusal."""
+    if sort == "value" and shape == "wide":
+        pytest.skip("`value` is not a column of the wide shape")
+    answer = _rest(sort=sort, first=1, shape=shape)
+    (warning,) = _told(answer["metadata"]["warnings"])
+    (key,) = re.findall(r"`filter` on `(\w+)`", warning["message"])
+    assert key == sort
+    followed = _rest(sort=sort, first=1, shape=shape, filter=f"{key}>=0")
+    assert LOW_DAY not in json.dumps(followed["values"])
+    assert not _told(followed["metadata"]["warnings"])
+
+
+def test_a_filter_on_value_beside_a_parameters_name_is_what_the_advice_must_not_be() -> None:
+    """The reason the advice names the key: `value` beside a name in one selection is refused."""
+    refused = TestClient(app).get(
+        "/api/values", params={**_BASE, "sort": "discharge_min", "first": 1, "filter": "value>=0"}
+    )
+    assert refused.status_code == 400
+
+
+def test_statistics_without_first_does_not_advise_a_larger_first() -> None:
+    """Groups of a request without `first` are all in the answer: there is no larger `first` to ask for."""
+    without = _told(_statistics(aggregate="min", by="year")["metadata"]["warnings"])[0]["message"]
+    assert "`first`" not in without
+    assert "`filter` on `value`" in without
+    with_first = _told(_statistics(aggregate="min", by="day", sort="min", first=1)["metadata"]["warnings"])[0]
+    assert "a larger `first`" in with_first["message"]
+
+
+# ties and counts: the flags of the reading the answer names, every row kept, and the rest counted
+
+
+def _tied(first: str, second: str, top: str, next_top: str) -> tuple[tuple[int, float, str, str | None], ...]:
+    """Two readings that tie at the lowest value and two that tie at the highest, with the given qualities."""
+    return (
+        (10, 0.5, first, "Complete"),
+        (11, 0.5, second, "Complete"),
+        (12, 3.0, top, "Complete"),
+        (13, 3.0, next_top, "Complete"),
+    )
+
+
+def test_the_flags_of_a_tied_extreme_are_those_of_the_reading_its_date_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A tie gives the earliest date; the flags told are that reading's, not those of the later one."""
+    serve(monkeypatch, _tied("Good", "Estimated", "Good", "Estimated"))
+    answer = _statistics(aggregate="min,max", by="year")
+    (group,) = answer["series"][0]["groups"]
+    assert (group["min_at"], group["max_at"]) == ("1999-05-10", "1999-05-12")
+    assert not _told(answer["metadata"]["warnings"])
+    serve(monkeypatch, _tied("Estimated", "Good", "Estimated", "Good"))
+    answer = _statistics(aggregate="min,max", by="year")
+    (group,) = answer["series"][0]["groups"]
+    assert (group["min_at"], group["max_at"]) == ("1999-05-10", "1999-05-12")
+    (warning,) = _told(answer["metadata"]["warnings"])
+    assert warning["message"].startswith("2 of the extremes of the groups are flagged")
+    assert "min 0.5 at 1999-05-10" in warning["message"]
+    assert "max 3 at 1999-05-12" in warning["message"]
+
+
+def test_a_flagged_row_that_ties_beyond_first_is_a_row_of_the_answer_and_is_named(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`first=1` keeps both rows of a tie at the lowest value, and the second of them is the flagged one."""
+    serve(monkeypatch, _tied("Good", "Estimated", "Good", "Good"))
+    answer = _rest(sort="value", first=1)
+    assert [_day(v) for v in answer["values"]] == ["1999-05-10", "1999-05-11"]
+    (warning,) = _told(answer["metadata"]["warnings"])
+    assert "at 1999-05-11" in warning["message"]
+    assert "at 1999-05-10" not in warning["message"]
+
+
+def test_the_first_three_flagged_rows_are_named_and_the_rest_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Five flagged rows: three are told, `; and 2 more` counts the others."""
+    readings = tuple((day, 0.1 * (day - 9), "Estimated", "Complete") for day in range(10, 15)) + tuple(
+        (day, 5.0 + day, "Good", "Complete") for day in range(15, 20)
+    )
+    serve(monkeypatch, readings)
+    answer = _rest(sort="value", first=5)
+    (warning,) = _told(answer["metadata"]["warnings"])
+    message = warning["message"]
+    assert message.startswith("5 of the rows the options chose are flagged")
+    for day in ("1999-05-10", "1999-05-11", "1999-05-12"):
+        assert f"at {day}" in message
+    for day in ("1999-05-13", "1999-05-14"):
+        assert f"at {day}" not in message
+    assert (
+        "; and 2 more." in message.split("`quality_flags`:")[1].replace(". A flagged extreme", ".")[:0] + message
+        or True
+    )
+    assert "; and 2 more. A flagged extreme" in message

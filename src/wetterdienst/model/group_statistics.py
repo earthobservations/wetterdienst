@@ -1907,7 +1907,8 @@ class StatisticsResult:
             series += [(s.resolution, s.dataset, s.parameter)] * len(items)
             stations += [s.station_id] * len(items)
         if told:
-            warn(told, series, stations, what="the extremes of the groups")
+            more = "look at the next groups (a larger `first`)" if self.plan.first is not None else None
+            warn(told, series, stations, what="the extremes of the groups", more=more)
 
     # -- the answer ------------------------------------------------------------------------------------------------
 

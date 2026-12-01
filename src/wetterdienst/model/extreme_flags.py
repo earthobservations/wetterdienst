@@ -221,35 +221,55 @@ def _series_of(parameters: Iterable[tuple[str, str, str]]) -> str | None:
     return "/".join(next(iter(unique))) if len(unique) == 1 else None
 
 
-def warn(items: list[str], series: Iterable[tuple[str, str, str]], stations: Iterable[str], *, what: str) -> None:
+def warn(
+    items: list[str],
+    series: Iterable[tuple[str, str, str]],
+    stations: Iterable[str],
+    *,
+    what: str,
+    key: str = "value",
+    more: str | None = "look at the next rows (a larger `first`)",
+) -> None:
     """Record ``extreme-flagged`` for the answer being served, naming the first of the flagged ``items``.
 
     ``items`` are the flagged rows or groups, each already told (station, date, value, flag, reason), in the order of
     the answer; ``series`` and ``stations`` are theirs, for the members of the warning; ``what`` says what they are
-    (``the rows the options put first``, ``the extremes of the groups``).
+    (``the rows the options put first``, ``the extremes of the groups``). ``key`` is the column a ``filter`` can leave
+    the reading out by: ``value``, or the parameter's name where the answer was sorted by it (a ``filter`` on ``value``
+    beside a name is refused). ``more`` is how to see the next rows, or None where the request cannot say.
     """
     from wetterdienst.util.response_warnings import EXTREME_FLAGGED, warn_response  # noqa: PLC0415
 
     count = len(items)
     shown = "; ".join(items[:LISTED]) + (f"; and {count - LISTED:,} more" if count > LISTED else "")
     verb = "is" if count == 1 else "are"
+    advice = f"{more} or leave it out with `filter` on `{key}`" if more else f"leave it out with `filter` on `{key}`"
     warn_response(
         log,
         EXTREME_FLAGGED,
         f"{count:,} of {what} {verb} flagged as doubtful in `quality_flags`: {shown}. A flagged extreme may be a "
-        "faulty, provisional or estimated reading and no record: say so, or look at the next rows (a larger `first`) "
-        "or leave it out with `filter` on `value`.",
+        f"faulty, provisional or estimated reading and no record: say so, or {advice}.",
         parameter=_series_of(series),
         stations=list(dict.fromkeys(stations))[:LISTED],
     )
 
 
 def _leading_key(selection: RowSelection) -> int | None:
-    """Give the position of the first key of ``sort`` that orders by a value: ``value`` or a parameter's name."""
+    """Give the position of the key of ``sort`` that makes the first rows of a group its extremes, None where none.
+
+    A key that orders by a value (``value``, or a parameter's name) does, if it is the first key, or if only keys that
+    are the same for every row of a group come before it (the columns of ``by``, the station by default): the rows of
+    a group are then ordered by the value. A key that is not (a time, a column of ``by`` the group does not hold) before
+    it orders the rows by it first, and the first rows are the earliest or the first by that key, not the extremes:
+    ``sort=timestamp,value&first=3`` is the three earliest days.
+    """
     bound = dict(selection.names)
+    constant = set(selection.groups)
     for index, key in enumerate(selection.sort):
         if key.column == "value" or key.column in bound:
             return index
+        if key.column not in constant:
+            return None
     return None
 
 
@@ -320,7 +340,9 @@ def warn_flagged_rows(frame: pl.DataFrame, selection: RowSelection | None, netwo
     ]
     series = rows.select("resolution", "dataset", "parameter").iter_rows()
     what = "the rows the options put first" if selection.first is None else "the rows the options chose"
-    warn(items, series, rows.get_column("station_id").to_list(), what=what)
+    key = selection.sort[index].column
+    more = "look at the next rows (a larger `first`)" if selection.first is not None else "read on in the answer"
+    warn(items, series, rows.get_column("station_id").to_list(), what=what, key=key, more=more)
 
 
 def flagged_groups(

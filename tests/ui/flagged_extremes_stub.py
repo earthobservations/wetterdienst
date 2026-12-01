@@ -31,7 +31,8 @@ LOW_DAY = "1999-05-17"
 ESTIMATED_DAY = "1999-05-12"
 CLEAN_LOW_DAY = "1999-05-20"
 #: (day of May 1999, value, quality, completeness): the readings, by their days; the lowest is the faulty -135
-READINGS: tuple[tuple[int, float, str, str | None], ...] = (
+Readings = tuple[tuple[int, float, str, str | None], ...]
+READINGS: Readings = (
     (10, 1.2, "Good", "Complete"),
     (11, 1.1, "Good", "Complete"),
     (12, 0.04, "Estimated", "Complete"),
@@ -50,10 +51,10 @@ READINGS: tuple[tuple[int, float, str, str | None], ...] = (
 )
 
 
-def _items() -> list[dict[str, Any]]:
+def _items(readings: Readings) -> list[dict[str, Any]]:
     """Give the readings as the endpoint writes them: dated 09:00 of the day they name."""
     items = []
-    for day, value, quality, completeness in READINGS:
+    for day, value, quality, completeness in readings:
         item: dict[str, Any] = {"dateTime": f"1999-05-{day:02d}T09:00:00", "value": value, "quality": quality}
         if completeness is not None:
             item["completeness"] = completeness
@@ -61,12 +62,12 @@ def _items() -> list[dict[str, Any]]:
     return items
 
 
-def serve(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Serve the station and its readings in place of the Environment Agency's endpoints."""
+def serve(monkeypatch: pytest.MonkeyPatch, readings: Readings = READINGS) -> None:
+    """Serve the station and its readings (`READINGS`, or the ones given) in place of the EA endpoints."""
     listing = json.dumps({"items": [_station(STATION, [NOTATION])]}).encode()
     station = json.dumps({"items": [{"measures": [_measure(STATION, NOTATION)]}]}).encode()
     readings_url = f"{MEASURE_URL.format(notation=f'{STATION}-{NOTATION}-m3s-qualified')}/readings.json"
-    items = _items()
+    items = _items(readings)
 
     def download(**kwargs: Any) -> File:  # noqa: ANN401
         url = kwargs["url"]
