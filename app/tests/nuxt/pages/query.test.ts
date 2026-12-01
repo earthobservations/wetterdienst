@@ -340,6 +340,17 @@ describe('the query page', () => {
     expect(byId(wrapper, 'query-failure').findAll('p').filter(paragraph => paragraph.text().includes('parquet extension'))[0]!.text()).not.toContain('This page loads no')
   })
 
+  it.each([
+    `SELECT 'extension'::INT`,
+    `SELECT extensio FROM wetterdienst.dwd.observation.stations WHERE name = 'extension'`,
+  ])('adds no note to an error that only quotes the word: %s', async (sql) => {
+    // DuckDB's message quotes the query and the columns it could have meant, and the word in them is the reader's own
+    const wrapper = await mountQuery()
+    await run(wrapper, sql)
+    expect(byId(wrapper, 'query-failure').exists()).toBe(true)
+    expect(byId(wrapper, 'query-failure-note').exists()).toBe(false)
+  })
+
   it('surfaces the server\'s own refusal text of a request over its limits', async () => {
     valuesStatus = 400
     const wrapper = await mountQuery()

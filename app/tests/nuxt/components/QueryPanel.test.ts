@@ -302,6 +302,51 @@ describe('queryPanel hardening (GH-4560)', () => {
     expect(wrapper.text()).not.toContain('autoload_known_extensions=1; This page')
   })
 
+  // queries DuckDB reads and refuses, whose message quotes the word
+  const QUOTING = [
+    'SELECT * FROM data WHERE station_id = \'extension\' AND nope > 1',
+    'SELECT extensio FROM data',
+    'SELECT 1 FROM duckdb_extensions() WHERE nonexist',
+  ]
+
+  it.each(QUOTING)('adds no note to a run\'s error that only quotes the word: %s', async (sql) => {
+    // DuckDB's message quotes the query and the columns it could have meant, and the word in them is the reader's own
+    const wrapper = await queryMode()
+    await wrapper.find('textarea').setValue(sql)
+    await runButton(wrapper).trigger('click')
+    await waitFor(() => expect(wrapper.text()).toContain('Query error'))
+    expect(noteElements(wrapper)).toHaveLength(0)
+  })
+
+  it.each(QUOTING)('adds no note to a syntax error that only quotes the word: %s', async (sql) => {
+    const wrapper = await queryMode()
+    await editNow(wrapper, sql)
+    await waitFor(() => expect(wrapper.text()).toContain('Syntax Error'))
+    expect(noteElements(wrapper)).toHaveLength(0)
+    expect(wrapper.find('[data-testid="query-syntax-note"]').exists()).toBe(false)
+  })
+
+  it.each([
+    'SELECT * FROM read_parquet(\'x.parquet\')',
+    'SELECT TIMESTAMP \'2020-01-01 00:00:00\' AT TIME ZONE \'Europe/Berlin\'',
+    'SELECT * FROM data WHERE json_valid(station_id)',
+  ])('adds the note to an error DuckDB gives for an extension: %s', async (sql) => {
+    const wrapper = await queryMode()
+    await editNow(wrapper, sql)
+    await waitFor(() => expect(wrapper.find('[data-testid="query-syntax-note"]').text()).toBe(NOTE))
+  })
+
+  it('drops the note of a check when the next text is refused before DuckDB reads it', async () => {
+    // the note belongs to DuckDB's message of the check before; a text the validator refuses has no DuckDB message
+    const wrapper = await queryMode()
+    await editNow(wrapper, 'SELECT json_extract(\'{}\', \'$.a\')')
+    await waitFor(() => expect(wrapper.find('[data-testid="query-syntax-note"]').exists()).toBe(true))
+    await editNow(wrapper, 'SELECT 1; SELECT 2')
+    expect(wrapper.text()).toContain('Only one statement can run at a time')
+    expect(wrapper.find('[data-testid="query-syntax-note"]').exists()).toBe(false)
+    expect(noteElements(wrapper)).toHaveLength(0)
+  })
+
   it('adds no note to an error that is about no extension', async () => {
     const wrapper = await queryMode()
     await wrapper.find('textarea').setValue('SELECT * FROM data WHERE valu > 1')
