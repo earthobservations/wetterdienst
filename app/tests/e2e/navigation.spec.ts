@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { REFERENCE } from '../../app/utils/sections'
 import { mockBackend } from './accessibility/mock-backend'
 
-// The shell of the app (GH-3518): the header with the seven tools and the reference, the search, the tab bar and the
+// The shell of the app (GH-3518): the header with the eight tools and the reference, the search, the tab bar and the
 // menu sheet of the narrow layout, the skip link, and the one frame every page sits in. The backend is the
 // accessibility spec's mock, so nothing here reaches a provider.
 
@@ -31,7 +31,7 @@ test.describe('the wide header', () => {
   test('names the tools as tabs and marks the one of the page, the tabs that do not fit being in the More menu (GH-4500)', async ({ page, baseURL }) => {
     await open(page, baseURL!, '/stripes')
     const nav = page.getByRole('navigation', { name: en.shell.mainNav })
-    const keys = ['meteogram', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra']
+    const keys = ['meteogram', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query']
     // every tool is a tab of the row or an item of the More menu, one click away
     const names = await nav.locator('ul > li > a.nav-tab').allInnerTexts()
     const more = nav.getByTestId('nav-more-button')
@@ -550,7 +550,7 @@ test.describe('the frame', () => {
   test('puts the title of every page on one line with the logo', async ({ page, baseURL }) => {
     test.setTimeout(120_000)
     const lefts: Record<string, number> = {}
-    for (const path of ['/', '/meteogram', '/explorer', '/stripes', '/history', '/kostra', '/providers', '/glossary', '/measurement', '/methods', '/api', '/settings', '/about', '/support', '/impressum', '/datenschutz']) {
+    for (const path of ['/', '/meteogram', '/explorer', '/stripes', '/history', '/kostra', '/query', '/providers', '/glossary', '/measurement', '/methods', '/api', '/settings', '/about', '/support', '/impressum', '/datenschutz']) {
       await open(page, baseURL!, path)
       const logo = await page.getByRole('banner').getByRole('link', { name: 'Wetterdienst' }).locator('img').boundingBox()
       const title = page.getByRole('heading', { level: 1 })

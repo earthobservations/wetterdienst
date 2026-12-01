@@ -309,7 +309,8 @@
       "support": "Podpoř Wetterdienst: nahlas chybu, přispěj kódem nebo daruj.",
       "map": "Mapa stanic Německé meteorologické služby: vyber stanici nebo libovolný bod a uvidíš její předpověď, klimatické pruhy a měření.",
       "radar": "Srážkový radar DWD nad Německem jako smyčka posledních dvou hodin s předpovědí na další dvě a bouřkovými buňkami navrchu.",
-      "kostra": "Návrhové srážky (KOSTRA) DWD pro libovolný bod v Německu: kolik deště spadne za 5 minut až 7 dní a jak často, v tabulce i na křivkách, v mm nebo l/(s·ha)."
+      "kostra": "Návrhové srážky (KOSTRA) DWD pro libovolný bod v Německu: kolik deště spadne za 5 minut až 7 dní a jak často, v tabulce i na křivkách, v mm nebo l/(s·ha).",
+      "query": "SQL nad meteorologickými daty mnoha poskytovatelů: pojmenuj v dotazu stanice, parametry a data a dotaz se spustí ve tvém prohlížeči nad řádky, které pošle server."
     }
   },
   "values": {
@@ -355,7 +356,8 @@
     "support": "Podpora",
     "map": "Mapa",
     "radar": "Radar",
-    "kostra": "Přívalové deště"
+    "kostra": "Přívalové deště",
+    "query": "Dotaz"
   },
   "shell": {
     "skipToContent": "Přejít na obsah",
@@ -775,7 +777,8 @@
     "explorer": "Vyber parametry, pak stanici nebo bod, vyhledáním nebo na mapě, a kliknutím na „Zobrazit“ načti data",
     "stripes": "Vyhledej stanici nebo ji vyber na mapě a kliknutím na „Zobrazit“ vytvoř klimatické pruhy",
     "history": "Vyhledej stanice nebo je vyber na mapě a kliknutím na „Zobrazit“ načti jejich historii",
-    "kostra": "Vyhledej místo, použij svou polohu nebo klikni na mapu a uvidíš návrhové srážky tohoto bodu"
+    "kostra": "Vyhledej místo, použij svou polohu nebo klikni na mapu a uvidíš návrhové srážky tohoto bodu",
+    "query": "Napiš dotaz a spusť ho, tady uvidíš jeho výsledek"
   },
   "meteogram": {
     "title": "Předpověď počasí",
@@ -1712,5 +1715,160 @@
     "copyLink": "Zkopírovat odkaz na tento bod",
     "linkCopied": "Odkaz zkopírován.",
     "linkNotCopied": "Odkaz se nepodařilo zkopírovat."
+  },
+  "queryPage": {
+    "title": "Dotaz",
+    "subtitle": "SQL nad daty každého poskytovatele. Dotaz se spouští ve tvém prohlížeči; server posílá jen řádky, které dotaz pojmenuje.",
+    "aboutButton": "O tomto nástroji",
+    "about1": "Napiš SELECT nad tabulkami poskytovatelů, například wetterdienst.dwd.observation.stations. Stránka z dotazu zjistí, které stanice, parametry a data jmenuje, požádá o přesně ty server stejnými požadavky jako Průzkumník a zbytek (spojení, seskupení, výpočty) provede ve tvém prohlížeči pomocí DuckDB.",
+    "about2": "Dotaz musí říct, které stanice chce: podle jejich identifikátoru, názvu, regionu nebo obdélníku poloh, a u pozorování také časové okno. Bez toho je odmítnut: od serveru se nikdy nežádá všechno. Plán pod editorem ukazuje, co se od serveru žádá a co prohlížeč dělá sám.",
+    "about3": "Tabulka se jmenuje wetterdienst, pak její poskytovatel, její síť a její tabulka: wetterdienst.dwd.observation.stations jsou stanice sítě a wetterdienst.dwd.observation.daily.climate_summary je datová sada se sloupcem pro každý parametr. Žádají se jen parametry, které dotaz jmenuje jako sloupce. Přidej .long pro řádek na každou hodnotu s jejími příznaky kvality. Časy jsou v UTC. Na server se neposílá žádné SQL, jen požadavky plánu.",
+    "tablesTitle": "Tabulky",
+    "filterLabel": "Filtrovat tabulky a parametry",
+    "filterPlaceholder": "Filtrovat tabulky, parametry…",
+    "filterHint": "Datové sady a parametry se najdou jen v otevřených sítích.",
+    "needsCredentials": "Tento server nemá pro tuto síť přístupové údaje.",
+    "insertTable": "Vložit {name} do dotazu",
+    "insertParameter": "Vložit sloupec {name} do dotazu",
+    "parametersOf": "Zobrazit parametry {name} ({count})",
+    "loadingDatasets": "Čtou se datové sady…",
+    "nothingMatches": "Nic nevyhovuje.",
+    "editorLabel": "Dotaz SQL",
+    "editorHint": "{keys} spustí dotaz. Ctrl+Mezerník otevře návrhy a Escape je zavře. Klávesou Tab editor opustíš.",
+    "run": "Spustit",
+    "runHint": "Spustit dotaz ({keys})",
+    "planOnly": "Plán",
+    "planHint": "Ukázat, na co by se server ptal, aniž by se hodnoty stáhly",
+    "cancel": "Zrušit",
+    "examplesLabel": "Příklady",
+    "examples": {
+      "mean": "Průměrná teplota za rok",
+      "rain": "Srážky za měsíc na jedné stanici",
+      "stations": "Stanice jedné spolkové země",
+      "flags": "Příznaky kvality jednoho parametru (dlouhá tabulka)"
+    },
+    "privacyNote": "DuckDB běží ve tvém prohlížeči. Server dostane jen požadavky z plánu, nikdy SQL.",
+    "planTitle": "Plán",
+    "planEmpty": "Spusť dotaz nebo ukaž jeho plán, aby bylo vidět, co žádá od serveru.",
+    "planStations": "Stanice",
+    "planNoList": "Seznam stanic není potřeba.",
+    "planList": "{network}: seznam {datasets}, stanice: {count}",
+    "planValues": "Hodnoty",
+    "planNoRequest": "Žádné hodnoty se nežádají; dotaz čte jen seznam stanic.",
+    "planNoTable": "Dotaz nejmenuje žádnou tabulku poskytovatelů, proto se spustí tady tak, jak je.",
+    "planRequest": "Stanice: {stations}, parametry: {parameters}",
+    "rowsUpTo": "Hodnoty: až asi {rows}",
+    "rowsUnknown": "Počet řádků není předem znám",
+    "sentLabel": "Podmínky poslané serveru",
+    "localLabel": "Podmínky použité v prohlížeči",
+    "planHere": "Ve tvém prohlížeči",
+    "planHereBody": "Celý dotaz se spouští nad řádky, které přijdou, takže platí všechno, co je napsáno: spojení, seskupení, výpočty i každá podmínka.",
+    "local": {
+      "or": "OR nad {columns}",
+      "subquery": "Poddotaz, který čte {columns}",
+      "computed": "Vypočtená hodnota nebo sloupec, který se neposílá ({columns})",
+      "stations": "Podmínka na seznam stanic ({columns}), který se čte celý"
+    },
+    "warning": {
+      "window-until-today": "{table}: okno nemá konec, takže trvá do {to}.",
+      "unknown-parameter": "{table}: {name} není parametr této datové sady. {hint}"
+    },
+    "didYouMean": "Šlo o {names}?",
+    "phase": {
+      "starting": "Spouští se DuckDB…",
+      "planning": "Čte se dotaz…",
+      "stations": "Čte se seznam stanic {network}…",
+      "fetching": "Žádají se od serveru hodnoty {table} ({done} z {total})…",
+      "loading": "Řádky se načítají do DuckDB…",
+      "running": "Dotaz se spouští tady…"
+    },
+    "resultTitle": "Výsledek",
+    "rowsCount": "Řádky: {count}",
+    "timings": "{fetch} s ze serveru, {run} s tady",
+    "shown": "Zobrazeno je prvních {shown} z {total} řádků. CSV jich má všechny.",
+    "empty": "Dotaz proběhl a nedal žádné řádky.",
+    "exportCsv": "CSV",
+    "exportLabel": "Stáhnout výsledek jako CSV",
+    "serverSaid": "Server odpověděl: {message}",
+    "parseFailed": "DuckDB tento dotaz nedokáže přečíst: {message}",
+    "startFailed": "DuckDB se nepodařilo spustit: {error}",
+    "requestFailed": "Server nemohl dát hodnoty {table}. {detail}",
+    "runFailed": "Dotaz selhal: {message}",
+    "refusal": {
+      "unknown-provider": "{name} není poskytovatel. {hint} Poskytovatelé jsou {providers}. Tabulka se jmenuje wetterdienst, pak její poskytovatel, její síť, její rozlišení a její datová sada, jako ve wetterdienst.dwd.observation.daily.climate_summary.",
+      "unknown-network": "{provider} nemá síť {name}. Jeho sítě jsou {networks}. {hint}",
+      "unknown-table": "{name} není tabulka poskytovatelů. {hint} Stanice sítě jsou wetterdienst.dwd.observation.stations, datová sada je wetterdienst.dwd.observation.daily.climate_summary, s .long na konci pro řádek na hodnotu. Tabulky jsou vypsány vedle editoru.",
+      "needs-credentials": "{provider}.{network} potřebuje přístupové údaje, které tento server nemá, takže jeho data nelze žádat.",
+      "no-station": "{table} nemá žádnou podmínku, která jmenuje stanice. Pojmenuj je identifikátorem (station_id = '01975') nebo spoj tabulku stations přes station_id a pojmenuj je názvem, regionem nebo obdélníkem zeměpisné šířky a délky. Od serveru se nikdy nežádá všechno.",
+      "no-window": "{table} nemá časové okno. Přidej ho, například timestamp BETWEEN '2020-01-01' AND '2020-12-31' nebo year(timestamp) = 2020. Od serveru se nikdy nežádá celý záznam stanice.",
+      "window-open-start": "{table}: časové okno má konec, ale nemá začátek. Uveď i začátek.",
+      "window-empty": "{table}: časové okno od {from} do {to} je prázdné.",
+      "no-stations-match": "Žádná stanice nevyhovuje podmínkám na {table}.",
+      "unknown-parameter": "{names} není parametr {table}. {hint}",
+      "too-many-stations": "{table}: dotaz jmenuje {count} stanic a server jich pošle nejvýše {maximum} v jednom požadavku. Zúži stanice.",
+      "too-many-rows": "{table}: bylo by to asi {rows} řádků a server jich pošle nejvýše {maximum} v jedné odpovědi. Zúži stanice, parametry nebo okno.",
+      "no-list": "Seznam stanic {network} nebyl přečten.",
+      "table-by-name": "{name}() jmenuje tabulku textem, který stránka nemůže přečíst, aby naplánovala požadavek. Napiš tabulku do FROM, jako wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} je první slovo názvů tabulek, takže se tak nemůže jmenovat žádné tvoje CTE, alias ani tabulka. Pojmenuj to jinak.",
+      "query-statement": "{statement} {name} tato stránka neumí přečíst, protože požadavky na server plánuje ze SELECTů: tabulka v něm jmenovaná by se četla z řádků, které žádná podmínka nezúžila. Napiš místo toho SELECT * FROM {name}; pohled Sloupce výsledku má jeho statistiky."
+    },
+    "extensionNote": "Tato stránka nenačítá žádná rozšíření DuckDB, takže to, co rozšíření přidává (soubory Parquet, časová pásma), není k dispozici.",
+    "insertLong": "Vložit {name} do dotazu: řádek na každou hodnotu s jejími příznaky kvality",
+    "longLabel": ".long",
+    "planParameters": "Požadované parametry: {names}",
+    "planParametersAll": "Každý parametr datové sady ({count}), protože dotaz bere celé řádky nebo nejmenuje žádný sloupec",
+    "tableRowsUpTo": "Řádky tabulky: až asi {rows}",
+    "view": {
+      "label": "Pohledy na výsledek",
+      "table": "Tabulka",
+      "chart": "Graf",
+      "columns": "Sloupce"
+    },
+    "chart": {
+      "none": {
+        "empty": "Dotaz nevrátil žádné řádky, takže není co kreslit.",
+        "no-number": "Výsledek nemá žádný sloupec s čísly, takže není co kreslit. Přidej nějaký, například průměr.",
+        "several-times": "Výsledek má více než jeden sloupec s časem a graf potřebuje právě jeden. Jeden vynech.",
+        "shape": "Tento výsledek nemá graf. Graf potřebuje čas nebo datum (nebo první sloupec celých čísel, například rok) a čísla, text a jedno číslo, nebo dvě čísla.",
+        "no-y": "Vyber pro osu y alespoň jeden sloupec s čísly.",
+        "x-line": "Čáry potřebují na ose x čas, datum nebo číslo, a tento sloupec nic z toho není. Vyber jiný sloupec nebo sloupce grafu.",
+        "x-scatter": "Body potřebují na ose x číslo, a tento sloupec číslem není. Vyber jiný sloupec nebo jiný typ."
+      },
+      "altLine": "Čárový graf {y} podle {x}, čar: {lines}",
+      "altBar": "Sloupcový graf {value} pro každou hodnotu {category}",
+      "altScatter": "Bodový graf {y} proti {x}",
+      "cappedRows": "Graf kreslí prvních {drawn} z {total} řádků.",
+      "cappedLines": "Graf kreslí prvních {drawn} z {total} čar.",
+      "cappedBars": "Graf kreslí prvních {drawn} z {total} sloupců.",
+      "failed": "Graf se nepodařilo nakreslit.",
+      "hint": "Graf ukazuje výsledek uložený ve tvém prohlížeči a na nic se neptá serveru. Tabulka má stejné hodnoty.",
+      "settings": "Nastavení grafu",
+      "type": "Typ grafu",
+      "types": {
+        "line": "Čáry",
+        "bar": "Sloupce",
+        "scatter": "Body"
+      },
+      "x": "Osa x",
+      "y": "Osa y",
+      "yPlaceholder": "Vyber čísla",
+      "split": "Rozdělit podle",
+      "splitAll": "Všechny textové sloupce (výchozí)",
+      "splitNone": "Žádný",
+      "auto": "Zpět k automatické volbě",
+      "noValue": "(žádná hodnota)",
+      "cappedColumns": "Graf kreslí prvních {drawn} z {total} sloupců s čísly."
+    },
+    "columns": {
+      "loading": "Čtení statistik…",
+      "failed": "Statistiky sloupců se nepodařilo přečíst.",
+      "count": "Řádky",
+      "nulls": "Bez hodnoty",
+      "distinct": "Různé hodnoty",
+      "min": "Nejmenší",
+      "max": "Největší",
+      "mean": "Průměr",
+      "std": "Směrodatná odchylka"
+    }
   }
 }

@@ -2271,7 +2271,8 @@ def stations(
     "--lead-time",
     type=click.Choice(["short", "long"]),
     default=None,
-    help="DWD DMO forecast lead time; DMO only, refused for MOSMIX and SWSMOS. Default: short",
+    help="DWD DMO forecast lead time; DMO only, refused for MOSMIX and SWSMOS. 'long' is refused for icon_eu, "
+    "which publishes the short run alone. Default: short",
 )
 @debug_opt
 def issues_cmd(

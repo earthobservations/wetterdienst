@@ -283,7 +283,10 @@ describe('address', () => {
   // The few places where a word of the list is right: a plural "you" that addresses several people, or a
   // word that only looks like one. An entry that no longer matches is stale and fails.
   const FORMAL_OK: Record<string, Record<string, string>> = {
-    cs: { 'language.inclusiveHint': 'a welcome to everyone, which is a plural by meaning ("Vítejte všichni")' },
+    cs: {
+      'language.inclusiveHint': 'a welcome to everyone, which is a plural by meaning ("Vítejte všichni")',
+      ...Object.fromEntries(['queryPage.about3', 'queryPage.refusal.unknown-provider', 'queryPage.refusal.unknown-table', 'queryPage.refusal.table-by-name'].map(key => [key, 'the name of a table, wetterdienst.dwd.observation.daily.climate_summary, has the word "climate", which ends in -te as a formal imperative does'])),
+    },
     de: { 'radar.about1': 'Sie = die Formel (die Z-R-Beziehung), kein Du-Sie: ein Satz des Textes, nicht an den Leser gerichtet' },
   }
 
@@ -336,6 +339,16 @@ const COGNATE = 'the ordinary word in that language is spelled the same'
 interface Same { en?: string[], de?: string[], why: string }
 
 const UI_SAME: Record<string, Same> = {
+  'queryPage.longLabel': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: 'the suffix `.long` of a table\'s name, which is SQL and no word' },
+  'queryPage.chart.types.scatter': { en: ['fr'], why: COGNATE },
+  'queryPage.exportCsv': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: `the name of a file format, CSV (${NAME})` },
+  'queryPage.planOnly': { en: ['da', 'de-hh', 'de', 'es', 'fr', 'nl', 'pl'], why: `the plan of a query, a word of the databases' own language: ${COGNATE}` },
+  'queryPage.planTitle': { en: ['da', 'de-hh', 'de', 'es', 'fr', 'nl', 'pl'], why: `the plan of a query, a word of the databases' own language: ${COGNATE}` },
+  'queryPage.planStations': { en: ['fr', 'nl'], why: COGNATE },
+  'queryPage.tablesTitle': { en: ['fr'], de: ['nl'], why: COGNATE },
+  'queryPage.planRequest': { en: ['nl'], why: 'two counts of things that Dutch spells as English does (stations, parameters): a number, a noun, a middle dot, a number and a noun' },
+  'nav.query': { en: ['it'], why: 'the word a person who writes SQL in Italian uses for a query, as the Explorer\'s query panel does (`query.title`: "Trasformazione con query SQL")' },
+  'queryPage.title': { en: ['it'], why: 'the word a person who writes SQL in Italian uses for a query, as the Explorer\'s query panel does (`query.title`: "Trasformazione con query SQL")' },
   'kostra.duration.minutes': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: `the abbreviation of the minute, the same in every language (${UNIT})` },
   'kostra.duration.hours': { en: ['cs', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'pl'], why: `the abbreviation of the hour, h (da writes t for time, nl u for uur): ${UNIT}` },
   'kostra.duration.days': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'lb', 'nl', 'pl'], why: `the abbreviation of the day, d (fr writes j for jour, it g for giorno): ${UNIT}` },

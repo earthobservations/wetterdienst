@@ -45,6 +45,7 @@ from wetterdienst.provider.dwd.radar.rv import (
     image_frame,
     read_field,
 )
+from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.network import (
     NetworkFilesystemManager,
     _failed_file,
@@ -152,6 +153,7 @@ def parse_instant(text: str, *, name: str = "time") -> dt.datetime:
         RequestError: The text is no ISO 8601 time, or is out of what a time holds.
 
     """
+    refuse_span_with_offset(text.strip(), name, RequestError)
     try:
         parsed = dt.datetime.fromisoformat(text.strip())
     except ValueError as e:

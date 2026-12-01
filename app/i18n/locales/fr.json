@@ -309,7 +309,8 @@
       "support": "Soutenir Wetterdienst : signaler un problème, contribuer du code ou faire un don.",
       "map": "Une carte des stations du Service météorologique allemand : choisis une station ou un point quelconque pour voir ses prévisions, ses bandes climatiques et ses mesures.",
       "radar": "Le radar de précipitations du DWD sur l'Allemagne en boucle des deux dernières heures, avec la prévision des deux prochaines et les cellules orageuses par-dessus.",
-      "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe en 5 minutes à 7 jours et à quelle fréquence, en tableau et en courbes, en mm ou en l/(s·ha)."
+      "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe en 5 minutes à 7 jours et à quelle fréquence, en tableau et en courbes, en mm ou en l/(s·ha).",
+      "query": "SQL sur les données météo de nombreux fournisseurs : nomme dans une requête les stations, les paramètres et les dates, et elle s'exécute dans ton navigateur sur les lignes que le serveur envoie."
     }
   },
   "values": {
@@ -355,7 +356,8 @@
     "support": "Aide",
     "map": "Carte",
     "radar": "Radar",
-    "kostra": "Fortes pluies"
+    "kostra": "Fortes pluies",
+    "query": "Requête"
   },
   "shell": {
     "skipToContent": "Aller au contenu",
@@ -775,7 +777,8 @@
     "explorer": "Sélectionne des paramètres, puis choisis une station ou un point, par la recherche ou sur la carte, et clique sur « Afficher » pour charger les données",
     "stripes": "Recherche une station ou choisis-en une sur la carte, puis clique sur « Afficher » pour créer des bandes climatiques",
     "history": "Recherche des stations ou choisis-les sur la carte, puis clique sur « Afficher » pour charger leur historique",
-    "kostra": "Recherche un lieu, utilise ta position ou clique sur la carte pour voir les précipitations de projet de ce point"
+    "kostra": "Recherche un lieu, utilise ta position ou clique sur la carte pour voir les précipitations de projet de ce point",
+    "query": "Écris une requête et exécute-la pour voir son résultat ici"
   },
   "meteogram": {
     "title": "Prévisions météo",
@@ -1712,5 +1715,160 @@
     "copyLink": "Copier le lien vers ce point",
     "linkCopied": "Lien copié.",
     "linkNotCopied": "Le lien n'a pas pu être copié."
+  },
+  "queryPage": {
+    "title": "Requête",
+    "subtitle": "SQL sur les données de chaque fournisseur. La requête s'exécute dans ton navigateur ; le serveur n'envoie que les lignes qu'elle nomme.",
+    "aboutButton": "À propos de cet outil",
+    "about1": "Écris un SELECT sur les tables des fournisseurs, par exemple wetterdienst.dwd.observation.stations. La page lit dans la requête quelles stations, quels paramètres et quelles dates elle nomme, demande exactement cela au serveur avec les mêmes requêtes que l'Explorateur, et exécute le reste (jointures, regroupements, calculs) dans ton navigateur avec DuckDB.",
+    "about2": "Une requête doit dire quelles stations elle veut, par leur identifiant, leur nom, leur région ou un rectangle de positions, et, pour les observations, une fenêtre de temps. Sans cela, elle est refusée : on ne demande jamais tout au serveur. Le plan sous l'éditeur montre ce qui est demandé au serveur et ce que le navigateur fait lui-même.",
+    "about3": "Une table se nomme wetterdienst, puis son fournisseur, son réseau et sa table : wetterdienst.dwd.observation.stations sont les stations d'un réseau, et wetterdienst.dwd.observation.daily.climate_summary est un jeu de données, avec une colonne pour chaque paramètre. Seuls les paramètres que la requête nomme comme colonnes sont demandés. Ajoute .long pour une ligne par valeur, avec ses indicateurs de qualité. Les heures sont en UTC. Aucun SQL n'est envoyé au serveur, seulement les requêtes du plan.",
+    "tablesTitle": "Tables",
+    "filterLabel": "Filtrer les tables et les paramètres",
+    "filterPlaceholder": "Filtrer les tables, les paramètres…",
+    "filterHint": "Les jeux de données et les paramètres ne se trouvent que dans les réseaux que tu as ouverts.",
+    "needsCredentials": "Ce serveur n'a pas d'identifiants pour ce réseau.",
+    "insertTable": "Mettre {name} dans la requête",
+    "insertParameter": "Mettre la colonne {name} dans la requête",
+    "parametersOf": "Afficher les paramètres de {name} ({count})",
+    "loadingDatasets": "Lecture des jeux de données…",
+    "nothingMatches": "Rien ne correspond.",
+    "editorLabel": "Requête SQL",
+    "editorHint": "{keys} exécute la requête. Ctrl+Espace ouvre les suggestions et Échap les ferme. Tab quitte l'éditeur.",
+    "run": "Exécuter",
+    "runHint": "Exécuter la requête ({keys})",
+    "planOnly": "Plan",
+    "planHint": "Montrer ce qui serait demandé au serveur, sans demander les valeurs",
+    "cancel": "Annuler",
+    "examplesLabel": "Exemples",
+    "examples": {
+      "mean": "Température moyenne par an",
+      "rain": "Pluie par mois à une station",
+      "stations": "Stations d'un Land",
+      "flags": "Indicateurs de qualité d'un paramètre (table longue)"
+    },
+    "privacyNote": "DuckDB s'exécute dans ton navigateur. Le serveur ne reçoit que les requêtes du plan, jamais le SQL.",
+    "planTitle": "Plan",
+    "planEmpty": "Exécute une requête ou montre son plan pour voir ce qu'elle demande au serveur.",
+    "planStations": "Stations",
+    "planNoList": "Aucune liste de stations n'est nécessaire.",
+    "planList": "{network} : liste de {datasets}, stations : {count}",
+    "planValues": "Valeurs",
+    "planNoRequest": "Aucune valeur n'est demandée ; la requête ne lit que la liste des stations.",
+    "planNoTable": "La requête ne nomme aucune table des fournisseurs, elle s'exécute donc ici telle quelle.",
+    "planRequest": "Stations : {stations}, paramètres : {parameters}",
+    "rowsUpTo": "Valeurs : jusqu'à environ {rows}",
+    "rowsUnknown": "Le nombre de lignes n'est pas connu d'avance",
+    "sentLabel": "Conditions envoyées au serveur",
+    "localLabel": "Conditions appliquées dans le navigateur",
+    "planHere": "Dans ton navigateur",
+    "planHereBody": "Toute la requête s'exécute sur les lignes qui arrivent, donc tout ce que tu as écrit s'applique : jointures, regroupements, calculs et chaque condition.",
+    "local": {
+      "or": "Un OR sur {columns}",
+      "subquery": "Une sous-requête qui lit {columns}",
+      "computed": "Une valeur calculée ou une colonne qui n'est pas envoyée ({columns})",
+      "stations": "Une condition sur la liste des stations ({columns}), qui est lue en entier"
+    },
+    "warning": {
+      "window-until-today": "{table} : la fenêtre n'a pas de fin, elle va donc jusqu'au {to}.",
+      "unknown-parameter": "{table} : {name} n'est pas un paramètre de ce jeu de données. {hint}"
+    },
+    "didYouMean": "Voulais-tu dire {names} ?",
+    "phase": {
+      "starting": "Démarrage de DuckDB…",
+      "planning": "Lecture de la requête…",
+      "stations": "Lecture de la liste des stations de {network}…",
+      "fetching": "Demande au serveur des valeurs de {table} ({done} sur {total})…",
+      "loading": "Chargement des lignes dans DuckDB…",
+      "running": "Exécution de la requête ici…"
+    },
+    "resultTitle": "Résultat",
+    "rowsCount": "Lignes : {count}",
+    "timings": "{fetch} s du serveur, {run} s ici",
+    "shown": "Les {shown} premières lignes sur {total} sont affichées. Le CSV les contient toutes.",
+    "empty": "La requête s'est exécutée et n'a donné aucune ligne.",
+    "exportCsv": "CSV",
+    "exportLabel": "Télécharger le résultat en CSV",
+    "serverSaid": "Le serveur a dit : {message}",
+    "parseFailed": "DuckDB ne peut pas lire cette requête : {message}",
+    "startFailed": "DuckDB n'a pas pu démarrer : {error}",
+    "requestFailed": "Le serveur n'a pas pu donner les valeurs de {table}. {detail}",
+    "runFailed": "La requête a échoué : {message}",
+    "refusal": {
+      "unknown-provider": "{name} n'est pas un fournisseur. {hint} Les fournisseurs sont {providers}. Une table se nomme wetterdienst, puis son fournisseur, son réseau, sa résolution et son jeu de données, comme dans wetterdienst.dwd.observation.daily.climate_summary.",
+      "unknown-network": "{provider} n'a pas de réseau {name}. Ses réseaux sont {networks}. {hint}",
+      "unknown-table": "{name} n'est pas une table des fournisseurs. {hint} Les stations d'un réseau sont wetterdienst.dwd.observation.stations, un jeu de données est wetterdienst.dwd.observation.daily.climate_summary, avec .long derrière pour une ligne par valeur. Les tables sont listées à côté de l'éditeur.",
+      "needs-credentials": "{provider}.{network} demande des identifiants que ce serveur n'a pas, ses données ne peuvent donc pas être demandées.",
+      "no-station": "{table} n'a aucune condition qui nomme des stations. Nomme-les par identifiant (station_id = '01975'), ou joins la table stations sur station_id et nomme-les par nom, région ou rectangle de latitude et de longitude. On ne demande jamais tout au serveur.",
+      "no-window": "{table} n'a pas de fenêtre de temps. Ajoutes-en une, par exemple timestamp BETWEEN '2020-01-01' AND '2020-12-31' ou year(timestamp) = 2020. On ne demande jamais au serveur tout l'historique d'une station.",
+      "window-open-start": "{table} : la fenêtre de temps a une fin mais pas de début. Donne aussi son début.",
+      "window-empty": "{table} : la fenêtre de temps du {from} au {to} est vide.",
+      "no-stations-match": "Aucune station ne correspond aux conditions sur {table}.",
+      "unknown-parameter": "{names} n'est pas un paramètre de {table}. {hint}",
+      "too-many-stations": "{table} : la requête nomme {count} stations, et le serveur en envoie au plus {maximum} par requête. Restreins les stations.",
+      "too-many-rows": "{table} : cela ferait environ {rows} lignes, et le serveur en envoie au plus {maximum} par réponse. Restreins les stations, les paramètres ou la fenêtre.",
+      "no-list": "La liste des stations de {network} n'a pas été lue.",
+      "table-by-name": "{name}() nomme une table par un texte, que la page ne peut pas lire pour planifier la requête. Écris la table dans le FROM, comme wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} est le premier mot des noms des tables, donc aucun CTE, alias ou table de ta requête ne peut s'appeler ainsi. Donne-lui un autre nom.",
+      "query-statement": "{statement} {name} n'est pas lu par cette page, qui planifie ses requêtes au serveur à partir de SELECT : une table citée dedans serait lue dans des lignes qu'aucune condition n'a restreintes. Écris plutôt SELECT * FROM {name} ; la vue Colonnes d'un résultat en donne les statistiques."
+    },
+    "extensionNote": "Cette page ne charge aucune extension de DuckDB, ce qu'une extension apporte (fichiers Parquet, fuseaux horaires) n'est donc pas disponible.",
+    "insertLong": "Mettre {name} dans la requête : une ligne par valeur, avec ses indicateurs de qualité",
+    "longLabel": ".long",
+    "planParameters": "Paramètres demandés : {names}",
+    "planParametersAll": "Tous les paramètres du jeu de données ({count}), car la requête prend des lignes entières ou ne nomme aucune colonne",
+    "tableRowsUpTo": "Lignes de la table : jusqu'à environ {rows}",
+    "view": {
+      "label": "Vues du résultat",
+      "table": "Tableau",
+      "chart": "Graphique",
+      "columns": "Colonnes"
+    },
+    "chart": {
+      "none": {
+        "empty": "La requête n'a donné aucune ligne, il n'y a donc rien à dessiner.",
+        "no-number": "Le résultat n'a aucune colonne de nombres, il n'y a donc rien à dessiner. Ajoutes-en une, par exemple une moyenne.",
+        "several-times": "Le résultat a plus d'une colonne de temps, et un graphique en demande exactement une. Retires-en une.",
+        "shape": "Ce résultat n'a pas de graphique. Un graphique demande un temps ou une date (ou une première colonne d'entiers, comme une année) et des nombres, un texte et un nombre, ou deux nombres.",
+        "no-y": "Choisis au moins une colonne de nombres pour l'axe y.",
+        "x-line": "Les lignes demandent un temps, une date ou un nombre sur l'axe x, ce que cette colonne n'est pas. Choisis une autre colonne ou des barres.",
+        "x-scatter": "Les points demandent un nombre sur l'axe x, ce que cette colonne n'est pas. Choisis une autre colonne ou un autre type."
+      },
+      "altLine": "Graphique en lignes de {y} selon {x}, {lines} lignes",
+      "altBar": "Graphique en barres de {value} pour chaque {category}",
+      "altScatter": "Nuage de points de {y} selon {x}",
+      "cappedRows": "Le graphique dessine les {drawn} premières lignes sur {total}.",
+      "cappedLines": "Le graphique dessine les {drawn} premières lignes de courbe sur {total}.",
+      "cappedBars": "Le graphique dessine les {drawn} premières barres sur {total}.",
+      "failed": "Le graphique n'a pas pu être dessiné.",
+      "hint": "Le graphique montre le résultat que ton navigateur détient et ne demande rien au serveur. Le tableau contient les mêmes valeurs.",
+      "settings": "Réglages du graphique",
+      "type": "Type de graphique",
+      "types": {
+        "line": "Lignes",
+        "bar": "Barres",
+        "scatter": "Points"
+      },
+      "x": "Axe x",
+      "y": "Axe y",
+      "yPlaceholder": "Choisis les nombres",
+      "split": "Séparer par",
+      "splitAll": "Toutes les colonnes de texte (par défaut)",
+      "splitNone": "Aucune",
+      "auto": "Revenir au choix automatique",
+      "noValue": "(aucune valeur)",
+      "cappedColumns": "Le graphique dessine les {drawn} premières colonnes de nombres sur {total}."
+    },
+    "columns": {
+      "loading": "Lecture des statistiques…",
+      "failed": "Les statistiques des colonnes n'ont pas pu être lues.",
+      "count": "Lignes",
+      "nulls": "Sans valeur",
+      "distinct": "Valeurs distinctes",
+      "min": "Plus petite",
+      "max": "Plus grande",
+      "mean": "Moyenne",
+      "std": "Écart type"
+    }
   }
 }

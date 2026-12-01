@@ -14,6 +14,7 @@ const TITLES: Record<string, string> = {
   map: 'mapTool.title',
   radar: 'radar.title',
   kostra: 'kostra.title',
+  query: 'queryPage.title',
 }
 const tasks = computed(() => TOOLS.map(tool => ({
   key: tool.key,

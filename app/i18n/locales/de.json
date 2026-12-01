@@ -309,7 +309,8 @@
       "support": "Wetterdienst unterstützen: Fehler melden, Code beitragen oder spenden.",
       "map": "Eine Karte der Stationen des Deutschen Wetterdienstes: Wähle eine Station oder einen beliebigen Punkt und sieh Vorhersage, Klimastreifen und Messwerte dazu.",
       "radar": "Das Niederschlagsradar des DWD über Deutschland als Schleife der letzten zwei Stunden mit der Vorhersage der nächsten zwei und den Gewitterzellen darüber.",
-      "kostra": "Der Bemessungsniederschlag (KOSTRA) des DWD für jeden Punkt in Deutschland: wie viel Regen in 5 Minuten bis 7 Tagen fällt und wie oft, als Tabelle und als Kurven, in mm oder l/(s·ha)."
+      "kostra": "Der Bemessungsniederschlag (KOSTRA) des DWD für jeden Punkt in Deutschland: wie viel Regen in 5 Minuten bis 7 Tagen fällt und wie oft, als Tabelle und als Kurven, in mm oder l/(s·ha).",
+      "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Daten, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt."
     }
   },
   "values": {
@@ -355,7 +356,8 @@
     "support": "Unterstützen",
     "map": "Karte",
     "radar": "Radar",
-    "kostra": "Starkregen"
+    "kostra": "Starkregen",
+    "query": "Abfrage"
   },
   "shell": {
     "skipToContent": "Zum Inhalt springen",
@@ -775,7 +777,8 @@
     "explorer": "Wähle Parameter, dann eine Station oder einen Punkt, per Suche oder auf der Karte, und klicke auf „Anzeigen“, um Daten zu laden",
     "stripes": "Suche nach einer Station oder wähle eine auf der Karte und klicke auf „Anzeigen“, um Klimastreifen zu erstellen",
     "history": "Suche nach Stationen oder wähle sie auf der Karte und klicke auf „Anzeigen“, um ihren Verlauf zu laden",
-    "kostra": "Suche nach einem Ort, nutze deinen Standort oder klicke auf die Karte, um den Bemessungsniederschlag dieses Punkts zu sehen"
+    "kostra": "Suche nach einem Ort, nutze deinen Standort oder klicke auf die Karte, um den Bemessungsniederschlag dieses Punkts zu sehen",
+    "query": "Schreibe eine Abfrage und führe sie aus, dann steht ihr Ergebnis hier"
   },
   "meteogram": {
     "title": "Wettervorhersage",
@@ -1712,5 +1715,160 @@
     "copyLink": "Link zu diesem Punkt kopieren",
     "linkCopied": "Link kopiert.",
     "linkNotCopied": "Der Link konnte nicht kopiert werden."
+  },
+  "queryPage": {
+    "title": "Abfrage",
+    "subtitle": "SQL über die Daten aller Anbieter. Die Abfrage läuft in deinem Browser; der Server schickt nur die Zeilen, die sie nennt.",
+    "aboutButton": "Über dieses Werkzeug",
+    "about1": "Schreibe ein SELECT über die Tabellen der Anbieter, etwa wetterdienst.dwd.observation.stations. Die Seite liest aus der Abfrage, welche Stationen, Parameter und Daten sie nennt, fragt den Server genau danach mit denselben Anfragen, die der Explorer stellt, und führt den Rest (Joins, Gruppen, Berechnungen) in deinem Browser mit DuckDB aus.",
+    "about2": "Eine Abfrage muss sagen, welche Stationen sie will: mit ihrer Kennung, ihrem Namen, ihrer Region oder einem Rechteck von Positionen, und bei Beobachtungen ein Zeitfenster. Ohne das wird sie abgelehnt, denn der Server wird nie nach allem gefragt. Der Plan unter dem Editor zeigt, was der Server gefragt wird und was der Browser selbst tut.",
+    "about3": "Eine Tabelle heißt wetterdienst, dann ihr Anbieter, ihr Netzwerk und ihre Tabelle: wetterdienst.dwd.observation.stations sind die Stationen eines Netzwerks, und wetterdienst.dwd.observation.daily.climate_summary ist ein Datensatz mit einer Spalte für jeden Parameter. Abgefragt werden nur die Parameter, die die Abfrage als Spalten nennt. Mit .long dahinter gibt es eine Zeile für jeden Wert, mit seinen Qualitätskennzeichen. Zeiten sind in UTC. Es wird kein SQL an den Server geschickt, nur die Anfragen des Plans.",
+    "tablesTitle": "Tabellen",
+    "filterLabel": "Tabellen und Parameter filtern",
+    "filterPlaceholder": "Tabellen, Parameter filtern …",
+    "filterHint": "Datensätze und Parameter werden nur in Netzwerken gefunden, die du geöffnet hast.",
+    "needsCredentials": "Dieser Server hat keine Zugangsdaten für dieses Netzwerk.",
+    "insertTable": "{name} in die Abfrage einfügen",
+    "insertParameter": "Die Spalte {name} in die Abfrage einfügen",
+    "parametersOf": "Parameter von {name} anzeigen ({count})",
+    "loadingDatasets": "Die Datensätze werden gelesen …",
+    "nothingMatches": "Nichts passt.",
+    "editorLabel": "SQL-Abfrage",
+    "editorHint": "{keys} führt die Abfrage aus. Strg+Leertaste öffnet die Vorschläge, Esc schließt sie. Mit Tab verlässt du den Editor.",
+    "run": "Ausführen",
+    "runHint": "Abfrage ausführen ({keys})",
+    "planOnly": "Plan",
+    "planHint": "Zeigen, was der Server gefragt würde, ohne die Werte abzufragen",
+    "cancel": "Abbrechen",
+    "examplesLabel": "Beispiele",
+    "examples": {
+      "mean": "Mittlere Temperatur pro Jahr",
+      "rain": "Regen pro Monat an einer Station",
+      "stations": "Stationen eines Bundeslands",
+      "flags": "Qualitätskennzeichen eines Parameters (lange Tabelle)"
+    },
+    "privacyNote": "DuckDB läuft in deinem Browser. Der Server bekommt nur die Anfragen des Plans, nie das SQL.",
+    "planTitle": "Plan",
+    "planEmpty": "Führe eine Abfrage aus oder zeige ihren Plan, um zu sehen, was sie vom Server will.",
+    "planStations": "Stationen",
+    "planNoList": "Es wird keine Stationsliste gebraucht.",
+    "planList": "{network}: Liste von {datasets}, Stationen: {count}",
+    "planValues": "Werte",
+    "planNoRequest": "Es werden keine Werte abgefragt; die Abfrage liest nur die Stationsliste.",
+    "planNoTable": "Die Abfrage nennt keine Tabelle der Anbieter und läuft deshalb hier, wie sie ist.",
+    "planRequest": "Stationen: {stations}, Parameter: {parameters}",
+    "rowsUpTo": "Werte: bis zu etwa {rows}",
+    "rowsUnknown": "Wie viele Zeilen es sind, ist vorher nicht bekannt",
+    "sentLabel": "Bedingungen, die an den Server gehen",
+    "localLabel": "Bedingungen, die der Browser anwendet",
+    "planHere": "In deinem Browser",
+    "planHereBody": "Die ganze Abfrage läuft auf den Zeilen, die ankommen, also gilt alles, was du geschrieben hast: Joins, Gruppen, Berechnungen und jede Bedingung.",
+    "local": {
+      "or": "Ein OR über {columns}",
+      "subquery": "Eine Unterabfrage, die {columns} liest",
+      "computed": "Ein berechneter Wert oder eine Spalte, die nicht gesendet wird ({columns})",
+      "stations": "Eine Bedingung an die Stationsliste ({columns}), die ganz gelesen wird"
+    },
+    "warning": {
+      "window-until-today": "{table}: Das Zeitfenster hat kein Ende und läuft deshalb bis {to}.",
+      "unknown-parameter": "{table}: {name} ist kein Parameter dieses Datensatzes. {hint}"
+    },
+    "didYouMean": "Meintest du {names}?",
+    "phase": {
+      "starting": "DuckDB wird gestartet …",
+      "planning": "Die Abfrage wird gelesen …",
+      "stations": "Die Stationsliste von {network} wird gelesen …",
+      "fetching": "Der Server wird nach den Werten von {table} gefragt ({done} von {total}) …",
+      "loading": "Die Zeilen werden in DuckDB geladen …",
+      "running": "Die Abfrage läuft hier …"
+    },
+    "resultTitle": "Ergebnis",
+    "rowsCount": "Zeilen: {count}",
+    "timings": "{fetch} s vom Server, {run} s hier",
+    "shown": "Die ersten {shown} von {total} Zeilen werden gezeigt. Die CSV-Datei hat alle.",
+    "empty": "Die Abfrage lief und gab keine Zeilen zurück.",
+    "exportCsv": "CSV",
+    "exportLabel": "Das Ergebnis als CSV herunterladen",
+    "serverSaid": "Der Server sagte: {message}",
+    "parseFailed": "DuckDB kann diese Abfrage nicht lesen: {message}",
+    "startFailed": "DuckDB konnte nicht gestartet werden: {error}",
+    "requestFailed": "Der Server konnte die Werte von {table} nicht liefern. {detail}",
+    "runFailed": "Die Abfrage ist fehlgeschlagen: {message}",
+    "refusal": {
+      "unknown-provider": "{name} ist kein Anbieter. {hint} Die Anbieter sind {providers}. Eine Tabelle heißt wetterdienst, dann ihr Anbieter, ihr Netzwerk, ihre Auflösung und ihr Datensatz, wie in wetterdienst.dwd.observation.daily.climate_summary.",
+      "unknown-network": "{provider} hat kein Netzwerk {name}. Seine Netzwerke sind {networks}. {hint}",
+      "unknown-table": "{name} ist keine Tabelle der Anbieter. {hint} Die Stationen eines Netzwerks sind wetterdienst.dwd.observation.stations, ein Datensatz ist wetterdienst.dwd.observation.daily.climate_summary, mit .long dahinter für eine Zeile je Wert. Die Tabellen stehen neben dem Editor.",
+      "needs-credentials": "{provider}.{network} braucht Zugangsdaten, die dieser Server nicht hat; seine Daten können nicht abgefragt werden.",
+      "no-station": "{table} hat keine Bedingung, die Stationen nennt. Nenne sie mit ihrer Kennung (station_id = '01975') oder verbinde die Tabelle stations über station_id und nenne sie mit Namen, Region oder einem Rechteck aus Breite und Länge. Der Server wird nie nach allem gefragt.",
+      "no-window": "{table} hat kein Zeitfenster. Füge eines hinzu, etwa timestamp BETWEEN '2020-01-01' AND '2020-12-31' oder year(timestamp) = 2020. Der Server wird nie nach der ganzen Reihe einer Station gefragt.",
+      "window-open-start": "{table}: Das Zeitfenster hat ein Ende, aber keinen Anfang. Gib auch den Anfang an.",
+      "window-empty": "{table}: Das Zeitfenster von {from} bis {to} ist leer.",
+      "no-stations-match": "Keine Station passt zu den Bedingungen an {table}.",
+      "unknown-parameter": "{names} ist kein Parameter von {table}. {hint}",
+      "too-many-stations": "{table}: Die Abfrage nennt {count} Stationen, und der Server schickt höchstens {maximum} in einer Anfrage. Grenze die Stationen ein.",
+      "too-many-rows": "{table}: Das wären etwa {rows} Zeilen, und der Server schickt höchstens {maximum} in einer Antwort. Grenze die Stationen, die Parameter oder das Zeitfenster ein.",
+      "no-list": "Die Stationsliste von {network} ist nicht gelesen.",
+      "table-by-name": "{name}() nennt eine Tabelle durch einen Text, den die Seite nicht lesen kann, um die Anfrage zu planen. Schreibe die Tabelle ins FROM, etwa wetterdienst.dwd.observation.daily.climate_summary.",
+      "reserved-name": "{name} ist das erste Wort der Namen der Tabellen, deshalb kann kein CTE, Alias oder keine Tabelle von dir so heißen. Nenne es anders.",
+      "query-statement": "{statement} {name} wird von dieser Seite nicht gelesen, denn sie plant ihre Anfragen an den Server aus SELECTs: eine Tabelle darin würde aus Zeilen gelesen, die keine Bedingung eingegrenzt hat. Schreibe stattdessen SELECT * FROM {name}; die Ansicht Spalten eines Ergebnisses hat seine Statistik."
+    },
+    "extensionNote": "Diese Seite lädt keine DuckDB-Erweiterungen, deshalb ist nicht verfügbar, was eine Erweiterung bringt (Parquet-Dateien, Zeitzonen).",
+    "insertLong": "{name} in die Abfrage einfügen: eine Zeile für jeden Wert, mit seinen Qualitätskennzeichen",
+    "longLabel": ".long",
+    "planParameters": "Abgefragte Parameter: {names}",
+    "planParametersAll": "Jeder Parameter des Datensatzes ({count}), weil die Abfrage ganze Zeilen nimmt oder keine Spalte nennt",
+    "tableRowsUpTo": "Zeilen der Tabelle: bis zu etwa {rows}",
+    "view": {
+      "label": "Ansichten des Ergebnisses",
+      "table": "Tabelle",
+      "chart": "Diagramm",
+      "columns": "Spalten"
+    },
+    "chart": {
+      "none": {
+        "empty": "Die Abfrage gab keine Zeilen zurück, es gibt also nichts zu zeichnen.",
+        "no-number": "Das Ergebnis hat keine Spalte mit Zahlen, es gibt also nichts zu zeichnen. Füge eine hinzu, etwa einen Mittelwert.",
+        "several-times": "Das Ergebnis hat mehr als eine Zeitspalte, und ein Diagramm braucht genau eine. Lasse eine weg.",
+        "shape": "Dieses Ergebnis hat kein Diagramm. Ein Diagramm braucht eine Zeit oder ein Datum (oder eine erste Spalte mit ganzen Zahlen, etwa ein Jahr) und Zahlen, einen Text und eine Zahl oder zwei Zahlen.",
+        "no-y": "Wähle mindestens eine Spalte mit Zahlen für die y-Achse.",
+        "x-line": "Linien brauchen eine Zeit, ein Datum oder eine Zahl auf der x-Achse, und diese Spalte ist keines davon. Wähle eine andere Spalte oder Balken.",
+        "x-scatter": "Punkte brauchen eine Zahl auf der x-Achse, und diese Spalte ist keine. Wähle eine andere Spalte oder einen anderen Typ."
+      },
+      "altLine": "Liniendiagramm von {y} über {x}, {lines} Linien",
+      "altBar": "Balkendiagramm von {value} für jedes {category}",
+      "altScatter": "Streudiagramm von {y} gegen {x}",
+      "cappedRows": "Das Diagramm zeichnet die ersten {drawn} von {total} Zeilen.",
+      "cappedLines": "Das Diagramm zeichnet die ersten {drawn} von {total} Linien.",
+      "cappedBars": "Das Diagramm zeichnet die ersten {drawn} von {total} Balken.",
+      "failed": "Das Diagramm konnte nicht gezeichnet werden.",
+      "hint": "Das Diagramm zeigt das Ergebnis, das in deinem Browser liegt, und fragt den Server nach nichts. Die Tabelle hat dieselben Werte.",
+      "settings": "Einstellungen des Diagramms",
+      "type": "Diagrammtyp",
+      "types": {
+        "line": "Linien",
+        "bar": "Balken",
+        "scatter": "Punkte"
+      },
+      "x": "x-Achse",
+      "y": "y-Achse",
+      "yPlaceholder": "Zahlen wählen",
+      "split": "Aufteilen nach",
+      "splitAll": "Alle Textspalten (Standard)",
+      "splitNone": "Keine",
+      "auto": "Zurück zur automatischen Wahl",
+      "noValue": "(kein Wert)",
+      "cappedColumns": "Das Diagramm zeichnet die ersten {drawn} von {total} Zahlenspalten."
+    },
+    "columns": {
+      "loading": "Die Statistik wird gelesen …",
+      "failed": "Die Statistik der Spalten konnte nicht gelesen werden.",
+      "count": "Zeilen",
+      "nulls": "Ohne Wert",
+      "distinct": "Verschiedene Werte",
+      "min": "Kleinster",
+      "max": "Größter",
+      "mean": "Mittelwert",
+      "std": "Standardabweichung"
+    }
   }
 }

@@ -36,6 +36,7 @@ from wetterdienst.model.values import UPDATED, TimeseriesValues
 from wetterdienst.provider.dwd.catalogue import correct_station_positions, with_wmo_id_of_station_id
 from wetterdienst.provider.dwd.dmo.metadata import DwdDmoMetadata
 from wetterdienst.provider.dwd.mosmix.access import KMLReader
+from wetterdienst.util.datetime import refuse_span_with_offset
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.geo import convert_dm_to_dd
 from wetterdienst.util.network import download_file, list_remote_directory_fsspec, list_remote_files_fsspec
@@ -486,14 +487,27 @@ def _refuse_parameters_the_run_does_not_carry(parameters: list[ParameterModel], 
     # and a run a product does not publish at all (`icon_eu` has the short one alone) is refused as well, rather than
     # met later as `IndexError: Unable to find a 168 h forecast` (HTTP 500)
     for dataset, _ in group_parameters_by_dataset(parameters):
-        published = _LEAD_TIMES_PUBLISHED.get(dataset.name, ())
-        if published and lead_time not in published:
-            names = ", ".join(_LEAD_TIME_NAMES[time] for time in published)
-            msg = (
-                f"DWD DMO's {dataset.name} publishes no {lead_time.value:03d} h run, "
-                f"lead_time='{lead_time.name.lower()}'; it publishes: {names}"
-            )
-            raise ParameterNotCarriedError(msg)
+        _refuse_lead_time_not_published(dataset.name, lead_time)
+
+
+def _refuse_lead_time_not_published(dataset_name: str, lead_time: DwdDmoLeadTime) -> None:
+    """Raise where a product publishes no run of the lead time: `icon_eu` has the short one alone.
+
+    The one rule of `values` and of `available_issues`: listing the runs of a lead time that is not published answered
+    an empty list, which reads as "no runs issued" (GH-4552).
+
+    Raises:
+        ParameterNotCarriedError: the product publishes no run of the lead time, naming those it does
+
+    """
+    published = _LEAD_TIMES_PUBLISHED.get(dataset_name, ())
+    if published and lead_time not in published:
+        names = ", ".join(_LEAD_TIME_NAMES[time] for time in published)
+        msg = (
+            f"DWD DMO's {dataset_name} publishes no {lead_time.value:03d} h run, "
+            f"lead_time='{lead_time.name.lower()}'; it publishes: {names}"
+        )
+        raise ParameterNotCarriedError(msg)
 
 
 class DwdDmoValues(TimeseriesValues[DatasetModel]):
@@ -769,10 +783,16 @@ class DwdDmoRequest(TimeseriesRequest):
         Returns:
             The run start times, tz-aware UTC, deduplicated and ascending.
 
+        Raises:
+            ParameterNotCarriedError: the product publishes no run of `lead_time` (`icon_eu` has the short one alone),
+                as `values` refuses it, rather than an empty list that reads as no runs (GH-4552).
+
         """
         group = parse_enumeration_from_template(station_group, DwdDmoStationGroup) or DwdDmoStationGroup.SINGLE_STATIONS
         lead = parse_enumeration_from_template(lead_time, DwdDmoLeadTime) if lead_time is not None else None
         name_original = dataset.name_original if isinstance(dataset, DatasetModel) else str(dataset)
+        if lead is not None:
+            _refuse_lead_time_not_published(name_original, lead)
         url = urljoin("https://opendata.dwd.de", _dmo_kmz_path(name_original, group, station_id))
         urls = list_remote_files_fsspec(url, settings, CacheExpiry.NO_CACHE)
         if not urls:
@@ -826,6 +846,7 @@ class DwdDmoRequest(TimeseriesRequest):
                 issue = parse_enumeration_from_template(issue, DwdForecastDate)
         if issue is not DwdForecastDate.LATEST:
             if isinstance(issue, str):
+                refuse_span_with_offset(issue, "issue")
                 try:
                     issue = dt.datetime.fromisoformat(issue)
                 except ValueError as e:
