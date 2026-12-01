@@ -494,7 +494,7 @@ describe('the stations table', () => {
     expect(analysis.stationDatasets).toEqual({ 'dwd.observation': ['daily/climate_summary'] })
     // the condition filters the list here: it is not sent anywhere
     expect(analysis.sent).toEqual([])
-    expect(analysis.local).toEqual([{ reason: 'stations', columns: ['stations.name'] }])
+    expect(analysis.local).toEqual([{ reason: 'stations', columns: ['wetterdienst.dwd.observation.stations.name'] }])
   })
 
   it('read with values tables of two datasets is the lists of both', async () => {

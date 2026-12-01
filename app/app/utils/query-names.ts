@@ -1,5 +1,5 @@
 import type { QueryCatalog, TableShape } from './query-catalog'
-import type { SqlToken } from './query-sql'
+import type { SqlToken, TableSource } from './query-sql'
 import { engineTable, LONG_PART, NAME_ROOT, nearest, networkKey, STATIONS_TABLE, writtenName } from './query-catalog'
 import { QueryRefused } from './query-planner'
 import { readSql, tokenizeSql, UnreadableQuery } from './query-sql'
@@ -194,22 +194,22 @@ function resolveChain(chain: Chain, catalog: QueryCatalog): { table: NamedTable,
  * are the offsets the reader recorded the sources at; by default read here). The coverage of the networks the query names (`networksOf`)
  * must have been read.
  */
-export function rewriteNames(sql: string, catalog: QueryCatalog, sources?: ReadonlySet<number>): Rewritten {
+export function rewriteNames(sql: string, catalog: QueryCatalog, sources?: ReadonlyMap<number, TableSource>): Rewritten {
   const replacements: Replacement[] = []
   const tables = new Map<string, NamedTable>()
   const tokens = tokenizeSql(sql)
   refuseQueryStatements(sql, tokens)
   // the reader's, after the friendlier refusal above: it cannot read what that refuses
-  let recorded: ReadonlySet<number> | undefined = sources
+  let recorded: ReadonlyMap<number, TableSource> | undefined = sources
   if (!recorded) {
     try {
-      recorded = readSql(sql).sources as Set<number>
+      recorded = readSql(sql).sources as Map<number, TableSource>
     }
     catch (error) {
       // a text the reader cannot read (`FROM wetterdienst.`) has a name that is refused for what it is below, before this is asked
       if (!(error instanceof UnreadableQuery))
         throw error
-      recorded = new Set()
+      recorded = new Map()
     }
   }
   for (const chain of chainsOf(tokens)) {
@@ -224,7 +224,15 @@ export function rewriteNames(sql: string, catalog: QueryCatalog, sources?: Reado
     }
     const last = chain.tokens[consumed - 1]!
     const quote = (part: string) => `"${part.replace(/"/g, '""')}"`
-    replacements.push({ start: chain.tokens[0]!.start, end: last.end, text: [table.provider, table.network, table.table].map(quote).join('.'), table })
+    // A source that has no alias of its own gets one that is its written name, as one identifier, and the name as the qualifier of a column
+    // is that identifier: DuckDB takes no star qualified by three parts (`"dwd"."observation"."daily/x".*`), and so every use of the name
+    // has the table's name for DuckDB too, in what it says of an error. A source with an alias of its own is the three parts it was.
+    const source = recorded!.get(chain.tokens[0]!.start)
+    const alias = quote(table.written)
+    const text = source
+      ? [table.provider, table.network, table.table].map(quote).join('.') + (source.aliased ? '' : ` AS ${alias}`)
+      : alias
+    replacements.push({ start: chain.tokens[0]!.start, end: last.end, text, table })
     if (!tables.has(table.written))
       tables.set(table.written, table)
   }
@@ -247,9 +255,12 @@ export function unmapNames(message: string, rewritten: Rewritten): string {
     return message
   // the name DuckDB gives a table, the longest first, and what the page calls it
   const forms = new Map<string, string>()
-  for (const { table } of rewritten.replacements) {
+  for (const { table, text } of rewritten.replacements) {
     const quoted = (part: string) => `"${part.replace(/"/g, '""')}"`
     for (const form of [
+      // what was written in place of the name, with the alias of a source that had none, and the alias as a qualifier
+      text,
+      quoted(table.written),
       [table.provider, table.network, table.table].map(quoted).join('.'),
       `${table.provider}.${table.network}.${quoted(table.table)}`,
       `${table.provider}.${table.network}.${table.table}`,

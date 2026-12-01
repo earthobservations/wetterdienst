@@ -424,8 +424,14 @@ interface Reader {
   /** The SELECTs found, each with the tables and conditions of its own scope */
   nodes: Node[]
   ctes: { key: string }[]
-  /** Where each name of the page's tables that stands as a source of a FROM or a JOIN begins in the text: the first token's offset */
-  sources: Set<number>
+  /** The names of the page's tables that stand as a source of a FROM or a JOIN, by the offset of the first token */
+  sources: Map<number, TableSource>
+}
+
+/** A source of a FROM or a JOIN that is named by the page's own names: where its name ends, and whether the query gave it an alias */
+export interface TableSource {
+  end: number
+  aliased: boolean
 }
 
 const QUERY_START = ['SELECT', 'WITH', 'FROM', 'VALUES', 'PIVOT', 'UNPIVOT', 'TABLE']
@@ -634,7 +640,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
           result.schema_name = ''
           result.table_name = path.join('.')
           result.wetterdienst = path.slice(1)
-          reader.sources.add(token.start)
+          hide(result, 'source_at', [token.start, tableToken!.end])
         }
       }
     }
@@ -673,6 +679,8 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
         at++
       }
     }
+    if (result.source_at)
+      reader.sources.set(result.source_at[0], { end: result.source_at[1], aliased: Boolean(result.alias) })
     return result
   }
 
@@ -739,7 +747,7 @@ function readFrom(reader: Reader, tokens: Token[]): Node {
  * `where_clause`), and the names of the CTEs. Throws {@link UnreadableQuery} for a text with a bracket or a quote never closed.
  */
 export function readSql(sql: string): Node {
-  const reader: Reader = { nodes: [], ctes: [], sources: new Set() }
+  const reader: Reader = { nodes: [], ctes: [], sources: new Map() }
   const tokens = tokenizeSql(sql)
   readQuery(reader, tokens)
   const tree: Node = { type: 'QUERY', cte_map: { map: reader.ctes }, nodes: reader.nodes }

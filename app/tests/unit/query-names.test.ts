@@ -1,5 +1,6 @@
+import type { QueryCatalog } from '../../app/utils/query-catalog'
 import { describe, expect, it } from 'vitest'
-import { wideColumns } from '../../app/utils/query-catalog'
+import { STATIONS_COLUMNS, wideColumns } from '../../app/utils/query-catalog'
 import { QueryEngine } from '../../app/utils/query-engine'
 import { chainsOf, networksOf, refuseQueryStatements, rewriteNames, unmapNames } from '../../app/utils/query-names'
 import { QueryRefused } from '../../app/utils/query-planner'
@@ -22,14 +23,17 @@ const WIDE = 'wetterdienst.dwd.observation.daily.climate_summary'
 
 describe('the names of the page\'s tables, written as DuckDB holds them', () => {
   it.each([
-    ['stations', `SELECT * FROM wetterdienst.dwd.observation.stations`, `SELECT * FROM "dwd"."observation"."stations"`],
-    ['a wide table', `SELECT * FROM ${WIDE}`, `SELECT * FROM "dwd"."observation"."daily/climate_summary"`],
-    ['a long table', `SELECT * FROM ${WIDE}.long`, `SELECT * FROM "dwd"."observation"."daily/climate_summary/long"`],
-    ['a resolution that begins with a digit', `SELECT * FROM wetterdienst.dwd.observation.10_minutes.precipitation`, `SELECT * FROM "dwd"."observation"."10_minutes/precipitation"`],
-    ['quoted parts, any case', `SELECT * FROM "WetterDienst"."DWD".observation."Daily"."Climate_Summary"."LONG"`, `SELECT * FROM "dwd"."observation"."daily/climate_summary/long"`],
-    ['spaces and comments between the parts', `SELECT * FROM wetterdienst . dwd /* x */ . observation\n.daily . climate_summary`, `SELECT * FROM "dwd"."observation"."daily/climate_summary"`],
-    ['a column after the name', `SELECT ${WIDE}.precipitation_height, ${WIDE}.long.x FROM ${WIDE}`, `SELECT "dwd"."observation"."daily/climate_summary".precipitation_height, "dwd"."observation"."daily/climate_summary/long".x FROM "dwd"."observation"."daily/climate_summary"`],
-    ['a column of stations', `SELECT wetterdienst.dwd.observation.stations.name FROM wetterdienst.dwd.observation.stations`, `SELECT "dwd"."observation"."stations".name FROM "dwd"."observation"."stations"`],
+    ['stations', `SELECT * FROM wetterdienst.dwd.observation.stations`, `SELECT * FROM "dwd"."observation"."stations" AS "wetterdienst.dwd.observation.stations"`],
+    ['a wide table', `SELECT * FROM ${WIDE}`, `SELECT * FROM "dwd"."observation"."daily/climate_summary" AS "${WIDE}"`],
+    ['a long table', `SELECT * FROM ${WIDE}.long`, `SELECT * FROM "dwd"."observation"."daily/climate_summary/long" AS "${WIDE}.long"`],
+    ['a resolution that begins with a digit', `SELECT * FROM wetterdienst.dwd.observation.10_minutes.precipitation`, `SELECT * FROM "dwd"."observation"."10_minutes/precipitation" AS "wetterdienst.dwd.observation.10_minutes.precipitation"`],
+    ['quoted parts, any case', `SELECT * FROM "WetterDienst"."DWD".observation."Daily"."Climate_Summary"."LONG"`, `SELECT * FROM "dwd"."observation"."daily/climate_summary/long" AS "${WIDE}.long"`],
+    ['spaces and comments between the parts', `SELECT * FROM wetterdienst . dwd /* x */ . observation\n.daily . climate_summary`, `SELECT * FROM "dwd"."observation"."daily/climate_summary" AS "${WIDE}"`],
+    ['a column after the name', `SELECT ${WIDE}.precipitation_height, ${WIDE}.long.x FROM ${WIDE}`, `SELECT "${WIDE}".precipitation_height, "${WIDE}.long".x FROM "dwd"."observation"."daily/climate_summary" AS "${WIDE}"`],
+    ['a star of the name, in COLUMNS too', `SELECT ${WIDE}.*, COLUMNS(${WIDE}.*) FROM ${WIDE}`, `SELECT "${WIDE}".*, COLUMNS("${WIDE}".*) FROM "dwd"."observation"."daily/climate_summary" AS "${WIDE}"`],
+    ['two sources of one table part in two networks', `SELECT * FROM wetterdienst.dwd.observation.daily.climate_summary, wetterdienst.noaa.ghcn.daily.data`, `SELECT * FROM "dwd"."observation"."daily/climate_summary" AS "${WIDE}", "noaa"."ghcn"."daily/data" AS "wetterdienst.noaa.ghcn.daily.data"`],
+    ['a source of its own alias keeps it', `SELECT x.station_id FROM ${WIDE} x`, `SELECT x.station_id FROM "dwd"."observation"."daily/climate_summary" x`],
+    ['a column of stations', `SELECT wetterdienst.dwd.observation.stations.name FROM wetterdienst.dwd.observation.stations`, `SELECT "wetterdienst.dwd.observation.stations".name FROM "dwd"."observation"."stations" AS "wetterdienst.dwd.observation.stations"`],
     ['an alias after it', `SELECT w.station_id FROM ${WIDE} AS w JOIN ${WIDE}.long l USING (station_id)`, `SELECT w.station_id FROM "dwd"."observation"."daily/climate_summary" AS w JOIN "dwd"."observation"."daily/climate_summary/long" l USING (station_id)`],
   ])('%s', (_name, sql, expected) => {
     expect(rewriteNames(sql, CATALOG).sql).toBe(expected)
@@ -149,9 +153,10 @@ describe('the statements of a table that the page does not read', () => {
 
 describe('the invariant: a name that is rewritten stands where a source of it was recorded', () => {
   const at = (sql: string) => sql.indexOf('wetterdienst')
+  const sourcesAt = (offsets: number[]) => new Map(offsets.map(offset => [offset, { end: offset, aliased: false }]))
   const refusedAs = (sql: string, sources: number[]) => {
     try {
-      rewriteNames(sql, CATALOG, new Set(sources))
+      rewriteNames(sql, CATALOG, sourcesAt(sources))
     }
     catch (error) {
       expect(error).toBeInstanceOf(QueryRefused)
@@ -170,15 +175,15 @@ describe('the invariant: a name that is rewritten stands where a source of it wa
 
   it('lets a name through that has its source recorded, or is the qualifier of a column', () => {
     const sql = `SELECT ${WIDE}.precipitation_height, ${WIDE}.long.x FROM ${WIDE}`
-    expect(() => rewriteNames(sql, CATALOG, new Set([sql.lastIndexOf('wetterdienst')]))).not.toThrow()
-    expect(() => rewriteNames(`SELECT * FROM ${WIDE}`, CATALOG, new Set([at(`SELECT * FROM ${WIDE}`)]))).not.toThrow()
+    expect(() => rewriteNames(sql, CATALOG, sourcesAt([sql.lastIndexOf('wetterdienst')]))).not.toThrow()
+    expect(() => rewriteNames(`SELECT * FROM ${WIDE}`, CATALOG, sourcesAt([at(`SELECT * FROM ${WIDE}`)]))).not.toThrow()
   })
 
   it('has the reader record the sources: every FROM, JOIN, comma, bracketed join, CTE and subquery of the names, and no other', () => {
     const sql = `WITH c AS (SELECT * FROM ${WIDE} a) SELECT (SELECT 1 FROM ${WIDE} b), x.${WIDE} FROM ${WIDE} d JOIN (${WIDE} e JOIN ${WIDE}.long f ON 1 = 1) ON 1 = 1, wetterdienst.dwd.observation.stations s`
     const starts = [...sql.matchAll(/(?<![.\w])wetterdienst/g)].map(match => match.index!)
     // the one after `x.` is no name (a part of another), and the rest are sources
-    expect([...readSql(sql).sources].sort((a, b) => a - b)).toEqual(starts.filter(start => sql[start - 1] !== '.'))
+    expect([...readSql(sql).sources.keys()].sort((a, b) => a - b)).toEqual(starts.filter(start => sql[start - 1] !== '.'))
     expect(starts).toHaveLength(6)
   })
 
@@ -232,6 +237,46 @@ describe('what DuckDB says about a query, in the names the query wrote', () => {
     // DuckDB cuts the start of a long line short, so the first table's name may be cut with it
     expect(mapped).toContain(`${WIDE} w ON l.nope`)
     expect(mapped).not.toMatch(/"dwd"\."observation"/)
+  })
+
+  it('has DuckDB take the aliases of sources with no alias of their own: a star of the name, a source of one table part in two networks, a correlated subquery', async () => {
+    const both: QueryCatalog = {
+      ...CATALOG,
+      'noaa.ghcn': { ...CATALOG['noaa.ghcn']!, datasets: [{ ...dataset, key: 'daily/climate_summary', parameters: dataset.parameters.slice(0, 2) }] },
+    }
+    const engine = await QueryEngine.start(await nodeBackend())
+    const columns = (key: string) => wideColumns(both[key]!.datasets![0]!)
+    const placeholders = [
+      { provider: 'dwd', network: 'observation', table: 'daily/climate_summary', columns: columns('dwd.observation') },
+      { provider: 'noaa', network: 'ghcn', table: 'daily/climate_summary', columns: columns('noaa.ghcn') },
+      { provider: 'dwd', network: 'observation', table: 'stations', columns: STATIONS_COLUMNS },
+    ]
+    const N = 'wetterdienst.noaa.ghcn.daily.climate_summary'
+    for (const sql of [
+      `SELECT ${WIDE}.*, COLUMNS(${WIDE}.*) FROM ${WIDE}`,
+      `SELECT ${WIDE}.station_id, ${N}.station_id AS other FROM ${WIDE}, ${N} WHERE ${WIDE}.timestamp = ${N}.timestamp`,
+      `SELECT (SELECT count(*) FROM ${N} c WHERE c.station_id = ${WIDE}.station_id) FROM ${WIDE}`,
+      `SELECT wetterdienst.dwd.observation.stations.* FROM wetterdienst.dwd.observation.stations`,
+    ])
+      await expect(engine.check(rewriteNames(sql, both).sql, placeholders)).resolves.toBeUndefined()
+    // the same table twice with no alias is DuckDB's own ambiguity, in the name the query wrote
+    const twice = rewriteNames(`SELECT ${WIDE}.station_id FROM ${WIDE}, ${WIDE}`, both)
+    await expect(engine.check(twice.sql, placeholders)).rejects.toThrowError(/mbiguous/)
+    await engine.close()
+  })
+
+  it('shows the written name and not the alias made for it in what DuckDB says of the query, the caret still under what it points at', async () => {
+    const engine = await QueryEngine.start(await nodeBackend())
+    const rewritten = rewriteNames(`SELECT ${WIDE}.nope, 1 FROM ${WIDE} WHERE ${WIDE}.station_id = 'a'`, CATALOG)
+    const placeholder = [{ provider: 'dwd', network: 'observation', table: 'daily/climate_summary', columns: wideColumns(CATALOG['dwd.observation']!.datasets![0]!) }]
+    const message = await engine.check(rewritten.sql, placeholder).then(() => '', (error: Error) => unmapNames(error.message, rewritten))
+    await engine.close()
+    expect(message).not.toContain('AS "')
+    expect(message).not.toContain('"dwd"."observation"')
+    const [shown, caret] = message.split('\n').slice(-2) as [string, string]
+    // the error is at the column, which begins where the name of its table does, in the name the query wrote
+    const at = caret.indexOf('^')
+    expect(shown.slice(at, at + WIDE.length)).toBe(WIDE)
   })
 
   it('leaves a message with no table in it alone', async () => {
