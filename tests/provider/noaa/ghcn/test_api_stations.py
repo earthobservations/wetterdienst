@@ -4,6 +4,7 @@
 
 import datetime as dt
 import logging
+from collections.abc import Callable
 from io import BytesIO
 from zoneinfo import ZoneInfo
 
@@ -26,6 +27,16 @@ from wetterdienst.provider.noaa.ghcn import NoaaGhcnMetadata, NoaaGhcnRequest
 from wetterdienst.provider.noaa.ghcn.api import LOST_LATITUDE_SIGN_STATIONS, LOST_LONGITUDE_SIGN_STATIONS
 from wetterdienst.util.network import File, download_file
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
+
+
+def _hourly_list_and_inventory(station_list: str) -> Callable[..., File]:
+    """Serve an hourly station list, and the inventory beside it with a row for each of its stations."""
+
+    def download_file(url: str, **_kwargs: object) -> File:
+        content = ghcnh_inventory(station_list) if url.endswith("ghcnh-inventory.txt") else station_list.encode("utf8")
+        return File(url=url, content=BytesIO(content), status=200)
+
+    return download_file
 
 
 @pytest.mark.remote
@@ -630,7 +641,7 @@ def test_noaa_ghcn_hourly_stations_lost_sign(monkeypatch: pytest.MonkeyPatch, de
     """
     monkeypatch.setattr(
         "wetterdienst.provider.noaa.ghcn.api.download_file",
-        lambda url, **_kwargs: File(url=url, content=BytesIO(GHCNH_LOST_SIGN_LIST.encode("utf8")), status=200),
+        _hourly_list_and_inventory(GHCNH_LOST_SIGN_LIST),
     )
     df = NoaaGhcnRequest(parameters=[("hourly", "data")], settings=default_settings).all().df
     assert dict(df.select("station_id", "longitude").rows()) == {
@@ -693,7 +704,7 @@ def test_noaa_ghcn_hourly_stations_lost_sign_hourly_only(
     )
     monkeypatch.setattr(
         "wetterdienst.provider.noaa.ghcn.api.download_file",
-        lambda url, **_kwargs: File(url=url, content=BytesIO(text.encode("utf8")), status=200),
+        _hourly_list_and_inventory(text),
     )
     df = NoaaGhcnRequest(parameters=[("hourly", "data")], settings=default_settings).all().df
     longitudes = dict(df.select("station_id", "longitude").rows())
@@ -821,7 +832,7 @@ def test_noaa_ghcn_hourly_stations_south_latitude(monkeypatch: pytest.MonkeyPatc
     )
     monkeypatch.setattr(
         "wetterdienst.provider.noaa.ghcn.api.download_file",
-        lambda url, **_kwargs: File(url=url, content=BytesIO(text.encode("utf8")), status=200),
+        _hourly_list_and_inventory(text),
     )
     df = NoaaGhcnRequest(parameters=[("hourly", "data")], settings=default_settings).all().df
     assert dict(df.select("station_id", "latitude").rows()) == {
@@ -1493,7 +1504,9 @@ def test_noaa_ghcn_rank_without_any_position_says_so(
     station_list = "\n".join(GHCNH_WITHOUT_POSITION.splitlines()[:4]) + "\n"
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
-        return File(url=url, content=BytesIO(station_list.encode("utf8")), status=200)
+        # the inventory beside the list, which has a row for every station of it
+        content = ghcnh_inventory(station_list) if url.endswith("ghcnh-inventory.txt") else station_list.encode("utf8")
+        return File(url=url, content=BytesIO(content), status=200)
 
     monkeypatch.setattr("wetterdienst.provider.noaa.ghcn.api.download_file", fake_download_file)
     request = NoaaGhcnRequest(parameters=[("hourly", "data")], settings=default_settings)
@@ -1519,7 +1532,9 @@ def test_noaa_ghcn_hourly_stations_minus_99_elevation(
     )
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
-        return File(url=url, content=BytesIO(station_list.encode("utf8")), status=200)
+        # the inventory beside the list, which has a row for every station of it
+        content = ghcnh_inventory(station_list) if url.endswith("ghcnh-inventory.txt") else station_list.encode("utf8")
+        return File(url=url, content=BytesIO(content), status=200)
 
     monkeypatch.setattr("wetterdienst.provider.noaa.ghcn.api.download_file", fake_download_file)
     df = NoaaGhcnRequest(parameters=[("hourly", "data")], settings=default_settings).all().df

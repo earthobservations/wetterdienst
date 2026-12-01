@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import threading
 from contextvars import ContextVar
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -814,7 +815,14 @@ def _month_bounds(lines: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def read_hourly_inventory(settings: Settings) -> pl.DataFrame:
+#: the parsed spans of the hourly inventory by the address of the file, for as long as the cached copy is the same
+#: one: the file is parsed again for every station list built (about 0.8 s, and 370 MB more at the peak), and a
+#: request builds one for each rank, name and values call. One entry, since there is one inventory.
+_HOURLY_SPANS: dict[str, tuple[tuple[object, ...], pl.DataFrame]] = {}
+_HOURLY_SPANS_LOCK = threading.Lock()
+
+
+def read_hourly_inventory(settings: Settings, *, slice_rows: int = _INVENTORY_SLICE_ROWS) -> pl.DataFrame:
     """Read `ghcnh-inventory.txt`: one row per station with its first and last month with reports (GH-4569).
 
     The file has a row per station and year, with the number of reports of each month (`AFI0000OAGN 2012  687 709 ...`,
@@ -822,9 +830,14 @@ def read_hourly_inventory(settings: Settings) -> pl.DataFrame:
     The columns are `station_id`, `first_month` and `last_month`, both the first day of the month as a date: the
     first and the last month in which the station has at least one report, whatever the count. A year with no report
     in any month has no part in it. The numbers of a row are read as numbers, not at a position, so a wider count
-    moves nothing, and a line that is not a station's row (the header) is left out. A file that cannot be read is
-    raised, as the `NoInternetError` or `DownloadError` of its download: a station list that is given its spans by it
-    must never be given none by a failure.
+    moves nothing, and a line that is not a station's row is left out.
+
+    A file that cannot be read is raised, as the `NoInternetError` or `DownloadError` of its download: a station list
+    that is given its spans by it must never be given none by a failure. So is a body that is no inventory, an empty
+    one, a page of an outage (200, HTML) or a file with no header or no row: a `DownloadError` that names the URL.
+
+    The result is kept for as long as the cached copy of the file is the one it was read from (`File.cached_at`), so a
+    list built again in the process does not parse the file again. With the cache off nothing is kept.
     """
     from typing import cast  # noqa: PLC0415
 
@@ -837,47 +850,74 @@ def read_hourly_inventory(settings: Settings) -> pl.DataFrame:
         use_certifi=settings.use_certifi,
     )
     inventory_file.raise_if_exception()
+    key = (str(settings.cache_dir), inventory_file.cached_at, inventory_file.last_modified)
+    if inventory_file.cached_at is not None:
+        with _HOURLY_SPANS_LOCK:
+            kept = _HOURLY_SPANS.get(_HOURLY_INVENTORY_URL)
+        if kept is not None and kept[0] == key:
+            return kept[1]
     # one column, so that nothing is split: the separator is a byte that the file does not hold
-    lines = pl.read_csv(
-        cast("BytesIO", inventory_file.content),
-        has_header=False,
-        separator="\x1f",
-        quote_char=None,
-        new_columns=["line"],
-        schema_overrides={"line": pl.String},
-    )
+    try:
+        lines = pl.read_csv(
+            cast("BytesIO", inventory_file.content),
+            has_header=False,
+            separator="\x1f",
+            quote_char=None,
+            new_columns=["line"],
+            schema_overrides={"line": pl.String},
+        )
+    except pl.exceptions.NoDataError as error:
+        msg = "the inventory is empty"
+        raise DownloadError(_HOURLY_INVENTORY_URL, msg) from error
+    if lines.is_empty() or not lines.item(0, "line").startswith("GHCNh_ID"):
+        msg = "the body is no inventory: it does not begin with the header `GHCNh_ID YEAR JAN ...`"
+        raise DownloadError(_HOURLY_INVENTORY_URL, msg)
     # in slices, so that the numbers of the million rows are never all in memory at once
     bounds = (
-        pl.concat(_month_bounds(chunk) for chunk in lines.iter_slices(_INVENTORY_SLICE_ROWS))
+        pl.concat(_month_bounds(chunk) for chunk in lines.iter_slices(slice_rows))
         .group_by("station_id")
         .agg(pl.col("first_month").min(), pl.col("last_month").max())
     )
+    if bounds.is_empty():
+        msg = "the inventory has no row with a report"
+        raise DownloadError(_HOURLY_INVENTORY_URL, msg)
 
     def month_start(column: str) -> pl.Expr:
         return pl.date(pl.col(column) // 12, pl.col(column) % 12 + 1, 1).alias(column)
 
-    return bounds.select("station_id", month_start("first_month"), month_start("last_month")).sort("station_id")
+    spans = bounds.select("station_id", month_start("first_month"), month_start("last_month")).sort("station_id")
+    if inventory_file.cached_at is not None:
+        with _HOURLY_SPANS_LOCK:
+            _HOURLY_SPANS.clear()
+            _HOURLY_SPANS[_HOURLY_INVENTORY_URL] = (key, spans)
+    return spans
+
+
+#: a station has an end only where its last month with reports is this many months before the newest of the inventory
+_CLOSED_MONTHS = 24
 
 
 def _months_to_timestamps(df: pl.DataFrame, now: dt.datetime | None = None) -> pl.DataFrame:
     """Turn the first and last month with reports into `start_timestamp` and `end_timestamp`.
 
-    The record starts on the first day of its first month and ends on the last day of its last. A station that is
-    still reporting has no end, as for one the provider has not closed (GH-2643, as the daily list does): one whose
-    last month is the newest the inventory holds, or the month before it. The newest month is the inventory's own,
-    never later than the current month, since the file is not written with the data (on 2026-12-01 it was last
-    modified 2026-10-21 and its newest month with reports was February 2026): judged by the calendar alone every
-    station would end there, and be left out of a window a year later than that.
+    The record starts on the first day of its first month. It ends on the last day of its last month only where the
+    station is long closed: where that month is at least two years before the newest month of the inventory (never
+    later than the current month); any other station has no end, as one the provider has not closed (GH-2643).
+
+    The file lags by source, not alike: its newest month with reports was February 2026 on 2026-12-01 (modified
+    2026-10-21), and none of the 1,949 USC (COOP) stations has a row after December 2025, although their files run to
+    October 2026. A station that reports has therefore a last month in the inventory up to a year or more before it
+    stopped, and an end there would leave it out of the window rule and the name search while it still has values.
+    Two years is beyond what has been seen to lag, and a station closed for longer is not read for a recent window
+    (the lag of the rule, 366 days, comes on top).
     """
     now = now or dt.datetime.now(dt.UTC)
     this_month = dt.date(now.year, now.month, 1)
     newest = pl.min_horizontal(pl.col("last_month").max(), pl.lit(this_month))
-    still_reporting = pl.col("last_month") >= newest.dt.offset_by("-1mo")
+    closed = pl.col("last_month") <= newest.dt.offset_by(f"-{_CLOSED_MONTHS}mo")
     return df.with_columns(
         pl.col("first_month").cast(pl.Datetime("us")).alias("start_timestamp"),
-        pl.when(~still_reporting)
-        .then(pl.col("last_month").dt.month_end().cast(pl.Datetime("us")))
-        .alias("end_timestamp"),
+        pl.when(closed).then(pl.col("last_month").dt.month_end().cast(pl.Datetime("us"))).alias("end_timestamp"),
     )
 
 

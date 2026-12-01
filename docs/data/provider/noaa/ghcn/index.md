@@ -70,14 +70,24 @@ need no id.
 
 The hourly list (`ghcnh-station-list.csv`) has no record span. `ghcnh-inventory.txt`, beside it (93 MB, a row for each
 station and year with the number of reports of each month), gives it: `start_timestamp` is the first day of the first
-month in which the station has a report, and `end_timestamp` the last day of the last. The file names no element, so it
-cannot filter the stations of a parameter, and a month with a single report counts. A station is still reporting, and
-has no end, where its last month is the newest of the inventory or the month before (and never later than this
-month): NOAA does not rewrite the file with the data (on 2026-12-01 it was last modified 2026-10-21 and its newest
-month with reports was February 2026, 10,313 of the 38,870 stations ending in it or the month before), so the calendar
-alone would end every station there. A station of the list that the inventory has no row for has no span and counts for
-every window, as the whole list did before. The inventory is read once for a list, kept as long as the list is, and
-parsed in about 0.8 s and under 0.5 GB; the search for a WMO, WIGOS or ICAO id does not read it.
+month in which the station has a report. The file names no element, so it cannot filter the stations of a parameter,
+and a month with a single report counts.
+
+`end_timestamp`, the last day of the last month with a report, is set only where the station is long closed: where that
+month is at least two years before the newest month of the inventory (never later than this month). Any other station
+has no end, as one the provider has not closed. The file lags by source, not alike: on 2026-12-01 it was last modified
+2026-10-21 and its newest month with reports was February 2026, and none of the 1,949 USC (COOP) stations has a row
+after December 2025, although their `_por.psv` files run to October 2026. An end at the last month of the file would
+leave such a station out of the window rule and the name search while it has values. Of the 38,870 stations, 21,681
+have an end by this rule and the others have none. A station of the list that the inventory has no row for has no span
+and counts for every window; the real list has none.
+
+The inventory is read with the list (cached as long as the list is) and parsed once per cached copy, in under a second and with about 310 MB more at the peak
+than the 93 MB body held (485 MB in all, from 173 MB); a list built again in the process reuses the result, which is
+38,870 rows, and the second parse that every rank, name or values call made is gone. The cached body is still read
+from disk for each list. A body that is no
+inventory (an empty one, a page of an outage with a 200, a file with no header or no row) is a `DownloadError` that
+names the URL, never a list without spans. The search for a WMO, WIGOS or ICAO id does not read it.
 
 ## Where the daily files are read
 

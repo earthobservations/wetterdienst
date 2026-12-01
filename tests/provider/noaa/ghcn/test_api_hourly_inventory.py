@@ -11,6 +11,7 @@ import pytest
 
 from tests.provider.value_stubs import ghcnh_inventory_row, serve
 from wetterdienst import Settings
+from wetterdienst.exceptions import DownloadError, NoInternetError
 from wetterdienst.model.station_window import station_ids_read
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest, api
 from wetterdienst.ui.limits import selected_station_count
@@ -61,13 +62,13 @@ INVENTORY = (
 )
 
 
-def _serve(monkeypatch: pytest.MonkeyPatch, inventory: str = INVENTORY) -> list[str]:
+def _serve(monkeypatch: pytest.MonkeyPatch, inventory: str = INVENTORY, station_list: str = STATION_LIST) -> list[str]:
     """Serve the list and the inventory above, and return the names of the files asked for."""
     asked: list[str] = []
 
     def download_file(*, url: str, **_: object) -> File:
         asked.append(url.rsplit("/", 1)[-1])
-        content = {"ghcnh-station-list.csv": STATION_LIST, "ghcnh-inventory.txt": inventory}[asked[-1]]
+        content = {"ghcnh-station-list.csv": station_list, "ghcnh-inventory.txt": inventory}[asked[-1]]
         return File(url=url, content=BytesIO(content.encode("utf8")), status=200)
 
     monkeypatch.setattr(api, "download_file", download_file)
@@ -88,27 +89,29 @@ def test_hourly_stations_have_the_span_of_the_months_with_reports(
     assert spans["GMI0000EDDH"][0] == dt.datetime(1928, 4, 1, tzinfo=UTC)
     assert spans["ACM00078861"] == (dt.datetime(1893, 3, 1, tzinfo=UTC), dt.datetime(2007, 8, 31, tzinfo=UTC))
     assert spans["AFA00409814"] == (dt.datetime(2012, 5, 1, tzinfo=UTC), dt.datetime(2013, 6, 30, tzinfo=UTC))
-    assert spans["AGM00060685"] == (dt.datetime(2012, 1, 1, tzinfo=UTC), dt.datetime(2025, 11, 30, tzinfo=UTC))
+    assert spans["AGM00060685"] == (dt.datetime(2012, 1, 1, tzinfo=UTC), None)
     # a gap of years inside a record is no end, nor is a month of a single report
     assert spans["AGM00060676"] == (dt.datetime(2008, 7, 1, tzinfo=UTC), None)
 
 
-def test_hourly_station_still_reporting_has_no_end_by_the_newest_month_of_the_inventory(
+def test_hourly_station_has_an_end_only_where_it_is_long_closed(
     monkeypatch: pytest.MonkeyPatch, default_settings: Settings
 ) -> None:
-    """A station whose last month is the newest of the file, or the month before it, has no end (GH-2643).
+    """A station has an end where its last month is two years or more before the newest of the file, else none.
 
-    The file was last modified 2026-10-21 and its newest month with reports is February 2026: by the calendar of
-    2026-12-01 every station would have ended, and would leave every window a year after that.
+    The file was last modified 2026-10-21 and its newest month with reports is February 2026, and it lags by source:
+    none of the 1,949 USC (COOP) stations has a row after December 2025, though their files run to October 2026.
     """
     _serve(monkeypatch)
     spans = _spans(NoaaGhcnRequest(parameters=[("hourly", "data")], settings=default_settings))
-    # February 2026, the newest month, and January 2026, the month before it
+    # February and January 2026, and November 2025: three months before the newest, still no end
     assert spans["GMI0000EDDH"][1] is None
     assert spans["USW00023174"][1] is None
     assert spans["AGM00060676"][1] is None
-    # November 2025 is three months before it
-    assert spans["AGM00060685"][1] == dt.datetime(2025, 11, 30, tzinfo=UTC)
+    assert spans["AGM00060685"][1] is None
+    # 2013 and 2007 are 12 and 18 years before it
+    assert spans["AFA00409814"][1] == dt.datetime(2013, 6, 30, tzinfo=UTC)
+    assert spans["ACM00078861"][1] == dt.datetime(2007, 8, 31, tzinfo=UTC)
 
 
 def _months(inventory: dict[str, list[tuple[int, int]]]) -> pl.DataFrame:
@@ -123,41 +126,38 @@ def _months(inventory: dict[str, list[tuple[int, int]]]) -> pl.DataFrame:
 
 
 @pytest.mark.parametrize(
-    ("now", "ends"),
+    ("months_before", "end"),
     [
-        # a fresh inventory: the current month and the month before are still reporting, the one before that is not
-        (dt.datetime(2026, 12, 15, tzinfo=UTC), {"current": None, "previous": None, "before": dt.date(2026, 10, 31)}),
-        # the new year: the previous month is December
-        (dt.datetime(2027, 1, 3, tzinfo=UTC), {"current": None, "previous": None, "before": dt.date(2026, 10, 31)}),
+        (0, None),
+        (1, None),
+        (23, None),
+        # exactly two years before the newest month: closed
+        (24, dt.datetime(2024, 2, 29)),  # noqa: DTZ001
+        (25, dt.datetime(2024, 1, 31)),  # noqa: DTZ001
     ],
 )
-def test_hourly_end_of_a_fresh_inventory_is_the_current_or_previous_month(
-    now: dt.datetime, ends: dict[str, dt.date | None]
-) -> None:
-    """Where the inventory is current the rule is the issue's: no end for the current month or the one before."""
-    this_month = (now.year, now.month)
-    previous = (now.year, now.month - 1) if now.month > 1 else (now.year - 1, 12)
-    # the current month is the newest of the inventory, so the calendar and the inventory agree
-    months = _months(
-        {
-            "current": [(2020, 1), this_month],
-            "previous": [(2020, 1), previous],
-            "before": [(2020, 1), (2026, 10)],
-        }
-    )
-    out = api._months_to_timestamps(months, now)  # noqa: SLF001
+def test_hourly_end_is_set_two_years_before_the_newest_month(months_before: int, end: dt.datetime | None) -> None:
+    """A station 1 and 23 months before the newest month has no end, one 24 and 25 months before it has."""
+    # the newest month is February 2026, the station's last month is `months_before` earlier
+    year, month = divmod(2026 * 12 + 1 - months_before, 12)
+    months = _months({"newest": [(2020, 1), (2026, 2)], "station": [(2020, 1), (year, month + 1)]})
+    out = api._months_to_timestamps(months, dt.datetime(2026, 12, 1, tzinfo=UTC))  # noqa: SLF001
     given = dict(zip(out["station_id"], out["end_timestamp"], strict=True))
-    assert {key: None if value is None else value.date() for key, value in given.items()} == ends
+    assert given["newest"] is None
+    assert given["station"] == end
 
 
 def test_hourly_end_is_never_judged_by_a_month_that_has_not_come() -> None:
     """The newest month of an inventory is capped at the current month, so a row in the future ends no station."""
-    months = _months({"future": [(2020, 1), (2027, 6)], "old": [(2020, 1), (2026, 10)]})
+    months = _months(
+        {"future": [(2020, 1), (2027, 6)], "old": [(2020, 1), (2024, 12)], "recent": [(2020, 1), (2025, 1)]}
+    )
     out = api._months_to_timestamps(months, dt.datetime(2026, 12, 1, tzinfo=UTC))  # noqa: SLF001
     given = dict(zip(out["station_id"], out["end_timestamp"], strict=True))
     assert given["future"] is None
-    # October is two months before December: the cap holds the newest at December, so it ends
-    assert given["old"] == dt.datetime(2026, 10, 31, tzinfo=None)  # noqa: DTZ001
+    # December 2024 is two years before the December 2026 that the cap holds the newest at, January 2025 is not
+    assert given["old"] == dt.datetime(2024, 12, 31, tzinfo=None)  # noqa: DTZ001
+    assert given["recent"] is None
 
 
 def test_hourly_station_with_no_row_in_the_inventory_keeps_no_span(
@@ -176,7 +176,7 @@ def test_hourly_station_with_no_row_in_the_inventory_keeps_no_span(
         # 2020: the stations that began in 2025 (Los Angeles) or ended in 2013 or before (Super FOB, Antigua) have no
         # reports around it; the station that has no row in the inventory stays
         ("2020-06-01", "2020-06-02", ["AFA00409951", "AGM00060676", "AGM00060685", "GMI0000EDDH"]),
-        # 2025-12-15: BIDON 5 ended 2025-11-30, a month before, within the lag of a year
+        # 2025-12-15: BIDON 5 stopped being listed in November 2025, which is no end
         (
             "2025-12-15",
             "2025-12-16",
@@ -243,3 +243,169 @@ def test_the_hourly_inventory_is_read_as_numbers_not_at_a_place(monkeypatch: pyt
         ("AAA00000001", dt.date(2021, 3, 1), dt.date(2023, 11, 1)),
         ("AAA00000002", dt.date(1999, 1, 1), dt.date(1999, 1, 1)),
     ]
+
+
+# rows of `ghcnh-station-list.csv` and `ghcnh-inventory.txt` as NOAA publishes them (read 2026-12-01): COOP stations
+# (USC...) have no row after December 2025 in the file, while their `_por.psv` files run to October 2026
+COOP_STATION_LIST = (
+    STATION_LIST.splitlines()[0] + "\n"
+    "ACM00078861,17.1167,-61.7833,10.0,,COOLIDGE FIELD   ANTIGUA (AUX.,,,78861,,AG\n"
+    "GMI0000EDDH,53.6304,9.9882,16.1,,HAMBURG,,,,EDDH,DE\n"
+    "USC00405108,36.2291,-86.318,160.0,TN,LEBANON,,,,,US\n"
+    "USC00476718,43.5306,-89.437,239.3,WI,PORTAGE WWTP,,,,,US\n"
+)
+COOP_INVENTORY = (
+    INVENTORY.splitlines()[0]
+    + "\n"
+    + (
+        # the first and the last year of each COOP station (the years between have reports in every month)
+        "USC00405108 1948      0     0     0     0     0     0     0     0   713   744   720   744\n"
+        "USC00405108 2024      0  2718  2976  2880  2976  2880  2976  2976  2880  2976  2880  2976\n"
+        "USC00405108 2025   2976  2688  2909  2880  2976  2880  2976  2976  2457     0     0     0\n"
+        "USC00476718 1948      0     0     0     0     0     0     0   736   713   744   720   744\n"
+        "USC00476718 2025   2976  2688  2976  2880  2976  2880  2976  2974  2880  2976  2870  2976\n"
+        # the newest month of the file
+        "GMI0000EDDH 1928      0     0     0    30     0     0     0     0     0     0     0     0\n"
+        "GMI0000EDDH 2026   1477  1233     0     0     0     0     0     0     0     0     0     0\n"
+        "ACM00078861 1893      0     0    57    54    57    55    57    56    56    57    54    55\n"
+        "ACM00078861 2007      0     0     0     0     0     0     0     1     0     0     0     0\n"
+    )
+)
+
+
+def test_a_station_the_file_stops_listing_early_is_still_read_for_a_recent_window(
+    monkeypatch: pytest.MonkeyPatch, default_settings: Settings
+) -> None:
+    """The COOP stations the inventory ends in 2025 are read for October 2026, as their files run to it (GH-4569).
+
+    LEBANON's last month is September 2025 and PORTAGE WWTP's December 2025, five and fourteen months before the
+    newest month of the file: no end, so the rule, the name search and the two days of buffer all keep them.
+    """
+    _serve(monkeypatch, COOP_INVENTORY, COOP_STATION_LIST)
+    request = NoaaGhcnRequest(
+        parameters=[("hourly", "data")], start="2026-10-01", end="2026-10-02", settings=default_settings
+    )
+    stations = request.all()
+    spans = _spans(request)
+    assert spans["USC00405108"][1] is None
+    assert spans["USC00476718"][1] is None
+    # ANTIGUA stopped in 2007: out of the window
+    assert station_ids_read(stations) == ["GMI0000EDDH", "USC00405108", "USC00476718"]
+    assert request.filter_by_name("PORTAGE WWTP").df["station_id"].to_list() == ["USC00476718"]
+
+
+@pytest.mark.parametrize(
+    ("body", "reason"),
+    [
+        pytest.param(b"", "empty", id="empty"),
+        pytest.param(
+            b"<html><body><h1>503 Service Unavailable</h1><p>Back at 2026-12-01 12:00</p></body></html>\n",
+            "no inventory",
+            id="outage-page",
+        ),
+        pytest.param(
+            b"GHCNh_ID    YEAR    JAN   FEB   MAR   APR   MAY   JUN   JUL   AUG   SEP   OCT   NOV   DEC\n",
+            "no row",
+            id="header-only",
+        ),
+        pytest.param(
+            b"AAA00000001 2020      1     1     1     1     1     1     1     1     1     1     1     1\n",
+            "no inventory",
+            id="no-header",
+        ),
+    ],
+)
+def test_a_body_that_is_no_inventory_is_a_download_error_that_names_the_url(
+    monkeypatch: pytest.MonkeyPatch, body: bytes, reason: str
+) -> None:
+    """An outage page with a 200, an empty body or a file without header or rows is no inventory, never no spans."""
+    serve(monkeypatch, api, {"ghcnh-inventory": body})
+    with pytest.raises(DownloadError, match=r"ghcnh-inventory\.txt") as excinfo:
+        api.read_hourly_inventory(Settings(cache_disable=True))
+    assert reason in str(excinfo.value)
+
+
+def test_a_listing_failure_of_the_inventory_is_raised_as_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A download that failed raises its own error, not the one of a body that is no inventory."""
+    error = NoInternetError("No internet connection: could not reach https://www.ncei.noaa.gov/x")
+
+    def download_file(*, url: str, **_: object) -> File:
+        return File(url=url, content=error, status=0)
+
+    monkeypatch.setattr(api, "download_file", download_file)
+    with pytest.raises(NoInternetError):
+        api.read_hourly_inventory(Settings(cache_disable=True))
+
+
+def _count_parses(monkeypatch: pytest.MonkeyPatch, cached_at: list[float | None]) -> list[int]:
+    """Serve the inventory as the cache would, a copy made at `cached_at[0]`, and count the slices that are parsed."""
+    parsed = [0]
+    original = api._month_bounds  # noqa: SLF001
+
+    def month_bounds(lines: pl.DataFrame) -> pl.DataFrame:
+        parsed[0] += 1
+        return original(lines)
+
+    def download_file(*, url: str, **_: object) -> File:
+        return File(url=url, content=BytesIO(INVENTORY.encode("utf8")), status=200, cached_at=cached_at[0])
+
+    monkeypatch.setattr(api, "_month_bounds", month_bounds)
+    monkeypatch.setattr(api, "download_file", download_file)
+    api._HOURLY_SPANS.clear()  # noqa: SLF001
+    return parsed
+
+
+def test_the_hourly_inventory_is_parsed_once_for_as_long_as_the_cached_copy_is_the_same(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A list built again in the process does not parse the file again; a new copy of it is parsed, and one is kept."""
+    cached_at: list[float | None] = [1000.0]
+    parsed = _count_parses(monkeypatch, cached_at)
+    settings = Settings(cache_disable=False)
+    first = api.read_hourly_inventory(settings)
+    after_one = parsed[0]
+    assert after_one > 0
+    assert api.read_hourly_inventory(settings).equals(first)
+    assert parsed[0] == after_one
+    # a copy made later is another file
+    cached_at[0] = 2000.0
+    api.read_hourly_inventory(settings)
+    assert parsed[0] == 2 * after_one
+    # and what is kept does not grow
+    assert len(api._HOURLY_SPANS) == 1  # noqa: SLF001
+    api._HOURLY_SPANS.clear()  # noqa: SLF001
+
+
+def test_the_hourly_inventory_is_not_kept_where_the_cache_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A body that is not held in the cache (`cached_at` None) is parsed every time and keeps nothing."""
+    parsed = _count_parses(monkeypatch, [None])
+    settings = Settings(cache_disable=True)
+    api.read_hourly_inventory(settings)
+    once = parsed[0]
+    api.read_hourly_inventory(settings)
+    assert parsed[0] == 2 * once
+    assert not api._HOURLY_SPANS  # noqa: SLF001
+
+
+def test_the_first_and_last_month_of_a_station_are_taken_across_the_slices_that_hold_its_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A station's rows may lie in several slices of the file: the earliest first month and the latest last win."""
+    inventory = (
+        "GHCNh_ID    YEAR    JAN   FEB   MAR   APR   MAY   JUN   JUL   AUG   SEP   OCT   NOV   DEC\n"
+        + ghcnh_inventory_row("AAA00000001", 2020, [0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        + ghcnh_inventory_row("BBB00000002", 2015, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3])
+        + ghcnh_inventory_row("AAA00000001", 2018, [0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        + ghcnh_inventory_row("BBB00000002", 2016, [0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0])
+        + ghcnh_inventory_row("AAA00000001", 2022, [0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0])
+        + ghcnh_inventory_row("BBB00000002", 2014, [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0])
+    )
+    serve(monkeypatch, api, {"ghcnh-inventory": inventory.encode("utf8")})
+    expected = [
+        ("AAA00000001", dt.date(2018, 2, 1), dt.date(2022, 9, 1)),
+        ("BBB00000002", dt.date(2014, 10, 1), dt.date(2016, 5, 1)),
+    ]
+    # every row in a slice of its own, and the rows of a station never in one slice
+    assert api.read_hourly_inventory(Settings(cache_disable=True), slice_rows=1).rows() == expected
+    assert api.read_hourly_inventory(Settings(cache_disable=True), slice_rows=2).rows() == expected
+    assert api.read_hourly_inventory(Settings(cache_disable=True)).rows() == expected
