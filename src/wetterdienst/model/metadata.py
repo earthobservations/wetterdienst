@@ -416,7 +416,7 @@ _FIT_BUDGETS = (350, 300, 250, 200)
 # the closest names and the hints of the unknown names of a request that is being fitted, which do not depend on the
 # characters the names may take: every step of `_fit_problems` writes the same ones again, and ranking them is what
 # takes the time (difflib, for each name in turn)
-_RANKINGS: ContextVar[dict[tuple, tuple[str, list[Any]]] | None] = ContextVar("_RANKINGS", default=None)
+_RANKINGS: ContextVar[dict[tuple, tuple[str, list[Any], str, str]] | None] = ContextVar("_RANKINGS", default=None)
 # where the names are, said once at the end of the problems of a request of several unknown names
 _COVERAGE_TAIL = "`coverage` lists all the names"
 
@@ -452,22 +452,25 @@ def _ranked(item: str, models: list[_NamedModel], bucket: Callable[[_NamedModel]
     return sorted(models, key=lambda model: (bucket(model), -round(_closeness(item, model), 6), model.name))
 
 
-def _names_text(kind: str, ranked: list[_NamedModel], budget: int) -> str:
+def _names_text(kind: str, ranked: list[_NamedModel], budget: int, form: str = "", *, closest: bool = True) -> str:
     """List the names of a not-found message, closest first, within `budget` characters, none for a `budget` of 0.
 
     Whole as `Available <kind>: ...` where they fit, else the closest ones and how many there are in all, with where
     they are listed: `coverage` is a command, a route and a tool on every surface. A list with an entry that has a
     source code says in its header what the brackets are (`Available parameters (source code in brackets): ...`); the
-    header is not counted in the budget, as it was not before.
+    header is not counted in the budget, as it was not before. `form` is what to write in front of a name to make it a
+    request (`daily/data/`, `_one_dataset_prefix`): it is said before the list, once, and not by every entry. A list
+    that is not ranked by a name (`closest` off) is `Available` also where it is cut.
     """
     if budget <= 0:
         return ""
     labels = [_label(model) for model in ranked]
+    said = f" Write '{form}<name>'." if form else ""
     total = len(labels)
 
     def header(listed: list[str], word: str) -> str:
         coded = any(" (" in label for label in listed)
-        return f" {word} {kind}{f' {_CODE_HEADER}' if coded else ''}:"
+        return f"{said} {word} {kind}{f' {_CODE_HEADER}' if coded else ''}:"
 
     if sum(len(label) + 2 for label in labels) <= budget:
         return f"{header(labels, 'Available')} {', '.join(labels)}"
@@ -478,7 +481,8 @@ def _names_text(kind: str, ranked: list[_NamedModel], budget: int) -> str:
             break
         shown.append(label)
         used += len(label) + 2
-    return f"{header(shown, 'Closest')} {', '.join(shown)} ({total} in all; `coverage` lists them all)"
+    word = "Closest" if closest else "Available"
+    return f"{header(shown, word)} {', '.join(shown)} ({total} in all; `coverage` lists them all)"
 
 
 def _whole_strings(item: str, datasets: Iterable[DatasetModel], parameter: str) -> list[tuple[DatasetModel, str]]:
@@ -545,6 +549,38 @@ def _said_of_other_resolutions(
     return f"{sentence} There: {offered}." if has_hint else f"{sentence} Did you mean {offered}?"
 
 
+def _one_dataset_prefix(kind: str, dataset: DatasetModel | None) -> str:
+    """Write `resolution/dataset/` of a parameter's dataset where its resolution has no other dataset, else nothing.
+
+    At such a resolution (Geosphere's and the EA's `daily/data`, SMHI's) the dataset of a request is no choice, so
+    what a caller gets wrong is the parameter, and what it needs to write is the whole string: a model that is told
+    `precipitation_amount` writes `precipitation_amount`, a name that is no request, and goes to `coverage` (GH-4575).
+    A resolution of several datasets keeps the bare name: the caller has to choose the dataset.
+    """
+    if kind != "parameters" or dataset is None or dataset.resolution is None:
+        return ""
+    if len(dataset.resolution.datasets) != 1:
+        return ""
+    return f"{dataset.resolution.name}/{dataset.name}/"
+
+
+def _write_after_rename(named: re.Match[str] | None, prefix: str) -> str:
+    """Say what to write for the name a rename gives, in the whole form of a resolution of one dataset, else nothing."""
+    return f" Write '{prefix}{named.group(1)}'." if prefix and named else ""
+
+
+def _written_whole(name: str, models: list[_NamedModel], prefix: str) -> str:
+    """Write a name the spelling hint offers as the whole string to write, where the dataset is no choice (`prefix`).
+
+    The name is the parameter's own or its source's code; the whole string is that of the parameter either names,
+    so what is hinted is as before, in the form a request takes (GH-4575).
+    """
+    if not prefix:
+        return name
+    own = next((model.name for model in models if name in _names(model)), name)
+    return f"{prefix}{own}"
+
+
 def _suggestion_and_ranking(
     kind: str,
     item: str,
@@ -567,7 +603,9 @@ def _suggestion_and_ranking(
        or the name itself where it is the parameter written in the place of the dataset (`daily/temperature_air_2m`);
        for a parameter that is not found, the parameter itself (`daily/data/temperature_air_mean_2m`, GH-4466);
     3. the closest name by spelling. A parameter's or a dataset's has to be of the same quantity (see
-       `_keeps_the_quantity`); where it is not, nothing is guessed.
+       `_keeps_the_quantity`); where it is not, nothing is guessed. At a resolution with one dataset a parameter's
+       hint is written whole (`_written_whole`, `_one_dataset_prefix`, GH-4575), the parameter its code names if it
+       is a code; where there is none the list of names says how to write one.
 
     A dataset that is not found but is one of another resolution (`daily/air_temperature`, a dataset of `hourly` and
     `10_minutes`) is said to be that (`_of_other_resolutions`), after the hint of this resolution (its whole strings or
@@ -586,10 +624,13 @@ def _suggestion_and_ranking(
         _renamed_hint(item_search, {model.name.lower() for model in models}, dataset) if kind == "parameters" else ""
     )
     suggestion = renamed
+    prefix = _one_dataset_prefix(kind, dataset)
     if kind == "resolutions" and RENAMED_RESOLUTIONS.get(item_search) in candidates:
         suggestion = f" It was renamed to '{RENAMED_RESOLUTIONS[item_search]}'."
     named_by_rename = re.search(r"'([^']+)'", renamed)
     hinted = {named_by_rename.group(1)} if named_by_rename else set()
+    # the rename text is as it was; what to write is said after it, whole where the dataset is no choice
+    suggestion += _write_after_rename(named_by_rename, prefix)
     holders: set[str] = set()
     offered_here = 0
     where_it_is, whole_there = (
@@ -614,7 +655,7 @@ def _suggestion_and_ranking(
             # a near spelling of another quantity is no hint, the list of available names is the answer then
             candidates = [candidate for candidate in candidates if _keeps_the_quantity(item_search, candidate)]
         close = difflib.get_close_matches(item_search, candidates, n=1, cutoff=_SUGGESTION_CUTOFF)
-        suggestion = f" Did you mean '{close[0]}'?" if close else ""
+        suggestion = f" Did you mean '{_written_whole(close[0], models, prefix)}'?" if close else ""
         hinted = set(close)
     suggestion += _said_of_other_resolutions(where_it_is, whole_there, hints - offered_here, has_hint=bool(suggestion))
 
@@ -630,6 +671,36 @@ def _suggestion_and_ranking(
     return suggestion, _ranked(item_search, models, bucket)
 
 
+def _the_one_dataset(kind: str, models: list[_NamedModel], *, as_request: bool) -> DatasetModel | None:
+    """Give the one dataset of a resolution, where a dataset that was not found was asked for in a request and it is."""
+    if kind != "datasets" or not as_request or len(models) != 1:
+        return None
+    only = models[0]
+    return only if isinstance(only, DatasetModel) and only.resolution is not None else None
+
+
+def _no_dataset_here(item: str, parameter: str | None, dataset: DatasetModel) -> tuple[str, list[ParameterModel], str]:
+    """Say that a dataset a request names is none of a resolution that has one, and list the parameters of the one.
+
+    Where a resolution has one dataset what a caller gets wrong in the place of the dataset is no choice of dataset
+    but a parameter written there (`daily/flow`), another provider's dataset (`daily/climate_summary`) or the network
+    for the dataset (`daily/hydrology/flow`, whose last part is the parameter): 10 of the 11 refusals of the
+    measurement of GH-4575 that had no whole string. The text says that the dataset of the resolution is the one, and
+    the parameters are listed, closest first to the parameter written (the name itself, or the part after the dataset),
+    with how to write one. Nothing is guessed: a provider's or a network's name is the usual input in that place, and
+    the matcher of a parameter's name would read it as the parameter of a short code. Gives the sentence, the
+    parameters ranked and the form to write.
+    """
+    resolution = dataset.resolution
+    wanted = (parameter or item).strip().lower()
+
+    def bucket(model: ParameterModel) -> int:
+        return 2 if _keeps_the_quantity(wanted, model.name.lower(), strict=True) else 3
+
+    sentence = f" It is no dataset of '{resolution.name}', whose one dataset is '{dataset.name}'."
+    return sentence, _ranked(wanted, list(dataset), bucket), f"{resolution.name}/{dataset.name}/"
+
+
 def _hint_and_names(
     kind: str,
     item: str,
@@ -639,23 +710,35 @@ def _hint_and_names(
     budget: int = _NAMES_BUDGET,
     hints: int = _HINTS_SHOWN,
     elsewhere: Iterable[ResolutionModel] = (),
+    *,
+    as_request: bool = False,
 ) -> tuple[str, str]:
     """Write what follows the name in the message of a name that no model matched: a hint, and the names.
 
     See `_suggestion_and_ranking`; `budget` is the characters of the names (none for 0). While a request is fitted
-    (`_fit_problems`) the hint and the ranking of a name are kept, as only the names that are told change.
+    (`_fit_problems`) the hint and the ranking of a name are kept, as only the names that are told change. A dataset
+    that was asked for in a request (`as_request`) of a resolution that has one, and that no hint was found for, is
+    said to be none (`_no_dataset_here`), and the parameters are the names that follow.
     """
     models = list(models)
     elsewhere = tuple(elsewhere)
     cache = _RANKINGS.get()
-    key = (kind, item, parameter, hints, id(dataset), tuple(map(id, models)), tuple(map(id, elsewhere)))
+    key = (kind, item, parameter, hints, id(dataset), tuple(map(id, models)), tuple(map(id, elsewhere)), as_request)
     if cache is not None and key in cache:
-        suggestion, ranked = cache[key]
+        suggestion, ranked, names_kind, form = cache[key]
     else:
+        ranked: list[Any]
         suggestion, ranked = _suggestion_and_ranking(kind, item, models, dataset, parameter, hints, elsewhere)
+        names_kind = kind
+        # where there is no whole string to give, the list says how to write one
+        form = "" if suggestion else _one_dataset_prefix(kind, dataset)
+        only = _the_one_dataset(kind, models, as_request=as_request)
+        if only is not None and not suggestion:
+            suggestion, ranked, form = _no_dataset_here(item, parameter, only)
+            names_kind = "parameters"
         if cache is not None:
-            cache[key] = (suggestion, ranked)
-    return suggestion, _names_text(kind, ranked, budget)
+            cache[key] = (suggestion, ranked, names_kind, form)
+    return suggestion, _names_text(names_kind, ranked, budget, form)
 
 
 def _not_found(
@@ -667,14 +750,18 @@ def _not_found(
     budget: int = _NAMES_BUDGET,
     hints: int = _HINTS_SHOWN,
     elsewhere: Iterable[ResolutionModel] = (),
+    *,
+    as_request: bool = False,
 ) -> str:
     """Build the message for a name that no model matched: the name, a hint, and the names closest to it.
 
     See `_hint_and_names`; `parameter` is the parameter that was asked for with a dataset that is not found, `budget`
     the characters the names may take, `hints` how many whole strings the hint offers and `elsewhere` the resolutions
-    a dataset that is not found may be one of.
+    a dataset that is not found may be one of. `as_request` says the name was asked for in a request, not looked up.
     """
-    suggestion, names = _hint_and_names(kind, item, models, dataset, parameter, budget, hints, elsewhere)
+    suggestion, names = _hint_and_names(
+        kind, item, models, dataset, parameter, budget, hints, elsewhere, as_request=as_request
+    )
     return f"'{item}'.{suggestion}{names}"
 
 
@@ -1342,6 +1429,7 @@ class MetadataModel(BaseModel):
                     budget=budget,
                     hints=hints,
                     elsewhere=[other for other in self.resolutions if other is not resolution],
+                    as_request=True,
                 )
             )
         if not parameter_search.parameter:
@@ -1634,6 +1722,33 @@ def _fit_with_lists(
     return None
 
 
+def _form_of_bare_resolution(parameter: object, metadata: MetadataModel, *, listed: bool) -> str:
+    """Say how to write a parameter where only a resolution of one dataset was written (`daily`), else nothing.
+
+    The refusal of a name that is no `resolution/dataset` keeps its text; where the one part is a resolution that has
+    one dataset, the whole form is known and is told after it, with the parameters of the dataset (the shortest list
+    `_names_text` makes, none after the first of a request) so that the caller need not ask `coverage` (GH-4575):
+    `Write 'daily/data/<name>'. Available parameters: ...`.
+    """
+    if isinstance(parameter, str):
+        normalized = parameter
+        for sep in POSSIBLE_SEPARATORS:
+            normalized = normalized.replace(sep, "/")
+        written = normalized.split("/")
+    elif isinstance(parameter, (list, tuple)):
+        # the routes and the tools hand a request over as its parts
+        written = [_name_of(part) for part in parameter]
+    else:
+        return ""
+    parts = [part for part in written if isinstance(part, str) and part.strip()]
+    resolution = _find(metadata.resolutions, parts[0]) if len(parts) == 1 else None
+    if not isinstance(resolution, ResolutionModel) or len(resolution.datasets) != 1:
+        return ""
+    dataset = resolution.datasets[0]
+    names = _names_text("parameters", list(dataset), _NAMES_BUDGET if listed else 0, closest=False)
+    return f". Write '{resolution.name}/{dataset.name}/<name>'.{names}"
+
+
 def parse_parameters(
     parameters: _PARAMETER_TYPE,
     metadata: MetadataModel,
@@ -1658,13 +1773,17 @@ def parse_parameters(
     # the problems that are an unknown name, by their place in `problems`: said again, shorter, where together they
     # pass the limit of an error text (GH-4466)
     unknown: dict[int, ParameterSearch] = {}
+    # the parameters of a resolution written alone are listed once, by the first
+    bare_listed = False
     for parameter in entries:
         try:
             parameter_search = ParameterSearch.parse(parameter)
             found = metadata.search_parameter(parameter_search)
         except ValueError as e:
             # malformed, e.g. a trailing separator
-            problems.append(f"{parameter!r} could not be parsed as a parameter: {e.args[0]}")
+            form = _form_of_bare_resolution(parameter, metadata, listed=not bare_listed)
+            bare_listed = bare_listed or bool(form)
+            problems.append(f"{parameter!r} could not be parsed as a parameter: {e.args[0]}{form}")
             continue
         except KeyError as e:
             unknown[len(problems)] = parameter_search
