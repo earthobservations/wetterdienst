@@ -97,8 +97,8 @@ stands, and only the lists say.
 list, and `stations` of the dataset you want to read values from says whether it is there too. The tests hold the
 declaration to the station list of the network: the columns it names are the ones the list fills.
 
-`noaa/ghcn` is read without `ghcnd-inventory.txt`, which holds the elements of each station and no id (36 MB beside
-the 11 MB of the stations file). The stations file also lists the 147 stations that the inventory has no line for, which
+`noaa/ghcn` is read without `ghcnd-inventory.txt` and `ghcnh-inventory.txt`, which hold the elements (the daily one) or
+the record span (the hourly one) of each station and no id (36 and 93 MB beside the 11 and 4 MB of the stations files). The stations file also lists the 147 stations that the inventory has no line for, which
 `stations` leaves out, and 146 of them have no data file. So each GHCN hit is checked for the daily file the values are
 read from (NCEI's `by_station` file, then the AWS mirror's: one download, held in the cache for a read of the values, for
 each hit, at most eight for a search; there is no cheaper request in the library), and a station with no file is no row:

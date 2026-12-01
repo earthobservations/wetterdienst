@@ -14,7 +14,7 @@ walk of `TimeseriesValues` and its fetch-ahead (`_files_ahead`) all ask it, so t
   window on today has no station "ending in time", and the count would have been 0 for a request that reads them all.
   A station asked for several datasets has a row for each, and is read if any one row passes (it is then read for all
   its datasets): the count is of stations, not of datasets read.
-- **No bounds, no cut.** A list that publishes none (`noaa/ghcn` hourly, `imgw`) has every station counted and read.
+- **No bounds, no cut.** A list that publishes none (`imgw`) has every station counted and read.
 - **Opted out.** A network whose list start is not the first value declares `station_list_bounds_hold = False` and why
   (`TimeseriesRequest.station_list_bounds_note`): ECCC's list start is after the first value for most stations, so the
   list cannot say who has data. Its stations are all counted, and the walk reads what it read before (its own
