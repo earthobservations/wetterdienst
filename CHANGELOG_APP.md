@@ -44,6 +44,13 @@ Types of changes:
   seconds less to load, and a syntax check runs on a connection of its own that Cancel and a newer
   check stop. Queries and their results are the same. (GH-4560)
 
+### Security
+
+- `[Dependencies]` `cross-spawn` is 7.1.x for every path: an override floors it at 7.1.0, which
+  fixes a command injection on Windows when a batch file that forwards its arguments is spawned
+  (GHSA-ghv9-86vm-4v8m). It is build, lint and test tooling only (`execa` and others), nothing of
+  it ships to the browser, and the app is not built on Windows in CI (GH-4573).
+
 ## [0.61.1] - 2026-11-28
 
 Paired with backend 0.203.0; it needs no route newer than 0.195.0 (the Heavy-rainfall tool reads

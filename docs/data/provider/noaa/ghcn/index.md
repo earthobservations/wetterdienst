@@ -66,6 +66,35 @@ of the named elements is no station of the request: `values` answers empty with 
 `interpolate` and `summarize` by its id raise a 404. The whole dataset has no such filter, and a latitude and longitude
 need no id.
 
+## The hourly station list and its start
+
+The hourly list (`ghcnh-station-list.csv`) has no record span. `ghcnh-inventory.txt`, beside it (93 MB, a row for each
+station and year with the number of reports of each month), gives a start: `start_timestamp` is the first day of the
+first month in which the station has a report, so a window before it neither counts the station nor reads its file.
+The file names no element, so it cannot filter the stations of a parameter, and a month with a single report counts.
+A station of the list that the inventory has no row for has no start and counts for every window; the real list has
+none. So have the 99 USW stations (of 2,966) whose first month is January 2005: for them the inventory begins there,
+and 71 of the 99 have reports in their `_por.psv` file from 2001 to 2004 (USW00094060 WOLF POINT 29 ENE from 2001-12-20),
+so a start of 2005-01 would leave them out of a window before 2005 even when they are named by id. The first line of
+the files of 1,842 stations of all 9 kinds of id was read (2026-12-01): none of the 1,487 stations of the 8 other kinds
+and none of the other 256 USW stations (the 106 that begin in 2004-05 among them) has data before its inventory
+start. The other 38,771 stations have a start.
+
+There is no `end_timestamp`. The inventory lags by source, not alike, and by as much as 3.5 years: on 2026-12-01 it was
+last modified 2026-10-21 and its newest month with reports was February 2026, none of the 1,949 USC (COOP) stations has
+a row after December 2025 although their `_por.psv` files run to October 2026, 153 USW stations stop in June 2023
+(USW00003047, MONAHANS 6 ENE, reports continuously to November 2026), and some USC stations resume after gaps. Of 1,588
+stations that an end at the last month with a row (a threshold of two years before the newest month) would have
+ended, 217 had data after it, 201 of them in November 2026 (the review of the pull request). So the last month is not
+read, and no rule on it was found that does not end stations that still report.
+
+The inventory is read with the list (cached as long as the list is) and parsed once per cached copy, in under a second
+and with about 260 MB more at the peak than the 93 MB body held; a list built again in the process reuses the result
+(38,870 rows), so the second parse that every rank, name or values call made is gone. The cached body is still read from
+disk for each list. A body that is no inventory (an empty one, a page of an outage with a 200, a file with no header or
+no row) or is cut off in its last line is a `DownloadError` that names the URL, never a list without starts. The search
+for a WMO, WIGOS or ICAO id does not read it.
+
 ## Where the daily files are read
 
 `daily` reads the per-station files of NCEI, `https://www.ncei.noaa.gov/pub/data/ghcn/daily/by_station/<id>.csv.gz`

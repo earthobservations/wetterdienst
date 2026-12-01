@@ -148,6 +148,37 @@ that publishes a flag the library does not read yet would be named in `SOURCE_FL
 `wetterdienst.model.quality_legend`, and its note would say so; none is, since Geosphere's flag is read.
 (`tests/model/test_dwd_qn_levels.py` holds the note to the networks whose legend has no flag of the source.)
 
+## A flagged extreme
+
+A record is the one place where a faulty reading does the most harm, so an answer that puts a flagged reading first
+says so: `extreme-flagged`, a warning of the `metadata` block (REST and the MCP tools; the command line also logs it,
+and Python logs it) that names the station, the date, the value and the `quality_flags` of the reading, and why it counts.
+Told for the rows `sort` and `first` of [`values`](../usage/restapi.md#choose-the-rows) put first (every row `first`
+keeps, ties included; with a `sort` alone the first row of each series; only where `sort` orders by `value` or by a
+parameter's name) and for the `min` and `max` of the groups of [`statistics`](../usage/restapi.md#statistics).
+
+A reading counts where its `quality_flags` hold one of:
+
+| Why | The token or code | Where it comes from |
+| --- | --- | --- |
+| `suspect` | `suspect:<check>` | the core's own verdict, in the mode `soft` (the default of `source`, `stuck`, `step` and `relations`). `suspect:source` is every code a provider words as suspect, doubtful, poor or erroneous (the [plausibility page](plausibility.md#the-sources-own-verdict-source) cites each), so those are not listed again here. A `rejected:<check>` is a null value and no extreme |
+| `incomplete` | `completeness:Incomplete`, any network | the Environment Agency's own flag (the [Hydrology API](https://environment.data.gov.uk/hydrology/doc/reference): "completeness: Whether the value is based on complete data or not. Complete, Incomplete"); the month or year that had not ended, which the library marks for Frost and DMI |
+| `incomplete` | ECCC `I`, monthly data | the archive's flag for a month with missing days (Notes 25 and 26 of ECCC's [Technical Documentation](https://climate.weather.gc.ca/doc/Technical_Documentation.pdf)), which the library derives from the collection's counts of valid days |
+| `estimated` | Environment Agency `Estimated` | "quality: The quality of this reading: Good, Estimated, Suspect, Unchecked, Missing" |
+| `estimated` | CHMI `3`, in the 10 minute, hourly and daily files | `meta4.csv`: "3,Estimated/Odhadnutá hodnota" |
+| `estimated` | Hub'Eau `30` | `code_qualification_obs`: "(Neutre, Faible, Forte, Douteuse, Non qualifiée, Bonne, Estimée)", the seventh value |
+
+The map is as conservative as that of the check `source`: a code is in it where the provider's documentation words it so.
+Not in it: what a source words as a degree of uncertainty (Frost's "slightly uncertain", `2`, `4`, `5`), a treatment that
+corrects a value (Frost's `1` and `6`, "controlled and corrected, or value is missing and interpolated"; GeoSphere's
+"verändert"), a measurement code (GHCN's `MFLAG`), the Met Office's MIDAS estimates (whose document could not be read when
+this was written) and ECCC's `E`, which this repository does not quote from ECCC's documentation. The list is
+`EXTREME_FLAGS` in `wetterdienst.model.extreme_flags`, and `tests/model/test_extreme_flags.py` holds it to the legends.
+
+The warning does not judge: a flagged extreme may still be the true one, and an extreme that is not flagged may be
+wrong. It is told independently of the completeness rules of `statistics`: a group with missing values has no `mean`
+and no `sum`, but its `min` and `max` are reported, so `incomplete-groups` and `extreme-flagged` are both told for it.
+
 ## Sentinels in `quality_flags`
 
 The rules behind them, one per situation and the same for every provider, are on [special values](special_values.md).

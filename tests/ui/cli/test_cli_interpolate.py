@@ -11,6 +11,7 @@ from click.testing import CliRunner
 from dirty_equals import IsStr
 
 from tests.conftest import assert_response_metadata, is_html_document
+from tests.provider.value_stubs import ghcnh_inventory
 from wetterdienst.ui.cli import cli
 from wetterdienst.util.network import File
 
@@ -666,8 +667,11 @@ def test_cli_estimate_at_a_station_without_position(
     )
 
     def fake_download_file(url: str, **_kwargs: object) -> File:
-        assert url.endswith("/ghcnh-station-list.csv")
-        return File(url=url, content=BytesIO(station_list.encode("utf8")), status=200)
+        content = {
+            "ghcnh-station-list.csv": station_list,
+            "ghcnh-inventory.txt": ghcnh_inventory(station_list).decode(),
+        }
+        return File(url=url, content=BytesIO(content[url.rsplit("/", 1)[-1]].encode("utf8")), status=200)
 
     monkeypatch.setattr("wetterdienst.provider.noaa.ghcn.api.download_file", fake_download_file)
     with caplog.at_level(logging.ERROR):

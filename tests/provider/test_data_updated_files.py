@@ -820,7 +820,7 @@ def _read_meteoswiss(monkeypatch: pytest.MonkeyPatch) -> object:
 
 def _read_noaa_ghcn(monkeypatch: pytest.MonkeyPatch) -> object:
     """Read the hourly file of a station."""
-    from tests.provider.value_stubs import ghcnh_psv  # noqa: PLC0415
+    from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest  # noqa: PLC0415
     from wetterdienst.provider.noaa.ghcn import api as ghcn_api  # noqa: PLC0415
 
@@ -834,7 +834,9 @@ def _read_noaa_ghcn(monkeypatch: pytest.MonkeyPatch) -> object:
     body = ghcnh_psv("ACM00078861", columns, [("1942-01-17T02:00:00", {"wind_speed": "3.0"})])
 
     def download_file(*, url: str, **_: object) -> File:
-        content = stations if "ghcnh-station-list" in url else body
+        content = {"ghcnh-station-list": stations, "ghcnh-inventory": ghcnh_inventory(stations)}.get(
+            url.rsplit("/", 1)[-1].removesuffix(".csv").removesuffix(".txt"), body
+        )
         return File(url=url, content=BytesIO(content), status=200, last_modified=NEW)
 
     monkeypatch.setattr(ghcn_api, "download_file", download_file)

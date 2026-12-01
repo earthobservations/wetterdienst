@@ -439,7 +439,10 @@ what the answer is missing:
   all-clear), `radar-stale` (the newest run of the RV composite listed by `radar/frames` is more than 20 minutes
   old: DWD's feed has stopped, see [Radar](../data/provider/dwd/radar/index.md#radar-frames-on-the-rest-api)) and
   `rows-capped` (`max_rows` cut the answer of [`values`](#choose-the-rows): its message says how many of how many
-  matched rows are returned) and
+  matched rows are returned), `extreme-flagged` (a row `sort` and `first` of `values` put first, or the `min` or `max` of a
+  group of [`statistics`](#statistics), is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the
+  message names the station, the date, the value and the flag, see [A flagged
+  extreme](../data/quality-flags.md#a-flagged-extreme)) and
   `answer-truncated` (the answer
   of an [MCP tool](mcp.md#the-size-of-an-answer) was cut to 40,000 characters; its message says how many rows are
   returned, the range kept, and the `timestamp` to ask for next. Only a tool's answer raises it: the
@@ -1449,10 +1452,15 @@ requires a window (GHCN, EA) refuses a request without one; to search the whole 
 An extreme can be a faulty reading. The lowest daily flow of the Thames at Kingston is -135 m³/s, flagged
 `completeness:Incomplete`, and 826 of its daily values (read on 2026-11-24) are negative: read the `quality_flags` of the rows, ask
 `first==3` for the next ones, or filter the sign (`filter=='value>=0'`) where a negative number is not possible. The
-options do not judge a reading; they find it.
+options do not judge a reading; they find it. Where a row they put first carries a flag that marks it incomplete
+(`completeness:Incomplete`), suspect (`suspect:<check>`) or estimated (a code the provider words so), the answer says so in
+an `extreme-flagged` warning that names the station, the date, the value and the flag: for every row `first` keeps, and
+for the first row of each series where there is a `sort` alone; only where `sort` orders by `value` or by a parameter's
+name. The flags that count, with the provider's words, are on [A flagged extreme](../data/quality-flags.md#a-flagged-extreme).
 
 The warnings of the block stay and say the rest: a file that was skipped (`file-skipped`), a source that fell back to
 another (`source-fallback`), values that a hard check nulled (`rejected-by-plausibility`), for an answer that `max_rows` cut `rows-capped`,
+for an extreme that is a flagged reading `extreme-flagged`,
 and, for a tool's answer, one that was cut to its budget (`answer-truncated`). A station that is read and has no values in the window is not a series. `matched` counts
 the rows chosen before `max_rows`; a tool's answer that is cut to its budget keeps the first rows of it and says how many of how many matched.
 
@@ -1684,6 +1692,7 @@ warnings and the series without their groups. Both are one body and are not stre
 | `completeness-unknown` | for how many series how many values a group should have is not known |
 | `ties-not-shown` | how many more groups tie with the last one `first` shows |
 | `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |
+| `extreme-flagged` | the `min` or `max` of a group of the answer is a reading whose `quality_flags` mark it incomplete, suspect or estimated: the station, the group, the date, the value and the flag of the first three, and how many more; told whether or not the group is `complete`, and not where the aggregates have no `min` or `max` |
 | `answer-truncated` | a tool's answer was cut to the budget (below) |
 
 **The MCP tool** is `statistics`. Its answer is cut to 40,000 characters as `values` is, by dropping groups from the
@@ -1902,7 +1911,7 @@ word. Not cut by the rule:
 - a `rank`, which counts as its rank and is walked as it was;
 - a `name`, which `filter_by_name` has cut already with the `station_window_end_buffer` of the request (two days up to
   daily, 62 for monthly, 732 for annual, or the option), not with the fixed lag;
-- a list that publishes no start or end (`noaa/ghcn` hourly, `imgw`): every station counts;
+- a list that publishes no start or end (`imgw`): every station counts, as does a `noaa/ghcn` hourly station that `ghcnh-inventory.txt` has no row for;
 - ECCC, whose list start is after the first value of most stations, so its list cannot say who has data: every
   station counts;
 - `interpolate` and `summarize`, which cut the stations they rank to the window themselves, on every surface, with the

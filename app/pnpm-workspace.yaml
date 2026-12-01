@@ -21,6 +21,11 @@ overrides:
   '@unhead/bundler@<3.5.2': ^3.5.2
   '@unhead/vue@<3.5.2': ^3.5.2
   brace-expansion@>=4.0.0 <5.0.13: ^5.0.13
+  # cross-spawn (build, lint and test tooling only: execa 8 and others), GHSA-ghv9-86vm-4v8m:
+  # on Windows a crafted argument runs commands when a batch file that forwards its arguments
+  # is spawned, and the batch detection can be bypassed with trailing dots or spaces. Affects
+  # >= 7.0.0, fixed in 7.1.0; the parents ask for ^7.0.x, which admits the vulnerable 7.0.6.
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   esbuild@>=0.27.3 <0.28.1: ^0.28.1
   # glob (build and lint tooling only: nitropack's @vercel/nft, js-beautify,
   # @intlify/eslint-plugin-vue-i18n), GHSA-3g3m-2fjr-6pw4: an aborted walk keeps reading
