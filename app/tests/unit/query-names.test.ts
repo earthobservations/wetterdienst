@@ -279,6 +279,22 @@ describe('what DuckDB says about a query, in the names the query wrote', () => {
     expect(shown.slice(at, at + WIDE.length)).toBe(WIDE)
   })
 
+  it('does not map the parts of a written name again where DuckDB lists its columns as candidates', async () => {
+    const engine = await QueryEngine.start(await nodeBackend())
+    const S = 'wetterdienst.dwd.observation.stations'
+    const rewritten = rewriteNames(`SELECT station_id FROM ${WIDE} JOIN ${S} USING (station_id) WHERE ${S}.name = 'x' AND ${WIDE}.timestamp > '2020-01-01' AND ${WIDE}.temperature_air_mean_2m > 1 AND badcol = 2`, CATALOG)
+    const placeholders = [
+      { provider: 'dwd', network: 'observation', table: 'daily/climate_summary', columns: wideColumns(CATALOG['dwd.observation']!.datasets![0]!) },
+      { provider: 'dwd', network: 'observation', table: 'stations', columns: STATIONS_COLUMNS },
+    ]
+    const message = await engine.check(rewritten.sql, placeholders).then(() => '', (error: Error) => unmapNames(error.message, rewritten))
+    await engine.close()
+    expect(message).toContain('badcol')
+    expect(message).toContain(`${S}.resolution`)
+    expect(message).not.toContain('wetterdienst.wetterdienst')
+    expect(message).not.toContain('"dwd"."observation"')
+  })
+
   it('leaves a message with no table in it alone', async () => {
     const { raw, mapped } = await errorOf(`SELEKT 1 FROM ${WIDE}`)
     expect(mapped.split('\n')[0]).toBe(raw.split('\n')[0])

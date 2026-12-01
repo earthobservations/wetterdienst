@@ -261,6 +261,9 @@ export function unmapNames(message: string, rewritten: Rewritten): string {
       // what was written in place of the name, with the alias of a source that had none, and the alias as a qualifier
       text,
       quoted(table.written),
+      // DuckDB lists the candidate columns with the alias unquoted: it is the written name already, and its own parts (`dwd.observation…`)
+      // must not be mapped again inside it
+      table.written,
       [table.provider, table.network, table.table].map(quoted).join('.'),
       `${table.provider}.${table.network}.${quoted(table.table)}`,
       `${table.provider}.${table.network}.${table.table}`,
