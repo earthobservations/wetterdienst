@@ -19,8 +19,8 @@ Types of changes:
 ### Added
 
 - `[Heavy rainfall]` A switch for the version of KOSTRA-DWD: 2020, the current one, or the older
-  2010R, which has 18 durations (to 72 hours) and the depth alone, so the page leaves out the
-  switch of depth and intensity and the uncertainty and says so. The version is kept in the link
+  2010R, which has 18 durations (to 72 hours), the depth and an intensity derived from it, and no
+  uncertainty, which the page leaves out and says so. The version is kept in the link
   (`?version=2010R`, the current one left out), the table names the version it is of, and the cell is
   outlined from the corners the backend gives, so a version DWD publishes next needs no change here.
   Needs the backend of this release (GH-4593)

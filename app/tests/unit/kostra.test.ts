@@ -3,7 +3,6 @@ import {
   durationLabel,
   KOSTRA_CURRENT_VERSION,
   KOSTRA_CURVE_COLOURS,
-  KOSTRA_MAX_RETURN_PERIODS,
   KOSTRA_VERSIONS,
   linkPoint,
   linkVersion,
@@ -51,8 +50,7 @@ describe('the durations and return periods', () => {
 
   it('fit the colours of the curves, which are nine', () => {
     for (const version of KOSTRA_VERSIONS)
-      expect(parseKostra(kostraAnswer({ version }))!.returnPeriods.length).toBeLessThanOrEqual(KOSTRA_MAX_RETURN_PERIODS)
-    expect(KOSTRA_CURVE_COLOURS.light).toHaveLength(KOSTRA_MAX_RETURN_PERIODS)
+      expect(parseKostra(kostraAnswer({ version }))!.returnPeriods.length).toBeLessThanOrEqual(KOSTRA_CURVE_COLOURS.light.length)
   })
 })
 
@@ -70,11 +68,20 @@ describe('the version', () => {
     expect(parseKostra(answer)!.version).toBe('2010R')
   })
 
-  it('has the depth alone in 2010R, and all three in 2020', () => {
+  it('has no uncertainty in 2010R, which has the depth and an intensity derived from it, and all three in 2020', () => {
     expect(parseKostra(kostraAnswer())).toMatchObject({ hasIntensity: true, hasUncertainty: true })
     const old = parseKostra(kostraAnswer({ version: '2010R' }))!
-    expect(old).toMatchObject({ hasIntensity: false, hasUncertainty: false })
-    expect(old.rows[old.durations.indexOf(60)]![8]).toEqual({ depthMm: depthOf(60, 100), intensity: null, uncertaintyPercent: null })
+    expect(old).toMatchObject({ hasIntensity: true, hasUncertainty: false })
+    const entry = old.rows[old.durations.indexOf(60)]![8]!
+    expect(entry).toMatchObject({ depthMm: depthOf(60, 100), uncertaintyPercent: null })
+    expect(entry.intensity).toBeCloseTo(depthOf(60, 100) / 60 * 10000 / 60, 0)
+  })
+
+  it('has no intensity where an answer has none (a version that derives none)', () => {
+    const answer = kostraAnswer({ version: '2010R' })
+    for (const value of answer.values)
+      value.intensity_l_s_ha = null
+    expect(parseKostra(answer)).toMatchObject({ hasIntensity: false, hasUncertainty: false })
   })
 
   it('is read from the link in any case, and is the current one where the link names none or another', () => {

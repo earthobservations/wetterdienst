@@ -38,9 +38,6 @@ export function linkVersion(query: Record<string, unknown>): KostraVersion {
   return typeof text === 'string' ? KOSTRA_VERSIONS.find(version => version.toLowerCase() === text.trim().toLowerCase()) ?? KOSTRA_CURRENT_VERSION : KOSTRA_CURRENT_VERSION
 }
 
-/** The colours of the curves are those of nine return periods: a version with more has to bring its own */
-export const KOSTRA_MAX_RETURN_PERIODS = 9
-
 /** What the table shows: the depth of the rain in mm, or its intensity in l/(s·ha) */
 export type KostraQuantity = 'depth' | 'intensity'
 

@@ -6,7 +6,7 @@ import { parseKostra } from '~/utils/kostra'
 import { depthOf, kostraAnswer } from '../../helpers/kostra-answer'
 
 // The table of the Heavy-rainfall tool (GH-4500): 22 durations down, 9 return periods across, the depth or the intensity in each cell
-// and DWD's uncertainty under it; of KOSTRA-DWD-2010R (GH-4593) 18 durations and the depth alone.
+// and DWD's uncertainty under it; of KOSTRA-DWD-2010R (GH-4593) 18 durations, the depth and a derived intensity, no uncertainty.
 
 const table = parseKostra(kostraAnswer())!
 const mounted: Array<{ unmount: () => void }> = []

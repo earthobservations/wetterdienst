@@ -1,7 +1,8 @@
 /**
  * What the backend answers for `GET /api/kostra` (`dwd/kostra`, GH-4072), written out for the tests' fixtures: the cell of DWD's grid
  * that holds the point with its corners, and the table of 22 durations by 9 return periods with a depth, an intensity and DWD's
- * uncertainty (KOSTRA-DWD-2020), or of 18 by 9 with the depth alone (KOSTRA-DWD-2010R, GH-4593).
+ * uncertainty (KOSTRA-DWD-2020), or of 18 by 9 with the depth, the intensity derived from it and no uncertainty (KOSTRA-DWD-2010R,
+ * GH-4593).
  *
  * The depths follow a smooth rule of the shape of DWD's tables (the depth grows with the duration and with the return period), so that a
  * curve rises left to right and the nine do not cross; they are no real cell's. The intensity is the depth over the duration, as the
@@ -27,7 +28,7 @@ export function depthOf(minutes: number, years: number): number {
 }
 
 export interface KostraOptions {
-  /** The version of KOSTRA-DWD the answer is from: 2020 (the default) or 2010R, which has the depth alone */
+  /** The version of KOSTRA-DWD the answer is from: 2020 (the default) or 2010R, which has no uncertainty */
   version?: '2020' | '2010R'
   /** The cell: DWD's `INDEX_RC`, its centre and its four corners (north-west first) */
   cell?: { index_rc: string, row: number, column: number, latitude: number, longitude: number, corners?: number[][] }
@@ -51,7 +52,7 @@ export function kostraAnswer(options: KostraOptions = {}) {
         duration_minutes: minutes,
         return_period_years: years,
         depth_mm: missing ? null : depth,
-        intensity_l_s_ha: missing || version !== '2020' ? null : Math.round(depth / minutes * 10000 / 60 * 10) / 10,
+        intensity_l_s_ha: missing ? null : Math.round(depth / minutes * 10000 / 60 * 10) / 10,
         uncertainty_percent: missing || version !== '2020' ? null : 10 + (years > 30 ? 2 : 0) + (minutes > 1440 ? 1 : 0),
       })
     }

@@ -618,6 +618,11 @@ describe('the tool in the app', () => {
   })
 })
 
+/** An answer of a version that gives the depth alone, which the backend of a version that derives nothing would send */
+function withoutIntensity(answer: ReturnType<typeof kostraAnswer>) {
+  return { ...answer, values: answer.values.map(value => ({ ...value, intensity_l_s_ha: null })) }
+}
+
 describe('the version of KOSTRA-DWD (GH-4593)', () => {
   const versionRadio = (wrapper: Wrapper, name: string) => wrapper.findAll('[data-testid="kostra-version"] [role="radio"]').find(button => button.text().startsWith(name))!
   const old = (query: Record<string, string>) => query.version === '2010R' ? kostraAnswer({ version: '2010R' }) : kostraAnswer()
@@ -636,7 +641,7 @@ describe('the version of KOSTRA-DWD (GH-4593)', () => {
     expect(byId(wrapper, 'kostra-edition').text()).toBe('KOSTRA-DWD-2020')
   })
 
-  it('is read from the link, in any case, and asked for by name: the older table of 18 durations, the depth alone', async () => {
+  it('is read from the link, in any case, and asked for by name: the older table of 18 durations', async () => {
     respond = old
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&version=2010r`)
     await shown(wrapper)
@@ -650,24 +655,29 @@ describe('the version of KOSTRA-DWD (GH-4593)', () => {
     expect(wrapper.findAll('.kostra-uncertainty')).toHaveLength(0)
   })
 
-  it('has no switch of depth and intensity where the version has the depth alone, and says so, and shows no uncertainty note', async () => {
+  it('has the switch of depth and intensity in 2010R too, shows the derived intensity with no uncertainty, and says what it is', async () => {
     respond = old
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&version=2010R`)
     await shown(wrapper)
-    expect(wrapper.find('[role="radiogroup"][aria-label="Show the rain as"]').exists()).toBe(false)
-    expect(byId(wrapper, 'kostra-depth-only-note').text()).toBe('KOSTRA-DWD-2010R gives the depth of the rain only: DWD publishes no intensity and no uncertainty for it.')
+    const group = wrapper.find('[role="radiogroup"][aria-label="Show the rain as"]')
+    expect(group.findAll('[role="radio"]').map(button => button.text())).toEqual(['Depth (mm)', 'Intensity (l/(s·ha))'])
+    await group.findAll('[role="radio"]')[1]!.trigger('click')
+    const cell = wrapper.find('tr[data-minutes="60"] td[data-years="100"]')
+    await vi.waitFor(() => expect(cell.find('.kostra-value').text()).toBe((depthOf(60, 100) / 60 * 10000 / 60).toFixed(1)))
+    expect(cell.find('.kostra-uncertainty').exists()).toBe(false)
+    expect(byId(wrapper, 'kostra-no-uncertainty-note').text()).toBe('KOSTRA-DWD-2010R: the intensity is derived from the depth and the duration; DWD gives no uncertainty for this version.')
     expect(byId(wrapper, 'kostra-uncertainty-note').exists()).toBe(false)
-    expect(wrapper.findComponent(KostraChart).props('quantity')).toBe('depth')
   })
 
-  it('shows the depth after the intensity was chosen in 2020 and the version is changed to one that has none, and the intensity again on the way back', async () => {
-    respond = old
+  it('keeps the quantity chosen when the version is changed, and shows the depth where a version has no intensity', async () => {
+    respond = query => query.version === '2010R' ? withoutIntensity(kostraAnswer({ version: '2010R' })) : kostraAnswer()
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
     await shown(wrapper)
     await wrapper.findAll('[role="radiogroup"][aria-label="Show the rain as"] [role="radio"]')[1]!.trigger('click')
     expect(wrapper.findComponent(KostraChart).props('quantity')).toBe('intensity')
     await versionRadio(wrapper, '2010R').trigger('click')
     await vi.waitFor(() => expect(byId(wrapper, 'kostra-edition').text()).toBe('KOSTRA-DWD-2010R'))
+    expect(wrapper.find('[role="radiogroup"][aria-label="Show the rain as"]').exists()).toBe(false)
     expect(wrapper.findComponent(KostraChart).props('quantity')).toBe('depth')
     await versionRadio(wrapper, '2020').trigger('click')
     await vi.waitFor(() => expect(byId(wrapper, 'kostra-edition').text()).toBe('KOSTRA-DWD-2020'))

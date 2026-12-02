@@ -26,7 +26,8 @@ import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, linkPoint, linkV
 //
 // The version of KOSTRA-DWD (GH-4593) is chosen with a switch and kept in the link (`?version=2010R`; the current one, 2020, is the link's
 // default and is left out): 2020 has 22 durations, the depth, the intensity and the uncertainty; its predecessor 2010R has 18 durations, on a
-// coarser grid, and the depth alone, which the page says in words and where it leaves the intensity out. One version is shown at a time.
+// coarser grid, the depth, an intensity the backend derives from it, and no uncertainty, which the page says in words. One version is shown
+// at a time.
 
 const { t } = useI18n()
 const route = useRoute()
@@ -317,8 +318,8 @@ const pointSummary = computed(() => {
 
           <KostraTable :table="table" :quantity="quantity" />
 
-          <p v-if="!table.hasIntensity" class="kostra-note" data-testid="kostra-depth-only-note">
-            {{ t('kostra.depthOnlyNote', { edition: table.edition }) }}
+          <p v-if="!table.hasUncertainty" class="kostra-note" data-testid="kostra-no-uncertainty-note">
+            {{ t('kostra.noUncertaintyNote', { edition: table.edition }) }}
           </p>
           <p v-if="table.hasUncertainty" class="kostra-note" data-testid="kostra-uncertainty-note">
             {{ t('kostra.uncertaintyNote') }}
