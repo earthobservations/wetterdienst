@@ -24,7 +24,16 @@ from starlette.testclient import TestClient
 import wetterdienst.model.metadata as metadata_module
 from wetterdienst.api import Wetterdienst
 from wetterdienst.exceptions import InvalidParameterError, MetadataNotFoundError
-from wetterdienst.model.metadata import UNKNOWN_NAME_LIMIT, _FormsPlan, _write_resolution_forms, parse_parameters
+from wetterdienst.model.metadata import (
+    _FORMS_PLAN,
+    UNKNOWN_NAME_LIMIT,
+    ParameterSearch,
+    _fit_problems,
+    _FormsPlan,
+    _problem_of,
+    _write_resolution_forms,
+    parse_parameters,
+)
 from wetterdienst.ui import restapi
 from wetterdienst.ui.cli import cli
 
@@ -268,6 +277,42 @@ def test_a_resolution_is_written_once_in_a_text() -> None:
     text = _refusal("meteofrance", "observation", ["annual/x", "subdaily/x"])
     pieces = re.findall(r"'[^']+' or '[^']+/<name>'", text)
     assert len(pieces) == len(set(pieces))
+
+
+def test_each_warning_of_a_request_in_warn_mode_says_the_strings_to_write_whole(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A resolution is written once in a text, and each warning is a text: the second says it as the first does."""
+    metadata = Wetterdienst.resolve("meteofrance", "synop").metadata
+    with caplog.at_level("WARNING", logger="wetterdienst.model.metadata"):
+        found = parse_parameters(
+            ["hourly/synop", "hourly/data", "subdaily/data/temperature_air_2m"], metadata, on_unknown="warn"
+        )
+    assert [parameter.name for parameter in found] == ["temperature_air_2m"]
+    warned = [record.getMessage() for record in caplog.records if "not found in" in record.getMessage()]
+    assert len(warned) == 2
+    for text in warned:
+        assert "Write 'subdaily/data' or 'subdaily/data/<name>'." in text
+    # and raised, the one text says it once
+    raised = _refusal("meteofrance", "synop", ["hourly/synop", "hourly/data"])
+    assert raised.count("Write 'subdaily/data' or 'subdaily/data/<name>'") == 1
+
+
+def test_the_plan_of_the_strings_does_not_outlive_the_fit() -> None:
+    """A direct caller of `_fit_problems` that has to give up every list is left with no plan set."""
+    metadata = Wetterdienst.resolve("dwd", "observation").metadata
+    asked = [f"week{n}/zzz" for n in range(12)]
+    unknown = {place: ParameterSearch.parse(name) for place, name in enumerate(asked)}
+    problems = [
+        f"{search.concat()} not found in {metadata.name}: {_problem_of(search, metadata, 400, 2)}"
+        for search in unknown.values()
+    ]
+    assert _FORMS_PLAN.get() is None
+    fitted = _fit_problems(problems, unknown, metadata)
+    assert len("; ".join(fitted)) < UNKNOWN_NAME_LIMIT
+    # the texts as they were: without strings, since no level that has them fits
+    assert not any("Write '" in text for text in fitted)
+    assert _FORMS_PLAN.get() is None
 
 
 def test_the_resolutions_of_a_time_word_are_told_nearest_in_time_first() -> None:

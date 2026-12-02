@@ -1859,6 +1859,25 @@ def _with_names(
     return again
 
 
+def _fit_by_the_strings(
+    problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel, room: int
+) -> list[str] | None:
+    """Fit the problems by giving up the strings to write alone, before any hint or list is cut: the problems, or None.
+
+    The strings of the refused resolutions are what gives way first (GH-4319): fewer of them, then the first entry's
+    alone; with none the texts are what they were without them.
+    """
+    for level in ("first", "first-only", "none"):
+        plan = _FORMS_PLAN.set(_FormsPlan(level))
+        try:
+            again = _say_brackets_once(_with_names(problems, unknown, metadata, _NAMES_BUDGET, _HINTS_SHOWN))
+        finally:
+            _FORMS_PLAN.reset(plan)
+        if _size(again) <= room:
+            return again
+    return None
+
+
 def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel) -> list[str]:
     """Bring the problems of a request under the limit of an error text, as they are where they are (GH-4466).
 
@@ -1874,18 +1893,12 @@ def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], meta
     if _size(said) <= room:
         return said
     token = _RANKINGS.set({})
+    none_plan = None
     try:
-        # the strings to write are what gives way first (GH-4319): fewer of them, then the first entry's alone, before
-        # any entry's hint or list is cut; with none the texts are what they were without them
-        for level in ("first", "first-only", "none"):
-            plan = _FORMS_PLAN.set(_FormsPlan(level))
-            try:
-                again = _say_brackets_once(_with_names(problems, unknown, metadata, _NAMES_BUDGET, _HINTS_SHOWN))
-            finally:
-                _FORMS_PLAN.reset(plan)
-            if _size(again) <= room:
-                return again
-        plan = _FORMS_PLAN.set(_FormsPlan("none"))
+        fitted_whole = _fit_by_the_strings(problems, unknown, metadata, room)
+        if fitted_whole is not None:
+            return fitted_whole
+        none_plan = _FORMS_PLAN.set(_FormsPlan("none"))
         problems = _with_names(problems, unknown, metadata, _NAMES_BUDGET, _HINTS_SHOWN)
         shortened = problems
         for hints in (_HINTS_SHOWN, 1):
@@ -1900,6 +1913,8 @@ def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], meta
                 return [*shortened, _COVERAGE_TAIL]
     finally:
         _RANKINGS.reset(token)
+        if none_plan is not None:
+            _FORMS_PLAN.reset(none_plan)
     kept = shortened
     for count in range(len(shortened), 0, -1):
         left = len(shortened) - count
@@ -2050,8 +2065,17 @@ def _parse_parameters(
         raise error
     # warned about once the whole request is read, so that a request with one bad entry among
     # others names all of them whichever way it goes on
-    for problem in problems:
-        log.warning(problem)
+    # each warning is a record of its own, so each says the strings to write whole (a resolution is written once in a
+    # text, not once in all the records, GH-4319)
+    for place, problem in enumerate(problems):
+        said = problem
+        if place in unknown:
+            plan = _FORMS_PLAN.set(_FormsPlan())
+            try:
+                said = _problem_of(unknown[place], metadata, _NAMES_BUDGET, _HINTS_SHOWN) or problem
+            finally:
+                _FORMS_PLAN.reset(plan)
+        log.warning(said)
     return parameters_found
 
 
