@@ -475,16 +475,24 @@ def _unique(values: Sequence[str] | object) -> list[str]:
     return list(dict.fromkeys(cast("Sequence[str]", values)))
 
 
-def _warning_of(entry: SearchedNetwork) -> ResponseWarning | None:
-    """Give the warning that names a network that was not read, else None."""
+def _warn_not_read(entry: SearchedNetwork) -> ResponseWarning | None:
+    """Tell, and give, the warning that names a network that was not read, else None.
+
+    Each code is written as its constant where it is told, so that the scan of the documented codes reads it.
+    """
     name = f"{entry.provider}/{entry.network}"
     if entry.status == "not-configured":
         message = f"{name} needs credentials the settings do not hold, so it is not searched: {entry.message}"
+        warn_response(log, NETWORK_NOT_CONFIGURED, message)
         return {"code": NETWORK_NOT_CONFIGURED, "message": message}
     if entry.status == "rate-limited":
-        return {"code": NETWORK_RATE_LIMITED, "message": f"{name} is rate-limited and is not searched: {entry.message}"}
+        message = f"{name} is rate-limited and is not searched: {entry.message}"
+        warn_response(log, NETWORK_RATE_LIMITED, message)
+        return {"code": NETWORK_RATE_LIMITED, "message": message}
     if entry.status == "failed":
-        return {"code": NETWORK_FAILED, "message": f"{name} could not be read and is not searched: {entry.message}"}
+        message = f"{name} could not be read and is not searched: {entry.message}"
+        warn_response(log, NETWORK_FAILED, message)
+        return {"code": NETWORK_FAILED, "message": message}
     return None
 
 
@@ -598,9 +606,8 @@ def find_stations_by_id(
     warnings: list[ResponseWarning] = []
     frames: list[pl.DataFrame] = []
     for outcome in outcomes:
-        if (told := _warning_of(outcome.network)) is not None:
+        if (told := _warn_not_read(outcome.network)) is not None:
             warnings.append(told)
-            warn_response(log, told["code"], told["message"])
         if outcome.frame is not None:
             frames.append(outcome.frame)
         warnings.extend(w for w in outcome.warnings if w not in warnings)
