@@ -196,6 +196,7 @@ from wetterdienst.ui.render import (
 from wetterdienst.ui.response_metadata import (
     API_VERSION,
     EstimateMetadata,
+    KostraMetadata,
     ResponseMetadata,
     Search,
     StationIdsMetadata,
@@ -304,8 +305,9 @@ app = FastAPI(
         {"name": TAG_STORM_CELLS, "description": "Thunderstorm cells of the DWD, detected in its radar data."},
         {
             "name": TAG_KOSTRA,
-            "description": "Design rainfall of the DWD (KOSTRA-DWD-2020, return periods of heavy rain): the depth, "
-            "intensity and uncertainty of a rain by duration and return period, at a point in Germany.",
+            "description": "Design rainfall of the DWD (KOSTRA-DWD, versions 2020 and 2010R, return periods of heavy "
+            "rain): the depth, intensity and uncertainty of a rain by duration and return period, at a point in "
+            "Germany.",
         },
         {
             "name": TAG_RADAR,
@@ -924,6 +926,8 @@ class _KostraCell(TypedDict):
     # the centre of the cell, in WGS84 degrees
     latitude: float
     longitude: float
+    # its corners, north-west, north-east, south-east, south-west, each as [latitude, longitude] in WGS84 degrees
+    corners: list[list[float]]
 
 
 class _KostraValue(TypedDict):
@@ -935,7 +939,9 @@ class _KostraValue(TypedDict):
 
 
 class _KostraWithMetadataDict(TypedDict):
-    metadata: ResponseMetadata
+    metadata: KostraMetadata
+    # the version of KOSTRA-DWD as a request names it (`2020`, `2010R`) and as DWD names it
+    version: str
     edition: str
     cell: _KostraCell
     values: list[_KostraValue]
@@ -3376,15 +3382,18 @@ def storm_cells(
 def kostra(
     request: Annotated[KostraRequest, Query()],
 ) -> Response:
-    """Provide DWD's design rainfall (KOSTRA-DWD-2020: the rain of a duration that returns every N years) of a point.
+    """Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.
 
-    Returns the table of the cell of DWD's 5 km grid that holds the point: for each duration of a rain (5 minutes to
+    Returns the table of the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to
     7 days) and each return period (1 to 100 years) its depth in mm (``depth_mm``), its intensity in l/(s ha)
     (``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),
-    with the cell's ``index_rc`` and the position of its centre. Engineers size drains and retention basins with these
-    values. Pass ``duration`` (and ``return_period``) for the one value you need: a duration reads one table of DWD,
-    without it all 22 are read (2 s the first time, then from the cache). The values are DWD's estimates for the cell,
-    not measurements at the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.
+    with the cell's ``index_rc``, the position of its centre and its corners. ``version`` chooses the version of
+    KOSTRA-DWD: ``2020`` (default, the current one, 5 km cells) or the previous ``2010R`` (cells of 8.15 km by 8.20 km,
+    durations up to 72 hours, the depth alone: the intensity and the uncertainty are null); the answer names it.
+    Engineers size drains and retention basins with these values. Pass ``duration`` (and ``return_period``) for the
+    one value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first
+    time, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point
+    outside Germany and a border of about 10 km, or in the sea, is refused.
     """
     from wetterdienst.provider.dwd.kostra import DwdKostraRequest  # noqa: PLC0415
 
@@ -3398,6 +3407,7 @@ def kostra(
             longitude=request.longitude,
             duration=request.duration,
             return_period=request.return_period,
+            version=request.version,
             settings=settings,
         ).query()
     except Exception as e:

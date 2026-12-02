@@ -664,11 +664,18 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "duration",
         "kostra",
-        "a59514ab8024",
-        "Only this duration of the rain, in minutes (5 minutes to 7 days). Without it all 22, for which 22 tables of "
-        "DWD are read (2 s the first time, then from the cache): give the one you need.",
+        "c10d10027535",
+        "Only this duration of the rain, in minutes (5 minutes to 7 days; 2010R stops at 4320). Without it all of the "
+        "version's, for which a table of DWD each is read (2 s the first time, then from the cache): give the one "
+        "you need.",
     ),
     _short("return_period", "kostra", "878512219fb8", "Only this return period, in years. Without it all nine."),
+    _short(
+        "version",
+        "kostra",
+        "822da278b20e",
+        "KOSTRA-DWD version: 2020 (the current one, default) or 2010R (the previous one: depth only, up to 72 hours).",
+    ),
 )
 
 #: the same by the tool and option it is for

@@ -1342,6 +1342,11 @@ STATION_IDS_EXAMPLES = r"""
     wetterdienst station-ids --wigos-id=0-20000-0-10381 --format=csv
 """
 
+#: the versions of KOSTRA-DWD the command takes, the current one first. They are written out, not read from
+#: `provider/dwd/kostra/metadata.py`: that would import polars when `--help` is asked, which this module's
+#: imports must not (`tests/ui/cli/test_cli_imports.py`); `tests/ui/test_kostra.py` holds them to the declarations
+KOSTRA_VERSIONS = ["2020", "2010R"]
+
 KOSTRA_EXAMPLES = r"""
     # the 60-minute rain that comes once in 100 years at a point in Berlin: the depth (mm), the intensity (l/(s ha))
     # and DWD's uncertainty (+- %), as JSON with the grid cell
@@ -1352,6 +1357,9 @@ KOSTRA_EXAMPLES = r"""
 
     # the whole table of the cell: 22 durations and 9 return periods (22 files of DWD: 2 s the first time)
     wetterdienst kostra --latitude=53.55 --longitude=9.99
+
+    # the previous version, KOSTRA-DWD-2010R: the depth alone, on a grid of 8 km cells
+    wetterdienst kostra --latitude=53.55 --longitude=9.99 --duration=60 --version=2010R
 """
 
 STATISTICS_EXAMPLES = r"""
@@ -3560,8 +3568,19 @@ def station_ids(
     default=None,
     help=(
         "Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 540, 720, "
-        "1080, 1440, 2880, 4320, 5760, 7200, 8640 or 10080 (7 days). Without it all 22 are read: 22 files of DWD, "
-        "which takes 2 s the first time and is then served from the cache."
+        "1080, 1440, 2880, 4320, 5760, 7200, 8640 or 10080 (7 days; the version 2010R stops at 4320). Without it all "
+        "of the version's are read: a file of DWD each (22 of 2020), which takes 2 s the first time and is then "
+        "served from the cache."
+    ),
+)
+@click.option(
+    "--version",
+    "kostra_version",
+    type=click.Choice(KOSTRA_VERSIONS, case_sensitive=False),
+    default=KOSTRA_VERSIONS[0],
+    help=(
+        "The version of KOSTRA-DWD: 2020 (the current one, 5 km cells) or 2010R (the previous one: cells of 8.15 km "
+        "by 8.20 km, durations up to 72 hours, the depth alone). Default: 2020"
     ),
 )
 @click.option(
@@ -3584,17 +3603,19 @@ def kostra(
     longitude: float,
     duration: int | None,
     return_period: int | None,
+    kostra_version: str,
     fmt: str,
     pretty: bool,  # noqa: FBT001
     debug: bool,  # noqa: FBT001
 ) -> None:
     """Acquire DWD's design rainfall (KOSTRA: return periods of heavy rain) at a point.
 
-    Reads KOSTRA-DWD-2020 and returns the table of the cell of DWD's 5 km grid that holds the point: for each
-    duration of a rain (5 minutes to 7 days) and each return period (1 to 100 years), its depth in mm, its intensity
-    in l/(s ha) and DWD's uncertainty in plus-minus percent, with the cell's INDEX_RC and the position of its centre.
+    Reads KOSTRA-DWD (--version: 2020, the default and current one, or the previous 2010R) and returns the table of
+    the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to 7 days) and each return
+    period (1 to 100 years), its depth in mm, its intensity in l/(s ha) and DWD's uncertainty in plus-minus percent
+    (2010R has the depth alone), with the cell's INDEX_RC and the position of its centre.
     Pass --duration, and --return-period, for the one value you need: a duration reads one table of DWD, without it
-    all 22 are read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
+    all of the version's are read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
     """
     from wetterdienst import Settings
     from wetterdienst.provider.dwd.kostra import DwdKostraRequest
@@ -3612,6 +3633,7 @@ def kostra(
         "longitude": longitude,
         "duration": duration,
         "return_period": return_period,
+        "version": kostra_version,
         "format": fmt.lower(),
         "pretty": pretty,
     }
@@ -3622,6 +3644,7 @@ def kostra(
             longitude=validated.longitude,
             duration=validated.duration,
             return_period=validated.return_period,
+            version=validated.version,
             settings=settings,
         ).query()
     except RequestError as e:

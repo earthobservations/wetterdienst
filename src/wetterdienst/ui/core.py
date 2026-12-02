@@ -19,6 +19,7 @@ from pydantic import (
     BaseModel,
     Field,
     ValidationError,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -68,8 +69,10 @@ from wetterdienst.model.row_selection import (
 from wetterdienst.model.station_ids import search_icao_id, search_wigos_id, search_wmo_id
 from wetterdienst.model.unit import UnitConverter
 from wetterdienst.options import Options, SkipThreshold, StationWindowEndBuffer, options_from_mapping
-from wetterdienst.provider.dwd.kostra.metadata import DURATIONS as KOSTRA_DURATIONS
-from wetterdienst.provider.dwd.kostra.metadata import RETURN_PERIODS as KOSTRA_RETURN_PERIODS
+from wetterdienst.provider.dwd.kostra.metadata import ALL_DURATIONS as KOSTRA_DURATIONS
+from wetterdienst.provider.dwd.kostra.metadata import ALL_RETURN_PERIODS as KOSTRA_RETURN_PERIODS
+from wetterdienst.provider.dwd.kostra.metadata import DEFAULT_VERSION as KOSTRA_DEFAULT_VERSION
+from wetterdienst.provider.dwd.kostra.metadata import VERSIONS as KOSTRA_VERSIONS
 from wetterdienst.util.datetime import format_timestamp, parse_date_window, timestamp_parts
 from wetterdienst.util.geo import LATITUDE_MAX, LATITUDE_MIN, LONGITUDE_MAX, LONGITUDE_MIN
 from wetterdienst.util.logging import get_one_line_logger
@@ -2507,7 +2510,7 @@ class StationIdsRequest(_RefusesRenamedParameters):
 
 
 class KostraRequest(_RefusesRenamedParameters):
-    """Request model for the KOSTRA-DWD-2020 design rainfall (return periods of heavy rain) of DWD at a point."""
+    """Request model for the KOSTRA-DWD design rainfall (return periods of heavy rain) of DWD at a point."""
 
     route: ClassVar[str] = "kostra"
 
@@ -2526,13 +2529,27 @@ class KostraRequest(_RefusesRenamedParameters):
         float,
         Field(ge=LONGITUDE_MIN, le=LONGITUDE_MAX, description="Longitude of the point."),
     ]
+    version: Annotated[
+        str,
+        Field(
+            json_schema_extra={"enum": list(KOSTRA_VERSIONS)},
+            description="The version of KOSTRA-DWD: "
+            + ", ".join(
+                f"{name} ({declared.edition}{', the current one' if name == KOSTRA_DEFAULT_VERSION else ''})"
+                for name, declared in KOSTRA_VERSIONS.items()
+            )
+            + ". KOSTRA-DWD-2010R is the previous version: a coarser grid (8.15 km by 8.20 km), durations up to "
+            "72 hours, and the depth alone (the intensity and the uncertainty are null).",
+        ),
+    ] = KOSTRA_DEFAULT_VERSION
     duration: Annotated[
         int | None,
         Field(
             json_schema_extra={"anyOf": [{"type": "integer", "enum": list(KOSTRA_DURATIONS)}, {"type": "null"}]},
             description="Only this duration of the rain, in minutes: "
-            f"{', '.join(str(duration) for duration in KOSTRA_DURATIONS)} (5 minutes to 7 days). Without it all 22, "
-            "for which 22 tables of DWD are read (2 s the first time, then from the cache): give the one you need.",
+            f"{', '.join(str(duration) for duration in KOSTRA_DURATIONS)} (5 minutes to 7 days; the version 2010R "
+            "stops at 4320). Without it all of the version's (22 of 2020), for which as many tables of DWD are read "
+            "(2 s the first time, then from the cache): give the one you need.",
         ),
     ] = None
     return_period: Annotated[
@@ -2549,21 +2566,37 @@ class KostraRequest(_RefusesRenamedParameters):
     ] = "json"
     pretty: _PrettyField = False
 
+    @field_validator("version", mode="before")
+    @classmethod
+    def check_version(cls, v: object) -> str:
+        """Refuse a version DWD publishes none of, naming the ones it does; its case does not matter (`2010r`)."""
+        names = {name.lower(): name for name in KOSTRA_VERSIONS}
+        if not isinstance(v, str) or v.strip().lower() not in names:
+            msg = f"Input should be one of {', '.join(KOSTRA_VERSIONS)}"
+            raise ValueError(msg)
+        return names[v.strip().lower()]
+
     @field_validator("duration")
     @classmethod
-    def check_duration(cls, v: int | None) -> int | None:
-        """Refuse a duration DWD publishes no table for, naming the ones it does."""
-        if v is not None and v not in KOSTRA_DURATIONS:
-            msg = f"Input should be one of {', '.join(str(duration) for duration in KOSTRA_DURATIONS)} (minutes)"
+    def check_duration(cls, v: int | None, info: ValidationInfo) -> int | None:
+        """Refuse a duration DWD publishes no table for in the version, naming the ones it does."""
+        declared = KOSTRA_VERSIONS.get(info.data.get("version", ""))
+        durations = declared.durations if declared else KOSTRA_DURATIONS
+        if v is not None and v not in durations:
+            where = f" for {declared.edition}" if declared else ""
+            msg = f"Input should be one of {', '.join(str(duration) for duration in durations)} (minutes){where}"
             raise ValueError(msg)
         return v
 
     @field_validator("return_period")
     @classmethod
-    def check_return_period(cls, v: int | None) -> int | None:
-        """Refuse a return period DWD publishes no values for, naming the ones it does."""
-        if v is not None and v not in KOSTRA_RETURN_PERIODS:
-            msg = f"Input should be one of {', '.join(str(period) for period in KOSTRA_RETURN_PERIODS)} (years)"
+    def check_return_period(cls, v: int | None, info: ValidationInfo) -> int | None:
+        """Refuse a return period DWD publishes no values for in the version, naming the ones it does."""
+        declared = KOSTRA_VERSIONS.get(info.data.get("version", ""))
+        periods = declared.return_periods if declared else KOSTRA_RETURN_PERIODS
+        if v is not None and v not in periods:
+            where = f" for {declared.edition}" if declared else ""
+            msg = f"Input should be one of {', '.join(str(period) for period in periods)} (years){where}"
             raise ValueError(msg)
         return v
 
