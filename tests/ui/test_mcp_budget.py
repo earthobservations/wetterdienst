@@ -975,7 +975,7 @@ def test_the_instructions_window_their_values_examples_and_say_of_the_budget() -
     assert "cut to 40,000 characters" in flat
     assert "`answer-truncated`" in flat
     assert "`values` answers compact text by default" in flat
-    assert 'format="json" returns JSON' in flat
+    assert 'format="json" for JSON' in flat
     assert "shape=" not in flat.replace('(shape="long" unless', "")
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 

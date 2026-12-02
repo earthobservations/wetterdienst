@@ -73,7 +73,7 @@ def test_the_instructions_say(what: str, holds: Callable[[str], bool]) -> None:
 
 def test_the_instructions_name_no_network_for_its_reach() -> None:
     """They say nothing of where a particular network has stations: that is for the data to answer, and it changes."""
-    section = INSTRUCTIONS.partition("The same two steps serve a network")[2].partition("## Choosing a tool")[0]
+    section = INSTRUCTIONS.partition("The same two steps serve a network")[2].partition("\n\n")[0]
     assert section, "the generic paragraph is gone"
     # a provider/network pair of the registry, named in the paragraph, would be a fact about its reach
     assert not re.search(r"\b(dwd|noaa|eccc|metno|knmi)/\w+", section)
@@ -84,6 +84,32 @@ def test_the_instructions_name_no_network_for_its_reach() -> None:
 def test_the_instructions_stay_compact() -> None:
     """They are read on every connection: the cap is in `instructions_limit.py`, about 25 % under what they were."""
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
+
+
+def test_the_instructions_are_shown_whole_by_claude_code() -> None:
+    """Claude Code passes a server's instructions on cut at about 4,096 characters, marked `[truncated]` (GH-4319).
+
+    What stands after that point never reaches the model (`benchmarks/mcp/README.md`, "What the benchmark sees of the
+    instructions"), so the whole text has to be inside it: a rule that must be read goes in before the least
+    important ones, and a sentence that does not fit is moved to the description of the tool it concerns.
+    """
+    assert len(INSTRUCTIONS) < 4096
+
+
+def test_the_most_important_rules_come_first() -> None:
+    """The order the maintainer chose (GH-4319): the choice of tool, then `parameters`, then provider/network."""
+    positions = [
+        INSTRUCTIONS.index("## Choosing a tool"),
+        INSTRUCTIONS.index("ALWAYS use `stations` then `values`"),
+        INSTRUCTIONS.index("ONLY when the user explicitly asks for an interpolated"),
+        INSTRUCTIONS.index("use `statistics`"),
+        INSTRUCTIONS.index("- parameters:"),
+        INSTRUCTIONS.index("- provider/network:"),
+        INSTRUCTIONS.index("Call `providers`"),
+        INSTRUCTIONS.index("- periods:"),
+        INSTRUCTIONS.index("## Reading results"),
+    ]
+    assert positions == sorted(positions)
 
 
 def test_the_country_of_a_provider_is_described_as_the_operators() -> None:

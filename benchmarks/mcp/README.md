@@ -687,7 +687,9 @@ comparison run of #4587, 2026-12-02) passes a server's `instructions` to the mod
 `[truncated]`. Text past that point never reaches the tested model: on `main` at `c4f6f6fd6` (7,767 characters) the `lists`
 rule and "Reading results" were not seen. A change to the instructions is therefore measured only within the first ~4,096
 characters; a sentence moved or added after that point shows no effect in a run, and says nothing of the model that gets
-the whole text (a client that does not cut). Probe the cut again when `claude_version` of the baseline changes.
+the whole text (a client that does not cut). Probe the cut again when `claude_version` of the baseline changes. Since GH-4319
+the instructions are under 4,000 characters, so the whole text is inside the cut (`tests/ui/test_mcp_instructions.py`
+holds them under 4,096).
 
 ## Counting: what `bench.py` does for each run
 

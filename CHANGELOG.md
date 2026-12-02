@@ -107,6 +107,12 @@ Types of changes:
   elevation) is left to them. The workflow, the choice of tool, the `parameters` format, the
   defaults and the `glossary`, `providers` and `auth` distinctions stay. REST, the command line
   and Python are unchanged (GH-4319)
+- The MCP server's `instructions` are 3,920 characters where they were 5,605, so that the whole
+  text is inside the first 4,096 characters that Claude Code passes on (the rest was cut). The
+  choice of tool comes first, then the `parameters` format and the provider/network defaults;
+  what `coverage`, `providers` and `glossary` already say, and the `lists` and `auth` notes, are
+  left to their descriptions. The `values` tool's description now says what `quality_flags` holds.
+  REST, the command line and Python are unchanged (GH-4319)
 
 ### Fixed
 
