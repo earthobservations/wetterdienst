@@ -9,12 +9,18 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of `stations` as a text or a list, the branch of
-#4542 at label `b1f9cf40d`, run on 2026-11-30, a secret gist,
-<https://gist.github.com/gutzbenj/26d6bcb919234ee52db75f2c76926e40>, file
-`mcpbench-results-change-feat-4318-stations-text-or-list-b1f9cf40d-2026-11-30.json`** (reported on #4318). `main` has
-that server since #4542 was merged as `8e2123dae`, with two changes landed beside it: the short `unit_targets` text of
-#4539 (checked by a smoke run) and the error text of an unparsable `timestamp` of #4543. The references before it were
+Part 8 unless you are given another): **the comparison run of the shorter server instructions of #4587, the branch at
+label `74140e6d8`, run on 2026-12-02, a secret gist,
+<https://gist.github.com/gutzbenj/6df20ab1cfeadab38a09e306b2636e7b>, file
+`mcpbench-results-change-feat-mcp-shorter-instructions-4587-74140e6d8-2026-12-02.json`** (reported on #4319; NO WORSE in
+both tiers). `main` has that server since #4587 was merged. Its baseline was a fresh run of `main` at label `c4f6f6fd6`
+(0.203.0, 2026-12-02, <https://gist.github.com/gutzbenj/7d276b391ed755345adc089b4941666f>, file
+`mcpbench-results-baseline-main-0.203.0-c4f6f6fd6-2026-12-02.json`), made because the reference of 2026-11-30 predated about
+eight changes the model can see. Before them the reference was the comparison run of `stations` as a text or a list, the
+branch of #4542 at label `b1f9cf40d`, run on 2026-11-30, a secret gist,
+<https://gist.github.com/gutzbenj/26d6bcb919234ee52db75f2c76926e40> (reported on #4318; `main` has that server since #4542
+was merged as `8e2123dae`, with the short `unit_targets` text of #4539, checked by a smoke run, and the error text of an
+unparsable `timestamp` of #4543 beside it). The references before those were
 the comparison run of `parameters` as a text or a list of #4538 (label `ad9b62e82`, 2026-11-29,
 <https://gist.github.com/gutzbenj/3f1d1f5f262d4a67bdcbcd850d80506c>), the comparison run of the shorter parameter
 descriptions of #4534 (label `7e87aa229`, 2026-11-29,
@@ -675,6 +681,13 @@ about 210,000 were `outputSchema`, 39,000 `inputSchema` and 10,000 descriptions 
 send the `outputSchema` to the model. A change that slims the output schemas therefore shows in `tools-size` and not in
 `context_tokens_first`; a change to the input schemas or the descriptions shows in both. `init` records the sizes
 (`tools_list` in the results file), so the wire cost the benchmark cannot see is on the page.
+
+**What the benchmark sees of the instructions: their first ~4,096 characters.** Claude Code (2.1.326, a probe in the
+comparison run of #4587, 2026-12-02) passes a server's `instructions` to the model cut at about 4,096 characters, marked
+`[truncated]`. Text past that point never reaches the tested model: on `main` at `c4f6f6fd6` (7,767 characters) the `lists`
+rule and "Reading results" were not seen. A change to the instructions is therefore measured only within the first ~4,096
+characters; a sentence moved or added after that point shows no effect in a run, and says nothing of the model that gets
+the whole text (a client that does not cut). Probe the cut again when `claude_version` of the baseline changes.
 
 ## Counting: what `bench.py` does for each run
 
