@@ -1177,6 +1177,40 @@ describe('the queue of the drawings', () => {
     expect(gate.state.started).toBe(9)
   })
 
+  it('gives the event loop a turn in its place before it builds anything: what arrived while the drawing before it ran is taken in first, so that a full queue refuses and a cheap request is answered', async () => {
+    const order: string[] = []
+    const real = globalThis.setImmediate
+    const spy = vi.spyOn(globalThis, 'setImmediate').mockImplementation(((callback: () => void, ...rest: unknown[]) => {
+      order.push('turn')
+      return (real as (...arguments_: unknown[]) => unknown)(callback, ...rest)
+    }) as never)
+    try {
+      const { drawForecastChart } = await import('../../server/utils/meteogramSvg')
+      const { createLimiter } = await import('../../server/utils/ttlCache')
+      const queue = createLimiter(1, { maxWaiting: 8 })
+      await mount({
+        // the place of the queue is taken, and then the drawing begins
+        drawQueue: <T>(work: () => Promise<T>, signal?: AbortSignal) => queue(() => {
+          order.push('place')
+          return work()
+        }, signal),
+        drawChart: (forecast: never, request: never) => {
+          order.push('draw')
+          return drawForecastChart(forecast, request)
+        },
+      })
+      expect((await raw('/meteogram.svg?station=10147')).status).toBe(200)
+
+      // between taking its place and building the model there is a turn of the event loop
+      const between = order.slice(order.indexOf('place'), order.indexOf('draw'))
+      expect(order.indexOf('place')).toBeGreaterThanOrEqual(0)
+      expect(between).toContain('turn')
+    }
+    finally {
+      spy.mockRestore()
+    }
+  })
+
   it('has its own queue for each handler, and does not take a place of the reads: a read is made while the drawing is held', async () => {
     const gate = held()
     await mount({ drawChart: gate.draw })

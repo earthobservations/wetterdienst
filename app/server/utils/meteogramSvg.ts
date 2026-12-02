@@ -484,6 +484,9 @@ export function meteogramSvgHandler({
 
   /** Draws a forecast: the page's chart in the theme and the width, with its heading, symbols and credits */
   async function draw(forecast: MeteogramForecast, request: MeteogramRequest): Promise<MeteogramImage> {
+    // a turn of the event loop before the work, not after it: what has arrived while the drawing before this one ran (the cheap requests, and the ones a full queue refuses) is
+    // taken in first. Without it every request is read, and drawn, to its end before the next is read, so that the queue never fills and a flood is only slower (GH-4592)
+    await new Promise<void>(resolve => setImmediate(resolve))
     const drawn = await drawChart(forecast, request)
     const body = forecastImage(drawn, forecast, request, await symbolsOf(request.theme === 'dark'))
     return { body, etag: imageEtag(body), expiresAt: forecast.expiresAt }
