@@ -1194,16 +1194,17 @@ and `reference_time` says which scan it is of. A filter that leaves no cell of a
     ),
     _ToolDescription(
         "kostra",
-        "be0edb7d1bb7",
+        "b2c2083f3b04",
         """\
-Provide DWD's design rainfall (KOSTRA-DWD-2020: the rain of a duration that returns every N years) of a point.
+Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.
 
-Returns the table of the cell of DWD's 5 km grid that holds the point: for each duration (5 minutes to 7 days) and \
+Returns the table of the cell of DWD's grid that holds the point: for each duration (5 minutes to 7 days) and \
 return period (1 to 100 years) its depth in mm (`depth_mm`), intensity in l/(s ha) (`intensity_l_s_ha`) and \
 uncertainty in plus-minus percent (`uncertainty_percent`), with the cell's `index_rc` and the position of its \
-centre. Pass `duration` (and `return_period`) for the one value you need: without a duration all 22 tables are \
-read. The values are DWD's estimates for the cell, not measurements at the point. A point outside Germany and a \
-border of about 10 km, or in the sea, is refused.""",
+centre. `version` is `2020` (default) or the previous `2010R` (to 72 hours; intensity derived, no \
+uncertainty); the answer names it. Pass `duration` (and `return_period`) for the one value you need: without a \
+duration all its tables are read. The values are DWD's estimates for the cell, not measurements at \
+the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.""",
     ),
 )
 
