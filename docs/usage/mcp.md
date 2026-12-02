@@ -129,7 +129,7 @@ model the structured content alone. The default of `values` and of `providers` i
 no sentence in front: its header carries the licence, the credit line, the processing note and the warnings
 (the `_meta` of the result has them too; the `providers` text has each provider's terms in its tables, as its JSON has).
 The text of `values` is about a tenth of the JSON, so a long series fits in the answer budget; that of `providers` is
-12,177 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it).
+12,266 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it).
 A client that parses the answer of `values` or `providers` as JSON passes `format=json`.
 
 ### What a tool does not take

@@ -884,11 +884,12 @@ def _licenses_table(providers: Sequence[Mapping[str, Any]]) -> tuple[Table | Non
         + ([cell(license_.get("spdx_id"))] if with_id else [])
         for key, license_ in taken.items()
     ]
-    return Table("licenses", columns, rows), keys
+    key_note = "the SPDX id; #N tells two licences of one id apart; the name where there is none"
+    return Table("licenses", columns, rows, [("key", key_note)]), keys
 
 
 def _networks_table(providers: Sequence[Mapping[str, Any]]) -> tuple[Table | None, Table | None]:
-    """Write the networks, a row each, and the credentials of those that need some.
+    """Write the networks, a row each, and the credentials of those that differ from the default (none, often).
 
     The extent is in the row, not in a table of its own that the row names: the question the table answers most is
     which networks reach a place, and a model that reads a row at a time answers it better than one that joins two
@@ -920,17 +921,17 @@ def _networks_table(providers: Sequence[Mapping[str, Any]]) -> tuple[Table | Non
         for row in rows
     ]
     differing = [row for row in rows if (row["auth"], row["configured"]) != CREDENTIALS_DEFAULT]
-    credentials = None
-    if differing:
-        credentials = Table(
-            "credentials",
-            ["provider", "network", "auth", "configured"],
-            [
-                [cell(row["provider"]), cell(row["network"]), cell(row["auth"]), cell(row["configured"])]
-                for row in differing
-            ],
-            [("default", "auth=false configured=true, for a network not listed here")],
-        )
+    # always there where there are networks, with no rows where none differs: an answer that says nothing of keys
+    # reads as "not reported", not as "none needed"
+    credentials = Table(
+        "credentials",
+        ["provider", "network", "auth", "configured"],
+        [
+            [cell(row["provider"]), cell(row["network"]), cell(row["auth"]), cell(row["configured"])]
+            for row in differing
+        ],
+        [("default", "auth=false configured=true, for a network not listed here")],
+    )
     return Table("networks", columns, table_rows), credentials
 
 

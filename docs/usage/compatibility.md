@@ -305,7 +305,9 @@ is `json` (see below).
   `null` or the value the server itself uses is let go, any other value is refused with what the server does. The
   `values` tool answers `compact` where a call gives no `format` (GH-4445), and so does the `providers` tool (GH-4513);
   `format=json` gives the JSON, and the REST API, the command line and Python keep `json`. Those changes are breaks of `/mcp/v1` made before 1.0.0, **Breaking** in
-  the changelog and named in `ACCEPTED_BREAKS` of `tests/baselines/mcp.py`; after 1.0.0 they would be `/mcp/v2`.
+  the changelog; after 1.0.0 they would be `/mcp/v2`. The baseline of `tests/baselines/mcp.py` records the input schemas of
+  the tools and not their answers, so a default format is not named in its `ACCEPTED_BREAKS`: the format of an answer
+  is documented as not frozen in [Compact format](compact.md).
 - The descriptions of the tools and the instructions the server gives are written for agents and are improved without
   a new version.
 - The endpoint is stateless: it keeps no session. `initialize` returns an `Mcp-Session-Id` that is neither stored nor
