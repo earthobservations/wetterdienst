@@ -185,29 +185,46 @@ def test_the_networks_that_need_credentials_are_a_table_and_the_others_need_none
     ]
 
 
-def test_an_answer_whose_networks_all_need_none_still_says_so_in_a_table_of_credentials_without_rows() -> None:
-    """One provider asked for: no network needs a key, and the text says it: the default, and no row."""
+NONE_NEEDED = "none needed (auth=false, configured=true for every network)"
+DEFAULT_NOTE = "auth=false configured=true, for a network not listed here"
+
+
+def test_an_answer_whose_networks_all_need_none_says_so_in_a_line_of_its_header_and_has_no_table() -> None:
+    """One provider asked for: no network needs a key, and the header says it, after the counts; no empty table."""
     text, read = _round_trip(_json(get_providers("dwd")))
 
-    table = parse(text).table("credentials")
-    assert table.rows == []
-    assert table.columns == ["provider", "network", "auth", "configured"]
-    assert table.attribute("default") == "auth=false configured=true, for a network not listed here"
+    parsed = parse(text)
+    assert [key for key, _ in parsed.header] == [
+        "producer",
+        "retrieved",
+        "api_version",
+        "schema_version",
+        "counts",
+        "credentials",
+        "warnings",
+    ]
+    assert parsed.get("credentials") == NONE_NEEDED
+    assert [t.heading for t in parsed.tables] == ["providers", "licenses", "networks"]
     assert all(n["auth"] is False and n["configured"] is True for n in read["providers"][0]["networks"])
 
 
 @pytest.mark.parametrize("provider", sorted(Wetterdienst.registry))
 def test_every_answer_of_one_provider_states_its_credentials(provider: str) -> None:
-    """Whether the provider needs a key or not, the text has the table and its default: silence is never `none`."""
+    """A table with its default where a network needs a key, the header line where none does: never silence."""
     document = _json(get_providers(provider))
+    needing = [(provider, n["network"]) for n in document["providers"][0]["networks"] if n["auth"]]
 
     text, read = _round_trip(document)
 
-    table = parse(text).table("credentials")
-    assert table.attribute("default") == "auth=false configured=true, for a network not listed here"
-    assert [(row[0], row[1]) for row in table.rows] == [
-        (provider, n["network"]) for n in document["providers"][0]["networks"] if n["auth"]
-    ]
+    parsed = parse(text)
+    if needing:
+        assert parsed.get("credentials") is None
+        table = parsed.table("credentials")
+        assert table.attribute("default") == DEFAULT_NOTE
+        assert [(row[0], row[1]) for row in table.rows] == needing
+    else:
+        assert parsed.get("credentials") == NONE_NEEDED
+        assert not any(t.heading == "credentials" for t in parsed.tables)
     assert read["providers"] == document["providers"]
 
 
@@ -221,13 +238,27 @@ def test_a_provider_without_a_network_has_nothing_to_say_of_credentials() -> Non
     assert [t.heading for t in parse(text).tables] == ["providers", "licenses"]
 
 
-def test_the_table_of_licences_explains_its_keys() -> None:
-    """`CC-BY-4.0#2` is no identifier: the table says what a key is, in one line."""
+def test_the_table_of_licences_explains_its_keys_only_where_a_key_is_a_number_or_a_name() -> None:
+    """`CC-BY-4.0#2` is no identifier, nor is a name: the table says what a key is, in one line, where one is."""
+    note = "the SPDX id; #N tells two licences of one id apart; the name where there is none"
     text, _ = _round_trip(_json(get_providers()))
+    assert parse(text).table("licenses").attribute("key") == note
 
-    assert parse(text).table("licenses").attribute("key") == (
-        "the SPDX id; #N tells two licences of one id apart; the name where there is none"
-    )
+    # the licence of one provider is a plain SPDX id: nothing to explain
+    text, _ = _round_trip(_json(get_providers("dwd")))
+    assert parse(text).table("licenses").attributes == []
+
+    # a name as the key (ECCC states terms with no identifier)
+    text, _ = _round_trip(_json(get_providers("eccc")))
+    assert parse(text).table("licenses").attribute("key") == note
+
+    # the second licence of one identifier is `#2`
+    document = _json(get_providers("dwd"))
+    document["providers"].append({**document["providers"][0], "provider": "dwd2"})
+    document["providers"][1]["license"] = {**document["providers"][0]["license"], "url": "https://example.org/own"}
+    text, _ = _round_trip(document)
+    assert parse(text).table("licenses").attribute("key") == note
+    assert "CC-BY-4.0#2" in text
 
 
 def test_a_network_that_needs_a_key_and_has_it_is_listed_with_both() -> None:
@@ -484,9 +515,9 @@ def test_no_text_of_an_answer_forges_a_line_of_it(hostile: str) -> None:
     assert read["providers"][0]["license"] == {"spdx_id": None, "name": hostile, "url": hostile}
     assert read["providers"][0]["networks"][0]["url"] == hostile
     assert len(parsed.warnings()) == 1
-    assert [t.heading for t in parsed.tables] == ["providers", "licenses", "networks", "credentials"]
-    # every line that starts a structure is the format's: the first line, the header, four headings, an end line
-    assert sum(1 for line in structural(text) if line.startswith("## ")) == 4
+    assert [t.heading for t in parsed.tables] == ["providers", "licenses", "networks"]
+    # every line that starts a structure is the format's: the first line, the header, three headings, an end line
+    assert sum(1 for line in structural(text) if line.startswith("## ")) == 3
     assert sum(1 for line in structural(text) if line.startswith("# end ")) == 1
     assert len(parsed.header) == len(text.split("\n\n")[0].split("\n")[1:])
     assert text.splitlines() == text.split("\n")[:-1]
@@ -501,7 +532,7 @@ def test_a_provider_named_as_a_forged_table_stays_one_cell() -> None:
 
     assert '"Evil\\n\\n## networks\\nx"' in text
     assert read["providers"][0]["name_english"] == "Evil\n\n## networks\nx"
-    assert [t.heading for t in parse(text).tables] == ["providers", "licenses", "networks", "credentials"]
+    assert [t.heading for t in parse(text).tables] == ["providers", "licenses", "networks"]
 
 
 @pytest.mark.parametrize(
@@ -539,9 +570,18 @@ def test_the_reader_refuses_what_a_writer_must_never_make() -> None:
         good.replace("providers\n#", "values\n#", 1),
         good.replace("# producer: wetterdienst ", "# producer: ", 1),
         good.replace("dwd,DWD,", "dwd,", 1),
-        good.replace("\n\n## credentials\n# default:", "\n\n## not-credentials\n# default:", 1),
-        good.replace("# default: auth=false configured=true, for a network not listed here\n", ""),
+        good.replace(f"# credentials: {NONE_NEEDED}\n", ""),
+        good.replace(f"# credentials: {NONE_NEEDED}", "# credentials: none needed"),
         good.replace("\n\n# end rows=13\n", "\n"),
+    ):
+        with pytest.raises(FormatError):
+            providers(parse(bad))
+
+    keyed, _ = _round_trip(_json(get_providers("knmi")))
+    providers(parse(keyed))
+    for bad in (
+        keyed.replace("\n\n## credentials\n# default:", "\n\n## not-credentials\n# default:", 1),
+        keyed.replace(f"# default: {DEFAULT_NOTE}\n", ""),
     ):
         with pytest.raises(FormatError):
             providers(parse(bad))

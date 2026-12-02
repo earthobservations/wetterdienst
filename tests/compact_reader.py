@@ -436,10 +436,14 @@ def providers(parsed: Parsed) -> dict[str, Any]:
         for record in _records(license_table)
     }
     credential_table = _find(parsed, "credentials")
-    if _find(parsed, "networks") is not None and (
-        credential_table is None or credential_table.attribute("default") is None
-    ):
-        msg = "an answer with networks says what credentials they need: a table `credentials` with its default"
+    has_networks = _find(parsed, "networks") is not None
+    if has_networks and credential_table is not None and credential_table.attribute("default") is None:
+        msg = "a table `credentials` without its default"
+        raise FormatError(msg)
+    # no network differs: the header says none needs credentials, with the default's two values
+    none_needed = parsed.get("credentials") == "none needed (auth=false, configured=true for every network)"
+    if has_networks and credential_table is None and not none_needed:
+        msg = "an answer with networks says what credentials they need: a header line or a table `credentials`"
         raise FormatError(msg)
     credentials = {
         (record["provider"], record["network"]): (record["auth"] == "true", record["configured"] == "true")

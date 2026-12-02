@@ -821,6 +821,10 @@ def values_text(
 
 # ------------------------------------------------------------------------------------------------------- providers
 
+#: what the table of licences says of its keys, where a key is a `#N` or a name
+KEY_NOTE = "the SPDX id; #N tells two licences of one id apart; the name where there is none"
+#: what the header says where no network needs credentials, which a table of the networks that do would have said
+CREDENTIALS_NONE = "none needed (auth=false, configured=true for every network)"
 #: the credentials of a network that needs none: `auth` false, and `configured` true, since nothing is missing. A table
 #: lists the networks that differ, which is a handful of the 36
 CREDENTIALS_DEFAULT = (False, True)
@@ -884,8 +888,10 @@ def _licenses_table(providers: Sequence[Mapping[str, Any]]) -> tuple[Table | Non
         + ([cell(license_.get("spdx_id"))] if with_id else [])
         for key, license_ in taken.items()
     ]
-    key_note = "the SPDX id; #N tells two licences of one id apart; the name where there is none"
-    return Table("licenses", columns, rows, [("key", key_note)]), keys
+    # said only where a key is not the SPDX id as it stands: a `#N`, or a name of a licence that has no identifier
+    unusual = any(key != license_.get("spdx_id") for key, license_ in taken.items())
+    attributes = [("key", KEY_NOTE)] if unusual else []
+    return Table("licenses", columns, rows, attributes), keys
 
 
 def _networks_table(providers: Sequence[Mapping[str, Any]]) -> tuple[Table | None, Table | None]:
@@ -921,8 +927,9 @@ def _networks_table(providers: Sequence[Mapping[str, Any]]) -> tuple[Table | Non
         for row in rows
     ]
     differing = [row for row in rows if (row["auth"], row["configured"]) != CREDENTIALS_DEFAULT]
-    # always there where there are networks, with no rows where none differs: an answer that says nothing of keys
-    # reads as "not reported", not as "none needed"
+    if not differing:
+        # said by a line of the header instead: an answer that says nothing of keys reads as "not reported"
+        return Table("networks", columns, table_rows), None
     credentials = Table(
         "credentials",
         ["provider", "network", "auth", "configured"],
@@ -971,7 +978,8 @@ def providers_document(answer: Mapping[str, Any]) -> Document:
 
     The tables: `providers` (a row each, its licence by key), `licenses` (each once, its name and the URL of its
     terms), `networks` (a row each, its provider, kind, extent, source and credit), and `credentials` for the
-    networks that need some. The last line counts the networks.
+    networks that need some, which a line of the header (`credentials: none needed`) says instead where there are none.
+    The last line counts the networks.
 
     """
     providers: Sequence[Mapping[str, Any]] = answer["providers"]
@@ -1009,7 +1017,11 @@ def providers_document(answer: Mapping[str, Any]) -> Document:
             )
         )
     tables += [table for table in (licenses, networks, credentials) if table is not None]
-    return Document("providers", catalogue_header(answer["metadata"]), tables, len(networks.rows) if networks else 0)
+    header = catalogue_header(answer["metadata"])
+    if networks is not None and credentials is None:
+        at = next(i for i, (key, _) in enumerate(header) if key == "counts") + 1
+        header.insert(at, ("credentials", CREDENTIALS_NONE))
+    return Document("providers", header, tables, len(networks.rows) if networks else 0)
 
 
 def providers_text(answer: Mapping[str, Any]) -> str:

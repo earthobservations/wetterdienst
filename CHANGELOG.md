@@ -21,7 +21,8 @@ Types of changes:
 - `format=compact` of `providers`: the same data in 58 % of the characters of the JSON (12,085
   against 20,716 for every provider; the licences, which many providers share, are told once). A
   header (producer, time, counts, warnings) and the tables `providers`, `licenses`, `networks`
-  (kind, extent, source, credit) and `credentials` (the networks that need some). REST
+  (kind, extent, source, credit) and `credentials` (the networks that need some; a header line says
+  none does). REST
   (`/api/providers?format=compact`, `text/vnd.wetterdienst.compact`), the command line
   (`providers --format compact`) and `ProvidersAnswer.to_compact()` have it, and keep `json` as
   their default. Not frozen, see `docs/usage/compact.md` (GH-4513)

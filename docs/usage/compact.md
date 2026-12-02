@@ -178,12 +178,12 @@ so its answer stays in the context for every later step.
 | Call | JSON | compact | | tool JSON | tool compact | |
 | --- | --- | --- | --- | --- | --- | --- |
 | every provider (22 providers, 36 networks) | 20,716 | 12,085 | -42 % | 20,727 | 12,266 | -41 % |
-| `provider=dwd` (13 networks) | 5,052 | 3,259 | -35 % | 5,063 | 3,336 | -34 % |
-| `provider=meteofrance` (2) | 1,409 | 1,246 | -12 % | 1,420 | 1,290 | -9 % |
-| `provider=chmi` (1) | 1,070 | 1,055 | -1 % | 1,081 | 1,094 | +1 % |
-| `provider=knmi` (1, needs a key) | 1,042 | 1,053 | +1 % | 1,053 | 1,093 | +4 % |
+| `provider=dwd` (13 networks) | 5,052 | 3,128 | -38 % | 5,063 | 3,201 | -37 % |
+| `provider=meteofrance` (2) | 1,409 | 1,115 | -21 % | 1,420 | 1,155 | -19 % |
+| `provider=chmi` (1) | 1,070 | 924 | -14 % | 1,081 | 959 | -11 % |
+| `provider=knmi` (1, needs a key) | 1,042 | 965 | -7 % | 1,053 | 1,004 | -5 % |
 
-(characters, measured on the registry of 0.203.0; an answer of one or two networks is hardly smaller than its JSON, since the header, the key of the licences and the default of the credentials cost what the tables save: the plain call is where the text pays; the route takes no other filter, such as a place or an extent: which
+(characters, measured on the registry of 0.203.0; the route takes no other filter, such as a place or an extent: which
 networks reach a place is read from the `extent` columns). What the text is made of is the text of the providers: 253
 different strings (names, credit lines, copyright notices, URLs, licence names) are 6,700 characters of it, and they
 are not repeated. The table of licences is what repeats most, and says each once; the rest stays a row of its own so
@@ -234,7 +234,9 @@ of its own: the answer is about the library, so each provider's terms are in the
 
 **The header** has `producer` (the library, its version and its DOI), `retrieved` (when the answer was made, to the
 minute, in UTC), `api_version` and `schema_version`, `counts` (the `metadata.counts` of the JSON: `providers`,
-`networks` and the different `parameters` the networks declare) and the warnings, one `warning <code>: <message>` line
+`networks` and the different `parameters` the networks declare), `credentials: none needed (auth=false,
+configured=true for every network)` where no network needs credentials (a table `credentials` says it otherwise, below)
+and the warnings, one `warning <code>: <message>` line
 each or `warnings: none`, as for `values` (a network that cannot be imported on this server is left out and told so).
 
 **The tables** carry every field of the JSON:
@@ -242,9 +244,9 @@ each or `warnings: none`, as for `values` (a network that cannot be imported on 
 | Heading | Table |
 | --- | --- |
 | `providers` | a row for each provider, in the order of the JSON (by English name): `provider`, `name_short`, `name_english`, `name_local`, `country`, `country_code`, `license` (the key of a row of `licenses`, empty where the provider states none) and `attribution` (empty where it states none). `country` is the operator's, not the extent of its data |
-| `licenses` | each licence once: `license` (its key), `name` and `url`; the table's `key` attribute says what a key is. The key is the SPDX identifier, or the name where there is none; a second licence of the same identifier (DMI's own page under CC-BY-4.0) is `CC-BY-4.0#2`. A column `spdx_id` is there only where the key does not say it (a name that is the identifier, or one that ends in `#` and a number): the identifier is the key without its `#2`, none where the key is the name |
+| `licenses` | each licence once: `license` (its key), `name` and `url`; the table's `key` attribute says what a key is, and is there only where a key is a `#N` or a name. The key is the SPDX identifier, or the name where there is none; a second licence of the same identifier (DMI's own page under CC-BY-4.0) is `CC-BY-4.0#2`. A column `spdx_id` is there only where the key does not say it (a name that is the identifier, or one that ends in `#` and a number): the identifier is the key without its `#2`, none where the key is the name |
 | `networks` | a row for each network, in the order of its provider: `provider`, `network`, `kind`, `scope`, `continents` and `country_codes` (words joined by `\|`; the column is there only where a network has any, which a national one does not), `bbox` (`west south east north`, a whole degree without its `.0`), `date_required`, `parameters` (how many the network has), `url` (the source) and `copyright` (the rights holder's notice, not the credit line to cite) |
-| `credentials` | the networks that differ from the default, `auth` false and `configured` true: `provider`, `network`, `auth` (whether it needs credentials) and `configured` (whether this server has them; whether the provider accepts them is `auth`'s answer, for one network). Always there where the answer has networks, with no row where none needs any, so that the text says "none needed" and never nothing |
+| `credentials` | the networks that differ from the default, `auth` false and `configured` true: `provider`, `network`, `auth` (whether it needs credentials) and `configured` (whether this server has them; whether the provider accepts them is `auth`'s answer, for one network). Only where some network differs: where none does (an answer of one provider, often), the header says `credentials: none needed (auth=false, configured=true for every network)` instead, and an answer with networks has the one or the other |
 
 The last line counts the networks. A provider with no network is a row of `providers` and has no row of `networks`; an
 answer with no provider has the header and no table.
