@@ -19,12 +19,13 @@ Types of changes:
 ### Added
 
 - `[Weather warnings]` DWD's warnings for a place as a badge in the style of shields.io at
-  `/warnings.svg?lat=53.55&lon=9.99` (or `name=` as the API's `alerts` takes it, `language`, `label`), for a
-  README or any page that shows an image and no script: green for no warning (not where the sea or a coast has a
-  warning a point cannot be matched to), otherwise the warnings in force with the highest level in DWD's colour and
-  in a word and a higher level that is announced, "Germany only" outside Germany by its border, and a grey badge that
-  says so where it could not be made or the answer was incomplete. It carries an `ETag` and a `Cache-Control` of what is
-  left of the five minutes the server keeps the answer, and has its own small queue (GH-4582).
+  `/warnings.svg?lat=53.55&lon=9.99` (or `name=` as the API's `alerts` takes it, `language`, `label`),
+  for a README or any page that shows an image and no script: green for no warning (blue at sea while
+  a warning for a sea area is in force), otherwise the warnings in force with the highest level in
+  DWD's colour and in a word, and a higher level that is announced; "Germany only" outside Germany by
+  its border; a grey badge where it could not be made or the answer was incomplete. It carries an
+  `ETag` and a `Cache-Control` of what is left of the five minutes the server keeps the answer, and
+  has its own small queue (GH-4582).
 - `[Climate stripes]` The stripes of a station as an SVG image at `/stripes.svg?station=02290` (`provider` and
   `network` for GHCN daily, `kind`, `start_year`, `end_year`, `width`, `height`, `label`), drawn by the app's server
   in the page's colours from the same years, for a README or any page that shows an image and not a page. It ends

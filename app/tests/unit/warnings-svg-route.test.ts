@@ -464,20 +464,23 @@ describe('a place outside Germany', () => {
   })
 })
 
-describe('a point with warnings that have no polygon (the sea, a coast)', () => {
+describe('a point with warnings that have no polygon (the sea areas)', () => {
   /** The backend's answer to a point that no polygon contains, as `_none_for_place` of `alerts` writes it where `n` of the warnings in force have no polygon */
-  const noPolygon = (n: number) => (_request: IncomingMessage, response: ServerResponse) => {
+  const noPolygon = (n: number, point = '54.5, 7.0') => (_request: IncomingMessage, response: ServerResponse) => {
     const body = alertsAnswer({ now: NOW, alerts: [] })
     body.metadata.warnings = [{
       code: 'no-alerts-for-place',
-      message: `No warning of the snapshot has an area that contains the point 54.5, 7.0 (28 are for other places). That is the answer, not an error: no warning with a polygon covers it. ${n} of them have no polygon (the sea), which a point cannot find: ask for them by name, or with granularity=district.`,
+      message: `No warning of the snapshot has an area that contains the point ${point} (28 are for other places). That is the answer, not an error: no warning with a polygon covers it. ${n} of them have no polygon (the sea), which a point cannot find: ask for them by name, or with granularity=district.`,
     }] as never
     respond(response, 200, body)
   }
 
-  it('is blue "none found", never green, in the German Bight while a warning for the sea is in force, and says where to look', async () => {
+  it.each([
+    ['the German Bight', 'lat=54.5&lon=7.0'],
+    ['the North Sea off Denmark', 'lat=55.5&lon=5.0'],
+  ])('is blue "none found", never green, at sea (%s) while a warning for a sea area is in force, and says where to look', async (_name, query) => {
     answer = noPolygon(1)
-    const { status, text } = await raw('/warnings.svg?lat=54.5&lon=7.0')
+    const { status, text } = await raw(`/warnings.svg?${query}`)
 
     expect(status).toBe(200)
     const parts = badge(text)
@@ -489,15 +492,50 @@ describe('a point with warnings that have no polygon (the sea, a coast)', () => 
     expect(text).not.toContain('no warnings')
   })
 
-  it('says the same, in the plural, for a point on land: the backend is the one that knows, and its word is followed', async () => {
+  it('says the same in the plural at sea', async () => {
     answer = noPolygon(3)
-    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
 
-    expect(parts.value).toBe('none found')
-    expect(parts.desc).toContain('3 warnings in force name only an area (the sea, a coast) and have no polygon')
+    expect(badge((await raw('/warnings.svg?lat=54.5&lon=7.0')).text).desc).toContain('3 warnings in force name only an area (the sea, a coast) and have no polygon')
   })
 
-  it('is green again where the backend says no such warning is in force', async () => {
+  it('is green on German land, Hamburg, though warnings for the sea are in force: the warnings of a community all have a polygon, so a point on land cannot miss one that has none', async () => {
+    answer = noPolygon(3, '53.55, 9.99')
+    const { status, text } = await raw(`/warnings.svg?${POINT}`)
+
+    expect(status).toBe(200)
+    expect(badge(text)).toMatchObject({ value: 'no warnings', fill: BADGE_FILLS.clear })
+    // and the description still says that the warnings that name only an area are not matched to a point
+    expect(badge(text).desc).toContain('Warnings that name only an area (the sea, a coast) are not matched to a point.')
+  })
+
+  it('shows the warnings of a point on land that has its own, whatever warnings for the sea are in force', async () => {
+    answer = (_request, response) => {
+      const body = alertsAnswer({ now: NOW, alerts: [WIND] })
+      body.metadata.warnings = [] as never
+      respond(response, 200, body)
+    }
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('1 warning, orange')
+  })
+
+  it.each([
+    ['Helgoland, the island: the zone of Germany', 'lat=54.18&lon=7.89'],
+    ['Sylt, List', 'lat=55.02&lon=8.43'],
+    ['Cuxhaven', 'lat=53.87&lon=8.7'],
+    ['Norddeich', 'lat=53.63&lon=7.16'],
+    ['Borkum', 'lat=53.59&lon=6.67'],
+    ['Warnemünde', 'lat=54.18&lon=12.09'],
+    ['the sea of the "Ostfriesische Küste" (the zone of the lookup is Germany\'s there)', 'lat=53.75&lon=7.4'],
+    ['the sea of the "Helgoland" area', 'lat=54.2&lon=7.8'],
+  ])('stays on the land rule at %s, which the zone of its position puts in Germany and not at sea: green while warnings for the sea are in force', async (_name, query) => {
+    answer = noPolygon(2, 'x')
+    const parts = badge((await raw(`/warnings.svg?${query}`)).text)
+
+    expect(parts.value).toBe('no warnings')
+    expect(parts.fill).toBe(BADGE_FILLS.clear)
+    expect(reads()).toHaveLength(1)
+  })
+
+  it('is green at sea where the backend says no such warning is in force', async () => {
     answer = (_request, response) => {
       const body = alertsAnswer({ now: NOW, alerts: [] })
       body.metadata.warnings = [{ code: 'no-alerts-for-place', message: 'No warning of the snapshot has an area that contains the point 54.5, 7.0 (2 are for other places). That is the answer, not an error: nothing in force covers it.' }] as never
@@ -506,7 +544,7 @@ describe('a point with warnings that have no polygon (the sea, a coast)', () => 
     expect(badge((await raw('/warnings.svg?lat=54.5&lon=7.0')).text).value).toBe('no warnings')
   })
 
-  it('counts the warnings that match the point and leaves the others to the description: a polygon-less warning is no reason not to count', async () => {
+  it('counts the warnings that match a point at sea and leaves the others to the description', async () => {
     alerts = [WIND]
     const parts = badge((await raw('/warnings.svg?lat=54.5&lon=7.0')).text)
 

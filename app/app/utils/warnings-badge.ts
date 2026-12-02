@@ -13,8 +13,8 @@ import { inWarningBox, LEVEL_STYLES, parseWarnings, phaseOf, sortWarnings, textF
  *
  * The badge is a statement of DWD's, as the Ask the weather answer is: it counts the warnings the backend names for the place and gives the
  * highest level in DWD's colour and in a word, and rates, shortens and rewords nothing. A place with no warning is green only where the place is
- * a point that DWD's warn cells can cover (`placeInCoverage`: Germany by its border, and the sea) and the backend names no warning that has no
- * polygon, which a point cannot be matched to (the sea, a coast: `BadgeFacts.unmatched`); a name matches the areas of the warnings in force and none other, so a name that matches
+ * a point that DWD's warn cells can cover (`placeInCoverage`: Germany by its border, and the sea) and, for a point at sea (`placeAtSea`), the backend names
+ * no warning that has no polygon, which a point cannot be matched to (`BadgeFacts.unmatched`); a name matches the areas of the warnings in force and none other, so a name that matches
  * nothing is a place without a warning and a name that is misspelt alike, and says that it found none, in blue, which is no all-clear.
  */
 
@@ -70,7 +70,8 @@ export interface BadgeFacts {
   complete: boolean
   /**
    * How many warnings in force the backend says have no polygon (the sea, a coast), which a point is never matched to: it counts them in its
-   * `no-alerts-for-place` message where no warning is for a point. Where this is more than 0, a point with no warning is no all-clear.
+   * `no-alerts-for-place` message where no warning is for a point. Where this is more than 0, a point at sea (`placeAtSea`) with no warning is no
+   * all-clear; a point on land ignores them: the warnings of the communities all have a polygon (see `placeAtSea`).
    */
   unmatched: number
 }
@@ -214,11 +215,11 @@ export function warningsBadge(facts: BadgeFacts, place: BadgePlace, now: number)
   const preliminary = current.filter(warning => warning.kind === 'preliminary')
 
   if (warnings.length === 0 && preliminary.length === 0) {
-    if (hasPoint(place) && !place.name && facts.unmatched === 0) {
+    if (hasPoint(place) && !place.name && (facts.unmatched === 0 || !placeAtSea(place))) {
       return { label, value: 'no warnings', fill: BADGE_FILLS.clear, desc: [`No warning of DWD has an area that contains ${asked}.`, ABOUT_DWD, NAMED_ONLY, issued, credit].filter(Boolean).join(' ') }
     }
     if (hasPoint(place) && !place.name) {
-      // the backend counts warnings in force that have no polygon: the sea and the coast, for which a point finds nothing, so this is no all-clear
+      // a point at sea, and the backend counts warnings in force that have no polygon (the sea areas): a point finds nothing in them, so this is no all-clear
       return {
         label,
         value: 'none found',
@@ -305,6 +306,20 @@ export function outsideBadge(place: BadgePlace): Badge {
 }
 
 /**
+ * Whether a point is at sea: the zone of the position is `Etc/GMT`, the open sea that no country's zone holds. A point at sea is the one that a warning
+ * without a polygon (an area of the sea, `WARNCELLID` of type 5) can be for and a polygon cannot find. A point on land is not: DWD gives the warnings of
+ * the community product for the communities with a polygon of the event area as well as an area for each community, and the only ones without a polygon
+ * are those of the sea areas. Observed in the real snapshots of 36 hours (10 snapshots, 361 warnings): every one of the 41 without a polygon has only
+ * warn cells of type 5 (`Ostfriesische Küste`, `Nordfriesische Küste`, `Helgoland`, `Elbe-/Wesermündung`, `Flensburg bis Fehmarn`, `Östlich Rügen`), and every
+ * one of the 320 with cells of type 7 or 8 (the communes) has one. The zone of a position is the lookup's own (`tz-lookup`), whose `Europe/Berlin` holds the
+ * German coast and the waters round it too, Helgoland, Sylt, Borkum and those areas' centres included, so they are on the land rule here: only the open
+ * sea beyond is `Etc/GMT`.
+ */
+export function placeAtSea(place: BadgePlace): boolean {
+  return hasPoint(place) && zoneOfPosition(place.latitude, place.longitude).startsWith('Etc/GMT')
+}
+
+/**
  * Whether DWD's warnings can cover the place: a name has no point to refuse, and a point has to be in Germany by its border and not by the box of
  * the network (`inWarningBox`, 3 to 16 E and 47 to 56 N), which holds Amsterdam, Brussels, Copenhagen, Prague, Zürich, Strasbourg and Innsbruck, or at sea.
  * The border is that of the time zone of the position, which `tz-lookup` finds (`zoneOfPosition`, the lookup the Forecast's Today and the
@@ -319,7 +334,7 @@ export function placeInCoverage(place: BadgePlace): boolean {
   if (!inWarningBox({ latitude: place.latitude, longitude: place.longitude }))
     return false
   const zone = zoneOfPosition(place.latitude, place.longitude)
-  return GERMAN_ZONES.includes(zone) || zone.startsWith('Etc/GMT')
+  return GERMAN_ZONES.includes(zone) || placeAtSea(place)
 }
 
 /** The badge of one that could not be made: grey, in a word, and the reason in the description (the route's own words, never the request's) */

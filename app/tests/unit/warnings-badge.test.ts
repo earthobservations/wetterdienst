@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { zoneOfPosition } from '../../app/utils/station-zone'
 import { inGermany } from '../../app/utils/uv-pollen'
 import { inWarningBox, LEVEL_STYLES } from '../../app/utils/warnings'
-import { BADGE_FILLS, badgeFactsOf, badgeLabel, badgeSvg, badgeTextWidth, contrastRatio, failureBadge, inkOn, LEVEL_FILLS, outsideBadge, placeInCoverage, placeText, warningsBadge } from '../../app/utils/warnings-badge'
+import { BADGE_FILLS, badgeFactsOf, badgeLabel, badgeSvg, badgeTextWidth, contrastRatio, failureBadge, inkOn, LEVEL_FILLS, outsideBadge, placeAtSea, placeInCoverage, placeText, warningsBadge } from '../../app/utils/warnings-badge'
 import { ALERTS, alertsAnswer } from '../helpers/warnings-answer'
 
 // The badge of DWD's warnings as an SVG (GH-4582), made of the app's own reading of the answer of `alerts` and in DWD's colours.
@@ -11,6 +11,8 @@ import { ALERTS, alertsAnswer } from '../helpers/warnings-answer'
 const NOW = Date.parse('2026-12-01T12:00:00Z')
 const [WIND, THUNDER, FOG, PRELIMINARY] = [0, 1, 2, 4].map(index => ALERTS[index]!) as [typeof ALERTS[number], typeof ALERTS[number], typeof ALERTS[number], typeof ALERTS[number]]
 const POINT = { latitude: 53.55, longitude: 9.99 }
+/** A point of the German Bight, which no country's zone holds */
+const SEA = { latitude: 54.5, longitude: 7.0 }
 const facts = (alerts: typeof ALERTS, language = 'en') => badgeFactsOf(alertsAnswer({ now: NOW, alerts }), language)
 
 /** The tags of a document are all closed in order, and an `&` begins an entity of the five XML has: the document is well-formed text */
@@ -122,6 +124,15 @@ describe('the place', () => {
     expect(placeInCoverage({ latitude: 54.5, longitude: 7.0 })).toBe(true)
   })
 
+  it('is at sea where the zone of the position is the open sea, `Etc/GMT`, and nowhere else: not on land, not on the coast, not in the waters the zone of Germany holds', () => {
+    expect(placeAtSea(SEA)).toBe(true)
+    expect(placeAtSea({ latitude: 55.5, longitude: 5.0 })).toBe(true)
+    for (const [latitude, longitude] of [[53.55, 9.99], [54.18, 7.89], [55.02, 8.43], [53.87, 8.7], [53.63, 7.16], [53.75, 7.4], [54.2, 7.8], [54.6, 14.0]])
+      expect(placeAtSea({ latitude: latitude!, longitude: longitude! }), `${latitude}, ${longitude}`).toBe(false)
+    // a name has no point
+    expect(placeAtSea({ name: 'Nordsee' })).toBe(false)
+  })
+
   it.each([
     ['Amsterdam', 52.37, 4.9],
     ['Brussels', 50.85, 4.35],
@@ -162,13 +173,22 @@ describe('warningsBadge', () => {
     expect(badge).toMatchObject({ label: 'DWD · 53.55, 9.99', value: 'no warnings', fill: BADGE_FILLS.clear })
   })
 
-  it('says "none found" in blue, not "no warnings", for a point where the backend counts warnings in force that have no polygon', () => {
-    const badge = warningsBadge({ ...facts([]), unmatched: 2 }, POINT, NOW)
+  it('says "none found" in blue, not "no warnings", for a point at sea where the backend counts warnings in force that have no polygon', () => {
+    const badge = warningsBadge({ ...facts([]), unmatched: 2 }, SEA, NOW)
 
     expect(badge).toMatchObject({ value: 'none found', fill: BADGE_FILLS.info })
     expect(badge.desc).toContain('2 warnings in force name only an area (the sea, a coast) and have no polygon')
-    expect(warningsBadge({ ...facts([]), unmatched: 1 }, POINT, NOW).desc).toContain('1 warning in force names only an area')
-    expect(warningsBadge({ ...facts([]), unmatched: 0 }, POINT, NOW).value).toBe('no warnings')
+    expect(warningsBadge({ ...facts([]), unmatched: 1 }, SEA, NOW).desc).toContain('1 warning in force names only an area')
+    expect(warningsBadge({ ...facts([]), unmatched: 0 }, SEA, NOW).value).toBe('no warnings')
+  })
+
+  it('ignores the warnings without a polygon for a point on land: green, with the caveat in the description', () => {
+    const badge = warningsBadge({ ...facts([]), unmatched: 2 }, POINT, NOW)
+
+    expect(badge).toMatchObject({ value: 'no warnings', fill: BADGE_FILLS.clear })
+    expect(badge.desc).toContain('Warnings that name only an area (the sea, a coast) are not matched to a point.')
+    // a point with a name is a name's: none found, whatever the count
+    expect(warningsBadge({ ...facts([]), unmatched: 0 }, { ...POINT, name: 'Hamburg' }, NOW).value).toBe('none found')
   })
 
   it('says "none found" in blue, and that it is no all-clear, for a name that no warning lists', () => {
