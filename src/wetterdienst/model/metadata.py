@@ -788,6 +788,48 @@ def _no_dataset_here(item: str, parameter: str | None, dataset: DatasetModel) ->
     return sentence, _ranked(wanted, list(dataset), bucket), f"{resolution.name}/{dataset.name}/"
 
 
+#: the datasets a resolution may have for its strings to name each: more are written as `<dataset>`
+_DATASETS_NAMED = 3
+#: the characters the forms of a refused resolution may take where the network has several: the closest come first
+_FORMS_BUDGET = 250
+#: the characters of the datasets a resolution written alone is told with
+_DATASETS_LISTED_BUDGET = 160
+
+
+def _forms_of(resolution: ResolutionModel) -> str:
+    """Write what to write for a resolution: the strings of its datasets, and the one of a parameter of the first.
+
+    `'subdaily/data' or 'subdaily/data/<name>'` where it has one dataset, `'daily/core', 'daily/others' or
+    'daily/core/<name>'` where it has a few; where it has more the dataset is the placeholder, which `coverage` lists
+    (GH-4319).
+    """
+    datasets = [dataset.name for dataset in resolution.datasets]
+    if len(datasets) > _DATASETS_NAMED:
+        datasets = ["<dataset>"]
+    strings = [f"'{resolution.name}/{dataset}'" for dataset in datasets]
+    strings.append(f"'{resolution.name}/{datasets[0]}/<name>'")
+    return f"{', '.join(strings[:-1])} or {strings[-1]}"
+
+
+def _write_resolution_forms(ranked: list[Any], hints: int) -> str:
+    """Say what to write instead of a resolution the network does not have, for the resolutions it has, closest first.
+
+    The refusal says which resolution is unknown and lists the network's; a caller that asked for `hourly` where the
+    network has `subdaily` still did not know it was to write `subdaily/data`, and gave up (GH-4319). `ranked` is
+    the order of the names, which puts the resolution the hint names first; at most `_FORMS_BUDGET` characters, and one
+    resolution where `hints` is below the whole strings of a hint, which is how a request of several unknown names is
+    made to fit.
+    """
+    resolutions = [model for model in ranked if isinstance(model, ResolutionModel) and model.datasets]
+    sentences: list[str] = []
+    for resolution in resolutions:
+        sentence = _forms_of(resolution)
+        if sentences and (hints < _HINTS_SHOWN or len("; ".join([*sentences, sentence])) > _FORMS_BUDGET):
+            break
+        sentences.append(sentence)
+    return f" Write {'; '.join(sentences)}" if sentences else ""
+
+
 def _hint_and_names(
     kind: str,
     item: str,
@@ -825,7 +867,15 @@ def _hint_and_names(
             names_kind = "parameters"
         if cache is not None:
             cache[key] = (suggestion, ranked, names_kind, form)
-    return suggestion, _names_text(names_kind, ranked, budget, form)
+    names = _names_text(names_kind, ranked, budget, form)
+    if kind == "resolutions" and as_request:
+        # the sentence ends where the names begin, or where the next problem of a request does
+        renamed_to = RENAMED_RESOLUTIONS.get(str(item).strip().lower())
+        # a resolution that was renamed is told as what it is now: no other is a way to write it
+        only = [model for model in ranked if renamed_to in _names(model)] if renamed_to else []
+        written = _write_resolution_forms(only or ranked, hints)
+        return suggestion + written, f".{names}" if written and names else names
+    return suggestion, names
 
 
 def _not_found(
@@ -1503,7 +1553,14 @@ class MetadataModel(BaseModel):
         resolution = _find(self.resolutions, parameter_search.resolution)
         if resolution is None:
             raise KeyError(
-                _not_found("resolutions", parameter_search.resolution, self.resolutions, budget=budget, hints=hints)
+                _not_found(
+                    "resolutions",
+                    parameter_search.resolution,
+                    self.resolutions,
+                    budget=budget,
+                    hints=hints,
+                    as_request=True,
+                )
             )
         dataset = _find(resolution.datasets, parameter_search.dataset)
         if dataset is None:
@@ -1809,6 +1866,28 @@ def _fit_with_lists(
     return None
 
 
+def _form_of_bare_resolution_of_datasets(written: str, resolution: ResolutionModel, *, listed: bool) -> str:
+    """Say how to write a parameter where only a resolution of several datasets was written (`daily`), GH-4319.
+
+    The dataset is a choice, so the datasets are listed (the first ones, with how many more there are, for the first
+    resolution written alone of a request) with the form of the first and the one of a parameter of it:
+    `'daily' is a resolution of this network; write 'daily/core' (datasets: core, others) or 'daily/core/<name>'.`
+    """
+    first = resolution.datasets[0].name
+    names = [dataset.name for dataset in resolution.datasets]
+    shown: list[str] = []
+    for name in names:
+        if shown and sum(len(each) + 2 for each in [*shown, name]) > _DATASETS_LISTED_BUDGET:
+            break
+        shown.append(name)
+    more = f", and {len(names) - len(shown)} more; `coverage` lists them all" if len(shown) < len(names) else ""
+    datasets = f" (datasets: {', '.join(shown)}{more})" if listed else ""
+    return (
+        f". '{written}' is a resolution of this network; "
+        f"write '{resolution.name}/{first}'{datasets} or '{resolution.name}/{first}/<name>'."
+    )
+
+
 def _form_of_bare_resolution(parameter: object, metadata: MetadataModel, *, listed: bool) -> str:
     """Say how to write a parameter where only a resolution of one dataset was written (`daily`), else nothing.
 
@@ -1829,8 +1908,10 @@ def _form_of_bare_resolution(parameter: object, metadata: MetadataModel, *, list
         return ""
     parts = [part for part in written if isinstance(part, str) and part.strip()]
     resolution = _find(metadata.resolutions, parts[0]) if len(parts) == 1 else None
-    if not isinstance(resolution, ResolutionModel) or len(resolution.datasets) != 1:
+    if not isinstance(resolution, ResolutionModel) or not resolution.datasets:
         return ""
+    if len(resolution.datasets) != 1:
+        return _form_of_bare_resolution_of_datasets(parts[0].strip(), resolution, listed=listed)
     dataset = resolution.datasets[0]
     names = _names_text("parameters", list(dataset), _NAMES_BUDGET if listed else 0, closest=False)
     return f". Write '{resolution.name}/{dataset.name}/<name>'.{names}"

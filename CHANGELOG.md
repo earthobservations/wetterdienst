@@ -62,6 +62,13 @@ Types of changes:
   resolution alone (`daily`) keeps its parse error and gets that form and the parameters after it.
   A rename's text is as before. Resolutions with several datasets, the exception and the status
   are unchanged (GH-4575)
+- The refusal of a resolution the network does not have (`hourly/synop` at `meteofrance/synop`)
+  keeps its text and says what to write, closest resolution first: `Write 'subdaily/data' or
+  'subdaily/data/<name>'.`, or `Write 'daily/core', 'daily/others' or 'daily/core/<name>'.` where it
+  has a few datasets (`<dataset>` where it has more). A resolution alone at a resolution of several
+  datasets (`daily`) keeps its parse error and gets `'daily' is a resolution of this network; write
+  'daily/core' (datasets: core, others) or 'daily/core/<name>'.` after it. The error class, the
+  status and the text of `coverage` are unchanged (GH-4319)
 - The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
   says `short` is the 78 h run and `long` the 168 h run, `min_severity` of `storm_cells` that
   without it cells of every severity are returned, `timestamp` that it is read as UTC unless a time
