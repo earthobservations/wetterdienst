@@ -11,7 +11,7 @@ import type { Station, Value } from '#shared/types/api'
 import type { NearStation } from './place-stations'
 import { DateTime } from 'luxon'
 import { stationsNear } from './place-stations'
-import { zoneOfPosition } from './station-zone'
+import { GERMAN_ZONES, zoneOfPosition } from './station-zone'
 
 // ---- where the panel is shown ---------------------------------------------------------------------------------------------
 
@@ -20,9 +20,6 @@ import { zoneOfPosition } from './station-zone'
  * city, a mountain top, an island), one for every 100 km or so, and gives no position of its own (`uvi/places.py`).
  */
 export const UV_REACH_KM = 100
-
-/** The time zones of Germany: `Europe/Busingen` is Büsingen am Hochrhein, a German exclave in Switzerland, which the zone database gives a zone of its own */
-const GERMAN_ZONES: readonly string[] = ['Europe/Berlin', 'Europe/Busingen']
 
 /**
  * Whether a position is in Germany, the extent of both products (DWD's UV index and pollen load). By the time zone of the

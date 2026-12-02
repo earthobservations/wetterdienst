@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stripeColour } from '../../app/utils/stripes-look'
-import { stripesErrorSvg, stripesSvg, tidyText } from '../../app/utils/stripes-svg'
+import { stripesErrorSvg, stripesSvg } from '../../app/utils/stripes-svg'
+import { tidyText } from '../../app/utils/svg-text'
 import { recordOf, stripesAnswer } from '../helpers/stripes-answer'
 
 // The document of the climate stripes as an SVG (GH-4581), made of the years the page draws and in its colours.
