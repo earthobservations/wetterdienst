@@ -9,11 +9,15 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the shorter server instructions of #4587, the branch at
-label `74140e6d8`, run on 2026-12-02, a secret gist,
+Part 8 unless you are given another): **the comparison run of the server instructions under 4,000 characters of #4591, the branch at
+label `e9d409f0c`, run on 2026-12-02, a secret gist,
+<https://gist.github.com/gutzbenj/de17574479151fdd3703cbc210751a7d>, file
+`mcpbench-results-change-feat-mcp-instructions-under-4000-4591-e9d409f0c-2026-12-02.json`** (reported on #4319; NO WORSE
+in both tiers). The visible instructions are now whole (3,932 characters, under Claude Code's 4,096 cut), so later changes
+to them are fully measured. Before it the reference was the comparison run of the shorter server instructions of #4587, the
+branch at label `74140e6d8`, run on 2026-12-02, a secret gist,
 <https://gist.github.com/gutzbenj/6df20ab1cfeadab38a09e306b2636e7b>, file
-`mcpbench-results-change-feat-mcp-shorter-instructions-4587-74140e6d8-2026-12-02.json`** (reported on #4319; NO WORSE in
-both tiers). `main` has that server since #4587 was merged. Its baseline was a fresh run of `main` at label `c4f6f6fd6`
+`mcpbench-results-change-feat-mcp-shorter-instructions-4587-74140e6d8-2026-12-02.json` (NO WORSE in both tiers). The baseline of that run was a fresh run of `main` at label `c4f6f6fd6`
 (0.203.0, 2026-12-02, <https://gist.github.com/gutzbenj/7d276b391ed755345adc089b4941666f>, file
 `mcpbench-results-baseline-main-0.203.0-c4f6f6fd6-2026-12-02.json`), made because the reference of 2026-11-30 predated about
 eight changes the model can see. Before them the reference was the comparison run of `stations` as a text or a list, the
@@ -687,7 +691,9 @@ comparison run of #4587, 2026-12-02) passes a server's `instructions` to the mod
 `[truncated]`. Text past that point never reaches the tested model: on `main` at `c4f6f6fd6` (7,767 characters) the `lists`
 rule and "Reading results" were not seen. A change to the instructions is therefore measured only within the first ~4,096
 characters; a sentence moved or added after that point shows no effect in a run, and says nothing of the model that gets
-the whole text (a client that does not cut). Probe the cut again when `claude_version` of the baseline changes.
+the whole text (a client that does not cut). Probe the cut again when `claude_version` of the baseline changes. Since GH-4319
+the instructions are under 4,000 characters, so the whole text is inside the cut (`tests/ui/test_mcp_instructions.py`
+holds them under 4,096).
 
 ## Counting: what `bench.py` does for each run
 

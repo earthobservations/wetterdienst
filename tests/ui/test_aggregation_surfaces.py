@@ -291,19 +291,12 @@ def test_glossary_is_the_same_on_rest_the_command_line_and_mcp(client: TestClien
     assert {entry["aggregation"] for entry in rest} >= {"at_max"}
 
 
-def test_the_tools_and_instructions_say_what_the_members_are(client: TestClient) -> None:
-    """The MCP instructions and the descriptions of the three routes name both members and that `null` is not stated."""
-    from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
+def test_the_routes_say_what_the_members_are(client: TestClient) -> None:
+    """The descriptions of the three routes name both members, and that of `coverage` says `null` is not stated.
 
-    flat = " ".join(INSTRUCTIONS.split())
-    for phrase in (
-        "`aggregation`",
-        "`timestamp_position`",
-        "its `instant` is a single reading",
-        "`null`",
-        "not a reading",
-    ):
-        assert phrase in flat, phrase
+    The MCP instructions no longer say it (GH-4319: they fit the 4,096 characters Claude Code passes on); the tool
+    descriptions come from these routes and carry it.
+    """
     paths = client.get("/openapi.json").json()["paths"]
     for path, members in [
         ("/api/v1/coverage", ("aggregation", "timestamp_position")),
@@ -312,3 +305,6 @@ def test_the_tools_and_instructions_say_what_the_members_are(client: TestClient)
     ]:
         description = paths[path]["get"]["description"]
         assert all(f"`{member}`" in description for member in members), path
+    coverage = " ".join(paths["/api/v1/coverage"]["get"]["description"].split())
+    for phrase in ("`instant` for a single reading", "`null`", "not a reading"):
+        assert phrase in coverage, phrase

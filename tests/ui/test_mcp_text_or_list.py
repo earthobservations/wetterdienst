@@ -371,12 +371,15 @@ def test_the_rest_schema_of_each_option_is_an_array_of_texts() -> None:
             assert array["items"] == {"type": "string"}, (tool, entry.option)
 
 
-def test_the_instructions_say_an_argument_that_takes_several_takes_a_list() -> None:
-    """The instructions no longer say "comma-separated", which a model wrote as a bare text."""
+def test_the_instructions_do_not_say_comma_separated() -> None:
+    """The instructions no longer say "comma-separated", which a model wrote as a bare text.
+
+    They do not say "takes a list" either (GH-4319, to fit the 4,096 characters Claude Code passes on): the options
+    do, which the tests of their schemas above hold.
+    """
     from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS  # noqa: PLC0415
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
-    assert "is plural and takes a list." in INSTRUCTIONS
     assert "comma-separated" not in INSTRUCTIONS
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 

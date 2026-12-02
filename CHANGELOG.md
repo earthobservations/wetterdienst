@@ -101,12 +101,14 @@ Types of changes:
   `["01975", "00433"]`, a list sent as JSON text is read as the list, and `null` stays. The schema
   said list only. The description gives a list in its example. REST, its OpenAPI document, the
   command line and Python are unchanged (GH-4318)
-- The MCP server's `instructions`, which a client reads once per session, are 5,605 characters
-  where they were 7,767. The repeated example (the same two calls twice) is gone, and what the
-  tool descriptions already say (the JSON shape, the stations' window, the interpolation
-  elevation) is left to them. The workflow, the choice of tool, the `parameters` format, the
-  defaults and the `glossary`, `providers` and `auth` distinctions stay. REST, the command line
-  and Python are unchanged (GH-4319)
+- The MCP server's `instructions`, which a client reads once per session, are 3,932 characters
+  where they were 7,767, so that the whole text is inside the first 4,096 characters that Claude
+  Code passes on (the rest was cut). The repeated example is gone and the choice of tool comes
+  first, then the `parameters` format and the provider/network defaults. What the tool and option
+  descriptions already say (the JSON shape, the stations' window, `coverage`, `providers`,
+  `glossary` and `auth`, the `lists` and `periods` notes) is left to them. The `values` tool's
+  description now says what `quality_flags` holds. REST, the command line and Python are
+  unchanged (GH-4319)
 
 ### Fixed
 
