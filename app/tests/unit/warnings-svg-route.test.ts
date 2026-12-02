@@ -443,7 +443,6 @@ describe('a place outside Germany', () => {
     ['Reichenau: Zurich', 'lat=47.69&lon=9.06'],
     ['Furth im Wald: Prague', 'lat=49.31&lon=12.84'],
     ['Philippsreut: Prague', 'lat=48.84&lon=13.69'],
-    ['the Kiel Bight: Copenhagen', 'lat=54.6&lon=10.4'],
     ['the Pomeranian Bay: Warsaw', 'lat=54.0&lon=14.3'],
   ] as const
 
@@ -564,11 +563,9 @@ describe('a point with warnings that have no polygon (the sea areas)', () => {
     ['Helgoland, the island: the zone of Germany', 'lat=54.18&lon=7.89'],
     ['Sylt, List', 'lat=55.02&lon=8.43'],
     ['Cuxhaven', 'lat=53.87&lon=8.7'],
-    ['Norddeich', 'lat=53.63&lon=7.16'],
+    ['Norddeich', 'lat=53.6247&lon=7.1608'],
     ['Borkum', 'lat=53.59&lon=6.67'],
     ['Warnemünde', 'lat=54.18&lon=12.09'],
-    ['the sea of the "Ostfriesische Küste" (the zone of the lookup is Germany\'s there)', 'lat=53.75&lon=7.4'],
-    ['the sea of the "Helgoland" area', 'lat=54.2&lon=7.8'],
   ])('stays on the land rule at %s, which the zone of its position puts in Germany and not at sea: green while warnings for the sea are in force', async (_name, query) => {
     answer = noPolygon(2, 'x')
     const parts = badge((await raw(`/warnings.svg?${query}`)).text)
@@ -601,6 +598,174 @@ describe('a point with warnings that have no polygon (the sea areas)', () => {
     await raw('/warnings.svg?lat=54.5&lon=7.0&label=x')
 
     expect(reads()).toHaveLength(1)
+  })
+})
+
+describe('a point in DWD\'s coastal waters (GH-4589)', () => {
+  const NEAR_GALE = ALERTS[3]!
+  /** The areas, their warn cells and a point in the water of each (DWD's own outlines, found by hand) */
+  const AREAS = [
+    ['Ostfriesische Küste', '501000001', 'lat=53.75&lon=7.4'],
+    ['Helgoland', '501000002', 'lat=54.3&lon=8.0'],
+    ['Elbe-/Wesermündung', '501000003', 'lat=53.9&lon=8.65'],
+    ['Elbe von Hamburg bis Cuxhaven', '501000004', 'lat=53.85&lon=9.0'],
+    ['Nordfriesische Küste', '501000005', 'lat=54.7&lon=8.0'],
+    ['Flensburg bis Fehmarn', '501000006', 'lat=54.6&lon=10.4'],
+    ['Östlich Fehmarn bis Rügen', '501000007', 'lat=54.3&lon=12.0'],
+    ['Östlich Rügen', '501000008', 'lat=54.6&lon=14.0'],
+  ] as const
+  /** A warning with no polygon, in force for the area of the warn cell */
+  const seaWarning = (id: string, name: string) => ({ ...NEAR_GALE, alert_id: `2.49.0.0.276.0.DWD.PVW.${id}.MUL`, area_names: [name], warncell_ids: [id] })
+
+  /**
+   * The backend as the real one answers: a read by a warn cell (`name`) finds the warnings issued for it, a read by a point finds only the warnings with a polygon
+   * that holds it (none here), and says so in its own words, with the count of the warnings that have no polygon, where it finds none
+   */
+  const coastalBackend = (inForce: typeof ALERTS, polygonless = inForce.length) => (_request: IncomingMessage, response: ServerResponse, query: URLSearchParams) => {
+    const name = query.get('name')
+    const found = name ? inForce.filter(alert => alert.warncell_ids.includes(name)) : []
+    const body = alertsAnswer({ now: NOW, alerts: found })
+    if (found.length === 0) {
+      body.metadata.warnings = [{
+        code: 'no-alerts-for-place',
+        message: name
+          ? `No warning in force lists an area named '${name}' (${inForce.length} are for other places).`
+          : `No warning of the snapshot has an area that contains the point ${query.get('latitude')}, ${query.get('longitude')} (${inForce.length} are for other places). That is the answer, not an error: no warning with a polygon covers it. ${polygonless} of them have no polygon (the sea), which a point cannot find: ask for them by name, or with granularity=district.`,
+      }] as never
+    }
+    respond(response, 200, body)
+  }
+
+  const names = () => reads().map(read => read.query.get('name'))
+
+  it.each(AREAS)('shows the warning of %s (%s) for a point in its water, read by the area\'s warn cell: yellow while the near gale with no polygon is in force', async (name, id, query) => {
+    answer = coastalBackend([seaWarning(id, name)])
+    const { status, text } = await raw(`/warnings.svg?${query}`)
+
+    expect(status).toBe(200)
+    const parts = badge(text)
+    expect(parts.value).toBe('1 warning, yellow')
+    expect(parts.fill).toBe(LEVEL_FILLS[1])
+    expect(parts.desc).toContain(`DWD's outline of the coastal water ${name}`)
+    // the read for the point, and the read for the area by its warn cell, in the community product as the other
+    expect(names()).toEqual([null, id])
+    expect(reads().map(read => read.query.get('granularity'))).toEqual(['community', 'community'])
+    expect(reads()[0]!.query.get('latitude')).not.toBeNull()
+    expect(reads()[1]!.query.get('latitude')).toBeNull()
+  })
+
+  it.each(AREAS)('is green for a point in %s (%s) where its area has no warning in force, though the warnings of the other areas are: the backend\'s count of the polygon-less ones is not this point\'s', async (name, id, query) => {
+    const others = AREAS.filter(area => area[1] !== id).map(area => seaWarning(area[1], area[0]))
+    answer = coastalBackend(others, 7)
+    const { status, text } = await raw(`/warnings.svg?${query}`)
+
+    expect(status).toBe(200)
+    const parts = badge(text)
+    expect(parts.value).toBe('no warnings')
+    expect(parts.fill).toBe(BADGE_FILLS.clear)
+    expect(parts.desc).toContain(`DWD's outline of the coastal water ${name}`)
+    expect(names()).toEqual([null, id])
+  })
+
+  it('reads the area of each of the three where they meet, one after the other, and counts the warning of any of them', async () => {
+    answer = coastalBackend([seaWarning('501000002', 'Helgoland')])
+    const parts = badge((await raw('/warnings.svg?lat=54&lon=7.925')).text)
+
+    expect(names()).toEqual([null, '501000001', '501000002', '501000003'])
+    expect(parts.value).toBe('1 warning, yellow')
+    expect(parts.desc).toContain('the coastal waters Ostfriesische Küste and Helgoland and Elbe-/Wesermündung')
+  })
+
+  it.each([
+    ['Cuxhaven', 'lat=53.8605&lon=8.6944'],
+    ['Norddeich', 'lat=53.6247&lon=7.1608'],
+    ['Helgoland, the island', 'lat=54.1807&lon=7.8905'],
+    ['Westerland on Sylt', 'lat=54.9079&lon=8.3036'],
+    ['Borkum', 'lat=53.5898&lon=6.6643'],
+    ['Burg on Fehmarn', 'lat=54.4412&lon=11.1932'],
+    ['Warnemünde', 'lat=54.1767&lon=12.085'],
+    ['Hamburg', 'lat=53.5511&lon=9.9937'],
+  ])('keeps %s, a town on land, on the land rule: one read, green though a warning for the coast is in force', async (_name, query) => {
+    answer = coastalBackend(AREAS.map(area => seaWarning(area[1], area[0])), 8)
+    const parts = badge((await raw(`/warnings.svg?${query}`)).text)
+
+    expect(parts.value).toBe('no warnings')
+    expect(parts.fill).toBe(BADGE_FILLS.clear)
+    expect(reads()).toHaveLength(1)
+    expect(names()).toEqual([null])
+  })
+
+  it('leaves the open German Bight blue while a warning with no polygon is in force: it is in no area, and the zone says sea', async () => {
+    answer = coastalBackend(AREAS.map(area => seaWarning(area[1], area[0])), 8)
+    const parts = badge((await raw('/warnings.svg?lat=54.5&lon=7.0')).text)
+
+    expect(parts.value).toBe('none found')
+    expect(parts.fill).toBe(BADGE_FILLS.info)
+    expect(reads()).toHaveLength(1)
+  })
+
+  it('asks the backend for a point with a name as it did: by both, and no area read', async () => {
+    answer = coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])
+    const parts = badge((await raw('/warnings.svg?lat=53.75&lon=7.4&name=Ostfriesische%20K%C3%BCste')).text)
+
+    expect(parts.value).toBe('none found')
+    expect(reads()).toHaveLength(1)
+    expect(names()).toEqual(['Ostfriesische Küste'])
+  })
+
+  it('keeps the answer for the point as one: the reads of its areas are made once for five minutes', async () => {
+    answer = coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])
+    await raw('/warnings.svg?lat=53.75&lon=7.4')
+    await raw('/warnings.svg?lat=53.75&lon=7.4&label=x')
+
+    expect(reads()).toHaveLength(2)
+    clock = NOW + 5 * 60_000 + 1000
+    await raw('/warnings.svg?lat=53.75&lon=7.4')
+    expect(reads()).toHaveLength(4)
+  })
+
+  it('takes one place of the route\'s queue for the reads of a point, not one per read', async () => {
+    let slots = 0
+    const counting = (task: () => Promise<unknown>) => {
+      slots += 1
+      return task()
+    }
+    await mount({ queue: counting })
+    answer = coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])
+    await raw('/warnings.svg?lat=53.75&lon=7.4')
+
+    expect(reads()).toHaveLength(2)
+    expect(slots).toBe(1)
+  })
+
+  it('is never green where the read of the area fails: the badge of a failure, and nothing is kept', async () => {
+    answer = (_request, response, query) => {
+      if (query.get('name'))
+        respond(response, 503, { type: 'urn:wetterdienst:problem:unavailable', title: 'Service Unavailable', status: 503, detail: 'later' })
+      else
+        respond(response, 200, alertsAnswer({ now: NOW, alerts: [] }))
+    }
+    const { status, text, headers } = await raw('/warnings.svg?lat=53.75&lon=7.4')
+
+    expect(status).toBe(503)
+    expect(badge(text).value).toBe('unavailable')
+    expect(text).not.toContain('no warnings')
+    expect(headers.get('cache-control')).toBe('no-store')
+    answer = coastalBackend([])
+    expect(badge((await raw('/warnings.svg?lat=53.75&lon=7.4')).text).value).toBe('no warnings')
+  })
+
+  it('is never green where the read of the area says a part of the data was skipped: a 502', async () => {
+    answer = (_request, response, query) => {
+      const body = alertsAnswer({ now: NOW, alerts: [] })
+      if (query.get('name'))
+        body.metadata.warnings = [{ code: 'file-skipped', message: 'a file was skipped' }] as never
+      respond(response, 200, body)
+    }
+    const { status, text } = await raw('/warnings.svg?lat=53.75&lon=7.4')
+
+    expect(status).toBe(502)
+    expect(text).not.toContain('no warnings')
   })
 })
 
@@ -878,7 +1043,7 @@ describe('the server\'s memory', () => {
     const { badgeFactsOf } = await import('../../app/utils/warnings-badge')
     const facts = badgeFactsOf(alertsAnswer({ now: NOW, alerts }), 'en')
 
-    expect(Object.keys(facts.warnings[0]!).sort()).toEqual(['event', 'expires', 'kind', 'level', 'onset'])
+    expect(Object.keys(facts.warnings[0]!).sort()).toEqual(['event', 'expires', 'id', 'kind', 'level', 'onset', 'polygon'])
     expect(JSON.stringify(facts)).not.toContain('coordinates')
   })
 })

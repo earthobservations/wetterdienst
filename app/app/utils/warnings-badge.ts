@@ -1,5 +1,7 @@
+import type { CoastalWater } from './coastal-waters'
 import type { ProviderCredit } from './provider-credit'
 import type { Warning, WarningKind, WarningLevel } from './warnings'
+import { coastalWatersAt } from './coastal-waters'
 import { GERMAN_ZONES, zoneOfPosition } from './station-zone'
 import { escapeSvgText, tidyText } from './svg-text'
 import { timestampDate } from './timestamp'
@@ -13,7 +15,8 @@ import { inWarningBox, LEVEL_STYLES, parseWarnings, phaseOf, sortWarnings, textF
  *
  * The badge is a statement of DWD's, as the Ask the weather answer is: it counts the warnings the backend names for the place and gives the
  * highest level in DWD's colour and in a word, and rates, shortens and rewords nothing. A place with no warning is green only where the place is
- * a point inside the box of DWD's network (`placeInCoverage`; the backend is always asked there), in Germany's zone or at sea (`pointZone`), and, for a point at sea, the backend names
+ * a point inside the box of DWD's network (`placeInCoverage`; the backend is always asked there), in Germany's zone, in DWD's outline of a coastal water (`coastalAreasOf`; the
+ * warnings issued for that area are read by their warn cell and counted, `withCoastalWaters`) or on the open sea (`pointZone`), and, for a point on the open sea, the backend names
  * no warning that has no polygon, which a point cannot be matched to (`BadgeFacts.unmatched`); a name matches the areas of the warnings in force and none other, so a name that matches
  * nothing is a place without a warning and a name that is misspelt alike, and says that it found none, in blue, which is no all-clear.
  */
@@ -52,6 +55,10 @@ const LEVEL_COLOUR: Record<WarningLevel, string> = { 1: 'yellow', 2: 'orange', 3
 
 /** One warning, reduced to what the badge needs of it; the outline of a warning, which is most of its size, is not kept */
 export interface BadgeWarning {
+  /** DWD's identifier of the message: two reads of the backend that name one warning are one */
+  id: string
+  /** Whether the warning has a polygon: a point is matched to those, and a coastal water is matched by its warn cell to those that have none */
+  polygon: boolean
   level: WarningLevel | null
   kind: WarningKind
   onset: string | null
@@ -74,9 +81,16 @@ export interface BadgeFacts {
    * all-clear; a point on land ignores them: the warnings of the communities all have a polygon. Observed in the real snapshots of 36 hours (10 snapshots,
    * 361 warnings): every one of the 41 without a polygon has only warn cells of type 5 (`Ostfriesische Küste`, `Nordfriesische Küste`, `Helgoland`,
    * `Elbe-/Wesermündung`, `Flensburg bis Fehmarn`, `Östlich Rügen`, the sea areas), and every one of the 320 with cells of type 7 or 8 (the communes) has one.
-   * The zone `Europe/Berlin` of the lookup holds the coastal waters and the centres of those areas, so only the open sea beyond is `Etc/GMT`.
+   * The zone of the lookup does not tell the coastal waters (`Europe/Berlin` holds most of them, `Europe/Copenhagen` the waters east of Fehmarn): DWD's own outlines of them do
+   * (`coastalAreasOf`), and only the open sea beyond them is `Etc/GMT`.
    */
   unmatched: number
+  /**
+   * The warn cells of the coastal-water areas the point is in, whose warnings these facts hold (`withCoastalWaters`): the warnings that have no
+   * polygon and are issued for them, matched by their warn cell. A point in a coastal water (`coastalAreasOf`) is green only where the facts
+   * hold every one of its areas', and is never told by `unmatched`: the warnings that have no polygon are the ones read for it.
+   */
+  coastal: string[]
 }
 
 /** The code of the warning the backend gives where no warning of the snapshot is for the place: an answer, as the empty list is */
@@ -115,6 +129,8 @@ export function badgeFactsOf(answer: unknown, language: string): BadgeFacts {
   const codes = (answer as { metadata?: { warnings?: unknown } }).metadata?.warnings
   return {
     warnings: snapshot.warnings.map((warning: Warning) => ({
+      id: warning.id,
+      polygon: warning.outline.length > 0,
       level: warning.level,
       kind: warning.kind,
       onset: warning.onset,
@@ -126,6 +142,35 @@ export function badgeFactsOf(answer: unknown, language: string): BadgeFacts {
     credit: snapshot.credit,
     complete: !Array.isArray(codes) || codes.every(code => (code as { code?: unknown } | null)?.code === NO_ALERTS_FOR_PLACE),
     unmatched: unmatchedOf(codes),
+    coastal: [],
+  }
+}
+
+/**
+ * The facts of a point in coastal waters (GH-4589): the facts of the read for the point (the warnings whose polygon holds it) with the warnings
+ * that have no polygon and are issued for each of its coastal areas, as the backend finds them by warn cell (`name=<id>`). A warning of an area
+ * that has a polygon is the point's read's to say (the polygon may not hold the point), so only the polygon-less ones are taken; a warning two
+ * reads name is counted once. A read that is not whole makes the whole not whole.
+ *
+ * @param point - The facts of the read for the point
+ * @param areas - The facts of the read for each area, by the area's warn cell id
+ */
+export function withCoastalWaters(point: BadgeFacts, areas: ReadonlyArray<{ id: string, facts: BadgeFacts }>): BadgeFacts {
+  const known = new Set(point.warnings.map(warning => warning.id))
+  const warnings = [...point.warnings]
+  for (const area of areas) {
+    for (const warning of area.facts.warnings) {
+      if (warning.polygon || known.has(warning.id))
+        continue
+      known.add(warning.id)
+      warnings.push(warning)
+    }
+  }
+  return {
+    ...point,
+    warnings,
+    complete: point.complete && areas.every(area => area.facts.complete),
+    coastal: areas.map(area => area.id),
   }
 }
 
@@ -186,6 +231,11 @@ const ABOUT_DWD = 'DWD\'s warnings cover Germany and the sea round its coast.'
 /** The caveat of a point: the warnings that name the sea or a coast by area only have no polygon, and a point is not matched to them */
 const NAMED_ONLY = 'Warnings that name only an area (the sea, a coast) are not matched to a point.'
 
+/** The caveat of a point in DWD's outline of a coastal water: the warnings of that area are matched by its warn cell, those of the other areas are not */
+function coastalNote(areas: readonly CoastalWater[]): string {
+  return `The point lies in DWD's outline of ${areas.length === 1 ? 'the coastal water' : 'the coastal waters'} ${areas.map(area => area.name).join(' and ')}, so the warnings that name only ${areas.length === 1 ? 'it' : 'them'} (no polygon) are counted.`
+}
+
 /** A level in a word: its colour, or that DWD gives none */
 const colourOf = (level: WarningLevel | null): string => level ? LEVEL_COLOUR[level] : 'level not given'
 
@@ -216,15 +266,34 @@ export function warningsBadge(facts: BadgeFacts, place: BadgePlace, now: number)
   const credit = creditLine(facts.credit)
   const issued = facts.issuedAt ? `DWD last issued a warning at ${utcMinute(facts.issuedAt)}.` : ''
   // what the app counts: not over, in force or announced, the most severe first
-  const current = sortWarnings(facts.warnings.map(withId).filter(warning => phaseOf(warning, now) !== 'over'), now)
+  const current = sortWarnings(facts.warnings.filter(warning => phaseOf(warning, now) !== 'over'), now)
   const warnings = current.filter(warning => warning.kind === 'warning')
   const preliminary = current.filter(warning => warning.kind === 'preliminary')
+
+  const coast = coastalAreasOf(place)
+  // the note a point in coastal waters carries where the warnings of its areas are held, instead of the caveat that a point is not matched to a warning with no polygon
+  const covered = coast.length > 0 && coast.every(area => facts.coastal.includes(area.id))
+  const caveat = covered ? coastalNote(coast) : NAMED_ONLY
 
   if (warnings.length === 0 && preliminary.length === 0) {
     // the zone of a point only decides the colour of a point that nothing matched, never whether the backend is asked or what it found: the lookup's border is simplified
     const zone = hasPoint(place) && !place.name ? pointZone(place) : null
-    if (zone === 'germany' || (zone === 'sea' && facts.unmatched === 0)) {
-      return { label, value: 'no warnings', fill: BADGE_FILLS.clear, desc: [`No warning of DWD has an area that contains ${asked}.`, ABOUT_DWD, NAMED_ONLY, issued, credit].filter(Boolean).join(' ') }
+    if (zone === 'germany' || (zone === 'sea' && facts.unmatched === 0) || (zone === 'coast' && covered)) {
+      return { label, value: 'no warnings', fill: BADGE_FILLS.clear, desc: [`No warning of DWD has an area that contains ${asked}.`, ABOUT_DWD, zone === 'coast' ? caveat : NAMED_ONLY, issued, credit].filter(Boolean).join(' ') }
+    }
+    if (zone === 'coast') {
+      // in DWD's outline of a coastal water, and the warnings issued for that area were not read: they have no polygon, so a point finds none of them, and this is no all-clear
+      return {
+        label,
+        value: 'none found',
+        fill: BADGE_FILLS.info,
+        desc: [
+          `No warning of DWD has an area that contains ${asked}.`,
+          `The point lies in DWD's outline of the coastal water ${coast.map(area => area.name).join(' and ')}, whose warnings name only the area (no polygon) and were not read for it: this is no all-clear for the sea or the coast.`,
+          issued,
+          credit,
+        ].filter(Boolean).join(' '),
+      }
     }
     if (zone === 'other') {
       // the zone of the position is not Germany's (a neighbour's, or the border's fuzz: Heringsdorf reads as Warsaw), so the point may lie outside DWD's area, where a place without a warning is no calm
@@ -310,16 +379,11 @@ export function warningsBadge(facts: BadgeFacts, place: BadgePlace, now: number)
       next && (inForce.length === 0 || (next.level ?? 0) > (top.level ?? 0)) ? levelSentence(inForce.length ? 'A higher level is announced:' : 'The highest level announced is', next) : '',
       preliminary.length ? `Also ${plural(preliminary.length, 'message', 'messages')} of preliminary information on severe weather.` : '',
       eventLine,
-      hasPoint(place) && !place.name ? NAMED_ONLY : '',
+      hasPoint(place) && !place.name ? caveat : '',
       issued,
       credit,
     ].filter(Boolean).join(' '),
   }
-}
-
-/** The warnings of `facts` with the identifier the app's lists order by: the badge has none of its own, and a message's position is as good a tie-break as any */
-function withId(warning: BadgeWarning, index: number): BadgeWarning & { id: string } {
-  return { ...warning, id: String(index).padStart(6, '0') }
 }
 
 /** The badge of a place outside DWD's warnings (`placeInCoverage`): no source of warnings covers it, and the backend is not asked */
@@ -327,8 +391,12 @@ export function outsideBadge(place: BadgePlace): Badge {
   return { label: badgeLabel(place), value: 'Germany only', fill: BADGE_FILLS.info, desc: `DWD's warnings cover Germany only. No warnings source covers ${placeText(place)}.` }
 }
 
-/** Where a point lies by the zone of its position: Germany's (`Europe/Berlin`, `Europe/Busingen`), the open sea (`Etc/GMT`), or any other, a neighbour's or the border's fuzz */
-export type PointZone = 'germany' | 'sea' | 'other'
+/**
+ * Where a point lies: in DWD's outline of a coastal water (`coast`, whichever zone the lookup gives the place: `Europe/Berlin` in the Ostfriesische Küste,
+ * `Europe/Copenhagen` east of Fehmarn), else by the zone of its position: Germany's (`Europe/Berlin`, `Europe/Busingen`), the open sea (`Etc/GMT`), or
+ * any other, a neighbour's or the border's fuzz
+ */
+export type PointZone = 'germany' | 'coast' | 'sea' | 'other'
 
 /**
  * The zone of a point, for the colour of a point that nothing matched (`warningsBadge`): null for a place with no point. It is the time zone of
@@ -341,10 +409,20 @@ export type PointZone = 'germany' | 'sea' | 'other'
 export function pointZone(place: BadgePlace): PointZone | null {
   if (!hasPoint(place))
     return null
+  if (coastalAreasOf(place).length > 0)
+    return 'coast'
   const zone = zoneOfPosition(place.latitude, place.longitude)
   if (GERMAN_ZONES.includes(zone))
     return 'germany'
   return zone.startsWith('Etc/GMT') ? 'sea' : 'other'
+}
+
+/**
+ * The coastal-water areas DWD's outlines hold the place's point in (`coastalWatersAt`): none for a place with no point, and none for one given by a name as well, which
+ * the backend matches by name and polygon both, so that a coastal water's warning with no polygon is never for it
+ */
+export function coastalAreasOf(place: BadgePlace): CoastalWater[] {
+  return hasPoint(place) && !place.name ? coastalWatersAt(place.latitude, place.longitude) : []
 }
 
 /**

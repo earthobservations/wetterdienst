@@ -3,7 +3,7 @@ import type { ReadQueue } from './ghcnRoutes'
 import type { BackendRead } from './ghcnStripes'
 import type { ImageEvent } from './imageRoute'
 import { tidyText } from '../../app/utils/svg-text'
-import { badgeFactsOf, badgeSvg, failureBadge, MAX_BADGE_LABEL, outsideBadge, placeInCoverage, warningsBadge } from '../../app/utils/warnings-badge'
+import { badgeFactsOf, badgeSvg, coastalAreasOf, failureBadge, MAX_BADGE_LABEL, outsideBadge, placeInCoverage, warningsBadge, withCoastalWaters } from '../../app/utils/warnings-badge'
 import { useApiBase } from './apiBase'
 import { busyProblem } from './ghcnRoutes'
 import { backendReader, UpstreamProblem } from './ghcnStripes'
@@ -203,6 +203,11 @@ function backendQuery(request: WarningsBadgeRequest): Record<string, string> {
   }
 }
 
+/** The query for the warnings issued for one coastal-water area: by its warn cell id (nine digits, which the backend matches exactly and no other area carries) */
+function coastalQuery(request: WarningsBadgeRequest, areaId: string): Record<string, string> {
+  return { granularity: 'community', language: request.language, name: areaId }
+}
+
 /**
  * What is left of the 5 minutes the server keeps an answer read at `readAt`, in whole seconds, from 0 to 300: a browser keeps the badge for that and
  * no longer, so a badge is at most 10 minutes behind the backend's snapshot. A clock that went backwards does not give more than the 5 minutes, one that
@@ -225,20 +230,34 @@ export function warningsBadgeHandler({
   async function factsOf(request: WarningsBadgeRequest, requestId: string, signal: AbortSignal): Promise<ReadFacts> {
     const apiBase = useApiBase()
     return await memo.get(memoKey(request), abort => queue(async () => {
-      const answer = expectObject(await reader(apiBase, requestId, abort)('/alerts', backendQuery(request)), '/api/alerts')
-      let facts: BadgeFacts
-      try {
-        facts = badgeFactsOf(answer, request.language)
+      const read = reader(apiBase, requestId, abort)
+      const factsFor = async (query: Record<string, string>): Promise<BadgeFacts> => {
+        const answer = expectObject(await read('/alerts', query), '/api/alerts')
+        let facts: BadgeFacts
+        try {
+          facts = badgeFactsOf(answer, request.language)
+        }
+        catch (notAnswer) {
+          if (!(notAnswer instanceof TypeError))
+            throw notAnswer
+          // an object with no list of warnings is no answer of `alerts`: the provider's side, never "no warning"
+          throw new UpstreamProblem(502, { type: 'urn:wetterdienst:problem:upstream-failed', title: 'Bad Gateway', status: 502, detail: 'The backend answered /api/alerts with something that is no answer.' }, 30)
+        }
+        // an answer that says a part of it was skipped may leave out a warning: it is drawn as no answer, never as a calm one, and is read again
+        if (!facts.complete)
+          throw new IncompleteAnswerError()
+        return facts
       }
-      catch (notAnswer) {
-        if (!(notAnswer instanceof TypeError))
-          throw notAnswer
-        // an object with no list of warnings is no answer of `alerts`: the provider's side, never "no warning"
-        throw new UpstreamProblem(502, { type: 'urn:wetterdienst:problem:upstream-failed', title: 'Bad Gateway', status: 502, detail: 'The backend answered /api/alerts with something that is no answer.' }, 30)
+      let facts = await factsFor(backendQuery(request))
+      // a point in DWD's outline of a coastal water (GH-4589): the warnings issued for that area have no polygon, so the read for the point cannot find them;
+      // they are read by the area's warn cell, one after the other in this read's place in the queue (a point is in one area, in two where they meet)
+      const areas = coastalAreasOf(request)
+      if (areas.length > 0) {
+        const byArea = []
+        for (const area of areas)
+          byArea.push({ id: area.id, facts: await factsFor(coastalQuery(request, area.id)) })
+        facts = withCoastalWaters(facts, byArea)
       }
-      // an answer that says a part of it was skipped may leave out a warning: it is drawn as no answer, never as a calm one, and is read again
-      if (!facts.complete)
-        throw new IncompleteAnswerError()
       return { facts, readAt: now().getTime() }
     }, abort), signal)
   }
