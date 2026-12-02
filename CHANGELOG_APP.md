@@ -26,6 +26,12 @@ Types of changes:
   its border; a grey badge where it could not be made or the answer was incomplete. It carries an
   `ETag` and a `Cache-Control` of what is left of the five minutes the server keeps the answer, and
   has its own small queue (GH-4582).
+- `[Weather warnings]` The badge at `/warnings.svg` reads a point in one of DWD's eight coastal-water
+  warn areas (Ostfriesische Küste, Nordfriesische Küste, Helgoland, Elbe-/Wesermündung, the Elbe to
+  Cuxhaven, Flensburg to Fehmarn, east of Fehmarn to Rügen, east of Rügen) as at sea, by DWD's own
+  outlines of them, and shows the warnings issued for that area, which have no polygon: before, such a
+  point was green "no warnings" while a coastal-water warning was in force. Coastal towns and islands
+  stay on the land rule (GH-4589).
 - `[Climate stripes]` The stripes of a station as an SVG image at `/stripes.svg?station=02290` (`provider` and
   `network` for GHCN daily, `kind`, `start_year`, `end_year`, `width`, `height`, `label`), drawn by the app's server
   in the page's colours from the same years, for a README or any page that shows an image and not a page. It ends
