@@ -51,6 +51,8 @@ export const WARNINGS_OUTSIDE_MAX_AGE_SECONDS = 3600
 export const WARNINGS_REFUSED_MAX_AGE_SECONDS = 300
 /** How many places the server keeps the facts of: some hundred bytes each (a warning is a level, two times and a name) */
 export const WARNINGS_MEMO_ENTRIES = 500
+/** How many coastal-water areas' warnings the server keeps: 8 areas in each of the 5 languages */
+export const WARNINGS_AREA_MEMO_ENTRIES = 40
 /** How many reads of the backend this route runs side by side, and how many wait for their turn (30 seconds at the most) */
 export const WARNINGS_CONCURRENT_READS = 2
 export const WARNINGS_MAX_WAITING_READS = 8
@@ -227,39 +229,52 @@ export function warningsBadgeHandler({
   // what the backend answered for a place: the facts and when they were read, kept for 5 minutes; an answer that is not whole is no answer (it throws), so nothing else is stored
   const memo = new TtlCache<ReadFacts>({ ttlMs: WARNINGS_MAX_AGE_SECONDS * 1000, maxEntries: WARNINGS_MEMO_ENTRIES, now: () => now().getTime() })
 
+  // what the backend answered for the warnings issued for one coastal-water area (GH-4589), by its warn cell and the language: the same for every point in the
+  // area, so that any number of points in it ask the backend once for 5 minutes, with the rules of the memo of the places
+  const areaMemo = new TtlCache<ReadFacts>({ ttlMs: WARNINGS_MAX_AGE_SECONDS * 1000, maxEntries: WARNINGS_AREA_MEMO_ENTRIES, now: () => now().getTime() })
+
+  /** One read of `/api/alerts`, in a place of the queue of its own, as the facts of the answer: an answer that is no answer or not whole is a failure and is kept by nobody */
+  function readFacts(apiBase: string, request: WarningsBadgeRequest, requestId: string, query: Record<string, string>, abort: AbortSignal): Promise<ReadFacts> {
+    return queue(async () => {
+      const answer = expectObject(await reader(apiBase, requestId, abort)('/alerts', query), '/api/alerts')
+      let facts: BadgeFacts
+      try {
+        facts = badgeFactsOf(answer, request.language)
+      }
+      catch (notAnswer) {
+        if (!(notAnswer instanceof TypeError))
+          throw notAnswer
+        // an object with no list of warnings is no answer of `alerts`: the provider's side, never "no warning"
+        throw new UpstreamProblem(502, { type: 'urn:wetterdienst:problem:upstream-failed', title: 'Bad Gateway', status: 502, detail: 'The backend answered /api/alerts with something that is no answer.' }, 30)
+      }
+      // an answer that says a part of it was skipped may leave out a warning: it is drawn as no answer, never as a calm one, and is read again
+      if (!facts.complete)
+        throw new IncompleteAnswerError()
+      return { facts, readAt: now().getTime() }
+    }, abort)
+  }
+
+  /**
+   * The facts of a place: the read for it and, for a point in DWD's outline of a coastal water (GH-4589), the read of each of its areas by their warn cell, whose
+   * warnings have no polygon, so that the read for the point cannot find them. Every read has a place of the queue of its own, and none holds one while it waits
+   * for another (a read that held its place and waited for the next would deadlock with the queue's two places taken by two points); the reads of a point run side
+   * by side, as many at a time as the queue lets, which is two, so that a corner of three areas is two rounds and not four. The point's read and each area's are
+   * kept apart, so that the next point in the area asks for its own read alone.
+   */
   async function factsOf(request: WarningsBadgeRequest, requestId: string, signal: AbortSignal): Promise<ReadFacts> {
     const apiBase = useApiBase()
-    return await memo.get(memoKey(request), abort => queue(async () => {
-      const read = reader(apiBase, requestId, abort)
-      const factsFor = async (query: Record<string, string>): Promise<BadgeFacts> => {
-        const answer = expectObject(await read('/alerts', query), '/api/alerts')
-        let facts: BadgeFacts
-        try {
-          facts = badgeFactsOf(answer, request.language)
-        }
-        catch (notAnswer) {
-          if (!(notAnswer instanceof TypeError))
-            throw notAnswer
-          // an object with no list of warnings is no answer of `alerts`: the provider's side, never "no warning"
-          throw new UpstreamProblem(502, { type: 'urn:wetterdienst:problem:upstream-failed', title: 'Bad Gateway', status: 502, detail: 'The backend answered /api/alerts with something that is no answer.' }, 30)
-        }
-        // an answer that says a part of it was skipped may leave out a warning: it is drawn as no answer, never as a calm one, and is read again
-        if (!facts.complete)
-          throw new IncompleteAnswerError()
-        return facts
-      }
-      let facts = await factsFor(backendQuery(request))
-      // a point in DWD's outline of a coastal water (GH-4589): the warnings issued for that area have no polygon, so the read for the point cannot find them;
-      // they are read by the area's warn cell, one after the other in this read's place in the queue (a point is in one area, in two where they meet)
-      const areas = coastalAreasOf(request)
-      if (areas.length > 0) {
-        const byArea = []
-        for (const area of areas)
-          byArea.push({ id: area.id, facts: await factsFor(coastalQuery(request, area.id)) })
-        facts = withCoastalWaters(facts, byArea)
-      }
-      return { facts, readAt: now().getTime() }
-    }, abort), signal)
+    const areas = coastalAreasOf(request)
+    const [point, ...byArea] = await Promise.all([
+      memo.get(memoKey(request), abort => readFacts(apiBase, request, requestId, backendQuery(request), abort), signal),
+      ...areas.map(area => areaMemo.get(JSON.stringify([area.id, request.language]), abort => readFacts(apiBase, request, requestId, coastalQuery(request, area.id), abort), signal)),
+    ])
+    if (areas.length === 0)
+      return point!
+    // the badge is no older than its oldest read
+    return {
+      facts: withCoastalWaters(point!.facts, areas.map((area, index) => ({ id: area.id, facts: byArea[index]!.facts }))),
+      readAt: Math.min(point!.readAt, ...byArea.map(read => read.readAt)),
+    }
   }
 
   function send(event: ImageEvent, requestId: string, badge: Badge, maxAge: number): string {

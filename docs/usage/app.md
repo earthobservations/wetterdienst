@@ -542,7 +542,7 @@ up to 32 characters.
 
 | The badge says | Fill | When |
 |---|---|---|
-| `no warnings` | green | a point whose zone is Germany's (`Europe/Berlin`, `Europe/Busingen`) that no warning of DWD in force or announced has an area for. The warnings without a polygon, which are the sea areas, are not for a point on land. A point in the outline DWD gives of a coastal-water warn area (see below) is green where no warning is in force for that area either; a point on the open sea (zone `Etc/GMT`) with none is green only where the backend names no warning in force that has no polygon |
+| `no warnings` | green | a point whose zone is Germany's (`Europe/Berlin`, `Europe/Busingen`) that no warning of DWD in force or announced has an area for. The warnings without a polygon, which are the sea areas, are not for a point on land. A point in the outline DWD gives of a coastal-water warn area (see below) is green where no warning is in force for that area either; a point on the open sea (zone `Etc/GMT`, outside every outline) with none is green only where the backend names no warning in force that has no polygon; water outside the outlines whose zone is Germany's is on the land rule |
 | `2 warnings, orange` | DWD's colour of the highest level in force (yellow, orange, red, dark red) and the word of it (`level n/a` where DWD gives none) | the warnings the backend found for the place, **whatever the zone of the point says**, and for a point in a coastal water the warnings issued for that area, which have no polygon; a level that is announced and higher than any in force follows in a few words (`1 warning, yellow · red announced`); `1 announced, red` where none is in force yet. DWD's preliminary information on severe weather is counted apart and has no part in these counts (`preliminary info` where it is all there is, in its own colour) |
 | `none found` | blue | a `name` (alone or with a point) that no warning lists: a name is matched with the areas of the warnings in force and with no other, so a place without a warning and a name that is not DWD's own (`München`, not `Munich`) look alike. Also a point that nothing matched and **whose zone is not Germany's**: a neighbour's, or the fuzz of the border (the badge says the point may lie outside DWD's area), and a point **on the open sea** (the zone is `Etc/GMT`, outside every coastal-water area) while the backend says that warnings in force name only an area (the sea areas have no polygon, which a point is never matched to; the backend counts them in its `no-alerts-for-place` message). This is no all-clear, and the badge is not green: look the sea up by name (`name=`, DWD's German names) |
 | `Germany only` | blue | a point outside the box of DWD's network (3° to 16° E and 47° to 56° N), where no source of warnings covers it; the backend is not asked. Inside the box the backend is always asked, Amsterdam, Zürich and Prague included, which are blue `none found` where nothing matches |
@@ -569,16 +569,20 @@ areas (warn cells of type 5: `Ostfriesische Küste`, `Nordfriesische Küste`, `H
 `Flensburg bis Fehmarn`, `Östlich Fehmarn bis Rügen`, `Östlich Rügen`), and the community product gives their warnings no polygon: in 36 hours of real
 snapshots every warning without a polygon was for one of them and none for a commune. A point inside the outline of one of these areas, an edge
 included, is matched to the warnings issued for it: besides the read for the point the route asks the backend for the area by its warn cell id
-(`name=501000001`, one more read for each area the point is in, all in one place of the route's queue), counts the warnings found with no polygon, and is
-green only if there is none; an island is a hole of its area (the outline is DWD's), so a point on one, Helgoland's town or Sylt's, and a coastal town such
-as Cuxhaven or Norddeich, stays on the land rule. A point on the open sea outside the outlines (the German Bight beyond them) is still blue while any warning
-with no polygon is in force. The outlines are in the app, not asked for: they are the layer `Warngebiete_Kueste` of DWD's geoserver
+(`name=501000001`, one more read for each area the point is in), counts the warnings found with no polygon together with those of the point's own read, and is
+green only if there is none. Each read has a place of the route's queue to itself, none holds one while another waits, and a point's reads run side by side as the
+queue lets (two at a time). An area's read is kept for 5 minutes for every point in it (by warn cell and language, at most 40 areas; a failure is kept by nobody),
+so three points in one area cost three reads for the points and one for the area; an island is a hole of its area (the outline is DWD's), so a point on one, Helgoland's town or Sylt's, and a coastal town such
+as Cuxhaven or Norddeich, stays on the land rule. Water outside the outlines is told by the zone of the lookup: the open sea where it is `Etc/GMT` (the German Bight beyond them) is still blue while any warning
+with no polygon is in force, and water outside them whose zone is `Europe/Berlin` (`54.002, 7.498` and `54.4, 7.898`, just outside Helgoland's area) stays on the land rule
+and is green where nothing matched. The outlines are in the app, not asked for: they are the layer `Warngebiete_Kueste` of DWD's geoserver
 (`https://maps.dwd.de/geoserver/dwd/ows`, WFS, GeoJSON), 8 areas and about 1,300 points (24 kB) as DWD serves them, at four decimals (about 10 m), turned from
 longitude, latitude to latitude, longitude and not simplified or moved, in `app/app/utils/coastal-waters-data.ts`. DWD's open data are CC BY 4.0
 (<https://www.dwd.de/copyright>), and the outlines' own credit is "© Deutscher Wetterdienst, GeoBasis-DE / BKG 2021 (data modified)". The file is
 generated: `node scripts/refresh-coastal-waters.mjs` (in `app/`, with the network) writes it and the recorded answer that `tests/unit/coastal-waters.test.ts`
 builds it from again, byte for byte; `--check` fetches and fails if DWD serves something else. DWD's outlines of small islands are coarse: a point on a dune or a
-sandbank that the outline does not cut out reads as in the water, and the outlines end at the shore line, so a point within a kilometre of it is in or out as DWD's
+sandbank that the outline does not cut out reads as in the water, and so do island towns inside the outlines (Baltrum, Vitte on Hiddensee, the island of Scharhörn),
+which errs towards more warnings, and the outlines end at the shore line, so a point within a kilometre of it is in or out as DWD's
 outline says (Norddeich's centre, `53.6247, 7.1608`, is land; the same place rounded to `53.63, 7.16` is in the Ostfriesische Küste: give four decimals).
 
 To show it in Markdown (the README of a repository, a wiki) or in HTML:

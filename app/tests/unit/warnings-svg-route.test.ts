@@ -636,7 +636,8 @@ describe('a point in DWD\'s coastal waters (GH-4589)', () => {
     respond(response, 200, body)
   }
 
-  const names = () => reads().map(read => read.query.get('name'))
+  /** The `name` of each read, in order: the point's own read has none. The reads of a point run side by side, so what is told is which reads were made */
+  const names = () => reads().map(read => read.query.get('name')).sort((a, b) => String(a).localeCompare(String(b)))
 
   it.each(AREAS)('shows the warning of %s (%s) for a point in its water, read by the area\'s warn cell: yellow while the near gale with no polygon is in force', async (name, id, query) => {
     answer = coastalBackend([seaWarning(id, name)])
@@ -648,10 +649,10 @@ describe('a point in DWD\'s coastal waters (GH-4589)', () => {
     expect(parts.fill).toBe(LEVEL_FILLS[1])
     expect(parts.desc).toContain(`DWD's outline of the coastal water ${name}`)
     // the read for the point, and the read for the area by its warn cell, in the community product as the other
-    expect(names()).toEqual([null, id])
+    expect(names()).toEqual([id, null])
     expect(reads().map(read => read.query.get('granularity'))).toEqual(['community', 'community'])
-    expect(reads()[0]!.query.get('latitude')).not.toBeNull()
-    expect(reads()[1]!.query.get('latitude')).toBeNull()
+    expect(reads().filter(read => read.query.get('latitude') !== null)).toHaveLength(1)
+    expect(reads().find(read => read.query.get('name') === id)!.query.get('latitude')).toBeNull()
   })
 
   it.each(AREAS)('is green for a point in %s (%s) where its area has no warning in force, though the warnings of the other areas are: the backend\'s count of the polygon-less ones is not this point\'s', async (name, id, query) => {
@@ -664,14 +665,14 @@ describe('a point in DWD\'s coastal waters (GH-4589)', () => {
     expect(parts.value).toBe('no warnings')
     expect(parts.fill).toBe(BADGE_FILLS.clear)
     expect(parts.desc).toContain(`DWD's outline of the coastal water ${name}`)
-    expect(names()).toEqual([null, id])
+    expect(names()).toEqual([id, null])
   })
 
   it('reads the area of each of the three where they meet, one after the other, and counts the warning of any of them', async () => {
     answer = coastalBackend([seaWarning('501000002', 'Helgoland')])
     const parts = badge((await raw('/warnings.svg?lat=54&lon=7.925')).text)
 
-    expect(names()).toEqual([null, '501000001', '501000002', '501000003'])
+    expect(names()).toEqual(['501000001', '501000002', '501000003', null])
     expect(parts.value).toBe('1 warning, yellow')
     expect(parts.desc).toContain('the coastal waters Ostfriesische Küste and Helgoland and Elbe-/Wesermündung')
   })
@@ -724,18 +725,116 @@ describe('a point in DWD\'s coastal waters (GH-4589)', () => {
     expect(reads()).toHaveLength(4)
   })
 
-  it('takes one place of the route\'s queue for the reads of a point, not one per read', async () => {
+  it('takes a place of the route\'s queue for each read, and none is held while another waits: a corner of three areas runs its four reads two at a time', async () => {
     let slots = 0
-    const counting = (task: () => Promise<unknown>) => {
+    let running = 0
+    let most = 0
+    const counting = async (task: () => Promise<unknown>) => {
       slots += 1
-      return task()
+      running += 1
+      most = Math.max(most, running)
+      try {
+        return await task()
+      }
+      finally {
+        running -= 1
+      }
     }
     await mount({ queue: counting })
-    answer = coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])
-    await raw('/warnings.svg?lat=53.75&lon=7.4')
+    answer = (request, response, query) => {
+      // slow enough for the reads to overlap
+      setTimeout(coastalBackend([seaWarning('501000002', 'Helgoland')]), 30, request, response, query)
+    }
+    await raw('/warnings.svg?lat=54&lon=7.925')
 
-    expect(reads()).toHaveLength(2)
-    expect(slots).toBe(1)
+    expect(reads()).toHaveLength(4)
+    expect(slots).toBe(4)
+    // side by side: more than one at a time, as the route's queue allows
+    expect(most).toBeGreaterThan(1)
+  })
+
+  it('does not deadlock where two points in an area hold the two places of the queue: with its own limit of two places, each read gets one in turn', async () => {
+    const { createLimiter } = await import('../../server/utils/ttlCache')
+    await mount({ queue: createLimiter(2, { maxWaiting: 8, maxWaitMs: 5000 }) })
+    answer = coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])
+    const both = await Promise.all(['lat=53.75&lon=7.4', 'lat=53.76&lon=7.41'].map(query => raw(`/warnings.svg?${query}`)))
+
+    expect(both.map(result => badge(result.text).value)).toEqual(['1 warning, yellow', '1 warning, yellow'])
+  })
+
+  it('reads an area once for any number of points in it, for 5 minutes: three points in the Ostfriesische Küste are 3 reads of a point and 1 of the area', async () => {
+    answer = coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])
+    for (const query of ['lat=53.75&lon=7.4', 'lat=53.76&lon=7.41', 'lat=53.74&lon=7.39']) {
+      const parts = badge((await raw(`/warnings.svg?${query}`)).text)
+      expect(parts.value, query).toBe('1 warning, yellow')
+    }
+
+    expect(reads()).toHaveLength(4)
+    expect(reads().filter(read => read.query.get('name') === '501000001')).toHaveLength(1)
+    expect(reads().filter(read => read.query.get('name') === null)).toHaveLength(3)
+    // an area is read once for each language, and again when its 5 minutes are over
+    await raw('/warnings.svg?lat=53.75&lon=7.4&language=de')
+    expect(reads().filter(read => read.query.get('name') === '501000001')).toHaveLength(2)
+    clock = NOW + 5 * 60_000 + 1000
+    await raw('/warnings.svg?lat=53.77&lon=7.42')
+    expect(reads().filter(read => read.query.get('name') === '501000001')).toHaveLength(3)
+  })
+
+  it('is no younger than its oldest read: a point read now with an area read 200 seconds ago is kept for what is left of the area\'s 5 minutes, 100 seconds', async () => {
+    answer = coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])
+    expect((await raw('/warnings.svg?lat=53.75&lon=7.4')).headers.get('cache-control')).toBe('public, max-age=300')
+    clock = NOW + 200_000
+    const second = await raw('/warnings.svg?lat=53.76&lon=7.41')
+
+    expect(reads().filter(read => read.query.get('name') === '501000001')).toHaveLength(1)
+    expect(second.headers.get('cache-control')).toBe('public, max-age=100')
+  })
+
+  it('keeps no failed read of an area: the next point in it reads the area again, and the area is read when the backend is back', async () => {
+    let fail = true
+    answer = (request, response, query) => {
+      if (fail && query.get('name'))
+        respond(response, 503, { type: 'urn:wetterdienst:problem:unavailable', title: 'Service Unavailable', status: 503, detail: 'later' })
+      else
+        coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])(request, response, query)
+    }
+    expect((await raw('/warnings.svg?lat=53.75&lon=7.4')).status).toBe(503)
+    expect((await raw('/warnings.svg?lat=53.76&lon=7.41')).status).toBe(503)
+    expect(reads().filter(read => read.query.get('name') === '501000001')).toHaveLength(2)
+    fail = false
+    expect(badge((await raw('/warnings.svg?lat=53.77&lon=7.42')).text).value).toBe('1 warning, yellow')
+    expect(reads().filter(read => read.query.get('name') === '501000001')).toHaveLength(3)
+  })
+
+  it('keeps the area\'s read apart from the point\'s: a point whose own read is not whole is no answer, and the area read stays for the next', async () => {
+    answer = (request, response, query) => {
+      if (query.get('name') === null) {
+        const body = alertsAnswer({ now: NOW, alerts: [] })
+        body.metadata.warnings = [{ code: 'file-skipped', message: 'a file was skipped' }] as never
+        respond(response, 200, body)
+      }
+      else {
+        coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])(request, response, query)
+      }
+    }
+    expect((await raw('/warnings.svg?lat=53.75&lon=7.4')).status).toBe(502)
+    answer = coastalBackend([seaWarning('501000001', 'Ostfriesische Küste')])
+    expect(badge((await raw('/warnings.svg?lat=53.76&lon=7.41')).text).value).toBe('1 warning, yellow')
+    expect(reads().filter(read => read.query.get('name') === '501000001')).toHaveLength(1)
+  })
+
+  it('counts the warnings of the point and of the area together, whatever the point\'s own read found: a yellow polygon warning and an orange coastal-water one are 2 warnings, orange', async () => {
+    const orange = { ...seaWarning('501000001', 'Ostfriesische Küste'), severity: 'Moderate' }
+    answer = (_request, response, query) => {
+      const found = query.get('name') ? [orange] : [FOG]
+      respond(response, 200, alertsAnswer({ now: NOW, alerts: found }))
+    }
+    const parts = badge((await raw('/warnings.svg?lat=53.75&lon=7.4')).text)
+
+    expect(parts.value).toBe('2 warnings, orange')
+    expect(parts.fill).toBe(LEVEL_FILLS[2])
+    expect(parts.desc).toContain('fog (level 1)')
+    expect(parts.desc).toContain('near gale (level 2)')
   })
 
   it('is never green where the read of the area fails: the badge of a failure, and nothing is kept', async () => {
@@ -1043,7 +1142,7 @@ describe('the server\'s memory', () => {
     const { badgeFactsOf } = await import('../../app/utils/warnings-badge')
     const facts = badgeFactsOf(alertsAnswer({ now: NOW, alerts }), 'en')
 
-    expect(Object.keys(facts.warnings[0]!).sort()).toEqual(['event', 'expires', 'id', 'kind', 'level', 'onset', 'polygon'])
+    expect(Object.keys(facts.warnings[0]!).sort()).toEqual(['event', 'expires', 'id', 'identified', 'kind', 'level', 'onset', 'polygon'])
     expect(JSON.stringify(facts)).not.toContain('coordinates')
   })
 })

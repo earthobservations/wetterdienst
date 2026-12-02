@@ -510,6 +510,18 @@ describe('a point in DWD\'s coastal waters (GH-4589)', () => {
     expect(warningsBadge(merged, corner, NOW).value).toBe('1 warning, yellow')
   })
 
+  it('never takes a warning with no alert_id for another\'s: the stand-in id of the first warning of every answer is the same, and no warning is dropped by it', () => {
+    const noId = { ...THUNDER, alert_id: '' }
+    const [kept] = facts([noId]).warnings
+    expect(kept).toMatchObject({ id: 'alert-0', identified: false })
+    expect(facts([THUNDER]).warnings[0]).toMatchObject({ identified: true, id: THUNDER.alert_id })
+
+    const merged = read([noId], ['501000001', [{ ...NEAR_GALE, alert_id: '' }]])
+
+    expect(merged.warnings.map(warning => warning.event).sort()).toEqual(['near gale', 'thunderstorm'])
+    expect(warningsBadge(merged, OSTFRIESISCHE, NOW).value).toBe('2 warnings, red')
+  })
+
   it('takes only the warnings of the area that have no polygon: the polygon of the others is the point\'s read to judge', () => {
     // a warning that has a polygon and lists the area's cell, which does not hold the point: the point's read did not find it, so it is not the point's
     const merged = read([], ['501000001', [{ ...WIND, warncell_ids: ['501000001'] }, NEAR_GALE]])
@@ -525,6 +537,25 @@ describe('a point in DWD\'s coastal waters (GH-4589)', () => {
     expect(merged.coastal).toEqual(['501000001', '501000003'])
     expect(withCoastalWaters({ ...facts([]), complete: false }, []).complete).toBe(false)
     expect(facts([]).coastal).toEqual([])
+  })
+
+  it.each([
+    ['54.002, 7.498, just south of the area of Helgoland', 54.002, 7.498],
+    ['54.4, 7.898, just north of it', 54.4, 7.898],
+  ])('leaves water outside every outline, %s, to the zone of the lookup: Europe/Berlin there, so the land rule', (_name, latitude, longitude) => {
+    expect(coastalAreasOf({ latitude, longitude })).toEqual([])
+    expect(zoneOfPosition(latitude, longitude)).toBe('Europe/Berlin')
+    expect(pointZone({ latitude, longitude })).toBe('germany')
+    expect(warningsBadge({ ...facts([]), unmatched: 6 }, { latitude, longitude }, NOW).value).toBe('no warnings')
+  })
+
+  it.each([
+    ['Baltrum', 53.7306, 7.3714, '501000001'],
+    ['Vitte on Hiddensee', 54.5617, 13.1136, '501000007'],
+    ['Scharhörn', 53.96, 8.43, '501000003'],
+  ])('reads the island town of %s, which DWD\'s outline does not cut out, as in the water: the limit of the outlines, towards more warnings', (_name, latitude, longitude, id) => {
+    expect(coastalAreasOf({ latitude, longitude }).map(area => area.id)).toEqual([id])
+    expect(pointZone({ latitude, longitude })).toBe('coast')
   })
 
   it('leaves a town on the coast on the land rule: green, and its warnings with no polygon are not counted for it', () => {

@@ -55,8 +55,10 @@ const LEVEL_COLOUR: Record<WarningLevel, string> = { 1: 'yellow', 2: 'orange', 3
 
 /** One warning, reduced to what the badge needs of it; the outline of a warning, which is most of its size, is not kept */
 export interface BadgeWarning {
-  /** DWD's identifier of the message: two reads of the backend that name one warning are one */
+  /** DWD's identifier of the message (`alert_id`): two reads of the backend that name one warning are one */
   id: string
+  /** Whether the answer gave the warning an `alert_id`: where it did not, `id` is a stand-in that is the same for the first warning of every answer, and the warning is never taken for another's */
+  identified: boolean
   /** Whether the warning has a polygon: a point is matched to those, and a coastal water is matched by its warn cell to those that have none */
   polygon: boolean
   level: WarningLevel | null
@@ -77,12 +79,13 @@ export interface BadgeFacts {
   complete: boolean
   /**
    * How many warnings in force the backend says have no polygon (the sea, a coast), which a point is never matched to: it counts them in its
-   * `no-alerts-for-place` message where no warning is for a point. Where this is more than 0, a point at sea (`pointZone`) with no warning is no
+   * `no-alerts-for-place` message where no warning is for a point. Where this is more than 0, a point on the open sea (`pointZone` `sea`: the zone `Etc/GMT`, outside every outline) with no warning is no
    * all-clear; a point on land ignores them: the warnings of the communities all have a polygon. Observed in the real snapshots of 36 hours (10 snapshots,
    * 361 warnings): every one of the 41 without a polygon has only warn cells of type 5 (`Ostfriesische Küste`, `Nordfriesische Küste`, `Helgoland`,
    * `Elbe-/Wesermündung`, `Flensburg bis Fehmarn`, `Östlich Rügen`, the sea areas), and every one of the 320 with cells of type 7 or 8 (the communes) has one.
    * The zone of the lookup does not tell the coastal waters (`Europe/Berlin` holds most of them, `Europe/Copenhagen` the waters east of Fehmarn): DWD's own outlines of them do
-   * (`coastalAreasOf`), and only the open sea beyond them is `Etc/GMT`.
+   * (`coastalAreasOf`). Beyond the outlines only the water whose zone is `Etc/GMT` is the open sea that `unmatched` is read for; water outside them whose zone is
+   * `Europe/Berlin` (54.002, 7.498 and 54.4, 7.898 are such) is on the land rule, and green where nothing matched.
    */
   unmatched: number
   /**
@@ -126,10 +129,15 @@ function unmatchedOf(codes: unknown): number {
  */
 export function badgeFactsOf(answer: unknown, language: string): BadgeFacts {
   const snapshot = parseWarnings(answer)
+  const named = new Set((Array.isArray((answer as { alerts?: unknown }).alerts) ? (answer as { alerts: unknown[] }).alerts : [])
+    .map(entry => (entry as { alert_id?: unknown } | null)?.alert_id)
+    .filter((id): id is string => typeof id === 'string' && id.trim() !== '')
+    .map(id => id.trim()))
   const codes = (answer as { metadata?: { warnings?: unknown } }).metadata?.warnings
   return {
     warnings: snapshot.warnings.map((warning: Warning) => ({
       id: warning.id,
+      identified: named.has(warning.id),
       polygon: warning.outline.length > 0,
       level: warning.level,
       kind: warning.kind,
@@ -160,7 +168,9 @@ export function withCoastalWaters(point: BadgeFacts, areas: ReadonlyArray<{ id: 
   const warnings = [...point.warnings]
   for (const area of areas) {
     for (const warning of area.facts.warnings) {
-      if (warning.polygon || known.has(warning.id))
+      // a warning with no `alert_id` of its own is nobody's twin: its stand-in id is `alert-0` in every answer, and merging by it would drop a different warning.
+      // The point's own read holds no warning without a polygon, so `known` only guards against a backend that answered one (or two areas' reads that name one message)
+      if (warning.polygon || (warning.identified && known.has(warning.id)))
         continue
       known.add(warning.id)
       warnings.push(warning)
