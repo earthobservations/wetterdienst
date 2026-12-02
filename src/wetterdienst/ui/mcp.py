@@ -984,7 +984,7 @@ Find one WMO number, WIGOS identifier or ICAO code at every provider that lists 
 
 Pass `wmo_id`, `wigos_id` or `icao_id` (one or several, comma-separated, at least one) and get one row for each \
 station that carries one of them, at every network that publishes the id with its stations (the `searched` list of \
-the `metadata` block names them): `provider`, `network`, `station_id` (what you pass to `values`), the \
+the `metadata` block names them): `provider`, `network`, `station_id` (what you pass to `values`), `name`, the \
 `resolution` and `dataset` of the station list it comes from (another dataset of the network may list other \
 stations), the three ids, and `matched_by` with `match`. A WMO number can sit on several stations of one provider \
 (NOAA GHCN: up to four). It takes no `provider` or `network`: it asks every network that lists such ids.
@@ -1069,7 +1069,7 @@ Returns `auth`, `configured` and `valid` (`bool | null`). For a provider that do
 `auth` is false and `configured` and `valid` are true. `configured` is whether credentials are present; `valid` \
 whether a probe request showed them accepted (true) or rejected (false), and false whenever `configured` is false. \
 It is null when the probe could not tell (no network, a timeout, a rate limit, an outage of the provider): that is \
-not a rejection, so treat null as unknown.
+not a rejection, so treat null as unknown (only `valid` can be null).
 
 This is the one call that probes the provider, for the one network asked about: one attempt that gives up after a \
 few seconds. The answer may be up to a minute old (at most one probe a minute per network, 5 seconds after a \
@@ -1097,12 +1097,12 @@ out of the list and named in a warning of the `metadata` block; an empty list is
         """\
 Count, average, add up or find the extremes of each station's values per year, month, day or hour.
 
-Stations and `timestamp` as in `values`; the groups are in `series[].groups`. `filter=value<0` counts values below \
-0. A group says how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, \
-a year the window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`, \
-`sort` and `first` choose groups (`per=none` ranks across stations). `over_groups` is the min, max and mean over \
-the complete groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible \
-values out with `filter`.
+Stations and `timestamp` as in `values`, plus `aggregate`; the groups are in `series[].groups`. `filter=value<0` \
+counts values below 0. A group says how many values it has (`searched`) and should have (`expected`) and is \
+`complete` or not: a gap, a year the window cuts or that is not over leaves `mean` and `sum` null unless \
+`max_missing` allows it. `having`, `sort` and `first` choose groups (`per=none` ranks across stations). \
+`over_groups` is the min, max and mean over the complete groups. For single readings use `values`. A `min` or \
+`max` can be a faulty reading: leave impossible values out with `filter`.
 
 It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians: say \
 so, do not estimate them, unless the values of a short window fit in one `values` answer. An answer over 40,000 \
@@ -1140,7 +1140,8 @@ different stations. Needs a `timestamp`.""",
 Return a station's metadata history -- how the station itself changed over time (not weather).
 
 The record of a station's name, position, sensors/devices and data-gap sections across its lifetime. For past \
-measurements use `stations` -> `values` with a `timestamp` or interval. Needs `stations` ids or all=true.""",
+measurements use `stations` -> `values` with a `timestamp` or interval. Needs `parameters` and `stations` ids or \
+all=true.""",
     ),
     _ToolDescription(
         "issues",

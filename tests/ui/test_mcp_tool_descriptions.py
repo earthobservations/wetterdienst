@@ -35,7 +35,7 @@ from wetterdienst.ui.mcp import (
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
-#: the characters of the 15 descriptions, a little above what they have (14,102 when they were shortened; 19,230
+#: the characters of the 15 descriptions, a little above what they have (14,172 when they were shortened; 19,230
 #: before). Raise it only for a rule a model needs
 CEILING = 14_300
 
@@ -136,7 +136,13 @@ _RULES: dict[str, tuple[str, ...]] = {
         "`timestamp_position`",
         "`null` means the source does not state it",
     ),
-    "auth": ("`valid`", "treat null as unknown", "the one call that probes the provider", "`providers` does not probe"),
+    "auth": (
+        "`valid`",
+        "treat null as unknown",
+        "only `valid` can be null",
+        "the one call that probes the provider",
+        "`providers` does not probe",
+    ),
     "providers": (
         "the operator's country, not the extent of its data",
         "`attribution`",
@@ -146,14 +152,14 @@ _RULES: dict[str, tuple[str, ...]] = {
     ),
     "interpolate": ("ALWAYS `stations` -> `values`", "explicitly asks"),
     "summarize": ("ALWAYS `stations` -> `values`", "explicitly asks", "NOT a plain-language weather summary"),
-    "statistics": ("`complete`", "`max_missing`", "do not estimate them", "answer-truncated"),
+    "statistics": ("plus `aggregate`", "`complete`", "`max_missing`", "do not estimate them", "answer-truncated"),
     "alerts": ("no-area-matched", "no all-clear", "answer-truncated", "no-alerts-for-place"),
     "storm_cells": ("no-storm-cells-for-place", "scan-stale", "no all-clear", "every cell of Germany"),
     "kostra": ("`duration`", "not measurements at the point"),
-    "station_ids": ("Do not repeat it", "about 9 s", "`matched_by`", "`match`"),
+    "station_ids": ("Do not repeat it", "about 9 s", "`matched_by`", "`match`", "`name`"),
     "stations": ("`station_id`", "an empty list is a 200, not an error"),
     "glossary": ("`quality_flags`", "`aggregation`"),
-    "history": ("not weather",),
+    "history": ("not weather", "needs `parameters`"),
     "issues": ("provider=dwd",),
 }
 
