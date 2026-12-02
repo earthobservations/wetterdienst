@@ -305,8 +305,8 @@ and return period), `station_ids` (for a WMO, WIGOS or ICAO id), \
 measurement. Names are snake_case; `coverage(provider="dwd", network="observation", \
 datasets="climate_summary")` lists them.
 - provider/network: use "dwd"/"observation" for German ground observations. Call `providers` to list \
-every provider and its networks with the `extent` of each, its licence and the credit line to cite \
-(`attribution`, not `copyright`): use it for "may I reuse this data" and "which providers' networks \
+every provider and its networks with the `extent` of each, each provider's licence and the credit \
+line to cite (`attribution`, not `copyright`): use it for "may I reuse this data" and "which providers' networks \
 reach a place".
 - periods: leave it out (inferred from the `timestamp`) unless the provider splits its record into \
 releases (dwd/observation, dwd/derived, dwd/phenology: "recent" is roughly the last 1.5 years).

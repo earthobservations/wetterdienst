@@ -96,6 +96,19 @@ def test_the_instructions_are_shown_whole_by_claude_code() -> None:
     assert len(INSTRUCTIONS) < 4096
 
 
+def test_every_tool_description_is_shown_whole_by_claude_code() -> None:
+    """Claude Code caps each MCP tool description at 4,096 characters, as it does the instructions (GH-4319).
+
+    Its limit is `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH`, 4,096 by default (16,384 for a tool loaded through tool
+    search; read in the binary of 2.1.326). What a description says after that point never reaches the model, so a
+    sentence that must be read, as the `quality_flags` one of `values`, has to stay inside it.
+    """
+    too_long = {
+        name: len(tool.description or "") for name, tool in _tools().items() if len(tool.description or "") >= 4096
+    }
+    assert not too_long, f"tool descriptions that Claude Code would cut: {too_long}"
+
+
 def test_the_most_important_rules_come_first() -> None:
     """The order the maintainer chose (GH-4319): the choice of tool, then `parameters`, then provider/network."""
     positions = [
