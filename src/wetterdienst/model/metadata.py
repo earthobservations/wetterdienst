@@ -922,8 +922,9 @@ def _hint_and_names(
         # the sentence ends where the names begin, or where the next problem of a request does
         renamed_to = RENAMED_RESOLUTIONS.get(str(item).strip().lower())
         # a resolution that was renamed is told as what it is now: no other is a way to write it
-        only = [model for model in ranked if renamed_to in _names(model)] if renamed_to else []
-        written = _write_resolution_forms(item, only or ranked, _FORMS_PLAN.get())
+        resolutions = cast("list[ResolutionModel]", ranked)  # the models of kind "resolutions"
+        only = [model for model in resolutions if renamed_to in _names(model)] if renamed_to else []
+        written = _write_resolution_forms(item, only or resolutions, _FORMS_PLAN.get())
         return suggestion + written, f".{names}" if written and names else names
     return suggestion, names
 
