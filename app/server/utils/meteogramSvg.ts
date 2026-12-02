@@ -85,13 +85,16 @@ export const METEOGRAM_FORECAST_ENTRIES = 60
 export const METEOGRAM_IMAGE_ENTRIES = 120
 /** How many stations that are not there are remembered */
 export const METEOGRAM_ABSENT_ENTRIES = 500
-/** How many reads of the backend this route runs side by side, and how many wait for their turn (30 seconds at the most) */
+/**
+ * How many reads of the backend this route runs side by side (two: that is what protects the backend), and how many wait for their turn (30 seconds at the most). A waiter holds a closure
+ * and nothing else, so the room to wait is wide: a cold image is two reads (the station and its values), and a page that shows 12 stations at once is 24 of them
+ */
 export const METEOGRAM_CONCURRENT_READS = 2
-export const METEOGRAM_MAX_WAITING_READS = 8
+export const METEOGRAM_MAX_WAITING_READS = 32
 const METEOGRAM_MAX_WAIT_MS = 30_000
-/** How many drawings this route makes at once (one: they are synchronous), how many wait for their turn, and for how long (10 seconds at the most) */
+/** How many drawings this route makes at once (one: they are synchronous), how many wait for their turn (a closure each), and for how long (10 seconds at the most) */
 export const METEOGRAM_CONCURRENT_DRAWS = 1
-export const METEOGRAM_MAX_WAITING_DRAWS = 8
+export const METEOGRAM_MAX_WAITING_DRAWS = 32
 const METEOGRAM_MAX_DRAW_WAIT_MS = 10_000
 
 /** The panels of the page's `panels` the image can show: the snow forecast has a request of its own and no station of the widget's has it */

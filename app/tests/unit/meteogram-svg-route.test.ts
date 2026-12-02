@@ -1005,28 +1005,39 @@ describe('the queue of the route', () => {
     return done.finally(() => clearInterval(timer))
   }
 
-  it('runs 2 reads at once and lets 8 wait: of 6 stations at once (two reads each) the 6th is refused with the 503 image, and 2 reads are at the backend', async () => {
+  it('runs 2 reads at once and lets 32 wait: of 18 stations at once (two reads each) the 18th is refused with the 503 image, and 2 reads are at the backend', async () => {
     hold()
     const settled: Array<{ index: number, status: number, retryAfter: string | null, text: string }> = []
-    const pending = Array.from({ length: 6 }, (_, index) => raw(`/meteogram.svg?station=${station(index)}`).then((result) => {
+    const pending = Array.from({ length: 18 }, (_, index) => raw(`/meteogram.svg?station=${station(index)}`).then((result) => {
       settled.push({ index, status: result.status, retryAfter: result.headers.get('retry-after'), text: result.text })
       return result
     }))
     await vi.waitFor(() => expect(settled).toHaveLength(1))
     await new Promise(resolve => setTimeout(resolve, 150))
 
-    // only the 6th found no place: of the 12 reads of the 6 stations 2 run and 8 wait, and the 2 of the 6th are refused. (Of its two reads the first would also fit were
-    // 9 allowed to wait, and its second would not: the 6th is refused either way, so the limits themselves are held here)
+    // only the 18th found no place: of the 36 reads of the 18 stations 2 run and 32 wait, and the 2 of the 18th are refused. (Of its two reads the first would also fit were
+    // 33 allowed to wait, and its second would not: the 18th is refused either way, so the limits themselves are held here)
     const { METEOGRAM_CONCURRENT_READS, METEOGRAM_MAX_WAITING_READS } = await import('../../server/utils/meteogramSvg')
-    expect([METEOGRAM_CONCURRENT_READS, METEOGRAM_MAX_WAITING_READS]).toEqual([2, 8])
+    expect([METEOGRAM_CONCURRENT_READS, METEOGRAM_MAX_WAITING_READS]).toEqual([2, 32])
     expect(settled).toHaveLength(1)
-    expect(settled[0]).toMatchObject({ index: 5, status: 503, retryAfter: '10' })
+    expect(settled[0]).toMatchObject({ index: 17, status: 503, retryAfter: '10' })
     expect(titleOf(settled[0]!.text)).toMatch(/^Forecast unavailable: The forecast is not available just now/)
     expect(held).toHaveLength(2)
     const done = await release(Promise.all(pending))
-    expect(done.filter(result => result.status === 200)).toHaveLength(5)
+    expect(done.filter(result => result.status === 200)).toHaveLength(17)
     // the refused station is read when it is asked for again
-    expect((await raw(`/meteogram.svg?station=${station(5)}`)).status).toBe(200)
+    expect((await raw(`/meteogram.svg?station=${station(17)}`)).status).toBe(200)
+  })
+
+  it('answers a page that shows 12 different stations at once on a cold server: all 12 are drawn, none is refused', async () => {
+    const results = await Promise.all(Array.from({ length: 12 }, (_, index) => raw(`/meteogram.svg?station=${station(index)}`)))
+
+    expect(results.map(result => result.status)).toEqual(Array.from({ length: 12 }).fill(200))
+    expect(reads('/stations')).toHaveLength(12)
+    expect(reads('/values')).toHaveLength(12)
+    // the backend never saw more than 2 reads at a time is held by the queue's own test; no image is the refusal's
+    for (const result of results)
+      expect(result.headers.get('cache-control')).toMatch(/^public, max-age=/)
   })
 
   it('gives each read a place of its own: with one place, an image\'s two reads run one after the other and the image is drawn, and no read holds a place while it waits for another', async () => {
@@ -1055,7 +1066,7 @@ describe('the queue of the route', () => {
     const pending = Array.from({ length: 30 }, (_, index) => raw(`/meteogram.svg?station=${station(index)}`))
     await vi.waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(2))
     const refused = (await Promise.all(pending.map(read => Promise.race([read, new Promise<null>(resolve => setTimeout(resolve, 300, null))])))).filter(Boolean)
-    expect(refused.length).toBeGreaterThanOrEqual(20)
+    expect(refused.length).toBeGreaterThanOrEqual(10)
     for (const result of refused) {
       expect(result!.status).toBe(503)
       expect(result!.headers.get('cache-control')).toBe('no-store')
@@ -1098,9 +1109,9 @@ describe('the queue of the route', () => {
     mounted.push(server)
     const url = await listen(server)
     hold()
-    // fill the 10 places of the first handler and refuse one over; the second handler has all of its own
-    const first = Array.from({ length: 6 }, (_, index) => fetch(`${url}/one?station=${station(index)}`).then(response => response.status))
-    await vi.waitFor(async () => expect(await Promise.race([first[5], Promise.resolve(0)])).toBe(503))
+    // fill the 34 places of the first handler and refuse one over; the second handler has all of its own
+    const first = Array.from({ length: 18 }, (_, index) => fetch(`${url}/one?station=${station(index)}`).then(response => response.status))
+    await vi.waitFor(async () => expect(await Promise.race([first[17], Promise.resolve(0)])).toBe(503))
     const second = fetch(`${url}/two?station=${station(20)}`).then(response => response.status)
     await vi.waitFor(() => expect(held.length).toBeGreaterThan(0))
     await release(Promise.all([...first, second]))
@@ -1133,13 +1144,13 @@ describe('the queue of the drawings', () => {
   }
   const width = (index: number) => 400 + index
 
-  it('draws one image at a time and lets 8 wait for their turn, for 10 seconds at the most', async () => {
+  it('draws one image at a time and lets 32 wait for their turn, for 10 seconds at the most', async () => {
     const { METEOGRAM_CONCURRENT_DRAWS, METEOGRAM_MAX_WAITING_DRAWS } = await import('../../server/utils/meteogramSvg')
 
-    expect([METEOGRAM_CONCURRENT_DRAWS, METEOGRAM_MAX_WAITING_DRAWS]).toEqual([1, 8])
+    expect([METEOGRAM_CONCURRENT_DRAWS, METEOGRAM_MAX_WAITING_DRAWS]).toEqual([1, 32])
   })
 
-  it('refuses the 10th of a flood of distinct images of a station that is kept with the 503 image, no-store and with a Retry-After, and has built nothing for the 9 that wait: only one drawing is under way', async () => {
+  it('refuses the 34th of a flood of distinct images of a station that is kept with the 503 image, no-store and with a Retry-After, and has built nothing for the 9 that wait: only one drawing is under way', async () => {
     const gate = held()
     await mount({ drawChart: gate.draw })
     // the station is read and its first image drawn (by a test that lets it go at once), so that the flood has a forecast that is kept
@@ -1149,10 +1160,10 @@ describe('the queue of the drawings', () => {
     expect((await primed).status).toBe(200)
     gate.state.started = 0
 
-    const flood = Array.from({ length: 12 }, (_, index) => raw(`/meteogram.svg?station=10147&width=${width(index)}`))
-    // the first is drawn, 8 wait, and the other 3 are refused at once
+    const flood = Array.from({ length: 40 }, (_, index) => raw(`/meteogram.svg?station=10147&width=${width(index)}`))
+    // the first is drawn, 32 wait, and the other 7 are refused at once
     const refused = await Promise.all(flood.slice(0).map(read => Promise.race([read, new Promise<null>(resolve => setTimeout(resolve, 500, null))]))).then(all => all.filter(Boolean))
-    expect(refused).toHaveLength(3)
+    expect(refused).toHaveLength(7)
     for (const result of refused) {
       expect(result!.status).toBe(503)
       expect(result!.headers.get('cache-control')).toBe('no-store')
@@ -1167,14 +1178,14 @@ describe('the queue of the drawings', () => {
     expect((await raw('/meteogram.svg?station=!')).status).toBe(422)
     // the drawings go on one after the other
     const done: Array<{ status: number }> = []
-    while (done.length < 9) {
+    while (done.length < 33) {
       gate.release()
       await new Promise(resolve => setTimeout(resolve, 20))
       expect(gate.state.maxRunning).toBe(1)
       done.splice(0, done.length, ...(await Promise.all(flood.map(read => Promise.race([read, Promise.resolve(null)])))).filter((result): result is NonNullable<typeof result> => result !== null && result.status === 200))
     }
     expect(gate.state.maxRunning).toBe(1)
-    expect(gate.state.started).toBe(9)
+    expect(gate.state.started).toBe(33)
   })
 
   it('gives the event loop a turn in its place before it builds anything: what arrived while the drawing before it ran is taken in first, so that a full queue refuses and a cheap request is answered', async () => {
