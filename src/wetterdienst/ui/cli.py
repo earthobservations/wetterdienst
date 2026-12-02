@@ -1358,7 +1358,7 @@ KOSTRA_EXAMPLES = r"""
     # the whole table of the cell: 22 durations and 9 return periods (22 files of DWD: 2 s the first time)
     wetterdienst kostra --latitude=53.55 --longitude=9.99
 
-    # the previous version, KOSTRA-DWD-2010R: the depth alone, on a grid of 8 km cells
+    # the previous version, KOSTRA-DWD-2010R: DWD's depth alone (the intensity derived from it), on a grid of 8 km cells
     wetterdienst kostra --latitude=53.55 --longitude=9.99 --duration=60 --version=2010R
 """
 
@@ -3577,10 +3577,12 @@ def station_ids(
     "--version",
     "kostra_version",
     type=click.Choice(KOSTRA_VERSIONS, case_sensitive=False),
+    # click lowercases the choices it shows where their case does not matter
+    metavar=f"[{'|'.join(KOSTRA_VERSIONS)}]",
     default=KOSTRA_VERSIONS[0],
     help=(
         "The version of KOSTRA-DWD: 2020 (the current one, 5 km cells) or 2010R (the previous one: cells of 8.15 km "
-        "by 8.20 km, durations up to 72 hours, the depth alone). Default: 2020"
+        "by 8.20 km, durations up to 72 hours, DWD's depth alone, the intensity derived from it). Default: 2020"
     ),
 )
 @click.option(
@@ -3613,7 +3615,7 @@ def kostra(
     Reads KOSTRA-DWD (--version: 2020, the default and current one, or the previous 2010R) and returns the table of
     the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to 7 days) and each return
     period (1 to 100 years), its depth in mm, its intensity in l/(s ha) and DWD's uncertainty in plus-minus percent
-    (2010R has the depth alone), with the cell's INDEX_RC and the position of its centre.
+    (2010R: the depth, and the intensity derived from it), with the cell's INDEX_RC and the position of its centre.
     Pass --duration, and --return-period, for the one value you need: a duration reads one table of DWD, without it
     all of the version's are read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
     """

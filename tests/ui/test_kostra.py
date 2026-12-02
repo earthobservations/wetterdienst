@@ -31,8 +31,8 @@ if TYPE_CHECKING:
 
 #: the 60 minute rain of Berlin once in 100 years, as DWD's table has it
 BERLIN_60_100 = {"depth_mm": 48.9, "intensity_l_s_ha": 135.8, "uncertainty_percent": 25.0}
-#: the same of KOSTRA-DWD-2010R, which publishes the depth alone
-BERLIN_60_100_2010R = {"depth_mm": 55.1, "intensity_l_s_ha": None, "uncertainty_percent": None}
+#: the same of KOSTRA-DWD-2010R, which publishes the depth alone: its intensity is derived, its uncertainty null
+BERLIN_60_100_2010R = {"depth_mm": 55.1, "intensity_l_s_ha": 153.1, "uncertainty_percent": None}
 
 
 @pytest.fixture
@@ -111,7 +111,8 @@ def test_rest_a_version_is_answered_from_its_grid_and_named_in_the_answer_and_th
     assert metadata["provider"]["copyright"] == "© Deutscher Wetterdienst (DWD), KOSTRA-DWD-2010R"
     assert metadata["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
     assert "KOSTRA-DWD-2010R statistics of the 8.15 km by 8.20 km grid cell" in metadata["processing_note"]
-    assert "intensity and the uncertainty of an answer are null" in metadata["processing_note"]
+    assert "the intensity is DERIVED by wetterdienst from the depth and the duration" in metadata["processing_note"]
+    assert "uncertainty is null" in metadata["processing_note"]
 
 
 def test_rest_the_whole_table_of_2010r_has_its_18_durations(client: TestClient) -> None:
@@ -120,7 +121,8 @@ def test_rest_the_whole_table_of_2010r_has_its_18_durations(client: TestClient) 
 
     assert len(data["values"]) == 162
     assert max(row["duration_minutes"] for row in data["values"]) == 4320
-    assert all(row["depth_mm"] is not None and row["intensity_l_s_ha"] is None for row in data["values"])
+    assert all(row["depth_mm"] is not None and row["intensity_l_s_ha"] is not None for row in data["values"])
+    assert all(row["uncertainty_percent"] is None for row in data["values"])
     assert data["metadata"]["counts"]["rows"] == 162
 
 

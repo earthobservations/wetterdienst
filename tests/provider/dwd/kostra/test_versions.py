@@ -4,17 +4,22 @@
 
 from __future__ import annotations
 
+import json
+
 import polars as pl
 import pytest
 
 from wetterdienst.exceptions import LocationOutOfRangeError, MetaFileFormatError, RequestError
 from wetterdienst.provider.dwd.kostra import DEFAULT_VERSION, VERSIONS, DwdKostraRequest
 from wetterdienst.provider.dwd.kostra.api import _SCHEMA
-from wetterdienst.provider.dwd.kostra.metadata import KINDS, version_of
+from wetterdienst.provider.dwd.kostra.grid import Cell
+from wetterdienst.provider.dwd.kostra.metadata import KINDS, intensity_of, version_of
 
 from .stubs import (
     BERLIN,
     DWD_EXAMPLE_2010R,
+    FILES,
+    FRANKFURT,
     HAMBURG,
     MUNICH,
     NORTH_SEA,
@@ -89,9 +94,10 @@ def test_every_version_is_read_by_the_same_code(monkeypatch: pytest.MonkeyPatch,
     assert result.df.select("duration_minutes", "return_period_years").rows() == [
         (duration, period) for duration in declared.durations for period in declared.return_periods
     ]
-    # what the version publishes is there, in every row; the rest is null, by design
+    # what the version publishes is there, in every row, and so is the intensity it derives; the rest is null, by design
     for kind, column in KINDS.items():
-        assert (result.df[column].null_count() == 0) is (kind in declared.published), (version, column)
+        there = kind in declared.published or (kind == "RN" and declared.derives_intensity)
+        assert (result.df[column].null_count() == 0) is there, (version, column)
 
 
 @pytest.mark.parametrize("version", list(VERSIONS))
@@ -114,7 +120,7 @@ def test_the_answer_names_its_version_and_the_block_does(monkeypatch: pytest.Mon
 
 
 def test_the_values_of_2010r_are_those_of_dwds_table(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Berlin, 60 minutes, once in 100 years: 55.1 mm in the table of 2010R, which holds the depth alone."""
+    """Berlin, 60 minutes, once in 100 years: 55.1 mm in the table of 2010R (the depth alone), so 153.1 l/(s ha)."""
     serve(monkeypatch)
 
     result = DwdKostraRequest(
@@ -126,10 +132,94 @@ def test_the_values_of_2010r_are_those_of_dwds_table(monkeypatch: pytest.MonkeyP
             "duration_minutes": 60,
             "return_period_years": 100,
             "depth_mm": 55.1,
-            "intensity_l_s_ha": None,
+            "intensity_l_s_ha": 153.1,
             "uncertainty_percent": None,
         }
     ]
+
+
+@pytest.mark.parametrize(
+    ("point", "duration", "return_period", "depth", "intensity"),
+    [
+        # by hand: depth / duration * 10000 / 60, to 0.1. 55.1 mm in 60 min is 55.1 / 3.6 = 153.06
+        pytest.param(BERLIN, 60, 100, 55.1, 153.1, id="berlin-1h-100a"),
+        # 14.3 mm in 60 min is 39.72
+        pytest.param(HAMBURG, 60, 1, 14.3, 39.7, id="hamburg-1h-1a"),
+        # 5.3 mm in 5 min is 5.3 * 33.33 = 176.67 and 17.9 mm is 596.67
+        pytest.param(DWD_EXAMPLE_2010R, 5, 1, 5.3, 176.7, id="dwd-example-5min-1a"),
+        pytest.param(DWD_EXAMPLE_2010R, 5, 100, 17.9, 596.7, id="dwd-example-5min-100a"),
+        # 44.0 mm in 4320 min is 44 / 259.2 = 1.6975 and 132.5 mm is 5.1118
+        pytest.param(DWD_EXAMPLE_2010R, 4320, 1, 44.0, 1.7, id="dwd-example-3d-1a"),
+        pytest.param(DWD_EXAMPLE_2010R, 4320, 100, 132.5, 5.1, id="dwd-example-3d-100a"),
+    ],
+)
+def test_the_intensity_of_2010r_is_the_depth_over_the_duration_in_l_s_ha(
+    monkeypatch: pytest.MonkeyPatch,
+    point: tuple[float, float],
+    duration: int,
+    return_period: int,
+    depth: float,
+    intensity: float,
+) -> None:
+    """2010R holds no intensity: it is derived from the depth, worked out here by hand, and the uncertainty is null."""
+    serve(monkeypatch)
+
+    result = DwdKostraRequest(
+        latitude=point[0], longitude=point[1], duration=duration, return_period=return_period, version="2010R"
+    ).query()
+
+    assert result.df.select("depth_mm", "intensity_l_s_ha", "uncertainty_percent").rows() == [(depth, intensity, None)]
+
+
+def test_the_derived_intensity_is_in_the_unit_and_to_the_precision_of_the_tables_of_2020(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Applied to the depth of 2020, the derivation gives DWD's own intensity of 2020 (l/(s ha), to 0.1)."""
+    serve(monkeypatch)
+    for point in (BERLIN, HAMBURG, MUNICH, FRANKFURT):
+        df = DwdKostraRequest(latitude=point[0], longitude=point[1]).query().df
+        assert df.height == 198
+        for row in df.iter_rows(named=True):
+            derived = intensity_of(row["depth_mm"], row["duration_minutes"])
+            assert derived == pytest.approx(row["intensity_l_s_ha"], abs=0.1 + 1e-9), row
+
+
+def test_2010r_says_in_its_note_that_the_intensity_is_derived_and_the_uncertainty_is_not_given() -> None:
+    """The processing note of 2010R says what was calculated; the note of 2020 has nothing derived."""
+    assert "DERIVED" in VERSIONS["2010R"].note
+    assert "uncertainty is null" in VERSIONS["2010R"].note
+    assert "DERIVED" not in VERSIONS["2020"].note
+    assert VERSIONS["2010R"].derives_intensity
+    assert not VERSIONS["2020"].derives_intensity
+
+
+def test_the_values_bbox_of_a_version_is_the_box_of_its_cells_with_values() -> None:
+    """The declared box holds the corners of the cells with values and is within 0.1 degrees of them.
+
+    `files/valued_cells.json` is a summary of the table of 60 minutes of each version as DWD wrote it: for every row
+    that has cells with values, its first and its last column. The extremes of the box are at those cells.
+    """
+    summary = json.loads((FILES / "valued_cells.json").read_text(encoding="utf-8"))
+    for version, declared in VERSIONS.items():
+        corners = [
+            corner
+            for row, first, last in summary[version]
+            for column in (first, last)
+            for corner in Cell(row=row, column=column, grid=declared.grid).corners
+        ]
+        south = min(lat for lat, _ in corners)
+        north = max(lat for lat, _ in corners)
+        west = min(lon for _, lon in corners)
+        east = max(lon for _, lon in corners)
+        d_west, d_south, d_east, d_north = declared.values_bbox
+        assert d_west <= west, version
+        assert d_south <= south, version
+        assert d_east >= east, version
+        assert d_north >= north, version
+        assert west - d_west < 0.1, version
+        assert south - d_south < 0.1, version
+        assert d_east - east < 0.1, version
+        assert d_north - north < 0.1, version
 
 
 def test_the_cell_of_dwds_worksheet_has_the_values_of_its_row(monkeypatch: pytest.MonkeyPatch) -> None:

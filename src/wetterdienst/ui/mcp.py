@@ -673,8 +673,9 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "version",
         "kostra",
-        "822da278b20e",
-        "KOSTRA-DWD version: 2020 (the current one, default) or 2010R (the previous one: depth only, up to 72 hours).",
+        "bcee26f33eee",
+        "KOSTRA-DWD version: 2020 (the current one, default) or 2010R (the previous one: up to 72 hours, intensity "
+        "derived, no uncertainty).",
     ),
 )
 

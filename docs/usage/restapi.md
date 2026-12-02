@@ -1150,8 +1150,8 @@ http localhost:7890/api/kostra latitude==52.52 longitude==13.40 duration==60 ver
 ```
 
 `latitude` and `longitude` are required. `version` is `2020` (the current one and the default) or `2010R` (the
-previous one: a grid of 8.15 km by 8.20 km, durations up to 72 hours and the depth alone, the intensity and the
-uncertainty null); another is refused with a 422 that names these. `duration` (minutes: 5 to 10080 for 2020, 22 of
+previous one: a grid of 8.15 km by 8.20 km, durations up to 72 hours and DWD's depth alone, from which the intensity
+is derived, the uncertainty null); another is refused with a 422 that names these. `duration` (minutes: 5 to 10080 for 2020, 22 of
 them, 5 to 4320 for 2010R, 18) reads one table of DWD; without it all of the version's are read, 2 s the first time
 for 2020. The answer has the `version` and the `edition` (`KOSTRA-DWD-2020`), the `cell` (`index_rc`, its `row` and
 `column`, the `latitude` and `longitude` of its centre and its four `corners`) and the `values`, one for each duration

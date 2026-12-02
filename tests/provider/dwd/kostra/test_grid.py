@@ -15,6 +15,7 @@ from wetterdienst.provider.dwd.kostra.grid import (
     GRID_2010R,
     GRID_2020,
     Cell,
+    Grid,
     from_laea,
     to_laea,
 )
@@ -316,6 +317,16 @@ def test_the_edges_of_the_2010r_grid_are_the_cells_inside() -> None:
     assert GRID_2010R.locate(*ETRS89_LCC.inverse(east - 1, south + 1)) == Cell(row=106, column=78, grid=GRID_2010R)
     with pytest.raises(LocationOutOfRangeError):
         GRID_2010R.locate(*ETRS89_LCC.inverse(west - 1, north - 4000))
+
+
+@pytest.mark.parametrize("grid", [GRID_2020, GRID_2010R], ids=["2020", "2010R"])
+def test_a_point_just_north_of_a_grid_is_refused_not_put_in_its_first_row(grid: Grid) -> None:
+    """A row is counted down from the northern edge with a floor: a point a metre above it is row -1, not row 0."""
+    x_middle = grid.x_min + grid.columns * grid.cell_width / 2
+
+    assert grid.locate(*grid.projection.inverse(x_middle, grid.y_max - 1)).row == 0
+    with pytest.raises(LocationOutOfRangeError):
+        grid.locate(*grid.projection.inverse(x_middle, grid.y_max + 1))
 
 
 def test_the_two_grids_are_two_declarations_of_one_kind() -> None:

@@ -13,7 +13,8 @@ keeps them for a week.
 Which version is read is a `KostraVersion` (`metadata.VERSIONS`), the one place that says where its tables are, how
 they are laid out and what they hold, and a `Grid` (`grid.py`) that says which cell of them a point is in: nothing here
 asks for a version by its name. A version that publishes fewer columns than the answer has (2010R: the depth alone)
-leaves the others null.
+leaves the others null, but for the intensity, which 2010R's answer derives from the depth and the duration (the
+note of its answer says so).
 
 The values come through `null_sentinels` like the readings of any provider: DWD's missing-value codes are `-99,9` (and
 `-99` for the uncertainty) and are null. A cell is either all of its values or none of them in every table (checked for
@@ -46,6 +47,7 @@ from wetterdienst.provider.dwd.kostra.metadata import (
     KINDS,
     VERSIONS,
     KostraVersion,
+    intensity_of,
     version_of,
 )
 from wetterdienst.provider.dwd.metadata import _METADATA
@@ -194,8 +196,8 @@ class DwdKostraRequest:
     the rainfall depth in mm (``HN``) and, of KOSTRA-DWD-2020 (the default, and the current one), the intensity in
     l/(s ha) (``RN``) and DWD's uncertainty in plus-minus percent (``UC``). KOSTRA-DWD-2020 has 22 durations (5 minutes
     to 7 days) and a grid of 5 km cells; its predecessor KOSTRA-DWD-2010R (``version="2010R"``) has 18 (5 minutes to
-    72 hours), a grid of 8.15 km by 8.20 km cells and the depth alone. A ``duration`` reads that one table (0.7 MB);
-    without it all of them are downloaded, which the cache keeps for a week.
+    72 hours), a grid of 8.15 km by 8.20 km cells and the depth alone (its intensity is derived). A ``duration`` reads
+    that one table (0.7 MB); without it all of them are downloaded, which the cache keeps for a week.
 
     A point outside the grid, or in a cell DWD gives no values (the sea, a country around Germany), is refused with a
     :class:`~wetterdienst.exceptions.LocationOutOfRangeError`, not answered with an empty table.
@@ -394,7 +396,7 @@ class DwdKostraRequest:
 
         The decimal comma is a point first, which `null_sentinels` matches by number; the text DWD wrote in place of
         a value (`raw`) has no place in an answer, since a cell with a missing value is no answer (see the module). A
-        column the version does not publish is null.
+        column the version does not publish is null, but for the intensity of a version that derives it.
         """
         long = long.with_columns(
             pl.col("column").str.slice(0, 2).alias("kind"),
@@ -412,6 +414,19 @@ class DwdKostraRequest:
             .pivot(on="name", index=["duration_minutes", "return_period_years"], values="value")
             .sort("duration_minutes", "return_period_years")
         )
+        if self.declaration.derives_intensity:
+            # a version whose tables hold the depth alone: the intensity is the depth over the duration, null where the
+            # depth is (which a cell with values never has)
+            table = table.with_columns(
+                pl.struct("depth_mm", "duration_minutes")
+                .map_elements(
+                    lambda row: (
+                        None if row["depth_mm"] is None else intensity_of(row["depth_mm"], row["duration_minutes"])
+                    ),
+                    return_dtype=pl.Float64,
+                )
+                .alias("intensity_l_s_ha")
+            )
         absent = [pl.lit(None, dtype=pl.Float64).alias(name) for name in _SCHEMA if name not in table.columns]
         return table.with_columns(absent).select(list(_SCHEMA)).cast(pl.Schema(_SCHEMA))
 

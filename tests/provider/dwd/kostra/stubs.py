@@ -43,7 +43,7 @@ from wetterdienst.util.network import File
 if TYPE_CHECKING:
     import pytest
 
-_FILES = Path(__file__).parent / "files"
+FILES = Path(__file__).parent / "files"
 
 #: where the cells are: the point of DWD's own example (its worksheet gives 160126 for it), Berlin, Hamburg and Munich
 FRANKFURT = (50.089149, 8.785514)
@@ -69,7 +69,7 @@ def csv_name(duration: int, version: str = "2020") -> str:
 
 def csv_of(duration: int, version: str = "2020") -> bytes:
     """Give the rows of the stub for a duration, as DWD wrote them."""
-    return (_FILES / csv_name(duration, version)).read_bytes()
+    return (FILES / csv_name(duration, version)).read_bytes()
 
 
 def zipped(content: bytes, name: str = "table.csv") -> bytes:

@@ -52,7 +52,8 @@ class KostraVersion:
     durations: tuple[int, ...]
     #: the return periods of the columns, in years
     return_periods: tuple[int, ...]
-    #: the kinds of value (keys of `KINDS`) the tables have a column of: the others are null in an answer
+    #: the kinds of value (keys of `KINDS`) the tables have a column of: the others are null in an answer, unless
+    #: `derives_intensity`
     published: tuple[str, ...]
     #: DWD's missing-value code in the tables, by kind, as it writes it with a decimal point
     missing_codes: dict[str, str]
@@ -62,8 +63,11 @@ class KostraVersion:
     values_bbox: tuple[float, float, float, float]
     #: the rights holder's notice
     copyright: str
-    #: how DWD says of the cells' uncertainty what an answer of this version has to say of it, in a sentence
-    uncertainty_note: str
+    #: what an answer of this version has to say of the columns that are not DWD's per-cell values, in a sentence
+    columns_note: str
+    #: whether the intensity is not in the tables and is derived from the depth and the duration, as DWD defines it
+    #: (`intensity_of`): the answer's note says so
+    derives_intensity: bool = False
 
     def table_url(self, duration: int) -> str:
         """Give the address of the zipped table of a duration, in minutes."""
@@ -96,12 +100,13 @@ class KostraVersion:
     def note(self) -> str:
         """Say what wetterdienst did to the values, which the `processing_note` adds to the note every answer has.
 
-        They are DWD's statistics of the cell and no readings, and no unit was converted nor value changed.
+        They are DWD's statistics of the cell and no readings, and no unit was converted nor value of DWD's changed;
+        what is derived, and what is null, is said after that.
         """
         return (
             f"The values are DWD's {self.edition} statistics of the {self.cell_size} grid cell that holds the point, "
-            "not measurements at it: wetterdienst selected the cell and changed no value (a cell for which DWD "
-            f"writes its missing-value codes is refused, not answered). {self.uncertainty_note}"
+            "not measurements at it: wetterdienst selected the cell and changed no value of DWD's (a cell for which "
+            f"DWD writes its missing-value codes is refused, not answered). {self.columns_note}"
         )
 
 
@@ -146,9 +151,7 @@ VERSIONS: dict[str, KostraVersion] = {
         grid=GRID_2020,
         values_bbox=(5.7, 47.18, 15.16, 55.14),
         copyright="© Deutscher Wetterdienst (DWD), KOSTRA-DWD-2020",
-        uncertainty_note=(
-            "The uncertainty is DWD's tolerance in plus-minus percent, for the depth and for the intensity."
-        ),
+        columns_note=("The uncertainty is DWD's tolerance in plus-minus percent, for the depth and for the intensity."),
     ),
     "2010R": KostraVersion(
         version="2010R",
@@ -164,10 +167,12 @@ VERSIONS: dict[str, KostraVersion] = {
         grid=GRID_2010R,
         values_bbox=(5.83, 47.23, 15.15, 55.09),
         copyright="© Deutscher Wetterdienst (DWD), KOSTRA-DWD-2010R",
-        uncertainty_note=(
-            "DWD publishes the depth alone for this version: the intensity and the uncertainty of an answer are null "
-            "(DWD states a tolerance of 10 % for return periods up to 5 years, 15 % up to 50 years and 20 % up to "
-            "100 years, for all cells alike)."
+        derives_intensity=True,
+        columns_note=(
+            "DWD publishes the depth alone for this version: the intensity is DERIVED by wetterdienst from the depth "
+            "and the duration (depth / duration, in l/(s ha), to 0.1, as DWD's tables of 2020 give it) and the "
+            "uncertainty is null (DWD states a tolerance of 10 % for return periods up to 5 years, 15 % up to 50 "
+            "years and 20 % up to 100 years, for all cells alike)."
         ),
     ),
 }
@@ -185,6 +190,19 @@ RETURN_PERIODS: tuple[int, ...] = VERSIONS[DEFAULT_VERSION].return_periods
 ALL_DURATIONS: tuple[int, ...] = tuple(sorted({duration for v in VERSIONS.values() for duration in v.durations}))
 #: the return periods of any version, in years
 ALL_RETURN_PERIODS: tuple[int, ...] = tuple(sorted({period for v in VERSIONS.values() for period in v.return_periods}))
+
+
+#: l/(s ha) of a rain of 1 mm in 1 minute: 1 mm is 10 l/m2, which is 100,000 l/ha, over 60 s
+LITRES_PER_SECOND_HECTARE_OF_MM_PER_MINUTE = 10_000 / 60
+
+
+def intensity_of(depth_mm: float, duration_minutes: int) -> float:
+    """Give the intensity of a rain in l/(s ha) from its depth in mm and its duration in minutes, to 0.1.
+
+    It is the relation DWD's tables of 2020 hold between their `HN` and `RN` (`HN / D * 10000 / 60`, to 0.1), which
+    `tests/provider/dwd/kostra/test_versions.py` holds to the stub tables of 2020.
+    """
+    return round(depth_mm / duration_minutes * LITRES_PER_SECOND_HECTARE_OF_MM_PER_MINUTE, 1)
 
 
 def version_of(version: str) -> KostraVersion:

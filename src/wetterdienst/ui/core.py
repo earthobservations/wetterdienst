@@ -2539,7 +2539,8 @@ class KostraRequest(_RefusesRenamedParameters):
                 for name, declared in KOSTRA_VERSIONS.items()
             )
             + ". KOSTRA-DWD-2010R is the previous version: a coarser grid (8.15 km by 8.20 km), durations up to "
-            "72 hours, and the depth alone (the intensity and the uncertainty are null).",
+            "72 hours, and DWD's depth alone (its intensity is derived from the depth and the duration, the "
+            "uncertainty is null).",
         ),
     ] = KOSTRA_DEFAULT_VERSION
     duration: Annotated[

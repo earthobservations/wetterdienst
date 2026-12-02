@@ -3389,7 +3389,8 @@ def kostra(
     (``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),
     with the cell's ``index_rc``, the position of its centre and its corners. ``version`` chooses the version of
     KOSTRA-DWD: ``2020`` (default, the current one, 5 km cells) or the previous ``2010R`` (cells of 8.15 km by 8.20 km,
-    durations up to 72 hours, the depth alone: the intensity and the uncertainty are null); the answer names it.
+    durations up to 72 hours, DWD's depth alone: the intensity is derived from it and the uncertainty is null); the
+    answer names it.
     Engineers size drains and retention basins with these values. Pass ``duration`` (and ``return_period``) for the
     one value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first
     time, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point

@@ -6093,7 +6093,7 @@
           "Heavy rainfall"
         ],
         "summary": "Kostra",
-        "description": "Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.\n\nReturns the table of the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to\n7 days) and each return period (1 to 100 years) its depth in mm (``depth_mm``), its intensity in l/(s ha)\n(``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),\nwith the cell's ``index_rc``, the position of its centre and its corners. ``version`` chooses the version of\nKOSTRA-DWD: ``2020`` (default, the current one, 5 km cells) or the previous ``2010R`` (cells of 8.15 km by 8.20 km,\ndurations up to 72 hours, the depth alone: the intensity and the uncertainty are null); the answer names it.\nEngineers size drains and retention basins with these values. Pass ``duration`` (and ``return_period``) for the\none value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first\ntime, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point\noutside Germany and a border of about 10 km, or in the sea, is refused.",
+        "description": "Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.\n\nReturns the table of the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to\n7 days) and each return period (1 to 100 years) its depth in mm (``depth_mm``), its intensity in l/(s ha)\n(``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),\nwith the cell's ``index_rc``, the position of its centre and its corners. ``version`` chooses the version of\nKOSTRA-DWD: ``2020`` (default, the current one, 5 km cells) or the previous ``2010R`` (cells of 8.15 km by 8.20 km,\ndurations up to 72 hours, DWD's depth alone: the intensity is derived from it and the uncertainty is null); the\nanswer names it.\nEngineers size drains and retention basins with these values. Pass ``duration`` (and ``return_period``) for the\none value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first\ntime, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point\noutside Germany and a border of about 10 km, or in the sea, is refused.",
         "operationId": "kostra_api_kostra_get",
         "parameters": [
           {
@@ -6128,7 +6128,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "The version of KOSTRA-DWD: 2020 (KOSTRA-DWD-2020, the current one), 2010R (KOSTRA-DWD-2010R). KOSTRA-DWD-2010R is the previous version: a coarser grid (8.15 km by 8.20 km), durations up to 72 hours, and the depth alone (the intensity and the uncertainty are null).",
+              "description": "The version of KOSTRA-DWD: 2020 (KOSTRA-DWD-2020, the current one), 2010R (KOSTRA-DWD-2010R). KOSTRA-DWD-2010R is the previous version: a coarser grid (8.15 km by 8.20 km), durations up to 72 hours, and DWD's depth alone (its intensity is derived from the depth and the duration, the uncertainty is null).",
               "enum": [
                 "2020",
                 "2010R"
@@ -6136,7 +6136,7 @@
               "default": "2020",
               "title": "Version"
             },
-            "description": "The version of KOSTRA-DWD: 2020 (KOSTRA-DWD-2020, the current one), 2010R (KOSTRA-DWD-2010R). KOSTRA-DWD-2010R is the previous version: a coarser grid (8.15 km by 8.20 km), durations up to 72 hours, and the depth alone (the intensity and the uncertainty are null)."
+            "description": "The version of KOSTRA-DWD: 2020 (KOSTRA-DWD-2020, the current one), 2010R (KOSTRA-DWD-2010R). KOSTRA-DWD-2010R is the previous version: a coarser grid (8.15 km by 8.20 km), durations up to 72 hours, and DWD's depth alone (its intensity is derived from the depth and the duration, the uncertainty is null)."
           },
           {
             "name": "duration",

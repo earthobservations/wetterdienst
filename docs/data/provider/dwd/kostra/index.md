@@ -10,10 +10,12 @@ chooses with `version`:
 - **`2020`**, KOSTRA-DWD-2020, the **current** one and the default (made from the series of about 2,000 rain gauges,
   published in December 2022), from
   [`KOSTRA_DWD_2020/tab/`](https://opendata.dwd.de/climate_environment/CDC/grids_germany/return_periods/precipitation/KOSTRA/KOSTRA_DWD_2020/tab/);
-- **`2010R`**, KOSTRA-DWD-2010R, the **previous** one (the revision of 2010, for the years 1951 to 2010, published in
-  March 2020), from
+- **`2010R`**, KOSTRA-DWD-2010R, the **previous** one (the revision of KOSTRA-DWD-2010 by Junghänel et al. 2017, for
+  the years 1951 to 2010; DWD's description of the data set was last edited on 2018-12-19, and the files were written
+  to its server in March 2020), from
   [`KOSTRA_DWD_2010R/asc/`](https://opendata.dwd.de/climate_environment/CDC/grids_germany/return_periods/precipitation/KOSTRA/KOSTRA_DWD_2010R/asc/).
-  Older plans and approvals still name it. It is a coarser grid, with durations up to 72 hours and **the depth alone**.
+  Older plans and approvals still name it. It is a coarser grid, with durations up to 72 hours and **the depth alone**
+  (the intensity is derived from it).
 
 Use 2020 unless a plan, a standard or an approval names 2010R. An unknown `version` is refused and names the versions
 there are, and the answer says which one it is from (`version` and `edition`, and the same in its `metadata` block).
@@ -31,7 +33,7 @@ table of the grid cell that holds it, on every surface: `DwdKostraRequest` in Py
 | Return periods | 9: 1, 2, 3, 5, 10, 20, 30, 50 and 100 years | the same |
 | Files | one zipped table of 0.7 MB for each duration, 90,000 rows each, which DWD wrote in December 2022 and has not changed | one zipped table of 58 to 106 KB for each duration, 8,453 rows each, which DWD wrote in March 2020 and has not changed |
 | Index of a cell | `INDEX_RC` in six digits, `105190` | `INDEX_RC` not padded, `35062` |
-| Values | for each duration and return period: the depth, the intensity and the uncertainty | the depth; the intensity and the uncertainty are **null** |
+| Values | for each duration and return period: the depth, the intensity and the uncertainty | the depth; the intensity is **derived** from it; the uncertainty is **null** |
 | Copyright | © Deutscher Wetterdienst (DWD), KOSTRA-DWD-2020 | © Deutscher Wetterdienst (DWD), KOSTRA-DWD-2010R |
 
 The licence and the credit line are the same for both: CC BY 4.0, "Source: Deutscher Wetterdienst" (see below). The
@@ -51,14 +53,18 @@ The answer is the table of the cell, **one row for each duration and return peri
 | `intensity_l_s_ha` | the intensity (Regenspende, rN), the depth over the duration, to 0.1 | l/(s ha) | `RN_<T>A` |
 | `uncertainty_percent` | DWD's tolerance, plus and minus, to 1 %. It is for the depth **and** for the intensity | % | `UC_<T>A` |
 
-The columns are the same for every version. **KOSTRA-DWD-2010R publishes the depth alone** (`HN_<T>A`): its
-`intensity_l_s_ha` and `uncertainty_percent` are null in every row, and nothing is calculated in their place. The
-intensity is the depth over the duration (`depth_mm / duration_minutes * 10000 / 60`, l/(s ha)), which DWD's table of
-2020 holds to 0.1; for the uncertainty DWD's description of 2010R states one tolerance for all cells, 10 % for return
-periods up to 5 years, 15 % up to 50 years and 20 % up to 100 years.
+The columns are the same for every version. **KOSTRA-DWD-2010R publishes the depth alone** (`HN_<T>A`), so for it:
 
-The values are DWD's own numbers: nothing is converted or calculated, the missing-value codes are the only thing
-changed. DWD writes `-99,9` (and `-99` for the uncertainty) in the tables of 2020, and `-99.9` in those of 2010R,
+- `intensity_l_s_ha` is **derived by wetterdienst** from the depth and the duration, as DWD defines the intensity
+  (`depth_mm / duration_minutes * 10000 / 60`, in l/(s ha), to 0.1), which is the relation DWD's tables of 2020 hold
+  between their depth and intensity, in the same unit and to the same precision (the tests apply it to the stub tables
+  of 2020 and get DWD's own numbers). 55.1 mm in 60 minutes is 153.1 l/(s ha). The processing note of the answer says
+  that the intensity is derived;
+- `uncertainty_percent` is **null** in every row: DWD's description of 2010R states one tolerance for all cells, 10 % for
+  return periods up to 5 years, 15 % up to 50 years and 20 % up to 100 years, and no value per cell.
+
+The values are DWD's own numbers: nothing is converted or calculated (but the intensity of 2010R, above), the
+missing-value codes are the only thing changed. DWD writes `-99,9` (and `-99` for the uncertainty) in the tables of 2020, and `-99.9` in those of 2010R,
 where it has no value, which is read as null (as `null_sentinels` reads every provider's). Of the 90,000 cells of 2020
 74,011 have none, in every table alike (3,048 of the 8,453 of 2010R): a cell has all of its values or none, so a cell
 without values is **refused** and no table of nulls is answered, and a cell with only some of its values missing,
@@ -189,6 +195,6 @@ readings and nothing is calculated from them. DWD offers tables for a site, for 
 
 - The GIS files (`gis/`), the `_KOG` files of 2010R, the parameters of the extreme-value distribution
   (`Parameter_KOSTRA-DWD-2020`) and the list of rain gauges the statistics are made from (`station_list_KOSTRA-DWD-2020.csv`).
-- The intensity and the uncertainty of 2010R, which DWD does not publish per cell.
+- The uncertainty of 2010R, which DWD does not publish per cell, and an intensity of 2010R that is DWD's own: it is derived.
 - Both versions at once: one request is one version.
 - A lookup of a place by name, a range of points, or the statistics of a catchment.
