@@ -83,6 +83,8 @@ def test_rest_the_block_has_the_licence_of_each_provider_in_the_answer_and_every
         "wmo_id": [],
         "wigos_id": [],
         "icao_id": ["EDDH"],
+        "provider": None,
+        "network": None,
         "also_searched": {"wmo_id": ["10147"], "wigos_id": ["0-20000-0-10147"]},
     }
     assert metadata["counts"] == {
@@ -315,6 +317,29 @@ def test_rest_a_provider_and_a_network_are_filters_and_only_those_networks_are_a
     assert {f"{row['provider']}/{row['network']}" for row in data["stations"]} <= networks
 
 
+def test_rest_an_icao_code_is_resolved_whatever_the_filter_and_the_filters_are_echoed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`icao_id=EDDH provider=dwd network=observation` finds 01975, no empty answer of no such station (GH-4319)."""
+    serve(monkeypatch, HAMBURG)
+    client = TestClient(restapi.app)
+
+    data = client.get(
+        "/api/v1/station-ids", params={"icao_id": "EDDH", "provider": "dwd", "network": "observation"}
+    ).json()
+    noaa = client.get("/api/v1/station-ids", params={"icao_id": "EDDH", "provider": "noaa"}).json()
+    nowhere = client.get(
+        "/api/v1/station-ids", params={"icao_id": "EDDB", "provider": "dwd", "network": "observation"}
+    ).json()
+
+    assert [(row["station_id"], row["match"]) for row in data["stations"]] == [("01975", "equivalent")]
+    assert data["metadata"]["request"]["provider"] == "dwd"
+    assert data["metadata"]["request"]["network"] == "observation"
+    assert [row["station_id"] for row in noaa["stations"]] == ["GM000010147"]
+    assert noaa["metadata"]["request"]["network"] is None
+    assert nowhere["stations"] == []
+
+
 def test_rest_without_a_filter_every_network_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
     """Unchanged: the eighteen, and the rows of all three providers."""
     asked = serve(monkeypatch, HAMBURG)
@@ -411,6 +436,22 @@ def test_the_mcp_tool_takes_a_provider_and_a_network_as_filters(
     assert set(asked) == networks
     assert len(asked) == len(networks)
     assert {row["station_id"] for row in data["stations"]} == ({"10147", "01975"} if len(networks) > 1 else {"01975"})
+
+
+def test_the_mcp_tool_resolves_an_icao_code_whatever_the_filter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The call of the benchmark's models: `icao_id=EDDH provider=dwd` finds Hamburg, and so does a network of it."""
+    serve(monkeypatch, HAMBURG)
+
+    result = _tool_call({"icao_id": "EDDH", "provider": "dwd", "network": "observation"})
+    nowhere = _tool_call({"icao_id": "EDDB", "provider": "dwd"})
+
+    assert not result.is_error, result.content
+    assert result.structured_content is not None
+    data = result.structured_content.get("result", result.structured_content)
+    assert [row["station_id"] for row in data["stations"]] == ["01975"]
+    assert data["metadata"]["request"]["provider"] == "dwd"
+    assert not nowhere.is_error
+    assert (nowhere.structured_content or {}).get("result", nowhere.structured_content)["stations"] == []
 
 
 def test_the_mcp_tool_without_a_filter_asks_every_network(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -547,6 +588,30 @@ def test_cli_a_provider_and_a_network_are_filters_and_only_those_networks_are_as
     assert len(asked) == len(networks)
     data = json.loads(result.stdout)
     assert {f"{row['provider']}/{row['network']}" for row in data["metadata"]["searched"]} == networks
+
+
+def test_cli_an_icao_code_is_resolved_whatever_the_filter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--icao-id=EDDH --provider=dwd --network=observation` finds 01975; a code in no list is still empty."""
+    serve(monkeypatch, HAMBURG)
+
+    found = json.loads(_invoke("--icao-id=EDDH", "--provider=dwd", "--network=observation").stdout)
+    noaa = json.loads(_invoke("--icao-id=EDDH", "--provider=noaa").stdout)
+    nowhere = json.loads(_invoke("--icao-id=EDDB", "--provider=dwd").stdout)
+
+    assert [(row["station_id"], row["match"]) for row in found["stations"]] == [("01975", "equivalent")]
+    assert found["metadata"]["request"]["provider"] == "dwd"
+    assert [row["station_id"] for row in noaa["stations"]] == ["GM000010147"]
+    assert nowhere["stations"] == []
+
+
+def test_cli_the_filters_complete_like_the_other_commands() -> None:
+    """`--provider` and `--network` of `station-ids` have the shell completion of the other commands (GH-4319)."""
+    from wetterdienst.ui.cli import _complete_network, _complete_provider  # noqa: PLC0415
+
+    options = {param.name: param for param in cli.commands["station-ids"].params}
+
+    assert options["provider"]._custom_shell_complete is _complete_provider  # noqa: SLF001
+    assert options["network"]._custom_shell_complete is _complete_network  # noqa: SLF001
 
 
 def test_cli_without_a_filter_every_network_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:

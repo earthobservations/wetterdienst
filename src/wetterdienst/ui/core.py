@@ -2474,13 +2474,13 @@ class StationIdsRequest(_RefusesRenamedParameters):
     provider: Annotated[
         str | None,
         Field(
-            description="Only this provider's networks, e.g. 'dwd': quicker. Without it, every provider.",
+            description="Only this provider's networks, e.g. 'dwd'.",
         ),
     ] = None
     network: Annotated[
         str | None,
         Field(
-            description="Only networks of this name, e.g. 'observation'; with provider, that provider's.",
+            description="Only networks of this name, e.g. 'observation'; with provider, its network.",
         ),
     ] = None
     format: Annotated[

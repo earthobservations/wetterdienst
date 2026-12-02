@@ -1341,7 +1341,7 @@ STATION_IDS_EXAMPLES = r"""
     # a WIGOS identifier, as CSV; the identifier of WMO's issuer is the WMO number as well
     wetterdienst station-ids --wigos-id=0-20000-0-10381 --format=csv
 
-    # only DWD's networks, which asks five lists and not eighteen
+    # only DWD's stations: five lists, and the lists with ICAO codes to find the WMO number
     wetterdienst station-ids --icao-id=EDDH --provider=dwd
 """
 
@@ -3497,14 +3497,14 @@ def storm_cells(
 @click.option(
     "--provider",
     type=click.STRING,
-    help="Only this provider's networks, e.g. dwd: quicker than asking them all. Default: every provider",
+    shell_complete=_complete_provider,
+    help="Only this provider's networks, e.g. dwd.",
 )
 @click.option(
     "--network",
     type=click.STRING,
-    help=(
-        "Only networks of this name, e.g. observation; with --provider, that provider's network. Default: every network"
-    ),
+    shell_complete=_complete_network,
+    help="Only networks of this name, e.g. observation; with --provider, its network.",
 )
 @click.option(
     "--format",
@@ -3527,8 +3527,7 @@ def station_ids(
 ) -> None:
     """Find one WMO number, WIGOS identifier or ICAO code at every provider that has it.
 
-    Asks the station list of every network that publishes the ids with its stations (those of --provider and
-    --network, where given), all at once, and writes one row
+    Asks the station list of every network that publishes the ids with its stations, all at once, and writes one row
     for each station that carries one of them: provider, network, the resolution and dataset of the list, station_id,
     name, position, the three ids, and which id matched (matched_by) and whether it was the id asked for or an
     equivalent one (match). The ids are equivalent: the WIGOS identifier 0-20000-0-10381 and the WMO number 10381 find

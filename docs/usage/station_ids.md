@@ -43,7 +43,8 @@ means no listed station has the id, which is an answer and no error.
 The REST API, the command line and the MCP tool wrap the rows in the `metadata` block of every answer, which for this
 answer says:
 
-- `request`: the ids as given, each in the notation of its column, and `also_searched`, the ids that were searched
+- `request`: the ids as given, each in the notation of its column, the `provider` and `network` filters (null where
+  not given), and `also_searched`, the ids that were searched
   besides because they are equivalent (below);
 - `searched`: every network that was asked, with the list it read, the id columns that list fills, the number of
   stations of it that carry an id, and its `status`: `searched`, `failed`, `rate-limited` or `not-configured`;
@@ -128,9 +129,13 @@ declared networks, on the surfaces and in Python alike (`--provider` and `--netw
 `network` alone is a filter on the name, as `provider` alone is on the provider, and both together name one network. The
 names are read as `providers` lists them, in any case and without blanks, and an empty one is no filter.
 
-A filter narrows the whole search, the second step of an ICAO search included: `icao_id=EDDH` with
-`provider=dwd network=observation` asks a list that has no ICAO code, so it finds no station, where `provider=dwd` finds
-`mosmix` and, through its WMO number, the observation's station. `metadata.searched` names the networks that were asked.
+A filter says whose rows are answered, not how an id is resolved. An ICAO code is turned into the WMO numbers of the
+stations that list it, and those are searched in the lists, so a search with an `icao_id` also reads every list that
+holds ICAO codes (`dwd/mosmix`, `dwd/dmo`, `dwd/poi`, `fmi/observation`) whatever the filter, and then answers only the
+rows of the networks the filter names: `icao_id=EDDH provider=dwd network=observation` finds the observation's station
+`01975` (`match` is `equivalent`), as the search without a filter does, and `provider=noaa` finds `GM000010147`. An id
+that is in no list is still no row. `metadata.searched` names every network that was read, those that only resolved the
+code included, and `metadata.request` the `provider` and `network` as they were read (null where not given).
 
 A provider or network that names no network of the table is refused before any list is read, as a provider that does
 not exist is refused by the other routes: `ApiNotFoundError` in Python, a 404 `unknown-network` at REST and in the MCP

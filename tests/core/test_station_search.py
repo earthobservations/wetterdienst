@@ -648,7 +648,7 @@ def test_a_provider_asks_only_the_declared_networks_of_that_provider(monkeypatch
     """`provider="dwd"` reads DWD's lists and no other, counted through the stubs, and says so in `searched`."""
     asked = serve(monkeypatch, HAMBURG)
 
-    result = find_stations_by_id(icao_id="EDDH", provider="dwd")
+    result = find_stations_by_id(wmo_id="10147", provider="dwd")
 
     assert len(DWD) == 5
     assert sorted(asked) == sorted(DWD)
@@ -657,6 +657,7 @@ def test_a_provider_asks_only_the_declared_networks_of_that_provider(monkeypatch
         ("dwd", "mosmix"),
         ("dwd", "observation"),
     ]
+    assert (result.provider, result.network) == ("dwd", None)
 
 
 def test_a_provider_and_a_network_ask_that_one_network(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -758,6 +759,127 @@ def test_a_filter_that_selects_a_network_that_cannot_be_imported_still_tells_it(
 
     with pytest.raises(UpstreamError, match="dmi/observation"):
         find_stations_by_id(wmo_id="10147", provider="dmi")
+
+
+ICAO_LISTS = [
+    f"{provider}/{network}"
+    for provider, network in (name.split("/") for name in DECLARED)
+    if "icao_id" in Wetterdienst.resolve(provider, network).metadata.station_id_list.ids
+]
+
+
+def test_an_icao_code_is_resolved_through_every_list_that_holds_codes_whatever_the_filter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The filter says whose rows are answered: `EDDH` at `dwd/observation` finds 01975 by MOSMIX's code (GH-4319)."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = find_stations_by_id(icao_id="EDDH", provider="dwd", network="observation")
+
+    assert len(ICAO_LISTS) > 1
+    assert sorted(asked) == sorted({"dwd/observation", *ICAO_LISTS})
+    assert [(row["provider"], row["network"], row["station_id"], row["match"]) for row in result.df.to_dicts()] == [
+        ("dwd", "observation", "01975", "equivalent")
+    ]
+    assert result.also_searched["wmo_id"] == ["10147"]
+    assert (result.provider, result.network) == ("dwd", "observation")
+    assert {f"{n.provider}/{n.network}" for n in result.searched} == {"dwd/observation", *ICAO_LISTS}
+
+
+def test_an_icao_code_with_a_provider_that_lists_no_codes_finds_its_station_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`provider=noaa`: GHCN lists the number only, and the code is found at DWD's list that holds it."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = find_stations_by_id(icao_id="EDDH", provider="noaa")
+
+    assert result.df["station_id"].to_list() == ["GM000010147"]
+    assert "dwd/mosmix" in asked
+    assert [row["provider"] for row in result.df.to_dicts()] == ["noaa"]
+
+
+def test_an_icao_code_that_is_in_no_list_is_still_no_row_with_a_filter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The empty answer of a code that no list holds, as without the filter."""
+    serve(monkeypatch, HAMBURG)
+
+    unfiltered = find_stations_by_id(icao_id="EDDB")
+    filtered = find_stations_by_id(icao_id="EDDB", provider="dwd", network="observation")
+
+    assert unfiltered.df.is_empty()
+    assert filtered.df.is_empty()
+    assert list(filtered.df.columns) == COLUMNS
+
+
+def test_a_wmo_or_wigos_search_reads_no_list_besides_the_filter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The equivalence of the two is notation: no other list is read for it."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    find_stations_by_id(wigos_id="0-20000-0-10147", provider="dwd", network="observation")
+
+    assert asked == ["dwd/observation"]
+
+
+def test_a_list_that_only_resolves_a_code_and_fails_is_a_warning_and_no_failure_of_the_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The answer of the filtered networks stands, and the missing list is told."""
+    serve(monkeypatch, {**HAMBURG, "dwd/mosmix": NoInternetError("https://x/ is down")})
+
+    result = find_stations_by_id(icao_id="EDDH", provider="noaa", network="ghcn")
+
+    assert [w["code"] for w in result.warnings] == ["network-failed"]
+    assert "dwd/mosmix" in result.warnings[0]["message"]
+
+
+def test_when_every_filtered_network_fails_the_lists_that_only_resolve_a_code_do_not_make_an_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An outage of the filtered network is the error, though the lists for the code answered."""
+    serve(monkeypatch, {**HAMBURG, "noaa/ghcn": NoInternetError("https://x/ is down")})
+
+    with pytest.raises(UpstreamError, match="noaa/ghcn"):
+        find_stations_by_id(icao_id="EDDH", provider="noaa")
+
+
+def test_a_broken_network_outside_the_filter_is_neither_listed_nor_warned(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`provider=dwd` while a noaa network cannot be imported: the answer is DWD's alone."""
+    serve(monkeypatch, HAMBURG)
+    resolve = Wetterdienst.resolve
+
+    def broken(provider: str, network: str) -> type:
+        if (provider, network) == ("noaa", "ghcn"):
+            missing = "No module named 'missing_extra'"
+            raise ModuleNotFoundError(missing, name="missing_extra")
+        return resolve(provider, network)
+
+    monkeypatch.setattr(Wetterdienst, "resolve", staticmethod(broken))
+
+    result = find_stations_by_id(wmo_id="10147", provider="dwd")
+
+    assert [f"{n.provider}/{n.network}" for n in result.searched] == DWD
+    assert result.warnings == []
+    assert result.df.height == 2
+    # and the network is told where the filter names it
+    with pytest.raises(UpstreamError, match="noaa/ghcn"):
+        find_stations_by_id(wmo_id="10147", provider="noaa")
+
+
+def test_the_refusal_lists_the_networks_that_cannot_be_imported_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A network with a list that this server cannot import is one that can be searched by id, so it is named."""
+    serve(monkeypatch, HAMBURG)
+    resolve = Wetterdienst.resolve
+
+    def broken(provider: str, network: str) -> type:
+        if (provider, network) == ("dmi", "observation"):
+            missing = "No module named 'missing_extra'"
+            raise ModuleNotFoundError(missing, name="missing_extra")
+        return resolve(provider, network)
+
+    monkeypatch.setattr(Wetterdienst, "resolve", staticmethod(broken))
+
+    with pytest.raises(ApiNotFoundError, match="dmi/observation"):
+        find_stations_by_id(wmo_id="10147", provider="nope")
 
 
 def test_an_id_that_cannot_be_one_is_refused_before_the_filter_is_looked_at(monkeypatch: pytest.MonkeyPatch) -> None:
