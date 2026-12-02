@@ -183,6 +183,13 @@ changes the answer) and not what the schema states already, the server's `WD_*` 
 the schema shows are the library's: a server may set others (`WD_TS_*`), which an option left out then takes. The REST
 API, its OpenAPI document and the command line keep the full text.
 
+### Descriptions of the tools
+
+The description of a tool is a text of its own as well (`_TOOL_DESCRIPTIONS` in `ui/mcp.py`), about a quarter shorter
+than the docstring of the REST route it is made from: it leaves out what the instructions and the options' descriptions
+say already, and keeps what only it says (how to read a `values` answer, what `coverage`, `auth` and `providers`
+return, what an empty or a cut answer means). The REST API and its OpenAPI document keep the docstring.
+
 ## A forecast starts at now
 
 A forecast is the rows of a model run, and the latest MOSMIX-L or DMO run begins hours before the request: at 14:28 UTC
