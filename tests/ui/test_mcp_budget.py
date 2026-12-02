@@ -992,7 +992,7 @@ def test_the_values_tool_recommends_a_window_and_the_rest_document_does_not() ->
             return {tool.name: tool.description or "" for tool in await client.list_tools()}
 
     descriptions = asyncio.run(listed())
-    advice = "Give a `timestamp` window: an answer is cut to 40,000 characters. The text above describes the JSON"
+    advice = "Give a `timestamp` window: an answer is cut to 40,000 characters."
     assert descriptions["values"].rstrip().endswith("the `search series` table.")
     assert advice in descriptions["values"]
     assert advice not in descriptions["stations"]

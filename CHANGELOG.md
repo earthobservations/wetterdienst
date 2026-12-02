@@ -40,6 +40,12 @@ Types of changes:
 
 ### Changed
 
+- The MCP tools' descriptions are shorter: 14,172 characters in all where they were 19,230. They
+  leave out what the server's instructions and the options' descriptions say already (the example
+  calls, the format of `parameters`, the JSON of a wide or GeoJSON answer of
+  `values`) and keep the rules only a tool description tells: `quality_flags`, the latest timestamp
+  of a group, what `coverage`, `auth` and `providers` answer, and the cut of an answer. REST, its
+  OpenAPI document, the command line and Python keep the full texts (GH-4319)
 - `interpolate` and `summarize` in the library rank and count only the stations whose list record
   reaches the window, as REST and MCP did: a station in reach whose list ends before the window (by
   more than the request's `station_window_end_buffer`, 2 days up to daily) no longer counts as
