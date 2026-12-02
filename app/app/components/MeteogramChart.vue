@@ -21,9 +21,10 @@ import { DateTime } from 'luxon'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { formatDayMonth, formatNumber, hourFormatter, weekdayShort } from '~/utils/format'
 import { findNearestIndex } from '~/utils/meteogram'
-import { chartLayout, clampWindow, GUTTER_LEFT, GUTTER_RIGHT, HOUR_MS, hourWidth, MIN_SPAN_HOURS, panWindow, plotWidthFor, readoutPlacement, revealInstant, scrollStrip, toggleOf, windowFromScroll, zoomWindow } from '~/utils/meteogram-geometry'
+import { meteogramFrame, meteogramOption, meteogramWindow } from '~/utils/meteogram-chart'
+import { clampWindow, HOUR_MS, MIN_SPAN_HOURS, panWindow, readoutPlacement, revealInstant, scrollStrip, toggleOf, windowFromScroll, zoomWindow } from '~/utils/meteogram-geometry'
 import { buildMeteogramModel, readoutHours, readoutValue } from '~/utils/meteogram-model'
-import { buildMeteogramOption, gutterLeftFor, toneColor } from '~/utils/meteogram-option'
+import { toneColor } from '~/utils/meteogram-option'
 import { THUNDER_LEVELS } from '~/utils/meteogram-thunder'
 import { withUnit } from '~/utils/units'
 import { yrSymbolFor, yrSymbolUrl } from '~/utils/weather-symbols'
@@ -96,11 +97,6 @@ const thunderLegend = computed(() => {
   const probability = (percent: number) => withUnit(formatNumber(props.units.shown('fraction', percent), locale.value, props.units.digits('fraction')), props.units.unitOf('fraction'))
   return t('meteogram.chart.thunderLegend', { low: probability(THUNDER_LEVELS[0]), mid: probability(THUNDER_LEVELS[1]), high: probability(THUNDER_LEVELS[2]) })
 })
-const bounds = computed<TimeWindow | null>(() => model.value ? { start: model.value.minTime, end: model.value.maxTime } : null)
-const hours = computed(() => bounds.value ? (bounds.value.end - bounds.value.start) / HOUR_MS : 0)
-const layout = computed(() => model.value ? chartLayout(model.value.panels, model.value.symbols.length > 0) : null)
-const gutterLeft = computed(() => model.value ? gutterLeftFor(model.value, locale.value) : GUTTER_LEFT)
-
 // -- the size: fixed panel heights, a fixed width for the hour ----------------------------------------------------
 
 // what the screen gives the chart, in px; the width of a window that has none to measure (a test's) is a desktop's
@@ -109,10 +105,15 @@ function measure() {
   const width = rootEl.value?.clientWidth ?? 0
   availablePx.value = width > 0 ? width : 800
 }
-const freePlotPx = computed(() => Math.max(0, availablePx.value - gutterLeft.value - GUTTER_RIGHT))
-const plotPx = computed(() => plotWidthFor(availablePx.value, hours.value, gutterLeft.value))
-const outerPx = computed(() => plotPx.value + gutterLeft.value + GUTTER_RIGHT)
-const defaultPxPerHour = computed(() => hourWidth(freePlotPx.value, hours.value))
+
+// the frame the chart is drawn in, which `utils/meteogram-chart.ts` works out for the page and for the image route alike (`/meteogram.svg`, GH-4583)
+const frame = computed(() => meteogramFrame(model.value, locale.value, availablePx.value))
+const bounds = computed<TimeWindow | null>(() => frame.value.bounds)
+const layout = computed(() => frame.value.layout)
+const gutterLeft = computed(() => frame.value.gutterLeft)
+const plotPx = computed(() => frame.value.plotPx)
+const outerPx = computed(() => frame.value.outerPx)
+const defaultPxPerHour = computed(() => frame.value.defaultPxPerHour)
 
 // -- the window of time the chart shows ---------------------------------------------------------------------------
 
@@ -120,15 +121,7 @@ const defaultPxPerHour = computed(() => hourWidth(freePlotPx.value, hours.value)
 const startMs = ref<number | null>(null)
 const pxPerHour = ref<number | null>(null)
 
-const win = computed<TimeWindow>(() => {
-  const b = bounds.value
-  if (!b)
-    return { start: 0, end: HOUR_MS }
-  const px = pxPerHour.value ?? defaultPxPerHour.value
-  const span = Math.min(b.end - b.start, (plotPx.value / px) * HOUR_MS)
-  const start = startMs.value ?? b.start
-  return clampWindow({ start, end: start + span }, b)
-})
+const win = computed<TimeWindow>(() => meteogramWindow(frame.value, startMs.value, pxPerHour.value))
 
 function applyWindow(next: TimeWindow) {
   const b = bounds.value
@@ -606,13 +599,10 @@ async function draw() {
     chart.on('datazoom', onDataZoom)
   }
   chart.resize({ width: outerPx.value, height: lay.height })
-  chart.setOption(buildMeteogramOption({
+  chart.setOption(meteogramOption({
     model: m,
+    frame: { ...frame.value, layout: lay },
     theme: theme.value,
-    layout: lay,
-    outerPx: outerPx.value,
-    plotPx: plotPx.value,
-    gutterLeft: gutterLeft.value,
     window: win.value,
     now: now.value,
     fontFamily: fontFamily(),

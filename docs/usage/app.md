@@ -147,7 +147,7 @@ texts are written in German and English, like those of Measurement; the titles o
 | --- | --- |
 | Home | The six tools, and **Ask the weather**: five suggestions (will it rain tomorrow, was a season warmer than usual, what a day was like, are there warnings here, where hourly temperatures can be downloaded) that are answered on the page from live data, with the numbers and a chart behind the verdict, a link into the tool that holds the data and, under it, how the answer was worked out and what it rests on (see Methods). The place they are about is a DWD station that can be changed. The season question has two choices under it, as labelled selects: the **season** (spring, summer, autumn or winter, the winter being December to February with the December before it) and the **reference period**, every complete WMO 30-year normal from 1961–1990 on (1961–1990 to 1991–2020 in 2026; each later one is added on 1 January after it ends, so 2001–2030 appears in 2031). Only a complete season is compared (a winter counts from 1 March), and a season or a normal the station has too little of (fewer than 20 of a normal's 30 seasons) is greyed out with the count in its option, with a line under the choices that says why. The question opens on the season completed most recently that has enough data and on the newest normal with enough seasons; a link that names a greyed-out one gets that default and the line says so. The link carries them (`?ask=season&season=winter&ref=1961-1990`); a value that is none gives the defaults, and the older `?ask=summer` is the summer. The day question has two choices under it, as labelled selects: the **measure** (wind, sunshine, rain, heat and cold, or snow) and the **day** (the same date last year when the link names none, 28 February for a 29 February; any day up to yesterday). The question and the verdict follow the measure, and one request fetches every measure, so a change of it asks nothing new. Each measure has its scale, named in the disclosure with its source or marked as wetterdienst's own: the wind by the Beaufort force of the strongest gust (calm, breezy, windy, stormy); the sun by the share of the sunshine that was possible at the station's latitude that day (dull below 30 %, mixed, sunny from 70 %; the ranges of WMO-No. 8, §8.1.3); the rain by the day's precipitation (dry below 0.1 mm, light, wet from 1 mm, very wet from 10 mm); heat and cold by the days DWD names (hot day from 30 °C, summer day from 25 °C, tropical night from 20 °C, ice day with a maximum below 0 °C, frost day with a minimum below 0 °C); the snow by the snow depth (snow on the ground above 0 cm), with the fresh snow where the station reports it. A measure the station has no reading of for the day is greyed out with the reason in its option, and a line under the choices says why. The link carries them (`?ask=day&measure=sun&day=2025-12-26`); the older `?ask=wind&day=2025-12-26` is the wind of that day. Nothing is fetched until a question is picked, apart from the look-up of a place that the link names. The place can be a **town** found by its name (the dialog also searches OpenStreetMap's places): the questions are worded for it, the measurements are read at the DWD station nearest to it with that station and its distance named under the answer, and a town with no station within 50 km is told so with no answer (see Places in the tools). |
 | Explorer | Pick a provider and network, a resolution, dataset and parameters, then stations on the map. Three modes: **Station** reads the measurements of the stations, **Interpolation** estimates the values of a point (see [Interpolation & Summary](interpolation.md)), **Summary** takes the nearest station with data at each timestamp. A data viewer shows the table and a chart and downloads the result as CSV, JSON or GeoJSON. Its **Values Details** give count, min, max, mean and sum of each parameter, one row for each station chosen (named by its name and id, with the unit of the parameter in a column), in the order the stations are listed (a link keeps its order). A sum is shown only for a parameter that adds up, one whose `aggregation` in the answer is `sum`, `count` or `occurrence` (precipitation, sunshine duration, days with an event); for a temperature, a mean or a reading it is a dash, and so it is for a parameter whose name states a window longer than its rows (`precipitation_amount_last_6h` in hourly rows), whose windows overlap, while a window as long as the row (`_last_1h` hourly) still sums. Rows the query panel has rewritten get no unit and no sum. An interpolation or a summary is one series and has no station column. The downloads do not carry the details. In **Interpolation** and **Summary** the point given as coordinates can be found by the name of a place (the field "Find a place"), which fills the coordinates, shows the place with where it lies and says the temperature is not corrected for height (a place has none); the link carries `placeName` and `placeRegion` beside `lat` and `lon` (see Places in the tools). |
-| Forecast | The MOSMIX forecast of a DWD station as a meteogram: temperature and dew point, wind with barbs, precipitation by phase, cloud cover and pressure, with Yr's weather symbols over the hours. Each panel has a fixed height and each hour a fixed width, so on a phone the chart scrolls sideways with its axes in view; a dragged box, a pinch or the buttons zoom all panels at once, and the arrow keys step through the hours (`+`, `-` and `0` zoom and reset). `/widget?station=<id>` is the same chart without the page around it, for embedding (`&theme=dark` or `&theme=light` sets the colours). The station search also finds **places** by name: the closest forecast station within 50 km is picked, with the stations near it listed by distance and height, and where none is within 50 km the page says so and shows no forecast as the place's (see Places in the tools); the link carries `lat`, `lon`, `placeName` and `placeRegion` beside `station`. |
+| Forecast | The MOSMIX forecast of a DWD station as a meteogram: temperature and dew point, wind with barbs, precipitation by phase, cloud cover and pressure, with Yr's weather symbols over the hours. Each panel has a fixed height and each hour a fixed width, so on a phone the chart scrolls sideways with its axes in view; a dragged box, a pinch or the buttons zoom all panels at once, and the arrow keys step through the hours (`+`, `-` and `0` zoom and reset). `/widget?station=<id>` is the same chart without the page around it, for embedding (`&theme=dark` or `&theme=light` sets the colours), and `/meteogram.svg?station=<id>` is it as an image for a README or an e-mail (see "Embed the forecast on another site"). The station search also finds **places** by name: the closest forecast station within 50 km is picked, with the stations near it listed by distance and height, and where none is within 50 km the page says so and shows no forecast as the place's (see Places in the tools); the link carries `lat`, `lon`, `placeName` and `placeRegion` beside `station`. |
 | Climate stripes | The warming stripes of a DWD station or of a station of NOAA's GHCN daily, for temperature or precipitation, which the app makes itself of the annual values of the API (see "What the app serves itself" below). |
 | Radar | DWD's precipitation radar over Germany on the map: a loop of the last two hours and DWD's forecast of the next two, with a player, the legend in mm/h and DWD's thunderstorm cells on top. "Use my location" marks your position on the map and centres it there (rounded to about 1 km in the browser, kept only if you tick "Remember my position", sent to no request) and the marker can be hidden. |
 | History | The station history of DWD observation, see [Station history](station_history.md). |
@@ -250,6 +250,21 @@ get more than a limit allows, see [Getting more than the limit](large-requests.m
 
 ## Embed the forecast on another site
 
+The forecast of a station can be put on another page in two ways: as a **frame** (`/widget`) on a website, and as an
+**image** (`/meteogram.svg`) everywhere else.
+
+| | The frame, `/widget` | The image, `/meteogram.svg` |
+|---|---|---|
+| For | a website that may put another page in a frame | everything that shows an image and nothing else: the README of a repository, a wiki, an e-mail, a chat message, a status page |
+| Shows | the live chart of the Forecast page, which a visitor can zoom, scroll and read the values of; the day cards in a narrow frame | the same chart drawn once, as it is at the next run: it does not move and has no zoom or hover, and its texts and credits are in the image |
+| Needs | the frame allowed by the site (its Content Security Policy's `frame-src`) and scripts in the frame | an `<img>`, or `![]()` in Markdown |
+| Brings it up to date | the page asks the backend when it opens | the server draws the newest run, and a browser or proxy keeps it until the next run is due |
+| Looks | the app's own fonts, and the visitor's setting (`theme` forces one) | a fixed `theme`, `light` or `dark`, drawn on its own paper, in the face of the system |
+
+[The frame](#the-forecast-in-a-frame) is described first, [the image](#the-forecast-as-an-image) after it.
+
+### The forecast in a frame
+
 `/widget` is the one page of the app that another site may put in a frame; every other page answers
 `frame-ancestors 'self'`. It shows the MOSMIX forecast of one station and nothing else: it reads the data, and the
 only things in it that can be clicked are its two links (the full forecast and the project), which open in a new tab,
@@ -301,6 +316,64 @@ If a reverse proxy in front of the app rewrites the path before it forwards it (
 `..`), the app cannot see what was asked for. The widget's page therefore also refuses to draw anything outside
 `/widget` while it is framed by another site (by any ancestor of another origin, not only the top window), so such an
 address shows a blank frame.
+
+### The forecast as an image
+
+`GET /meteogram.svg?station=10147` answers the chart of the Forecast page for a station of MOSMIX-L as an SVG image, for a
+place that can show an image and not a page or a frame. It is the page's chart, not a second drawing of it: the model, the
+frame, the panels and the ECharts option are those the page builds (`app/app/utils/meteogram-chart.ts`), and the server
+draws that option with ECharts' own SVG renderer, in the process, with no browser and no canvas. A test holds the SVG it
+makes to the SVG of the page's chart for the same forecast, in the light and the dark scheme, to be the same one. The weather
+symbols of Yr are inline SVG (each is defined once and placed where it is used), so the image loads nothing, and a heading
+with the station, the provider's credit line, the model run and the credit that Yr's licence asks for are in the image.
+
+| Parameter | |
+|---|---|
+| `station` | The id of the station, as the Forecast page's address ends in it (`?station=10147`). Required. |
+| `theme` | `light` (the default) or `dark`: the colours of the page's own chart in that scheme, on the paper of it. An image has no page behind it that is known to be light or dark, so the paper is part of it. |
+| `width` | The most the image may be wide, in px: 800 by default, 320 to 2,400. The panels have a fixed height and each hour a width of 10 to 22 px, as on the page, so the chart is as wide as its hours need up to this: 48 hours fill 800 px and are no wider than 1,130 px (22 px for each hour) in a larger image. |
+| `hours` | How many hours of the run, from its start, the chart shows: 48 by default, 6 to 264 (a run is 247 hours long). The page's `horizon`. All of them are in the image, however narrow it is: the page opens on as many hours as its plot holds at its spacing and scrolls to the rest, an image cannot scroll, so more hours than `width` holds at 10 px each are drawn closer, as on the page zoomed right out, and their labels, symbols and wind barbs thin out. |
+| `language` | `en` (the default) or another language of the app (`de`, `fr`, `es`, `it`, `pl`, `nl`, `cs`, `da`, `lb`, `de-hh`): the words of the chart and its credits, and how days, hours and numbers are written. |
+| `panels` | The panels shown, a list of `temp`, `wind`, `precip`, `cloud` and `pressure`; all of them by default. The thunderstorm band is drawn with the precipitation where a thunderstorm has a probability of 10 % or more. The snow forecast (MOSMIX-SNOW) is not drawn: it is a request of its own for a few stations in the Alps, which the widget does not make either. |
+
+The height is that of the panels, as on the page: 674 px for the five panels with the symbols (744 px with the thunderstorm
+band), and a heading above and two lines of credit below. The chart starts at the run's first hour and has no line for
+the moment it is, so the image is the same until the next run, and shows the hours that have passed since the run was issued, as the page's chart does.
+The default image is about 70 kB of SVG, and the whole run (240 hours) at 1,400 px about 200 kB. To show it in Markdown (the README of a repository, a wiki) or in HTML, and
+in the dark theme for a reader whose setting is dark (GitHub's READMEs follow `prefers-color-scheme` in a `<picture>`):
+
+```markdown
+![Weather forecast for Hamburg-Fuhlsbüttel](https://wetterdienst.eobs.org/meteogram.svg?station=10147)
+```
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://wetterdienst.eobs.org/meteogram.svg?station=10147&amp;theme=dark">
+  <img src="https://wetterdienst.eobs.org/meteogram.svg?station=10147" alt="Weather forecast for Hamburg-Fuhlsbüttel" width="800"/>
+</picture>
+```
+
+MOSMIX-L has a run every 6 hours (03, 09, 15 and 21 UTC), and `data_updated_at` in the metadata of the backend's answer is the run's issue.
+The server keeps what it read of a station until the **next run is due**, six hours after the issue, and no longer, and keeps the images it drew of it for
+the same time (at most 60 stations and 120 images, the one used longest ago going first), so that every view between two runs, in any size, theme and
+language, asks the backend once for the station. The answer carries `Cache-Control: public, max-age=` what is left of that time, so that a browser or
+proxy never holds an image beyond the next run, and an `ETag` that is a hash of the image (it names the run in its text, so it changes with the run;
+a request that holds it is a `304`). DWD publishes a run an hour or two after its issue: where the next run is due and the backend still has the old one, the
+server keeps the old forecast for 10 minutes only and asks again, and the image says which run it is of; a forecast whose answer names no run is kept for 5 minutes.
+Only a forecast that is whole is kept: a station the backend does not know, an answer that says a listing of DWD's server was skipped, one with no values, or one that is no answer is passed on
+as a failure and read again by the next request, and a station that is not there is remembered for five minutes only.
+
+Each image takes two reads of the backend, the station (its name and position, which the time zone and the bands of daylight are worked out from) and its values, made side by side, each in a place of
+a queue of the route's own, apart from the queues of the other image routes and the `/_ghcn` routes: two run at a time and eight wait, for 30 seconds at the most, and a read beyond that is a `503`
+image with a `Retry-After` of 10 seconds. A read whose client has closed the connection is given up, unless another client waits for the same station. The route is not counted by the limit per client
+(a refusal would be a `429` with a JSON body where an image stands). Every answer, a failure and a `304` too, carries
+`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`, `X-Content-Type-Options: nosniff` and the `X-Request-ID` of the request.
+
+Where the image cannot be made the answer is a small SVG that says so (in English), in the theme and at the width asked for where they are valid, with the status of the failure:
+`404` for a station that is not there (or one that has no series of the panels asked for), `422` for a parameter that is not valid (the image names it, not its value),
+and `502`, `503`, `504` or `429` for a backend that failed, answered something that is no answer, said that it left a part out, or is busy
+(`Cache-Control: no-store` and a `Retry-After`; a `404` and a `422` are kept for five minutes). The first image after the server starts loads ECharts (about 100 MB more resident
+memory than a server that has drawn none, measured; it is not loaded before), and an image of 800 px is drawn in some 20 ms. Like the other routes of the app's server it is not part of the backend's API.
 
 ## Run your own
 

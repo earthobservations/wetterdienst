@@ -1,6 +1,6 @@
 /**
- * Text that goes into an SVG document the app's server answers (the climate stripes of `/stripes.svg`, GH-4581, and the warnings badge of
- * `/warnings.svg`, GH-4582): what XML allows in a document, how a line of text is cut, and sizes kept in bounds. Text from outside (a station's
+ * Text that goes into an SVG document the app's server answers (the climate stripes of `/stripes.svg`, GH-4581, the warnings badge of
+ * `/warnings.svg`, GH-4582, and the forecast of `/meteogram.svg`, GH-4583): what XML allows in a document, how a line of text is cut, and sizes kept in bounds. Text from outside (a station's
  * name, a credit line, a place the caller wrote) comes through here, so that a document is always well-formed and nothing in it opens a tag.
  */
 
@@ -36,4 +36,9 @@ export function tidyText(text: string, max: number): string {
   }).join('').replace(/ {2,}/g, ' ').trim()
   const characters = [...plain]
   return characters.length > max ? `${characters.slice(0, max - 1).join('').trimEnd()}…` : plain
+}
+
+/** Text that fits `width` px at `size` px type (Arial's average character is about half an em), cut with an ellipsis where it would not */
+export function fitSvgText(text: string, width: number, size: number): string {
+  return tidyText(text, Math.max(4, Math.floor(width / (size * 0.55))))
 }
