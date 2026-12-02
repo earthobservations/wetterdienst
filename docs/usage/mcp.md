@@ -80,7 +80,7 @@ the command line and Python are unchanged.
 | `auth` | `/api/v1/auth` | whether the credentials the server holds are accepted by one provider |
 | `alerts` | `/api/v1/alerts` | the weather warnings of DWD: all of Germany unless given a place (`latitude` and `longitude`, or `name`), so pass it |
 | `storm_cells` | `/api/v1/storm-cells` | the thunderstorm cells of DWD, now or within the last 48 hours: all of Germany unless given a point and `distance` (km) or a box (`left`, `bottom`, `right`, `top`), so pass one; `track=false` and `geometry=centroid` keep a long list short. The answer is not cut |
-| `kostra` | `/api/v1/kostra` | the design rainfall of DWD (KOSTRA-DWD-2020: return periods of heavy rain) for a point in Germany: the depth, intensity and uncertainty of a rain by duration and return period. Pass a `duration` (minutes, one of 22) and a `return_period` (years) for the one value you need: without them it reads 22 files and answers 198 rows. A point outside Germany and its border is refused |
+| `kostra` | `/api/v1/kostra` | the design rainfall of DWD (KOSTRA-DWD: return periods of heavy rain) for a point in Germany: the depth, intensity and uncertainty of a rain by duration and return period, from the `version` 2020 (the default) or 2010R (the previous one: DWD's depth, intensity derived from it). Pass a `duration` (minutes, one of 22) and a `return_period` (years) for the one value you need: without them it reads 22 files and answers 198 rows. A point outside Germany and its border is refused |
 | `station_ids` | `/api/v1/station-ids` | one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it, as a list with the provider, network, `station_id` and which id matched, see [Find a station by id](station_ids.md). It asks the station list of every network that declares id columns at once: about 9 s the first time, longer on a slow day (the tool's description says so), then about a second. A network that cannot be read, or needs a key the server does not hold, is left out and named in a warning; the answer is cut to the budget like `stations`'s |
 | `statistics` | `/api/v1/statistics` | how many, how much or the mean per year, month, day or hour (frost days a year, the coldest winter, the rainfall of each July), counted on the server: `aggregate` (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`), `by`, `filter`, `sort` and `first`, see [Statistics](restapi.md#statistics). Every group says how many values it has and should have (`searched`, `expected`), and `complete`: a group with a gap, a year that is not over or a year the window cuts has no `mean` or `sum` and is warned of. A tool lists 20 series at most. It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians, and says so instead of estimating them, unless the values of a short window fit in one `values` answer. The answer is cut to the budget like `values`'s, keeping the first groups; `over_groups` and `metadata.search.totals` cover all of them |
 
@@ -182,6 +182,13 @@ schema are shorter than the REST API's: what a call needs (the form of the value
 changes the answer) and not what the schema states already, the server's `WD_*` settings or the reasons. The defaults
 the schema shows are the library's: a server may set others (`WD_TS_*`), which an option left out then takes. The REST
 API, its OpenAPI document and the command line keep the full text.
+
+### Descriptions of the tools
+
+The description of a tool is a text of its own as well (`_TOOL_DESCRIPTIONS` in `ui/mcp.py`), about a quarter shorter
+than the docstring of the REST route it is made from: it leaves out what the instructions and the options' descriptions
+say already, and keeps what only it says (how to read a `values` answer, what `coverage`, `auth` and `providers`
+return, what an empty or a cut answer means). The REST API and its OpenAPI document keep the docstring.
 
 ## A forecast starts at now
 

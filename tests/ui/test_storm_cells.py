@@ -378,8 +378,8 @@ def test_the_mcp_tool_takes_the_place_and_the_switches_and_says_to_pass_one() ->
     assert tool.annotations.read_only_hint is True
     assert tool.annotations.open_world_hint is True
     assert "pass" in tool.description or "Without a place" in tool.description
-    assert "``distance``" in tool.description
-    assert "``left``" in tool.description
+    assert "`distance`" in tool.description
+    assert "`left`" in tool.description
 
 
 def test_the_mcp_tool_answers_as_the_route_does(monkeypatch: pytest.MonkeyPatch) -> None:

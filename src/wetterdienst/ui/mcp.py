@@ -13,6 +13,8 @@ LLM agents -- which otherwise guess parameters and thrash -- this module adds:
 - a ``title`` and the annotations (read-only, not destructive, idempotent, open world or not) on every
   tool, which the Claude connectors directory requires and clients use to skip a confirmation (GH-3482),
 - the refusal of an argument a tool does not take, which FastMCP would drop,
+- shorter tool descriptions (``_TOOL_DESCRIPTIONS``, GH-4319): the REST docstrings repeat the instructions and the
+  options' texts, and every session pays for them. The REST app keeps its own,
 - shorter parameter descriptions in the input schemas (``_SHORT_DESCRIPTIONS``, GH-4318): the REST descriptions say
   what the schema says already and the server's settings, and every session pays for them. The REST app keeps its own,
 - input schemas without the options that make sense on the REST API only: the size and scale of a chart image,
@@ -31,9 +33,9 @@ LLM agents -- which otherwise guess parameters and thrash -- this module adds:
   ``with_metadata``.
 
 The endpoint docstrings become the tool descriptions and the request-model field descriptions
-become the parameter descriptions, so those live with the endpoints in ``restapi.py`` / ``core.py``. The tools'
-input schemas carry a short text for the long parameter descriptions (``_SHORT_DESCRIPTIONS``); the REST API keeps the
-full ones.
+become the parameter descriptions, so those live with the endpoints in ``restapi.py`` / ``core.py``. The tools
+carry a shorter text of their own (``_TOOL_DESCRIPTIONS``, GH-4319) and their input schemas a short text for the long
+parameter descriptions (``_SHORT_DESCRIPTIONS``); the REST API keeps the full ones.
 """
 
 from __future__ import annotations
@@ -664,11 +666,19 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "duration",
         "kostra",
-        "a59514ab8024",
-        "Only this duration of the rain, in minutes (5 minutes to 7 days). Without it all 22, for which 22 tables of "
-        "DWD are read (2 s the first time, then from the cache): give the one you need.",
+        "c10d10027535",
+        "Only this duration of the rain, in minutes (5 minutes to 7 days; 2010R stops at 4320). Without it all of the "
+        "version's, for which a table of DWD each is read (2 s the first time, then from the cache): give the one "
+        "you need.",
     ),
     _short("return_period", "kostra", "878512219fb8", "Only this return period, in years. Without it all nine."),
+    _short(
+        "version",
+        "kostra",
+        "bcee26f33eee",
+        "KOSTRA-DWD version: 2020 (the current one, default) or 2010R (the previous one: up to 72 hours, intensity "
+        "derived, no uncertainty).",
+    ),
 )
 
 #: the same by the tool and option it is for
@@ -924,34 +934,282 @@ _TOOL_TITLES: dict[str, tuple[str, bool]] = {
 }
 
 
-# The sentence that ends the description of the `values` tool, which only the tool has: the answer of a tool is cut to
-# `ui.budget.ANSWER_BUDGET` characters, and the compact format, which is the tool's default (`VALUES_TOOL_FORMAT`),
-# holds several times more of a series in them (GH-4445).
-_VALUES_WINDOW_ADVICE = (
-    "Give a `timestamp` window: an answer is cut to 40,000 characters. The text above describes the JSON; by default "
-    "this tool answers compact text instead (pass format=json for the JSON): a table for each station and dataset, "
-    "a row for each timestamp, the unit in the column line, an empty cell for no value, flags as the table's default "
-    "and the periods that differ in a `flags` table. `quality_flags` is null or the source's own flags: the flag "
-    "first, then `kind:code` tokens (`G,measurement:T`), and a last `raw:<text>` token for a missing-value code. In "
-    "the compact text the last row of a table is its latest timestamp, and `metadata.search` is the `search` header "
-    "lines and the `search series` table."
-)
+@dataclass(frozen=True)
+class _ToolDescription:
+    """The description of one tool, in place of the REST route's docstring, which the tool is generated from (GH-4319).
 
-# The sentences that end the description of the `alerts` tool, which only the tool has: its answer is cut to the same
-# budget, and a name that matches no area is told apart (GH-4338).
-_ALERTS_ADVICE = (
-    "An answer over 40,000 characters leaves the polygon and areas out of each warning (`answer-truncated`). A `name` "
-    "that matches no area is told by `no-area-matched`: that is no all-clear."
-)
+    The REST documentation, the OpenAPI document and the docs keep the docstring. What only the tool has -- the cut of
+    its answer to `ui.budget.ANSWER_BUDGET` characters, the compact text of `values` (GH-4445) and the warnings of
+    `alerts` and `statistics` (GH-4338, GH-4412) -- is in `text`.
+    """
+
+    tool: str
+    #: the first 12 hex characters of the sha256 of the REST description this text was written against, which
+    #: `tests/ui/test_mcp_tool_descriptions.py` compares with the route's, so that a change to the REST text is a
+    #: reason to read this one again
+    of: str
+    text: str
 
 
-# The sentence that ends the description of the `statistics` tool, which only the tool has: its answer is cut to the
-# same budget, keeping the first groups (GH-4412).
-_STATISTICS_ADVICE = (
-    "It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians: "
-    "say so, do not estimate them, unless the values of a short window fit in one `values` answer. An answer over "
-    "40,000 characters keeps the first groups (`answer-truncated`)."
+#: the tool descriptions (GH-4319). Every session pays for them, and the REST docstrings say what the options'
+#: descriptions and the server's `instructions` say already (the workflow, the format of `parameters`, the example
+#: calls, the options' enums and defaults). A text keeps what a call needs and the rules no other text has: what an
+#: answer holds and how to read it, and what an empty or a cut answer means. The rules that live only here, for a
+#: model that reads nothing else, are `values`' `quality_flags` and its latest timestamp of a group, `coverage`'s
+#: keyed answer with `unit`, `aggregation` and `null`, and the `auth` and `providers` explanations: the benchmark
+#: holds them. Each is under the 4,096 characters Claude Code passes on
+_TOOL_DESCRIPTIONS: tuple[_ToolDescription, ...] = (
+    _ToolDescription(
+        "values",
+        "fabf5c3423ef",
+        """\
+Get measured values for station(s) (step 2 of the station -> values workflow).
+
+Requires provider, network, parameters and exactly one station selection, as for `stations`, except that a `name` \
+selects its one best match (`rank` asks for more).
+
+To find a record or a rare value, have the server choose the rows: `sort=value&first=1` is the lowest value of \
+each station in the window (`sort=-value` the highest). An extreme can be a faulty reading: read its \
+`quality_flags`, ask `first=3`, or filter the sign (`value>=0` for a flow). A tie can be many rows (every dry day \
+is 0.0 mm): `max_rows` cuts the answer to its first rows. To meet two parameters at one time (one resolution), \
+name them: `filter=temperature_air_min_2m<0,wind_gust_max>=17.2` is the days of frost and strong gusts. \
+`metadata.search` says from when to when and how many values were searched, so that a record the data lacks is \
+told from one not looked for.
+
+Give a `timestamp` window: an answer is cut to 40,000 characters. By default this tool answers compact text (pass \
+format=json for the JSON): an empty cell is no value, flags are the table's default and the periods that differ \
+are in a `flags` table. `quality_flags` is null or the source's own flags: the flag first, then `kind:code` tokens \
+(`G,measurement:T`), and a last `raw:<text>` token for a missing-value code. A group's latest timestamp is the \
+last row of its compact table; in the JSON, whose `values` are grouped by station, resolution, dataset and \
+parameter in timestamp order (unless `filter`, `sort` or `first` choose the rows), the last item of its group, not \
+of the array. `metadata.search` is, in compact text, the `search` header lines and the `search series` table.""",
+    ),
+    _ToolDescription(
+        "station_ids",
+        "e80d97a7b8f6",
+        """\
+Find one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it.
+
+Pass `wmo_id`, `wigos_id` or `icao_id` (one or several, comma-separated, at least one) and get one row for each \
+station that carries one of them, at every network that publishes the id with its stations (the `searched` list of \
+the `metadata` block names them): `provider`, `network`, `station_id` (what you pass to `values`), `name`, the \
+`resolution` and `dataset` of the station list it comes from (another dataset of the network may list other \
+stations), the three ids, and `matched_by` with `match`. A WMO number can sit on several stations of one provider \
+(NOAA GHCN: up to four). It takes no `provider` or `network`: it asks every network that lists such ids.
+
+The ids are equivalent: `icao_id=EDDH` finds Hamburg's DWD station `01975` and NOAA GHCN `GM000010147`, which list \
+no ICAO code. `matched_by` says which id of the station matched (`wmo_id`, `wigos_id` or `icao_id`), and `match` \
+whether it was the id asked for (`direct`) or one equivalent to it (`equivalent`).
+
+The first search reads those networks' station lists, about 30 MB: it takes about 9 s on a good connection and \
+longer on a slow one or when a provider is slow; the same search again takes about a second, from the server's \
+cache. Do not repeat it within a conversation. A network that cannot be read is left out and named in `warnings` \
+and in `searched`; if every one failed the answer is an error (a 502, or a 503 with `Retry-After` for rate \
+limits), never an empty list. No row means no listed station has the id, not an error. An answer over 40,000 \
+characters is cut (`answer-truncated`): ask for fewer ids.""",
+    ),
+    _ToolDescription(
+        "coverage",
+        "8024135553d2",
+        """\
+List the resolutions, datasets and parameters of one network.
+
+`provider` and `network` are required (`providers` lists them). Narrow the answer with resolutions=... or \
+datasets=... (e.g. datasets="climate_summary") to discover parameter names. It is keyed by resolution, then \
+`datasets`, then each dataset's `parameters`. Nothing is downloaded, so it answers at once. A standalone network \
+(see `providers`) has none: a 404. Each dataset has its `extent` as `providers` gives it for a network: its own \
+where it is narrower than its network's.
+
+`unit` of a parameter is the unit its `values` come back in when the request gives no `unit_targets` or \
+`convert_units` (`degree_celsius`, never Kelvin; `percent` for a percentage); `unit_source` is the unit the \
+provider publishes it in, there only where it differs from `unit`. This takes no options: a `unit_targets` of your \
+own changes what `values` return, not this answer.
+
+`aggregation` of a parameter is what its value is relative to its interval: `mean`, `max`, `min`, `sum` and the \
+others of `glossary`, or `instant` for a single reading. `timestamp_position` is where its timestamp sits in the \
+row's interval: `instant`, `start`, `end` or `middle` of it. Both are always there, and `null` means the source \
+does not state it: not a reading, not a mean.""",
+    ),
+    _ToolDescription(
+        "providers",
+        "cdfadf7b827c",
+        """\
+List the providers and their networks, and describe what each provider is: name, country, licence, credit line.
+
+For every provider, or the one named with `provider`: the names it goes by, the country of the agency that runs it \
+(`country_code`, ISO 3166-1 alpha-2: the operator's country, not the extent of its data), the terms it publishes \
+its data under (`license`, null where it states none), the credit line to cite (`attribution`; a network's \
+`copyright` is the rights holder's notice, for information), and its networks, each with its `kind`, its `extent` \
+(where its stations are: `scope`, `continents`, `country_codes`, `bbox`), whether it needs credentials (`auth`) \
+and has them (`configured`), and whether a request has to give a date (`date_required`).
+
+`kind` is `observation`, `forecast` or `derived` for a timeseries network, which has stations and values; `radar`, \
+`alerts` and `storm_cells` are standalone (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`): the other tools answer \
+404 for them. `configured` says only whether the credentials are present; whether the provider accepts them is not \
+checked here, `auth` does, for one network. Nothing is downloaded, so it answers at once; the parameters of one \
+network are `coverage`'s.""",
+    ),
+    _ToolDescription(
+        "glossary",
+        "34dd06bbfc23",
+        """\
+Look up what a parameter measures and which unit it is returned in.
+
+Filter with parameter="radiation" (names containing that text) and/or unit_type="temperature" (every parameter of \
+one quantity). The vocabulary runs to several hundred parameters, so an unfiltered call is a large response and a \
+broad filter can still be a wide one (parameter="temperature" matches nearly two hundred): use limit to cap the \
+entries.
+
+The quality marks of the sources (`quality`, `quality_wind`, ...) are not parameters: they come back in the \
+`quality_flags` column of the values. It knows nothing of providers (`coverage` says which parameters a network \
+offers); the unit is the one a values request would return, including any `unit_targets` override. `aggregation` \
+is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`, ...), `null` \
+for a plain name that states none: it is the canonical value, `coverage` has each provider's and the \
+`timestamp_position`.""",
+    ),
+    _ToolDescription(
+        "auth",
+        "20d89c79e112",
+        """\
+Check whether the credentials for an auth-required provider are present and valid.
+
+Returns `auth`, `configured` and `valid` (`bool | null`). For a provider that does not require authentication, \
+`auth` is false and `configured` and `valid` are true. `configured` is whether credentials are present; `valid` \
+whether a probe request showed them accepted (true) or rejected (false), and false whenever `configured` is false. \
+It is null when the probe could not tell (no network, a timeout, a rate limit, an outage of the provider): that is \
+not a rejection, so treat null as unknown (only `valid` can be null).
+
+This is the one call that probes the provider, for the one network asked about: one attempt that gives up after a \
+few seconds. The answer may be up to a minute old (at most one probe a minute per network, 5 seconds after a \
+null). `providers` does not probe, so ask here whether the credentials of a network it lists as `configured` are \
+accepted.""",
+    ),
+    _ToolDescription(
+        "stations",
+        "cd220d9d8715",
+        """\
+Find weather stations and their `station_id` (step 1 of the station -> values workflow).
+
+Requires provider, network and parameters, and exactly one way of selecting stations: `name` for a place (the best \
+five matches unless `rank` says otherwise), `region` for every station the source lists under a state or province \
+(offshore stations included), `stations` ids, lat/lon with `rank` or `distance`, a bounding box, or all=true for \
+the full list. Returns station metadata including `station_id`, which you pass to `values`.
+
+A `timestamp`, a date or an interval as for `values`, lists only the stations whose record overlaps it, so the \
+nearest stations are not ones that closed decades ago. An id of `stations` the network has no station for is left \
+out of the list and named in a warning of the `metadata` block; an empty list is a 200, not an error.""",
+    ),
+    _ToolDescription(
+        "statistics",
+        "88ae31da8698",
+        """\
+Count, average, add up or find the extremes of each station's values per year, month, day or hour.
+
+Stations and `timestamp` as in `values`, plus `aggregate`; the groups are in `series[].groups`. `filter=value<0` \
+counts values below 0. A group says how many values it has (`searched`) and should have (`expected`) and is \
+`complete` or not: a gap, a year the window cuts or that is not over leaves `mean` and `sum` null unless \
+`max_missing` allows it. `having`, `sort` and `first` choose groups (`per=none` ranks across stations). \
+`over_groups` is the min, max and mean over the complete groups. For single readings use `values`. A `min` or \
+`max` can be a faulty reading: leave impossible values out with `filter`.
+
+It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians: say \
+so, do not estimate them, unless the values of a short window fit in one `values` answer. An answer over 40,000 \
+characters keeps the first groups (`answer-truncated`).""",
+    ),
+    _ToolDescription(
+        "interpolate",
+        "e1c4cf9c0a2d",
+        """\
+Estimate a value series at a point between stations by spatial interpolation (opt-in; adds inaccuracy).
+
+Do NOT use this for the weather at a named place (city, town, station): that is ALWAYS `stations` -> `values`, \
+even for a past date. Only when the user explicitly asks for an interpolated / between-stations estimate, or when \
+`stations` -> `values` genuinely finds no station with data near the location. It blends up to four surrounding \
+stations for a point that has no station of its own, so the result is a modelled estimate, not a measurement. \
+Needs a `timestamp`.""",
+    ),
+    _ToolDescription(
+        "summarize",
+        "27dbb3476ad3",
+        """\
+Build a value series at a point from the nearest stations with data (opt-in; not a text summary).
+
+Do NOT use this for the weather at a named place (city, town, station): that is ALWAYS `stations` -> `values`, \
+even for a past date. Despite the name this is NOT a plain-language weather summary. Only when the user explicitly \
+asks for a nearest-station estimate at an arbitrary point, or when `stations` -> `values` genuinely finds no \
+station with data near the location. Per parameter and date it takes the value of the closest station that \
+reported it (the result names the `taken_station_id` and its `distance`), so the result may stitch together \
+different stations. Needs a `timestamp`.""",
+    ),
+    _ToolDescription(
+        "history",
+        "99f967b887c0",
+        """\
+Return a station's metadata history -- how the station itself changed over time (not weather).
+
+The record of a station's name, position, sensors/devices and data-gap sections across its lifetime. For past \
+measurements use `stations` -> `values` with a `timestamp` or interval. Needs `parameters` and `stations` ids or \
+all=true.""",
+    ),
+    _ToolDescription(
+        "issues",
+        "4c4bdb259093",
+        """\
+Return available issue datetimes (forecast runs) for a provider/network/station combination.
+
+Currently supported: provider=dwd, network=mosmix|dmo|swsmos. `dataset` names the product whose runs are listed \
+(MOSMIX large when absent).""",
+    ),
+    _ToolDescription(
+        "alerts",
+        "1339c8f28fd5",
+        """\
+Provide DWD weather alerts (CAP warnings): the warnings active at the selected time, one entry per alert, with a \
+GeoJSON MultiPolygon geometry.
+
+Without a place that is every warning of Germany (over 100 KB, more than an assistant can read): pass `latitude` \
+and `longitude` for the warnings whose areas contain the point, the reliable way to ask about one place, and/or \
+`name` for an area or warn cell id. `timestamp` selects a historical snapshot from DWD's rolling ~48-hour window; \
+omit it for the latest. An empty result is an answer, not an error: no warning is active, or none is for the \
+place, which a `no-alerts-for-place` warning in `metadata` says in the words of what was asked.
+
+An answer over 40,000 characters leaves the polygon and areas out of each warning (`answer-truncated`). A `name` \
+that matches no area is told by `no-area-matched`: that is no all-clear.""",
+    ),
+    _ToolDescription(
+        "storm_cells",
+        "2b58b4faeaea",
+        """\
+Provide DWD's thunderstorm cells (KONRAD3D): the cells of the newest radar scan, or of the newest at or before \
+`timestamp`, one entry per cell (severity 0 weak to 3 extreme, warning flags, size, speed, `direction_degrees`, \
+outline and a forecast `track` of 12 positions to 60 minutes ahead).
+
+Without a place that is every cell of Germany (several hundred KB on a day of storms, more than an assistant can \
+read): pass `latitude`, `longitude` and `distance` (km) for the cells whose outline contains the point or comes \
+within the distance, or `left`, `bottom`, `right` and `top` for a box, and `min_severity`. `track=false` and \
+`geometry=centroid` make a long list small. Most scans hold no cell: an empty `cells` is an answer, not an error, \
+and `reference_time` says which scan it is of. A filter that leaves no cell of a scan that has some carries a \
+`no-storm-cells-for-place` warning in `metadata`, and a scan more than 20 minutes older than the time asked for a \
+`scan-stale` warning: an empty answer is then no all-clear.""",
+    ),
+    _ToolDescription(
+        "kostra",
+        "b2c2083f3b04",
+        """\
+Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.
+
+Returns the table of the cell of DWD's grid that holds the point: for each duration (5 minutes to 7 days) and \
+return period (1 to 100 years) its depth in mm (`depth_mm`), intensity in l/(s ha) (`intensity_l_s_ha`) and \
+uncertainty in plus-minus percent (`uncertainty_percent`), with the cell's `index_rc` and the position of its \
+centre. `version` is `2020` (default) or the previous `2010R` (to 72 hours; intensity derived, no \
+uncertainty); the answer names it. Pass `duration` (and `return_period`) for the one value you need: without a \
+duration all its tables are read. The values are DWD's estimates for the cell, not measurements at \
+the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.""",
+    ),
 )
+
+#: the same by the name of the tool
+_TOOL_DESCRIPTION_OF: dict[str, str] = {entry.tool: entry.text for entry in _TOOL_DESCRIPTIONS}
 
 
 def _annotate_tool(
@@ -975,13 +1233,9 @@ def _annotate_tool(
         raise KeyError(msg)
     title, open_world = _TOOL_TITLES[component.name]
     component.title = title
-    if component.name == "values":
-        # the tool's own advice, so that the REST document, which these descriptions come from, is not changed (GH-4022)
-        component.description = f"{(component.description or '').rstrip()}\n\n{_VALUES_WINDOW_ADVICE}"
-    elif component.name == "alerts":
-        component.description = f"{(component.description or '').rstrip()}\n\n{_ALERTS_ADVICE}"
-    elif component.name == "statistics":
-        component.description = f"{(component.description or '').rstrip()}\n\n{_STATISTICS_ADVICE}"
+    # the tool's own text, so that the REST document, which these descriptions come from, is not changed (GH-4319)
+    if (text := _TOOL_DESCRIPTION_OF.get(component.name)) is not None:
+        component.description = text
     # keyword arguments, which the type checker holds to the fields; they go out on the wire as
     # `readOnlyHint` and so on
     component.annotations = ToolAnnotations(

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { KostraQuantity, KostraTable } from '~/utils/kostra'
-import { durationLabel, KOSTRA_DURATIONS, KOSTRA_RETURN_PERIODS, KOSTRA_UNITS, quantityOf } from '~/utils/kostra'
+import { durationLabel, KOSTRA_UNITS, quantityOf } from '~/utils/kostra'
 
-// The table of the Heavy-rainfall tool (GH-4500): the 22 durations of a rain down, the 9 return periods across, the depth in mm or the
+// The table of the Heavy-rainfall tool (GH-4500): the durations of a rain down, the return periods across (those of the version: 22 by 9
+// for 2020, 18 by 9 for 2010R), the depth in mm or the
 // intensity in l/(s·ha) in each cell, and under it, small and muted, DWD's uncertainty for that cell in plus-minus percent (a second
 // line reads better on a phone than a tooltip, which a finger has no hover for). It scrolls sideways in its own box where the window is
 // narrower than its nine columns, the durations staying at the left edge, and never scrolls the page.
@@ -17,10 +18,10 @@ const numbers = computed(() => new Intl.NumberFormat(formatLanguage.value, { min
 const whole = computed(() => new Intl.NumberFormat(formatLanguage.value, { maximumFractionDigits: 0 }))
 const unit = computed(() => KOSTRA_UNITS[props.quantity])
 
-const rows = computed(() => KOSTRA_DURATIONS.map((minutes, durationIndex) => ({
+const rows = computed(() => props.table.durations.map((minutes, durationIndex) => ({
   minutes,
   label: durationLabel(minutes, t),
-  cells: KOSTRA_RETURN_PERIODS.map((years, periodIndex) => {
+  cells: props.table.returnPeriods.map((years, periodIndex) => {
     const entry = props.table.rows[durationIndex]?.[periodIndex] ?? null
     const value = quantityOf(entry, props.quantity)
     return {
@@ -37,14 +38,14 @@ const rows = computed(() => KOSTRA_DURATIONS.map((minutes, durationIndex) => ({
   <div class="kostra-table-scroll" tabindex="0" role="region" :aria-label="t('kostra.tableLabel')" data-testid="kostra-table-scroll">
     <table class="kostra-table" data-testid="kostra-table">
       <caption class="sr-only">
-        {{ t('kostra.tableCaption', { quantity: t(`kostra.quantity.${quantity}`), unit }) }}
+        {{ t('kostra.tableCaption', { quantity: t(`kostra.quantity.${quantity}`), unit, durations: table.durations.length, periods: table.returnPeriods.length }) }}
       </caption>
       <thead>
         <tr>
           <th scope="col" class="kostra-corner">
             {{ t('kostra.duration.heading') }}
           </th>
-          <th v-for="years in KOSTRA_RETURN_PERIODS" :key="years" scope="col" class="kostra-col" :data-years="years">
+          <th v-for="years in table.returnPeriods" :key="years" scope="col" class="kostra-col" :data-years="years">
             <span class="sr-only">{{ t('kostra.returnPeriodYears', { count: years }) }}</span>
             <span aria-hidden="true">{{ years }}</span>
           </th>
@@ -53,7 +54,7 @@ const rows = computed(() => KOSTRA_DURATIONS.map((minutes, durationIndex) => ({
           <td class="kostra-corner-unit">
             {{ unit }}
           </td>
-          <td :colspan="KOSTRA_RETURN_PERIODS.length" class="kostra-period-title">
+          <td :colspan="table.returnPeriods.length" class="kostra-period-title">
             {{ t('kostra.returnPeriodHeading') }}
           </td>
         </tr>
