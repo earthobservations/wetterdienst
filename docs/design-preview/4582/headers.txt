@@ -1,7 +1,0 @@
-hamburg-real: 200 cache-control=public, max-age=299 etag="k9IW1NsBCMYknn3og23sjQ86fYY" retry-after=null
-german-bight-real: 200 cache-control=public, max-age=300 etag="JqgnhpC_iXRqxA4fTGjMRu9vE-P" retry-after=null
-german-bight-synthetic: 200 cache-control=public, max-age=300 etag="Z5kgdxYvjtV7dqP77nkOFOUAhSj" retry-after=null
-helgoland-real: 200 cache-control=public, max-age=300 etag="c6bA-mRmuO8JRGumqEg7ib8dymV" retry-after=null
-cuxhaven-real: 200 cache-control=public, max-age=299 etag="J2mxadCs57p-_-ur9PpawKZVtgk" retry-after=null
-norddeich-real: 200 cache-control=public, max-age=300 etag="SI9WAyIU6YQLnghCFzqwBt9yUvD" retry-after=null
-ostfriesische-kueste-real: 200 cache-control=public, max-age=300 etag="ob-3vgPkV9o-NAc2GGE7LYUCGBt" retry-after=null
