@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import zipfile
 import zlib
 
 import polars as pl
@@ -302,11 +303,18 @@ def test_a_duration_given_as_a_whole_float_is_the_duration(monkeypatch: pytest.M
     assert result.df.height == 1
 
 
-@pytest.mark.parametrize("offset", [40, 100, 200, 300, 400])
-def test_a_real_table_with_a_byte_flipped_is_a_format_error(monkeypatch: pytest.MonkeyPatch, offset: int) -> None:
-    """A copy damaged in the cache or on the way: the reader of the archive says so in its own way, and none escapes."""
+@pytest.mark.parametrize("where", [0.1, 0.3, 0.5, 0.7, 0.9])
+def test_a_real_table_with_a_byte_flipped_is_a_format_error(monkeypatch: pytest.MonkeyPatch, where: float) -> None:
+    """A copy damaged in the cache or on the way: the reader of the archive says so in its own way, and none escapes.
+
+    The byte is flipped in the compressed rows, at a share of their length: a fixed offset lands elsewhere where zlib
+    compresses to another length (as on Windows), in a field of the archive that nothing checks, and the last bytes
+    of the stream can be padding that a flip does not change.
+    """
     body = bytearray(TABLES[f"{csv_name(60)}.zip"])
-    body[offset] ^= 0xFF
+    member = zipfile.ZipFile(io.BytesIO(bytes(body))).infolist()[0]
+    start = member.header_offset + 30 + len(member.filename.encode()) + len(member.extra)
+    body[start + round(where * (member.compress_size - 1))] ^= 0xFF
     serve(monkeypatch, {f"{csv_name(60)}.zip": bytes(body)})
 
     with pytest.raises(MetaFileFormatError):
