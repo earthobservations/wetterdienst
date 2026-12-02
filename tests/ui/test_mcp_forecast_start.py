@@ -631,7 +631,8 @@ def test_a_note_holds_no_coordinates(monkeypatch: pytest.MonkeyPatch, caplog: py
 
 
 def test_the_instructions_stay_under_their_limit() -> None:
-    """A sentence about the start of a forecast, if there is one, fits the 7,800 characters the instructions keep to."""
+    """A sentence about the start of a forecast, if there is one, fits the cap the instructions keep to."""
+    from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS  # noqa: PLC0415
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
-    assert len(INSTRUCTIONS) < 7800
+    assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS

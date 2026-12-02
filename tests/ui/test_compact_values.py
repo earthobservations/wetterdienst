@@ -579,7 +579,8 @@ def test_the_note_of_a_cut_json_answer_still_offers_csv_with_the_wide_shape(monk
 
 
 def test_the_values_tool_describes_the_text_in_a_sentence_and_the_instructions_stay_under_their_limit() -> None:
-    """The description of the tool says what the text is; the instructions have one sentence of it, under 7,800."""
+    """The description of the tool says what the text is; the instructions have one sentence of it, under the cap."""
+    from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS  # noqa: PLC0415
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
     pytest.importorskip("fastmcp")
@@ -601,7 +602,7 @@ def test_the_values_tool_describes_the_text_in_a_sentence_and_the_instructions_s
     assert "compact" not in tools["stations"].description
     assert "compact" not in tools["stations"].input_schema["properties"]["format"]["description"]
     assert INSTRUCTIONS.count("compact") == 1
-    assert len(INSTRUCTIONS) < 7800
+    assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
     # a model is never offered a chart, the charts being REST's alone
     assert "chart" not in tools["values"].input_schema["properties"]["format"]["description"].lower()
 

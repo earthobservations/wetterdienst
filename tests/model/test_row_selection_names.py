@@ -747,6 +747,7 @@ def test_the_texts_of_the_options_say_what_the_pilot_showed_a_model_needs() -> N
 
     from fastmcp import Client  # noqa: PLC0415
 
+    from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS  # noqa: PLC0415
     from wetterdienst.ui.mcp import INSTRUCTIONS, build_mcp_server  # noqa: PLC0415
     from wetterdienst.ui.restapi import app  # noqa: PLC0415
 
@@ -761,4 +762,4 @@ def test_the_texts_of_the_options_say_what_the_pilot_showed_a_model_needs() -> N
     assert "`sort=value&first=1`: the extreme with all its ties" in first
     assert "`max_rows` cuts them" in first
     assert "`rank` asks for another number." in INSTRUCTIONS
-    assert len(INSTRUCTIONS) < 7800
+    assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS

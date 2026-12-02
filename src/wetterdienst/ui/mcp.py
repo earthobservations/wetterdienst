@@ -265,12 +265,12 @@ class AnnounceSessionId:
 
 INSTRUCTIONS = """\
 Wetterdienst provides weather & climate data from national weather services (Germany's DWD by \
-default, plus NOAA, ECCC, Météo-France and more). These tools mirror its REST API.
+default, plus NOAA, ECCC, Météo-France and more).
 
 ## Typical workflow: weather for a place
 1. `stations` — find the station id:
      stations(provider="dwd", network="observation", parameters="daily/kl", name="Hamburg Fuhlsbüttel")
-   Take the `station_id` (e.g. "01975") from the result.
+   Take its `station_id` (e.g. "01975").
 2. `values` — get the measurements for that station:
      values(provider="dwd", network="observation",
             parameters="daily/climate_summary/temperature_air_mean_2m",
@@ -284,19 +284,16 @@ cannot serve a place; look at its `kind`, its `extent` and at what `stations` re
 
 ## Choosing a tool
 For "what was/is the weather at <place>" ALWAYS use `stations` then `values` -- that is the only \
-path to measured weather. This holds even when the request names a \
-specific past date (e.g. "how was the weather in Kiel on 26.12.2025"): find Kiel's nearest station \
-with `stations`, then read its `values` for that date. Do NOT reach for `interpolate` or \
+path to measured weather, even for a specific past date ("how was the weather in Kiel on \
+26.12.2025": its nearest station, then its `values` for that date). Do NOT reach for `interpolate` or \
 `summarize` here.
 
-`interpolate` and `summarize` estimate values for a point *between* stations (spatial interpolation \
-and nearest-station-with-data respectively); both introduce inaccuracy and are opt-in. Use them \
-ONLY when the user explicitly asks for an interpolated / between-stations estimate, or when \
-`stations` -> `values` genuinely returns no station with data near the location. They are not a \
-plain-language "summary". `history` is different again: it returns a station's *metadata* history \
-not weather. For `alerts` (DWD warnings), pass the place \
-(give a point). For design rainfall at a point in Germany (rain depth by duration \
-and return period), use `kostra`. For a WMO, WIGOS or ICAO id, use `station_ids`.
+`interpolate` and `summarize` estimate values for a point *between* stations; both introduce \
+inaccuracy and are opt-in. Use them ONLY when the user explicitly asks for an interpolated / \
+between-stations estimate, or when `stations` -> `values` genuinely returns no station with data near \
+the location. They are not a plain-language "summary". `history` returns a station's *metadata* history, not weather. \
+For `alerts` (DWD warnings), give a point. For design rainfall at a point in Germany (rain depth by \
+duration and return period), use `kostra`. For a WMO, WIGOS or ICAO id, use `station_ids`.
 
 For counts, sums or means per year, month or day (frost days, the coldest winter) use `statistics`; \
 for a record or the hottest days, `values` with `sort` and `first`. `statistics` has no runs (dry spells), \
@@ -304,71 +301,48 @@ moving windows (the wettest 3-day total), percentiles or medians: say so, do not
 window fits in one `values` answer.
 
 `glossary` answers what a parameter *means* and which unit its values come back in -- use it when \
-the user asks what something is, or what unit a number is in. It is not a way to find data: it \
-knows nothing about providers or stations, so `coverage` (one network) remains the tool for "which \
-parameters does it have". `providers` answers what a provider *is* -- the country of its operator (not \
-where its stations are), the licence of its data and the credit line to cite \
-(`attribution`, not `copyright`), and its networks with the `extent` of each -- and is the tool for \
+the user asks what something is, or what unit a number is in; it knows nothing about providers or \
+stations, so `coverage` (one network) is the tool for "which parameters does it have". `providers` \
+answers what a provider *is* (the country of its operator, not where its stations are; its licence; the \
+credit line to cite, `attribution` not `copyright`) and its networks with the `extent` of each: use it for \
 "may I reuse this data" and "which providers' networks reach a place".
 
-`auth` checks the credentials this server holds for one provider and network that needs them \
-(e.g. aemet/observation): `valid` is true when the provider accepted them, false when it rejected \
-them or none are configured, and null when that could not be told (treat it as unknown, not as \
-rejected). `providers` does not check them and has no `valid`: it says whether they are `configured`.
+`auth` checks whether a provider accepts the credentials this server holds for one network that \
+needs them: `valid` is true, false or null (not told: unknown, not rejected). `providers` says only \
+whether they are `configured`.
 
 ## Conventions
-- provider/network: use "dwd"/"observation" for German ground observations. Call \
-`providers` to list every provider and its networks.
+- provider/network: use "dwd"/"observation" for German ground observations. Call `providers` to list \
+every provider and its networks.
 - parameters: "resolution/dataset" (e.g. "daily/kl") for a whole dataset, or \
 "resolution/dataset/parameter" (e.g. "daily/climate_summary/temperature_air_mean_2m") for a single \
-measurement. Parameter names are \
-snake_case; `coverage(provider="dwd", network="observation", datasets="climate_summary")` lists them. \
-Its answer is keyed by resolution, then `datasets`, then each dataset's `parameters`, and every one \
-of those three levels carries a `description` saying what the source means by it. `unit` is what `values` \
-return; `unit_source` only if it differs. Each parameter has `aggregation` \
-(its `instant` is a single reading) and `timestamp_position`; `null` means not stated, not a reading.
-- elevation: for `interpolate` and `summarize` only, the elevation of the point in metres above sea \
-level. Air temperature falls about 0.65 K per 100 m, so a point in a valley and one on the ridge \
-above it differ; without it the readings are used as they come.
-- periods: leave it out unless the provider splits its record into releases. dwd/observation does \
--- "recent" is roughly the last 1.5 years, "historical" reaches further back -- as do dwd/derived and \
-dwd/phenology. Most other providers have a single period; asking for one their datasets lack is an \
-error.
-- lists: an argument that takes several (`parameters`, `stations`, `periods`) is plural and takes a list. \
-`interpolate` and `summarize` take one reference `station`.
+measurement. Names are snake_case; `coverage(provider="dwd", network="observation", \
+datasets="climate_summary")` lists them; its answer is keyed by resolution, `datasets`, `parameters`, \
+each level with a `description`. `unit` is what `values` return; `unit_source` only if it differs. \
+Each parameter has `aggregation` (its `instant` is a single reading) and `timestamp_position`; \
+`null` means not stated, not a reading.
+- periods: leave it out unless the provider splits its record into releases \
+(dwd/observation, dwd/derived, dwd/phenology: "recent" is roughly the last 1.5 years, "historical" \
+reaches further back).
+- lists: an argument that takes several (`parameters`, `stations`, `periods`) is plural and takes a list.
 - Handy DWD datasets: daily/kl (= climate_summary: temperature, precipitation, wind, sunshine), \
 hourly/air_temperature, hourly/precipitation.
 
 ## Reading results
-- `values` answers compact text by default (a table for each station and dataset, a row for each timestamp, \
-units in the column line); format="json" returns JSON (shape="long" unless the server is configured otherwise) \
-with a `values` array of \
-{station_id, resolution, dataset, parameter, timestamp, value, quality_flags}, grouped by station, then by \
-resolution, dataset and parameter, in time order within each group (not when `filter`, `sort` or `first` \
-choose the rows). `quality_flags` is null or the \
-source's own flags as a string: the plain quality flag first, then `kind:code` tokens (`G,measurement:T,source:7`), \
-and a last `raw:<text>` token holds the source's text of a value it mapped from a missing-value code. \
-In JSON a parameter's LATEST timestamp is the LAST item of its group, not of the array.
-- Always give `values` a `timestamp` window and a \
-single "resolution/dataset/parameter": a tool answer is cut to 40,000 characters, with an `answer-truncated` \
-warning that names the next `timestamp`. A date covers everything it names: timestamp="2026-07-25" of \
-hourly data is that day's 24 readings, "2026-07" the month, "2026" the year; name the hour \
-(timestamp="2026-07-25T12") for one reading. A station's latest day is its `end_timestamp` from `stations` \
-where it has one; null means no end given, not data up to today.
+- `values` answers compact text by default; format="json" returns JSON, where a parameter's LATEST timestamp \
+is the LAST item of its group, not of the array. `quality_flags` is null or the source's own flags: the flag \
+first, then `kind:code` tokens (`G,measurement:T`), and a last `raw:<text>` token for a missing-value \
+code.
+- Always give `values` a `timestamp` window and a single "resolution/dataset/parameter": a tool answer \
+is cut to 40,000 characters, with an `answer-truncated` warning that names the next `timestamp`. A date \
+covers everything it names; name the hour (timestamp="2026-07-25T12") for one reading. A station's \
+latest day is its `end_timestamp` from `stations` where it has one; null means no end given, not data \
+up to today.
 - An empty `values` or `stations` is an answer, not an error: a day with no reading yet, a name nothing \
-matches, or ids in the `stations` argument the network has no station for (left out of the list; the \
-rest is answered). Do not retry the same request; widen the `timestamp`, check the spelling, or try another \
-station. `stations` takes the same `timestamp` as `values` and lists only the stations that have a record \
-in it, so the nearest are not long-closed stations. A `name` gives `stations` its best five \
+matches, an id the network lacks (the rest is answered). Do not retry the same request; widen the \
+`timestamp`, check the spelling, or try another station. A `name` gives `stations` its best five \
 matches and `values` the one best match; `rank` asks for another number.
 - Do NOT re-request the same data in another format.
-
-## Example — recent mean air temperature at Hamburg-Fuhlsbüttel
-  stations(provider="dwd", network="observation", parameters="daily/kl", name="Hamburg Fuhlsbüttel")
-    -> station_id "01975"
-  values(provider="dwd", network="observation",
-         parameters="daily/climate_summary/temperature_air_mean_2m", stations="01975", timestamp="2026-07-25")
-    -> row 2026-07-25,19.2  (19.2 °C)
 """
 
 # Non-data endpoints that only add noise to an agent's tool list.

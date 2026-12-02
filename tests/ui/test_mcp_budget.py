@@ -963,10 +963,11 @@ def test_one_row_is_told_in_the_singular() -> None:
 
 def test_the_instructions_window_their_values_examples_and_say_of_the_budget() -> None:
     """No example of `values` reads a whole record; the instructions tell the cut, its warning and the compact text."""
+    from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS  # noqa: PLC0415
     from wetterdienst.ui.mcp import INSTRUCTIONS  # noqa: PLC0415
 
     calls = re.findall(r"values\((.*?)\)", INSTRUCTIONS, flags=re.DOTALL)
-    assert len(calls) == 2
+    assert len(calls) == 1
     for call in calls:
         assert 'timestamp="' in call
         assert "periods" not in call
@@ -976,7 +977,7 @@ def test_the_instructions_window_their_values_examples_and_say_of_the_budget() -
     assert "`values` answers compact text by default" in flat
     assert 'format="json" returns JSON' in flat
     assert "shape=" not in flat.replace('(shape="long" unless', "")
-    assert len(INSTRUCTIONS) < 7800
+    assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 
 
 def test_the_values_tool_recommends_a_window_and_the_rest_document_does_not() -> None:
