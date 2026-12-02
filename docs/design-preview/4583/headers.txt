@@ -1,7 +1,0 @@
-light: 200 public, max-age=14054 "WqJvvt7_n9DCKln7Z2jKAIXJ9tE"
-dark: 200 public, max-age=14054 "sK_5Zel9AcwCLr7-R7esaUVsaxH"
-404: 404 public, max-age=300 
-422: 422 public, max-age=300 
-422-station: 422 public, max-age=300 
-422-width: 422 public, max-age=300 
-502: 502 no-store retry-after=30
