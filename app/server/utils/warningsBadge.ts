@@ -26,10 +26,13 @@ import { AbortedError, createLimiter, TtlCache } from './ttlCache'
 //   label      the left part, where the place is not what it should say (up to 32 characters)
 // A point outside Germany and the sea round its coast (`placeInCoverage`) is answered "Germany only" and the backend is not asked.
 //
-// Warnings change within minutes, and DWD's snapshot is renewed every 5: the answer carries `Cache-Control: public, max-age=300` and an `ETag`
-// (a conditional request is a 304), and the server keeps what it read of a place for those 5 minutes and no longer, so that any number of
-// views of one badge ask the backend once (at most `WARNINGS_MEMO_ENTRIES` places). What is kept is the facts of the answer (the warnings
-// without their outlines, which are most of its size), and only an answer that is whole (`BadgeFacts.complete`); a failure is kept by nobody.
+// Warnings change within minutes, and DWD's snapshot is renewed every 5: the server keeps what it read of a place for 5 minutes and no longer, so
+// that any number of views of one badge ask the backend once (at most `WARNINGS_MEMO_ENTRIES` places), and the answer carries an `ETag` (a
+// conditional request is a 304) and `Cache-Control: public, max-age=` what is left of those 5 minutes (`remainingSeconds`), so that a badge is never
+// held by a browser beyond the life of the answer it was made from: at most 5 minutes of the backend's own snapshot (it keeps one 5 minutes), 5 of the
+// server's memory, and the browser's share of the same 5, which is 10 minutes in all behind the backend's snapshot, where a fixed 300 s after the 5 of the
+// memory made it 15. What is kept is the facts of the answer (the warnings without their outlines, which are most of its size), and only an
+// answer that is whole (`BadgeFacts.complete`: one that says a part of the data was skipped is told as a 502 and `no-store`, and read again); a failure is kept by nobody.
 // The body holds nothing that changes without the warnings (the time it shows is DWD's last issue, not the moment of the reading), so that the
 // ETag is the same until they change. Where the badge cannot be made it is a grey one that says so, with the status of the failure and
 // `Cache-Control: no-store` (a wrong request, a 422, is kept for 5 minutes: it stays wrong).
@@ -54,8 +57,8 @@ const WARNINGS_MAX_WAIT_MS = 30_000
 
 const LANGUAGES = ['de', 'en', 'es', 'fr', 'mul'] as const
 type Language = typeof LANGUAGES[number]
-/** A coordinate: a sign, up to three digits and a fraction; the range is checked as a number */
-const COORDINATE = /^-?\d{1,3}(?:\.\d{1,12})?$/
+/** A coordinate: a sign, up to three digits and a fraction of any length (a client's own float, `53.550000000000004`, is one); the range is checked as a number */
+const COORDINATE = /^-?\d{1,3}(?:\.\d+)?$/
 /** The longest name the route reads; the backend matches words, and no area of DWD's has a name this long */
 const MAX_NAME_LENGTH = 100
 
@@ -136,6 +139,20 @@ export interface WarningsFailure {
 
 const TRY_LATER = 'The warnings of DWD are not available just now, try again later.'
 
+/** The backend's answer says that a part of the data was skipped: it may leave out a warning, so it is no answer */
+export class IncompleteAnswerError extends Error {
+  constructor() {
+    super('The answer for the warnings is incomplete.')
+    this.name = 'IncompleteAnswerError'
+  }
+}
+
+/** What the memory keeps of an answer: its facts, and when they were read */
+interface ReadFacts {
+  facts: BadgeFacts
+  readAt: number
+}
+
 /**
  * Why the badge could not be made, as a status and a few words that name no value of the request: a request that is wrong, a problem of the
  * backend or of the server, or a queue that is full. A refusal of the backend that is not a lack of time (a 4xx but 429) is not the client's
@@ -144,6 +161,8 @@ const TRY_LATER = 'The warnings of DWD are not available just now, try again lat
 export function warningsFailure(raised: unknown): WarningsFailure | undefined {
   if (raised instanceof WarningsRefusedError)
     return { status: 422, value: 'invalid request', detail: raised.detail }
+  if (raised instanceof IncompleteAnswerError)
+    return { status: 502, value: 'unavailable', detail: 'The warnings of DWD were read incompletely, try again later.', retryAfter: 30 }
   const failure = busyProblem(raised) ?? raised
   if (failure instanceof UpstreamProblem) {
     if (failure.status === 429 || failure.status === 503 || failure.status === 504)
@@ -189,15 +208,16 @@ export function warningsBadgeHandler({
   queue = createLimiter(WARNINGS_CONCURRENT_READS, { maxWaiting: WARNINGS_MAX_WAITING_READS, maxWaitMs: WARNINGS_MAX_WAIT_MS }),
   now = () => new Date(),
 }: Handlers = {}) {
-  // what the backend answered for a place: the facts, kept for as long as the browsers keep the badge, and only where the answer is whole
-  const memo = new TtlCache<BadgeFacts>({ ttlMs: WARNINGS_MAX_AGE_SECONDS * 1000, maxEntries: WARNINGS_MEMO_ENTRIES, now: () => now().getTime(), ttlOf: facts => facts.complete ? WARNINGS_MAX_AGE_SECONDS * 1000 : 0 })
+  // what the backend answered for a place: the facts and when they were read, kept for 5 minutes; an answer that is not whole is no answer (it throws), so nothing else is stored
+  const memo = new TtlCache<ReadFacts>({ ttlMs: WARNINGS_MAX_AGE_SECONDS * 1000, maxEntries: WARNINGS_MEMO_ENTRIES, now: () => now().getTime() })
 
-  async function factsOf(request: WarningsBadgeRequest, requestId: string, signal: AbortSignal): Promise<BadgeFacts> {
+  async function factsOf(request: WarningsBadgeRequest, requestId: string, signal: AbortSignal): Promise<ReadFacts> {
     const apiBase = useApiBase()
     return await memo.get(memoKey(request), abort => queue(async () => {
       const answer = expectObject(await reader(apiBase, requestId, abort)('/alerts', backendQuery(request)), '/api/alerts')
+      let facts: BadgeFacts
       try {
-        return badgeFactsOf(answer, request.language)
+        facts = badgeFactsOf(answer, request.language)
       }
       catch (notAnswer) {
         if (!(notAnswer instanceof TypeError))
@@ -205,7 +225,17 @@ export function warningsBadgeHandler({
         // an object with no list of warnings is no answer of `alerts`: the provider's side, never "no warning"
         throw new UpstreamProblem(502, { type: 'urn:wetterdienst:problem:upstream-failed', title: 'Bad Gateway', status: 502, detail: 'The backend answered /api/alerts with something that is no answer.' }, 30)
       }
+      // an answer that says a part of it was skipped may leave out a warning: it is drawn as no answer, never as a calm one, and is read again
+      if (!facts.complete)
+        throw new IncompleteAnswerError()
+      return { facts, readAt: now().getTime() }
     }, abort), signal)
+  }
+
+  /** What is left of the 5 minutes the server keeps `read`, in whole seconds: a browser keeps the badge for that and no longer, so a badge is at most 10 minutes behind the backend's snapshot */
+  function remainingSeconds(read: ReadFacts): number {
+    const left = Math.floor((read.readAt + WARNINGS_MAX_AGE_SECONDS * 1000 - now().getTime()) / 1000)
+    return Math.min(WARNINGS_MAX_AGE_SECONDS, Math.max(0, left))
   }
 
   function send(event: ImageEvent, requestId: string, badge: Badge, maxAge: number): string {
@@ -238,8 +268,8 @@ export function warningsBadgeHandler({
       // DWD warns for Germany and the sea round it: for a point elsewhere no source of warnings covers it, which needs no read
       if (!placeInCoverage(request))
         return send(event, requestId, outsideBadge(request), WARNINGS_OUTSIDE_MAX_AGE_SECONDS)
-      const facts = await factsOf(request, requestId, closed)
-      return send(event, requestId, warningsBadge(facts, request, now().getTime()), WARNINGS_MAX_AGE_SECONDS)
+      const read = await factsOf(request, requestId, closed)
+      return send(event, requestId, warningsBadge(read.facts, request, now().getTime()), remainingSeconds(read))
     }
     catch (raised) {
       // the client has gone: nobody is left to tell

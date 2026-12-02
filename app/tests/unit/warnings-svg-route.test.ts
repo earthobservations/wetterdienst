@@ -171,7 +171,7 @@ describe('the badge of a point', () => {
     expect(parts.fill).toBe(LEVEL_FILLS[3])
     expect(parts.title).toBe('DWD · 53.55, 9.99: 3 warnings, red')
     expect(parts.desc).toContain('DWD has 3 warnings for the point 53.55, 9.99: 3 in force, 0 announced.')
-    expect(parts.desc).toContain('The highest level is 3 of 4 (red).')
+    expect(parts.desc).toContain('The highest level in force is 3 of 4 (red).')
     // the events in the language asked for, the most severe first, with the level
     expect(parts.desc).toContain('thunderstorm (level 3), wind gusts (level 2), fog (level 1).')
     expect(parts.desc).toContain('DWD last issued a warning at 2026-12-01 11:45 UTC.')
@@ -213,9 +213,9 @@ describe('the badge of a point', () => {
     expect(parts.value).toBe('1 announced, red')
     expect(parts.desc).toContain('DWD has 1 warning for the point 53.55, 9.99: 0 in force, 1 announced.')
     expect(parts.desc).not.toContain('fog')
-    // a warning that is in force too: the highest is still the announced glaze, and the badge counts both
+    // a warning that is in force too: the badge counts what is in force, with its colour, and tells the higher level that is announced
     alerts = [over, GLAZE, WIND]
-    expect(badge((await raw(`/warnings.svg?${point(1)}`)).text).value).toBe('2 warnings, red')
+    expect(badge((await raw(`/warnings.svg?${point(1)}`)).text).value).toBe('1 warning, orange · red announced')
   })
 
   it('reads the glaze that is announced, in force and over as the clock moves, the server asking the backend again after 5 minutes', async () => {
@@ -259,7 +259,7 @@ describe('the badge of a point', () => {
 
     expect(parts.value).toBe('1 warning, level not given')
     expect(parts.fill).toBe(LEVEL_FILLS.unknown)
-    expect(parts.desc).toContain('The level of the highest is not given.')
+    expect(parts.desc).toContain('The highest level in force: the level is not given.')
   })
 
   it('names at most six events and counts the others', async () => {
@@ -268,6 +268,71 @@ describe('the badge of a point', () => {
 
     expect(desc!.match(/wind gusts/g)).toHaveLength(6)
     expect(desc).toContain('and 2 more.')
+  })
+
+  it.each([
+    [6, 6, null],
+    [7, 6, 'and 1 more.'],
+  ])('names all of %i events up to six and says "and 1 more" for the seventh, no sooner', async (count, named, more) => {
+    alerts = Array.from({ length: count }, (_, index) => ({ ...WIND, alert_id: `wind-${index}` }))
+    const { desc } = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(desc!.match(/wind gusts/g)).toHaveLength(named)
+    if (more)
+      expect(desc).toContain(more)
+    else
+      expect(desc).not.toContain(' more.')
+  })
+
+  it('counts the phases of the warnings and not of the preliminary information: a level 3 announced for later is "1 announced" though preliminary information is in force', async () => {
+    alerts = [GLAZE, { ...PRELIMINARY, onsetHours: -1 }]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('1 announced, red')
+    expect(parts.desc).toContain('DWD has 1 warning for the point 53.55, 9.99: 0 in force, 1 announced.')
+    expect(parts.desc).toContain('Also 1 message of preliminary information on severe weather.')
+  })
+
+  it('says "1 in force, 0 announced" of one warning in force and a preliminary information, not 2 in force', async () => {
+    alerts = [WIND, { ...PRELIMINARY, onsetHours: -1 }]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('1 warning, orange')
+    expect(parts.desc).toContain('DWD has 1 warning for the point 53.55, 9.99: 1 in force, 0 announced.')
+    // and announced preliminary information is no announced warning
+    alerts = [WIND, PRELIMINARY]
+    const later = badge((await raw(`/warnings.svg?${point(3)}`)).text)
+    expect(later.desc).toContain('1 in force, 0 announced.')
+  })
+
+  it('tells the count in force with its highest colour, and a higher level that is announced after it, in a few words', async () => {
+    alerts = [FOG, GLAZE]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('1 warning, yellow · red announced')
+    // the fill is what is in force
+    expect(parts.fill).toBe(LEVEL_FILLS[1])
+    expect(parts.ink).toBe('#1f2328')
+    expect(parts.title).toBe('DWD · 53.55, 9.99: 1 warning, yellow · red announced')
+    expect(parts.desc).toContain('DWD has 2 warnings for the point 53.55, 9.99: 1 in force, 1 announced.')
+    expect(parts.desc).toContain('The highest level in force is 1 of 4 (yellow). A higher level is announced: 3 of 4 (red).')
+  })
+
+  it('leaves an announced level that is not higher to the description: the value is the in-force count and colour alone', async () => {
+    alerts = [THUNDER, { ...WIND, onsetHours: 1 }, { ...THUNDER, alert_id: 'later-red', onsetHours: 2 }]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('1 warning, red')
+    expect(parts.desc).toContain('1 in force, 2 announced.')
+    expect(parts.desc).not.toContain('A higher level is announced')
+  })
+
+  it('fits the longest value it can write: a hundred warnings in force at one level and a dark red announced, within the badge\'s limit', async () => {
+    alerts = [...Array.from({ length: 100 }, (_, index) => ({ ...WIND, alert_id: `w-${index}` })), { ...THUNDER, severity: 'Extreme', onsetHours: 2, alert_id: 'x' }]
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('100 warnings, orange · dark red announced')
+    expect(parts.value!.endsWith('…')).toBe(false)
   })
 
   it('tells a warning of a language: the events are DWD\'s own words in the product asked for, the badge\'s are English', async () => {
@@ -352,11 +417,109 @@ describe('a place outside Germany', () => {
     expect(headers.get('etag')).toMatch(/^"[\w-]{27}"$/)
   })
 
-  it('draws the edge of the box of DWD\'s warnings as inside: the sea and the border towns are asked about', async () => {
-    for (const edge of ['lat=47&lon=3', 'lat=56&lon=16', 'lat=55.9&lon=15.9'])
-      expect(badge((await raw(`/warnings.svg?${edge}`)).text).value, edge).toBe('no warnings')
-    expect(badge((await raw('/warnings.svg?lat=46.99&lon=9')).text).value).toBe('Germany only')
-    expect(badge((await raw('/warnings.svg?lat=50&lon=16.01')).text).value).toBe('Germany only')
+  it.each([
+    ['Amsterdam', 'lat=52.37&lon=4.9'],
+    ['Brussels', 'lat=50.85&lon=4.35'],
+    ['Copenhagen', 'lat=55.68&lon=12.57'],
+    ['Prague', 'lat=50.08&lon=14.43'],
+    ['Zürich', 'lat=47.37&lon=8.54'],
+    ['Strasbourg', 'lat=48.58&lon=7.75'],
+    ['Innsbruck', 'lat=47.27&lon=11.39'],
+    ['Salzburg', 'lat=47.8&lon=13.04'],
+    ['Basel', 'lat=47.56&lon=7.59'],
+    ['Venlo, a few km across the border', 'lat=51.37&lon=6.17'],
+    ['Kreuzlingen, next to Konstanz', 'lat=47.65&lon=9.17'],
+    ['Zgorzelec, next to Görlitz', 'lat=51.15&lon=15.01'],
+    ['a point of France that is in the box', 'lat=47.5&lon=3.5'],
+  ])('says "Germany only" for %s, which the box of the network holds and Germany does not, and asks the backend nothing', async (_name, query) => {
+    const { text } = await raw(`/warnings.svg?${query}`)
+
+    expect(badge(text).value).toBe('Germany only')
+    expect(badge(text).fill).toBe(BADGE_FILLS.info)
+    expect(seen).toHaveLength(0)
+  })
+
+  it.each([
+    ['Görlitz, at the Polish border', 'lat=51.15&lon=14.99'],
+    ['Kehl, at the French one', 'lat=48.57&lon=7.82'],
+    ['Konstanz, at the Swiss one', 'lat=47.66&lon=9.18'],
+    ['Aachen, at the Belgian and Dutch', 'lat=50.78&lon=6.08'],
+    ['Flensburg, at the Danish', 'lat=54.78&lon=9.44'],
+    ['Passau, at the Austrian', 'lat=48.57&lon=13.43'],
+    ['Helgoland', 'lat=54.18&lon=7.89'],
+  ])('asks the backend for %s: a point right inside the border is Germany\'s', async (_name, query) => {
+    const { text } = await raw(`/warnings.svg?${query}`)
+
+    expect(badge(text).value).toBe('no warnings')
+    expect(reads()).toHaveLength(1)
+  })
+
+  it('asks the backend for a point at sea, where DWD warns for the German Bight and the Baltic, and for no point outside the box', async () => {
+    expect(badge((await raw('/warnings.svg?lat=54.5&lon=7.0')).text).value).toBe('no warnings')
+    expect(reads()).toHaveLength(1)
+    // the sea of the box only: the box's own edges still apply
+    expect(badge((await raw('/warnings.svg?lat=57&lon=7.0')).text).value).toBe('Germany only')
+    expect(badge((await raw('/warnings.svg?lat=54.5&lon=2.5')).text).value).toBe('Germany only')
+    expect(reads()).toHaveLength(1)
+  })
+})
+
+describe('a point with warnings that have no polygon (the sea, a coast)', () => {
+  /** The backend's answer to a point that no polygon contains, as `_none_for_place` of `alerts` writes it where `n` of the warnings in force have no polygon */
+  const noPolygon = (n: number) => (_request: IncomingMessage, response: ServerResponse) => {
+    const body = alertsAnswer({ now: NOW, alerts: [] })
+    body.metadata.warnings = [{
+      code: 'no-alerts-for-place',
+      message: `No warning of the snapshot has an area that contains the point 54.5, 7.0 (28 are for other places). That is the answer, not an error: no warning with a polygon covers it. ${n} of them have no polygon (the sea), which a point cannot find: ask for them by name, or with granularity=district.`,
+    }] as never
+    respond(response, 200, body)
+  }
+
+  it('is blue "none found", never green, in the German Bight while a warning for the sea is in force, and says where to look', async () => {
+    answer = noPolygon(1)
+    const { status, text } = await raw('/warnings.svg?lat=54.5&lon=7.0')
+
+    expect(status).toBe(200)
+    const parts = badge(text)
+    expect(parts.value).toBe('none found')
+    expect(parts.fill).toBe(BADGE_FILLS.info)
+    expect(parts.desc).toContain('1 warning in force names only an area (the sea, a coast) and has no polygon')
+    expect(parts.desc).toContain('this is no all-clear for the sea or the coast')
+    expect(parts.desc).toContain('Look them up by name')
+    expect(text).not.toContain('no warnings')
+  })
+
+  it('says the same, in the plural, for a point on land: the backend is the one that knows, and its word is followed', async () => {
+    answer = noPolygon(3)
+    const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
+
+    expect(parts.value).toBe('none found')
+    expect(parts.desc).toContain('3 warnings in force name only an area (the sea, a coast) and have no polygon')
+  })
+
+  it('is green again where the backend says no such warning is in force', async () => {
+    answer = (_request, response) => {
+      const body = alertsAnswer({ now: NOW, alerts: [] })
+      body.metadata.warnings = [{ code: 'no-alerts-for-place', message: 'No warning of the snapshot has an area that contains the point 54.5, 7.0 (2 are for other places). That is the answer, not an error: nothing in force covers it.' }] as never
+      respond(response, 200, body)
+    }
+    expect(badge((await raw('/warnings.svg?lat=54.5&lon=7.0')).text).value).toBe('no warnings')
+  })
+
+  it('counts the warnings that match the point and leaves the others to the description: a polygon-less warning is no reason not to count', async () => {
+    alerts = [WIND]
+    const parts = badge((await raw('/warnings.svg?lat=54.5&lon=7.0')).text)
+
+    expect(parts.value).toBe('1 warning, orange')
+    expect(parts.desc).toContain('Warnings that name only an area')
+  })
+
+  it('keeps the answer: it is an answer, read once for the same point', async () => {
+    answer = noPolygon(1)
+    await raw('/warnings.svg?lat=54.5&lon=7.0')
+    await raw('/warnings.svg?lat=54.5&lon=7.0&label=x')
+
+    expect(reads()).toHaveLength(1)
   })
 })
 
@@ -413,6 +576,27 @@ describe('what the request may be', () => {
     expect(reads().map(read => [read.query.get('latitude'), read.query.get('longitude')])).toEqual([['53.55', '9.99'], ['53.5501', '9.99']])
   })
 
+  it.each([
+    ['53.550000000000004', '53.55'],
+    ['53.1234567890123456789', '53.1235'],
+    ['53.55000000000000000000000000000001', '53.55'],
+    ['53', '53'],
+    ['+53.5', null],
+    ['53.', null],
+    ['.5', null],
+  ])('reads %s as a decimal of any length and rounds it to 4 places: %s', async (text, sent) => {
+    const { status } = await raw(`/warnings.svg?lat=${encodeURIComponent(text)}&lon=9.99`)
+
+    if (sent === null) {
+      expect(status).toBe(422)
+      expect(seen).toHaveLength(0)
+    }
+    else {
+      expect(status).toBe(200)
+      expect(reads()[0]!.query.get('latitude')).toBe(sent)
+    }
+  })
+
   it('reads a coordinate that rounds to zero as 0, never -0, which would be another key and another text', async () => {
     const { parseWarningsQuery } = await import('../../server/utils/warningsBadge')
     const parsed = parseWarningsQuery({ lat: '-0.00001', lon: '-0' })
@@ -447,6 +631,31 @@ describe('the headers', () => {
     expect(headers.get('cache-control')).toBe('public, max-age=300')
     expect(headers.get('etag')).toMatch(/^"[\w-]{27}"$/)
     expect(headers.get('x-request-id')).toBe('my-request')
+  })
+
+  it('let a browser keep the badge for what is left of the 5 minutes the server keeps the answer, so a badge is at most 10 minutes behind the backend\'s snapshot', async () => {
+    const maxAge = async (offsetSeconds: number) => {
+      clock = NOW + offsetSeconds * 1000
+      return (await raw(`/warnings.svg?${POINT}`)).headers.get('cache-control')
+    }
+    expect(await maxAge(0)).toBe('public, max-age=300')
+    expect(await maxAge(1)).toBe('public, max-age=299')
+    expect(await maxAge(100)).toBe('public, max-age=200')
+    expect(await maxAge(299)).toBe('public, max-age=1')
+    expect(await maxAge(299.5)).toBe('public, max-age=0')
+    expect(reads()).toHaveLength(1)
+    // the answer is gone at 300 s: it is read again, and the badge is kept for the whole of the new 5 minutes
+    expect(await maxAge(300)).toBe('public, max-age=300')
+    expect(reads()).toHaveLength(2)
+  })
+
+  it('has the remaining time on the 304 too, and never more than the answer has to live', async () => {
+    const etag = (await raw(`/warnings.svg?${POINT}`)).headers.get('etag')!
+    clock = NOW + 120_000
+    const { status, headers } = await raw(`/warnings.svg?${POINT}`, { 'if-none-match': etag })
+
+    expect(status).toBe(304)
+    expect(headers.get('cache-control')).toBe('public, max-age=180')
   })
 
   it('give the same ETag to the same badge, and another to another', async () => {
@@ -535,23 +744,25 @@ describe('the server\'s memory', () => {
     expect(reads()).toHaveLength(2)
   })
 
-  it('keeps a bounded number of places: the least recently used goes first', { timeout: 30_000 }, async () => {
+  it('keeps exactly WARNINGS_MEMO_ENTRIES places and drops the least recently used for the next one', { timeout: 60_000 }, async () => {
     const { WARNINGS_MEMO_ENTRIES } = await import('../../server/utils/warningsBadge')
-    const first = `/warnings.svg?${point(1)}`
-    const second = `/warnings.svg?${point(2)}`
-    await raw(first)
-    await raw(second)
-    // enough other places to fill what is left; the second is used again on the way, the first is not
-    for (let index = 0; index < WARNINGS_MEMO_ENTRIES - 2; index++)
-      await raw(`/warnings.svg?lat=51.${String(index).padStart(4, '0')}&lon=9`)
-    await raw(second)
-    await raw('/warnings.svg?lat=52.0001&lon=9')
-    const before = reads().length
-    // the second was used last and is held; the first is the oldest and is gone
-    await raw(second)
-    expect(reads()).toHaveLength(before)
-    await raw(first)
-    expect(reads()).toHaveLength(before + 1)
+    expect(WARNINGS_MEMO_ENTRIES).toBe(500)
+    const place = (index: number) => `/warnings.svg?lat=51.${String(index).padStart(4, '0')}&lon=9`
+    for (let index = 0; index < WARNINGS_MEMO_ENTRIES; index++)
+      await raw(place(index))
+    expect(reads()).toHaveLength(WARNINGS_MEMO_ENTRIES)
+    // all of them are held, the first one too; asking for it makes it the one used last
+    await raw(place(0))
+    expect(reads()).toHaveLength(WARNINGS_MEMO_ENTRIES)
+    // one more place pushes out the one used longest ago, which is now the second, and nothing else
+    await raw(place(WARNINGS_MEMO_ENTRIES))
+    expect(reads()).toHaveLength(WARNINGS_MEMO_ENTRIES + 1)
+    await raw(place(0))
+    await raw(place(2))
+    await raw(place(WARNINGS_MEMO_ENTRIES))
+    expect(reads()).toHaveLength(WARNINGS_MEMO_ENTRIES + 1)
+    await raw(place(1))
+    expect(reads()).toHaveLength(WARNINGS_MEMO_ENTRIES + 2)
   })
 
   it('keeps the facts, not the answer: a place that was read does not hold the outlines of its warnings', async () => {
@@ -595,17 +806,60 @@ describe('what the server keeps is data (the review of the stripes\' route)', ()
     expect(reads()).toHaveLength(2)
   })
 
-  it('answers an answer that carries a warning of the backend\'s own, but keeps it for no time: the next request reads again', async () => {
+  it.each([
+    ['file-skipped', [WIND]],
+    ['file-skipped', []],
+    ['answer-truncated', [WIND, FOG]],
+    ['something-new', []],
+  ])('does not draw an incomplete answer (a `%s` of the backend, %# of its alerts): a 502 badge, no-store, never green, and read again', async (code, held) => {
+    const incomplete: Answer = (_request, response) => {
+      const body = alertsAnswer({ now: NOW, alerts: held })
+      body.metadata.warnings = [{ code, message: 'a part of the data was left out' }] as never
+      respond(response, 200, body)
+    }
+    answer = incomplete
+    const first = await raw(`/warnings.svg?${POINT}`)
+
+    expect(first.status).toBe(502)
+    expect(first.headers.get('cache-control')).toBe('no-store')
+    expect(first.headers.get('retry-after')).toBe('30')
+    expect(first.headers.get('etag')).toBeNull()
+    expect(badge(first.text)).toMatchObject({ label: 'DWD warnings', value: 'unavailable', fill: BADGE_FILLS.failure })
+    expect(badge(first.text).desc).toContain('read incompletely')
+    expect(first.text).not.toContain('no warnings')
+    expect(first.text).not.toContain('warning, orange')
+    // not kept: the recovered backend is read at once
+    answer = null
+    alerts = [WIND]
+    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('1 warning, orange')
+    expect(reads()).toHaveLength(2)
+  })
+
+  it('answers every asker of an incomplete read with the badge of it, though they shared one read', async () => {
     answer = (_request, response) => {
-      const body = alertsAnswer({ now: NOW, alerts: [WIND] })
-      body.metadata.warnings = [{ code: 'file-skipped', message: 'a listing was skipped' }] as never
+      const body = alertsAnswer({ now: NOW, alerts: [] })
+      body.metadata.warnings = [{ code: 'file-skipped', message: 'x' }] as never
+      respond(response, 200, body)
+    }
+    const results = await Promise.all([raw(`/warnings.svg?${POINT}`), raw(`/warnings.svg?${POINT}`)])
+
+    expect(results.map(result => result.status)).toEqual([502, 502])
+    expect(reads()).toHaveLength(1)
+  })
+
+  it('takes an answer with no `warnings` in its metadata, or no metadata, for a whole one, and keeps it', async () => {
+    answer = (_request, response) => {
+      const body = alertsAnswer({ now: NOW, alerts: [WIND] }) as { metadata: Record<string, unknown> }
+      delete body.metadata.warnings
       respond(response, 200, body)
     }
     expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('1 warning, orange')
-    answer = null
-    alerts = [WIND, FOG]
-    expect(badge((await raw(`/warnings.svg?${POINT}`)).text).value).toBe('2 warnings, orange')
-    expect(reads()).toHaveLength(2)
+    expect(badge((await raw(`/warnings.svg?${POINT}&label=again`)).text).value).toBe('1 warning, orange')
+    expect(reads()).toHaveLength(1)
+    answer = (_request, response) => respond(response, 200, { alerts: [] })
+    const bare = await raw('/warnings.svg?lat=52.0001&lon=9')
+    expect(bare.status).toBe(200)
+    expect(badge(bare.text).value).toBe('no warnings')
   })
 
   it('keeps an answer whose only warning is that none is for the place: it is an answer', async () => {

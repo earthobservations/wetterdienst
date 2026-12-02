@@ -1,5 +1,6 @@
 import type { ProviderCredit } from './provider-credit'
 import type { Warning, WarningKind, WarningLevel } from './warnings'
+import { GERMAN_ZONES, zoneOfPosition } from './station-zone'
 import { escapeSvgText, tidyText } from './svg-text'
 import { timestampDate } from './timestamp'
 import { inWarningBox, LEVEL_STYLES, parseWarnings, phaseOf, sortWarnings, textFor } from './warnings'
@@ -12,7 +13,8 @@ import { inWarningBox, LEVEL_STYLES, parseWarnings, phaseOf, sortWarnings, textF
  *
  * The badge is a statement of DWD's, as the Ask the weather answer is: it counts the warnings the backend names for the place and gives the
  * highest level in DWD's colour and in a word, and rates, shortens and rewords nothing. A place with no warning is green only where the place is
- * a point, which the warnings' polygons answer for; a name matches the areas of the warnings in force and none other, so a name that matches
+ * a point that DWD's warn cells can cover (`placeInCoverage`: Germany by its border, and the sea) and the backend names no warning that has no
+ * polygon, which a point cannot be matched to (the sea, a coast: `BadgeFacts.unmatched`); a name matches the areas of the warnings in force and none other, so a name that matches
  * nothing is a place without a warning and a name that is misspelt alike, and says that it found none, in blue, which is no all-clear.
  */
 
@@ -20,7 +22,7 @@ import { inWarningBox, LEVEL_STYLES, parseWarnings, phaseOf, sortWarnings, textF
 export const BADGE_HEIGHT = 20
 /** The left part: what the badge is of, with the place. The longest label and value, in characters */
 export const MAX_BADGE_LABEL = 32
-export const MAX_BADGE_VALUE = 40
+export const MAX_BADGE_VALUE = 48
 const FONT_SIZE = 11
 const PADDING = 6
 /** The type of a shields.io badge, which a reader knows beside it; the width of the text is set (`textLength`), so that a font that is not there cannot make it overflow */
@@ -64,12 +66,38 @@ export interface BadgeFacts {
   /** The newest `sent` of the snapshot: when DWD last said anything, which is the same until it does */
   issuedAt: string | null
   credit: ProviderCredit | null
-  /** Whether the answer is the whole of it: one that carries a warning of the backend's other than "no warning is for the place" is not, and is not kept */
+  /** Whether the answer is the whole of it: one that carries a warning of the backend's other than "no warning is for the place" is not, and is not drawn or kept */
   complete: boolean
+  /**
+   * How many warnings in force the backend says have no polygon (the sea, a coast), which a point is never matched to: it counts them in its
+   * `no-alerts-for-place` message where no warning is for a point. Where this is more than 0, a point with no warning is no all-clear.
+   */
+  unmatched: number
 }
 
 /** The code of the warning the backend gives where no warning of the snapshot is for the place: an answer, as the empty list is */
-const NO_ALERTS_FOR_PLACE = 'no-alerts-for-place'
+export const NO_ALERTS_FOR_PLACE = 'no-alerts-for-place'
+
+/**
+ * What the message of `no-alerts-for-place` says of the warnings with no polygon, in the backend's words (`_none_for_place` of `dwd/alerts/api.py`:
+ * "3 of them have no polygon (the sea), which a point cannot find"); `tests/unit/warnings-badge.test.ts` holds the phrase to the backend's source,
+ * so that a change of its wording is a failing test here and not a green badge
+ */
+const WITHOUT_POLYGON = /\b(\d+) of them have no polygon\b/
+
+/** The number of warnings without a polygon the backend's answer reports, 0 for none or no such message */
+function unmatchedOf(codes: unknown): number {
+  if (!Array.isArray(codes))
+    return 0
+  for (const entry of codes as Array<{ code?: unknown, message?: unknown } | null>) {
+    if (entry?.code === NO_ALERTS_FOR_PLACE && typeof entry.message === 'string') {
+      const found = WITHOUT_POLYGON.exec(entry.message)
+      if (found)
+        return Number(found[1])
+    }
+  }
+  return 0
+}
 
 /**
  * The facts of an answer of `GET /api/alerts`.
@@ -93,6 +121,7 @@ export function badgeFactsOf(answer: unknown, language: string): BadgeFacts {
     issuedAt: snapshot.latestIssue,
     credit: snapshot.credit,
     complete: !Array.isArray(codes) || codes.every(code => (code as { code?: unknown } | null)?.code === NO_ALERTS_FOR_PLACE),
+    unmatched: unmatchedOf(codes),
   }
 }
 
@@ -153,6 +182,14 @@ const ABOUT_DWD = 'DWD\'s warnings cover Germany and the sea round its coast.'
 /** The caveat of a point: the warnings that name the sea or a coast by area only have no polygon, and a point is not matched to them */
 const NAMED_ONLY = 'Warnings that name only an area (the sea, a coast) are not matched to a point.'
 
+/** A level in a word: its colour, or that DWD gives none */
+const colourOf = (level: WarningLevel | null): string => level ? LEVEL_COLOUR[level] : 'level not given'
+
+/** A sentence of a warning's level: "The highest level in force is 2 of 4 (orange)." */
+function levelSentence(lead: string, warning: { level: WarningLevel | null }): string {
+  return warning.level ? `${lead} ${warning.level} of 4 (${colourOf(warning.level)}).` : `${lead.replace(/ is$/, '')}: the level is not given.`
+}
+
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
 
 /**
@@ -177,8 +214,23 @@ export function warningsBadge(facts: BadgeFacts, place: BadgePlace, now: number)
   const preliminary = current.filter(warning => warning.kind === 'preliminary')
 
   if (warnings.length === 0 && preliminary.length === 0) {
-    if (hasPoint(place) && !place.name) {
+    if (hasPoint(place) && !place.name && facts.unmatched === 0) {
       return { label, value: 'no warnings', fill: BADGE_FILLS.clear, desc: [`No warning of DWD has an area that contains ${asked}.`, ABOUT_DWD, NAMED_ONLY, issued, credit].filter(Boolean).join(' ') }
+    }
+    if (hasPoint(place) && !place.name) {
+      // the backend counts warnings in force that have no polygon: the sea and the coast, for which a point finds nothing, so this is no all-clear
+      return {
+        label,
+        value: 'none found',
+        fill: BADGE_FILLS.info,
+        desc: [
+          `No warning of DWD has an area that contains ${asked}.`,
+          `${plural(facts.unmatched, 'warning', 'warnings')} in force name${facts.unmatched === 1 ? 's' : ''} only an area (the sea, a coast) and ${facts.unmatched === 1 ? 'has' : 'have'} no polygon, which a point is never matched to: this is no all-clear for the sea or the coast.`,
+          'Look them up by name (name=, DWD\'s German names).',
+          issued,
+          credit,
+        ].filter(Boolean).join(' '),
+      }
     }
     return {
       label,
@@ -193,11 +245,13 @@ export function warningsBadge(facts: BadgeFacts, place: BadgePlace, now: number)
     }
   }
 
-  const inForce = current.filter(warning => phaseOf(warning, now) === 'active')
+  // the phases are the warnings' own: preliminary information has no level to count, and is told apart
+  const inForce = warnings.filter(warning => phaseOf(warning, now) === 'active')
+  const announced = warnings.filter(warning => phaseOf(warning, now) === 'upcoming')
   const events = current.filter(warning => warning.event).map(warning => `${warning.event}${warning.level ? ` (level ${warning.level})` : ''}`)
   const shown = events.slice(0, 6).join(', ')
   const eventLine = events.length ? `${shown}${events.length > 6 ? ` and ${events.length - 6} more` : ''}.` : ''
-  const phase = `${inForce.length} in force, ${current.length - inForce.length} announced.`
+  const phase = `${inForce.length} in force, ${announced.length} announced.`
 
   if (warnings.length === 0) {
     return {
@@ -208,22 +262,32 @@ export function warningsBadge(facts: BadgeFacts, place: BadgePlace, now: number)
     }
   }
 
-  const top = warnings[0]!
-  const colour = top.level ? LEVEL_COLOUR[top.level] : 'level not given'
+  // in force first: the count and the highest colour of what is in force, and a higher level that is announced after it; where nothing is in force yet the announced ones
+  const top = inForce[0] ?? announced[0]!
+  const next = announced[0]
   const fill = LEVEL_FILLS[top.level ?? 'unknown']
-  const announcedOnly = inForce.length === 0
   const noun = plural(warnings.length, 'warning', 'warnings')
-  const value = `${announcedOnly ? `${warnings.length} announced` : noun}, ${colour}`
-  const highest = top.level ? `The highest level is ${top.level} of 4 (${colour}).` : 'The level of the highest is not given.'
+  let value: string
+  if (inForce.length === 0) {
+    value = `${announced.length} announced, ${colourOf(top.level)}`
+  }
+  else {
+    value = `${plural(inForce.length, 'warning', 'warnings')}, ${colourOf(top.level)}`
+    // a level that is announced and higher than any in force is told, in a few words: the reader should not find it only in the description
+    if (next && (next.level ?? 0) > (top.level ?? 0))
+      value += ` · ${colourOf(next.level)} announced`
+  }
   return {
     label,
     value,
     fill,
     desc: [
       `DWD has ${noun} for ${asked}: ${phase}`,
-      highest,
+      inForce.length ? levelSentence(`The highest level in force is`, top) : '',
+      next && (inForce.length === 0 || (next.level ?? 0) > (top.level ?? 0)) ? levelSentence(inForce.length ? 'A higher level is announced:' : 'The highest level announced is', next) : '',
       preliminary.length ? `Also ${plural(preliminary.length, 'message', 'messages')} of preliminary information on severe weather.` : '',
       eventLine,
+      hasPoint(place) && !place.name ? NAMED_ONLY : '',
       issued,
       credit,
     ].filter(Boolean).join(' '),
@@ -235,14 +299,27 @@ function withId(warning: BadgeWarning, index: number): BadgeWarning & { id: stri
   return { ...warning, id: String(index).padStart(6, '0') }
 }
 
-/** The badge of a place outside DWD's warnings (`inWarningBox`): no source of warnings covers it, and the backend is not asked */
+/** The badge of a place outside DWD's warnings (`placeInCoverage`): no source of warnings covers it, and the backend is not asked */
 export function outsideBadge(place: BadgePlace): Badge {
   return { label: badgeLabel(place), value: 'Germany only', fill: BADGE_FILLS.info, desc: `DWD's warnings cover Germany only. No warnings source covers ${placeText(place)}.` }
 }
 
-/** Whether DWD warns for the point of the place at all; a place with no point is asked about (a name has none) */
+/**
+ * Whether DWD's warnings can cover the place: a name has no point to refuse, and a point has to be in Germany by its border and not by the box of
+ * the network (`inWarningBox`, 3 to 16 E and 47 to 56 N), which holds Amsterdam, Brussels, Copenhagen, Prague, Zürich, Strasbourg and Innsbruck, or at sea.
+ * The border is that of the time zone of the position, which `tz-lookup` finds (`zoneOfPosition`, the lookup the Forecast's Today and the
+ * UV and pollen panel's `inGermany` use): `Europe/Berlin`, or `Europe/Busingen`, and `Etc/GMT` for the open sea, where DWD gives
+ * warnings for the German Bight and the Baltic. The lookup's border is simplified, so a place within a kilometre or two of it may be counted to either
+ * side. Chosen over a polygon of Germany of the badge's own, which would be a second copy of a border and a few hundred kB, and over the backend's
+ * knowledge, which has none of Germany's outline (its network's extent is the same box) and would be a read to say it.
+ */
 export function placeInCoverage(place: BadgePlace): boolean {
-  return !hasPoint(place) || inWarningBox({ latitude: place.latitude, longitude: place.longitude })
+  if (!hasPoint(place))
+    return true
+  if (!inWarningBox({ latitude: place.latitude, longitude: place.longitude }))
+    return false
+  const zone = zoneOfPosition(place.latitude, place.longitude)
+  return GERMAN_ZONES.includes(zone) || zone.startsWith('Etc/GMT')
 }
 
 /** The badge of one that could not be made: grey, in a word, and the reason in the description (the route's own words, never the request's) */

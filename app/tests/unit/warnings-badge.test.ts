@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { LEVEL_STYLES } from '../../app/utils/warnings'
+import { zoneOfPosition } from '../../app/utils/station-zone'
+import { inGermany } from '../../app/utils/uv-pollen'
+import { inWarningBox, LEVEL_STYLES } from '../../app/utils/warnings'
 import { BADGE_FILLS, badgeFactsOf, badgeLabel, badgeSvg, badgeTextWidth, contrastRatio, failureBadge, inkOn, LEVEL_FILLS, outsideBadge, placeInCoverage, placeText, warningsBadge } from '../../app/utils/warnings-badge'
 import { ALERTS, alertsAnswer } from '../helpers/warnings-answer'
 
@@ -67,6 +70,27 @@ describe('badgeFactsOf', () => {
     expect(badgeFactsOf(answer, 'en').complete).toBe(false)
   })
 
+  it('reads how many warnings the backend says have no polygon, from its message for a point: 0 where it says none', () => {
+    const answer = alertsAnswer({ now: NOW, alerts: [] })
+    expect(badgeFactsOf(answer, 'en').unmatched).toBe(0)
+    answer.metadata.warnings = [{ code: 'no-alerts-for-place', message: 'No warning of the snapshot has an area that contains the point 1, 2 (28 are for other places). That is the answer, not an error: no warning with a polygon covers it. 12 of them have no polygon (the sea), which a point cannot find: ask for them by name.' }] as never
+    expect(badgeFactsOf(answer, 'en').unmatched).toBe(12)
+    answer.metadata.warnings = [{ code: 'no-alerts-for-place', message: 'No warning in force anywhere' }] as never
+    expect(badgeFactsOf(answer, 'en').unmatched).toBe(0)
+    // only the message of that code is read
+    answer.metadata.warnings = [{ code: 'other', message: '5 of them have no polygon' }, null, { code: 'no-alerts-for-place' }] as never
+    expect(badgeFactsOf(answer, 'en').unmatched).toBe(0)
+  })
+
+  it('holds the words it reads the warnings without a polygon from to the backend\'s own source: a change of its wording fails here and is not a green badge at sea', () => {
+    const source = readFileSync(new URL('../../../src/wetterdienst/provider/dwd/alerts/api.py', import.meta.url), 'utf8')
+
+    expect(source).toContain('NO_ALERTS_FOR_PLACE = "no-alerts-for-place"')
+    // `_none_for_place`: f"{without_polygon} of them have no polygon (the sea), which a point cannot find: ..."
+    expect(source).toMatch(/\{without_polygon\} of them have no polygon/)
+    expect(source).toContain('if without_polygon and self.latitude is not None')
+  })
+
   it('refuses an answer with no list of warnings: it is no snapshot, and no all-clear', () => {
     expect(() => badgeFactsOf({ metadata: {} }, 'en')).toThrow(TypeError)
     expect(() => badgeFactsOf({ alerts: 'none' }, 'en')).toThrow(TypeError)
@@ -90,10 +114,44 @@ describe('the place', () => {
     expect(badgeLabel({ name: 'x'.repeat(100) }).endsWith('…')).toBe(true)
   })
 
-  it('is covered by DWD\'s warnings inside the box of its network, as the page decides it, and a name has no point to refuse', () => {
+  it('is covered by DWD\'s warnings in Germany by its border, and at sea, and a name has no point to refuse', () => {
     expect(placeInCoverage(POINT)).toBe(true)
     expect(placeInCoverage({ latitude: 48.85, longitude: 2.35 })).toBe(false)
     expect(placeInCoverage({ name: 'Paris' })).toBe(true)
+    // the sea of the box: the German Bight
+    expect(placeInCoverage({ latitude: 54.5, longitude: 7.0 })).toBe(true)
+  })
+
+  it.each([
+    ['Amsterdam', 52.37, 4.9],
+    ['Brussels', 50.85, 4.35],
+    ['Copenhagen', 55.68, 12.57],
+    ['Prague', 50.08, 14.43],
+    ['Zürich', 47.37, 8.54],
+    ['Strasbourg', 48.58, 7.75],
+    ['Innsbruck', 47.27, 11.39],
+  ])('is not covered in %s, which the box holds', (_name, latitude, longitude) => {
+    expect(inWarningBox({ latitude, longitude })).toBe(true)
+    expect(placeInCoverage({ latitude, longitude })).toBe(false)
+  })
+
+  it.each([
+    ['Görlitz', 51.15, 14.99],
+    ['Kehl', 48.57, 7.82],
+    ['Konstanz', 47.66, 9.18],
+    ['Passau', 48.57, 13.43],
+    ['Helgoland', 54.18, 7.89],
+  ])('is covered right inside the border, at %s', (_name, latitude, longitude) => {
+    expect(placeInCoverage({ latitude, longitude })).toBe(true)
+  })
+
+  it('is covered by the border of the same lookup the UV and pollen panel uses, for every point of a grid of the box: the two never disagree about Germany on land', () => {
+    for (let latitude = 47; latitude <= 56; latitude += 0.5) {
+      for (let longitude = 3; longitude <= 16; longitude += 0.5) {
+        const zone = zoneOfPosition(latitude, longitude)
+        expect(placeInCoverage({ latitude, longitude }), `${latitude}, ${longitude} (${zone})`).toBe(inGermany({ latitude, longitude }) || zone.startsWith('Etc/GMT'))
+      }
+    }
   })
 })
 
@@ -102,6 +160,15 @@ describe('warningsBadge', () => {
     const badge = warningsBadge(facts([]), POINT, NOW)
 
     expect(badge).toMatchObject({ label: 'DWD · 53.55, 9.99', value: 'no warnings', fill: BADGE_FILLS.clear })
+  })
+
+  it('says "none found" in blue, not "no warnings", for a point where the backend counts warnings in force that have no polygon', () => {
+    const badge = warningsBadge({ ...facts([]), unmatched: 2 }, POINT, NOW)
+
+    expect(badge).toMatchObject({ value: 'none found', fill: BADGE_FILLS.info })
+    expect(badge.desc).toContain('2 warnings in force name only an area (the sea, a coast) and have no polygon')
+    expect(warningsBadge({ ...facts([]), unmatched: 1 }, POINT, NOW).desc).toContain('1 warning in force names only an area')
+    expect(warningsBadge({ ...facts([]), unmatched: 0 }, POINT, NOW).value).toBe('no warnings')
   })
 
   it('says "none found" in blue, and that it is no all-clear, for a name that no warning lists', () => {
@@ -127,6 +194,28 @@ describe('warningsBadge', () => {
     expect(warningsBadge(announced, POINT, NOW).value).toBe('1 announced, yellow')
     // the clock decides: two hours on, it is in force
     expect(warningsBadge(announced, POINT, NOW + 2 * 3_600_000).value).toBe('1 warning, yellow')
+  })
+
+  it('counts the phases of the warnings only: preliminary information is in force or announced for itself', () => {
+    const announcedRed = warningsBadge(facts([{ ...THUNDER, onsetHours: 2 }, { ...PRELIMINARY, onsetHours: -1 }]), POINT, NOW)
+    expect(announcedRed.value).toBe('1 announced, red')
+    expect(announcedRed.desc).toContain('1 warning for the point 53.55, 9.99: 0 in force, 1 announced.')
+    const inForce = warningsBadge(facts([WIND, { ...PRELIMINARY, onsetHours: -1 }]), POINT, NOW)
+    expect(inForce.value).toBe('1 warning, orange')
+    expect(inForce.desc).toContain('1 warning for the point 53.55, 9.99: 1 in force, 0 announced.')
+  })
+
+  it('tells a higher level that is announced after the count in force, and only a higher one', () => {
+    expect(warningsBadge(facts([FOG, { ...THUNDER, onsetHours: 2 }]), POINT, NOW).value).toBe('1 warning, yellow · red announced')
+    expect(warningsBadge(facts([FOG, { ...THUNDER, severity: 'Extreme', onsetHours: 2 }]), POINT, NOW).value).toBe('1 warning, yellow · dark red announced')
+    expect(warningsBadge(facts([WIND, { ...FOG, onsetHours: 2 }]), POINT, NOW).value).toBe('1 warning, orange')
+    expect(warningsBadge(facts([WIND, { ...WIND, alert_id: 'b', onsetHours: 2 }]), POINT, NOW).value).toBe('1 warning, orange')
+    // the fill is the level in force
+    expect(warningsBadge(facts([FOG, { ...THUNDER, onsetHours: 2 }]), POINT, NOW).fill).toBe(LEVEL_FILLS[1])
+    // announced alone keeps its form
+    expect(warningsBadge(facts([{ ...THUNDER, onsetHours: 2 }]), POINT, NOW).value).toBe('1 announced, red')
+    // the clock moves it in force: two hours on, the red one is the count
+    expect(warningsBadge(facts([FOG, { ...THUNDER, onsetHours: 2, endHours: 8 }]), POINT, NOW + 2 * 3_600_000).value).toBe('2 warnings, red')
   })
 
   it('draws a level of every kind in its colour and with its own word', () => {
@@ -244,10 +333,10 @@ describe('badgeSvg', () => {
     expect(badgeTextWidth('語')).toBe(11)
   })
 
-  it('keeps the width of a badge with the longest label and value below 800 px', () => {
+  it('keeps the width of a badge with the longest label and value below 900 px', () => {
     const wide = badgeSvg({ label: 'W'.repeat(60), value: 'W'.repeat(60), fill: '#d32f2f', desc: 'd' })
 
-    expect(Number(/ width="(\d+)"/.exec(wide)![1])).toBeLessThan(800)
+    expect(Number(/ width="(\d+)"/.exec(wide)![1])).toBeLessThan(900)
     expect(wide).toContain('…')
   })
 
