@@ -1,3 +1,6 @@
+// This file reads the document (`readDocumentChartTheme`), and the server's program imports it for the colours (the forecast image of `/meteogram.svg`,
+// GH-4583) and has no DOM lib of its own: the directive gives the file the types it is written against
+/// <reference lib="dom" />
 // The colours around the data of a chart (its paper and plot, text, grid and axis lines), taken from the
 // app's CSS tokens for the colour scheme in force, so that a chart follows light and dark like the page
 // and a redesign changes `--app-chart-*` in main.css alone. The series and the stripes' palette are data
@@ -28,6 +31,37 @@ export type ChartTheme = Record<ChartColor, string> & { dark: boolean }
 export const EMPTY_CHART_THEME: ChartTheme = {
   ...(Object.fromEntries(Object.keys(CHART_TOKENS).map(key => [key, ''])) as Record<ChartColor, string>),
   dark: false,
+}
+
+/**
+ * The theme of each colour scheme as the page resolves it, for a chart drawn where there is no stylesheet to ask: the app's server, which draws the
+ * forecast as an image (`/meteogram.svg`, GH-4583). The values are those of the tokens in `app/assets/css/main.css` (`--app-chart-*`, which point at
+ * `--ui-*`, written in hex), as the browser answers them: `tests/unit/chart-theme.test.ts` reads the stylesheet and holds this table to it, so a
+ * redesign that moves a token fails there and is changed here.
+ */
+export const STATIC_CHART_THEMES: Record<'light' | 'dark', ChartTheme> = {
+  light: {
+    paper: 'rgb(255, 255, 255)',
+    plot: 'rgb(255, 255, 255)',
+    text: 'rgb(30, 43, 66)',
+    textStrong: 'rgb(11, 26, 51)',
+    textMuted: 'rgb(76, 89, 110)',
+    grid: 'rgb(130, 141, 161)',
+    axis: 'rgb(76, 89, 110)',
+    zeroline: 'rgb(76, 89, 110)',
+    dark: false,
+  },
+  dark: {
+    paper: 'rgb(18, 35, 63)',
+    plot: 'rgb(18, 35, 63)',
+    text: 'rgb(220, 227, 238)',
+    textStrong: 'rgb(255, 255, 255)',
+    textMuted: 'rgb(157, 169, 188)',
+    grid: 'rgb(90, 111, 146)',
+    axis: 'rgb(157, 169, 188)',
+    zeroline: 'rgb(157, 169, 188)',
+    dark: true,
+  },
 }
 
 /** Reads the theme: `read` answers the value of a custom property, `resolve` turns a CSS colour into one the charts parse */

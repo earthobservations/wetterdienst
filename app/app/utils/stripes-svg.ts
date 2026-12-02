@@ -2,7 +2,7 @@ import type { StripesKind, StripesValuesResponse } from '#shared/types/api'
 import { stripeColour, STRIPES_FONT_FAMILY } from './stripes-look'
 import { buildStripesModel, runEdges } from './stripes-model'
 import { CENTRE_PERIOD } from './stripes-scale'
-import { clampSize, escapeSvgText, tidyText } from './svg-text'
+import { clampSize, escapeSvgText, fitSvgText, tidyText } from './svg-text'
 
 /**
  * The climate stripes as an SVG document (GH-4581): what the app's server answers at `/stripes.svg`, for a place that can show an
@@ -46,11 +46,6 @@ export interface StripesSvgOptions {
   height?: number
   /** A line of text under the stripes, left out where empty */
   label?: string
-}
-
-/** Text that fits `width` px at `size` px type (Arial's average character is about half an em), cut with an ellipsis where it would not */
-function fitted(text: string, width: number, size: number): string {
-  return tidyText(text, Math.max(4, Math.floor(width / (size * 0.55))))
 }
 
 /** The sentence the image is described by (`<title>`): what it shows and where, with the station's name where the answer has it */
@@ -102,7 +97,7 @@ export function stripesSvg(data: Pick<StripesValuesResponse, 'series' | 'values'
   const size = Math.round(band * 0.6)
   const text = label
     ? `<style>text{fill:${TEXT_LIGHT}}@media (prefers-color-scheme:dark){text{fill:${TEXT_DARK}}}</style>`
-    + `<text x="${width / 2}" y="${stripesHeight + Math.round(band * 0.72)}" font-family="${STRIPES_FONT_FAMILY}" font-size="${size}" text-anchor="middle">${escapeSvgText(fitted(label, width, size))}</text>`
+    + `<text x="${width / 2}" y="${stripesHeight + Math.round(band * 0.72)}" font-family="${STRIPES_FONT_FAMILY}" font-size="${size}" text-anchor="middle">${escapeSvgText(fitSvgText(label, width, size))}</text>`
     : ''
   const title = stripesTitle(data, model.minYear, model.maxYear, options.kind)
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">`
@@ -135,7 +130,7 @@ export function stripesErrorSvg(options: ErrorSvgOptions): string {
   const lineGap = Math.round(size * 0.35)
   const blockTop = (height - (size + lineGap + small)) / 2
   const font = `font-family="${STRIPES_FONT_FAMILY}"`
-  const detail = escapeSvgText(fitted(options.detail, width - 16, small))
+  const detail = escapeSvgText(fitSvgText(options.detail, width - 16, small))
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title">`
     + `<title id="title">${escapeSvgText(`${head}: ${tidyText(options.detail, MAX_LABEL_LENGTH)}`)}</title>`
     + `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="${MESSAGE_PAPER}" stroke="${MESSAGE_BORDER}"/>`

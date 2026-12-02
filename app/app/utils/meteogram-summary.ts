@@ -72,6 +72,8 @@ export interface MeteogramTable {
   columns: string[]
   rows: string[][]
   summary: string
+  /** What the summary says of the forecast, without the hint to the table's view: the description of an image of the chart (`/meteogram.svg`, GH-4583) */
+  sentences: string[]
 }
 
 export interface TableContext {
@@ -157,6 +159,13 @@ export function meteogramTable(series: SeriesMap, { panels, horizonHours, zone, 
   const writeTime = (ms: number) => DateTime.fromMillis(ms, { zone }).setLocale(formatLanguage).toLocaleString(DateTime.DATETIME_SHORT)
   const main = columns.findIndex(column => column.main)
   const temperatures = main < 0 ? [] : times.map(ms => byTime.get(ms)![main]).filter((v): v is number => v !== null && v !== undefined)
+  const sentences = [
+    t('meteogram.chart.summaryRange', { from: writeTime(times[0]!), to: writeTime(times.at(-1)!) }),
+    ...(temperatures.length
+      ? [t('meteogram.chart.summaryTemperature', { min: formatNumber(Math.min(...temperatures), locale, 1), max: formatNumber(Math.max(...temperatures), locale, 1), unit: unitName('temperature') })]
+      : []),
+    ...thunderSentence(series, panels.precip, lastShown, units, locale, writeTime, t),
+  ]
   return {
     columns: [t('meteogram.chart.tableTime', { zone }), ...columns.map(column => column.label)],
     // written when it is read: the table of the values is a view of its own, and the chart's sentence needs no row
@@ -166,15 +175,9 @@ export function meteogramTable(series: SeriesMap, { panels, horizonHours, zone, 
         ...byTime.get(ms)!.map((value, index) => value === null ? '–' : formatNumber(value, locale, columns[index]!.digits)),
       ])
     },
-    summary: [
-      t('meteogram.chart.summaryRange', { from: writeTime(times[0]!), to: writeTime(times.at(-1)!) }),
-      ...(temperatures.length
-        ? [t('meteogram.chart.summaryTemperature', { min: formatNumber(Math.min(...temperatures), locale, 1), max: formatNumber(Math.max(...temperatures), locale, 1), unit: unitName('temperature') })]
-        : []),
-      ...thunderSentence(series, panels.precip, lastShown, units, locale, writeTime, t),
-      // the page chooses the table with the view control above the chart; the widget has the table below it
-      widget ? t('common.chartTableHint') : t('meteogram.chart.summaryTableHint'),
-    ].join(' '),
+    sentences,
+    // the page chooses the table with the view control above the chart; the widget has the table below it
+    summary: [...sentences, widget ? t('common.chartTableHint') : t('meteogram.chart.summaryTableHint')].join(' '),
   }
 }
 

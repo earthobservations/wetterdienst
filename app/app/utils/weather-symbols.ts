@@ -11,6 +11,10 @@ import type { WeatherKind } from './weather-kind'
  * hidden from assistive technology.
  */
 
+/** The folder of the set in `public/`, and the name of the server asset the app's server reads it as (`nuxt.config.ts`, `server/utils/yrSymbols.ts`; `/meteogram.svg` draws the symbols inline, GH-4583) */
+export const YR_SYMBOLS_ASSET = 'yr-symbols'
+export const YR_SYMBOLS_DIR = './public/yr-symbols'
+
 /** The files of the set the chart draws: `public/yr-symbols/<mode>/<id>.svg` */
 export const YR_SYMBOLS = ['01d', '01n', '03d', '03n', '04', '46', '09', '10', '47', '12', '49', '13', '50', '15', '22'] as const
 export type YrSymbol = typeof YR_SYMBOLS[number]

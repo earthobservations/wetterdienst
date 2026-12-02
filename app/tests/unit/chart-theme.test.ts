@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CHART_TOKENS, EMPTY_CHART_THEME, parseCssColor, readChartTheme, SERIES_LABEL, seriesLabelColor, withAlpha } from '../../app/utils/chart-theme'
+import { CHART_TOKENS, EMPTY_CHART_THEME, parseCssColor, readChartTheme, SERIES_LABEL, seriesLabelColor, STATIC_CHART_THEMES, withAlpha } from '../../app/utils/chart-theme'
 
 // The custom properties as the browser would answer them in each colour scheme, in the syntax the
 // tokens are written in (oklch), and the resolver standing in for the canvas that turns them into rgb()
@@ -125,6 +125,49 @@ describe('the tokens in main.css', () => {
 
   it('lists every property of the theme and no other', () => {
     expect(declarations.map(declaration => declaration.property).sort()).toEqual(Object.values(CHART_TOKENS).sort())
+  })
+})
+
+// The server draws the forecast as an image (`/meteogram.svg`, GH-4583) with no stylesheet to ask: `STATIC_CHART_THEMES` is the browser's answer written down, and
+// this holds it to the stylesheet. Every token of the chart is a `var()` of Nuxt UI's tokens, which main.css writes in hex, on `:root, .light` and on `.dark`.
+describe('the static chart themes', () => {
+  const css = readFileSync(fileURLToPath(new URL('../../app/assets/css/main.css', import.meta.url)), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const declarationsOf = (block: string) => new Map([...block.matchAll(/(--[\w-]+):([^;]+);/g)].map(match => [match[1]!, match[2]!.trim()]))
+  const blockOf = (selector: RegExp) => {
+    const found = selector.exec(css)
+    expect(found, String(selector)).not.toBeNull()
+    return declarationsOf(found![1]!)
+  }
+  const scheme = { light: blockOf(/(?:^|\})\s*:root,\s*\.light\s*\{([^{}]*)\}/), dark: blockOf(/(?:^|\})\s*\.dark\s*\{([^{}]*)\}/) }
+  // the palette (`--color-ink-*`), declared once for both schemes
+  const palette = declarationsOf(css)
+  const resolve = (value: string, own: Map<string, string>): string => {
+    const reference = /^var\((--[\w-]+)\)$/.exec(value)
+    if (!reference)
+      return value
+    const next = own.get(reference[1]!) ?? palette.get(reference[1]!)
+    expect(next, value).toBeDefined()
+    return resolve(next!, own)
+  }
+  const rgb = (hex: string) => {
+    expect(hex).toMatch(/^#[\da-f]{6}$/i)
+    return `rgb(${[1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+  }
+
+  it.each(['light', 'dark'] as const)('is the %s scheme of main.css: each token of the chart, resolved to the colour the browser computes', (name) => {
+    const own = scheme[name]
+    for (const [key, property] of Object.entries(CHART_TOKENS)) {
+      // the chart tokens are declared once, on `:root, .light, .dark`, from Nuxt UI's tokens, which each scheme sets
+      const token = /^var\((--ui-[\w-]+)\)$/.exec(declarationsOf(/(?:^|\})\s*:root,\s*\.light,\s*\.dark\s*\{([^{}]*)\}/.exec(css)![1]!).get(property) ?? '')
+      expect(token, property).not.toBeNull()
+      expect(rgb(resolve(own.get(token![1]!)!, own)), `${name} ${key}`).toBe(STATIC_CHART_THEMES[name][key as keyof typeof CHART_TOKENS])
+    }
+    expect(STATIC_CHART_THEMES[name].dark).toBe(name === 'dark')
+  })
+
+  it('has a colour for every token, and no other', () => {
+    for (const name of ['light', 'dark'] as const)
+      expect(Object.keys(STATIC_CHART_THEMES[name]).sort()).toEqual([...Object.keys(CHART_TOKENS), 'dark'].sort())
   })
 })
 

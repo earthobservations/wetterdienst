@@ -18,6 +18,14 @@ Types of changes:
 
 ### Added
 
+- `[Forecast]` The forecast of a MOSMIX station as an SVG image at `/meteogram.svg?station=10147` (`theme`,
+  `width`, `hours`, `language`, `panels`), for a README, a wiki or an e-mail, which show an image and no
+  frame: the page's own chart, drawn on the server by ECharts' SVG renderer from the same model, frame
+  and option as the page, with Yr's weather symbols inline, a heading with the station and the credits
+  of DWD and Yr. It carries an `ETag` and a `Cache-Control` of what is left until the next run of
+  MOSMIX-L is due, the server keeps the forecast and its images for the same time, and a station that is
+  not found or a failed read is a small image that says so, with the status. The iframe `/widget`
+  stays as it is (GH-4583).
 - `[Weather warnings]` DWD's warnings for a place as a badge in the style of shields.io at
   `/warnings.svg?lat=53.55&lon=9.99` (or `name=` as the API's `alerts` takes it, `language`, `label`),
   for a README or any page that shows an image and no script: green for no warning (blue at sea while

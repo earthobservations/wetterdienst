@@ -1,6 +1,7 @@
 import * as process from 'node:process'
 
 import tailwindcss from '@tailwindcss/vite'
+import { YR_SYMBOLS_ASSET, YR_SYMBOLS_DIR } from './app/utils/weather-symbols'
 import { ICON_SCAN } from './icon-scan'
 import { RATE_LIMIT_DEFAULTS } from './server/utils/rateLimit'
 import { DEFAULT_LOCALE, LANGUAGE_COOKIE, LOCALES } from './shared/utils/locales'
@@ -324,5 +325,8 @@ export default defineNuxtConfig({
   nitro: {
     compressPublicAssets: true,
     serveStatic: true,
+    // The server draws the forecast as an image (`/meteogram.svg`, GH-4583) with Yr's weather symbols inline, which it reads from the bundle: the folder is
+    // a server asset, as `server/utils/yrSymbols.ts` reads it, and not a file the running server would look for beside itself
+    serverAssets: [{ baseName: YR_SYMBOLS_ASSET, dir: YR_SYMBOLS_DIR }],
   },
 })
