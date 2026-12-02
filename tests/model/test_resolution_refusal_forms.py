@@ -21,9 +21,10 @@ import pytest
 from click.testing import CliRunner
 from starlette.testclient import TestClient
 
+import wetterdienst.model.metadata as metadata_module
 from wetterdienst.api import Wetterdienst
 from wetterdienst.exceptions import InvalidParameterError, MetadataNotFoundError
-from wetterdienst.model.metadata import UNKNOWN_NAME_LIMIT, parse_parameters
+from wetterdienst.model.metadata import UNKNOWN_NAME_LIMIT, _FormsPlan, _write_resolution_forms, parse_parameters
 from wetterdienst.ui import restapi
 from wetterdienst.ui.cli import cli
 
@@ -71,7 +72,8 @@ def test_the_closest_resolution_comes_first_and_the_spelling_hint_is_kept() -> N
     assert "'dayly'. Did you mean 'daily'? Write 'daily/<dataset>' or 'daily/<dataset>/<name>'; " in text
     assert "Available resolutions: daily, " in text
     text = _refusal("smhi", "observation", "10_minutes/data")
-    assert "Did you mean '1_minute'? Write '1_minute/data' or '1_minute/data/<name>'; " in text
+    # a word that is a resolution is told the nearest in time first, not the nearest in spelling (GH-4319)
+    assert "Did you mean '1_minute'? Write 'hourly/data' or 'hourly/data/<name>'; '1_minute/data' or " in text
 
 
 def test_a_renamed_resolution_is_told_as_what_it_is_now_and_no_other() -> None:
@@ -168,19 +170,122 @@ def test_the_forms_of_a_network_of_many_resolutions_are_the_closest_ones_within_
     )
 
 
-def test_a_request_of_several_wrong_resolutions_is_still_told_under_the_limit() -> None:
-    """Each problem adds its forms: the fit shortens them to the closest resolution, then drops what does not fit."""
-    asked = [f"week{n}/zzz" for n in range(4)]
-    text = _refusal("dwd", "observation", asked)
+EIGHT = ["hourly/x", "daily/x", "monthly/x", "annual/x", "subdaily/x", "10_minutes/x", "1_minute/x", "5_minutes/x"]
+
+
+def _without_forms(monkeypatch: pytest.MonkeyPatch, asked: list[str], provider: str, network: str) -> str:
+    """Give the text of the request as it was before the strings to write: the sentence is switched off."""
+    with monkeypatch.context() as patch:
+        patch.setattr(metadata_module, "_write_resolution_forms", lambda *_args, **_kwargs: "")
+        return _refusal(provider, network, asked)
+
+
+def _kept(text: str) -> dict[str, int]:
+    """Count what a text of a request holds that the fit may cut: entries, hints, lists and the cut entries."""
+    return {
+        "entries": len(re.findall(r" not found in | could not be parsed", text)),
+        "hints": text.count("Did you mean"),
+        "lists": text.count("Available datasets") + text.count("Available parameters") + text.count("Closest "),
+        "resolution lists": text.count("Available resolutions"),
+        "cut": len(re.findall(r"and \d+ more unknown names", text)),
+    }
+
+
+def test_the_strings_give_way_first_where_a_request_of_several_names_does_not_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every entry, hint and list the text keeps without the strings is kept with them, on every network (GH-4319)."""
+    holding = 0
+    for provider, network in _networks():
+        try:
+            metadata = Wetterdienst.resolve(provider, network).metadata
+        except ImportError:
+            continue
+        asked = [
+            EIGHT,
+            [f"{word}/{metadata.resolutions[0].datasets[0].name}" for word in EIGHT[:6]],
+            [f"week{n}/zzz" for n in range(8)],
+        ]
+        for probe in asked:
+            before = _without_forms(monkeypatch, probe, provider, network)
+            after = _refusal(provider, network, probe)
+            assert _kept(after) == _kept(before), (provider, network, probe)
+            assert len(after) + len(ON_UNKNOWN_SUFFIX) <= UNKNOWN_NAME_LIMIT
+            holding += " Write '" in after
+    # and they are still told where there is room: the probes of a few entries hold them
+    assert holding > 20
+
+
+def test_a_request_of_several_wrong_resolutions_keeps_the_strings_of_the_first_entry_alone_where_it_must() -> None:
+    """DWD's observation: 4 wrong resolutions fit with the strings of the first, and the other lists as they are."""
+    text = _refusal("dwd", "observation", [f"week{n}/zzz" for n in range(4)])
     assert len(text) + len(ON_UNKNOWN_SUFFIX) <= UNKNOWN_NAME_LIMIT
-    # every problem keeps the string of one resolution: the fit shortened the forms, it did not drop them
-    assert text.count(" Write '") == 4
-    asked = [f"week{n}/zzz" for n in range(8)]
-    text = _refusal("dwd", "observation", asked)
-    assert len(text) + len(ON_UNKNOWN_SUFFIX) <= UNKNOWN_NAME_LIMIT
-    assert " Write '" in text.split(";")[0]
+    assert text.count(" Write '") == 1
+    assert text.count("Available resolutions") == 4
+    assert text.startswith("week0/zzz not found in DwdObservationMetadata: 'week0'. Write '")
     # nothing is left of a form in the middle: a problem ends where the next begins
     assert ".;" not in text
+
+
+def test_a_request_that_fits_tells_each_entry_the_resolutions_not_yet_told() -> None:
+    """Two wrong resolutions at DWD's observation: the second is told the four the first left out."""
+    text = _refusal("dwd", "observation", ["week0/zzz", "week1/zzz"])
+    first, second = (
+        re.findall(r"'([^']+)/<dataset>/<name>'|'([^']+)/precipitation/<name>'", part) for part in text.split("; week1")
+    )
+    told = [name for found in (first, second) for pair in found for name in pair if name]
+    assert len(told) == 8
+    assert len(set(told)) == 8
+
+
+def test_the_plan_of_the_strings_cuts_the_later_entries_to_one_resolution() -> None:
+    """`first`: the first entry as `all`, each later one one resolution not yet written; `first-only`: no more."""
+    metadata = Wetterdienst.resolve("dwd", "observation").metadata
+    ranked = list(metadata.resolutions)
+    plan = _FormsPlan("first")
+    first = _write_resolution_forms("week0", ranked, plan)
+    second = _write_resolution_forms("week1", ranked, plan)
+    third = _write_resolution_forms("week2", ranked, plan)
+    assert first.count("/<name>'") == 4
+    assert second.count("/<name>'") == 1
+    assert third.count("/<name>'") == 1
+    assert len({*re.findall(r"'([^'/]+)/", first + second + third)}) == 6
+    plan = _FormsPlan("first-only")
+    assert _write_resolution_forms("week0", ranked, plan).count("/<name>'") == 4
+    assert _write_resolution_forms("week1", ranked, plan) == ""
+    assert _write_resolution_forms("week0", ranked, _FormsPlan("none")) == ""
+
+
+def test_a_resolution_is_written_once_in_a_text() -> None:
+    """DWD's MOSMIX has one resolution: seven entries say `Write 'hourly/small', ...` once, not seven times."""
+    text = _refusal("dwd", "mosmix", ["daily/x", "monthly/x", "annual/x", "subdaily/x"])
+    assert text.count("Write '") == 1
+    assert text.count("not found in") == 4
+    text = _refusal("meteofrance", "synop", ["hourly/data", "daily/data", "hourly/synop"])
+    assert text.count("Write 'subdaily/data' or 'subdaily/data/<name>'") == 1
+    assert text.count("not found in") == 3
+    # a request that fits keeps what it said for each entry: the other resolutions' strings are not repeated either
+    text = _refusal("meteofrance", "observation", ["annual/x", "subdaily/x"])
+    pieces = re.findall(r"'[^']+' or '[^']+/<name>'", text)
+    assert len(pieces) == len(set(pieces))
+
+
+def test_the_resolutions_of_a_time_word_are_told_nearest_in_time_first() -> None:
+    """`hourly` at IMGW's hydrology: `daily` is the nearer, though `monthly` is spelt the nearer (GH-4319)."""
+    text = _refusal("imgw", "hydrology", "hourly/data")
+    assert "Write 'daily/hydrology' or 'daily/hydrology/<name>'; 'monthly/hydrology' or " in text
+    # the list of names after it is as it was
+    assert text.endswith("Available resolutions (source code in brackets): monthly (miesieczne), daily (dobowe)")
+    text = _refusal("dwd", "observation", "10_minutes/x")
+    assert "Write" not in text
+    text = _refusal("smhi", "observation", "15_minutes/data")
+    assert "Write 'hourly/data' or 'hourly/data/<name>'; '1_minute/data' or " in text
+
+
+def test_a_word_that_is_no_resolution_is_told_in_the_order_of_its_spelling() -> None:
+    """`dayly` is `daily` by spelling: the hint and the strings follow it, not the time."""
+    text = _refusal("imgw", "hydrology", "dayly/data")
+    assert "Did you mean 'daily'? Write 'daily/hydrology'" in text
 
 
 def test_the_request_raises_the_text_of_the_library() -> None:
