@@ -6,12 +6,11 @@ import KostraChart from '~/components/KostraChart.vue'
 import PlaceField from '~/components/PlaceField.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import KostraPage from '~/pages/kostra.vue'
-import { cellCorners, KOSTRA_DURATIONS } from '~/utils/kostra'
-import { depthOf, kostraAnswer, OUTSIDE_PROBLEM } from '../../helpers/kostra-answer'
+import { cornersAround, depthOf, kostraAnswer, OUTSIDE_PROBLEM } from '../../helpers/kostra-answer'
 import { providersAnswer } from '../fixtures/providers'
 import { LOCATION_STATE } from '../fixtures/state'
 
-// The Heavy-rainfall tool (GH-4500): the point of the link, the answer for it, the table, the chart, the 5 km cell on the map and the words
+// The Heavy-rainfall tool (GH-4500): the point of the link, the answer for it, the table, the chart, the cell on the map and the words
 // for a point outside DWD's grid. The map itself (Leaflet, which draws nothing in the test's document) is a stand-in that takes the props the
 // real one takes and raises the events it raises; the chart's library is a recorder.
 
@@ -147,7 +146,7 @@ describe('the point of the link', () => {
     await shown(wrapper)
     expect(stage.props.position).toEqual({ latitude: 50.7313, longitude: 13.7516 })
     expect(stage.props.positionLabel).toBe('Chosen point')
-    expect(stage.props.box).toEqual(cellCorners({ latitude: 50.747211, longitude: 13.777738 }))
+    expect(stage.props.box).toEqual(cornersAround(50.747211, 13.777738))
     expect(stage.props.box).toHaveLength(4)
     expect(stage.props.goTo).toMatchObject({ latitude: 50.7313, longitude: 13.7516, count: 1, zoom: 11 })
   })
@@ -155,7 +154,7 @@ describe('the point of the link', () => {
   it('says which cell it is and where its centre is, and that the point is the link\'s', async () => {
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
     await shown(wrapper)
-    expect(byId(wrapper, 'kostra-cell').text()).toBe('DWD grid cell 144197, centre 50.7472, 13.7777')
+    expect(byId(wrapper, 'kostra-cell').text()).toBe('KOSTRA-DWD-2020 · DWD grid cell 144197, centre 50.7472, 13.7777')
     expect(byId(wrapper, 'kostra-point').text()).toBe('Chosen point: 50.7313, 13.7516')
   })
 
@@ -463,7 +462,7 @@ describe('the answer', () => {
     // the held answer is released: it has nothing to settle
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(byId(wrapper, 'kostra-cell').text()).toContain('083144')
-    expect(stage.props.box).toEqual(cellCorners({ latitude: 53.550184, longitude: 10.022628 }))
+    expect(stage.props.box).toEqual(cornersAround(53.550184, 10.022628))
   })
 
   it('is the table of 22 durations by 9 return periods, with the depth in mm and DWD\'s uncertainty, and the curves above it', async () => {
@@ -483,7 +482,7 @@ describe('the answer', () => {
   it('says that the values are DWD\'s estimates for the cell and no measurements at the point, and what the numbers under them are', async () => {
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
     await shown(wrapper)
-    expect(byId(wrapper, 'kostra-estimate').text()).toBe('These values are DWD\'s estimates for the 5 km cell that holds the point, not measurements at the point.')
+    expect(byId(wrapper, 'kostra-estimate').text()).toBe('These values are DWD\'s estimates for the grid cell that holds the point, not measurements at the point.')
     expect(byId(wrapper, 'kostra-uncertainty-note').text()).toContain('DWD\'s uncertainty in plus-minus percent')
     // and the chart is described by that sentence
     expect(byId(wrapper, 'kostra-stage').attributes('aria-describedby')).toBe(byId(wrapper, 'kostra-estimate').attributes('id'))
@@ -500,13 +499,13 @@ describe('the answer', () => {
 })
 
 describe('depth and intensity', () => {
-  const radio = (wrapper: Wrapper, name: string) => wrapper.findAll('[role="radio"]').find(button => button.text().startsWith(name))!
+  const radio = (wrapper: Wrapper, name: string) => wrapper.findAll('[role="radiogroup"][aria-label="Show the rain as"] [role="radio"]').find(button => button.text().startsWith(name))!
 
   it('is a switch of the two, in their units, with the depth chosen', async () => {
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
     await shown(wrapper)
-    const group = wrapper.find('[role="radiogroup"]')
-    expect(group.attributes('aria-label')).toBe('Show the rain as')
+    const group = wrapper.find('[role="radiogroup"][aria-label="Show the rain as"]')
+    expect(group.exists()).toBe(true)
     expect(group.findAll('[role="radio"]').map(button => [button.text(), button.attributes('aria-checked')])).toEqual([['Depth (mm)', 'true'], ['Intensity (l/(s·ha))', 'false']])
   })
 
@@ -613,8 +612,120 @@ describe('the tool in the app', () => {
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
     await shown(wrapper)
     const labels = wrapper.findAll('[data-testid="kostra-table"] tbody th').map(th => th.text())
-    expect(labels).toHaveLength(KOSTRA_DURATIONS.length)
+    expect(labels).toHaveLength(22)
     expect(labels[0]).toBe('5 min')
     expect(labels.at(-1)).toBe('7 d')
+  })
+})
+
+describe('the version of KOSTRA-DWD (GH-4593)', () => {
+  const versionRadio = (wrapper: Wrapper, name: string) => wrapper.findAll('[data-testid="kostra-version"] [role="radio"]').find(button => button.text().startsWith(name))!
+  const old = (query: Record<string, string>) => query.version === '2010R' ? kostraAnswer({ version: '2010R' }) : kostraAnswer()
+
+  it('is a switch of the two versions, the current one chosen and said to be so, which the page opens with', async () => {
+    const wrapper = await mountKostra()
+    const group = byId(wrapper, 'kostra-version')
+    expect(group.attributes('aria-label')).toBe('Version of the statistics')
+    expect(group.findAll('[role="radio"]').map(button => [button.text(), button.attributes('aria-checked')])).toEqual([['2020 (current)', 'true'], ['2010R (older)', 'false']])
+  })
+
+  it('asks for the current version without naming it, and says which version the table is of', async () => {
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
+    await shown(wrapper)
+    expect(asked).toEqual([{ latitude: '50.7313', longitude: '13.7516' }])
+    expect(byId(wrapper, 'kostra-edition').text()).toBe('KOSTRA-DWD-2020')
+  })
+
+  it('is read from the link, in any case, and asked for by name: the older table of 18 durations, the depth alone', async () => {
+    respond = old
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&version=2010r`)
+    await shown(wrapper)
+    expect(asked).toEqual([{ latitude: '50.7313', longitude: '13.7516', version: '2010R' }])
+    expect(versionRadio(wrapper, '2010R').attributes('aria-checked')).toBe('true')
+    expect(byId(wrapper, 'kostra-edition').text()).toBe('KOSTRA-DWD-2010R')
+    expect(byId(wrapper, 'kostra-cell').text()).toContain('DWD grid cell 70029')
+    expect(wrapper.findAll('[data-testid="kostra-table"] tbody tr')).toHaveLength(18)
+    expect(wrapper.find('[data-testid="kostra-table"] caption').text()).toContain('18 durations')
+    expect(wrapper.find('tr[data-minutes="60"] td[data-years="100"] .kostra-value').text()).toBe(depthOf(60, 100).toFixed(1))
+    expect(wrapper.findAll('.kostra-uncertainty')).toHaveLength(0)
+  })
+
+  it('has no switch of depth and intensity where the version has the depth alone, and says so, and shows no uncertainty note', async () => {
+    respond = old
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&version=2010R`)
+    await shown(wrapper)
+    expect(wrapper.find('[role="radiogroup"][aria-label="Show the rain as"]').exists()).toBe(false)
+    expect(byId(wrapper, 'kostra-depth-only-note').text()).toBe('KOSTRA-DWD-2010R gives the depth of the rain only: DWD publishes no intensity and no uncertainty for it.')
+    expect(byId(wrapper, 'kostra-uncertainty-note').exists()).toBe(false)
+    expect(wrapper.findComponent(KostraChart).props('quantity')).toBe('depth')
+  })
+
+  it('shows the depth after the intensity was chosen in 2020 and the version is changed to one that has none, and the intensity again on the way back', async () => {
+    respond = old
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
+    await shown(wrapper)
+    await wrapper.findAll('[role="radiogroup"][aria-label="Show the rain as"] [role="radio"]')[1]!.trigger('click')
+    expect(wrapper.findComponent(KostraChart).props('quantity')).toBe('intensity')
+    await versionRadio(wrapper, '2010R').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'kostra-edition').text()).toBe('KOSTRA-DWD-2010R'))
+    expect(wrapper.findComponent(KostraChart).props('quantity')).toBe('depth')
+    await versionRadio(wrapper, '2020').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'kostra-edition').text()).toBe('KOSTRA-DWD-2020'))
+    expect(wrapper.findComponent(KostraChart).props('quantity')).toBe('intensity')
+  })
+
+  it('goes to the link when it is changed, which keeps the point and what else it says, and leaves the current version out of it', async () => {
+    respond = old
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&lang=en`)
+    await shown(wrapper)
+    await versionRadio(wrapper, '2010R').trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute()).toMatchObject({ lat: '50.7313', lon: '13.7516', lang: 'en', version: '2010R' }))
+    await vi.waitFor(() => expect(asked.at(-1)).toEqual({ latitude: '50.7313', longitude: '13.7516', version: '2010R' }))
+    await versionRadio(wrapper, '2020').trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute().version).toBeUndefined())
+    expect(queryOfRoute()).toMatchObject({ lat: '50.7313', lon: '13.7516', lang: 'en' })
+    await vi.waitFor(() => expect(asked.at(-1)).toEqual({ latitude: '50.7313', longitude: '13.7516' }))
+  })
+
+  it('is kept when another point is chosen, and in the link that is copied', async () => {
+    respond = old
+    const writes: string[] = []
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const writeText = (text: string) => {
+      writes.push(text)
+      return Promise.resolve()
+    }
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    try {
+      const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&version=2010R`)
+      await shown(wrapper)
+      await mapReady()
+      stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
+      await vi.waitFor(() => expect(asked.at(-1)).toEqual({ latitude: '53.55', longitude: '9.99', version: '2010R' }))
+      await shown(wrapper)
+      await byId(wrapper, 'kostra-copy-link').trigger('click')
+      await vi.waitFor(() => expect(writes).toHaveLength(1))
+      expect(writes[0]).toBe(`${window.location.origin}/kostra?lat=53.55&lon=9.99&version=2010R`)
+    }
+    finally {
+      if (original)
+        Object.defineProperty(navigator, 'clipboard', original)
+      else
+        delete (navigator as any).clipboard
+    }
+  })
+
+  it('draws the corners of the cell the answer of the version gives', async () => {
+    respond = old
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&version=2010R`)
+    await shown(wrapper)
+    expect(stage.props.box).toEqual(cornersAround(50.747211, 13.777738))
+  })
+
+  it('is the current version for a version that is none', async () => {
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}&version=1999`)
+    await shown(wrapper)
+    expect(asked).toEqual([{ latitude: '50.7313', longitude: '13.7516' }])
+    expect(versionRadio(wrapper, '2020').attributes('aria-checked')).toBe('true')
   })
 })

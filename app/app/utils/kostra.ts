@@ -1,33 +1,57 @@
-import type { components } from '../../.generated/api-schema'
+import type { components, operations } from '../../.generated/api-schema'
 import type { Point } from './map-tool'
 import type { ProviderCredit } from './provider-credit'
 import { creditOf } from './provider-credit'
 
 /**
- * DWD's design rainfall (KOSTRA-DWD-2020, GH-4500) as the Heavy-rainfall tool reads it: what `GET /api/kostra` answers for a point
- * read into the table the page draws (22 durations by 9 return periods, each with a depth, an intensity and DWD's uncertainty), the
- * cell of DWD's 5 km grid drawn on the map, and the few decisions of the page (the point in the link, the label of a duration).
+ * DWD's design rainfall (KOSTRA-DWD, GH-4500) as the Heavy-rainfall tool reads it: what `GET /api/kostra` answers for a point
+ * read into the table the page draws (the durations by the return periods the version has, each with a depth and, where the version
+ * gives them, an intensity and DWD's uncertainty), the cell of DWD's grid drawn on the map, and the few decisions of the page (the point
+ * and the version in the link, the label of a duration).
  *
- * The values are DWD's estimates for the 5 km cell that holds the point, not measurements at it.
+ * The answer says which version it is from, and the table takes its durations, return periods and cell corners from the answer: a
+ * version DWD publishes next is the backend's declaration, and the page draws it as it draws these two (GH-4593).
+ *
+ * The values are DWD's estimates for the cell that holds the point, not measurements at it.
  */
 
 type Answer = components['schemas']['_KostraWithMetadataDict']
 
-/** The durations of a rain DWD gives, in minutes: 5 minutes to 7 days */
-export const KOSTRA_DURATIONS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 540, 720, 1080, 1440, 2880, 4320, 5760, 7200, 8640, 10080] as const
+/** The versions of KOSTRA-DWD the backend offers, as its document lists them */
+export type KostraVersion = NonNullable<NonNullable<operations['kostra_api_kostra_get']['parameters']['query']>['version']>
 
-/** The return periods DWD gives, in years: the rain of a duration that comes back every so many years on average */
-export const KOSTRA_RETURN_PERIODS = [1, 2, 3, 5, 10, 20, 30, 50, 100] as const
+/**
+ * The versions the page offers, the current one first. A version the document lists and this does not fails the typecheck
+ * (`KostraVersionsOffered`), so that the backend's next version is not forgotten here
+ */
+export const KOSTRA_VERSIONS = ['2020', '2010R'] as const satisfies readonly KostraVersion[]
+
+type KostraVersionsOffered = Exclude<KostraVersion, (typeof KOSTRA_VERSIONS)[number]> extends never ? true : never
+export const KOSTRA_VERSIONS_OFFERED: KostraVersionsOffered = true
+
+/** The current version, which a request that names none asks for: the one the page opens with and leaves out of the link */
+export const KOSTRA_CURRENT_VERSION: KostraVersion = KOSTRA_VERSIONS[0]
+
+/** The version a link names (`?version=2010r`, in any case), the current one where it names none or one that is none */
+export function linkVersion(query: Record<string, unknown>): KostraVersion {
+  const text = Array.isArray(query.version) ? query.version[0] : query.version
+  return typeof text === 'string' ? KOSTRA_VERSIONS.find(version => version.toLowerCase() === text.trim().toLowerCase()) ?? KOSTRA_CURRENT_VERSION : KOSTRA_CURRENT_VERSION
+}
+
+/** The colours of the curves are those of nine return periods: a version with more has to bring its own */
+export const KOSTRA_MAX_RETURN_PERIODS = 9
 
 /** What the table shows: the depth of the rain in mm, or its intensity in l/(s·ha) */
 export type KostraQuantity = 'depth' | 'intensity'
 
 export interface KostraCell {
-  /** DWD's own name of the cell: the row (counted from the north) and the column, `144197` */
+  /** DWD's own name of the cell: the row (counted from the north) and the column, `144197` (`35062` of 2010R, which does not pad it) */
   indexRc: string
   /** Its centre */
   latitude: number
   longitude: number
+  /** Its four corners as `[latitude, longitude]`, north-west first, which the map outlines it with; null where the answer has none */
+  corners: [number, number][] | null
 }
 
 /** One value of the table: null where DWD gives none */
@@ -39,19 +63,45 @@ export interface KostraEntry {
 }
 
 export interface KostraTable {
+  /** The version as the request names it (`2020`) and as DWD does (`KOSTRA-DWD-2020`) */
+  version: string
   edition: string
   cell: KostraCell
-  /** `rows[d][r]` is the value of `KOSTRA_DURATIONS[d]` and `KOSTRA_RETURN_PERIODS[r]`, null where the answer has none */
+  /** The durations of the version, in minutes, from the shortest */
+  durations: number[]
+  /** Its return periods, in years, from the shortest */
+  returnPeriods: number[]
+  /** `rows[d][r]` is the value of `durations[d]` and `returnPeriods[r]`, null where the answer has none */
   rows: (KostraEntry | null)[][]
+  /** Whether the version gives the intensity (2010R gives the depth alone) */
+  hasIntensity: boolean
+  /** Whether it gives the uncertainty */
+  hasUncertainty: boolean
   credit: ProviderCredit | null
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const number = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
 
+/** The four corners of a cell as the answer gives them, or null where it gives anything else */
+function cornersOf(value: unknown): [number, number][] | null {
+  if (!Array.isArray(value) || value.length !== 4)
+    return null
+  const corners: [number, number][] = []
+  for (const corner of value) {
+    const latitude = Array.isArray(corner) && corner.length === 2 ? number(corner[0]) : null
+    const longitude = Array.isArray(corner) && corner.length === 2 ? number(corner[1]) : null
+    if (latitude === null || longitude === null)
+      return null
+    corners.push([latitude, longitude])
+  }
+  return corners
+}
+
 /**
  * The table of an answer, or null where it is not one (no cell, no list of values): a page that read a proxy's page for it would show
- * a table of nothing. A value the answer holds for a duration or a return period DWD does not give is left out.
+ * a table of nothing. Its durations and return periods are those the answer's values name; a value of a duration or a return period
+ * that is no number, or a row that is no value, is left out.
  */
 export function parseKostra(answer: unknown): KostraTable | null {
   if (!isRecord(answer) || !isRecord(answer.cell) || !Array.isArray(answer.values))
@@ -61,20 +111,29 @@ export function parseKostra(answer: unknown): KostraTable | null {
   const longitude = number(cell.longitude)
   if (typeof cell.index_rc !== 'string' || latitude === null || longitude === null)
     return null
-  const rows: (KostraEntry | null)[][] = KOSTRA_DURATIONS.map(() => KOSTRA_RETURN_PERIODS.map(() => null))
-  for (const value of answer.values as unknown[]) {
-    if (!isRecord(value))
-      continue
-    const duration = (KOSTRA_DURATIONS as readonly number[]).indexOf(Number(value.duration_minutes))
-    const period = (KOSTRA_RETURN_PERIODS as readonly number[]).indexOf(Number(value.return_period_years))
+  const values = (answer.values as unknown[]).filter(isRecord)
+  const sorted = (name: string) => [...new Set(values.map(value => number(value[name])).filter((entry): entry is number => entry !== null))].sort((a, b) => a - b)
+  const durations = sorted('duration_minutes')
+  const returnPeriods = sorted('return_period_years')
+  const rows: (KostraEntry | null)[][] = durations.map(() => returnPeriods.map(() => null))
+  for (const value of values) {
+    const duration = durations.indexOf(Number(value.duration_minutes))
+    const period = returnPeriods.indexOf(Number(value.return_period_years))
     if (duration < 0 || period < 0)
       continue
     rows[duration]![period] = { depthMm: number(value.depth_mm), intensity: number(value.intensity_l_s_ha), uncertaintyPercent: number(value.uncertainty_percent) }
   }
+  const entries = rows.flat().filter((entry): entry is KostraEntry => entry !== null)
+  const edition = typeof answer.edition === 'string' ? answer.edition : 'KOSTRA-DWD-2020'
   return {
-    edition: typeof answer.edition === 'string' ? answer.edition : 'KOSTRA-DWD-2020',
-    cell: { indexRc: cell.index_rc, latitude, longitude },
+    version: typeof answer.version === 'string' ? answer.version : edition.replace(/^KOSTRA-DWD-/, ''),
+    edition,
+    cell: { indexRc: cell.index_rc, latitude, longitude, corners: cornersOf(cell.corners) },
+    durations,
+    returnPeriods,
     rows,
+    hasIntensity: entries.some(entry => entry.intensity !== null),
+    hasUncertainty: entries.some(entry => entry.uncertaintyPercent !== null),
     credit: creditOf(answer.metadata),
   }
 }
@@ -137,54 +196,14 @@ export function queryOfPoint(point: Point): { lat: string, lon: string } {
   return { lat: String(roundLinkCoordinate(point.latitude)), lon: String(roundLinkCoordinate(point.longitude)) }
 }
 
+/** The `version` of a link for a version: the current one is the link's default, and is left out */
+export function queryOfVersion(version: KostraVersion): { version?: string } {
+  return version === KOSTRA_CURRENT_VERSION ? {} : { version }
+}
+
 /** The point as the page writes it: a point in every language, as a position is copied into a map or a query */
 export function pointText(point: Point): string {
   return `${roundLinkCoordinate(point.latitude).toFixed(4)}, ${roundLinkCoordinate(point.longitude).toFixed(4)}`
-}
-
-// ------------------------------------------------------------------------------------------------ the cell on the map
-
-/** The width of a cell of DWD's grid, in metres */
-export const CELL_METRES = 5000
-
-const EARTH_RADIUS = 6_371_007
-/** The centre of DWD's grid, ETRS89-LAEA (EPSG:3035): 52 N, 10 E */
-const GRID_CENTRE = { latitude: 52, longitude: 10 }
-const rad = (degrees: number) => degrees * Math.PI / 180
-const deg = (radians: number) => radians * 180 / Math.PI
-
-/** Lambert azimuthal equal-area, on the sphere, about the centre of the grid */
-function toGrid(latitude: number, longitude: number): [number, number] {
-  const phi = rad(latitude)
-  const phi0 = rad(GRID_CENTRE.latitude)
-  const dLambda = rad(longitude - GRID_CENTRE.longitude)
-  const k = Math.sqrt(2 / (1 + Math.sin(phi0) * Math.sin(phi) + Math.cos(phi0) * Math.cos(phi) * Math.cos(dLambda)))
-  return [
-    EARTH_RADIUS * k * Math.cos(phi) * Math.sin(dLambda),
-    EARTH_RADIUS * k * (Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(dLambda)),
-  ]
-}
-
-function fromGrid(x: number, y: number): [number, number] {
-  const phi0 = rad(GRID_CENTRE.latitude)
-  const rho = Math.hypot(x, y)
-  if (rho === 0)
-    return [GRID_CENTRE.latitude, GRID_CENTRE.longitude]
-  const c = 2 * Math.asin(rho / (2 * EARTH_RADIUS))
-  const phi = Math.asin(Math.cos(c) * Math.sin(phi0) + y * Math.sin(c) * Math.cos(phi0) / rho)
-  const lambda = rad(GRID_CENTRE.longitude) + Math.atan2(x * Math.sin(c), rho * Math.cos(phi0) * Math.cos(c) - y * Math.sin(phi0) * Math.sin(c))
-  return [deg(phi), deg(lambda)]
-}
-
-/**
- * The four corners of a cell as `[latitude, longitude]`, from its centre: the cell is a 5 km square of the grid's own projection, so
- * on a map it is a square turned a little (about 3 degrees at Dresden), not a box of latitudes and longitudes. Drawn on the sphere, which
- * differs from DWD's ellipsoid by metres at this size, as an outline for the eye and not a boundary to measure with.
- */
-export function cellCorners(cell: Pick<KostraCell, 'latitude' | 'longitude'>): [number, number][] {
-  const [x, y] = toGrid(cell.latitude, cell.longitude)
-  const half = CELL_METRES / 2
-  return [[-half, half], [half, half], [half, -half], [-half, -half]].map(([dx, dy]) => fromGrid(x + dx!, y + dy!))
 }
 
 // ------------------------------------------------------------------------------------------------ the colours of the curves

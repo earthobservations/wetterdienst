@@ -1,16 +1,18 @@
 import type { Ref } from 'vue'
-import type { KostraTable } from '~/utils/kostra'
+import type { KostraTable, KostraVersion } from '~/utils/kostra'
 import type { Point } from '~/utils/map-tool'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
-import { parseKostra } from '~/utils/kostra'
+import { KOSTRA_CURRENT_VERSION, parseKostra } from '~/utils/kostra'
 
 /** Where the table is: not asked for yet, on its way, in hand, the point is outside DWD's grid, or the request failed */
 export type KostraStatus = 'idle' | 'pending' | 'success' | 'outside' | 'error'
 
 /**
- * DWD's design rainfall of a point (`GET /api/kostra`, GH-4500), asked for again whenever the point changes. The whole table is asked
- * for (no `duration`, no `return_period`): 22 tables of DWD, about 2 s the first time and then from the backend's cache.
+ * DWD's design rainfall of a point (`GET /api/kostra`, GH-4500), asked for again whenever the point or the version changes (GH-4593:
+ * KOSTRA-DWD-2020, the current one, or the previous 2010R; the current one is not named in the request, which an older backend that
+ * knows no versions also answers). The whole table is asked for (no `duration`, no `return_period`): 22 tables of DWD, about 2 s the
+ * first time and then from the backend's cache.
  *
  * A point outside the grid (outside Germany and about 10 km, or in the sea) is a 400 of the backend, and is the status `outside`, not
  * an error: it is a fact about the place the reader chose, which the page tells in its own words (the backend's sentence is English only,
@@ -19,18 +21,23 @@ export type KostraStatus = 'idle' | 'pending' | 'success' | 'outside' | 'error'
  *
  * `load` is how it is asked for, by default that request; a test gives its own.
  */
-export function useKostra(point: Ref<Point | null>, options: { load?: (point: Point, signal: AbortSignal) => Promise<unknown> } = {}) {
+export function useKostra(point: Ref<Point | null>, version: Ref<KostraVersion> = ref(KOSTRA_CURRENT_VERSION), options: { load?: (point: Point, signal: AbortSignal, version: KostraVersion) => Promise<unknown> } = {}) {
   const table = shallowRef<KostraTable | null>(null)
   const status = ref<KostraStatus>('idle')
   /** What the backend said of a failure */
   const detail = ref('')
 
-  const load = options.load ?? ((at: Point, signal: AbortSignal) => $fetch<unknown>('/api/kostra', { query: { latitude: at.latitude, longitude: at.longitude }, signal, ...API_FETCH }))
+  const load = options.load ?? ((at: Point, signal: AbortSignal, asked: KostraVersion) => $fetch<unknown>('/api/kostra', {
+    query: { latitude: at.latitude, longitude: at.longitude, ...(asked === KOSTRA_CURRENT_VERSION ? {} : { version: asked }) },
+    signal,
+    ...API_FETCH,
+  }))
 
   let generation = 0
   let controller: AbortController | null = null
 
   async function ask(at: Point | null) {
+    const asked = version.value
     const mine = ++generation
     controller?.abort()
     controller = null
@@ -46,7 +53,7 @@ export function useKostra(point: Ref<Point | null>, options: { load?: (point: Po
     table.value = null
     status.value = 'pending'
     try {
-      const answer = parseKostra(await load(at, own.signal))
+      const answer = parseKostra(await load(at, own.signal, asked))
       if (mine !== generation)
         return
       if (!answer)
@@ -68,8 +75,8 @@ export function useKostra(point: Ref<Point | null>, options: { load?: (point: Po
     }
   }
 
-  // the point's values, not the object: a route that changes for another reason makes a new one for the same place
-  watch(() => point.value ? `${point.value.latitude},${point.value.longitude}` : null, () => void ask(point.value), { immediate: true })
+  // the point's values, not the object: a route that changes for another reason makes a new one for the same place; and the version
+  watch(() => point.value ? `${point.value.latitude},${point.value.longitude},${version.value}` : null, () => void ask(point.value), { immediate: true })
   onBeforeUnmount(() => {
     generation++
     controller?.abort()

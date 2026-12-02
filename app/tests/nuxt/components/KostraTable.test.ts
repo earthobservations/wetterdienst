@@ -2,11 +2,11 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import KostraTable from '~/components/KostraTable.vue'
-import { KOSTRA_DURATIONS, parseKostra } from '~/utils/kostra'
+import { parseKostra } from '~/utils/kostra'
 import { depthOf, kostraAnswer } from '../../helpers/kostra-answer'
 
 // The table of the Heavy-rainfall tool (GH-4500): 22 durations down, 9 return periods across, the depth or the intensity in each cell
-// and DWD's uncertainty under it.
+// and DWD's uncertainty under it; of KOSTRA-DWD-2010R (GH-4593) 18 durations and the depth alone.
 
 const table = parseKostra(kostraAnswer())!
 const mounted: Array<{ unmount: () => void }> = []
@@ -45,7 +45,7 @@ describe('the table', () => {
 
   it('shows the intensity in l/(s·ha) when that is the quantity, with the same uncertainty', async () => {
     const wrapper = await mountTable({ quantity: 'intensity' })
-    const entry = table.rows[KOSTRA_DURATIONS.indexOf(60)]![8]!
+    const entry = table.rows[table.durations.indexOf(60)]![8]!
     const cell = cellOf(wrapper, 60, 100)
     expect(cell.find('.kostra-value').text()).toBe(entry.intensity!.toFixed(1))
     expect(cell.find('.kostra-value').text()).not.toBe(entry.depthMm!.toFixed(1))
@@ -107,5 +107,27 @@ describe('the table', () => {
     finally {
       await $i18n.setLocale('en')
     }
+  })
+})
+
+describe('the table of KOSTRA-DWD-2010R', () => {
+  const old = parseKostra(kostraAnswer({ version: '2010R' }))!
+
+  it('has a row for each of its 18 durations, which stop at 3 d, and the nine return periods', async () => {
+    const wrapper = await mountTable({ table: old })
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows).toHaveLength(18)
+    expect(rows.map(row => row.find('th').text()).at(-1)).toBe('3 d')
+    expect(rows.every(row => row.findAll('td').length === 9)).toBe(true)
+    expect(wrapper.find('caption').text()).toContain('18 durations')
+    expect(wrapper.find('caption').text()).toContain('9 return periods')
+  })
+
+  it('shows the depth of each cell and no uncertainty under it, which DWD does not publish for it', async () => {
+    const wrapper = await mountTable({ table: old })
+    const cell = cellOf(wrapper, 60, 100)
+    expect(cell.find('.kostra-value').text()).toBe(depthOf(60, 100).toFixed(1))
+    expect(cell.find('.kostra-uncertainty').exists()).toBe(false)
+    expect(wrapper.findAll('.kostra-uncertainty')).toHaveLength(0)
   })
 })

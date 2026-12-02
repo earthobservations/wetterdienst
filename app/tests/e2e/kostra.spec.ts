@@ -61,7 +61,7 @@ test.describe('the heavy rainfall on a wide screen', () => {
     await expect(page.getByTestId('kostra-readout')).toHaveCount(0)
   })
 
-  test('outlines the 5 km cell on the map and marks the point', async ({ page, baseURL }) => {
+  test('outlines the cell on the map and marks the point', async ({ page, baseURL }) => {
     await open(page, baseURL!)
     await expect(page.getByTestId('kostra-table')).toBeVisible()
     await expect(page.getByRole('img', { name: en.kostra.pointMarker })).toHaveCount(1)
@@ -79,6 +79,22 @@ test.describe('the heavy rainfall on a wide screen', () => {
     await expect(page.locator('.kostra-corner-unit')).toHaveText('l/(s·ha)')
     await page.getByRole('radio', { name: /^Depth/ }).click()
     await expect(cell.locator('.kostra-value')).toHaveText(depth!)
+  })
+
+  test('switches the version of KOSTRA-DWD: the older one has 18 durations and the depth alone, and goes to the link', async ({ page, baseURL }) => {
+    await open(page, baseURL!)
+    await expect(page.getByTestId('kostra-edition')).toHaveText('KOSTRA-DWD-2020')
+    await page.getByTestId('kostra-version').getByRole('radio', { name: /^2010R/ }).click()
+    await expect(page.getByTestId('kostra-edition')).toHaveText('KOSTRA-DWD-2010R')
+    await expect(page).toHaveURL(/version=2010R/)
+    await expect(page.getByTestId('kostra-table').locator('tbody tr')).toHaveCount(18)
+    await expect(page.getByTestId('kostra-table').locator('tbody tr').last().locator('th')).toHaveText('3 d')
+    await expect(page.getByTestId('kostra-depth-only-note')).toBeVisible()
+    await expect(page.getByRole('radio', { name: /^Intensity/ })).toHaveCount(0)
+    await expect(page.locator('.kostra-uncertainty')).toHaveCount(0)
+    await page.getByTestId('kostra-version').getByRole('radio', { name: /^2020/ }).click()
+    await expect(page.getByTestId('kostra-table').locator('tbody tr')).toHaveCount(22)
+    await expect(page).not.toHaveURL(/version=/)
   })
 
   test('takes a click on the map as the point: it is in the link, and the table is that of its cell', async ({ page, baseURL }) => {
