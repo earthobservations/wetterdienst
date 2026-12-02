@@ -3,7 +3,7 @@ import type { ReadQueue } from './ghcnRoutes'
 import type { BackendRead } from './ghcnStripes'
 import type { ImageEvent } from './imageRoute'
 import { tidyText } from '../../app/utils/svg-text'
-import { badgeFactsOf, badgeSvg, failureBadge, MAX_BADGE_LABEL, outsideBadge, placeInCoverage, warningsBadge } from '../../app/utils/warnings-badge'
+import { badgeFactsOf, badgeSvg, coastalAreasOf, failureBadge, MAX_BADGE_LABEL, outsideBadge, placeInCoverage, warningsBadge, withCoastalWaters } from '../../app/utils/warnings-badge'
 import { useApiBase } from './apiBase'
 import { busyProblem } from './ghcnRoutes'
 import { backendReader, UpstreamProblem } from './ghcnStripes'
@@ -51,6 +51,8 @@ export const WARNINGS_OUTSIDE_MAX_AGE_SECONDS = 3600
 export const WARNINGS_REFUSED_MAX_AGE_SECONDS = 300
 /** How many places the server keeps the facts of: some hundred bytes each (a warning is a level, two times and a name) */
 export const WARNINGS_MEMO_ENTRIES = 500
+/** How many coastal-water areas' warnings the server keeps: 8 areas in each of the 5 languages */
+export const WARNINGS_AREA_MEMO_ENTRIES = 40
 /** How many reads of the backend this route runs side by side, and how many wait for their turn (30 seconds at the most) */
 export const WARNINGS_CONCURRENT_READS = 2
 export const WARNINGS_MAX_WAITING_READS = 8
@@ -203,6 +205,11 @@ function backendQuery(request: WarningsBadgeRequest): Record<string, string> {
   }
 }
 
+/** The query for the warnings issued for one coastal-water area: by its warn cell id (nine digits, which the backend matches exactly and no other area carries) */
+function coastalQuery(request: WarningsBadgeRequest, areaId: string): Record<string, string> {
+  return { granularity: 'community', language: request.language, name: areaId }
+}
+
 /**
  * What is left of the 5 minutes the server keeps an answer read at `readAt`, in whole seconds, from 0 to 300: a browser keeps the badge for that and
  * no longer, so a badge is at most 10 minutes behind the backend's snapshot. A clock that went backwards does not give more than the 5 minutes, one that
@@ -222,10 +229,14 @@ export function warningsBadgeHandler({
   // what the backend answered for a place: the facts and when they were read, kept for 5 minutes; an answer that is not whole is no answer (it throws), so nothing else is stored
   const memo = new TtlCache<ReadFacts>({ ttlMs: WARNINGS_MAX_AGE_SECONDS * 1000, maxEntries: WARNINGS_MEMO_ENTRIES, now: () => now().getTime() })
 
-  async function factsOf(request: WarningsBadgeRequest, requestId: string, signal: AbortSignal): Promise<ReadFacts> {
-    const apiBase = useApiBase()
-    return await memo.get(memoKey(request), abort => queue(async () => {
-      const answer = expectObject(await reader(apiBase, requestId, abort)('/alerts', backendQuery(request)), '/api/alerts')
+  // what the backend answered for the warnings issued for one coastal-water area (GH-4589), by its warn cell and the language: the same for every point in the
+  // area, so that any number of points in it ask the backend once for 5 minutes, with the rules of the memo of the places
+  const areaMemo = new TtlCache<ReadFacts>({ ttlMs: WARNINGS_MAX_AGE_SECONDS * 1000, maxEntries: WARNINGS_AREA_MEMO_ENTRIES, now: () => now().getTime() })
+
+  /** One read of `/api/alerts`, in a place of the queue of its own, as the facts of the answer: an answer that is no answer or not whole is a failure and is kept by nobody */
+  function readFacts(apiBase: string, request: WarningsBadgeRequest, requestId: string, query: Record<string, string>, abort: AbortSignal): Promise<ReadFacts> {
+    return queue(async () => {
+      const answer = expectObject(await reader(apiBase, requestId, abort)('/alerts', query), '/api/alerts')
       let facts: BadgeFacts
       try {
         facts = badgeFactsOf(answer, request.language)
@@ -240,7 +251,30 @@ export function warningsBadgeHandler({
       if (!facts.complete)
         throw new IncompleteAnswerError()
       return { facts, readAt: now().getTime() }
-    }, abort), signal)
+    }, abort)
+  }
+
+  /**
+   * The facts of a place: the read for it and, for a point in DWD's outline of a coastal water (GH-4589), the read of each of its areas by their warn cell, whose
+   * warnings have no polygon, so that the read for the point cannot find them. Every read has a place of the queue of its own, and none holds one while it waits
+   * for another (a read that held its place and waited for the next would deadlock with the queue's two places taken by two points); the reads of a point run side
+   * by side, as many at a time as the queue lets, which is two, so that a corner of three areas is two rounds and not four. The point's read and each area's are
+   * kept apart, so that the next point in the area asks for its own read alone.
+   */
+  async function factsOf(request: WarningsBadgeRequest, requestId: string, signal: AbortSignal): Promise<ReadFacts> {
+    const apiBase = useApiBase()
+    const areas = coastalAreasOf(request)
+    const [point, ...byArea] = await Promise.all([
+      memo.get(memoKey(request), abort => readFacts(apiBase, request, requestId, backendQuery(request), abort), signal),
+      ...areas.map(area => areaMemo.get(JSON.stringify([area.id, request.language]), abort => readFacts(apiBase, request, requestId, coastalQuery(request, area.id), abort), signal)),
+    ])
+    if (areas.length === 0)
+      return point!
+    // the badge is no older than its oldest read
+    return {
+      facts: withCoastalWaters(point!.facts, areas.map((area, index) => ({ id: area.id, facts: byArea[index]!.facts }))),
+      readAt: Math.min(point!.readAt, ...byArea.map(read => read.readAt)),
+    }
   }
 
   function send(event: ImageEvent, requestId: string, badge: Badge, maxAge: number): string {
