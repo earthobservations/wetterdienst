@@ -42,3 +42,8 @@ export function tidyText(text: string, max: number): string {
 export function fitSvgText(text: string, width: number, size: number): string {
   return tidyText(text, Math.max(4, Math.floor(width / (size * 0.55))))
 }
+
+/** A whole document with the characters XML does not allow left out (`escapeSvgText` does it for a text; this is for a document that others' drawings have been put into) */
+export function stripNonXmlChars(document: string): string {
+  return Array.from(document).filter(character => isXmlChar(character.codePointAt(0)!)).join('')
+}

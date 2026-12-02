@@ -17,7 +17,7 @@ const h3 = nuxtRequire('h3') as typeof import('h3')
 const config = { apiBase: '' }
 let backendServer: Server
 const mounted: Server[] = []
-let mount: (options?: { now?: () => Date, queue?: unknown, reader?: unknown, symbols?: unknown }) => Promise<void>
+let mount: (options?: { now?: () => Date, queue?: unknown, reader?: unknown, symbols?: unknown, drawQueue?: unknown, drawChart?: unknown }) => Promise<void>
 let app: string
 let backend: string
 let closed: string
@@ -49,6 +49,7 @@ const state = {
   attribution: 'Source: Deutscher Wetterdienst' as unknown,
   license: { name: 'Creative Commons Attribution 4.0 International' } as unknown,
   rows: null as unknown[] | null,
+  units: null as Record<string, string> | null,
 }
 
 // the forecast of the run: hourly from the hour after its issue, with a weather code, as MOSMIX-L has
@@ -77,7 +78,7 @@ function valuesAnswer() {
     metadata: {
       data_updated_at: state.issue,
       provider: { attribution: state.attribution, license: state.license },
-      parameters: [...Object.entries(FORECAST_UNITS), ['weather_significant', 'sign [0..95]']].map(([name, unit]) => ({ name, unit })),
+      parameters: [...Object.entries(state.units ?? FORECAST_UNITS), ['weather_significant', 'sign [0..95]']].map(([name, unit]) => ({ name, unit })),
       warnings: state.valuesWarnings,
     },
     values: state.rows ?? ROWS,
@@ -174,9 +175,9 @@ beforeAll(async () => {
   await close(deadServer)
 
   // each test has a route of its own, so that what one kept is not served to the next
-  mount = async ({ now, queue, reader, symbols } = {}) => {
+  mount = async ({ now, queue, reader, symbols, drawQueue, drawChart } = {}) => {
     const router = h3.createApp()
-    router.use('/meteogram.svg', meteogramSvgHandler({ now: now ?? (() => new Date(clock)), symbols: (symbols as never) ?? symbolFiles, ...(queue ? { queue: queue as never } : {}), ...(reader ? { reader: reader as never } : {}) }))
+    router.use('/meteogram.svg', meteogramSvgHandler({ now: now ?? (() => new Date(clock)), symbols: (symbols as never) ?? symbolFiles, ...(queue ? { queue: queue as never } : {}), ...(reader ? { reader: reader as never } : {}), ...(drawQueue ? { drawQueue: drawQueue as never } : {}), ...(drawChart ? { drawChart: drawChart as never } : {}) }))
     // the route of the map and the page, to see what the image's reads do to it
     router.use('/_ghcn/annual', ghcnAnnualHandler({ source: createAnnualSource({ reader: backendReader }) }))
     const server = createServer(h3.toNodeListener(router))
@@ -189,7 +190,7 @@ beforeEach(async () => {
   seen.length = 0
   answer = null
   clock = NOW
-  Object.assign(state, { station: { ...STATION }, issue: ISSUE, stationWarnings: [], valuesWarnings: [], attribution: 'Source: Deutscher Wetterdienst', license: { name: 'Creative Commons Attribution 4.0 International' }, rows: null })
+  Object.assign(state, { station: { ...STATION }, issue: ISSUE, stationWarnings: [], valuesWarnings: [], attribution: 'Source: Deutscher Wetterdienst', license: { name: 'Creative Commons Attribution 4.0 International' }, rows: null, units: null })
   config.apiBase = `${backend}/api`
   await mount()
 })
@@ -556,6 +557,20 @@ describe('what the request may be', () => {
     expect(same.text).toContain(`fill="${STATIC_CHART_THEMES.dark.paper}"`)
   })
 
+  it('keeps one image for a list of panels written in any order, with a panel twice: the key is the panels in the page\'s order, once each, so the drawing is made once', async () => {
+    const { drawForecastChart } = await import('../../server/utils/meteogramSvg')
+    const drawn: string[] = []
+    await mount({ drawChart: (forecast: never, request: { panels: string[] }) => {
+      drawn.push(request.panels.join(','))
+      return drawForecastChart(forecast, request as never)
+    } })
+    const first = await raw('/meteogram.svg?station=10147&panels=wind,temp')
+    for (const list of ['temp,wind', 'wind,temp,wind', 'temp,temp,wind', ' wind , temp'])
+      expect((await raw(`/meteogram.svg?station=10147&panels=${encodeURIComponent(list)}`)).text, list).toBe(first.text)
+
+    expect(drawn).toEqual(['temp,wind'])
+  })
+
   it('draws a failure at the width asked for where the width is valid, and at the default where it is not, in the theme asked for', async () => {
     const wide = await raw('/meteogram.svg?station=10147&width=1000&hours=1')
     const odd = await raw('/meteogram.svg?station=10147&width=3000&hours=1')
@@ -634,6 +649,7 @@ describe('a station that is not there, and a backend that is not well', () => {
     [[{ code: 'station-skipped' }]],
     [[]],
     [[{ code: 'unknown-station' }, { code: 'file-skipped' }]],
+    [[{ code: 'unknown-station' }, { code: 'station-skipped' }]],
   ])('does not call a list of stations that is empty for another reason (%j) an absence: a 502, not remembered, and the next request reads again', async (warnings) => {
     state.station = null
     state.stationWarnings = warnings
@@ -912,6 +928,41 @@ describe('what is in the image of what the backend wrote', () => {
     expect(text).toContain('Model run')
   })
 
+  it('holds the units the backend names to the XML Char filter too: they reach the axes of the chart as ECharts writes them, so the document is filtered whole', async () => {
+    state.units = { ...FORECAST_UNITS, temperature_air_2m: '°C\u0001', wind_speed: 'm\u0007/s\uFFFE' }
+    const { status, text } = await raw('/meteogram.svg?station=10147')
+
+    expect(status).toBe(200)
+    expect(onlyXmlChars(text)).toBe(true)
+    expect(wellFormed(text)).toBe(true)
+    // the unit is there, with what XML does not allow left out
+    expect(text).toContain('>°C<')
+    expect(text).toContain('>m/s<')
+  })
+
+  it('draws in the units the answer reports and not in the canonical ones: a temperature in °F and a speed in km/h are the axes\' titles and the scale of the series', async () => {
+    const canonical = (await raw('/meteogram.svg?station=10147&panels=temp,wind')).text
+    await mount()
+    state.units = { ...FORECAST_UNITS, temperature_air_2m: '°F', temperature_dew_point_2m: '°F', temperature_air_max_2m_last_12h: '°F', temperature_air_min_2m_last_12h: '°F', wind_speed: 'km/h', wind_gust_max_last_1h: 'km/h' }
+    const converted = (await raw('/meteogram.svg?station=10147&panels=temp,wind')).text
+
+    expect(canonical).toContain('>°C<')
+    expect(canonical).toContain('>m/s<')
+    expect(converted).toContain('>°F<')
+    expect(converted).toContain('>km/h<')
+    expect(converted).not.toContain('>°C<')
+    expect(converted).not.toContain('>m/s<')
+    expect(converted).not.toBe(canonical)
+  })
+
+  it('writes a station id of the backend\'s list as a line, cut: it is the backend\'s text, whatever the request asked for', async () => {
+    state.station = { ...STATION, station_id: `${'X'.repeat(40)}\n\t` }
+    const { text } = await raw('/meteogram.svg?station=10147')
+
+    expect(text).toContain('(XXXXXXXXXXXXXXX…)')
+    expect(text).not.toContain('XXXXXXXXXXXXXXXX')
+  })
+
   it('credits DWD by the words the answer says, and by the default where it says none', async () => {
     state.attribution = undefined
     state.license = null
@@ -1054,6 +1105,120 @@ describe('the queue of the route', () => {
     await vi.waitFor(() => expect(held.length).toBeGreaterThan(0))
     await release(Promise.all([...first, second]))
     expect(await second).toBe(200)
+  })
+})
+
+describe('the queue of the drawings', () => {
+  /** A drawing the test holds until it lets it go, and how many are under way and have been started */
+  function held() {
+    const gates: Array<() => void> = []
+    const state = { running: 0, maxRunning: 0, started: 0 }
+    return {
+      state,
+      release: () => gates.splice(0).forEach(open => open()),
+      draw: async (forecast: never, request: never) => {
+        const { drawForecastChart } = await import('../../server/utils/meteogramSvg')
+        state.started++
+        state.running++
+        state.maxRunning = Math.max(state.maxRunning, state.running)
+        try {
+          await new Promise<void>(resolve => gates.push(resolve))
+          return await drawForecastChart(forecast, request)
+        }
+        finally {
+          state.running--
+        }
+      },
+    }
+  }
+  const width = (index: number) => 400 + index
+
+  it('draws one image at a time and lets 8 wait for their turn, for 10 seconds at the most', async () => {
+    const { METEOGRAM_CONCURRENT_DRAWS, METEOGRAM_MAX_WAITING_DRAWS } = await import('../../server/utils/meteogramSvg')
+
+    expect([METEOGRAM_CONCURRENT_DRAWS, METEOGRAM_MAX_WAITING_DRAWS]).toEqual([1, 8])
+  })
+
+  it('refuses the 10th of a flood of distinct images of a station that is kept with the 503 image, no-store and with a Retry-After, and has built nothing for the 9 that wait: only one drawing is under way', async () => {
+    const gate = held()
+    await mount({ drawChart: gate.draw })
+    // the station is read and its first image drawn (by a test that lets it go at once), so that the flood has a forecast that is kept
+    const primed = raw('/meteogram.svg?station=10147&width=800')
+    await vi.waitFor(() => expect(gate.state.started).toBe(1))
+    gate.release()
+    expect((await primed).status).toBe(200)
+    gate.state.started = 0
+
+    const flood = Array.from({ length: 12 }, (_, index) => raw(`/meteogram.svg?station=10147&width=${width(index)}`))
+    // the first is drawn, 8 wait, and the other 3 are refused at once
+    const refused = await Promise.all(flood.slice(0).map(read => Promise.race([read, new Promise<null>(resolve => setTimeout(resolve, 500, null))]))).then(all => all.filter(Boolean))
+    expect(refused).toHaveLength(3)
+    for (const result of refused) {
+      expect(result!.status).toBe(503)
+      expect(result!.headers.get('cache-control')).toBe('no-store')
+      expect(result!.headers.get('retry-after')).toBe('10')
+      expect(titleOf(result!.text)).toMatch(/^Forecast unavailable: The forecast is not available just now/)
+    }
+    // one drawing started, and its model and option are the only ones: the others wait for their place before they build any
+    expect(gate.state.started).toBe(1)
+    expect(gate.state.running).toBe(1)
+    // an image that is kept is served while the queue is full, and a request that is wrong, and the other routes, are answered
+    expect((await raw('/meteogram.svg?station=10147&width=800')).status).toBe(200)
+    expect((await raw('/meteogram.svg?station=!')).status).toBe(422)
+    // the drawings go on one after the other
+    const done: Array<{ status: number }> = []
+    while (done.length < 9) {
+      gate.release()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(gate.state.maxRunning).toBe(1)
+      done.splice(0, done.length, ...(await Promise.all(flood.map(read => Promise.race([read, Promise.resolve(null)])))).filter((result): result is NonNullable<typeof result> => result !== null && result.status === 200))
+    }
+    expect(gate.state.maxRunning).toBe(1)
+    expect(gate.state.started).toBe(9)
+  })
+
+  it('has its own queue for each handler, and does not take a place of the reads: a read is made while the drawing is held', async () => {
+    const gate = held()
+    await mount({ drawChart: gate.draw })
+    const first = raw('/meteogram.svg?station=10147')
+    await vi.waitFor(() => expect(gate.state.started).toBe(1))
+    // another station is read while the first is being drawn
+    const second = raw(`/meteogram.svg?station=${station(1)}`)
+    await vi.waitFor(() => expect(reads('/values')).toHaveLength(2))
+    gate.release()
+    await vi.waitFor(() => expect(gate.state.started).toBe(2))
+    gate.release()
+    expect([(await first).status, (await second).status]).toEqual([200, 200])
+  })
+
+  it('gives a place up where the client has gone: the image of a request that waited and left is never drawn', async () => {
+    const gate = held()
+    await mount({ drawChart: gate.draw })
+    const first = raw('/meteogram.svg?station=10147&width=801')
+    await vi.waitFor(() => expect(gate.state.started).toBe(1))
+    const controller = new AbortController()
+    const left = fetch(`${app}/meteogram.svg?station=10147&width=802`, { signal: controller.signal }).catch(() => 'gone')
+    // its forecast is the first's, which is being read or kept: it waits for the drawing's place
+    await new Promise(resolve => setTimeout(resolve, 100))
+    controller.abort()
+    expect(await left).toBe('gone')
+    await new Promise(resolve => setTimeout(resolve, 50))
+    gate.release()
+    expect((await first).status).toBe(200)
+    await new Promise(resolve => setTimeout(resolve, 100))
+    gate.release()
+    expect(gate.state.started).toBe(1)
+  })
+
+  it('takes a queue the tests give: with no place to wait in, the second distinct image is refused while the first is drawn', async () => {
+    const { createLimiter } = await import('../../server/utils/ttlCache')
+    const gate = held()
+    await mount({ drawChart: gate.draw, drawQueue: createLimiter(1, { maxWaiting: 0 }) })
+    const first = raw('/meteogram.svg?station=10147&width=801')
+    await vi.waitFor(() => expect(gate.state.started).toBe(1))
+    expect((await raw('/meteogram.svg?station=10147&width=802')).status).toBe(503)
+    gate.release()
+    expect((await first).status).toBe(200)
   })
 })
 

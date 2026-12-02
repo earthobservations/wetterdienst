@@ -64,6 +64,12 @@ import { assetSymbolFiles, symbolSources } from './yrSymbols'
 // The route is not counted by the limit per client (`server/utils/rateLimit.ts`): a refusal would be a 429 with a JSON body where an image stands. What a client can cost
 // the backend is bounded otherwise: the reads wait in a queue of their own (`METEOGRAM_CONCURRENT_READS` running, `METEOGRAM_MAX_WAITING_READS` waiting; one more is a 503 with
 // a `Retry-After`), apart from the queues of the other image routes and the `/_ghcn` routes, and each read has a place of its own.
+//
+// The drawing is work of the process, not of the backend, and is synchronous (about 20 ms of the event loop, and the model and option of the chart in memory while it runs):
+// a client that asks for many distinct images of a station that is kept (a width, hours, language and panels each) would have every request build its model and wait at the
+// import of ECharts, which stalled the server for seconds and held hundreds of megabytes (measured on the built app, GH-4592). So it has a queue of its own, one drawing at a
+// time (`METEOGRAM_MAX_WAITING_DRAWS` waiting, 10 seconds at the most; one more is the same 503 image with a `Retry-After`), and the model and the option are built inside its
+// place, never before it. An image that is kept is served before any of it.
 
 /** The hours between two runs of MOSMIX-L */
 export const METEOGRAM_RUN_SECONDS = 6 * 60 * 60
@@ -83,6 +89,10 @@ export const METEOGRAM_ABSENT_ENTRIES = 500
 export const METEOGRAM_CONCURRENT_READS = 2
 export const METEOGRAM_MAX_WAITING_READS = 8
 const METEOGRAM_MAX_WAIT_MS = 30_000
+/** How many drawings this route makes at once (one: they are synchronous), how many wait for their turn, and for how long (10 seconds at the most) */
+export const METEOGRAM_CONCURRENT_DRAWS = 1
+export const METEOGRAM_MAX_WAITING_DRAWS = 8
+const METEOGRAM_MAX_DRAW_WAIT_MS = 10_000
 
 /** The panels of the page's `panels` the image can show: the snow forecast has a request of its own and no station of the widget's has it */
 export const METEOGRAM_PANELS = ['temp', 'wind', 'precip', 'cloud', 'pressure'] as const satisfies readonly PanelToggle[]
@@ -285,6 +295,10 @@ interface Handlers {
   reader?: (apiBase: string, requestId: string, signal?: AbortSignal) => BackendRead
   /** The queue this route's reads wait in; the tests give a smaller or a larger one */
   queue?: ReadQueue
+  /** The queue this route's drawings wait in (one at a time); the tests give a smaller or a larger one */
+  drawQueue?: ReadQueue
+  /** Draws the chart of a forecast, as `drawForecastChart` does; the tests count and hold the drawings */
+  drawChart?: typeof drawForecastChart
   /** The clock, which decides how long a forecast is kept and how long a browser may keep the image; the tests move it */
   now?: () => Date
   /** The files of Yr's symbols; the tests read them from the folder of the app */
@@ -388,6 +402,8 @@ export function meteogramSvgHandler({
   queue = createLimiter(METEOGRAM_CONCURRENT_READS, { maxWaiting: METEOGRAM_MAX_WAITING_READS, maxWaitMs: METEOGRAM_MAX_WAIT_MS }),
   now = () => new Date(),
   symbols = assetSymbolFiles,
+  drawQueue = createLimiter(METEOGRAM_CONCURRENT_DRAWS, { maxWaiting: METEOGRAM_MAX_WAITING_DRAWS, maxWaitMs: METEOGRAM_MAX_DRAW_WAIT_MS }),
+  drawChart = drawForecastChart,
 }: Handlers = {}) {
   const clock = () => now().getTime()
   // what the backend answered for a station, for any number of images of it (any theme, width, hours and language): the expensive part. It lives until its run's next is due
@@ -468,7 +484,7 @@ export function meteogramSvgHandler({
 
   /** Draws a forecast: the page's chart in the theme and the width, with its heading, symbols and credits */
   async function draw(forecast: MeteogramForecast, request: MeteogramRequest): Promise<MeteogramImage> {
-    const drawn = await drawForecastChart(forecast, request)
+    const drawn = await drawChart(forecast, request)
     const body = forecastImage(drawn, forecast, request, await symbolsOf(request.theme === 'dark'))
     return { body, etag: imageEtag(body), expiresAt: forecast.expiresAt }
   }
@@ -480,7 +496,9 @@ export function meteogramSvgHandler({
       if (absent.has(missing))
         throw new StationNotFoundError()
       try {
-        return await draw(await forecasts.get(request.station, run => readForecast(request, requestId, run), abort), request)
+        // the forecast is read first, in the places of the reads; the drawing then waits for its own, and builds the model and the option inside it
+        const forecast = await forecasts.get(request.station, run => readForecast(request, requestId, run), abort)
+        return await drawQueue(() => draw(forecast, request), abort)
       }
       catch (failed) {
         // remembered for a few minutes, so that a loop over ids costs the backend one read each

@@ -61,9 +61,12 @@ describe('the forecast image is the page\'s chart', { timeout: 30_000 }, () => {
     document.body.innerHTML = ''
     document.documentElement.classList.remove('dark')
     document.body.style.fontFamily = ''
+    await useNuxtApp().$i18n.setLocale('en')
   })
 
-  async function pageSvg(name: 'light' | 'dark') {
+  async function pageSvg(name: 'light' | 'dark', language: 'en' | 'de' = 'en') {
+    // the language of the page: its day names, hours, dates and decimal separators are those of the language (`formatLanguage` and `locale`)
+    await useNuxtApp().$i18n.setLocale(language)
     scheme.current = name
     // the page draws in the face of its body, which is the image's here, so that the two are of one font
     document.body.style.fontFamily = IMAGE_FONT_FAMILY
@@ -84,10 +87,9 @@ describe('the forecast image is the page\'s chart', { timeout: 30_000 }, () => {
     return ssr().svg()
   }
 
-  it.each(['light', 'dark'] as const)('draws the same SVG in the %s scheme: the series, their colours, the axes, the hours, the symbols and the words', async (name) => {
-    const page = await pageSvg(name)
+  it.each([['light', 'en'], ['dark', 'en'], ['light', 'de'], ['dark', 'de']] as const)('draws the same SVG in the %s scheme in %s: the series, their colours, the axes, the hours, the symbols and the words', async (name, language) => {
+    const page = await pageSvg(name, language)
     const { loadEcharts } = await vi.importActual<typeof import('~/utils/echarts-loader')>('~/utils/echarts-loader')
-    const language = useNuxtApp().$i18n.locale.value as 'en'
     const drawn = await drawForecastChart(
       { station: { id: '10384', name: 'HAMBURG-FU.', ...STATION }, series: buildSeries(ROWS as never), units: FORECAST_UNITS, attribution: '', license: null, run: null, expiresAt: 0 },
       { station: '10384', theme: name, width: 800, hours: 48, language, panels: METEOGRAM_PANELS },
@@ -100,6 +102,8 @@ describe('the forecast image is the page\'s chart', { timeout: 30_000 }, () => {
     expect(drawn.chart).toContain('wetterdienst-symbol:')
     expect(drawn.drawing.model.panels).toEqual(expect.arrayContaining(['wind', 'precip', 'thunder', 'cloud', 'temp', 'pressure']))
     expect(drawn.chart).toContain(name === 'dark' ? 'rgb(220,227,238)' : 'rgb(30,43,66)')
+    // the language is the page's: German days and dates and its decimal separator are in the drawing, English ones are not
+    expect(drawn.chart).toContain(language === 'de' ? '>Do 01.10.<' : '>Thu 01/10<')
   })
 
   it('draws a different SVG where the hours, the panels or the width are not the page\'s: the comparison is not blind', async () => {

@@ -1,6 +1,6 @@
 import type { ChartTheme } from './chart-theme'
 import type { YrSymbol } from './weather-symbols'
-import { clampSize, escapeSvgText, fitSvgText, tidyText } from './svg-text'
+import { clampSize, escapeSvgText, fitSvgText, stripNonXmlChars, tidyText } from './svg-text'
 
 /**
  * The forecast chart as an SVG document the app's server answers at `/meteogram.svg` (GH-4583), for a place that can show an image and not a page
@@ -162,14 +162,15 @@ export function meteogramSvg(input: MeteogramSvgInput): string {
   const heading = `<text x="10" y="22" ${font} font-size="15" font-weight="bold" fill="${theme.textStrong}">${escapeSvgText(fitSvgText(name, width - 20 - 70, 15))}`
     + `<tspan font-weight="normal" font-size="12" fill="${theme.textMuted}"> ${escapeSvgText(`(${stationId})`)}</tspan></text>`
   const lines = footer.map((line, index) => `<text x="10" y="${HEADING_HEIGHT + height + 15 + index * 14}" ${font} font-size="11" fill="${theme.textMuted}">${escapeSvgText(fitSvgText(line, width - 20, 11))}</text>`)
-  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${total}" viewBox="0 0 ${width} ${total}" role="img" aria-labelledby="title desc">`
+  // the whole document, not only the texts escaped above: ECharts writes the units and labels it is given (a backend's `°C\u0001`) as they are
+  return stripNonXmlChars(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${total}" viewBox="0 0 ${width} ${total}" role="img" aria-labelledby="title desc">`
     + `<title id="title">${escapeSvgText(title)}</title><desc id="desc">${escapeSvgText(description)}</desc>`
     + `<defs>${used.map(definition).join('')}</defs>`
     + `<rect width="${width}" height="${total}" fill="${theme.paper}"/>${
       heading
     }<g transform="translate(0 ${HEADING_HEIGHT})">${svg}</g>${
       lines.join('')
-    }</svg>`
+    }</svg>`)
 }
 
 /** The colours of the image that tells a failure, in each theme: a paper, its border, the heading and the second line */

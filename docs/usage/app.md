@@ -358,14 +358,14 @@ The server keeps what it read of a station until the **next run is due**, six ho
 the same time (at most 60 stations and 120 images, the one used longest ago going first), so that every view between two runs, in any size, theme and
 language, asks the backend once for the station. The answer carries `Cache-Control: public, max-age=` what is left of that time, so that a browser or
 proxy never holds an image beyond the next run, and an `ETag` that is a hash of the image (it names the run in its text, so it changes with the run;
-a request that holds it is a `304`). DWD publishes a run an hour or two after its issue: where the next run is due and the backend still has the old one, the
+a request that holds it is a `304`). The backend itself reads the newest MOSMIX run through a listing it keeps for 5 minutes, so an image can lag a new run by up to about 15 minutes (those 5 and the up to 10 of the overdue case below). DWD publishes a run an hour or two after its issue: where the next run is due and the backend still has the old one, the
 server keeps the old forecast for 10 minutes only and asks again, and the image says which run it is of; a forecast whose answer names no run is kept for 5 minutes.
 Only a forecast that is whole is kept: a station the backend does not know, an answer that says a listing of DWD's server was skipped, one with no values, or one that is no answer is passed on
 as a failure and read again by the next request, and a station that is not there is remembered for five minutes only.
 
 Each image takes two reads of the backend, the station (its name and position, which the time zone and the bands of daylight are worked out from) and its values, made side by side, each in a place of
 a queue of the route's own, apart from the queues of the other image routes and the `/_ghcn` routes: two run at a time and eight wait, for 30 seconds at the most, and a read beyond that is a `503`
-image with a `Retry-After` of 10 seconds. A read whose client has closed the connection is given up, unless another client waits for the same station. The route is not counted by the limit per client
+image with a `Retry-After` of 10 seconds. A read whose client has closed the connection is given up, unless another client waits for the same station. The drawing has a queue of its own as well, one image at a time (it is synchronous work, some 20 ms, and holds the chart's model and option while it runs) with eight waiting for 10 seconds at the most, and the model and option are built inside its place: a client that asks for many distinct images (a width, hours, language and panels each) of a station that is kept gets the `503` image with a `Retry-After` of 10 seconds for what does not fit, while an image that is kept, and every other route, is answered at once. The route is not counted by the limit per client
 (a refusal would be a `429` with a JSON body where an image stands). Every answer, a failure and a `304` too, carries
 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`, `X-Content-Type-Options: nosniff` and the `X-Request-ID` of the request.
 
