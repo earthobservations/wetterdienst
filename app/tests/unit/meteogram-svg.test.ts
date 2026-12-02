@@ -134,6 +134,10 @@ describe('tidyChart', () => {
     expect(tidyChart(chart(37))).toBe('<svg><clipPath id="chart-c0"><rect/></clipPath><g clip-path="url(#chart-c0)"><path d="M0 0"/></g></svg>')
   })
 
+  it('leaves no style rule behind, also one that taking out another would put together', () => {
+    expect(tidyChart('<svg><sty<style>a</style>le>b{}</style></svg>')).toBe('<svg></svg>')
+  })
+
   it('drops the attributes ECharts keeps for a page\'s interaction, and nothing else of a tag', () => {
     expect(tidyChart('<path d="M0 0" ecmeta_ssr_type="chart" ecmeta_data_index="4" fill="none" pointer-events="visible"/>')).toBe('<path d="M0 0" fill="none" pointer-events="visible"/>')
   })

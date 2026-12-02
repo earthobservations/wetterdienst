@@ -101,8 +101,13 @@ export function placeSymbols(chart: string, has: (symbol: string) => boolean): {
  * page's interaction) and its `ecmeta_*` attributes are left out, which an image has no use for.
  */
 export function tidyChart(chart: string): string {
-  return chart
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '')
+  // the style rules are taken out until none is left, so that one left behind by taking out another (`<sty<style></style>le>`) goes too
+  let unstyled = chart
+  for (let before = ''; before !== unstyled;) {
+    before = unstyled
+    unstyled = unstyled.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, '')
+  }
+  return unstyled
     .replace(/\bzr\d+-/g, 'chart-')
     .replace(/<[^<>]*>/g, tag => tag.replace(/\s(?:ecmeta_\w+|class)="[^"]*"/g, ''))
 }
