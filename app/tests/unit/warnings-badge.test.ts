@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { zoneOfPosition } from '../../app/utils/station-zone'
 import { inGermany } from '../../app/utils/uv-pollen'
 import { inWarningBox, LEVEL_STYLES } from '../../app/utils/warnings'
-import { BADGE_FILLS, badgeFactsOf, badgeLabel, badgeSvg, badgeTextWidth, contrastRatio, failureBadge, inkOn, LEVEL_FILLS, outsideBadge, placeAtSea, placeInCoverage, placeText, warningsBadge } from '../../app/utils/warnings-badge'
+import { BADGE_FILLS, badgeFactsOf, badgeLabel, badgeSvg, badgeTextWidth, contrastRatio, failureBadge, inkOn, LEVEL_FILLS, MAX_BADGE_VALUE, outsideBadge, placeInCoverage, placeText, pointZone, warningsBadge } from '../../app/utils/warnings-badge'
 import { ALERTS, alertsAnswer } from '../helpers/warnings-answer'
 
 // The badge of DWD's warnings as an SVG (GH-4582), made of the app's own reading of the answer of `alerts` and in DWD's colours.
@@ -116,51 +116,49 @@ describe('the place', () => {
     expect(badgeLabel({ name: 'x'.repeat(100) }).endsWith('…')).toBe(true)
   })
 
-  it('is covered by DWD\'s warnings in Germany by its border, and at sea, and a name has no point to refuse', () => {
+  it('is covered inside the box of the network and nowhere outside it, and a name has no point to refuse', () => {
     expect(placeInCoverage(POINT)).toBe(true)
     expect(placeInCoverage({ latitude: 48.85, longitude: 2.35 })).toBe(false)
+    expect(placeInCoverage({ latitude: 57, longitude: 7 })).toBe(false)
     expect(placeInCoverage({ name: 'Paris' })).toBe(true)
-    // the sea of the box: the German Bight
-    expect(placeInCoverage({ latitude: 54.5, longitude: 7.0 })).toBe(true)
-  })
-
-  it('is at sea where the zone of the position is the open sea, `Etc/GMT`, and nowhere else: not on land, not on the coast, not in the waters the zone of Germany holds', () => {
-    expect(placeAtSea(SEA)).toBe(true)
-    expect(placeAtSea({ latitude: 55.5, longitude: 5.0 })).toBe(true)
-    for (const [latitude, longitude] of [[53.55, 9.99], [54.18, 7.89], [55.02, 8.43], [53.87, 8.7], [53.63, 7.16], [53.75, 7.4], [54.2, 7.8], [54.6, 14.0]])
-      expect(placeAtSea({ latitude: latitude!, longitude: longitude! }), `${latitude}, ${longitude}`).toBe(false)
-    // a name has no point
-    expect(placeAtSea({ name: 'Nordsee' })).toBe(false)
+    // the box's edges are in
+    expect(placeInCoverage({ latitude: 47, longitude: 3 })).toBe(true)
+    expect(placeInCoverage({ latitude: 56, longitude: 16 })).toBe(true)
+    expect(placeInCoverage({ latitude: 56.01, longitude: 16 })).toBe(false)
   })
 
   it.each([
     ['Amsterdam', 52.37, 4.9],
-    ['Brussels', 50.85, 4.35],
-    ['Copenhagen', 55.68, 12.57],
-    ['Prague', 50.08, 14.43],
     ['Zürich', 47.37, 8.54],
-    ['Strasbourg', 48.58, 7.75],
-    ['Innsbruck', 47.27, 11.39],
-  ])('is not covered in %s, which the box holds', (_name, latitude, longitude) => {
+    ['Prague', 50.08, 14.43],
+    ['Heringsdorf, which the zone reads as Warsaw', 53.95, 14.17],
+    ['Füssen, which it reads as Vienna', 47.57, 10.7],
+    ['Furth im Wald, which it reads as Prague', 49.31, 12.84],
+  ])('is covered at %s: the box holds it, and the backend is asked whatever the zone says', (_name, latitude, longitude) => {
     expect(inWarningBox({ latitude, longitude })).toBe(true)
-    expect(placeInCoverage({ latitude, longitude })).toBe(false)
-  })
-
-  it.each([
-    ['Görlitz', 51.15, 14.99],
-    ['Kehl', 48.57, 7.82],
-    ['Konstanz', 47.66, 9.18],
-    ['Passau', 48.57, 13.43],
-    ['Helgoland', 54.18, 7.89],
-  ])('is covered right inside the border, at %s', (_name, latitude, longitude) => {
     expect(placeInCoverage({ latitude, longitude })).toBe(true)
   })
 
-  it('is covered by the border of the same lookup the UV and pollen panel uses, for every point of a grid of the box: the two never disagree about Germany on land', () => {
+  it('is told by the zone of its position: Germany\'s, the open sea, or any other', () => {
+    expect(pointZone(POINT)).toBe('germany')
+    expect(pointZone({ latitude: 47.69, longitude: 8.69 })).toBe('other')
+    expect(pointZone(SEA)).toBe('sea')
+    expect(pointZone({ latitude: 55.5, longitude: 5.0 })).toBe('sea')
+    expect(pointZone({ latitude: 52.37, longitude: 4.9 })).toBe('other')
+    expect(pointZone({ latitude: 53.95, longitude: 14.17 })).toBe('other')
+    for (const [latitude, longitude] of [[54.18, 7.89], [55.02, 8.43], [53.87, 8.7], [53.63, 7.16], [53.75, 7.4], [54.2, 7.8], [54.6, 14.0]])
+      expect(pointZone({ latitude: latitude!, longitude: longitude! }), `${latitude}, ${longitude}`).toBe('germany')
+    // a name has no point
+    expect(pointZone({ name: 'Nordsee' })).toBeNull()
+  })
+
+  it('is Germany\'s by the zone where the UV and pollen panel\'s inGermany says so, for every point of a grid of the box, and the open sea where the zone is Etc/GMT', () => {
     for (let latitude = 47; latitude <= 56; latitude += 0.5) {
       for (let longitude = 3; longitude <= 16; longitude += 0.5) {
         const zone = zoneOfPosition(latitude, longitude)
-        expect(placeInCoverage({ latitude, longitude }), `${latitude}, ${longitude} (${zone})`).toBe(inGermany({ latitude, longitude }) || zone.startsWith('Etc/GMT'))
+        const found = pointZone({ latitude, longitude })
+        expect(found === 'germany', `${latitude}, ${longitude} (${zone})`).toBe(inGermany({ latitude, longitude }))
+        expect(found === 'sea', `${latitude}, ${longitude} (${zone})`).toBe(zone.startsWith('Etc/GMT'))
       }
     }
   })
@@ -171,6 +169,39 @@ describe('warningsBadge', () => {
     const badge = warningsBadge(facts([]), POINT, NOW)
 
     expect(badge).toMatchObject({ label: 'DWD · 53.55, 9.99', value: 'no warnings', fill: BADGE_FILLS.clear })
+  })
+
+  it.each([
+    ['Amsterdam', { latitude: 52.37, longitude: 4.9 }],
+    ['Zürich', { latitude: 47.37, longitude: 8.54 }],
+    ['Prague', { latitude: 50.08, longitude: 14.43 }],
+    ['Heringsdorf, which the zone reads as Warsaw', { latitude: 53.95, longitude: 14.17 }],
+    ['Hiddensee, as Copenhagen', { latitude: 54.57, longitude: 13.1 }],
+    ['Füssen, as Vienna', { latitude: 47.57, longitude: 10.7 }],
+    ['Furth im Wald, as Prague', { latitude: 49.31, longitude: 12.84 }],
+    ['the Pomeranian Bay', { latitude: 54.0, longitude: 14.3 }],
+    ['the Kiel Bight', { latitude: 54.6, longitude: 10.4 }],
+  ])('says "none found" in blue, never green and never "Germany only", for %s where nothing matched: the point may lie outside DWD\'s area', (_name, point) => {
+    const badge = warningsBadge(facts([]), point, NOW)
+
+    expect(badge).toMatchObject({ value: 'none found', fill: BADGE_FILLS.info })
+    expect(badge.desc).toContain('The point may lie outside DWD\'s area')
+    expect(badge.desc).toContain('this is no all-clear')
+    // with no matter of unmatched warnings
+    expect(warningsBadge({ ...facts([]), unmatched: 3 }, point, NOW).value).toBe('none found')
+  })
+
+  it('shows the warnings found for a point whatever its zone says: a red warning in Heringsdorf is shown, not "Germany only"', () => {
+    const badge = warningsBadge(facts([THUNDER]), { latitude: 53.95, longitude: 14.17 }, NOW)
+
+    expect(badge.value).toBe('1 warning, red')
+    expect(badge.fill).toBe(LEVEL_FILLS[3])
+    expect(warningsBadge(facts([PRELIMINARY]), { latitude: 52.37, longitude: 4.9 }, NOW).value).toBe('preliminary info')
+  })
+
+  it('is green for Kleinwalsertal and Jungholz, which the zone reads as Germany\'s: Austrian places reached from Germany only, an accepted fuzz of the border', () => {
+    expect(warningsBadge(facts([]), { latitude: 47.35, longitude: 10.15 }, NOW).value).toBe('no warnings')
+    expect(warningsBadge(facts([]), { latitude: 47.52, longitude: 10.43 }, NOW).value).toBe('no warnings')
   })
 
   it('says "none found" in blue, not "no warnings", for a point at sea where the backend counts warnings in force that have no polygon', () => {
@@ -238,13 +269,34 @@ describe('warningsBadge', () => {
     expect(warningsBadge(facts([FOG, { ...THUNDER, onsetHours: 2, endHours: 8 }]), POINT, NOW + 2 * 3_600_000).value).toBe('2 warnings, red')
   })
 
+  it('writes a level DWD gives none of as `level n/a` in the value, so that the longest value, with a higher level announced after it, is not cut', () => {
+    const unknown = Array.from({ length: 12 }, (_, index) => ({ ...FOG, alert_id: `u-${index}`, severity: 'Unknown' }))
+    const badge = warningsBadge(facts([...unknown, { ...THUNDER, severity: 'Extreme', onsetHours: 2 }]), POINT, NOW)
+
+    expect(badge.value).toBe('12 warnings, level n/a · dark red announced')
+    expect(badge.value.length).toBeLessThanOrEqual(MAX_BADGE_VALUE)
+    // drawn whole, not cut with an ellipsis
+    expect(badgeSvg(badge)).toContain('>12 warnings, level n/a · dark red announced</text>')
+    // and the description keeps the long words
+    expect(badge.desc).toContain('The highest level in force: the level is not given.')
+    // announced alone, with no level: `level n/a` too, and the description says the long words
+    const announcedUnknown = warningsBadge(facts([{ ...FOG, severity: 'Unknown', onsetHours: 2 }]), POINT, NOW)
+    expect(announcedUnknown.value).toBe('1 announced, level n/a')
+    expect(announcedUnknown.desc).toContain('The highest level announced: the level is not given.')
+    // the most that a value can be: three digits of warnings of no level and a dark red announced
+    const longest = warningsBadge(facts([...Array.from({ length: 100 }, (_, index) => ({ ...FOG, alert_id: `u-${index}`, severity: 'Unknown' })), { ...THUNDER, severity: 'Extreme', onsetHours: 2 }]), POINT, NOW)
+    expect(longest.value).toBe('100 warnings, level n/a · dark red announced')
+    expect(longest.value.length).toBeLessThanOrEqual(MAX_BADGE_VALUE)
+    expect(badgeSvg(longest)).not.toContain('…')
+  })
+
   it('draws a level of every kind in its colour and with its own word', () => {
     const word = (severity: string) => warningsBadge(facts([{ ...FOG, severity }]), POINT, NOW).value
     expect(word('Minor')).toBe('1 warning, yellow')
     expect(word('Moderate')).toBe('1 warning, orange')
     expect(word('Severe')).toBe('1 warning, red')
     expect(word('Extreme')).toBe('1 warning, dark red')
-    expect(word('Unknown')).toBe('1 warning, level not given')
+    expect(word('Unknown')).toBe('1 warning, level n/a')
   })
 
   it('has the issue\'s time and DWD\'s credit line and licence in the description', () => {

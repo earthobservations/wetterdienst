@@ -253,11 +253,11 @@ describe('the badge of a point', () => {
     expect(parts.desc).toContain('Also 1 message of preliminary information on severe weather.')
   })
 
-  it('names the level where DWD gives none: grey, and "level not given"', async () => {
+  it('names the level where DWD gives none: grey, "level n/a" in the value and "not given" in the description', async () => {
     alerts = [{ ...FOG, severity: 'Unknown' }]
     const parts = badge((await raw(`/warnings.svg?${POINT}`)).text)
 
-    expect(parts.value).toBe('1 warning, level not given')
+    expect(parts.value).toBe('1 warning, level n/a')
     expect(parts.fill).toBe(LEVEL_FILLS.unknown)
     expect(parts.desc).toContain('The highest level in force: the level is not given.')
   })
@@ -417,11 +417,11 @@ describe('a place outside Germany', () => {
     expect(headers.get('etag')).toMatch(/^"[\w-]{27}"$/)
   })
 
-  it.each([
+  const NEIGHBOURS = [
     ['Amsterdam', 'lat=52.37&lon=4.9'],
     ['Brussels', 'lat=50.85&lon=4.35'],
     ['Copenhagen', 'lat=55.68&lon=12.57'],
-    ['Prague', 'lat=50.08&lon=14.43'],
+    ['Prague, which the box holds', 'lat=50.08&lon=14.43'],
     ['Zürich', 'lat=47.37&lon=8.54'],
     ['Strasbourg', 'lat=48.58&lon=7.75'],
     ['Innsbruck', 'lat=47.27&lon=11.39'],
@@ -431,12 +431,53 @@ describe('a place outside Germany', () => {
     ['Kreuzlingen, next to Konstanz', 'lat=47.65&lon=9.17'],
     ['Zgorzelec, next to Görlitz', 'lat=51.15&lon=15.01'],
     ['a point of France that is in the box', 'lat=47.5&lon=3.5'],
-  ])('says "Germany only" for %s, which the box of the network holds and Germany does not, and asks the backend nothing', async (_name, query) => {
-    const { text } = await raw(`/warnings.svg?${query}`)
+  ] as const
+  /** Towns of Germany that the zone of the position reads as a neighbour's, and waters it reads so too */
+  const FUZZ = [
+    ['Heringsdorf, on Usedom: Warsaw', 'lat=53.95&lon=14.17'],
+    ['Bansin, on Usedom: Warsaw', 'lat=53.97&lon=14.13'],
+    ['Ahlbeck, on Usedom: Warsaw', 'lat=53.94&lon=14.19'],
+    ['Hiddensee: Copenhagen', 'lat=54.57&lon=13.1'],
+    ['Süderlügum: Copenhagen', 'lat=54.87&lon=8.93'],
+    ['Füssen: Vienna', 'lat=47.57&lon=10.7'],
+    ['Reichenau: Zurich', 'lat=47.69&lon=9.06'],
+    ['Furth im Wald: Prague', 'lat=49.31&lon=12.84'],
+    ['Philippsreut: Prague', 'lat=48.84&lon=13.69'],
+    ['the Kiel Bight: Copenhagen', 'lat=54.6&lon=10.4'],
+    ['the Pomeranian Bay: Warsaw', 'lat=54.0&lon=14.3'],
+  ] as const
 
-    expect(badge(text).value).toBe('Germany only')
-    expect(badge(text).fill).toBe(BADGE_FILLS.info)
-    expect(seen).toHaveLength(0)
+  it.each([...NEIGHBOURS, ...FUZZ])('asks the backend for %s, whatever the zone of its position says, and is blue "none found" where nothing matched: never green, never "Germany only"', async (_name, query) => {
+    const { status, text } = await raw(`/warnings.svg?${query}`)
+
+    expect(status).toBe(200)
+    const parts = badge(text)
+    expect(parts.value).toBe('none found')
+    expect(parts.fill).toBe(BADGE_FILLS.info)
+    expect(parts.desc).toContain('The point may lie outside DWD\'s area')
+    expect(parts.desc).toContain('this is no all-clear')
+    expect(reads()).toHaveLength(1)
+  })
+
+  it.each([...NEIGHBOURS, ...FUZZ])('shows the warning the backend found for %s, whatever the zone of its position says', async (_name, query) => {
+    alerts = [THUNDER]
+    const parts = badge((await raw(`/warnings.svg?${query}`)).text)
+
+    expect(parts.value).toBe('1 warning, red')
+    expect(parts.fill).toBe(LEVEL_FILLS[3])
+    expect(reads()).toHaveLength(1)
+  })
+
+  it('shows a red warning in Heringsdorf, not "Germany only", and a blue "none found" without one', async () => {
+    alerts = [THUNDER]
+    expect(badge((await raw('/warnings.svg?lat=53.95&lon=14.17&label=Heringsdorf')).text)).toMatchObject({ label: 'Heringsdorf', value: '1 warning, red' })
+    alerts = []
+    expect(badge((await raw('/warnings.svg?lat=53.95&lon=14.171&label=Heringsdorf')).text)).toMatchObject({ value: 'none found', fill: BADGE_FILLS.info })
+  })
+
+  it('is green for Kleinwalsertal and Jungholz, which the zone reads as Germany\'s: Austrian places reached from Germany only, an accepted fuzz of the border', async () => {
+    expect(badge((await raw('/warnings.svg?lat=47.35&lon=10.15')).text).value).toBe('no warnings')
+    expect(badge((await raw('/warnings.svg?lat=47.52&lon=10.43')).text).value).toBe('no warnings')
   })
 
   it.each([
@@ -454,12 +495,14 @@ describe('a place outside Germany', () => {
     expect(reads()).toHaveLength(1)
   })
 
-  it('asks the backend for a point at sea, where DWD warns for the German Bight and the Baltic, and for no point outside the box', async () => {
+  it('asks the backend for a point at sea, where DWD warns for the German Bight and the Baltic, and for no point outside the box: "Germany only" is for the box\'s outside alone', async () => {
     expect(badge((await raw('/warnings.svg?lat=54.5&lon=7.0')).text).value).toBe('no warnings')
     expect(reads()).toHaveLength(1)
-    // the sea of the box only: the box's own edges still apply
-    expect(badge((await raw('/warnings.svg?lat=57&lon=7.0')).text).value).toBe('Germany only')
-    expect(badge((await raw('/warnings.svg?lat=54.5&lon=2.5')).text).value).toBe('Germany only')
+    for (const outside of ['lat=57&lon=7.0', 'lat=54.5&lon=2.5', 'lat=46.9&lon=9', 'lat=50&lon=16.1', 'lat=48.85&lon=2.35']) {
+      const { text } = await raw(`/warnings.svg?${outside}`)
+      expect(badge(text).value, outside).toBe('Germany only')
+      expect(badge(text).fill).toBe(BADGE_FILLS.info)
+    }
     expect(reads()).toHaveLength(1)
   })
 })
@@ -684,6 +727,32 @@ describe('the headers', () => {
     expect(reads()).toHaveLength(1)
     // the answer is gone at 300 s: it is read again, and the badge is kept for the whole of the new 5 minutes
     expect(await maxAge(300)).toBe('public, max-age=300')
+    expect(reads()).toHaveLength(2)
+  })
+
+  it('never gives more than the 5 minutes where the clock went backwards, nor less than 0 where it is past the answer\'s life', async () => {
+    const { remainingSeconds } = await import('../../server/utils/warningsBadge')
+    const read = NOW
+    expect(remainingSeconds(read, read)).toBe(300)
+    expect(remainingSeconds(read, read + 100_000)).toBe(200)
+    expect(remainingSeconds(read, read + 299_000)).toBe(1)
+    expect(remainingSeconds(read, read + 299_999)).toBe(0)
+    // the edge of its life, and beyond it
+    expect(remainingSeconds(read, read + 300_000)).toBe(0)
+    expect(remainingSeconds(read, read + 301_000)).toBe(0)
+    expect(remainingSeconds(read, read + 3_600_000)).toBe(0)
+    // a clock that went backwards: not more than the 5 minutes
+    expect(remainingSeconds(read, read - 1000)).toBe(300)
+    expect(remainingSeconds(read, read - 10_000)).toBe(300)
+    expect(remainingSeconds(read, read - 3_600_000)).toBe(300)
+  })
+
+  it('sends 300 for a clock that went backwards after the read, and read again at the edge of the life', async () => {
+    await raw(`/warnings.svg?${POINT}`)
+    clock = NOW - 10_000
+    expect((await raw(`/warnings.svg?${POINT}`)).headers.get('cache-control')).toBe('public, max-age=300')
+    clock = NOW + 300_000
+    expect((await raw(`/warnings.svg?${POINT}`)).headers.get('cache-control')).toBe('public, max-age=300')
     expect(reads()).toHaveLength(2)
   })
 

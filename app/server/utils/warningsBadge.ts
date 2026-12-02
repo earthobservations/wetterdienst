@@ -24,7 +24,8 @@ import { AbortedError, createLimiter, TtlCache } from './ttlCache'
 //   name       an area of this name or a warn cell id, DWD's German names, as `alerts` takes it
 //   language   `en` (the default), `de`, `es`, `fr` or `mul`: the language of DWD's names of the events, in the description; the words of the badge are English
 //   label      the left part, where the place is not what it should say (up to 32 characters)
-// A point outside Germany and the sea round its coast (`placeInCoverage`) is answered "Germany only" and the backend is not asked.
+// A point outside the box of DWD's network (`placeInCoverage`) is answered "Germany only" and the backend is not asked; inside it the backend is always
+// asked, and what Germany's border is decides only the colour of a point that nothing matched (`pointZone`).
 //
 // Warnings change within minutes, and DWD's snapshot is renewed every 5: the server keeps what it read of a place for 5 minutes and no longer, so
 // that any number of views of one badge ask the backend once (at most `WARNINGS_MEMO_ENTRIES` places), and the answer carries an `ETag` (a
@@ -202,6 +203,16 @@ function backendQuery(request: WarningsBadgeRequest): Record<string, string> {
   }
 }
 
+/**
+ * What is left of the 5 minutes the server keeps an answer read at `readAt`, in whole seconds, from 0 to 300: a browser keeps the badge for that and
+ * no longer, so a badge is at most 10 minutes behind the backend's snapshot. A clock that went backwards does not give more than the 5 minutes, one that
+ * is past the answer's life (it is read again then) does not give less than 0.
+ */
+export function remainingSeconds(readAt: number, nowMs: number): number {
+  const left = Math.floor((readAt + WARNINGS_MAX_AGE_SECONDS * 1000 - nowMs) / 1000)
+  return Math.min(WARNINGS_MAX_AGE_SECONDS, Math.max(0, left))
+}
+
 /** The handler of `GET /warnings.svg` */
 export function warningsBadgeHandler({
   reader = backendReader,
@@ -232,12 +243,6 @@ export function warningsBadgeHandler({
     }, abort), signal)
   }
 
-  /** What is left of the 5 minutes the server keeps `read`, in whole seconds: a browser keeps the badge for that and no longer, so a badge is at most 10 minutes behind the backend's snapshot */
-  function remainingSeconds(read: ReadFacts): number {
-    const left = Math.floor((read.readAt + WARNINGS_MAX_AGE_SECONDS * 1000 - now().getTime()) / 1000)
-    return Math.min(WARNINGS_MAX_AGE_SECONDS, Math.max(0, left))
-  }
-
   function send(event: ImageEvent, requestId: string, badge: Badge, maxAge: number): string {
     const body = badgeSvg(badge)
     const etag = imageEtag(body)
@@ -265,11 +270,11 @@ export function warningsBadgeHandler({
     const closed = closedBy(event)
     try {
       const request = parseWarningsQuery(getQuery(event))
-      // DWD warns for Germany and the sea round it: for a point elsewhere no source of warnings covers it, which needs no read
+      // DWD warns for Germany and the sea round it: for a point outside the box of its network no source of warnings covers it, which needs no read
       if (!placeInCoverage(request))
         return send(event, requestId, outsideBadge(request), WARNINGS_OUTSIDE_MAX_AGE_SECONDS)
       const read = await factsOf(request, requestId, closed)
-      return send(event, requestId, warningsBadge(read.facts, request, now().getTime()), remainingSeconds(read))
+      return send(event, requestId, warningsBadge(read.facts, request, now().getTime()), remainingSeconds(read.readAt, now().getTime()))
     }
     catch (raised) {
       // the client has gone: nobody is left to tell
