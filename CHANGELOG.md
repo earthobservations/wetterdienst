@@ -110,6 +110,12 @@ Types of changes:
 
 ### Fixed
 
+- The "Did you mean" hint of an unknown parameter name no longer answers a statistic with another.
+  A name that states one (a leading `min(`, `max(`, `mean(` or `sum(`, as Frost's codes write
+  them, or a last token `_min`, `_max`, `_mean` or `_sum`) is answered with a parameter that has
+  that statistic in its name or source code, or with none: metno `min(relative_humidity` was
+  answered with the mean, rmi `precip_quantity_max` with `precipitation_amount`. The list of
+  names still follows (GH-4578)
 - `interpolate` and `summarize` read on for a parameter that has met no station yet. The walk
   ended once the parameters met so far were finished, so a parameter whose stations all lie
   further out than those (but within its own distance) came back with no value at all, and a

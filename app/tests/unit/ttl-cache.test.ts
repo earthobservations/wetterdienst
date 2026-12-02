@@ -25,6 +25,24 @@ describe('the cache', () => {
     expect(load).toHaveBeenCalledTimes(4)
   })
 
+  it('does not keep a value whose life `ttlOf` names as none, though the askers that waited for it have it, and it pushes no kept one out (GH-4581)', async () => {
+    const { now } = clock()
+    const cache = new TtlCache<{ keep: boolean }>({ ttlMs: 1000, maxEntries: 2, now, ttlOf: value => value.keep ? 1000 : 0 })
+    const load = vi.fn(async (keep: boolean) => ({ keep }))
+
+    await cache.get('a', () => load(true))
+    await cache.get('b', () => load(true))
+    const [first, second] = await Promise.all([cache.get('x', () => load(false)), cache.get('x', () => load(false))])
+    expect(first).toBe(second)
+    expect(load).toHaveBeenCalledTimes(3)
+    expect(cache.size).toBe(2)
+    expect(cache.has('x')).toBe(false)
+    await cache.get('x', () => load(false))
+    expect(load).toHaveBeenCalledTimes(4)
+    await cache.get('a', () => load(true))
+    expect(load).toHaveBeenCalledTimes(4)
+  })
+
   it('serves what it worked out until the entry expires, then works it out again', async () => {
     const { state, now } = clock()
     const cache = new TtlCache<number>({ ttlMs: 100, maxEntries: 10, now })

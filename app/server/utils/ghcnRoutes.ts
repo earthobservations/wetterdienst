@@ -110,9 +110,7 @@ function answerProblem(event: Parameters<Parameters<typeof defineEventHandler>[0
   if (raised instanceof AbortedError)
     return undefined
   // the queue of reads is full, or the read waited too long: the server is busy, which passes
-  const failure = raised instanceof QueueFullError || raised instanceof QueueTimeoutError
-    ? new UpstreamProblem(503, { type: 'urn:wetterdienst:problem:server-busy', title: 'Service Unavailable', status: 503, detail: 'The server is busy reading other stations. Try again in a moment.' }, BUSY_RETRY_AFTER_SECONDS)
-    : raised
+  const failure = busyProblem(raised) ?? raised
   if (!(failure instanceof UpstreamProblem))
     throw failure
   const problem = { instance: `urn:wetterdienst:request:${requestId}`, request_id: requestId, ...failure.problem }
@@ -146,19 +144,45 @@ function closedBy(event: Parameters<Parameters<typeof defineEventHandler>[0]>[0]
  */
 const limit = createLimiter(CONCURRENT_READS, { maxWaiting: MAX_WAITING_READS, maxWaitMs: MAX_WAIT_MS })
 
-/** The handler of `GET /_ghcn/annual` */
-export function ghcnAnnualHandler({ reader = backendReader }: Handlers = {}) {
+/** Reads a station's annual values, from the memory of the process or from the backend: what `GET /_ghcn/annual` answers, and the stripes of `/stripes.svg` are made of */
+export type AnnualSource = (apiBase: string, requestId: string, request: { kind: AnnualKind, station: string, unitTargets?: Record<string, string> }, signal?: AbortSignal, queue?: ReadQueue) => Promise<GhcnAnnualAnswer>
+
+/** A queue the reads of the backend wait in (`createLimiter`): the process's own, or one of a route that must not take the places of the others (`/stripes.svg`, GH-4581) */
+export type ReadQueue = ReturnType<typeof createLimiter>
+
+/**
+ * The reading of a station's annual values with the cache of them, at most `ANNUAL_ENTRIES` for `GHCN_TTL_MS`, and the queue of reads `limit`.
+ * One source is shared by `GET /_ghcn/annual` and `GET /stripes.svg` (`sharedAnnualSource`), so a station read for the one is not read again for the other.
+ */
+export function createAnnualSource({ reader = backendReader }: Handlers = {}): AnnualSource {
   // an answer read from the mirror (the `source-fallback` warning it carries) is held for 5 minutes, not 12 hours: the record of the
   // mirror may end months early, and the full one is wanted back when NCEI is (GH-4390)
   const cache = new TtlCache<GhcnAnnualAnswer>({ ttlMs: GHCN_TTL_MS, maxEntries: ANNUAL_ENTRIES, ttlOf: answer => readFromMirror(answer) ? MIRROR_TTL_MS : GHCN_TTL_MS })
+  // a read the cache does not hold waits in `queue`: the process's own unless the asker brings another, whose reads are then none of this one's places
+  return (apiBase, requestId, { kind, station, unitTargets }, signal, queue = limit) => {
+    const key = [kind, station, JSON.stringify(unitTargets ?? {})].join('|')
+    return cache.get(key, abort => queue(() => readGhcnAnnual(reader(apiBase, requestId, abort), { kind, station, unitTargets }), abort), signal)
+  }
+}
+
+/** The source of the process, which the two routes of the app are given (a handler made without one has a cache of its own, as the tests make them) */
+export const sharedAnnualSource: AnnualSource = createAnnualSource()
+
+/** The 503 problem a refused read is told as, for the routes that answer a failure in their own way */
+export function busyProblem(raised: unknown): UpstreamProblem | undefined {
+  return raised instanceof QueueFullError || raised instanceof QueueTimeoutError
+    ? new UpstreamProblem(503, { type: 'urn:wetterdienst:problem:server-busy', title: 'Service Unavailable', status: 503, detail: 'The server is busy reading other stations. Try again in a moment.' }, BUSY_RETRY_AFTER_SECONDS)
+    : undefined
+}
+
+/** The handler of `GET /_ghcn/annual` */
+export function ghcnAnnualHandler({ reader, source = createAnnualSource({ reader }) }: Handlers & { source?: AnnualSource } = {}) {
   return defineEventHandler(async (event) => {
     const requestId = requestIdOf(getRequestHeader(event, 'x-request-id'))
     const closed = closedBy(event)
     try {
-      const { kind, station, unitTargets } = parseAnnualQuery(getQuery(event))
-      const key = [kind, station, JSON.stringify(unitTargets ?? {})].join('|')
-      const apiBase = useApiBase()
-      const answer = await cache.get(key, signal => limit(() => readGhcnAnnual(reader(apiBase, requestId, signal), { kind, station, unitTargets }), signal), closed)
+      const request = parseAnnualQuery(getQuery(event))
+      const answer = await source(useApiBase(), requestId, request, closed)
       allowBrowserToKeep(event, requestId, readFromMirror(answer) ? MIRROR_MAX_AGE_SECONDS : BROWSER_MAX_AGE_SECONDS)
       return answer
     }

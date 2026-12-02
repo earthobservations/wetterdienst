@@ -217,6 +217,8 @@ Each warning shows the time DWD issued it, and the page the time it last asked. 
 where DWD writes them (German, English, Spanish and French as products of their own, Polish from the multilingual one);
 in any other language DWD's German text is shown, with a note. The link carries the chip (`warnings=1`).
 
+The warnings for a place are also a badge, an image for a README or a status page: see "What the app serves itself" below (`/warnings.svg`).
+
 ### Large selections
 
 The Explorer asks the REST API, so a request it makes is held to the [limits](restapi.md#limits) of the backend, and it
@@ -492,6 +494,103 @@ most, and a read beyond that is answered `503` with a `Retry-After` of 10 second
 connection is given up, in the queue or under way, unless another client waits for the same station, and a read the backend
 does not answer in 90 seconds is a `504`. Neither route is part of the backend's API: a deployment that serves the app serves them, one that serves the backend
 alone does not.
+
+The stripes of a station are also an image, for a page that can show an image and not a page of the app (a README, a blog, a
+chat): `GET /stripes.svg?station=02290` answers SVG, drawn from the same years, the same colours (the palette of the page,
+whole-pixel edges, a year with no value left blank) and the same reference as the Climate stripes page, made by the app's
+server and nothing else (no browser, no chart library). The query names what the page's link does: `station` (required: DWD's
+number, or the id of a station of GHCN daily with `provider=noaa&network=ghcn`), `kind` (`temperature`, the default, or
+`precipitation`), `start_year` and `end_year` (the window; the colours are the whole record's whatever it is), and `width` and
+`height` in px (1600 by 200 by default, 100 to 4000 by 20 to 2000) and `label`, a line of up to 120 characters under the stripes.
+Without an `end_year` the stripes end with the last complete year (the year before the current one), so a picture follows the data
+as the years end and never shows a running year; an `end_year` that is asked for is taken as it is.
+The image names the station, the years, what the colours are relative to and the provider's credit in its title and description.
+
+To show it in Markdown (the README of a repository, a wiki) or in HTML:
+
+```markdown
+![Warming stripes for Hohenpeißenberg, 1781 to the last complete year](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)
+```
+
+```html
+<img src="https://wetterdienst.eobs.org/stripes.svg?station=02290&amp;start_year=1781" alt="Warming stripes for Hohenpeißenberg" width="640" height="80"/>
+```
+
+It is answered with `Cache-Control: public, max-age=86400` and an `ETag` (a request that holds it is a `304`), since GitHub's image
+proxy fetches the address again now and then, and with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`
+and `X-Content-Type-Options: nosniff`, as an image nothing runs in. The server keeps what the backend answered for twelve hours
+(at most 200 answers, the one used longest ago going first; GHCN's years are the cache of `/_ghcn/annual`), so any window, size
+and label of a station is one read. Only an answer that is data is kept: one that says a listing of DWD's server was skipped, that
+says the station is unknown, or that has no rows is an outage or an absence that may pass, so the next request reads again, and a
+station that is not there is remembered for five minutes only. The reads of this route wait in a queue of their own, two at a time
+with eight waiting (a read beyond that is a `503` image with a `Retry-After`), apart from the queue of the two `/_ghcn` routes and
+the map, so that a client that asks for many stations can starve this route and no other. Where the stripes cannot be made the
+answer is a small SVG that says so, with the status of the failure: `404` for a station that is not there, `422` for a parameter
+that is not valid (the image names it, not its value), `400` for a record too short for stripes, and `502`, `503` or `504` for a
+backend that failed, answered something that is no answer, or is busy (`Cache-Control: no-store`, and `Retry-After`); the others are kept for five
+minutes. The route is not counted by the limit per client (a refusal would be a `429` with a JSON body where an image stands).
+Like the other routes of the app's server it is not part of the backend's API.
+
+DWD's weather warnings for a place are a badge too, for a page that can show an image and no script (a README, a wiki, a status
+page, an e-mail): `GET /warnings.svg?lat=53.55&lon=9.99` answers a small SVG in the style of a badge of shields.io, 20 px high,
+the label on the left and the answer on the right. It asks the backend's `GET /api/alerts` (the community product, as the
+[Weather warnings](#weather-warnings) of the app do) with the rules of the API: a point (`lat` and `lon`, both or none, rounded to
+four decimals, 11 m, from any decimal), a `name` as `alerts` takes it (DWD's German names, matched as words in the areas of the warnings in force, or a
+warn cell id), or both, and `language` (`en`, the default, `de`, `es`, `fr` or `mul`: the language of DWD's names of the events in the
+description; the words of the badge are English). `label` replaces the left part, which is "DWD" and the name (or the point) otherwise,
+up to 32 characters.
+
+| The badge says | Fill | When |
+|---|---|---|
+| `no warnings` | green | a point whose zone is Germany's (`Europe/Berlin`, `Europe/Busingen`: the coastal waters and the sea areas are in it too) that no warning of DWD in force or announced has an area for. The warnings without a polygon, which are the sea areas, are not for a point on land; a point at sea (zone `Etc/GMT`) with none is green only where the backend names no warning in force that has no polygon |
+| `2 warnings, orange` | DWD's colour of the highest level in force (yellow, orange, red, dark red) and the word of it (`level n/a` where DWD gives none) | the warnings the backend found for the place, **whatever the zone of the point says**; a level that is announced and higher than any in force follows in a few words (`1 warning, yellow · red announced`); `1 announced, red` where none is in force yet. DWD's preliminary information on severe weather is counted apart and has no part in these counts (`preliminary info` where it is all there is, in its own colour) |
+| `none found` | blue | a `name` (alone or with a point) that no warning lists: a name is matched with the areas of the warnings in force and with no other, so a place without a warning and a name that is not DWD's own (`München`, not `Munich`) look alike. Also a point that nothing matched and **whose zone is not Germany's**: a neighbour's, or the fuzz of the border (the badge says the point may lie outside DWD's area), and a point **at sea** (the zone is `Etc/GMT`, the open sea) while the backend says that warnings in force name only an area (the sea areas have no polygon, which a point is never matched to; the backend counts them in its `no-alerts-for-place` message). This is no all-clear, and the badge is not green: look the sea up by name (`name=`, DWD's German names) |
+| `Germany only` | blue | a point outside the box of DWD's network (3° to 16° E and 47° to 56° N), where no source of warnings covers it; the backend is not asked. Inside the box the backend is always asked, Amsterdam, Zürich and Prague included, which are blue `none found` where nothing matches |
+| `unavailable` | grey | the badge could not be made (see below), and an answer that says a part of the data was skipped is told so: it may leave out a warning, so it is never drawn calm or kept |
+| `invalid request` | grey | a parameter is not valid (the badge names it, not its value) |
+
+Both parts carry their own colours, so the badge reads on a light page and on a dark one (the text is white or near black as the
+fill needs, 4.5:1 at least; level 3's red is a shade darker than DWD's, `#d32f2f` for `#e53935`, for that). The text is in the
+image, in its `<title>` (the label and the answer, as the accessible name has to hold the words that are seen) and in its `<desc>`:
+what DWD has for the place, how many are in force and how many announced, the highest level in force and a higher one that is announced, the events with their levels (up to
+six), when DWD last issued a warning, and DWD's credit line and licence. A point is not matched to the warnings that name only an area
+(the sea, a coast), which the description says.
+
+The zone of a point is the time zone of its position that `tz-lookup` finds (the lookup of the Forecast's Today and of the UV and pollen panel), and it
+decides the **colour of a point that nothing matched** and nothing else: never whether the backend is asked, and never what it found, because the border
+it follows is simplified. In 59 towns at the border, 13 read as another country's (Heringsdorf, Bansin and Ahlbeck on Usedom as Warsaw, Hiddensee and
+Süderlügum as Copenhagen, Füssen and Kiefersfelden as Vienna, Meersburg, Reichenau, Gailingen and Waldshut as Zurich, Furth im Wald and Philippsreut as
+Prague), and so do the Kiel Bight and the Pomeranian Bay: a warning there is shown, and without one the badge is blue and not green. Kleinwalsertal and
+Jungholz, Austrian places that are reached from Germany only, read as Germany's and may be green. The waters round the coast (the areas `Ostfriesische
+Küste`, `Nordfriesische Küste`, `Helgoland`, `Elbe-/Wesermündung`) are in Germany's zone, so a point there is on the land rule and green while a warning
+for such a sea area is in force; of the areas of the real snapshots, `Flensburg bis Fehmarn` reads as Germany's and `Östlich Fehmarn bis Rügen` as
+Copenhagen's. A point on land ignores the warnings that have no polygon because in 36 hours of real snapshots every warning without one was for a sea
+area (cells of type 5) and none for a commune.
+
+To show it in Markdown (the README of a repository, a wiki) or in HTML:
+
+```markdown
+![DWD weather warnings for Hamburg](https://wetterdienst.eobs.org/warnings.svg?lat=53.55&lon=9.99&label=Hamburg)
+```
+
+```html
+<img src="https://wetterdienst.eobs.org/warnings.svg?lat=53.55&amp;lon=9.99&amp;label=Hamburg" alt="DWD weather warnings for Hamburg" height="20"/>
+```
+
+Warnings change within minutes, and DWD renews its snapshot every five: the server keeps what it read of a place for five minutes and no
+longer, so that many views of one badge ask the backend once (at most 500 places, the one used longest ago going first; what is kept is the
+warnings without their outlines, and only an answer that is whole: a backend that failed, answered something that is no answer or
+said that a part of the data was skipped is passed on, as a failure, and read again by the next request). The answer carries an
+`ETag` (a request that holds it is a `304`) and `Cache-Control: public, max-age=` what is left of those five minutes, so that a browser never
+keeps a badge beyond the life of the answer it was made from. A badge is thus at most ten minutes behind the backend's snapshot of DWD
+(five of the backend's own cache, five of the server's memory, and a browser's share of the same five), plus the time DWD takes to publish it. The time in the description is that of DWD's last issue, not of the reading, so the `ETag` stays the same until the
+warnings change. A failure, an incomplete answer included, is `Cache-Control: no-store` with a `Retry-After` (`502`, `503` for a busy server, `504`, `429`);
+a request that is wrong (`422`, the badge names the parameter, not its value) is kept five minutes, and a place outside Germany an hour.
+Every answer carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` and `X-Content-Type-Options: nosniff`.
+As the stripes' image, the route is not counted by the limit per client (a refusal would be a `429` with a JSON body where an image
+stands); its reads wait in a queue of its own, two at a time with eight waiting (a read beyond that is a `503` badge with a
+`Retry-After` of 10 seconds), apart from the queues of the stripes and the `/_ghcn` routes. Like them it is not part of the
+backend's API.
 
 The app does not forward the cookies or the `Authorization` of a client to the backend, on `/api` or on `/mcp`.
 The `/api` and `/mcp` proxies are for their own path of the backend and nothing else: a request whose path resolves

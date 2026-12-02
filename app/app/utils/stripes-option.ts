@@ -13,13 +13,11 @@ import type { EChartsCoreOption } from 'echarts/core'
  */
 import type { StripesKind } from '#shared/types/api'
 import type { ChartTheme } from './chart-theme'
-import type { StripesModel, StripesVariant, YearRun, YearWindow } from './stripes-model'
+import type { StripesModel, StripesVariant, YearWindow } from './stripes-model'
 import { seriesLabelColor } from './chart-theme'
-import { stripeColour } from './stripes'
-import { availabilityRuns, barAxis, MIN_SPAN_STRIPES, visibleYears, yearTicks } from './stripes-model'
+import { stripeColour, STRIPES_FONT_FAMILY } from './stripes-look'
+import { availabilityRuns, barAxis, MIN_SPAN_STRIPES, runEdges, visibleYears, yearTicks } from './stripes-model'
 
-/** The font of the chart, on the page and in a saved image, which has no web font of the page's to draw with */
-export const STRIPES_FONT_FAMILY = 'Arial, sans-serif'
 /** The title's type size, the line it takes, the room it leaves at either side and the drop of a title of several lines, in px */
 export const TITLE_SIZE = 16
 export const TITLE_LINE = 20
@@ -371,25 +369,6 @@ export function windowUpdate(input: StripesOptionInput): EChartsCoreOption {
     dataZoom: [{ id: 'zoom', startValue: input.window.start, endValue: input.window.end }],
     series,
   }
-}
-
-/**
- * The edges of the stripe of `year`, in whole pixels: it is at least a px wide, so that a stripe of a crowded chart is not
- * lost, and two stripes that meet share an edge.
- */
-function stripeEdges(year: number, coordOf: (year: number) => number): [number, number] {
-  const x0 = Math.round(coordOf(year - 0.5))
-  const x1 = Math.round(coordOf(year + 0.5))
-  return [x0, Math.max(x0 + 1, x1)]
-}
-
-/**
- * The edges of the bar of a run of years, in whole pixels: the left edge of its first stripe to the right edge of its last,
- * as they are drawn (a stripe is the run of its year), so that the bar ends where its stripes do, to the pixel, however
- * narrow they are. A lone year is as wide as its stripe.
- */
-export function runEdges(run: YearRun, coordOf: (year: number) => number): [number, number] {
-  return [stripeEdges(run.first, coordOf)[0], stripeEdges(run.last, coordOf)[1]]
 }
 
 /**

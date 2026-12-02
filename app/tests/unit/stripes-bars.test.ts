@@ -2,7 +2,7 @@ import type { StripesDisplay, StripesOptionInput } from '../../app/utils/stripes
 import { describe, expect, it } from 'vitest'
 import { EMPTY_CHART_THEME } from '../../app/utils/chart-theme'
 import { loadEcharts } from '../../app/utils/echarts-loader'
-import { STRIPE_PALETTES, stripeColour } from '../../app/utils/stripes'
+import { STRIPE_PALETTES, stripeColour } from '../../app/utils/stripes-look'
 import { anomalyAxis, barAxis, buildStripesModel, fullWindow } from '../../app/utils/stripes-model'
 import { buildStripesOption, frameOf, stripesChartHeight, stripesGridLines, stripesLayout, stripesTexts, stripesZeroLine, windowUpdate } from '../../app/utils/stripes-option'
 import { recordOf, stripesAnswer } from '../helpers/stripes-answer'
