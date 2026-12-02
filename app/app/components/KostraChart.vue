@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ECharts } from 'echarts/core'
 import type { KostraQuantity, KostraTable } from '~/utils/kostra'
-import { durationLabel, KOSTRA_DURATIONS, KOSTRA_RETURN_PERIODS, KOSTRA_UNITS } from '~/utils/kostra'
+import { durationLabel, KOSTRA_UNITS } from '~/utils/kostra'
 import { buildKostraOption, curveColour, kostraHeight, kostraReadoutRows, nearestDurationIndex } from '~/utils/kostra-option'
 
 // The curves of the Heavy-rainfall tool (GH-4500): one depth-duration curve for each return period, drawn by Apache ECharts as SVG
@@ -42,7 +42,7 @@ const format = (value: number, digits: number) => new Intl.NumberFormat(formatLa
 const label = (minutes: number) => durationLabel(minutes, t)
 const unit = computed(() => KOSTRA_UNITS[props.quantity])
 
-const legend = computed(() => KOSTRA_RETURN_PERIODS.map((years, index) => ({ years, colour: curveColour(index, theme.value.dark) })))
+const legend = computed(() => props.table.returnPeriods.map((years, index) => ({ years, colour: curveColour(index, theme.value.dark) })))
 
 // ---- the readout ---------------------------------------------------------------------------------------------------
 
@@ -58,7 +58,7 @@ function readoutSide(): 'start' | 'end' {
 const readout = computed(() => {
   if (cursor.value === null || dismissed.value)
     return null
-  const minutes = KOSTRA_DURATIONS[cursor.value]!
+  const minutes = props.table.durations[cursor.value]!
   return {
     title: label(minutes),
     rows: kostraReadoutRows(props.table, props.quantity, cursor.value).map(row => ({
@@ -71,7 +71,7 @@ const readout = computed(() => {
 })
 
 function sentence(index: number): string {
-  const minutes = KOSTRA_DURATIONS[index]!
+  const minutes = props.table.durations[index]!
   const rows = kostraReadoutRows(props.table, props.quantity, index)
     .map(row => `${t('kostra.returnPeriodYears', { count: row.years })}${t('common.colon')} ${row.value === null ? t('kostra.noValue') : format(row.value, 1)}`)
   return `${label(minutes)}${t('common.colon')} ${rows.join('; ')} ${unit.value}`
@@ -87,7 +87,7 @@ function select(index: number | null, announce = false) {
 
 function indexAt(event: PointerEvent | MouseEvent): number {
   const left = chartEl.value?.getBoundingClientRect().left ?? 0
-  return nearestDurationIndex(event.clientX - left, width.value)
+  return nearestDurationIndex(event.clientX - left, width.value, props.table.durations)
 }
 const onReadout = (event: Event) => event.target instanceof Element && Boolean(event.target.closest('.kostra-readout'))
 
@@ -110,7 +110,7 @@ function onClick(event: MouseEvent) {
 function onKeydown(event: KeyboardEvent) {
   if (event.target !== stageEl.value || event.altKey || event.ctrlKey || event.metaKey)
     return
-  const last = KOSTRA_DURATIONS.length - 1
+  const last = props.table.durations.length - 1
   const at = cursor.value
   let next: number
   switch (event.key) {

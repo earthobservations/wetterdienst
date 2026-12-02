@@ -1,2 +1,4 @@
 *.ipynb linguist-vendored
 THIRD_PARTY_NOTICES linguist-vendored
+# DWD's KOSTRA tables, the stubs of the tests: kept byte for byte as DWD wrote them (LF), also on a Windows checkout
+tests/provider/dwd/kostra/files/*.csv -text

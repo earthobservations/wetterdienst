@@ -18,6 +18,16 @@ Types of changes:
 
 ### Added
 
+- `dwd/kostra` reads KOSTRA-DWD-2010R as well as KOSTRA-DWD-2020, chosen with `version` (`2020`, the
+  default and the current one, or `2010R`; any case) on `DwdKostraRequest`, `wetterdienst kostra
+  --version`, `/api/kostra` and the MCP tool `kostra`; another is refused with the versions there
+  are. 2010R has its own grid (8.15 km by 8.20 km cells on EPSG:3034), 18 durations (5 minutes to
+  72 hours) and the depth alone: `intensity_l_s_ha` is derived from the depth and the duration
+  (l/(s ha), to 0.1, as in 2020) and the processing note says so, `uncertainty_percent` is null.
+  The answer names its `version` and `edition`, the `cell` has its four `corners`, and the `metadata` block has
+  `request.version`, `request.edition` and the copyright and processing note of the version. A
+  version is one declaration (`provider/dwd/kostra/metadata.py`, `grid.py`); `duration` is checked
+  against the version's durations (GH-4593)
 - `values` with `sort` and `first`, and the `min` and `max` of `statistics`, warn when the extreme
   they put first is a reading flagged as doubtful: `extreme-flagged` names the station, the date,
   the value and the `quality_flags`, and whether it is incomplete (`completeness:Incomplete`),

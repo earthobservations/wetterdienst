@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PlaceMatch } from '#shared/utils/places'
-import type { KostraQuantity } from '~/utils/kostra'
+import type { KostraQuantity, KostraVersion } from '~/utils/kostra'
 import type { Point } from '~/utils/map-tool'
 import { defineAsyncComponent } from 'vue'
 import KostraChart from '~/components/KostraChart.vue'
@@ -11,18 +11,23 @@ import ProviderCredit from '~/components/ProviderCredit.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
-import { cellCorners, KOSTRA_UNITS, linkPoint, pointText, queryOfPoint } from '~/utils/kostra'
+import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
 
-// The Heavy-rainfall tool (GH-4500): DWD's design rainfall (KOSTRA-DWD-2020) of a point in Germany, the rain of a duration that comes
+// The Heavy-rainfall tool (GH-4500): DWD's design rainfall (KOSTRA-DWD) of a point in Germany, the rain of a duration that comes
 // back every N years, which drains and retention basins are sized with. The point is chosen by a place's name (`PlaceField`), "Use my
 // location" (`UseMyLocation`, rounded to about 1 km in the browser) or a click on the small map. A searched or clicked point is kept in the link
 // (`?lat=&lon=`), so that the page can be shared: a link, the back button and those two ways of choosing go through it. The position is the
 // exception: it is kept in the memory of the page and never in the link (`ownPoint`), and the link has it only from "Copy link to this point".
 //
-// What the page shows is the table of the 5 km cell of DWD's grid that holds the point: 22 durations (5 minutes to 7 days) by 9 return
-// periods (1 to 100 years), as the depth in mm or the intensity in l/(s·ha) with DWD's uncertainty of each value, one depth-duration curve
-// for each return period, and the cell outlined on the map. The values are DWD's estimates for the cell, not measurements at the point.
+// What the page shows is the table of the cell of DWD's grid that holds the point: the durations (5 minutes to 7 days) by 9 return periods
+// (1 to 100 years), as the depth in mm or the intensity in l/(s·ha) with DWD's uncertainty of each value, one depth-duration curve for each
+// return period, and the cell outlined on the map. The values are DWD's estimates for the cell, not measurements at the point.
 // A point outside DWD's grid (outside Germany and a border of about 10 km, or in the sea) is told in words, not as a failure.
+//
+// The version of KOSTRA-DWD (GH-4593) is chosen with a switch and kept in the link (`?version=2010R`; the current one, 2020, is the link's
+// default and is left out): 2020 has 22 durations, the depth, the intensity and the uncertainty; its predecessor 2010R has 18 durations, on a
+// coarser grid, the depth, an intensity the backend derives from it, and no uncertainty, which the page says in words. One version is shown
+// at a time.
 
 const { t } = useI18n()
 const route = useRoute()
@@ -48,6 +53,19 @@ const linked = computed(() => linkPoint(route.query))
 const ownPoint = ref<Point | null>(null)
 /** The point the page is about: the link's where it has one, else the position's */
 const point = computed(() => linked.value ?? ownPoint.value)
+
+/** The version of the link (`?version=`), the current one where the link names none */
+const version = computed<KostraVersion>({
+  get: () => linkVersion(route.query),
+  set: (next) => {
+    const { version: _version, ...rest } = route.query
+    void router.replace({ query: { ...rest, ...queryOfVersion(next) } }).catch(() => {})
+  },
+})
+const versionOptions = computed(() => KOSTRA_VERSIONS.map(value => ({
+  value,
+  label: `${value} (${value === KOSTRA_CURRENT_VERSION ? t('kostra.versionCurrent') : t('kostra.versionOlder')})`,
+})))
 
 /** How the point was chosen, for what the panel says of it: a link says nothing, a place has its name, the map and the position are told as that */
 type Source = 'link' | 'place' | 'map' | 'position'
@@ -130,7 +148,7 @@ if (point.value)
 
 // ---- the answer ----------------------------------------------------------------------------------------------------
 
-const kostra = useKostra(point)
+const kostra = useKostra(point, version)
 
 // ---- the link to the point, on a press --------------------------------------------------------------------------------
 
@@ -154,10 +172,15 @@ watch(() => point.value ? `${point.value.latitude},${point.value.longitude}` : n
   linkStatus.value = ''
 })
 const table = computed(() => kostra.table.value)
-const corners = computed(() => table.value ? cellCorners(table.value.cell) : null)
+const corners = computed(() => table.value?.cell.corners ?? null)
 const status = computed(() => kostra.status.value)
 
-const quantity = ref<KostraQuantity>('depth')
+const chosenQuantity = ref<KostraQuantity>('depth')
+/** The quantity shown: the one chosen, unless the version has no intensity (2010R gives the depth alone) */
+const quantity = computed<KostraQuantity>({
+  get: () => table.value && !table.value.hasIntensity ? 'depth' : chosenQuantity.value,
+  set: (next) => { chosenQuantity.value = next },
+})
 const quantityOptions = computed(() => [
   { value: 'depth' as const, label: `${t('kostra.quantity.depth')} (${KOSTRA_UNITS.depth})` },
   { value: 'intensity' as const, label: `${t('kostra.quantity.intensity')} (${KOSTRA_UNITS.intensity})` },
@@ -214,6 +237,8 @@ const pointSummary = computed(() => {
           <p class="kostra-note" data-testid="kostra-map-hint">
             {{ t('kostra.mapHint') }}
           </p>
+          <!-- the version of the statistics: the current one, or the previous (GH-4593); in the link, so that a shared point has its version -->
+          <SegmentedControl v-model="version" :options="versionOptions" :label="t('kostra.versionSwitch')" :controls="resultId" data-testid="kostra-version" />
           <p v-if="point" class="kostra-point" role="status" data-testid="kostra-point">
             <span class="font-semibold">{{ t('kostra.pointLabel') }}{{ t('common.colon') }}</span> {{ pointSummary }}
           </p>
@@ -278,10 +303,10 @@ const pointSummary = computed(() => {
                 {{ t('kostra.resultHeading') }}
               </h3>
               <p class="kostra-note" data-testid="kostra-cell">
-                {{ t('kostra.cell', { cell: table.cell.indexRc, centre: cellCentre }) }}
+                <span class="font-medium" data-testid="kostra-edition">{{ table.edition }}</span>{{ ' · ' }}{{ t('kostra.cell', { cell: table.cell.indexRc, centre: cellCentre }) }}
               </p>
             </div>
-            <SegmentedControl v-model="quantity" :options="quantityOptions" :label="t('kostra.quantitySwitch')" :controls="resultId" />
+            <SegmentedControl v-if="table.hasIntensity" v-model="quantity" :options="quantityOptions" :label="t('kostra.quantitySwitch')" :controls="resultId" />
           </div>
 
           <p :id="noteId" class="kostra-estimate" data-testid="kostra-estimate">
@@ -293,7 +318,10 @@ const pointSummary = computed(() => {
 
           <KostraTable :table="table" :quantity="quantity" />
 
-          <p class="kostra-note" data-testid="kostra-uncertainty-note">
+          <p v-if="!table.hasUncertainty" class="kostra-note" data-testid="kostra-no-uncertainty-note">
+            {{ t('kostra.noUncertaintyNote', { edition: table.edition }) }}
+          </p>
+          <p v-if="table.hasUncertainty" class="kostra-note" data-testid="kostra-uncertainty-note">
             {{ t('kostra.uncertaintyNote') }}
           </p>
 
