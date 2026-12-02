@@ -206,7 +206,8 @@ take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([
 
 `compact` is [a text of a header and tables](compact.md), written by `to_compact` of a values result (`ValuesResult`) and by
 `to_format("compact")` of it; the other results do not have it yet, so `to_format("compact")` of them is an
-`UnknownFormatError` listing the formats they have, and no other command, route or tool offers it. It is not a file: a
+`UnknownFormatError` listing the formats they have, and no other command, route or tool offers it but `providers`, whose
+answer (`ProvidersAnswer.to_compact()`, no result) is not a result of this page. It is not a file: a
 `to_target` file is chosen by its extension, and none writes it.
 
 The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a

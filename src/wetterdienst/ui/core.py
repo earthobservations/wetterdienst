@@ -329,6 +329,14 @@ _ValuesFormatField = Annotated[
         "every format, is one body capped at `rows`: see the limits of the server. A `csv` carries no unit."
     ),
 ]
+# of the providers request, whose answer has two formats: the JSON and the compact text (GH-4513)
+_ProvidersFormatField = Annotated[
+    Literal["json", "compact"],
+    Field(
+        description="Output format: `json`, or `compact`, a text with a header and four tables (providers, licenses, "
+        "networks, credentials), about half the characters of the JSON."
+    ),
+]
 _PrettyField = Annotated[bool, Field(description="Pretty-print JSON/GeoJSON output.")]
 _WidthField = Annotated[int | None, Field(gt=0, description="Width of the rendered chart image in pixels.")]
 _HeightField = Annotated[int | None, Field(gt=0, description="Height of the rendered chart image in pixels.")]
@@ -2212,6 +2220,7 @@ class ProvidersRequest(_RefusesRenamedParameters):
         str | None,
         Field(description="Only this provider, e.g. 'dwd'. Without it, every provider."),
     ] = None
+    format: _ProvidersFormatField = "json"
     pretty: _PrettyField = False
 
 

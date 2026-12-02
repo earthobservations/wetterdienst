@@ -72,7 +72,8 @@ wetterdienst values --provider=dwd --network=observation --parameters=daily/clim
 
 `wetterdienst values --format=compact` writes the values as [a text of a header and tables](compact.md) (a tenth of the
 JSON): the provider, the licence, the credit line, the warnings, the stations and a table for each station and dataset
-with the unit in its column line; no other command has it yet.
+with the unit in its column line. `wetterdienst providers --format=compact` writes the providers, their licences (each
+once) and their networks as tables, in 58 % of the characters of the JSON; no other command has it yet.
 
 `wetterdienst statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day
 or hour (`--aggregate`, `--by`, `--filter`, `--year-start`, `--max-missing`, `--having`, `--sort`, `--first`, `--per`,

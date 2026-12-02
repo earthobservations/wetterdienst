@@ -18,6 +18,13 @@ Types of changes:
 
 ### Added
 
+- `format=compact` of `providers`: the same data in 58 % of the characters of the JSON (11,997
+  against 20,716 for every provider; the licences, which many providers share, are told once). A
+  header (producer, time, counts, warnings) and the tables `providers`, `licenses`, `networks`
+  (kind, extent, source, credit) and `credentials` (the networks that need some). REST
+  (`/api/providers?format=compact`, `text/vnd.wetterdienst.compact`), the command line
+  (`providers --format compact`) and `ProvidersAnswer.to_compact()` have it, and keep `json` as
+  their default. Not frozen, see `docs/usage/compact.md` (GH-4513)
 - `values` with `sort` and `first`, and the `min` and `max` of `statistics`, warn when the extreme
   they put first is a reading flagged as doubtful: `extreme-flagged` names the station, the date,
   the value and the `quality_flags`, and whether it is incomplete (`completeness:Incomplete`),
@@ -40,6 +47,10 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: the MCP `providers` tool answers `compact` (tables, 12,177 characters against
+  20,727 for every provider) when a call gives no `format`; its schema and description say so. A
+  client that parses the answer as JSON passes `format=json`, whose structured content is now
+  `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
 - The MCP tools' descriptions are shorter: 14,172 characters in all where they were 19,230. They
   leave out what the server's instructions and the options' descriptions say already (the example
   calls, the format of `parameters`, the JSON of a wide or GeoJSON answer of
