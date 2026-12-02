@@ -9,11 +9,16 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the server instructions under 4,000 characters of #4591, the branch at
+Part 8 unless you are given another): **the comparison run of the shorter tool descriptions of #4594, the branch at
+label `5a059c27d`, run on 2026-12-02, a secret gist,
+<https://gist.github.com/gutzbenj/aa7cb2ce5e0663ac38ddf1c4f0235f42>, file
+`mcpbench-results-change-feat-mcp-shorter-tool-descriptions-4594-5a059c27d-2026-12-02.json`** (reported on #4319; NO WORSE
+in both tiers). The 15 tool descriptions went from 19,230 to 14,172 characters, and the context of the first request fell
+by about 2,180 tokens. Before it the reference was the comparison run of the server instructions under 4,000 characters of #4591, the branch at
 label `e9d409f0c`, run on 2026-12-02, a secret gist,
 <https://gist.github.com/gutzbenj/de17574479151fdd3703cbc210751a7d>, file
-`mcpbench-results-change-feat-mcp-instructions-under-4000-4591-e9d409f0c-2026-12-02.json`** (reported on #4319; NO WORSE
-in both tiers). The visible instructions are now whole (3,932 characters, under Claude Code's 4,096 cut), so later changes
+`mcpbench-results-change-feat-mcp-instructions-under-4000-4591-e9d409f0c-2026-12-02.json` (NO WORSE
+in both tiers). The visible instructions are whole since that run (3,932 characters, under Claude Code's 4,096 cut), so later changes
 to them are fully measured. Before it the reference was the comparison run of the shorter server instructions of #4587, the
 branch at label `74140e6d8`, run on 2026-12-02, a secret gist,
 <https://gist.github.com/gutzbenj/6df20ab1cfeadab38a09e306b2636e7b>, file

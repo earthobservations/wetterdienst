@@ -1,6 +1,6 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""The KOSTRA-DWD-2020 statistics of `dwd/kostra` on the REST API, as an MCP tool and on the command line (GH-4072).
+"""The KOSTRA-DWD statistics of `dwd/kostra` on the REST API, as an MCP tool and on the command line (GH-4072, GH-4593).
 
 The tables are the real rows of DWD (`tests/provider/dwd/kostra/stubs.py`) served in place of the download, so the
 request, the reader and the renderers are the ones a live answer goes through, and the three surfaces are held to
@@ -21,15 +21,18 @@ from fastapi.testclient import TestClient
 
 from tests.provider.dwd.kostra.stubs import BERLIN, MUNICH, NORTH_SEA, serve
 from wetterdienst import exceptions
-from wetterdienst.provider.dwd.kostra import DURATIONS, RETURN_PERIODS
+from wetterdienst.provider.dwd.kostra import VERSIONS
+from wetterdienst.provider.dwd.kostra.metadata import ALL_DURATIONS, ALL_RETURN_PERIODS
 from wetterdienst.ui import restapi
-from wetterdienst.ui.cli import cli
+from wetterdienst.ui.cli import KOSTRA_VERSIONS, cli
 
 if TYPE_CHECKING:
     from fastmcp.tools import ToolResult
 
 #: the 60 minute rain of Berlin once in 100 years, as DWD's table has it
 BERLIN_60_100 = {"depth_mm": 48.9, "intensity_l_s_ha": 135.8, "uncertainty_percent": 25.0}
+#: the same of KOSTRA-DWD-2010R, which publishes the depth alone: its intensity is derived, its uncertainty null
+BERLIN_60_100_2010R = {"depth_mm": 55.1, "intensity_l_s_ha": 153.1, "uncertainty_percent": None}
 
 
 @pytest.fixture
@@ -53,8 +56,10 @@ def test_rest_a_duration_and_a_return_period_is_one_value_under_both_prefixes(cl
 
     assert response.status_code == 200
     data = response.json()
-    assert list(data) == ["metadata", "edition", "cell", "values"]
-    assert data["edition"] == "KOSTRA-DWD-2020"
+    assert list(data) == ["metadata", "version", "edition", "cell", "values"]
+    assert (data["version"], data["edition"]) == ("2020", "KOSTRA-DWD-2020")
+    corners = data["cell"].pop("corners")
+    assert len(corners) == 4
     assert data["cell"] == {
         "index_rc": "105190",
         "row": 105,
@@ -83,8 +88,75 @@ def test_rest_the_block_names_the_licence_the_date_of_the_data_and_what_the_valu
         "start": None,
         "end": None,
         "stations": None,
+        "version": "2020",
+        "edition": "KOSTRA-DWD-2020",
     }
     assert metadata["warnings"] == []
+
+
+@pytest.mark.parametrize("version", ["2010R", "2010r"])
+def test_rest_a_version_is_answered_from_its_grid_and_named_in_the_answer_and_the_block(
+    client: TestClient, version: str
+) -> None:
+    """KOSTRA-DWD-2010R: the cell of its own grid, the depth alone, and the version in the answer and the block."""
+    response = client.get("/api/kostra", params=_point(duration=60, return_period=100, version=version))
+
+    assert response.status_code == 200
+    data = response.json()
+    assert (data["version"], data["edition"]) == ("2010R", "KOSTRA-DWD-2010R")
+    assert data["cell"]["index_rc"] == "35062"
+    assert data["values"] == [{"duration_minutes": 60, "return_period_years": 100, **BERLIN_60_100_2010R}]
+    metadata = data["metadata"]
+    assert (metadata["request"]["version"], metadata["request"]["edition"]) == ("2010R", "KOSTRA-DWD-2010R")
+    assert metadata["provider"]["copyright"] == "© Deutscher Wetterdienst (DWD), KOSTRA-DWD-2010R"
+    assert metadata["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
+    assert "KOSTRA-DWD-2010R statistics of the 8.15 km by 8.20 km grid cell" in metadata["processing_note"]
+    assert "the intensity is DERIVED by wetterdienst from the depth and the duration" in metadata["processing_note"]
+    assert "uncertainty is null" in metadata["processing_note"]
+
+
+def test_rest_the_whole_table_of_2010r_has_its_18_durations(client: TestClient) -> None:
+    """18 durations (5 minutes to 72 hours) and 9 return periods: 162 rows, the depth in each."""
+    data = client.get("/api/kostra", params=_point(MUNICH, version="2010R")).json()
+
+    assert len(data["values"]) == 162
+    assert max(row["duration_minutes"] for row in data["values"]) == 4320
+    assert all(row["depth_mm"] is not None and row["intensity_l_s_ha"] is not None for row in data["values"])
+    assert all(row["uncertainty_percent"] is None for row in data["values"])
+    assert data["metadata"]["counts"]["rows"] == 162
+
+
+def test_rest_csv_of_2010r_names_its_version_in_the_headers(client: TestClient) -> None:
+    """A CSV has no block: the processing note, which names the version, is in the headers."""
+    response = client.get("/api/kostra", params=_point(duration=60, format="csv", version="2010R"))
+
+    assert response.status_code == 200
+    assert "KOSTRA-DWD-2010R" in response.headers["x-wetterdienst-processing"]
+    assert response.headers["x-wetterdienst-rows"] == "9"
+
+
+@pytest.mark.parametrize(
+    ("params", "text"),
+    [
+        pytest.param({"version": "2030"}, "2020, 2010R", id="unknown-version"),
+        pytest.param({"version": "2010R", "duration": 5760}, "4320", id="duration-of-the-other-version"),
+        pytest.param({"version": "2010R", "duration": 61}, "KOSTRA-DWD-2010R", id="duration-of-none"),
+    ],
+)
+def test_rest_a_version_or_a_duration_of_it_that_dwd_does_not_publish_is_refused_with_the_list(
+    client: TestClient, params: dict[str, Any], text: str
+) -> None:
+    """422, before anything is read, naming the versions or the durations there are."""
+    response = client.get("/api/kostra", params=_point(**params))
+
+    assert response.status_code == 422
+    assert text in response.text
+
+
+def test_rest_the_same_duration_is_answered_for_2020_and_refused_for_2010r(client: TestClient) -> None:
+    """5760 minutes (4 days) is DWD's for 2020 and not for 2010R."""
+    assert client.get("/api/kostra", params=_point(duration=5760)).status_code == 200
+    assert client.get("/api/kostra", params=_point(duration=5760, version="2010R")).status_code == 422
 
 
 def test_rest_without_a_duration_is_the_whole_table(client: TestClient) -> None:
@@ -154,6 +226,17 @@ def test_rest_a_duration_the_table_has_none_of_names_the_ones_it_has(client: Tes
     assert "5, 10, 15, 20, 30, 45, 60" in response.text
 
 
+def test_rest_the_versions_are_the_enum_of_the_parameter_and_the_declarations(client: TestClient) -> None:
+    """A new version is a new declaration: the document lists the ones there are, the current one as the default."""
+    parameters = client.get("/openapi.json").json()["paths"]["/api/v1/kostra"]["get"]["parameters"]
+    version = next(parameter for parameter in parameters if parameter["name"] == "version")["schema"]
+
+    assert version["enum"] == list(VERSIONS)
+    assert version["default"] == "2020"
+    assert "2010R" in version["description"]
+    assert "the current one" in version["description"]
+
+
 @pytest.mark.parametrize("point", [(40.0, 0.0), (60.0, 10.0), NORTH_SEA])
 def test_rest_a_point_outside_the_area_of_the_values_is_a_400_and_no_empty_table(
     client: TestClient, point: tuple[float, float]
@@ -176,7 +259,7 @@ def test_rest_the_route_is_described_in_the_openapi_document(client: TestClient)
     assert operation["tags"] == ["Heavy rainfall"]
     assert parameters["latitude"]["required"] is True
     assert parameters["longitude"]["required"] is True
-    for name in ("duration", "return_period", "format", "pretty"):
+    for name in ("duration", "return_period", "version", "format", "pretty"):
         assert parameters[name]["required"] is False
     for text in ("``duration``", "depth_mm", "intensity_l_s_ha", "uncertainty_percent", "not measurements"):
         assert text in operation["description"]
@@ -247,17 +330,18 @@ def test_the_mcp_tool_takes_the_point_and_says_to_pass_a_duration() -> None:
     tool = asyncio.run(read())
 
     assert set(tool.parameters["required"]) == {"latitude", "longitude"}
-    assert {"duration", "return_period", "format"} <= set(tool.parameters["properties"])
+    assert {"duration", "return_period", "version", "format"} <= set(tool.parameters["properties"])
+    assert tool.parameters["properties"]["version"]["enum"] == list(VERSIONS)
     assert "pretty" not in tool.parameters["properties"]
     assert tool.title == "Get return periods of heavy rain for a point"
     assert tool.annotations.read_only_hint is True
     assert tool.annotations.open_world_hint is True
-    assert "``duration``" in tool.description
+    assert "`duration`" in tool.description
     # the durations and return periods DWD publishes are the enums of the schema, which a model reads before it asks
     durations = tool.parameters["properties"]["duration"]["anyOf"][0]["enum"]
     periods = tool.parameters["properties"]["return_period"]["anyOf"][0]["enum"]
-    assert durations == list(DURATIONS)
-    assert periods == list(RETURN_PERIODS)
+    assert durations == list(ALL_DURATIONS)
+    assert periods == list(ALL_RETURN_PERIODS)
     assert "(a 400)" not in json.dumps(tool.parameters)
     assert "(a 400)" not in tool.description
 
@@ -283,6 +367,30 @@ def test_the_mcp_tool_answers_as_the_route_does(monkeypatch: pytest.MonkeyPatch)
     assert data["values"] == [{"duration_minutes": 60, "return_period_years": 100, **BERLIN_60_100}]
     assert data["cell"]["index_rc"] == "105190"
     assert data["metadata"]["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
+
+
+def test_the_mcp_tool_answers_for_the_version_it_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`version` is the tool's argument, and the answer and its block name the version."""
+    serve(monkeypatch)
+
+    result = _tool_call({**_point(), "duration": 60, "return_period": 100, "version": "2010R"})
+
+    assert not result.is_error, result.content
+    assert result.structured_content is not None
+    data = result.structured_content["result"]
+    assert data["version"] == "2010R"
+    assert data["values"] == [{"duration_minutes": 60, "return_period_years": 100, **BERLIN_60_100_2010R}]
+    assert data["metadata"]["request"]["edition"] == "KOSTRA-DWD-2010R"
+
+
+def test_the_mcp_tool_refuses_a_version_dwd_does_not_publish(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The refusal names the versions there are."""
+    serve(monkeypatch)
+
+    result = _tool_call({**_point(), "duration": 60, "version": "2030"})
+
+    assert result.is_error
+    assert "2020, 2010R" in json.dumps([block.model_dump() for block in result.content])
 
 
 def test_the_mcp_tool_refuses_a_point_outside_the_area(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -313,6 +421,24 @@ def test_cli_a_value_is_the_answer_of_the_route(monkeypatch: pytest.MonkeyPatch)
     assert data["values"] == [{"duration_minutes": 60, "return_period_years": 100, **BERLIN_60_100}]
     assert data["cell"]["index_rc"] == "105190"
     assert data["metadata"]["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
+
+
+def test_cli_the_versions_of_the_command_are_those_declared() -> None:
+    """The command lists them by hand (it must not import polars for `--help`): held to the declarations here."""
+    assert list(VERSIONS) == KOSTRA_VERSIONS
+
+
+def test_cli_a_version_is_answered_and_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--version=2010R` is the older version, in any case, named in the answer."""
+    serve(monkeypatch)
+
+    result = _invoke("--latitude=52.52", "--longitude=13.40", "--duration=60", "--return-period=100", "--version=2010r")
+
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)
+    assert (data["version"], data["edition"]) == ("2010R", "KOSTRA-DWD-2010R")
+    assert data["values"] == [{"duration_minutes": 60, "return_period_years": 100, **BERLIN_60_100_2010R}]
+    assert data["cell"]["index_rc"] == "35062"
 
 
 def test_cli_csv_is_the_table(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -347,6 +473,8 @@ def test_cli_a_point_outside_the_area_is_a_usage_error(monkeypatch: pytest.Monke
         ["--latitude=52.52", "--longitude=13.4", "--return-period=4"],
         ["--latitude=95", "--longitude=13.4"],
         ["--latitude=52.52", "--longitude=13.4", "--format=geojson"],
+        ["--latitude=52.52", "--longitude=13.4", "--version=2030"],
+        ["--latitude=52.52", "--longitude=13.4", "--version=2010R", "--duration=5760"],
     ],
 )
 def test_cli_a_request_that_is_not_one_is_a_usage_error(args: list[str]) -> None:

@@ -2,7 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import KostraChart from '~/components/KostraChart.vue'
-import { KOSTRA_DURATIONS, parseKostra } from '~/utils/kostra'
+import { parseKostra } from '~/utils/kostra'
 import { pixelOfDuration } from '~/utils/kostra-option'
 import { depthOf, kostraAnswer } from '../../helpers/kostra-answer'
 
@@ -120,8 +120,8 @@ describe('the readout', () => {
 
   it('is at the duration the pointer is over: its label and the nine values', async () => {
     await showChart()
-    const hour = KOSTRA_DURATIONS.indexOf(60)
-    stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(60, 800) }))
+    const hour = table.durations.indexOf(60)
+    stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(60, 800, table.durations) }))
     await vi.waitFor(() => expect(readout()).not.toBeNull())
     expect(readout()!.querySelector('[data-testid="kostra-readout-title"]')!.textContent).toBe('1 h')
     expect(rows()).toHaveLength(9)
@@ -129,19 +129,19 @@ describe('the readout', () => {
     expect(rows()[8]).toEqual(['100 years', depthOf(60, 100).toFixed(1)])
     // and the chart is given the crosshair at the same duration
     await vi.waitFor(() => expect(lastOption().series.map((item: any) => item.id)).toContain('cursor-line'))
-    expect(lastOption().series.find((item: any) => item.id === 'cursor-line').data[0][0]).toBe(Math.log10(KOSTRA_DURATIONS[hour]!))
+    expect(lastOption().series.find((item: any) => item.id === 'cursor-line').data[0][0]).toBe(Math.log10(table.durations[hour]!))
   })
 
   it('is docked in the corner the curves leave free: the upper left for the depth, which rises with the duration, the upper right for the intensity, which falls', async () => {
     const shown = await showChart()
     for (const minutes of [5, 60, 10080]) {
-      stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(minutes, 800) }))
+      stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(minutes, 800, table.durations) }))
       await vi.waitFor(() => expect(readout()).not.toBeNull())
       expect(readout()!.classList.contains('kostra-readout-start'), `${minutes} min, depth`).toBe(true)
     }
     await shown.setProps({ quantity: 'intensity' })
     for (const minutes of [5, 60, 10080]) {
-      stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(minutes, 800) }))
+      stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(minutes, 800, table.durations) }))
       await vi.waitFor(() => expect(readout()).not.toBeNull())
       await vi.waitFor(() => expect(readout()!.classList.contains('kostra-readout-end'), `${minutes} min, intensity`).toBe(true))
     }
@@ -149,11 +149,11 @@ describe('the readout', () => {
 
   it('goes when the pointer leaves, but not a touch: a tap stays until it is closed', async () => {
     await showChart()
-    stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(60, 800) }))
+    stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(60, 800, table.durations) }))
     await vi.waitFor(() => expect(readout()).not.toBeNull())
     stage().dispatchEvent(pointer('pointerleave'))
     await vi.waitFor(() => expect(readout()).toBeNull())
-    stage().dispatchEvent(pointer('click', { clientX: pixelOfDuration(1440, 800), pointerType: 'touch' }))
+    stage().dispatchEvent(pointer('click', { clientX: pixelOfDuration(1440, 800, table.durations), pointerType: 'touch' }))
     await vi.waitFor(() => expect(readout()).not.toBeNull())
     stage().dispatchEvent(pointer('pointerleave', { pointerType: 'touch' }))
     await flushPromises()
@@ -162,7 +162,7 @@ describe('the readout', () => {
 
   it('has a button that closes it', async () => {
     await showChart()
-    stage().dispatchEvent(pointer('click', { clientX: pixelOfDuration(60, 800) }))
+    stage().dispatchEvent(pointer('click', { clientX: pixelOfDuration(60, 800, table.durations) }))
     await vi.waitFor(() => expect(readout()).not.toBeNull())
     readout()!.querySelector<HTMLButtonElement>('[data-testid="kostra-readout-close"]')!.click()
     await vi.waitFor(() => expect(readout()).toBeNull())
@@ -171,7 +171,7 @@ describe('the readout', () => {
 
   it('says no value for a curve DWD gives none for there', async () => {
     await showChart({ table: parseKostra(kostraAnswer({ missing: [[60, 100]] }))! })
-    stage().dispatchEvent(pointer('click', { clientX: pixelOfDuration(60, 800) }))
+    stage().dispatchEvent(pointer('click', { clientX: pixelOfDuration(60, 800, table.durations) }))
     await vi.waitFor(() => expect(readout()).not.toBeNull())
     expect(rows()[8]).toEqual(['100 years', 'no value'])
   })
@@ -241,7 +241,7 @@ describe('the keys', () => {
     key('Escape')
     key('Escape')
     await vi.waitFor(() => expect(readout()).toBeNull())
-    stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(5, 800) }))
+    stage().dispatchEvent(pointer('pointermove', { clientX: pixelOfDuration(5, 800, table.durations) }))
     await flushPromises()
     expect(readout()).toBeNull()
   })
