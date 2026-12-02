@@ -2471,6 +2471,18 @@ class StationIdsRequest(_RefusesRenamedParameters):
             "only.",
         ),
     ] = None
+    provider: Annotated[
+        str | None,
+        Field(
+            description="Only this provider's networks, e.g. 'dwd': quicker. Without it, every provider.",
+        ),
+    ] = None
+    network: Annotated[
+        str | None,
+        Field(
+            description="Only networks of this name, e.g. 'observation'; with provider, that provider's.",
+        ),
+    ] = None
     format: Annotated[
         Literal["json", "csv"],
         Field(description="Output format: json (with the metadata block) or csv (the table alone)."),

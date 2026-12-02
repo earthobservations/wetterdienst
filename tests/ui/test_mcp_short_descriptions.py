@@ -40,9 +40,10 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: when they were written; the REST texts are 34,378 of the same options; 27,531 with the list that `parameters` of six
 #: tools shows, 27,780 with what `unit_targets` says of its quantities, GH-4319, 27,784 with the list that
 #: `stations` of four shows, GH-4318, and 28,663 with the facts the schemas lacked: the lead times of `issues`, the
-#: default of `min_severity`, the time zone of `timestamp` and that a `csv` has no unit, GH-4319). Raise it only for a
-#: text a model needs
-CEILING = 28_700
+#: default of `min_severity`, the time zone of `timestamp` and that a `csv` has no unit, GH-4319, and 28,851 with the
+#: `provider` and `network` that `station_ids` takes, which 13 of 20 Haiku runs passed and were refused, GH-4319). Raise
+#: it only for a text a model needs
+CEILING = 28_900
 
 
 def _rest_description(tool: str, option: str) -> str:

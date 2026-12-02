@@ -23,6 +23,7 @@ from wetterdienst import Settings, Wetterdienst
 from wetterdienst.core import station_search
 from wetterdienst.core.station_search import COLUMNS, MAX_FILE_CHECKS, MAX_WORKERS, find_stations_by_id
 from wetterdienst.exceptions import (
+    ApiNotFoundError,
     CredentialMissingError,
     DownloadError,
     NoInternetError,
@@ -633,6 +634,138 @@ def test_an_id_that_cannot_be_one_is_refused_before_anything_is_asked(
 
     with pytest.raises(error, match=message):
         find_stations_by_id(**kwargs)
+    assert asked == []
+
+
+# --- `provider` and `network` narrow the search (GH-4319) ------------------------------------------------------------
+
+
+DWD = [name for name in DECLARED if name.startswith("dwd/")]
+OBSERVATION = [name for name in DECLARED if name.endswith("/observation")]
+
+
+def test_a_provider_asks_only_the_declared_networks_of_that_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`provider="dwd"` reads DWD's lists and no other, counted through the stubs, and says so in `searched`."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = find_stations_by_id(icao_id="EDDH", provider="dwd")
+
+    assert len(DWD) == 5
+    assert sorted(asked) == sorted(DWD)
+    assert [f"{n.provider}/{n.network}" for n in result.searched] == DWD
+    assert [(row["provider"], row["network"]) for row in result.df.to_dicts()] == [
+        ("dwd", "mosmix"),
+        ("dwd", "observation"),
+    ]
+
+
+def test_a_provider_and_a_network_ask_that_one_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Both given, the network of that provider: one list is read."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = find_stations_by_id(wmo_id="10147", provider="dwd", network="mosmix")
+
+    assert asked == ["dwd/mosmix"]
+    assert [f"{n.provider}/{n.network}" for n in result.searched] == ["dwd/mosmix"]
+    assert result.df["station_id"].to_list() == ["10147"]
+
+
+def test_a_network_without_a_provider_is_that_network_at_every_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The semantics of `network` alone: a filter on the name, `observation` meaning every provider's observation."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = find_stations_by_id(wmo_id="10147", network="observation")
+
+    assert len(OBSERVATION) > 1
+    assert sorted(asked) == sorted(OBSERVATION)
+    assert [f"{n.provider}/{n.network}" for n in result.searched] == OBSERVATION
+    assert result.df["station_id"].to_list() == ["01975"]
+
+
+def test_the_filters_are_read_without_case_or_blanks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The names are the registry's, which `Wetterdienst.resolve` reads the same way."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    find_stations_by_id(wmo_id="10147", provider=" DWD ", network="Observation")
+
+    assert asked == ["dwd/observation"]
+
+
+def test_blank_filters_are_no_filters(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An empty `provider=` of a query string asks every network, as no filter does."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    find_stations_by_id(wmo_id="10147", provider="", network=" ")
+
+    assert sorted(asked) == sorted(DECLARED)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        pytest.param({"provider": "nope"}, "No API available for provider 'nope'", id="unknown-provider"),
+        pytest.param(
+            {"provider": "nope", "network": "observation"}, "No API available for provider 'nope'", id="both-unknown"
+        ),
+        pytest.param(
+            {"provider": "dwd", "network": "nope"},
+            "No API available for provider 'dwd' and network 'nope'",
+            id="unknown-network-of-provider",
+        ),
+        pytest.param({"network": "nope"}, "No provider has a network 'nope'", id="unknown-network"),
+        pytest.param({"provider": "imgw"}, "'imgw' does not list stations with a WMO", id="provider-without-list"),
+        pytest.param(
+            {"provider": "dwd", "network": "radar"}, "'dwd/radar' does not list stations", id="standalone-network"
+        ),
+        pytest.param(
+            {"provider": "dwd", "network": "road"}, "'dwd/road' does not list stations", id="network-without-list"
+        ),
+        pytest.param(
+            {"provider": "noaa", "network": "observation"},
+            "No API available for provider 'noaa' and network 'observation'",
+            id="network-of-another-provider",
+        ),
+    ],
+)
+def test_a_filter_that_selects_no_network_with_a_list_is_refused_before_anything_is_asked(
+    monkeypatch: pytest.MonkeyPatch, kwargs: dict[str, str], message: str
+) -> None:
+    """An `ApiNotFoundError` (the 404 of every surface) that names where to look: the networks that have a list."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    with pytest.raises(ApiNotFoundError, match=message) as refused:
+        find_stations_by_id(wmo_id="10147", **kwargs)
+
+    assert asked == []
+    assert all(name in str(refused.value) for name in ("dwd/observation", "noaa/ghcn", "metno/frost"))
+    assert "dwd/road" not in str(refused.value).split("searched by id are:")[1]
+
+
+def test_a_filter_that_selects_a_network_that_cannot_be_imported_still_tells_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The network is known to have a list: it is told as failed, and nothing answering is an error, not a refusal."""
+    serve(monkeypatch, HAMBURG)
+    resolve = Wetterdienst.resolve
+
+    def broken(provider: str, network: str) -> type:
+        if (provider, network) == ("dmi", "observation"):
+            missing = "No module named 'missing_extra'"
+            raise ModuleNotFoundError(missing, name="missing_extra")
+        return resolve(provider, network)
+
+    monkeypatch.setattr(Wetterdienst, "resolve", staticmethod(broken))
+
+    with pytest.raises(UpstreamError, match="dmi/observation"):
+        find_stations_by_id(wmo_id="10147", provider="dmi")
+
+
+def test_an_id_that_cannot_be_one_is_refused_before_the_filter_is_looked_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The ids come first, as a request with neither gives the refusal about the ids."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    with pytest.raises(RequestError, match="give at least one"):
+        find_stations_by_id(provider="dwd")
     assert asked == []
 
 

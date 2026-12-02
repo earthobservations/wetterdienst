@@ -572,14 +572,15 @@ Usage: wetterdienst station-ids [OPTIONS]
 
   Find one WMO number, WIGOS identifier or ICAO code at every provider that has it.
 
-  Asks the station list of every network that publishes the ids with its stations, all at once, and
-  writes one row for each station that carries one of them: provider, network, the resolution and
-  dataset of the list, station_id, name, position, the three ids, and which id matched (matched_by)
-  and whether it was the id asked for or an equivalent one (match). The ids are equivalent: the
-  WIGOS identifier 0-20000-0-10381 and the WMO number 10381 find each other, and an ICAO code also
-  searches the WMO numbers of the stations it finds. A network that cannot be read, needs
-  credentials that are not set, or is rate-limited by its provider, is left out and named in a
-  warning; if every network that was asked failed or was rate-limited the command fails.
+  Asks the station list of every network that publishes the ids with its stations (those of
+  --provider and --network, where given), all at once, and writes one row for each station that
+  carries one of them: provider, network, the resolution and dataset of the list, station_id, name,
+  position, the three ids, and which id matched (matched_by) and whether it was the id asked for or
+  an equivalent one (match). The ids are equivalent: the WIGOS identifier 0-20000-0-10381 and the
+  WMO number 10381 find each other, and an ICAO code also searches the WMO numbers of the stations
+  it finds. A network that cannot be read, needs credentials that are not set, or is rate-limited by
+  its provider, is left out and named in a warning; if every network that was asked failed or was
+  rate-limited the command fails.
 
   The first search reads about 30 MB of station lists and takes about 9 s on a good connection,
   longer on a slow one; the next is served from the cache in about a second.
@@ -591,6 +592,10 @@ Options:
                        0-20000-0-<number>, is the WMO number as well. Example: 0-20000-0-10381
   --icao-id TEXT       Search by ICAO location indicator (four letters, any case), comma-separated.
                        The WMO numbers of the stations found are searched too. Example: EDDH,EDDB
+  --provider TEXT      Only this provider's networks, e.g. dwd: quicker than asking them all.
+                       Default: every provider
+  --network TEXT       Only networks of this name, e.g. observation; with --provider, that
+                       provider's network. Default: every network
   --format [json|csv]  Output format: json (with the metadata block) or csv (the table alone).
                        Default: json
   --pretty BOOLEAN     Pretty-print JSON with 4-space indentation, as REST's pretty=true. Default:
@@ -610,6 +615,9 @@ Options:
 
   # a WIGOS identifier, as CSV; the identifier of WMO's issuer is the WMO number as well
   wetterdienst station-ids --wigos-id=0-20000-0-10381 --format=csv
+
+  # only DWD's networks, which asks five lists and not eighteen
+  wetterdienst station-ids --icao-id=EDDH --provider=dwd
 
 
 $ wetterdienst stations --help

@@ -1340,6 +1340,9 @@ STATION_IDS_EXAMPLES = r"""
 
     # a WIGOS identifier, as CSV; the identifier of WMO's issuer is the WMO number as well
     wetterdienst station-ids --wigos-id=0-20000-0-10381 --format=csv
+
+    # only DWD's networks, which asks five lists and not eighteen
+    wetterdienst station-ids --icao-id=EDDH --provider=dwd
 """
 
 KOSTRA_EXAMPLES = r"""
@@ -3492,6 +3495,18 @@ def storm_cells(
     ),
 )
 @click.option(
+    "--provider",
+    type=click.STRING,
+    help="Only this provider's networks, e.g. dwd: quicker than asking them all. Default: every provider",
+)
+@click.option(
+    "--network",
+    type=click.STRING,
+    help=(
+        "Only networks of this name, e.g. observation; with --provider, that provider's network. Default: every network"
+    ),
+)
+@click.option(
     "--format",
     "fmt",
     type=click.Choice(["json", "csv"], case_sensitive=False),
@@ -3504,13 +3519,16 @@ def station_ids(
     wmo_id: str | None,
     wigos_id: str | None,
     icao_id: str | None,
+    provider: str | None,
+    network: str | None,
     fmt: str,
     pretty: bool,  # noqa: FBT001
     debug: bool,  # noqa: FBT001
 ) -> None:
     """Find one WMO number, WIGOS identifier or ICAO code at every provider that has it.
 
-    Asks the station list of every network that publishes the ids with its stations, all at once, and writes one row
+    Asks the station list of every network that publishes the ids with its stations (those of --provider and
+    --network, where given), all at once, and writes one row
     for each station that carries one of them: provider, network, the resolution and dataset of the list, station_id,
     name, position, the three ids, and which id matched (matched_by) and whether it was the id asked for or an
     equivalent one (match). The ids are equivalent: the WIGOS identifier 0-20000-0-10381 and the WMO number 10381 find
@@ -3526,7 +3544,15 @@ def station_ids(
     from wetterdienst.ui.core import StationIdsRequest
     from wetterdienst.ui.render import render_station_ids
 
-    asked = {"wmo_id": wmo_id, "wigos_id": wigos_id, "icao_id": icao_id, "format": fmt.lower(), "pretty": pretty}
+    asked = {
+        "wmo_id": wmo_id,
+        "wigos_id": wigos_id,
+        "icao_id": icao_id,
+        "provider": provider,
+        "network": network,
+        "format": fmt.lower(),
+        "pretty": pretty,
+    }
     request = _validate_request(StationIdsRequest, {key: value for key, value in asked.items() if value is not None})
     _apply_log_level(debug=debug)
     begin_response()
@@ -3535,8 +3561,16 @@ def station_ids(
     settings = Settings()
     try:
         result = find_stations_by_id(
-            wmo_id=request.wmo_id, wigos_id=request.wigos_id, icao_id=request.icao_id, settings=settings
+            wmo_id=request.wmo_id,
+            wigos_id=request.wigos_id,
+            icao_id=request.icao_id,
+            provider=request.provider,
+            network=request.network,
+            settings=settings,
         )
+    except ApiNotFoundError as e:
+        msg = f"{e} {_PROVIDERS_HINT}"
+        raise click.UsageError(msg) from e
     except Exception as e:
         _refuse_if_callers(e, request)
         log.exception("Failed to find the stations.")

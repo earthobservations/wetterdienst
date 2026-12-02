@@ -18,6 +18,12 @@ Types of changes:
 
 ### Added
 
+- `station-ids` (command, `/api/station-ids`, the MCP tool `station_ids`, `find_stations_by_id`)
+  takes `provider` and `network` as optional filters and asks only the networks that match, so
+  `provider=dwd` reads five lists and not eighteen. `network` alone is every provider's network of
+  that name. A provider or network that lists no ids (unknown, or `imgw`, `dwd/radar`) is a 404
+  `unknown-network` that names the networks that can be searched, a usage error on the command
+  line and `ApiNotFoundError` in Python; the tool no longer refuses the two as arguments (GH-4319)
 - `values` with `sort` and `first`, and the `min` and `max` of `statistics`, warn when the extreme
   they put first is a reading flagged as doubtful: `extreme-flagged` names the station, the date,
   the value and the `quality_flags`, and whether it is incomplete (`completeness:Incomplete`),

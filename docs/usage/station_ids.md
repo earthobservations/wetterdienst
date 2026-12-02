@@ -20,6 +20,8 @@ result = find_stations_by_id(wmo_id="10381")
 print(result.df)  # one row for each station
 ```
 
+`provider` and `network` narrow the search to the networks they name ([below](#narrowing-the-search)).
+
 ## The answer
 
 A list, one row for each station and network, since one WMO number can sit on several stations of one network (NOAA
@@ -110,10 +112,37 @@ A network that needs a key (`aemet`, `knmi`, `metno`) is asked only where the se
 (`WD_AUTH__AEMET`, `WD_AUTH__KNMI_EDR`, `WD_AUTH__METNO_FROST`); otherwise it is named in a `network-not-configured`
 warning, and never a failure.
 
+## Narrowing the search
+
+Without a filter every network of the table above is asked. `provider` and `network` are optional filters of the
+declared networks, on the surfaces and in Python alike (`--provider` and `--network` on the command line, `provider` and
+`network` of the route and the MCP tool, the keyword arguments of `find_stations_by_id`):
+
+| Given | Asked |
+| --- | --- |
+| nothing | every network of the table |
+| `provider=dwd` | the networks of that provider that are in the table (DWD's observations, derived, MOSMIX, DMO and POI) |
+| `provider=dwd`, `network=observation` | that one network |
+| `network=observation` alone | the networks of that name at every provider (`observation` is the network of eleven) |
+
+`network` alone is a filter on the name, as `provider` alone is on the provider, and both together name one network. The
+names are read as `providers` lists them, in any case and without blanks, and an empty one is no filter.
+
+A filter narrows the whole search, the second step of an ICAO search included: `icao_id=EDDH` with
+`provider=dwd network=observation` asks a list that has no ICAO code, so it finds no station, where `provider=dwd` finds
+`mosmix` and, through its WMO number, the observation's station. `metadata.searched` names the networks that were asked.
+
+A provider or network that names no network of the table is refused before any list is read, as a provider that does
+not exist is refused by the other routes: `ApiNotFoundError` in Python, a 404 `unknown-network` at REST and in the MCP
+tool, a usage error (exit 2) on the command line. The message says which it is (no such provider, no such network, or a
+real one that publishes no ids with its stations, such as `imgw` or the standalone `dwd/radar`) and lists the networks
+that can be searched.
+
 ## What it costs
 
 The first search reads the station lists of the networks above, about 30 MB, concurrently: about 9 s on a good
-connection, longer on a slow one or when a provider is slow. The library's cache keeps each list (twelve hours for most;
+connection, longer on a slow one or when a provider is slow. A `provider` reads only its own lists, so it is
+quicker. The library's cache keeps each list (twelve hours for most;
 the directory listings of DWD a few minutes), so the same search again, or the search for another id, takes about a
 second. The MCP tool states the cold latency in its description so that a client does not repeat it.
 
@@ -142,8 +171,8 @@ An MCP tool's answer is cut to 40,000 characters, as that of `stations` is, keep
 
 ## Python
 
-`find_stations_by_id` takes `wmo_id`, `wigos_id` and `icao_id` (one id or several, at least one of the three), and the
-`settings` of the host, and returns a `StationIdSearchResult`: `df` (the rows above), `request`, `also_searched`,
+`find_stations_by_id` takes `wmo_id`, `wigos_id` and `icao_id` (one id or several, at least one of the three), the
+filters `provider` and `network`, and the `settings` of the host, and returns a `StationIdSearchResult`: `df` (the rows above), `request`, `also_searched`,
 `searched` (a `SearchedNetwork` for each network asked) and `warnings`.
 
 ```{autodoc2-object} wetterdienst.core.station_search.find_stations_by_id
