@@ -5,7 +5,9 @@
 It shares no code with `wetterdienst.io.compact`: a writer and a reader that agree on every case of the tests, the
 hostile text included, hold the grammar and not one function against itself. `parse` reads the lines (the first
 line, the header, the tables, the end line), `values` reads the tables of values back into what they stand for,
-`{(station, resolution, dataset, parameter, timestamp): (value, flags)}`.
+`{(station, resolution, dataset, parameter, timestamp): (value, flags)}`, `providers` the answer of that tool back into
+its JSON, and `estimate` the answer of `interpolate` and `summarize` (GH-4513): the point, the stations it was made
+from, and each reading with its distance and stations.
 """
 
 from __future__ import annotations
@@ -223,10 +225,13 @@ def stamp(text: str) -> dt.datetime:
     return dt.datetime.fromisoformat(text.removesuffix("Z") + "+00:00")
 
 
-def _defaults(table: Table, parameters: list[str]) -> dict[str, str | None]:
-    """Read the default flags of a table: `flags` is every column's, `flags_by_column` lists those that have some."""
+def _defaults(table: Table, parameters: list[str], attribute: str = "flags") -> dict[str, str | None]:
+    """Read the default flags of a table: `flags` is every column's, `flags_by_column` lists those that have some.
+
+    `attribute` is the attribute: `flags` of a table of values, `basis` of an estimate's.
+    """
     out: dict[str, str | None] = dict.fromkeys(parameters)
-    for key in ("flags", "flags_by_column"):
+    for key in (attribute, f"{attribute}_by_column"):
         value = table.attribute(key)
         if value is None:
             continue
@@ -237,7 +242,7 @@ def _defaults(table: Table, parameters: list[str]) -> dict[str, str | None]:
         else:
             msg = f"{key} without its note: {value!r}"
             raise FormatError(msg)
-        if key == "flags":
+        if key == attribute:
             out = dict.fromkeys(parameters, value)
             continue
         word = r'(?:"(?:[^"\\]|\\.)*"|[^\s,="]+)'
@@ -499,3 +504,215 @@ def providers(parsed: Parsed) -> dict[str, Any]:
         },
         "providers": rows,
     }
+
+
+# ------------------------------------------------------------------------------------ the estimate answers
+
+#: the lines of the grammar that say what a `basis` cell holds, which an answer with readings has once
+ESTIMATE_TOOLS = ("interpolate", "summarize")
+
+
+def _estimate_heading(heading: str) -> tuple[str, str, str, str, str]:
+    """Read `values|basis <resolution>/<dataset> point=<id>[ (exceptions)]`: the kind, the words and the rest."""
+    kind, i = _word(heading, 0)
+    resolution, i = _slashed(heading, i + 1)
+    dataset, i = _word(heading, i)
+    if not heading.startswith(" point=", i):
+        msg = f"the heading of a table of an estimate has no point: {heading!r}"
+        raise FormatError(msg)
+    point, i = _word(heading, i + len(" point="))
+    return kind, resolution, dataset, point, heading[i:]
+
+
+def basis_of(text: str | None) -> tuple[float | None, list[str]]:
+    """Read a `basis` cell, `<distance>@<ids joined by +>`: the distance (empty is None) and the ids.
+
+    An id that is not plain is a JSON string. No text is no distance and no ids.
+    """
+    if text is None:
+        return None, []
+    distance, at, rest = text.partition("@")
+    if not at:
+        msg = f"a basis without its @: {text!r}"
+        raise FormatError(msg)
+    ids: list[str] = []
+    i = 0
+    while i < len(rest):
+        if rest.startswith('"', i):
+            j = i + 1
+            while rest[j] != '"':
+                j += 2 if rest[j] == "\\" else 1
+            ids.append(json.loads(rest[i : j + 1]))
+            i = j + 1
+        else:
+            j = rest.find("+", i)
+            j = len(rest) if j < 0 else j
+            if j == i:
+                msg = f"an empty id in a basis (it is written as a JSON string): {text!r}"
+                raise FormatError(msg)
+            ids.append(rest[i:j])
+            i = j
+        if i < len(rest):
+            if rest[i] != "+" or i + 1 == len(rest):
+                msg = f"ids that are not joined by + in a basis: {text!r}"
+                raise FormatError(msg)
+            i += 1
+    return (float(distance) if distance else None), ids
+
+
+def _point_of(parsed: Parsed) -> dict[str, float | None]:
+    """Read the `point` line: `latitude=<number> longitude=<number>` and `elevation_m=<number>` where there is one."""
+    line = parsed.get("point")
+    if line is None:
+        msg = "an estimate has no point line"
+        raise FormatError(msg)
+    pairs = dict(item.split("=", 1) for item in line.split(" "))
+    if not {"latitude", "longitude"} <= set(pairs):
+        msg = f"a point without its latitude and longitude: {line!r}"
+        raise FormatError(msg)
+    return {
+        "latitude": float(pairs["latitude"]),
+        "longitude": float(pairs["longitude"]),
+        "elevation": float(pairs["elevation_m"]) if "elevation_m" in pairs else None,
+    }
+
+
+def _station_records(parsed: Parsed) -> list[dict[str, Any]]:
+    """Read the table `stations` of an estimate back into the stations of the JSON (a column it lacks is None)."""
+    table = _find(parsed, "stations")
+    out = []
+    for record in _records(table):
+        out.append(
+            {
+                "station_id": record["station_id"],
+                "name": record["name"],
+                "latitude": None if record["latitude"] is None else float(record["latitude"]),
+                "longitude": None if record["longitude"] is None else float(record["longitude"]),
+                "elevation": None if record["elevation_m"] is None else float(record["elevation_m"]),
+                "region": record["region"],
+                "wmo_id": record.get("wmo_id"),
+                "wigos_id": record.get("wigos_id"),
+                "icao_id": record.get("icao_id"),
+                "distance": None if record["distance_km"] is None else float(record["distance_km"]),
+                "elevation_difference": (
+                    None if record.get("elevation_difference_m") is None else float(record["elevation_difference_m"])
+                ),
+            }
+        )
+    return out
+
+
+def estimate(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `interpolate` or `summarize` back into what it stands for.
+
+    Gives `tool`, the `point` (latitude, longitude, elevation), the `elevation_corrected` parameters, the `stations`
+    (a record of the JSON's fields each, with `distance` and `elevation_difference`, listed once) and the `readings`:
+    `{(point, resolution, dataset, parameter, timestamp): {"value", "distance", "taken"}}`, where `taken` is the list of
+    station ids of an interpolation and the id (or None) of the station a summary took the reading from. A reading is
+    its cell, with the `basis` of its column's default or of the period of the table of exceptions it is in.
+    """
+    if parsed.tool not in ESTIMATE_TOOLS:
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    readings: dict[tuple[str, str, str, str, dt.datetime], dict[str, Any]] = {}
+    exceptions = {}
+    for table in parsed.tables:
+        if table.heading.startswith("basis "):
+            _, resolution, dataset, point, rest = _estimate_heading(table.heading)
+            if rest != " (exceptions)":
+                msg = f"the heading of a table of exceptions: {table.heading!r}"
+                raise FormatError(msg)
+            exceptions[(resolution, dataset, point)] = table
+        elif table.heading.startswith("flags "):
+            msg = "an estimate has no quality flags"
+            raise FormatError(msg)
+    seen = set()
+    for table in parsed.tables:
+        if not table.heading.startswith("values "):
+            continue
+        _, resolution, dataset, point, rest = _estimate_heading(table.heading)
+        if rest:
+            msg = f"text after the words of {table.heading!r}"
+            raise FormatError(msg)
+        seen.add((resolution, dataset, point))
+        if table.columns[0] != "timestamp":
+            msg = "the timestamp is the first column of a table of values"
+            raise FormatError(msg)
+        names = [name_of(label) for label in table.columns[1:]]
+        defaults = _defaults(table, names, "basis")
+        mine: dict[tuple[str, dt.datetime], tuple[float | None, str | None]] = {}
+        for row in table.rows:
+            moment = stamp(row[0] or "")
+            for name, cell in zip(names, row[1:], strict=True):
+                mine[(name, moment)] = (None if cell is None else float(cell), defaults[name])
+        for row in exceptions.get((resolution, dataset, point), Table("")).rows:
+            label, low_text, high_text, basis = row
+            applied = names if label == "all" else (label or "").split("|")
+            low, high = stamp(low_text or ""), stamp(high_text or "")
+            for name in applied:
+                for (column, moment), (number, _) in list(mine.items()):
+                    if column == name and low <= moment <= high:
+                        mine[(column, moment)] = (number, basis)
+        for (name, moment), (number, basis) in mine.items():
+            distance, ids = basis_of(basis)
+            taken: Any = ids if parsed.tool == "interpolate" else (ids[0] if ids else None)
+            readings[(point, resolution, dataset, name, moment)] = {
+                "value": number,
+                "distance": distance,
+                "taken": taken,
+            }
+    for key in exceptions:
+        if key not in seen:
+            msg = f"a table of exceptions of no table of values: {key}"
+            raise FormatError(msg)
+    corrected = parsed.get("elevation_corrected")
+    return {
+        "tool": parsed.tool,
+        "point": _point_of(parsed),
+        "elevation_corrected": corrected.split(" ") if corrected else [],
+        "stations": _station_records(parsed),
+        "readings": readings,
+    }
+
+
+def estimate_differences(got: dict[str, Any], rows: list[dict[str, Any]], tool: str) -> list[str]:
+    """List how the readings read from the text differ from the rows of the JSON answer.
+
+    A value, a distance, the stations, a row that is lost, a value that has no row. An empty cell of a row that the JSON
+    lacks is no value.
+    """
+    want: dict[tuple, dict[str, Any]] = {}
+    for row in rows:
+        key = (
+            row["station_id"],
+            row["resolution"],
+            row["dataset"],
+            row["parameter"],
+            dt.datetime.fromisoformat(row["timestamp"]),
+        )
+        if tool == "interpolate":
+            want[key] = {
+                "value": row["value"],
+                "distance": row["distance_mean"],
+                "taken": list(row["taken_station_ids"]),
+            }
+        else:
+            want[key] = {"value": row["value"], "distance": row["distance"], "taken": row["taken_station_id"]}
+    problems = []
+    readings = got["readings"]
+    for key in set(want) | set(readings):
+        wanted, found = want.get(key), readings.get(key)
+        if wanted is None:
+            if found is not None and found["value"] is not None:
+                problems.append(f"a value that is not in the JSON: {key} {found}")
+            continue
+        if found is None:
+            problems.append(f"a reading that is lost: {key} {wanted}")
+            continue
+        for column in ("value", "distance"):
+            a, b = wanted[column], found[column]
+            if (a is None) != (b is None) or (a is not None and abs(a - b) > 1e-9 * max(1, abs(a))):
+                problems.append(f"{column} {key}: {b} != {a}")
+        if wanted["taken"] != found["taken"]:
+            problems.append(f"taken {key}: {found['taken']!r} != {wanted['taken']!r}")
+    return problems

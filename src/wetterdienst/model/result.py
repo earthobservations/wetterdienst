@@ -1679,6 +1679,29 @@ class HistoryResult(_EqualByFields):
         return render_data_format(self, fmt, kwargs, only=("json",), also=("sections",))
 
 
+def _estimate_to_compact(result: InterpolatedValuesResult | SummarizedValuesResult, *, with_metadata: bool) -> str:
+    """Write an interpolation or a summary as compact text, as `ValuesResult.to_compact` writes values (GH-4513)."""
+    from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
+    from wetterdienst.io.file_metadata import metadata_block  # noqa: PLC0415
+    from wetterdienst.ui.render import (  # noqa: PLC0415
+        InterpolationSettings,
+        SummarySettings,
+        _applied_settings,
+        compact_estimate,
+    )
+
+    block = metadata_block(result, heavy=with_metadata)
+    if block is None:
+        msg = (
+            f"{type(result).__name__} has no provider to describe, which the compact format carries in its header; "
+            "it needs the result of a request that the registry of Wetterdienst names"
+        )
+        raise ExportRefusedError(msg)
+    applied = InterpolationSettings if isinstance(result, InterpolatedValuesResult) else SummarySettings
+    settings = _applied_settings(applied, result.stations.options) if with_metadata else None
+    return compact_estimate(result, block, settings=settings)
+
+
 class _InterpolatedOrSummarizedOgcFeatureProperties(TypedDict):
     """Type definition for OGC feature properties of interpolated or summarized values."""
 
@@ -1746,6 +1769,8 @@ class InterpolatedValuesResult(_ValuesResult[list[_InterpolatedValuesItemDict], 
     """Result class for interpolated values."""
 
     _derived: ClassVar[bool] = True
+    #: renders every format, the compact one included (GH-4513)
+    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
 
     stations: StationsResult
     df: pl.DataFrame
@@ -1762,6 +1787,28 @@ class InterpolatedValuesResult(_ValuesResult[list[_InterpolatedValuesItemDict], 
         if "taken_station_ids" not in self.df.columns:
             return self
         return _cut_to_stations(self, self.df.get_column("taken_station_ids").explode())
+
+    def to_compact(self, *, with_metadata: bool = False) -> str:
+        """Write the interpolated values as compact text: a header, the stations used and a table of values (GH-4513).
+
+        The header says the point, the provider, the licence, the credit line, what wetterdienst did to the data and
+        the warnings. The stations table says each station's distance from the point; the table of values has a
+        row for each timestamp, a column for each parameter with its unit in the column line, and `basis`, the
+        stations each reading was calculated from and their mean distance, as a default and the periods that differ.
+        The grammar is in `docs/usage/compact.md`.
+
+        Args:
+            with_metadata: Add what it was made with (the distances among them), the parameters with what they are
+                relative to, as header lines and tables.
+
+        Returns:
+            The text, UTF-8, ending with a line `# end rows=N`
+
+        Raises:
+            ExportRefusedError: The result has no provider to describe (a bare result of a frame).
+
+        """
+        return _estimate_to_compact(self, with_metadata=with_metadata)
 
     def to_ogc_feature_collection(self, *, with_metadata: bool = False) -> _InterpolatedValuesOgcFeatureCollection:
         """Format interpolated values as OGC feature collection."""
@@ -1887,6 +1934,8 @@ class SummarizedValuesResult(_ValuesResult[list[_SummarizedValuesItemDict], _Sum
     """Calculate summary of stations and parameters."""
 
     _derived: ClassVar[bool] = True
+    #: renders every format, the compact one included (GH-4513)
+    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
 
     stations: StationsResult
     df: pl.DataFrame
@@ -1903,6 +1952,28 @@ class SummarizedValuesResult(_ValuesResult[list[_SummarizedValuesItemDict], _Sum
         if "taken_station_id" not in self.df.columns:
             return self
         return _cut_to_stations(self, self.df.get_column("taken_station_id"))
+
+    def to_compact(self, *, with_metadata: bool = False) -> str:
+        """Write the summarized values as compact text: a header, the stations used and a table of values (GH-4513).
+
+        The header says the point, the provider, the licence, the credit line, what wetterdienst did to the data and
+        the warnings. The stations table says each station's distance from the point; the table of values has a
+        row for each timestamp, a column for each parameter with its unit in the column line, and `basis`, the
+        station each reading was taken from and its distance, as a default and the periods that differ. The grammar is
+        in `docs/usage/compact.md`.
+
+        Args:
+            with_metadata: Add what it was made with (the distances among them), the parameters with what they are
+                relative to, as header lines and tables.
+
+        Returns:
+            The text, UTF-8, ending with a line `# end rows=N`
+
+        Raises:
+            ExportRefusedError: The result has no provider to describe (a bare result of a frame).
+
+        """
+        return _estimate_to_compact(self, with_metadata=with_metadata)
 
     def to_ogc_feature_collection(self, *, with_metadata: bool = False) -> _SummarizedValuesOgcFeatureCollection:
         """Export summarized values as OGC feature collection."""

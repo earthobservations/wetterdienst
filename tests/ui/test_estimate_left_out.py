@@ -170,7 +170,8 @@ def _surfaces(
 
     async def call() -> Any:  # noqa: ANN401
         async with Client(build_mcp_server(restapi.app)) as client:
-            return (await client.call_tool(estimate, arguments)).structured_content
+            # the tool answers compact text where a call gives no `format` (GH-4513): the JSON is asked for
+            return (await client.call_tool(estimate, {**arguments, "format": "json"})).structured_content
 
     answer = asyncio.run(call())
     return {

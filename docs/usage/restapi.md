@@ -1969,7 +1969,13 @@ parameters and the legend as tables. The headers of the other formats (`X-Wetter
 sent as well. `providers` answers `format=compact` too (`GET /api/providers?format=compact`): the same media type, a
 header with the time, the counts and the warnings, and the tables `providers`, `licenses` (each licence once),
 `networks` and `credentials`, 58 % of the characters of the JSON, with the same cache headers and `ETag` as the JSON
-(the minute of `# retrieved:` is not part of the tag). No other route has it yet: they refuse it as an unknown `format`.
+(the minute of `# retrieved:` is not part of the tag). `interpolate` and `summarize` answer `format=compact` too, as one body
+of the same media type (not streamed, held to `rows`): the header of `values` with the point (`# point:`), the table
+`stations` with the distance of each station from the point, a table of the point's readings for each dataset
+(`values <resolution>/<dataset> point=<id>`) and, where the stations an estimate was made from change, the periods that
+differ (`basis ... (exceptions)`): [the grammar](compact.md#interpolate-and-summarize). `with_stations` does not apply (the
+stations are always listed), `with_metadata` adds the distances it was made with and the parameters. No other route has
+it yet: they refuse it as an unknown `format`.
 
 ## Streaming
 

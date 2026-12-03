@@ -41,8 +41,10 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: tools shows, 27,780 with what `unit_targets` says of its quantities, GH-4319, 27,784 with the list that
 #: `stations` of four shows, GH-4318, and 28,663 with the facts the schemas lacked: the lead times of `issues`, the
 #: default of `min_severity`, the time zone of `timestamp` and that a `csv` has no unit, GH-4319, and 28,789 with the
-#: `format` of `providers`, whose default is the compact text, GH-4513). Raise it only for a text a model needs
-CEILING = 28_800
+#: `format` of `providers`, whose default is the compact text, GH-4513, and 28,968 with the one of `interpolate` and
+#: `summarize`, whose default is the compact text too: 179 more for the two, GH-4513). Raise it only for a text a model
+#: needs
+CEILING = 28_980
 
 
 def _rest_description(tool: str, option: str) -> str:

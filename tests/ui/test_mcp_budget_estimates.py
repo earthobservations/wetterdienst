@@ -6,7 +6,8 @@
 window of the note, the `timestamp` they require giving the start of the window to keep). A `with_metadata` block
 that is more than the budget on its own is left out of an answer of a rank, a distance or a name as well. The REST API,
 the command line and the library answer all of it (GH-4024). Offline: the getters are stood in for with frames of the
-shape the core hands out.
+shape the core hands out. The tools answer the compact text where a call gives no `format` (GH-4513): the JSON of these
+tests is asked for, and `tests/ui/test_compact_estimates.py` holds the compact text to the same budget.
 """
 
 from __future__ import annotations
@@ -113,7 +114,7 @@ def test_an_estimate_over_the_budget_keeps_the_start_of_its_window(monkeypatch: 
     """A year is cut at a timestamp, whole, from the start of the window; the note continues the window to its end."""
     _stub(monkeypatch, tool, _estimate_of(tool, 366))
 
-    response = _tool_client().get(f"/api/{tool}", params=_ESTIMATE)
+    response = _tool_client().get(f"/api/{tool}", params={**_ESTIMATE, "format": "json"})
 
     assert response.status_code == 200
     assert _compact(response.text) <= ANSWER_BUDGET
@@ -138,7 +139,7 @@ def test_the_note_of_an_estimate_does_not_offer_the_wide_shape(monkeypatch: pyte
     """They have no `shape`: the note names the window, fewer parameters and the CSV, which is about half the size."""
     _stub(monkeypatch, tool, _estimate_of(tool, 366))
 
-    note = _note_of(_tool_client().get(f"/api/{tool}", params=_ESTIMATE).json())
+    note = _note_of(_tool_client().get(f"/api/{tool}", params={**_ESTIMATE, "format": "json"}).json())
 
     assert "shape" not in note
     assert "narrow the `timestamp` window, ask for fewer parameters, or use `format=csv`, which is about half" in note
@@ -188,7 +189,7 @@ def test_the_stations_of_a_cut_estimate_are_those_of_the_rows_left(monkeypatch: 
     wide = replace(result, df=df, stations=replace(stations, df=pl.concat([stations.df, ghost])))
     _stub(monkeypatch, tool, wide)
 
-    answer = _tool_client().get(f"/api/{tool}", params={**_ESTIMATE, "with_stations": True}).json()
+    answer = _tool_client().get(f"/api/{tool}", params={**_ESTIMATE, "with_stations": True, "format": "json"}).json()
 
     assert {station["station_id"] for station in answer["stations"]} == {"01048"}
     assert answer["metadata"]["counts"]["stations"] == 1
@@ -199,7 +200,7 @@ def test_an_estimate_within_the_budget_is_left_as_it_is(monkeypatch: pytest.Monk
     """Nothing is cut or noted where the answer fits."""
     _stub(monkeypatch, tool, _estimate_of(tool, 30))
 
-    response = _tool_client().get(f"/api/{tool}", params=_ESTIMATE)
+    response = _tool_client().get(f"/api/{tool}", params={**_ESTIMATE, "format": "json"})
 
     answer = response.json()
     assert len(answer["values"]) == 60
@@ -215,7 +216,7 @@ def test_the_block_of_an_estimate_that_is_over_the_budget_is_left_out(
     monkeypatch.setattr("wetterdienst.ui.response_metadata.quality_legend", lambda *_: _a_legend_of(45_000))
     _stub(monkeypatch, tool, _estimate_of(tool, 366))
 
-    answer, size = _the_client_gets(_client_sees(tool, {**_ESTIMATE, "with_metadata": True}))
+    answer, size = _the_client_gets(_client_sees(tool, {**_ESTIMATE, "with_metadata": True, "format": "json"}))
 
     assert ANSWER_BUDGET - 1_500 < size <= ANSWER_BUDGET
     assert "quality" not in answer["metadata"]

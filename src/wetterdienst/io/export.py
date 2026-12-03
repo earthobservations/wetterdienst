@@ -174,7 +174,7 @@ class ExportMixin(RefusesRenamedMembers):
     df: pl.DataFrame
 
     #: the formats of `FORMATS` this result does not render, which `to_format` refuses as it refuses an unknown one:
-    #: the compact format is the values result's alone (GH-4445), and the other results add theirs as they get it
+    #: the compact format is that of the values results (GH-4445, GH-4513); the other results add theirs as they get it
     _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset({"compact"})
 
     def filtered_by_sql(self, sql: str) -> Self:
@@ -316,7 +316,8 @@ class ExportMixin(RefusesRenamedMembers):
         - `to_csv`
         - `to_geojson`
         - `to_ndjson`
-        - `to_compact`, of the results that have it (`ValuesResult`)
+        - `to_compact`, of the results that have it (`ValuesResult`, `InterpolatedValuesResult`,
+          `SummarizedValuesResult`)
         - `to_image`
 
         The one set of arguments a caller builds for every format (`with_metadata`, `indent`,

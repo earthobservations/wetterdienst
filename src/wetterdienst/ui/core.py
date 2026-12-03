@@ -295,12 +295,16 @@ _CHARTS_NEED_THE_SETTING = (
     " Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other "
     "answers a chart format with a 403."
 )
+# of the interpolation and the summary request, which have the compact format beside the data formats and the charts
+# (GH-4513): the compact text of the other tools is added to their own field as they get it, so that no route lists a
+# format it refuses
 _FormatField = Annotated[
-    Literal["json", "geojson", "csv", "html", "png", "jpg", "svg", "pdf"],
+    Literal["json", "geojson", "csv", "compact", "html", "png", "jpg", "svg", "pdf"],
     Field(
-        description="Output format: data (json, geojson, csv) or a rendered chart (html, png, jpg, svg, pdf)."
+        description="Output format: data (json, geojson, csv, compact) or a rendered chart (html, png, jpg, svg, pdf)."
         + _CHARTS_NEED_THE_SETTING
-        + " A `csv` carries no unit."
+        + " `compact` is a text with a header, the stations the estimate was made from and a table of values for each "
+        "dataset, about a tenth of the JSON. A `csv` carries no unit."
     ),
 ]
 # of the stations and values requests, whose csv is streamed too, and which have a stream of their own (GH-3065)

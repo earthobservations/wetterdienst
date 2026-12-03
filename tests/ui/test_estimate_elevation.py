@@ -125,7 +125,7 @@ def test_a_cut_estimate_keeps_the_elevation(monkeypatch: pytest.MonkeyPatch, too
     """A tool's answer cut to the budget is made again for what is left: it is still the answer at 1500 m."""
     _stub(monkeypatch, tool, _at(tool, 1500.0, days=366))
 
-    response = _tool_client().get(f"/api/{tool}", params={**_ESTIMATE, "elevation": 1500})
+    response = _tool_client().get(f"/api/{tool}", params={**_ESTIMATE, "elevation": 1500, "format": "json"})
 
     answer = response.json()
     assert "answer-truncated" in response.headers["x-wetterdienst-warnings"]
@@ -149,7 +149,7 @@ def test_a_mcp_client_receives_the_elevation(monkeypatch: pytest.MonkeyPatch, to
     """Through a real MCP session, as `p2-elevation-hut` read the answer."""
     _stub(monkeypatch, tool, _at(tool, 1500.0))
 
-    result = _client_sees(tool, {**_ESTIMATE, "elevation": 1500})
+    result = _client_sees(tool, {**_ESTIMATE, "elevation": 1500, "format": "json"})
 
     assert not result.is_error, result.content
     request = result.structured_content["result"]["metadata"]["request"]  # ty: ignore[not-subscriptable]

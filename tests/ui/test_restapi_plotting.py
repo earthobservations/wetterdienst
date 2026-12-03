@@ -43,8 +43,8 @@ CHARTS = names_of("chart")
 DATA = {
     "stations": "json, geojson, csv or ndjson",
     "values": "json, geojson, csv, ndjson or compact",
-    "interpolate": "json, geojson or csv",
-    "summarize": "json, geojson or csv",
+    "interpolate": "json, geojson, csv or compact",
+    "summarize": "json, geojson, csv or compact",
 }
 PREFIXES = ["/api", "/api/v1"]
 #: what the browser is stood in for with

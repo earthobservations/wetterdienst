@@ -36,8 +36,9 @@ from wetterdienst.ui.mcp import (
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
 #: the characters of the 15 descriptions, a little above what they have (14,172 when they were shortened; 19,230
-#: before). Raise it only for a rule a model needs
-CEILING = 14_300
+#: before; 14,522 with the sentence of `interpolate` and `summarize` that says their default is the compact text, 230
+#: more for the two, GH-4513). Raise it only for a rule a model needs
+CEILING = 14_530
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096

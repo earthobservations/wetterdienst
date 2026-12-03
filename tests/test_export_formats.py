@@ -39,8 +39,8 @@ DOCS = Path(__file__).parent.parent / "docs" / "usage" / "export.md"
 #: the results that have the formats, which the history result does not
 _WITH_FORMATS = ("stations", "values", "interpolated", "summarized")
 
-#: the results that render the compact text, which the others refuse as they refuse an unknown format (GH-4445)
-_COMPACT = ("values",)
+#: the results that render the compact text, which the others refuse as they refuse an unknown format (GH-4445, GH-4513)
+_COMPACT = ("values", "interpolated", "summarized")
 
 
 def _renders(name: str, format_name: str) -> bool:

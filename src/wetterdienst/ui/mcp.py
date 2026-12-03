@@ -87,8 +87,17 @@ VALUES_TOOL_FORMAT = "compact"
 #: route of `providers`, and the default of the tool's schema (`_slim_format`)
 PROVIDERS_TOOL_FORMAT = "compact"
 
+#: the same for the `interpolate` and `summarize` tools (GH-4513): their answer is a series of timestamps at a point, a
+#: shape that the compact text holds in a tenth of the characters of the JSON
+ESTIMATE_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
-_TOOL_FORMAT_DEFAULTS = {"values": VALUES_TOOL_FORMAT, "providers": PROVIDERS_TOOL_FORMAT}
+_TOOL_FORMAT_DEFAULTS = {
+    "values": VALUES_TOOL_FORMAT,
+    "providers": PROVIDERS_TOOL_FORMAT,
+    "interpolate": ESTIMATE_TOOL_FORMAT,
+    "summarize": ESTIMATE_TOOL_FORMAT,
+}
 
 
 def is_tool_request(scope: MutableMapping[str, Any]) -> bool:
@@ -513,6 +522,14 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "unit in the column line, about a tenth of the JSON. "
         f"Default of this tool: {VALUES_TOOL_FORMAT}; pass json only when the JSON is needed. One body: a request "
         "estimated above the server's row limit (`rows`) is refused. A `csv` carries no unit.",
+    ),
+    _short(
+        "format",
+        "interpolate summarize",
+        "16a585c756df",
+        "`compact` is a text of tables, about a tenth of the JSON. "
+        f"Default of this tool: {ESTIMATE_TOOL_FORMAT}; pass json only when the JSON is needed. "
+        "A `csv` carries no unit.",
     ),
     _short(
         "format",
@@ -1152,7 +1169,10 @@ Do NOT use this for the weather at a named place (city, town, station): that is 
 even for a past date. Only when the user explicitly asks for an interpolated / between-stations estimate, or when \
 `stations` -> `values` genuinely finds no station with data near the location. It blends up to four surrounding \
 stations for a point that has no station of its own, so the result is a modelled estimate, not a measurement. \
-Needs a `timestamp`.""",
+Needs a `timestamp`.
+
+Answers compact text by default (format=json for the JSON): the stations used, then a table of values per \
+dataset.""",
     ),
     _ToolDescription(
         "summarize",
@@ -1165,7 +1185,10 @@ even for a past date. Despite the name this is NOT a plain-language weather summ
 asks for a nearest-station estimate at an arbitrary point, or when `stations` -> `values` genuinely finds no \
 station with data near the location. Per parameter and date it takes the value of the closest station that \
 reported it (the result names the `taken_station_id` and its `distance`), so the result may stitch together \
-different stations. Needs a `timestamp`.""",
+different stations. Needs a `timestamp`.
+
+Answers compact text by default (format=json for the JSON): the stations used, then a table of values per \
+dataset.""",
     ),
     _ToolDescription(
         "history",

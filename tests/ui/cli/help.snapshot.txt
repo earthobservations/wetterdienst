@@ -373,9 +373,11 @@ Options:
                                   named in the error, with the units of its quantity
   --humanize BOOLEAN              Use canonical parameter names instead of the provider's own codes.
                                   Default: WD_TS_HUMANIZE if set, else true
-  --format [json|geojson|csv|html|png|jpg|svg|pdf]
-                                  Output format: json, geojson or csv for data, html, png, jpg, svg
-                                  or pdf for a chart. Default: json
+  --format [json|geojson|csv|compact|html|png|jpg|svg|pdf]
+                                  Output format: json, geojson, csv or compact (compact: a header,
+                                  the stations the estimate was made from and a table of values for
+                                  each dataset, about a tenth of the JSON) for data, html, png, jpg,
+                                  svg or pdf for a chart. Default: json
   --width INTEGER RANGE           Width of a rendered chart in pixels.  [x>=1]
   --height INTEGER RANGE          Height of a rendered chart in pixels.  [x>=1]
   --scale FLOAT RANGE             Scale factor of a rendered chart image.  [x>0]
@@ -1025,9 +1027,11 @@ Options:
                                   named in the error, with the units of its quantity
   --humanize BOOLEAN              Use canonical parameter names instead of the provider's own codes.
                                   Default: WD_TS_HUMANIZE if set, else true
-  --format [json|geojson|csv|html|png|jpg|svg|pdf]
-                                  Output format: json, geojson or csv for data, html, png, jpg, svg
-                                  or pdf for a chart. Default: json
+  --format [json|geojson|csv|compact|html|png|jpg|svg|pdf]
+                                  Output format: json, geojson, csv or compact (compact: a header,
+                                  the stations the estimate was made from and a table of values for
+                                  each dataset, about a tenth of the JSON) for data, html, png, jpg,
+                                  svg or pdf for a chart. Default: json
   --width INTEGER RANGE           Width of a rendered chart in pixels.  [x>=1]
   --height INTEGER RANGE          Height of a rendered chart in pixels.  [x>=1]
   --scale FLOAT RANGE             Scale factor of a rendered chart image.  [x>0]

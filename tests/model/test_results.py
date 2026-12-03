@@ -299,10 +299,10 @@ def test_the_public_methods_of_the_results_are_the_ones_the_library_promises() -
         "values",
     ]
     # `search` and `selected_rows` are the row options of the values alone (GH-4411): an estimate has no rows to choose
-    # `to_compact` is the values result's alone for now: the other results get it as the tools do (GH-4445)
+    # `to_compact` is the values results': the stations result gets it as its tool does (GH-4445, GH-4513)
     assert _public(ValuesResult) == sorted([*_VALUES_SURFACE, "search", "selected_rows", "statistics", "to_compact"])
-    assert _public(InterpolatedValuesResult) == sorted([*_VALUES_SURFACE, "elevation"])
-    assert _public(SummarizedValuesResult) == sorted([*_VALUES_SURFACE, "elevation"])
+    assert _public(InterpolatedValuesResult) == sorted([*_VALUES_SURFACE, "elevation", "to_compact"])
+    assert _public(SummarizedValuesResult) == sorted([*_VALUES_SURFACE, "elevation", "to_compact"])
     assert _public(HistoryResult) == ["to_dict", "to_format", "to_json"]
 
 
