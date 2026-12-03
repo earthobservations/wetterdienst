@@ -2123,7 +2123,7 @@
           "Stations"
         ],
         "summary": "Station Ids",
-        "description": "Find one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it.\n\nPass `wmo_id`, `wigos_id` or `icao_id` (one or several, comma-separated, at least one) and get one row for\neach station that carries one of them, at every network that publishes the id with its stations (the\n`searched` list of the `metadata` block names them): `provider`, `network`, the `resolution` and `dataset` of the\nstation list it comes from (another dataset of the network may list other stations), `station_id` (what you pass\nto `values`), `name`, `latitude`, `longitude`, `elevation`, `wmo_id`, `wigos_id`, `icao_id`, and `matched_by`\nwith `match`. One WMO number can sit on several stations of one provider (NOAA GHCN has up to four), so the\nanswer is a list. It takes no `provider` or `network`: it asks every network that lists such ids.\n\nThe ids are equivalent: the WIGOS identifier `0-20000-0-10381` and the WMO number `10381` find each other, and\nan ICAO code also searches the WMO numbers of the stations it finds, so `icao_id=EDDH` finds Hamburg's DWD\nstation `01975` and NOAA GHCN `GM000010147`, which list no ICAO code. `matched_by` says which id of the station\nmatched (`wmo_id`, `wigos_id` or `icao_id`), and `match` whether it was the id asked for (`direct`) or one\nequivalent to it (`equivalent`).\n\nEvery network that declares id columns is asked, with no narrowing by region. The first search reads their station\nlists, about 30 MB: it takes about 9 s on a good connection and longer on a slow one or when a provider is slow;\nthe same search again takes about a second, from the server's cache. Do not repeat it within a conversation. A\nnetwork that cannot be read is left out and named in `warnings` (`network-failed`) and in `searched`, and keyed\nnetworks without credentials are named in a warning too (`network-not-configured`), and one that answers 429 is\nnamed with the wait it asks for (`network-rate-limited`); the others answer. If every network that was asked\nfails it is a 502 and no answer, and if every one failed or was rate-limited, with at least one 429, it is the\n503 of a provider's rate limit with `Retry-After`, since an outage is no station that does not exist. A\nstation of `noaa/ghcn` that has no data file is left out. No row means no listed station has the id, not an error.\nA tool's answer is cut to 40,000 characters, with an `answer-truncated` warning: ask for fewer ids.",
+        "description": "Find one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it.\n\nPass `wmo_id`, `wigos_id` or `icao_id` (one or several, comma-separated, at least one) and get one row for\neach station that carries one of them, at every network that publishes the id with its stations (the\n`searched` list of the `metadata` block names them): `provider`, `network`, the `resolution` and `dataset` of the\nstation list it comes from (another dataset of the network may list other stations), `station_id` (what you pass\nto `values`), `name`, `latitude`, `longitude`, `elevation`, `wmo_id`, `wigos_id`, `icao_id`, and `matched_by`\nwith `match`. One WMO number can sit on several stations of one provider (NOAA GHCN has up to four), so the\nanswer is a list. `provider` and `network` are optional filters of whose rows are answered: `provider=dwd` answers\nonly DWD's networks. One that names no network that lists such ids is a 404 that names the ones that do.\n\nThe ids are equivalent: the WIGOS identifier `0-20000-0-10381` and the WMO number `10381` find each other, and\nan ICAO code also searches the WMO numbers of the stations it finds, so `icao_id=EDDH` finds Hamburg's DWD\nstation `01975` and NOAA GHCN `GM000010147`, which list no ICAO code. `matched_by` says which id of the station\nmatched (`wmo_id`, `wigos_id` or `icao_id`), and `match` whether it was the id asked for (`direct`) or one\nequivalent to it (`equivalent`).\n\nEvery network that declares id columns is asked, with no narrowing by region; a filter reads only the lists of\nits networks, and with an `icao_id` also those that hold ICAO codes, to find the WMO number. The first search reads\nthe station lists, about 30 MB for all of them: it takes about 9 s on a good connection and longer on a slow one\nor when a provider is slow; the same search again takes about a second, from the server's cache. Do not repeat it\nwithin a conversation. A\nnetwork that cannot be read is left out and named in `warnings` (`network-failed`) and in `searched`, and keyed\nnetworks without credentials are named in a warning too (`network-not-configured`), and one that answers 429 is\nnamed with the wait it asks for (`network-rate-limited`); the others answer. If every network that was asked\nfails it is a 502 and no answer, and if every one failed or was rate-limited, with at least one 429, it is the\n503 of a provider's rate limit with `Retry-After`, since an outage is no station that does not exist. A\nstation of `noaa/ghcn` that has no data file is left out. No row means no listed station has the id, not an error.\nA tool's answer is cut to 40,000 characters, with an `answer-truncated` warning: ask for fewer ids.",
         "operationId": "station_ids_api_station_ids_get",
         "parameters": [
           {
@@ -2194,6 +2194,42 @@
             "description": "ICAO codes, comma-separated, e.g. 'EDDH,EDDB'; any case. The WMO numbers of the stations found are searched too, so 'EDDH' finds the stations that list Hamburg's aerodrome by its WMO number only.",
             "style": "form",
             "explode": false
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this provider's networks, e.g. 'dwd'.",
+              "title": "Provider"
+            },
+            "description": "Only this provider's networks, e.g. 'dwd'."
+          },
+          {
+            "name": "network",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only networks of this name, e.g. 'observation'; with provider, its network.",
+              "title": "Network"
+            },
+            "description": "Only networks of this name, e.g. 'observation'; with provider, its network."
           },
           {
             "name": "format",
@@ -6129,7 +6165,7 @@
           "Heavy rainfall"
         ],
         "summary": "Kostra",
-        "description": "Provide DWD's design rainfall (KOSTRA-DWD-2020: the rain of a duration that returns every N years) of a point.\n\nReturns the table of the cell of DWD's 5 km grid that holds the point: for each duration of a rain (5 minutes to\n7 days) and each return period (1 to 100 years) its depth in mm (``depth_mm``), its intensity in l/(s ha)\n(``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),\nwith the cell's ``index_rc`` and the position of its centre. Engineers size drains and retention basins with these\nvalues. Pass ``duration`` (and ``return_period``) for the one value you need: a duration reads one table of DWD,\nwithout it all 22 are read (2 s the first time, then from the cache). The values are DWD's estimates for the cell,\nnot measurements at the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.",
+        "description": "Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.\n\nReturns the table of the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to\n7 days) and each return period (1 to 100 years) its depth in mm (``depth_mm``), its intensity in l/(s ha)\n(``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),\nwith the cell's ``index_rc``, the position of its centre and its corners. ``version`` chooses the version of\nKOSTRA-DWD: ``2020`` (default, the current one, 5 km cells) or the previous ``2010R`` (cells of 8.15 km by 8.20 km,\ndurations up to 72 hours, DWD's depth alone: the intensity is derived from it and the uncertainty is null); the\nanswer names it.\nEngineers size drains and retention basins with these values. Pass ``duration`` (and ``return_period``) for the\none value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first\ntime, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point\noutside Germany and a border of about 10 km, or in the sea, is refused.",
         "operationId": "kostra_api_kostra_get",
         "parameters": [
           {
@@ -6157,6 +6193,22 @@
               "title": "Longitude"
             },
             "description": "Longitude of the point."
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The version of KOSTRA-DWD: 2020 (KOSTRA-DWD-2020, the current one), 2010R (KOSTRA-DWD-2010R). KOSTRA-DWD-2010R is the previous version: a coarser grid (8.15 km by 8.20 km), durations up to 72 hours, and DWD's depth alone (its intensity is derived from the depth and the duration, the uncertainty is null).",
+              "enum": [
+                "2020",
+                "2010R"
+              ],
+              "default": "2020",
+              "title": "Version"
+            },
+            "description": "The version of KOSTRA-DWD: 2020 (KOSTRA-DWD-2020, the current one), 2010R (KOSTRA-DWD-2010R). KOSTRA-DWD-2010R is the previous version: a coarser grid (8.15 km by 8.20 km), durations up to 72 hours, and DWD's depth alone (its intensity is derived from the depth and the duration, the uncertainty is null)."
           },
           {
             "name": "duration",
@@ -6195,10 +6247,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 540, 720, 1080, 1440, 2880, 4320, 5760, 7200, 8640, 10080 (5 minutes to 7 days). Without it all 22, for which 22 tables of DWD are read (2 s the first time, then from the cache): give the one you need.",
+              "description": "Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 540, 720, 1080, 1440, 2880, 4320, 5760, 7200, 8640, 10080 (5 minutes to 7 days; the version 2010R stops at 4320). Without it all of the version's (22 of 2020), for which as many tables of DWD are read (2 s the first time, then from the cache): give the one you need.",
               "title": "Duration"
             },
-            "description": "Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 540, 720, 1080, 1440, 2880, 4320, 5760, 7200, 8640, 10080 (5 minutes to 7 days). Without it all 22, for which 22 tables of DWD are read (2 s the first time, then from the cache): give the one you need."
+            "description": "Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 540, 720, 1080, 1440, 2880, 4320, 5760, 7200, 8640, 10080 (5 minutes to 7 days; the version 2010R stops at 4320). Without it all of the version's (22 of 2020), for which as many tables of DWD are read (2 s the first time, then from the cache): give the one you need."
           },
           {
             "name": "return_period",
@@ -7520,6 +7572,206 @@
         ],
         "title": "InterpolationSettings",
         "description": "The settings of `/api/interpolate`."
+      },
+      "KostraMetadata": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "title": "Retrieved At",
+            "description": "When this answer was made, in UTC."
+          },
+          "data_updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Updated At",
+            "description": "When the source says the data of this answer was last updated, in UTC: the newest such date over what the answer was read from (a file without a date adds none), as the source states it, and not the time the answer was made (`retrieved_at`). Null where the source states none or the library does not read it for the network, as for a list of stations and a streamed answer (NDJSON, CSV), whose head goes out before the newest date is known. It is the date the source reported when the answer was made, with the copy of the listing or file it was read from: it may lag a file refreshed since by up to the time the listing is cached."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/_Provider",
+            "description": "Who published the data, under which licence (`license`, null where the provider states none) and with which credit line: `attribution` is the credit line to cite, `copyright` the rights holder's notice, shown for information."
+          },
+          "producer": {
+            "$ref": "#/components/schemas/_Producer"
+          },
+          "processing_note": {
+            "type": "string",
+            "title": "Processing Note",
+            "description": "What wetterdienst did to the data: it was reshaped into a uniform table and its units converted where they differ. The answers of `interpolate` and `summarize` add that the values were selected or calculated from the provider's readings, those of `storm_cells` that the direction of a cell is calculated from its forecast track, and those of `kostra` that the values are DWD's statistics of the grid cell of the point. The same text for every provider and licence, so that a licence that asks for changes to be indicated has them said; no legal advice."
+          },
+          "request": {
+            "$ref": "#/components/schemas/KostraRequestResolved"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "crs": {
+            "$ref": "#/components/schemas/Crs"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ResponseWarning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`."
+          },
+          "search": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Search"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What `filter`, `sort`, `first`, `by` and `max_rows` searched, per station and parameter: present with one of them, also where no row matched. A streamed answer that chooses its rows station by station (a `filter` alone) has it in the `end` line of NDJSON and not in the first, which goes out before the search is done; one that chooses before it begins (`sort`, `first`) has it in the first line. A CSV has the totals of `searched`, `expected` and `matched` in headers where the rows were chosen before it began."
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ParameterInfo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameters",
+            "description": "With `with_metadata` only."
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Quality"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `with_metadata` only."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "api_version",
+          "schema_version",
+          "retrieved_at",
+          "data_updated_at",
+          "provider",
+          "producer",
+          "processing_note",
+          "request",
+          "counts",
+          "crs",
+          "warnings"
+        ],
+        "title": "KostraMetadata",
+        "description": "The `metadata` block of the answer of `kostra`: that of `values`, with the version of KOSTRA-DWD."
+      },
+      "KostraRequestResolved": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "network": {
+            "type": "string",
+            "title": "Network"
+          },
+          "parameters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parameters",
+            "description": "Every parameter read, as `resolution/dataset/parameter`: `daily/kl` is the list it means."
+          },
+          "periods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Periods",
+            "description": "The periods read, oldest first."
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "Start of the window applied, in UTC; null for no window."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End",
+            "description": "End of the window applied, in UTC; null for no window."
+          },
+          "stations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationsSelected"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stations the answer is about; null for one that is not about stations, the warnings of `dwd/alerts` and the cells of `dwd/storm_cells`."
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The version of KOSTRA-DWD the values are from, as the request names it: `2020` (the current one) or `2010R` (the previous one, on a coarser grid and with the depth alone)."
+          },
+          "edition": {
+            "type": "string",
+            "title": "Edition",
+            "description": "The version as DWD names it: `KOSTRA-DWD-2020`, `KOSTRA-DWD-2010R`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "network",
+          "parameters",
+          "periods",
+          "start",
+          "end",
+          "stations",
+          "version",
+          "edition"
+        ],
+        "title": "KostraRequestResolved",
+        "description": "What `kostra` was asked for: the request as resolved, and the version of KOSTRA-DWD it was answered from."
       },
       "LicenseModel": {
         "properties": {
@@ -9143,6 +9395,30 @@
             "type": "array",
             "title": "Icao Id"
           },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider",
+            "description": "The `provider` filter as it was read (lower case), null where none was given: only the rows of its networks are answered."
+          },
+          "network": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Network",
+            "description": "The `network` filter as it was read (lower case), null where none was given: only the rows of networks of that name are answered."
+          },
           "also_searched": {
             "$ref": "#/components/schemas/StationIdsAlsoSearched"
           }
@@ -9153,10 +9429,12 @@
           "wmo_id",
           "wigos_id",
           "icao_id",
+          "provider",
+          "network",
           "also_searched"
         ],
         "title": "StationIdsRequestInfo",
-        "description": "What was asked: the ids given, each in the notation of its column, and the ones searched besides."
+        "description": "What was asked: the ids given, each in the notation of its column, the filters, and the ids searched besides."
       },
       "StationIdsSearched": {
         "properties": {
@@ -11179,6 +11457,16 @@
           "longitude": {
             "type": "number",
             "title": "Longitude"
+          },
+          "corners": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Corners"
           }
         },
         "type": "object",
@@ -11187,7 +11475,8 @@
           "row",
           "column",
           "latitude",
-          "longitude"
+          "longitude",
+          "corners"
         ],
         "title": "_KostraCell"
       },
@@ -11248,7 +11537,11 @@
       "_KostraWithMetadataDict": {
         "properties": {
           "metadata": {
-            "$ref": "#/components/schemas/ResponseMetadata"
+            "$ref": "#/components/schemas/KostraMetadata"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
           },
           "edition": {
             "type": "string",
@@ -11268,6 +11561,7 @@
         "type": "object",
         "required": [
           "metadata",
+          "version",
           "edition",
           "cell",
           "values"
@@ -12949,7 +13243,7 @@
     },
     {
       "name": "Heavy rainfall",
-      "description": "Design rainfall of the DWD (KOSTRA-DWD-2020, return periods of heavy rain): the depth, intensity and uncertainty of a rain by duration and return period, at a point in Germany."
+      "description": "Design rainfall of the DWD (KOSTRA-DWD, versions 2020 and 2010R, return periods of heavy rain): the depth, intensity and uncertainty of a rain by duration and return period, at a point in Germany."
     },
     {
       "name": "Precipitation radar",

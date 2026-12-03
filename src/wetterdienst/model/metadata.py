@@ -9,7 +9,7 @@ import logging
 import re
 from collections.abc import Callable, Iterable
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Any, Literal, NotRequired, TypeVar, cast
 
 from pydantic import (
@@ -788,6 +788,98 @@ def _no_dataset_here(item: str, parameter: str | None, dataset: DatasetModel) ->
     return sentence, _ranked(wanted, list(dataset), bucket), f"{resolution.name}/{dataset.name}/"
 
 
+#: the datasets a resolution may have for its strings to name each: more are written as `<dataset>`
+_DATASETS_NAMED = 3
+#: the characters the forms of a refused resolution may take where the network has several: the closest come first
+_FORMS_BUDGET = 250
+#: the characters of the datasets a resolution written alone is told with
+_DATASETS_LISTED_BUDGET = 160
+
+
+def _forms_of(resolution: ResolutionModel) -> str:
+    """Write what to write for a resolution: the strings of its datasets, and the one of a parameter of the first.
+
+    `'subdaily/data' or 'subdaily/data/<name>'` where it has one dataset, `'daily/core', 'daily/others' or
+    'daily/core/<name>'` where it has a few; where it has more the dataset is the placeholder, which `coverage` lists
+    (GH-4319).
+    """
+    datasets = [dataset.name for dataset in resolution.datasets]
+    if len(datasets) > _DATASETS_NAMED:
+        datasets = ["<dataset>"]
+    strings = [f"'{resolution.name}/{dataset}'" for dataset in datasets]
+    strings.append(f"'{resolution.name}/{datasets[0]}/<name>'")
+    return f"{', '.join(strings[:-1])} or {strings[-1]}"
+
+
+@dataclass
+class _FormsPlan:
+    """How much of the strings to write the refusals of a request of several unknown resolutions say, GH-4319.
+
+    `level` is `all` (each entry the closest resolutions within `_FORMS_BUDGET`), `first` (the first entry as `all`, the
+    others one resolution), `first-only` (the first entry alone) or `none` (no entry: the text is what it was before
+    the forms). A resolution is written once in a text: `seen` are those already written, which a later entry leaves
+    out. `_fit_problems` takes the levels in that order, so the strings are what gives way first where the text of a
+    request does not fit, before another entry's hint, list or the entry itself.
+    """
+
+    level: str = "all"
+    seen: set[str] = field(default_factory=set)
+    entries: int = 0
+
+
+# set by `parse_parameters` for the request it reads; unset where a metadata is searched directly
+_FORMS_PLAN: ContextVar[_FormsPlan | None] = ContextVar("_FORMS_PLAN", default=None)
+
+
+def _by_nearness_in_time(item: str, resolutions: list[ResolutionModel]) -> list[ResolutionModel]:
+    """Order resolutions by how near they are in time to the one asked for, where that is a `Resolution` (stable).
+
+    `hourly` where a network has `daily` and `monthly` is told `daily` first, whatever the spelling says. A word that
+    is no resolution keeps the order it came in (its spelling, `_ranked`).
+    """
+    order = [member.value for member in Resolution]
+    asked = str(item).strip().lower()
+    if asked not in order:
+        return resolutions
+
+    def distance(model: ResolutionModel) -> int:
+        return abs(order.index(model.name) - order.index(asked)) if model.name in order else len(order)
+
+    return sorted(resolutions, key=distance)
+
+
+def _write_resolution_forms(item: str, ranked: list[Any], plan: _FormsPlan | None = None) -> str:
+    """Say what to write instead of a resolution the network does not have, for the resolutions it has, closest first.
+
+    The refusal says which resolution is unknown and lists the network's; a caller that asked for `hourly` where the
+    network has `subdaily` still did not know it was to write `subdaily/data`, and gave up (GH-4319). `ranked` is
+    the order of the names, which puts the resolution the hint names first, and a word that is a resolution is told
+    the resolutions nearest in time first (`_by_nearness_in_time`); at most `_FORMS_BUDGET` characters. In a request
+    (`plan`) a resolution is written once, and how many are written follows the `_FormsPlan`.
+    """
+    resolutions = _by_nearness_in_time(
+        item, [model for model in ranked if isinstance(model, ResolutionModel) and model.datasets]
+    )
+    level = plan.level if plan is not None else "all"
+    first = plan is None or plan.entries == 0
+    plan_seen = plan.seen if plan is not None else set()
+    if level == "none" or (level == "first-only" and not first):
+        return ""
+    sentences: list[str] = []
+    for resolution in resolutions:
+        if resolution.name in plan_seen:
+            continue
+        sentence = _forms_of(resolution)
+        if sentences and ((level == "first" and not first) or len("; ".join([*sentences, sentence])) > _FORMS_BUDGET):
+            break
+        sentences.append(sentence)
+        if plan is not None:
+            plan.seen.add(resolution.name)
+    if sentences and plan is not None:
+        plan.entries += 1
+    return f" Write {'; '.join(sentences)}" if sentences else ""
+
+
 def _hint_and_names(
     kind: str,
     item: str,
@@ -825,7 +917,16 @@ def _hint_and_names(
             names_kind = "parameters"
         if cache is not None:
             cache[key] = (suggestion, ranked, names_kind, form)
-    return suggestion, _names_text(names_kind, ranked, budget, form)
+    names = _names_text(names_kind, ranked, budget, form)
+    if kind == "resolutions" and as_request:
+        # the sentence ends where the names begin, or where the next problem of a request does
+        renamed_to = RENAMED_RESOLUTIONS.get(str(item).strip().lower())
+        # a resolution that was renamed is told as what it is now: no other is a way to write it
+        resolutions = cast("list[ResolutionModel]", ranked)  # the models of kind "resolutions"
+        only = [model for model in resolutions if renamed_to in _names(model)] if renamed_to else []
+        written = _write_resolution_forms(item, only or resolutions, _FORMS_PLAN.get())
+        return suggestion + written, f".{names}" if written and names else names
+    return suggestion, names
 
 
 def _not_found(
@@ -1503,7 +1604,14 @@ class MetadataModel(BaseModel):
         resolution = _find(self.resolutions, parameter_search.resolution)
         if resolution is None:
             raise KeyError(
-                _not_found("resolutions", parameter_search.resolution, self.resolutions, budget=budget, hints=hints)
+                _not_found(
+                    "resolutions",
+                    parameter_search.resolution,
+                    self.resolutions,
+                    budget=budget,
+                    hints=hints,
+                    as_request=True,
+                )
             )
         dataset = _find(resolution.datasets, parameter_search.dataset)
         if dataset is None:
@@ -1752,6 +1860,25 @@ def _with_names(
     return again
 
 
+def _fit_by_the_strings(
+    problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel, room: int
+) -> list[str] | None:
+    """Fit the problems by giving up the strings to write alone, before any hint or list is cut: the problems, or None.
+
+    The strings of the refused resolutions are what gives way first (GH-4319): fewer of them, then the first entry's
+    alone; with none the texts are what they were without them.
+    """
+    for level in ("first", "first-only", "none"):
+        plan = _FORMS_PLAN.set(_FormsPlan(level))
+        try:
+            again = _say_brackets_once(_with_names(problems, unknown, metadata, _NAMES_BUDGET, _HINTS_SHOWN))
+        finally:
+            _FORMS_PLAN.reset(plan)
+        if _size(again) <= room:
+            return again
+    return None
+
+
 def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], metadata: MetadataModel) -> list[str]:
     """Bring the problems of a request under the limit of an error text, as they are where they are (GH-4466).
 
@@ -1767,7 +1894,13 @@ def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], meta
     if _size(said) <= room:
         return said
     token = _RANKINGS.set({})
+    none_plan = None
     try:
+        fitted_whole = _fit_by_the_strings(problems, unknown, metadata, room)
+        if fitted_whole is not None:
+            return fitted_whole
+        none_plan = _FORMS_PLAN.set(_FormsPlan("none"))
+        problems = _with_names(problems, unknown, metadata, _NAMES_BUDGET, _HINTS_SHOWN)
         shortened = problems
         for hints in (_HINTS_SHOWN, 1):
             shortened = _with_names(problems, unknown, metadata, 0, hints)
@@ -1781,6 +1914,8 @@ def _fit_problems(problems: list[str], unknown: dict[int, ParameterSearch], meta
                 return [*shortened, _COVERAGE_TAIL]
     finally:
         _RANKINGS.reset(token)
+        if none_plan is not None:
+            _FORMS_PLAN.reset(none_plan)
     kept = shortened
     for count in range(len(shortened), 0, -1):
         left = len(shortened) - count
@@ -1809,6 +1944,28 @@ def _fit_with_lists(
     return None
 
 
+def _form_of_bare_resolution_of_datasets(written: str, resolution: ResolutionModel, *, listed: bool) -> str:
+    """Say how to write a parameter where only a resolution of several datasets was written (`daily`), GH-4319.
+
+    The dataset is a choice, so the datasets are listed (the first ones, with how many more there are, for the first
+    resolution written alone of a request) with the form of the first and the one of a parameter of it:
+    `'daily' is a resolution of this network; write 'daily/core' (datasets: core, others) or 'daily/core/<name>'.`
+    """
+    first = resolution.datasets[0].name
+    names = [dataset.name for dataset in resolution.datasets]
+    shown: list[str] = []
+    for name in names:
+        if shown and sum(len(each) + 2 for each in [*shown, name]) > _DATASETS_LISTED_BUDGET:
+            break
+        shown.append(name)
+    more = f", and {len(names) - len(shown)} more; `coverage` lists them all" if len(shown) < len(names) else ""
+    datasets = f" (datasets: {', '.join(shown)}{more})" if listed else ""
+    return (
+        f". '{written}' is a resolution of this network; "
+        f"write '{resolution.name}/{first}'{datasets} or '{resolution.name}/{first}/<name>'."
+    )
+
+
 def _form_of_bare_resolution(parameter: object, metadata: MetadataModel, *, listed: bool) -> str:
     """Say how to write a parameter where only a resolution of one dataset was written (`daily`), else nothing.
 
@@ -1829,8 +1986,10 @@ def _form_of_bare_resolution(parameter: object, metadata: MetadataModel, *, list
         return ""
     parts = [part for part in written if isinstance(part, str) and part.strip()]
     resolution = _find(metadata.resolutions, parts[0]) if len(parts) == 1 else None
-    if not isinstance(resolution, ResolutionModel) or len(resolution.datasets) != 1:
+    if not isinstance(resolution, ResolutionModel) or not resolution.datasets:
         return ""
+    if len(resolution.datasets) != 1:
+        return _form_of_bare_resolution_of_datasets(parts[0].strip(), resolution, listed=listed)
     dataset = resolution.datasets[0]
     names = _names_text("parameters", list(dataset), _NAMES_BUDGET if listed else 0, closest=False)
     return f". Write '{resolution.name}/{dataset.name}/<name>'.{names}"
@@ -1852,6 +2011,20 @@ def parse_parameters(
     with a string value, is a ``TypeError`` and does propagate: it says the caller passed the wrong
     kind of object rather than misspelled a name.
     """
+    # a resolution is written once in the strings to write of the entries of a request (GH-4319)
+    plan = _FORMS_PLAN.set(_FormsPlan())
+    try:
+        return _parse_parameters(parameters, metadata, on_unknown)
+    finally:
+        _FORMS_PLAN.reset(plan)
+
+
+def _parse_parameters(
+    parameters: _PARAMETER_TYPE,
+    metadata: MetadataModel,
+    on_unknown: Literal["raise", "warn"],
+) -> list[ParameterModel]:
+    """Read the entries of `parse_parameters`, with `_FORMS_PLAN` set."""
     check_on_unknown(on_unknown)
     entries = _entries(parameters)
     parameters_found = []
@@ -1893,8 +2066,17 @@ def parse_parameters(
         raise error
     # warned about once the whole request is read, so that a request with one bad entry among
     # others names all of them whichever way it goes on
-    for problem in problems:
-        log.warning(problem)
+    # each warning is a record of its own, so each says the strings to write whole (a resolution is written once in a
+    # text, not once in all the records, GH-4319)
+    for place, problem in enumerate(problems):
+        said = problem
+        if place in unknown:
+            plan = _FORMS_PLAN.set(_FormsPlan())
+            try:
+                said = _problem_of(unknown[place], metadata, _NAMES_BUDGET, _HINTS_SHOWN) or problem
+            finally:
+                _FORMS_PLAN.reset(plan)
+        log.warning(said)
     return parameters_found
 
 

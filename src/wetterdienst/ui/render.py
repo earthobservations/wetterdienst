@@ -559,12 +559,10 @@ def render_storm_cells(result: DwdStormCellsResult, fmt: str, *, pretty: bool = 
 def render_kostra(result: DwdKostraResult, fmt: str, *, pretty: bool = False) -> tuple[str, ResponseMetadata]:
     """Write the KOSTRA table of a cell in the format asked for, JSON with the `metadata` block.
 
-    JSON is `{"metadata": ..., "edition": ..., "cell": {...}, "values": [...]}`; CSV is the table alone, with no place
-    for the cell or the block, so a CSV answer carries the block in the headers (`response_headers`).
+    JSON is `{"metadata": ..., "version": ..., "edition": ..., "cell": {...}, "values": [...]}`; CSV is the table alone,
+    with no place for the cell or the block, so a CSV answer carries the block in the headers (`response_headers`).
     """
-    from wetterdienst.provider.dwd.kostra import DwdKostraRequest  # noqa: PLC0415
-
-    metadata = kostra_metadata(DwdKostraRequest, result.df.height, result.data_updated_at)
+    metadata = kostra_metadata(result)
     if fmt == "csv":
         return result.to_csv(), metadata
     answer = {"metadata": metadata_to_dict(metadata), **result.to_dict()}

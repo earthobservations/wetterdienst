@@ -148,7 +148,7 @@ def test_parameter_search_invalid(value: str | tuple, error: type[Exception], me
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("dayly/kl", "'dayly'. Did you mean 'daily'? Available resolutions:"),
+        ("dayly/kl", "'dayly'. Did you mean 'daily'? Write 'daily/<dataset>' or 'daily/<dataset>/<name>'; "),
         ("daily/klx", "'klx'. Did you mean 'kl'? Available datasets:"),
         (
             "daily/kl/temperature_air_mean_200",
@@ -172,7 +172,7 @@ def test_parse_parameters_not_found(value: str, message: str) -> None:
 @pytest.mark.parametrize(
     ("value", "message"),
     [
-        ("dayly/kl", "'dayly'. Did you mean 'daily'? Available resolutions:"),
+        ("dayly/kl", "'dayly'. Did you mean 'daily'? Write 'daily/<dataset>' or 'daily/<dataset>/<name>'; "),
         ("daily/klx", "'klx'. Did you mean 'kl'? Available datasets:"),
         ("daily/kl/quality_wind", "'quality_wind' is a quality flag."),
     ],

@@ -196,6 +196,7 @@ from wetterdienst.ui.render import (
 from wetterdienst.ui.response_metadata import (
     API_VERSION,
     EstimateMetadata,
+    KostraMetadata,
     ResponseMetadata,
     Search,
     StationIdsMetadata,
@@ -304,8 +305,9 @@ app = FastAPI(
         {"name": TAG_STORM_CELLS, "description": "Thunderstorm cells of the DWD, detected in its radar data."},
         {
             "name": TAG_KOSTRA,
-            "description": "Design rainfall of the DWD (KOSTRA-DWD-2020, return periods of heavy rain): the depth, "
-            "intensity and uncertainty of a rain by duration and return period, at a point in Germany.",
+            "description": "Design rainfall of the DWD (KOSTRA-DWD, versions 2020 and 2010R, return periods of heavy "
+            "rain): the depth, intensity and uncertainty of a rain by duration and return period, at a point in "
+            "Germany.",
         },
         {
             "name": TAG_RADAR,
@@ -924,6 +926,8 @@ class _KostraCell(TypedDict):
     # the centre of the cell, in WGS84 degrees
     latitude: float
     longitude: float
+    # its corners, north-west, north-east, south-east, south-west, each as [latitude, longitude] in WGS84 degrees
+    corners: list[list[float]]
 
 
 class _KostraValue(TypedDict):
@@ -935,7 +939,9 @@ class _KostraValue(TypedDict):
 
 
 class _KostraWithMetadataDict(TypedDict):
-    metadata: ResponseMetadata
+    metadata: KostraMetadata
+    # the version of KOSTRA-DWD as a request names it (`2020`, `2010R`) and as DWD names it
+    version: str
     edition: str
     cell: _KostraCell
     values: list[_KostraValue]
@@ -2447,7 +2453,8 @@ def station_ids(
     station list it comes from (another dataset of the network may list other stations), `station_id` (what you pass
     to `values`), `name`, `latitude`, `longitude`, `elevation`, `wmo_id`, `wigos_id`, `icao_id`, and `matched_by`
     with `match`. One WMO number can sit on several stations of one provider (NOAA GHCN has up to four), so the
-    answer is a list. It takes no `provider` or `network`: it asks every network that lists such ids.
+    answer is a list. `provider` and `network` are optional filters of whose rows are answered: `provider=dwd` answers
+    only DWD's networks. One that names no network that lists such ids is a 404 that names the ones that do.
 
     The ids are equivalent: the WIGOS identifier `0-20000-0-10381` and the WMO number `10381` find each other, and
     an ICAO code also searches the WMO numbers of the stations it finds, so `icao_id=EDDH` finds Hamburg's DWD
@@ -2455,9 +2462,11 @@ def station_ids(
     matched (`wmo_id`, `wigos_id` or `icao_id`), and `match` whether it was the id asked for (`direct`) or one
     equivalent to it (`equivalent`).
 
-    Every network that declares id columns is asked, with no narrowing by region. The first search reads their station
-    lists, about 30 MB: it takes about 9 s on a good connection and longer on a slow one or when a provider is slow;
-    the same search again takes about a second, from the server's cache. Do not repeat it within a conversation. A
+    Every network that declares id columns is asked, with no narrowing by region; a filter reads only the lists of
+    its networks, and with an `icao_id` also those that hold ICAO codes, to find the WMO number. The first search reads
+    the station lists, about 30 MB for all of them: it takes about 9 s on a good connection and longer on a slow one
+    or when a provider is slow; the same search again takes about a second, from the server's cache. Do not repeat it
+    within a conversation. A
     network that cannot be read is left out and named in `warnings` (`network-failed`) and in `searched`, and keyed
     networks without credentials are named in a warning too (`network-not-configured`), and one that answers 429 is
     named with the wait it asks for (`network-rate-limited`); the others answer. If every network that was asked
@@ -2472,10 +2481,19 @@ def station_ids(
     settings = Settings()
     try:
         result = find_stations_by_id(
-            wmo_id=request.wmo_id, wigos_id=request.wigos_id, icao_id=request.icao_id, settings=settings
+            wmo_id=request.wmo_id,
+            wigos_id=request.wigos_id,
+            icao_id=request.icao_id,
+            provider=request.provider,
+            network=request.network,
+            settings=settings,
         )
     except AssertionError:
         raise
+    except ApiNotFoundError as e:
+        msg = f"{e} Use {app.url_path_for('providers')} to discover available providers and networks."
+        log.info(f"Refused a provider and network that list no ids for the request: {msg}")
+        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK) from e
     except Exception as e:
         raise _failure(e, request, "find stations by id") from e
 
@@ -3427,15 +3445,19 @@ def storm_cells(
 def kostra(
     request: Annotated[KostraRequest, Query()],
 ) -> Response:
-    """Provide DWD's design rainfall (KOSTRA-DWD-2020: the rain of a duration that returns every N years) of a point.
+    """Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.
 
-    Returns the table of the cell of DWD's 5 km grid that holds the point: for each duration of a rain (5 minutes to
+    Returns the table of the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to
     7 days) and each return period (1 to 100 years) its depth in mm (``depth_mm``), its intensity in l/(s ha)
     (``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),
-    with the cell's ``index_rc`` and the position of its centre. Engineers size drains and retention basins with these
-    values. Pass ``duration`` (and ``return_period``) for the one value you need: a duration reads one table of DWD,
-    without it all 22 are read (2 s the first time, then from the cache). The values are DWD's estimates for the cell,
-    not measurements at the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.
+    with the cell's ``index_rc``, the position of its centre and its corners. ``version`` chooses the version of
+    KOSTRA-DWD: ``2020`` (default, the current one, 5 km cells) or the previous ``2010R`` (cells of 8.15 km by 8.20 km,
+    durations up to 72 hours, DWD's depth alone: the intensity is derived from it and the uncertainty is null); the
+    answer names it.
+    Engineers size drains and retention basins with these values. Pass ``duration`` (and ``return_period``) for the
+    one value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first
+    time, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point
+    outside Germany and a border of about 10 km, or in the sea, is refused.
     """
     from wetterdienst.provider.dwd.kostra import DwdKostraRequest  # noqa: PLC0415
 
@@ -3449,6 +3471,7 @@ def kostra(
             longitude=request.longitude,
             duration=request.duration,
             return_period=request.return_period,
+            version=request.version,
             settings=settings,
         ).query()
     except Exception as e:
