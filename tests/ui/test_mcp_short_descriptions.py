@@ -44,8 +44,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: `format` of `providers`, whose default is the compact text, GH-4513, and 28,968 with the one of `interpolate` and
 #: `summarize`, whose default is the compact text too: 179 more for the two, and 29,214 with what their `with_stations`
 #: says of the stations in the JSON and in the compact text: 246 more, GH-4513, and 29,331 with the `format` of
-#: `stations`, whose default is the compact text too: 117 more). Raise it only for a text a model needs
-CEILING = 29_331
+#: `stations`, whose default is the compact text too: 117 more, and 29,440 with the one of `coverage`: 109 more,
+#: GH-4513). Raise it only for a text a model needs
+CEILING = 29_440
 
 
 def _rest_description(tool: str, option: str) -> str:

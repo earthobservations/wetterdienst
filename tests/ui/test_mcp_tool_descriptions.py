@@ -40,8 +40,10 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: more for the two, GH-4513; 14,561 with the clause of `summarize` that names where the compact text has the station a
 #: reading was taken from, 39 more; 14,932 with the sentence of `stations` that says its default is the compact text,
 #: what its table leaves out, that a `# column: value` line under its heading is no filter and what its `# parameters:`
-#: lines are for, 371 more, GH-4513). Raise it only for a rule a model needs
-CEILING = 14_932
+#: lines are for, 371 more; 15,216 with the sentence of `coverage` that says its default is the compact text, how a
+#: parameter is written from its table and what a `# column: value` line is, 284 more, GH-4513). Raise it only for a
+#: rule a model needs
+CEILING = 15_216
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096

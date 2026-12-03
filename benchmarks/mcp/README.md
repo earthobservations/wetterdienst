@@ -803,7 +803,10 @@ read from the stations the subject itself got listed, not from a call of yours).
      lifts the lines under the heading into each station: a `pick` of a `station_id` works from the text. The rows are the
      JSON's, value for value (a start as `1937-01-01T00:00:00.000000+00:00`, a provider's own number as a number, a quoted
      text as a text; a test holds it for the stubs of every station catalogue), but for a provider's own column that is
-     null in every row: the text leaves it out, so its rows have no such key.
+     null in every row: the text leaves it out, so its rows have no such key. The tool `coverage` answers compact too (GH-4513): a table
+     `dataset <resolution>/<dataset>` for each dataset, a row for each parameter, with `name` (the last word of what
+     `parameters` takes) in its first column. `bench.py` reads no `coverage` answer but for its cut note, which is the header
+     line `# warning answer-truncated: ...` as in the other tools (`TRUNCATED_COMPACT_RE`, `TRUNCATED_NOTE_RE`).
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

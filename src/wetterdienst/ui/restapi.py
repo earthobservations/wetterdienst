@@ -81,6 +81,7 @@ from wetterdienst.options import Options
 from wetterdienst.settings import check_settings, removed_settings
 from wetterdienst.ui import forecast_start
 from wetterdienst.ui.budget import (
+    compact_coverage_measure,
     fit_alerts,
     fit_coverage,
     fit_station_ids,
@@ -155,6 +156,7 @@ from wetterdienst.ui.limits import (
     selected_station_count,
 )
 from wetterdienst.ui.mcp import (
+    COVERAGE_TOOL_FORMAT,
     ESTIMATE_TOOL_FORMAT,
     PROVIDERS_TOOL_FORMAT,
     STATIONS_TOOL_FORMAT,
@@ -1831,11 +1833,26 @@ class CoverageResolution(TypedDict):
 CoverageResolutions = dict[Resolution, CoverageResolution]
 
 
+#: `/api/coverage` answers JSON, and with `format=compact` the compact text (GH-4513)
+_COVERAGE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **_revalidatable(last_modified=True),
+    200: {
+        **_revalidatable(last_modified=True)[200],
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 coverage\n# network: ...\n\n## dataset daily/kl\nname,...\n",
+            },
+        },
+    },
+}
+
+
 @router.get(
     "/coverage",
     response_model=CoverageResolutions,
     tags=[TAG_CATALOGUE],
-    responses=_revalidatable(last_modified=True),
+    responses=_COVERAGE_RESPONSES,
 )
 def coverage(
     request: Annotated[CoverageRequest, Query()],
@@ -1865,8 +1882,16 @@ def coverage(
     source states it. `timestamp_position` is where its timestamp sits in the row's interval: `instant`
     (the timestamp is when the value was observed), `start`, `end` or `middle` of it. Both are always there, and `null`
     means the source does not state it: not a reading, not a mean.
+
+    With `format=compact` the same data is a text (see the compact format in the documentation): a header with the
+    network, its counts and the extent, and a table for each dataset (`dataset <resolution>/<dataset>`) with a row for
+    each parameter, a fraction of the characters of the JSON. A parameter is written `<resolution>/<dataset>/<name>`
+    in `parameters`. A tool answers compact when a call gives no `format`.
     """
     provider, network = request.provider, request.network
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4513)
+        request = request.model_copy(update={"format": COVERAGE_TOOL_FORMAT})
 
     # `provider=` is as good as none, as it is for the MCP tool and the command (GH-3996)
     if not provider or not network:
@@ -1887,6 +1912,21 @@ def coverage(
         datasets=request.datasets,
     )
 
+    if request.format == "compact":
+        name = f"{provider.strip().lower()}/{network.strip().lower()}"
+        note = None
+        if is_tool_request(http_request.scope):
+            # cut to the budget as the JSON is, the note a warning of the header (GH-4024, GH-4513)
+            cov, note = fit_coverage(cov, measure=compact_coverage_measure(name))
+        from wetterdienst.io.compact import coverage_text  # noqa: PLC0415
+
+        return cached_json(
+            http_request,
+            coverage_text(cov, network=name, note=note),
+            cache_control=CATALOGUE_CACHE_CONTROL,
+            last_modified=settings_changed_at(),
+            media_type=COMPACT_MEDIA_TYPE,
+        )
     if is_tool_request(http_request.scope):
         # an assistant reads the answer in its context: cut to the budget, with a note in its first `description`
         # (GH-4024); a JSON answer reaches the client as its body alone, so no header would

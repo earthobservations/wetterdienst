@@ -484,7 +484,7 @@ def test_the_mcp_coverage_tool_has_the_extent_of_each_dataset_of_one_network() -
 
     async def call(arguments: dict[str, str]) -> dict[str, Any]:
         async with Client(build_mcp_server(restapi.app)) as client:
-            return (await client.call_tool("coverage", arguments)).structured_content or {}
+            return (await client.call_tool("coverage", {**arguments, "format": "json"})).structured_content["result"]
 
     one = asyncio.run(call({"provider": "dwd", "network": "dmo"}))
     assert one["hourly"]["datasets"]["icon"]["extent"]["scope"] == "global"

@@ -19,6 +19,7 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
+from tests.compact_reader import coverage, parse
 from tests.ui.test_restapi import _values_result_of_shape
 from wetterdienst import Wetterdienst
 from wetterdienst.metadata.parameter_table import AGGREGATION_DEFINITIONS, PARAMETER_TABLE, Aggregation
@@ -277,7 +278,10 @@ def test_coverage_is_the_same_on_rest_the_command_line_and_mcp(client: TestClien
     )
     assert run.exit_code == 0, run.output
     assert json.loads(run.output) == rest
-    assert _mcp("coverage", arguments) == rest
+    # the tool answers the compact text where a call gives no `format` (GH-4513): the same parameters, the two members
+    # included, read back by a reader of its own; `format=json` is the JSON
+    assert _mcp("coverage", {**arguments, "format": "json"}) == {"result": rest}
+    assert coverage(parse(_mcp("coverage", arguments)["result"]))["coverage"] == rest
     assert _parameter(rest, "hourly", "data", "cloud_cover_total")["aggregation"] == "instant"
 
 

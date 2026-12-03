@@ -7924,11 +7924,12 @@ def test_coverage_model_refuses_a_key_discover_does_not_have() -> None:
 
 
 @pytest.mark.usefixtures("_no_ambient_settings")
-def test_mcp_coverage_tool_returns_the_coverage_unwrapped() -> None:
-    """The MCP coverage tool answers what the REST route does, not that inside a `result` key (GH-2090).
+def test_mcp_coverage_tool_returns_the_coverage_as_text_or_as_json_in_a_result() -> None:
+    """The MCP coverage tool answers the compact text, and with `format=json` what the REST route does (GH-2090).
 
-    The tool's output schema comes from the route's response model, and one whose top level is not
-    an object, such as an `anyOf`, has the result wrapped.
+    Until GH-4513 the JSON was the structured content itself. The tool answers text where a call gives no `format`, so
+    its output schema admits a string beside the object, which is an `anyOf` at its top level: the result is wrapped,
+    as that of `values` and `providers` is.
     """
     pytest.importorskip("fastmcp")
     import asyncio  # noqa: PLC0415
@@ -7943,12 +7944,14 @@ def test_mcp_coverage_tool_returns_the_coverage_unwrapped() -> None:
         async with Client(mcp) as client:
             one = await client.call_tool(
                 "coverage",
-                {"provider": "dwd", "network": "observation", "resolutions": "daily"},
+                {"provider": "dwd", "network": "observation", "resolutions": "daily", "format": "json"},
             )
             return one.structured_content
 
     one = asyncio.run(_call())
-    assert one == json.loads(json.dumps(Wetterdienst.resolve("dwd", "observation").discover(resolutions="daily")))
+    assert one == {
+        "result": json.loads(json.dumps(Wetterdienst.resolve("dwd", "observation").discover(resolutions="daily")))
+    }
 
 
 @pytest.mark.parametrize(

@@ -290,7 +290,7 @@ The endpoint is `/mcp/v1`, and `/mcp` is its alias for the current version, as `
 are the REST routes, generated from them: a tool has the name given in the table of the [MCP page](mcp.md#the-tools),
 the arguments are the query parameters of its route with the same names but for those only REST needs (`pretty`, the
 size and scale of an image) and the skip options of `values`, which models did not use (see below), and the answer is
-the REST answer, but for the `values`, `stations`, `interpolate`, `summarize` and `providers` tools, whose `format` defaults
+the REST answer, but for the `values`, `stations`, `interpolate`, `summarize`, `providers` and `coverage` tools, whose `format` defaults
 to `compact` where the REST API's is `json` (see below).
 
 - A breaking change of a tool (its name, an argument, the answer) comes with `/mcp/v2`, and `/mcp/v1` keeps serving the
@@ -304,12 +304,12 @@ to `compact` where the REST API's is `json` (see below).
   `skip_empty`, `skip_threshold` and `skip_criteria` of `values` (GH-4471), dropped because models did not use them:
   `null` or the value the server itself uses is let go, any other value is refused with what the server does. The
   `values` tool answers `compact` where a call gives no `format` (GH-4445), and so do the `providers` tool and the
-  `stations`, `interpolate` and `summarize` tools (GH-4513); `format=json` gives the JSON (of `stations`, `interpolate`
-  and `summarize` as `{"result": {...}}` as before), and the REST API, the command line and Python keep `json`. Those changes are breaks of
+  `stations`, `interpolate`, `summarize` and `coverage` tools (GH-4513); `format=json` gives the JSON (of `stations`,
+  `interpolate`, `summarize` and `coverage` as `{"result": {...}}`), and the REST API, the command line and Python keep `json`. Those changes are breaks of
   `/mcp/v1` made before 1.0.0, **Breaking** in the changelog; after 1.0.0 they would be `/mcp/v2`. The baseline of
   `tests/baselines/mcp.py` records the input schemas of the tools and not their answers, so a default format is named in
   its `ACCEPTED_BREAKS` only until the baseline is the release that has it (`stations`, `interpolate` and `summarize` since GH-4513,
-  `values` since 0.201.0): the format of an answer is documented as not frozen in [Compact format](compact.md).
+  `values` since 0.201.0; `coverage` has no entry, its `format` argument being new, an addition): the format of an answer is documented as not frozen in [Compact format](compact.md).
 - The descriptions of the tools and the instructions the server gives are written for agents and are improved without
   a new version.
 - The endpoint is stateless: it keeps no session. `initialize` returns an `Mcp-Session-Id` that is neither stored nor

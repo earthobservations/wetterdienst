@@ -18,6 +18,13 @@ Types of changes:
 
 ### Added
 
+- `format=compact` of `coverage`: the datasets of a network in a half to two thirds of the
+  characters of its JSON (`dwd/observation` 89,184 characters, 59,313; `noaa/ghcn` 58,551, 33,604).
+  A header (network, counts, how a name is written, extent) and a table `dataset
+  <resolution>/<dataset>` for each dataset with a row for each parameter, so that every
+  `<resolution>/<dataset>/<name>` a call takes is in it. REST, the command line and
+  `wetterdienst.io.compact.coverage_text()` have it, and keep `json` as their default. Not frozen,
+  see `docs/usage/compact.md` (GH-4513)
 - `format=compact` of `stations`: a list of stations in half the characters of its JSON or less (a
   name, 2,368 characters, is 1,122; `distance=50`, 14,592, is 3,886; every station of DWD
   observation, 460,834, is 106,413). A header with `selection` and `matched`, the parameters the
@@ -68,6 +75,12 @@ Types of changes:
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
+- **Breaking**: the MCP `coverage` tool answers `compact` (a table for each dataset, a half to two
+  thirds of the JSON; `noaa/ghcn` is whole with every description where the JSON was cut to one
+  dataset) when a call gives no `format`; its schema and description say so, and the cut note of a
+  big network is the header warning `answer-truncated`. A client that parses the answer as JSON
+  passes `format=json`, whose structured content is now `{"result": {...}}`, and was the object
+  itself (GH-4513)
 - **Breaking**: the MCP `stations` tool answers `compact` (a table, half the JSON or less; its
   40,000 characters hold about four times the stations) when a call gives no `format`;
   its schema and description say so. A client that parses the answer as JSON passes

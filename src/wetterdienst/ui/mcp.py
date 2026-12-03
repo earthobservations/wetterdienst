@@ -95,10 +95,15 @@ ESTIMATE_TOOL_FORMAT = "compact"
 #: half to a quarter of the characters of the JSON, the parameters of the request included
 STATIONS_TOOL_FORMAT = "compact"
 
+#: the same for the `coverage` tool (GH-4513): a table of parameters for each dataset, which the compact text holds in
+#: a half or less of the characters of the JSON, every name a call copies from it included
+COVERAGE_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
     "stations": STATIONS_TOOL_FORMAT,
+    "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
     "summarize": ESTIMATE_TOOL_FORMAT,
@@ -535,6 +540,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "`compact` is a text of tables, much smaller than the JSON. "
         f"Default of this tool: {ESTIMATE_TOOL_FORMAT}; pass json only when the JSON is needed. "
         "A `csv` carries no unit.",
+    ),
+    _short(
+        "format",
+        "coverage",
+        "94a36eefc378",
+        "`compact` is a table for each dataset. "
+        f"Default of this tool: {COVERAGE_TOOL_FORMAT}; pass json only when the JSON is needed.",
     ),
     _short(
         "format",
@@ -1056,7 +1068,7 @@ characters is cut (`answer-truncated`): ask for fewer ids.""",
     ),
     _ToolDescription(
         "coverage",
-        "8024135553d2",
+        "eb269080b55b",
         """\
 List the resolutions, datasets and parameters of one network.
 
@@ -1074,7 +1086,11 @@ own changes what `values` return, not this answer.
 `aggregation` of a parameter is what its value is relative to its interval: `mean`, `max`, `min`, `sum` and the \
 others of `glossary`, or `instant` for a single reading. `timestamp_position` is where its timestamp sits in the \
 row's interval: `instant`, `start`, `end` or `middle` of it. Both are always there, and `null` means the source \
-does not state it: not a reading, not a mean.""",
+does not state it: not a reading, not a mean.
+
+Answers compact text by default (format=json for the JSON): a table `dataset <resolution>/<dataset>` per dataset, a \
+row per parameter, written `<resolution>/<dataset>/<name>` in `parameters`. A `# column: value` line under the \
+heading holds for every row; a column left out is null.""",
     ),
     _ToolDescription(
         "providers",

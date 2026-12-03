@@ -1382,3 +1382,120 @@ def providers_document(answer: Mapping[str, Any]) -> Document:
 def providers_text(answer: Mapping[str, Any]) -> str:
     """Write the answer of the `providers` tool as compact text (`providers_document`, `render`)."""
     return render(providers_document(answer))
+
+
+# -------------------------------------------------------------------------------------------------------- coverage
+
+#: the columns of a parameter of the JSON that the table of a dataset writes, in this order. `unit_source` and
+#: `lead_times` are in the JSON of the parameters that have them only, so a cell of either is empty for the others
+_COVERAGE_COLUMNS = (
+    "name",
+    "name_original",
+    "unit_type",
+    "unit",
+    "unit_source",
+    "aggregation",
+    "timestamp_position",
+    "lead_times",
+    "description",
+)
+#: the columns that say which parameter a row is, never lifted into an attribute of the table (a table of one parameter
+#: has no attribute at all): a reader looks a parameter up by them
+_COVERAGE_IDENTITY = frozenset({"name", "name_original"})
+#: what the header says of how a name of a table is used: the one thing a caller copies out of the answer
+COVERAGE_NAMES_NOTE = "write a parameter as <resolution>/<dataset>/<name> (table heading, name column)"
+#: the code of the warning that carries the note of a cut answer, as in the answers of the other tools
+COVERAGE_CUT_CODE = "answer-truncated"
+
+
+def _extent_line(extent: Mapping[str, Any]) -> str:
+    """Write the extent of a dataset as `scope=... continents=A|B [country_codes=DE|AT] bbox=w,s,e,n`, one text."""
+    words = [f"scope={extent['scope']}", "continents=" + "|".join(extent["continents"])]
+    if extent.get("country_codes"):
+        words.append("country_codes=" + "|".join(extent["country_codes"]))
+    words.append("bbox=" + ",".join(number(value) for value in extent["bbox"]))
+    return text_value(" ".join(words))
+
+
+def _coverage_cell(key: str, parameter: Mapping[str, Any]) -> str:
+    """Write one cell of a parameter's row: an empty cell for a key it has not (`unit_source`, `lead_times`) or null."""
+    value = parameter.get(key)
+    if value is None:
+        return ""
+    return _list_cell(value) if key == "lead_times" else cell(value)
+
+
+def _coverage_table(resolution: str, name: str, dataset: Mapping[str, Any], extent: str | None) -> Table:
+    """Write a dataset as a table of its parameters, a row each.
+
+    The heading is `dataset <resolution>/<dataset>`, the two names as a caller writes them in `parameters`. The
+    dataset's own `description` is the attribute `about` (a parameter's is the column `description`), its `extent` an
+    attribute where the header does not carry the one every dataset has. As for `stations`, a column null in every row
+    is left out, and one with the same value in every row of two or more, but for the identity of a parameter, is an
+    attribute `# <column>: <value>`.
+    """
+    parameters: Sequence[Mapping[str, Any]] = dataset["parameters"]
+    cells = {key: [_coverage_cell(key, parameter) for parameter in parameters] for key in _COVERAGE_COLUMNS}
+    present = [key for key in _COVERAGE_COLUMNS if any(cells[key])]
+    lifted = [
+        key for key in present if len(parameters) > 1 and key not in _COVERAGE_IDENTITY and len(set(cells[key])) == 1
+    ]
+    shown = [key for key in present if key not in lifted]
+    attributes: list[tuple[str, str]] = []
+    if dataset.get("description") is not None:
+        attributes.append(("about", text_value(dataset["description"])))
+    if extent is not None:
+        attributes.append(("extent", extent))
+    attributes += [(key, cells[key][0]) for key in lifted]
+    return Table(
+        f"dataset {_dataset_word(resolution)}/{_dataset_word(name)}",
+        shown,
+        [[cells[key][i] for key in shown] for i in range(len(parameters))],
+        attributes,
+    )
+
+
+def coverage_document(coverage: Mapping[str, Any], *, network: str, note: str | None = None) -> Document:
+    """Build the answer of the `coverage` tool: the header and a table for each dataset of the network asked about.
+
+    Args:
+        coverage: What `TimeseriesRequest.discover()` returns, the JSON of `/api/coverage`: resolutions, each with its
+            `description` and its `datasets`, each with its `description`, `extent` and `parameters`.
+        network: The network as `provider/network`, which the JSON does not name.
+        note: The note of an answer that was cut to the budget, which the header says as a warning.
+
+    Everything the JSON holds is here. The header: the network, what it counts, how a name is written into a call
+    (`COVERAGE_NAMES_NOTE`), the extent where every dataset has the same one (else each table has its own), the warning
+    of a cut, and the `description` of a resolution that has one. The tables are `dataset <resolution>/<dataset>`, the
+    parameters of the dataset a row each, in the order of the network (`_coverage_table`). A resolution that has no
+    datasets (a cut left it none) has nothing to write. The last line counts the parameters.
+
+    """
+    extents = [dataset["extent"] for body in coverage.values() for dataset in body["datasets"].values()]
+    shared = extents[0] if extents and all(extent == extents[0] for extent in extents) else None
+    tables = [
+        _coverage_table(resolution, name, dataset, None if shared is not None else _extent_line(dataset["extent"]))
+        for resolution, body in coverage.items()
+        for name, dataset in body["datasets"].items()
+    ]
+    rows = sum(len(table.rows) for table in tables)
+    resolutions = sum(1 for body in coverage.values() if body["datasets"])
+    header = [
+        ("network", text_value(network)),
+        ("counts", f"resolutions={resolutions} datasets={len(tables)} parameters={rows}"),
+        ("names", COVERAGE_NAMES_NOTE),
+    ]
+    if shared is not None:
+        header.append(("extent", _extent_line(shared)))
+    header.append((f"warning {COVERAGE_CUT_CODE}", text_value(note)) if note is not None else ("warnings", "none"))
+    header += [
+        ("resolution", text_value(f"{_dataset_word(resolution)}: {body['description']}"))
+        for resolution, body in coverage.items()
+        if body.get("description") is not None
+    ]
+    return Document("coverage", header, tables, rows)
+
+
+def coverage_text(coverage: Mapping[str, Any], *, network: str, note: str | None = None) -> str:
+    """Write the answer of the `coverage` tool as compact text (`coverage_document`, `render`)."""
+    return render(coverage_document(coverage, network=network, note=note))

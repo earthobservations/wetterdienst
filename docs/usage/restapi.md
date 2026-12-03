@@ -1980,7 +1980,11 @@ is held to `rows`): the header of `values` with `# selection: <filter> matched=<
 many matched, which is more than the table lists where a `rank` cut it), and one table `stations` with a row for each row
 of the JSON's `stations`, every field of it: a column that is empty for every row is left out, and one that has the same
 value in every row of two or more (`resolution`, `dataset`, often `region`) is a line under the heading
-([Stations](compact.md#stations)). `with_metadata` adds the parameters. No other route has it yet: they refuse it as an
+([Stations](compact.md#stations)). `with_metadata` adds the parameters. `coverage` answers `format=compact` too
+(`GET /api/coverage?provider=dwd&network=observation&format=compact`), with the same cache headers and `ETag` as the JSON: a
+header with the network, the counts, how a name is written and the extent, and one table `dataset <resolution>/<dataset>`
+for each dataset with a row for each parameter, a half to two thirds of the characters of the JSON
+([Coverage](compact.md#coverage)); a route is not cut, a tool is. No other route has it yet: they refuse it as an
 unknown `format`.
 
 ## Streaming
