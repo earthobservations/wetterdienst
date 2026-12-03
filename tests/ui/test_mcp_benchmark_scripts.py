@@ -6573,3 +6573,129 @@ def test_the_notes_the_budget_writes_are_found_in_a_csv_sentence_which_has_no_co
     (call,) = run["calls"]
     assert call["truncated"] is True
     assert call["truncated_note"] == note
+
+
+# --- the compact answer of `stations` (GH-4513) ----------------------------------------------------------------
+
+
+def _station_rows_for_the_benchmark() -> list[dict[str, Any]]:
+    """Give station rows as the JSON has them: two datasets, lifted columns, ids, nulls, a text id, an extra."""
+    from tests.test_compact_stations import row_of  # noqa: PLC0415
+
+    return [
+        row_of("01048", name="Dresden-Klotzsche", region="Sachsen", climate_id="1012710", distance=3.1),
+        row_of(
+            "01050",
+            name="Schmücke, Hütte",
+            region="Sachsen",
+            wmo_id=None,
+            latitude=50.65,
+            end_timestamp="2026-12-02T00:00:00+00:00",
+            climate_id="101AE00",
+            distance=14.6,
+        ),
+        row_of(
+            "01050",
+            name="Schmücke, Hütte",
+            region="Sachsen",
+            wmo_id=None,
+            latitude=50.65,
+            dataset="more_precip",
+            start_timestamp="1994-02-01T08:00:00+00:00",
+            end_timestamp="2026-12-02T00:00:00+00:00",
+            climate_id="101AE00",
+            distance=14.6,
+        ),
+    ]
+
+
+def test_the_rows_of_a_compact_stations_answer_are_those_of_its_json() -> None:
+    """The same keys and values: floats, the dates as the JSON writes them, a column left out or lifted put back."""
+    from tests.test_compact_stations import write  # noqa: PLC0415
+
+    rows = _station_rows_for_the_benchmark()
+    text = write(rows, selection="by_distance")
+
+    read = bench._rows_of_text(text)  # noqa: SLF001
+
+    assert read == bench.compact_station_rows(bench.parse_compact(text))
+    assert len(read) == 3
+    for got, want in zip(read, rows, strict=True):
+        for key, value in want.items():
+            assert got[key] == (value if value is not None else None), (key, got[key], value)
+    # the keys of the JSON, in its order, then the provider's own, then the distance
+    assert list(read[0]) == [*list(rows[0])[:13], "climate_id", "distance"]
+    assert read[0]["start_timestamp"] == "1936-01-01T00:00:00+00:00"
+    assert read[2]["start_timestamp"] == "1994-02-01T08:00:00+00:00"
+    assert isinstance(read[0]["latitude"], float)
+    assert read[1]["wmo_id"] is None
+
+
+def test_a_station_left_out_as_empty_everywhere_is_none_in_every_row() -> None:
+    """A column the answer does not have (empty in every row) is None under the key the JSON has."""
+    from tests.test_compact_stations import row_of, write  # noqa: PLC0415
+
+    read = bench._rows_of_text(write([row_of("1", wmo_id=None, icao_id=None), row_of("2", name="B", wmo_id=None)]))  # noqa: SLF001
+
+    assert [(r["wmo_id"], r["wigos_id"], r["icao_id"], r["end_timestamp"]) for r in read] == [(None,) * 4] * 2
+
+
+def test_the_rows_of_a_stations_answer_are_the_same_from_the_json_and_from_the_text() -> None:
+    """`_rows_of_text` gives the stations of a JSON answer too, bare or as the tool's `{"result": {...}}`."""
+    from tests.test_compact_stations import write  # noqa: PLC0415
+
+    rows = _station_rows_for_the_benchmark()
+    from_text = bench._rows_of_text(write(rows))  # noqa: SLF001
+
+    bare = bench._rows_of_text(json.dumps({"metadata": {}, "stations": rows}))  # noqa: SLF001
+    wrapped = bench._rows_of_text(json.dumps({"result": {"metadata": {}, "stations": rows}}))  # noqa: SLF001
+
+    assert bare == wrapped == rows
+    assert [r["station_id"] for r in from_text] == [r["station_id"] for r in bare]
+    assert [(r["name"], r["latitude"], r["longitude"]) for r in from_text] == [
+        (r["name"], r["latitude"], r["longitude"]) for r in rows
+    ]
+
+
+def test_the_stations_of_a_compact_call_are_listed_with_the_columns_the_answer_lifted() -> None:
+    """`listed_stations` reads id, name and position off a table with attributes and a quoted name."""
+    from tests.test_compact_stations import write  # noqa: PLC0415
+
+    text = write(_station_rows_for_the_benchmark())
+
+    listed = bench.listed_stations(text)
+
+    assert [(s["id"], s["name"], s["lat"], s["lon"]) for s in listed] == [
+        ("01048", "Dresden-Klotzsche", 53.6332, 9.9881),
+        ("01050", "Schmücke, Hütte", 50.65, 9.9881),
+        ("01050", "Schmücke, Hütte", 50.65, 9.9881),
+    ]
+    wrapped = json.dumps({"result": text})
+    assert bench.listed_stations(wrapped) == listed
+    # the answer of a pollen listing has no position: none, not an error
+    from tests.test_compact_stations import row_of  # noqa: PLC0415
+
+    no_position = write(
+        [row_of("11", latitude=None, longitude=None), row_of("12", name="B", latitude=None, longitude=None)]
+    )
+    assert [(s["lat"], s["lon"]) for s in bench.listed_stations(no_position)] == [(None, None)] * 2
+
+
+def test_the_station_a_case_picks_is_read_from_the_compact_answer_of_a_call() -> None:
+    """`network_serves` and the judge read the stations of a `stations` call from the compact text."""
+    from tests.test_compact_stations import write  # noqa: PLC0415
+
+    run = {
+        "calls": [
+            {
+                "tool": "stations",
+                "ok": True,
+                "arguments": {"provider": "dwd", "network": "observation"},
+                "stations": bench.listed_stations(write(_station_rows_for_the_benchmark())),
+            }
+        ],
+        "answer": "dwd observation serves Dresden",
+    }
+    fact = {"places": [{"name": "Dresden", "latitude": 53.6, "longitude": 9.99}], "radius_km": 10}
+
+    assert bench.network_serves(run, fact)["ok"] is True

@@ -312,7 +312,7 @@ def _mcp(parameters: list[str], buffer: int | None, selection: dict[str, Any]) -
 
     from wetterdienst.ui.mcp import build_mcp_server  # noqa: PLC0415
 
-    arguments = {**_selection(parameters), **selection, "timestamp": "2026-10-16"}
+    arguments = {**_selection(parameters), **selection, "timestamp": "2026-10-16", "format": "json"}
     if buffer is not None:
         arguments["station_window_end_buffer"] = buffer
 

@@ -309,19 +309,21 @@ _FormatField = Annotated[
         "dataset, a fifth to a tenth of the JSON. A `csv` carries no unit."
     ),
 ]
-# of the stations and values requests, whose csv is streamed too, and which have a stream of their own (GH-3065)
+# of the stations request: its csv is streamed too, it has a stream of its own (GH-3065) and the compact text, which
+# is one body (GH-4513)
 _StreamFormatField = Annotated[
-    Literal["json", "geojson", "csv", "ndjson", "html", "png", "jpg", "svg", "pdf"],
+    Literal["json", "geojson", "csv", "ndjson", "compact", "html", "png", "jpg", "svg", "pdf"],
     Field(
-        description="Output format: data (json, geojson, csv, ndjson) or a rendered chart (html, png, jpg, "
+        description="Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, "
         "svg, pdf)."
         + _CHARTS_NEED_THE_SETTING
-        + " Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to "
-        "the higher `stream_rows` limit; an MCP tool gets one body in every format, capped at `rows`: see the "
-        "limits of the server."
+        + " `compact` is a text with a header and a table of the stations, a row for each station and dataset, "
+        "about a third of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are "
+        "allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body "
+        "capped at `rows`: see the limits of the server."
     ),
 ]
-# of the values request alone, which has the compact format beside the stations' formats (GH-4445): the compact text of
+# of the values request, which has the compact format beside the stations' formats (GH-4445): the compact text of
 # the other tools is added to their own field as they get it, so that no route lists a format it refuses
 _ValuesFormatField = Annotated[
     Literal["json", "geojson", "csv", "ndjson", "compact", "html", "png", "jpg", "svg", "pdf"],

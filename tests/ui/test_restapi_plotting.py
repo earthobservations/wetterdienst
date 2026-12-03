@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 CHARTS = names_of("chart")
 #: the formats each route answers when it draws no chart
 DATA = {
-    "stations": "json, geojson, csv or ndjson",
+    "stations": "json, geojson, csv, ndjson or compact",
     "values": "json, geojson, csv, ndjson or compact",
     "interpolate": "json, geojson, csv or compact",
     "summarize": "json, geojson, csv or compact",
@@ -236,7 +236,7 @@ def test_the_data_formats_are_answered_as_ever(
     """Nothing but a chart is refused: each data format of the route is a 200."""
     _stub(monkeypatch, endpoint)
     offered = {
-        "stations": ("json", "geojson", "csv", "ndjson"),
+        "stations": ("json", "geojson", "csv", "ndjson", "compact"),
         "values": ("json", "geojson", "csv", "ndjson", "compact"),
     }.get(endpoint, ("json", "geojson", "csv"))
 

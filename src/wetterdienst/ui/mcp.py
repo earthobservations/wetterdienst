@@ -91,9 +91,14 @@ PROVIDERS_TOOL_FORMAT = "compact"
 #: shape that the compact text holds in a fifth to a tenth of the characters of the JSON
 ESTIMATE_TOOL_FORMAT = "compact"
 
+#: the same for the `stations` tool (GH-4513): a table of stations, a row each, which the compact text holds in a
+#: quarter to a third of the characters of the JSON
+STATIONS_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
+    "stations": STATIONS_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
     "summarize": ESTIMATE_TOOL_FORMAT,
@@ -330,8 +335,8 @@ reach a place".
 releases (dwd/observation, dwd/derived, dwd/phenology: "recent" is roughly the last 1.5 years).
 
 ## Reading results
-- `values`, `interpolate`, `summarize` answer compact text by default (format="json" for JSON); do NOT \
-re-request in another format.
+- `values`, `stations`, `interpolate`, `summarize` answer `compact` by default (format="json" for JSON); NEVER \
+re-ask in another format.
 - Always give `values` a `timestamp` window and one "resolution/dataset/parameter": a tool answer is \
 cut to 40,000 characters (`answer-truncated`, which names the next `timestamp`). Name the hour \
 (timestamp="2026-07-25T12") for one reading. A station's latest day is its `end_timestamp` from \
@@ -541,9 +546,10 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "format",
         "stations",
-        "5ac1c33f132b",
-        "Output format. One body in every format: a request estimated above the server's row limit (`rows`) is "
-        "refused.",
+        "53b53daf716c",
+        "`compact` is a text with a header and a table of the stations, about a third of the JSON. "
+        f"Default of this tool: {STATIONS_TOOL_FORMAT}; pass json only when the JSON is needed. One body in every "
+        "format: a request estimated above the server's row limit (`rows`) is refused.",
     ),
     _short(
         "limits",
@@ -1140,7 +1146,11 @@ the full list. Returns station metadata including `station_id`, which you pass t
 
 A `timestamp`, a date or an interval as for `values`, lists only the stations whose record overlaps it, so the \
 nearest stations are not ones that closed decades ago. An id of `stations` the network has no station for is left \
-out of the list and named in a warning of the `metadata` block; an empty list is a 200, not an error.""",
+out of the list and named in a warning of the `metadata` block; an empty list is a 200, not an error.
+
+Answers compact text by default (format=json for the JSON): a row for each station and dataset; an empty cell is \
+null, a column empty for every station is left out, a value the same for all (`resolution`, `dataset`) is a line \
+under the heading.""",
     ),
     _ToolDescription(
         "statistics",

@@ -695,10 +695,11 @@ Options:
                                   compared exactly. Default: WD_TS_STATION_WINDOW_END_BUFFER if set,
                                   else two days up to daily, 62 for monthly and 732 for annual
                                   [0<=x<=3660]
-  --format [json|geojson|csv|ndjson|html|png|jpg|svg|pdf]
-                                  Output format: json, geojson, csv or ndjson (the metadata, a line
-                                  for each row, then the end) for data, html, png, jpg, svg or pdf
-                                  for a chart. Default: json
+  --format [json|geojson|csv|ndjson|compact|html|png|jpg|svg|pdf]
+                                  Output format: json, geojson, csv, ndjson or compact (ndjson: the
+                                  metadata, a line for each row, then the end; compact: a header and
+                                  a table of the stations, a row for each station and dataset) for
+                                  data, html, png, jpg, svg or pdf for a chart. Default: json
   --width INTEGER RANGE           Width of a rendered chart in pixels.  [x>=1]
   --height INTEGER RANGE          Height of a rendered chart in pixels.  [x>=1]
   --scale FLOAT RANGE             Scale factor of a rendered chart image.  [x>0]

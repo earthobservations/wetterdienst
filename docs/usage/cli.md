@@ -77,7 +77,9 @@ once) and their networks as tables, in 58 % of the characters of the JSON. `wett
 `wetterdienst summarize --format=compact` write an estimate the same way, in a fifth to a tenth of the characters of the JSON
 (the point, the stations it was made from with their distance, a table of values for each dataset and, for each reading, the
 stations it was made from as a default and the periods that differ: [Interpolate and
-summarize](compact.md#interpolate-and-summarize)); no other command has it yet.
+summarize](compact.md#interpolate-and-summarize)). `wetterdienst stations --format=compact` writes the stations as a header
+and one table, a row for each station and dataset, in a quarter to a third of the characters of the JSON
+([Stations](compact.md#stations)); no other command has it yet.
 
 `wetterdienst statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day
 or hour (`--aggregate`, `--by`, `--filter`, `--year-start`, `--max-missing`, `--having`, `--sort`, `--first`, `--per`,

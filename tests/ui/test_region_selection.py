@@ -178,7 +178,9 @@ def test_a_region_is_a_list_on_every_surface_as_the_stations_are() -> None:
 
     async def call() -> dict[str, Any]:
         async with Client(build_mcp_server(app)) as client:
-            result = await client.call_tool("stations", {**_SELECTION, "region": ["Bremen", "Hamburg"]})
+            result = await client.call_tool(
+                "stations", {**_SELECTION, "region": ["Bremen", "Hamburg"], "format": "json"}
+            )
             assert result.structured_content is not None
             return result.structured_content.get("result", result.structured_content)
 

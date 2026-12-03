@@ -358,12 +358,19 @@ def test_the_cli_lists_the_text_in_its_help_keeps_json_and_refuses_ndjson(
 
 
 @pytest.mark.parametrize("tool", TOOLS)
-def test_a_result_of_another_kind_still_refuses_the_text(tool: str) -> None:
-    """The stations result has no compact text: `to_format` refuses it as it refuses any format it does not render."""
+def test_the_stations_of_an_estimate_have_a_text_of_their_own_and_a_result_of_another_kind_refuses_it(
+    tool: str,
+) -> None:
+    """The stations of an estimate have the text of a listing (GH-4513); a result that has none refuses it."""
+    import polars as pl  # noqa: PLC0415
+
+    from wetterdienst.io.export import ExportMixin  # noqa: PLC0415
+
     result = _varied(tool)
 
+    assert result.stations.to_format("compact").startswith("# wetterdienst-compact/1 stations\n")
     with pytest.raises(ValueError, match="compact"):
-        result.stations.to_format("compact")
+        ExportMixin(df=pl.DataFrame({"a": [1]})).to_format("compact")
 
 
 # --- MCP --------------------------------------------------------------------------------------------------------------
@@ -395,7 +402,7 @@ def test_a_tool_answers_the_text_without_a_format_and_json_when_asked_with_the_b
 
 @pytest.mark.parametrize("tool", TOOLS)
 def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart(tool: str) -> None:
-    """The format is an enum of the data formats with the default and a short description; `stations` stays json."""
+    """The format is an enum of the data formats with the default and a short description; so is `stations`'s."""
     pytest.importorskip("fastmcp")
     from fastmcp import Client  # noqa: PLC0415
 
@@ -413,7 +420,7 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart(tool: str) 
     assert "chart" not in schema["description"].lower()
     assert "format=json for the JSON" in (tools[tool].description or "")
     assert "the stations used, then a table of values per dataset" in (tools[tool].description or "")
-    assert tools["stations"].input_schema["properties"]["format"]["default"] == "json"
+    assert tools["stations"].input_schema["properties"]["format"]["default"] == "compact"
 
 
 def test_the_texts_of_the_tools_say_where_the_stations_are_in_each_format() -> None:
@@ -436,7 +443,7 @@ def test_the_texts_of_the_tools_say_where_the_stations_are_in_each_format() -> N
     assert "`basis`" in tools["summarize"].description
     assert "taken_station_id" in tools["summarize"].description
     flat = " ".join(INSTRUCTIONS.split())
-    assert "`values`, `interpolate`, `summarize` answer compact text by default" in flat
+    assert "`values`, `stations`, `interpolate`, `summarize` answer `compact` by default" in flat
     assert len(INSTRUCTIONS) < 4_000
 
 

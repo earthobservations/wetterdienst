@@ -332,7 +332,7 @@ def test_a_second_timestamp_does_not_cut_the_first_shorter_than_a_whole_one_was(
 @pytest.mark.parametrize(
     ("tool", "fmt"),
     [
-        *[("stations", fmt) for fmt in ("json", "geojson", "csv", "ndjson")],
+        *[("stations", fmt) for fmt in ("json", "geojson", "csv", "ndjson", "compact")],
         *[("values", fmt) for fmt in ("json", "csv", "ndjson", "compact")],
     ],
 )

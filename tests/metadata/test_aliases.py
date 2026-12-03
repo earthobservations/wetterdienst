@@ -312,7 +312,8 @@ def test_mcp_takes_the_alias_and_the_answer_holds_the_warning() -> None:
     async def call() -> Any:  # noqa: ANN401
         async with Client(build_mcp_server(restapi.app)) as client:
             result = await client.call_tool(
-                "stations", {"provider": "dwd", "network": "observation", "parameters": _PARAMETERS, "all": True}
+                "stations",
+                {"provider": "dwd", "network": "observation", "parameters": _PARAMETERS, "all": True, "format": "json"},
             )
             return result.structured_content
 

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import re
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -999,6 +1000,148 @@ def estimate_text(
 ) -> str:
     """Write the answer of `interpolate` or `summarize` as compact text (`estimate_document`, `render`)."""
     return render(estimate_document(block, frame, stations, parameters, tool=tool, latlon=latlon, settings=settings))
+
+
+# -------------------------------------------------------------------------------------------------------- stations
+
+#: the columns of a station row of the JSON that the listing writes first, in this order; the provider's own columns
+#: (`river`, `climate_id`, `gauge_zero`, ...) follow, and `distance` of a search by place last
+_LISTING_COLUMNS = (
+    "station_id",
+    "name",
+    "latitude",
+    "longitude",
+    "elevation",
+    "region",
+    "start_timestamp",
+    "end_timestamp",
+    "wmo_id",
+    "wigos_id",
+    "icao_id",
+    "resolution",
+    "dataset",
+)
+#: the key of the JSON that a column of the listing is named by with its unit (`elevation_m`, `distance_km`); every
+#: other column has the name of its key
+_LISTING_UNITS = {"elevation": "elevation_m", "distance": "distance_km"}
+#: the columns that say which station a row is, never lifted into an attribute of the table: a reader looks a station
+#: up by them, and two rows of one station listed for two datasets share them
+_LISTING_IDENTITY = frozenset({"station_id", "name", "latitude", "longitude"})
+#: the keys of a station row whose text is a timestamp
+_LISTING_STAMPS = frozenset({"start_timestamp", "end_timestamp"})
+#: the columns that are text whatever they hold (a station's id `00011`, a WMO number `10147`): a text that reads as a
+#: number is bare there. Every other column is the provider's own, whose type the text alone does not say: there a text
+#: that reads as a number (`climate_id` 1012040) is a JSON string, so that a number is a number and a text is a text
+_LISTING_TEXT = frozenset(
+    {"station_id", "name", "region", "wmo_id", "wigos_id", "icao_id", "resolution", "dataset"} | _LISTING_STAMPS
+)
+
+
+def _finite(value: object) -> bool:
+    """Tell whether a value of a station row is a number JSON has, a text or a bool: not null, a NaN or an infinity."""
+    if value is None:
+        return False
+    return not (isinstance(value, float) and not math.isfinite(value))
+
+
+def _reads_as_number(text: str) -> bool:
+    """Tell whether a bare cell with this text would be read as a number or a bool, which a text must not be."""
+    if text in ("true", "false"):
+        return True
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _listing_stamp(text: str) -> str:
+    """Write the start or the end of a station's record: a date where it is midnight UTC, else the minute (and more)."""
+    moment = _parse(text)
+    utc = moment.replace(tzinfo=dt.UTC) if moment.tzinfo is None else moment.astimezone(dt.UTC)
+    return stamp(moment, date_only=_midnight(utc))
+
+
+def _listing_cell(key: str, value: object) -> str:
+    """Write one cell of the listing: nothing for a null (a NaN and an infinity are null, as in the JSON)."""
+    if not _finite(value):
+        return ""
+    if key in _LISTING_STAMPS:
+        return _listing_stamp(str(value))
+    if key not in _LISTING_TEXT and isinstance(value, str) and _reads_as_number(value):
+        return quote(value)
+    if isinstance(value, dt.datetime):
+        return stamp(value)
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    if isinstance(value, str | bool | int | float):
+        return cell(value)
+    return cell(str(value))
+
+
+def stations_listing(rows: Sequence[Mapping[str, Any]]) -> Table | None:
+    """Write the stations of a listing as a table, a row for each row of the JSON; None where there are none.
+
+    A row of the JSON is a station of one dataset (`resolution`, `dataset`), so a station of two datasets has two. The
+    columns are the keys of the JSON, `elevation` and `distance` with their unit in the name. Said once what repeats:
+
+    - a key that is null in every row is no column: a row that lacks one has null there;
+    - a key that has one value in every row of a table of two or more (`resolution`, `dataset`, often `region` or
+      `end_timestamp`), but for the keys that say which station it is, is an attribute `# <column>: <value>` under the
+      heading, which is that column's value in every row.
+
+    A start and an end are a date where they are midnight UTC, else the minute. A column that is no standard column of
+    a station (the provider's own) keeps a text that reads as a number a JSON string.
+    """
+    if not rows:
+        return None
+    keys = list(dict.fromkeys(key for row in rows for key in row))
+    present = [key for key in keys if any(_finite(row.get(key)) for row in rows)]
+    ordered = [key for key in _LISTING_COLUMNS if key in present]
+    ordered += [key for key in present if key not in _LISTING_COLUMNS and key != "distance"]
+    ordered += [key for key in ("distance",) if key in present]
+    cells = {key: [_listing_cell(key, row.get(key)) for row in rows] for key in ordered}
+    lifted = [key for key in ordered if len(rows) > 1 and key not in _LISTING_IDENTITY and len(set(cells[key])) == 1]
+    shown = [key for key in ordered if key not in lifted]
+    return Table(
+        "stations",
+        [_LISTING_UNITS.get(key, key) for key in shown],
+        [[cells[key][i] for key in shown] for i in range(len(rows))],
+        [(_LISTING_UNITS.get(key, key), cells[key][0]) for key in lifted],
+    )
+
+
+def stations_document(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> Document:
+    """Build the answer of the `stations` tool: the header and the table of the stations the request selected.
+
+    The grammar is that of `values`: the same header (the provider, the licence and the credit line, what wetterdienst
+    did, the window, the warnings), the same `stations` table, which here holds every field of the JSON's station rows
+    (`stations_listing`). The header adds what the JSON's block says of the selection: `selection: <filter>
+    matched=<n>`, how the stations were chosen and how many the request matched, which is more than the table lists
+    where a `rank` or the budget of a tool cut it. With `with_metadata` the `parameters` table follows.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`).
+        rows: The stations of the answer as its JSON has them: `StationsResult.to_dict()["stations"]`, the start and
+            end as text.
+
+    """
+    table = stations_listing(rows)
+    tables = [] if table is None else [table]
+    tables += [t for t in _metadata_tables(block, pl.DataFrame()) if t.heading == "parameters"]
+    header = header_of(block)
+    selected = block["request"].get("stations")
+    matched = block["counts"].get("stations_matched")
+    if selected is not None:
+        words = [selected["filter"]] + ([] if matched is None else [f"matched={matched}"])
+        at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))
+        header.insert(at, ("selection", " ".join(words)))
+    return Document("stations", header, tables, len(rows))
+
+
+def stations_text(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> str:
+    """Write the answer of the `stations` tool as compact text (`stations_document`, `render`)."""
+    return render(stations_document(block, rows))
 
 
 # ------------------------------------------------------------------------------------------------------- providers

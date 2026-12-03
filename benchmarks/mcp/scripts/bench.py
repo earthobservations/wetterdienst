@@ -502,11 +502,74 @@ def compact_metadata(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def compact_stations(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    """Give the stations of the `stations` table of a compact answer, one dict of its columns for each."""
+    """Give the stations of the `stations` table of a compact answer, one dict of its columns for each.
+
+    A column the table lifted into an attribute (`# dataset: climate_summary`, the same value in every row) is in each
+    dict as the column it is; a column the table lacks is not in the dicts (null in the JSON).
+    """
     table = next((t for t in doc["tables"] if t["heading"] == "stations"), None)
     if table is None:
         return []
-    return [dict(zip(table["columns"], row)) for row in table["rows"]]  # noqa: B905 - python 3.9 has no `strict`
+    lifted = {key: value for key, value in table["attrs"] if key not in table["columns"]}
+    return [
+        {**lifted, **dict(zip(table["columns"], row))}  # noqa: B905 - python 3.9 has no `strict`
+        for row in table["rows"]
+    ]
+
+
+#: the keys of a station row of the JSON of `stations`, in its order, with the key of the compact column that holds the
+#: number (`elevation` is `elevation_m`, `distance` is `distance_km`); a number is read as a float, the rest is text
+_STATION_KEYS = (
+    ("resolution", "resolution"),
+    ("dataset", "dataset"),
+    ("station_id", "station_id"),
+    ("start_timestamp", "start_timestamp"),
+    ("end_timestamp", "end_timestamp"),
+    ("latitude", "latitude"),
+    ("longitude", "longitude"),
+    ("elevation", "elevation_m"),
+    ("name", "name"),
+    ("region", "region"),
+    ("wmo_id", "wmo_id"),
+    ("wigos_id", "wigos_id"),
+    ("icao_id", "icao_id"),
+)
+_STATION_NUMBERS = frozenset({"latitude", "longitude", "elevation", "distance"})
+#: how the station table writes a start or an end: a date (midnight UTC) or a time to the minute, with more where it has
+_COMPACT_STAMP_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::(\d{2})(\.\d+)?)?Z)?$")
+
+
+def _station_stamp(text: str) -> str:
+    """Write a start or an end of a station as the JSON has it (`1937-01-01T00:00:00+00:00`); other text stays."""
+    found = _COMPACT_STAMP_RE.match(text)
+    if not found:
+        return text
+    day, minute, second, fraction = found.groups()
+    return f"{day}T{minute or '00:00'}:{second or '00'}{(fraction or '').ljust(7, '0') if fraction else ''}+00:00"
+
+
+def compact_station_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    """Give the stations of a compact `stations` answer as the rows of its JSON: the same keys, None where it has none.
+
+    A row has the keys of a station of the JSON (`resolution`, `dataset`, `station_id`, `start_timestamp`,
+    `end_timestamp`, `latitude`, `longitude`, `elevation`, `name`, `region`, `wmo_id`, `wigos_id`, `icao_id`), then the
+    provider's own columns as the text they are written in, then `distance` of a search by place. A number is a float,
+    a start and an end are written as the JSON writes them. A column the answer leaves out (empty in every row) is None.
+    """
+    rows = []
+    for station in compact_stations(doc):
+        row: dict[str, Any] = {}
+        for key, column in _STATION_KEYS:
+            text = station.get(column) or None
+            if text is not None and key in ("start_timestamp", "end_timestamp"):
+                text = _station_stamp(text)
+            row[key] = float(text) if text is not None and key in _STATION_NUMBERS else text
+        known = {column for _, column in _STATION_KEYS} | {"distance_km"}
+        row.update({key: value or None for key, value in station.items() if key not in known})
+        if "distance_km" in station:
+            row["distance"] = float(station["distance_km"]) if station["distance_km"] else None
+        rows.append(row)
+    return rows
 
 
 _COMPACT_BASIS_NOTES = (" (all rows)", " (periods that differ are listed after the table)")
@@ -592,7 +655,11 @@ def compact_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
     of the tool, with what each reading was made from read off its `basis` (the default of the table, or the period of
     the table of exceptions the reading is in): `distance_mean` and `taken_station_ids` (a list) for `interpolate`,
     `distance` and `taken_station_id` (the id or None) for `summarize`.
+
+    The answer of `stations` is read as the rows of its JSON, `compact_station_rows`: the same keys.
     """
+    if doc["tool"] == "stations":
+        return compact_station_rows(doc)
     rows: list[dict[str, Any]] = []
     exceptions = {
         "values " + t["heading"].removeprefix("basis ").removesuffix(" (exceptions)"): t
@@ -3498,7 +3565,10 @@ def span_of_values(
 
 
 def _rows_of_text(text: str) -> list[dict[str, Any]]:
-    """Take the rows out of the text of a `values` call: an answer in the compact format, else its JSON (`_rows_of`)."""
+    """Take the rows out of the text of a `values` or `stations` call: a compact answer, else its JSON (`_rows_of`).
+
+    The rows of a `stations` answer have the keys of its JSON in either format.
+    """
     doc = parse_compact(text)
     if doc is not None:
         return compact_rows(doc)
@@ -3508,7 +3578,15 @@ def _rows_of_text(text: str) -> list[dict[str, Any]]:
 def _rows_of(payload: Any) -> list[dict[str, Any]]:  # noqa: ANN401
     """Take the rows out of the JSON of a `values` call: a list, or an object with `values` (or `result.values`)."""
     if isinstance(payload, dict):
-        payload = payload.get("values", (payload.get("result") or {}).get("values"))
+        inner = payload.get("result") if isinstance(payload.get("result"), dict) else {}
+        payload = next(
+            (
+                v
+                for v in (payload.get("values"), inner.get("values"), payload.get("stations"), inner.get("stations"))
+                if v is not None
+            ),
+            None,
+        )
     if not isinstance(payload, list):
         msg = "the JSON of the call holds no list of values (expected a list or an object with `values`)"
         raise ValueError(msg)  # noqa: TRY004

@@ -529,6 +529,9 @@ class StationsResult(_EqualByFields, ExportMixin):
     #: stations answer reports as `counts.stations_matched`. None where nothing was cut, so that `df` is the count
     _matched: int | None = None
 
+    #: renders every format, the compact one included (GH-4513)
+    _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
+
     @property
     def settings(self) -> Settings:
         """Get settings for the request."""
@@ -613,6 +616,38 @@ class StationsResult(_EqualByFields, ExportMixin):
 
         """
         return dumps_json(self.to_dict(with_metadata=with_metadata), indent=json_indent(indent))
+
+    def to_compact(self, *, with_metadata: bool = False) -> str:
+        """Write the stations as compact text: a header and a table with a row for each station of a dataset (GH-4513).
+
+        The header says the provider, the licence, the credit line, what wetterdienst did to the data, how the stations
+        were selected and how many the selection matched, and the warnings. The table has every field of the rows of
+        `to_dict()["stations"]`: a column that is null in every row is left out, and one that has the same value in
+        every row of two or more is an attribute under the heading (`resolution` and `dataset`, often); the grammar
+        is in `docs/usage/compact.md`. Warnings are those recorded since the request began, as for `to_json`.
+
+        Args:
+            with_metadata: Add the parameters with what they are relative to, as a table.
+
+        Returns:
+            The text, UTF-8, ending with a line `# end rows=N`
+
+        Raises:
+            ExportRefusedError: The result has no provider to describe (a bare result of a frame).
+
+        """
+        from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
+        from wetterdienst.io.file_metadata import metadata_block  # noqa: PLC0415
+        from wetterdienst.ui.render import compact_stations  # noqa: PLC0415
+
+        block = metadata_block(self, heavy=with_metadata)
+        if block is None:
+            msg = (
+                f"{type(self).__name__} has no provider to describe, which the compact format carries in its header; "
+                "it needs the result of a request that the registry of Wetterdienst names"
+            )
+            raise ExportRefusedError(msg)
+        return compact_stations(self, block)
 
     def _ogc_extra_columns(self) -> list[str]:
         """Name the station columns a provider declares beyond the core ones, such as WSV's gauge_zero.

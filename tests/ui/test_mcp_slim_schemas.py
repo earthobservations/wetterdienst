@@ -115,8 +115,8 @@ def test_no_tool_takes_an_option_that_only_rest_needs() -> None:
             # the description does not offer what the tool no longer answers
             for word in ("chart", "png", "html", "svg", "pdf", "image"):
                 assert word not in properties["format"]["description"].lower(), (name, word)
-    # the two listings offer the four formats of data, and `values` the compact text too
-    assert set(tools["stations"].input_schema["properties"]["format"]["enum"]) == DATA_FORMATS
+    # the two listings offer the formats of data and the compact text too (GH-4445, GH-4513)
+    assert set(tools["stations"].input_schema["properties"]["format"]["enum"]) == VALUES_FORMATS
     assert set(tools["values"].input_schema["properties"]["format"]["enum"]) == VALUES_FORMATS
 
 

@@ -293,13 +293,14 @@ def test_the_public_methods_of_the_results_are_the_ones_the_library_promises() -
         "settings",
         "start",
         "station_id",
+        "to_compact",
         *_FORMATS,
         "to_plot",
         "to_target",
         "values",
     ]
     # `search` and `selected_rows` are the row options of the values alone (GH-4411): an estimate has no rows to choose
-    # `to_compact` is the values results': the stations result gets it as its tool does (GH-4445, GH-4513)
+    # `to_compact` is that of every result but the history one (GH-4445, GH-4513)
     assert _public(ValuesResult) == sorted([*_VALUES_SURFACE, "search", "selected_rows", "statistics", "to_compact"])
     assert _public(InterpolatedValuesResult) == sorted([*_VALUES_SURFACE, "elevation", "to_compact"])
     assert _public(SummarizedValuesResult) == sorted([*_VALUES_SURFACE, "elevation", "to_compact"])

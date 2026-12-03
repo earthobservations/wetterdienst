@@ -127,8 +127,11 @@ def test_a_tool_that_advertises_a_format_answers_in_it(tool: str, monkeypatch: p
     answers, schema = _every_format(tool, arguments)
 
     # every format the tool offers is answered (`answers` is read from its schema), and these are all it offers: the
-    # formats of a chart are REST's alone (GH-4318), so what a tool offers is data; `values` has the compact text too
-    assert {"json", "geojson", "csv", "ndjson", *({"compact"} if tool == "values" else set())} == set(answers)
+    # formats of a chart are REST's alone (GH-4318), so what a tool offers is data; `values` and `stations` have the
+    # compact text too (GH-4445, GH-4513)
+    assert {"json", "geojson", "csv", "ndjson", *({"compact"} if tool in ("values", "stations") else set())} == set(
+        answers
+    )
     for fmt, result in answers.items():
         assert not result.is_error, (fmt, result.content)
         assert isinstance(result.content[0], _BLOCK_OF_FORMAT[fmt]), fmt
@@ -143,7 +146,8 @@ def test_a_tool_that_advertises_a_format_answers_in_it(tool: str, monkeypatch: p
             assert "# attribution: Source: Deutscher Wetterdienst" in told, fmt
             assert "# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/" in told, fmt
             assert f"# processing: {PROCESSING_NOTE}" in told, fmt
-            assert "# warning station-skipped: station 00002 is skipped" in told, fmt
+            if tool == "values":
+                assert "# warning station-skipped: station 00002 is skipped" in told, fmt
             assert "The answer is" not in told, fmt
             assert result.structured_content["result"] == result.content[0].text, fmt
             assert result.meta["wetterdienst"]["license"] == "CC-BY-4.0", fmt

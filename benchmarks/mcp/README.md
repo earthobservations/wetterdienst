@@ -795,7 +795,12 @@ read from the stations the subject itself got listed, not from a call of yours).
      that of the period of the `basis ... (exceptions)` table it is in (`docs/usage/compact.md`). `bench.py`
      reads them as the JSON has them (`compact_rows`: `taken_station_id`, `distance`; `taken_station_ids`,
      `distance_mean`), so `pick: "the taken_station_id"` is the id of the reading of the answer's date. This changes no
-     case, no prompt and no `LOGIC_VERSION`: the hashes of a baseline still hold.
+     case, no prompt and no `LOGIC_VERSION`: the hashes of a baseline still hold. The tool `stations` answers compact too
+     (GH-4513): its one table has a row for each row of the JSON, and a column that every row has alike is a line under
+     its heading (`# dataset: climate_summary`). `bench.py` reads the rows as the JSON has them (`compact_station_rows`,
+     which `compact_rows` and `_rows_of_text` give for a `stations` answer: `station_id`, `name`, `latitude`, `longitude`,
+     `elevation`, `start_timestamp`, `end_timestamp`, the ids, `resolution`, `dataset`, `distance`) and `listed_stations`
+     lifts the lines under the heading into each station: a `pick` of a `station_id` works from the text.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind
