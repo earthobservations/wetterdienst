@@ -9,6 +9,7 @@ and a copy kept in the cache that does not read.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import TYPE_CHECKING
 
 import pytest
@@ -17,7 +18,7 @@ from tests.nginx_stub import NginxLike, serving
 from wetterdienst import Settings
 from wetterdienst.exceptions import DownloadError, MetaFileFormatError, ProviderRateLimitError
 from wetterdienst.metadata.cache import CacheExpiry
-from wetterdienst.provider.dwd.kostra import DURATIONS, DwdKostraRequest
+from wetterdienst.provider.dwd.kostra import DURATIONS, VERSIONS, DwdKostraRequest
 from wetterdienst.util.network import cached_file_time, download_file
 
 from .stubs import BASE, BERLIN, MUNICH, TABLES, csv_name, csv_of, zipped
@@ -50,9 +51,9 @@ class _Dwd:
 def dwd(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[_Dwd]:
     """Stand in for the `tab/` directory of KOSTRA-DWD-2020 on `opendata.dwd.de`, with the 22 tables."""
     with serving() as server:
-        monkeypatch.setattr(
-            "wetterdienst.provider.dwd.kostra.metadata.DWD_KOSTRA_BASE_URL",
-            f"{server.base}{BASE.removesuffix('/tab/')}",
+        declared = VERSIONS["2020"]
+        monkeypatch.setitem(
+            VERSIONS, "2020", dataclasses.replace(declared, base_url=f"{server.base}{BASE.removesuffix('/tab/')}")
         )
         for duration in DURATIONS:
             server.files.add(_path(duration))

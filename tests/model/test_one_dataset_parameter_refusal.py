@@ -448,12 +448,15 @@ def test_the_form_and_the_parameters_are_told_after_the_parse_error_of_a_resolut
     assert text.endswith("(16 in all; `coverage` lists them all)")
     assert "Closest" not in text
     assert len(text) < UNKNOWN_NAME_LIMIT
-    # the same for a trailing separator and for the parts a route hands over; a name that is no resolution, and a
-    # resolution of several datasets, keep the text they had
+    # the same for a trailing separator and for the parts a route hands over; a name that is no resolution keeps the
+    # text it had, and a resolution of several datasets keeps it and adds its own form (GH-4319)
     assert "Write 'daily/data/<name>'." in _refusal("ea", "hydrology", "daily/")
     assert "Write 'daily/data/<name>'." in _refusal("ea", "hydrology", ["daily"])
     assert "Write '" not in _refusal("ea", "hydrology", "dayly")
-    assert _refusal("dwd", "observation", "daily").endswith("tuple of its parts")
+    assert "Write '" not in _refusal("dwd", "observation", "daily")
+    assert "tuple of its parts. 'daily' is a resolution of this network; write 'daily/climate_summary'" in _refusal(
+        "dwd", "observation", "daily"
+    )
 
 
 def test_the_parameters_of_a_resolution_written_alone_are_listed_by_the_first_of_a_request() -> None:

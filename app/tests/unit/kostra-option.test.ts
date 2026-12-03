@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_CHART_THEME } from '../../app/utils/chart-theme'
-import { durationLabel, KOSTRA_DURATIONS, parseKostra } from '../../app/utils/kostra'
+import { durationLabel, parseKostra } from '../../app/utils/kostra'
 import { buildKostraOption, curveColour, kostraHeight, kostraReadoutRows, kostraTicks, nearestDurationIndex, pixelOfDuration, xOfDuration } from '../../app/utils/kostra-option'
-import { depthOf, kostraAnswer } from '../helpers/kostra-answer'
+import { depthOf, DURATIONS, DURATIONS_2010R, kostraAnswer } from '../helpers/kostra-answer'
 
 // The option of the Heavy-rainfall chart (GH-4500): one curve for each return period, a logarithmic duration axis labelled in min, h and d.
 
@@ -62,7 +62,7 @@ describe('the curves', () => {
   it('leave a gap where DWD gives no value, and no zero', () => {
     const gappy = parseKostra(kostraAnswer({ missing: [[60, 100]] }))!
     const curve = option({ table: gappy }).series.find(item => item.id === 'curve-100')!
-    expect(curve.data[KOSTRA_DURATIONS.indexOf(60)]).toEqual([Math.log10(60), null])
+    expect(curve.data[table.durations.indexOf(60)]).toEqual([Math.log10(60), null])
   })
 
   it('are one hue in the order of the return periods, in the colours of the scheme', () => {
@@ -91,8 +91,8 @@ describe('the axes', () => {
   it('is labelled at fewer ticks on a phone, where 5 and 15 minutes would run together', () => {
     const { xAxis } = option({ width: 360 })
     expect(xAxis.axisLabel.customValues.map((value: number) => xAxis.axisLabel.formatter(value))).toEqual(['5 min', '1 h', '6 h', '1 d', '7 d'])
-    expect(kostraTicks(519)).toHaveLength(5)
-    expect(kostraTicks(520)).toHaveLength(6)
+    expect(kostraTicks(519, DURATIONS)).toHaveLength(5)
+    expect(kostraTicks(520, DURATIONS)).toHaveLength(6)
   })
 
   it('has the quantity on a linear axis that starts at 0, its numbers written as the page writes them', () => {
@@ -113,7 +113,7 @@ describe('the crosshair', () => {
   })
 
   it('is a line at the duration and a mark on each curve in the curve\'s colour', () => {
-    const index = KOSTRA_DURATIONS.indexOf(60)
+    const index = table.durations.indexOf(60)
     const { series } = option({ cursor: index })
     expect(series).toHaveLength(11)
     const line = series.find(item => item.id === 'cursor-line')!
@@ -134,7 +134,7 @@ describe('the crosshair', () => {
 
   it('has no mark for a curve with no value there', () => {
     const gappy = parseKostra(kostraAnswer({ missing: [[60, 100]] }))!
-    const marks = option({ table: gappy, cursor: KOSTRA_DURATIONS.indexOf(60) }).series.find(item => item.id === 'cursor-points')!
+    const marks = option({ table: gappy, cursor: table.durations.indexOf(60) }).series.find(item => item.id === 'cursor-points')!
     expect(marks.data).toHaveLength(8)
   })
 })
@@ -142,19 +142,19 @@ describe('the crosshair', () => {
 describe('the place of a duration on the chart', () => {
   it('is nearest, as the axis shows it: the logarithm', () => {
     // the first and the last durations are at the ends of the plot
-    expect(pixelOfDuration(5, 800)).toBeCloseTo(48)
-    expect(pixelOfDuration(10080, 800)).toBeCloseTo(800 - 14)
-    expect(nearestDurationIndex(0, 800)).toBe(0)
-    expect(nearestDurationIndex(5000, 800)).toBe(21)
-    for (const [index, minutes] of KOSTRA_DURATIONS.entries())
-      expect(nearestDurationIndex(pixelOfDuration(minutes, 800), 800)).toBe(index)
+    expect(pixelOfDuration(5, 800, DURATIONS)).toBeCloseTo(48)
+    expect(pixelOfDuration(10080, 800, DURATIONS)).toBeCloseTo(800 - 14)
+    expect(nearestDurationIndex(0, 800, DURATIONS)).toBe(0)
+    expect(nearestDurationIndex(5000, 800, DURATIONS)).toBe(21)
+    for (const [index, minutes] of DURATIONS.entries())
+      expect(nearestDurationIndex(pixelOfDuration(minutes, 800, DURATIONS), 800, DURATIONS)).toBe(index)
   })
 
   it('changes at the middle of the logarithms of two durations, not at the middle of their minutes', () => {
     // 60 and 90 minutes: the middle of the minutes is 75, but the axis puts the middle of the two at the square root of 60 x 90 = 73.5
-    const middle = (pixelOfDuration(60, 800) + pixelOfDuration(90, 800)) / 2
-    expect(nearestDurationIndex(middle - 0.5, 800)).toBe(KOSTRA_DURATIONS.indexOf(60))
-    expect(nearestDurationIndex(middle + 0.5, 800)).toBe(KOSTRA_DURATIONS.indexOf(90))
+    const middle = (pixelOfDuration(60, 800, DURATIONS) + pixelOfDuration(90, 800, DURATIONS)) / 2
+    expect(nearestDurationIndex(middle - 0.5, 800, DURATIONS)).toBe(table.durations.indexOf(60))
+    expect(nearestDurationIndex(middle + 0.5, 800, DURATIONS)).toBe(table.durations.indexOf(90))
     expect(xOfDuration(Math.sqrt(60 * 90))).toBeCloseTo((xOfDuration(60) + xOfDuration(90)) / 2)
   })
 })
@@ -162,10 +162,40 @@ describe('the place of a duration on the chart', () => {
 describe('the readout rows', () => {
   it('are the nine values of a duration, one for each return period, null where DWD gives none', () => {
     const gappy = parseKostra(kostraAnswer({ missing: [[60, 100]] }))!
-    const rows = kostraReadoutRows(gappy, 'depth', KOSTRA_DURATIONS.indexOf(60))
+    const rows = kostraReadoutRows(gappy, 'depth', table.durations.indexOf(60))
     expect(rows.map(row => row.years)).toEqual([1, 2, 3, 5, 10, 20, 30, 50, 100])
     expect(rows[7]!.value).toBe(depthOf(60, 50))
     expect(rows[8]!.value).toBeNull()
     expect(rows.map(row => row.colourIndex)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+  })
+})
+
+describe('the chart of a version with fewer durations (2010R stops at 72 hours)', () => {
+  const old = parseKostra(kostraAnswer({ version: '2010R' }))!
+
+  it('ends its axis at the last duration of the table and labels none beyond it', () => {
+    const { xAxis } = option({ table: old })
+    expect(xAxis.max).toBeCloseTo(Math.log10(4320))
+    expect(xAxis.axisLabel.customValues.map((value: number) => xAxis.axisLabel.formatter(value))).toEqual(['5 min', '15 min', '1 h', '6 h', '1 d'])
+    expect(kostraTicks(360, DURATIONS_2010R)).toEqual([5, 60, 360, 1440])
+  })
+
+  it('draws a curve of 18 points for each of the nine return periods', () => {
+    const curves = option({ table: old }).series.filter(item => item.id.startsWith('curve-'))
+    expect(curves).toHaveLength(9)
+    expect(curves.every(curve => curve.data.length === 18)).toBe(true)
+  })
+
+  it('has the first and the last duration at the ends of the plot, and finds each duration at its own pixel', () => {
+    expect(pixelOfDuration(5, 800, DURATIONS_2010R)).toBeCloseTo(48)
+    expect(pixelOfDuration(4320, 800, DURATIONS_2010R)).toBeCloseTo(800 - 14)
+    expect(nearestDurationIndex(5000, 800, DURATIONS_2010R)).toBe(17)
+    for (const [index, minutes] of DURATIONS_2010R.entries())
+      expect(nearestDurationIndex(pixelOfDuration(minutes, 800, DURATIONS_2010R), 800, DURATIONS_2010R)).toBe(index)
+  })
+
+  it('has the crosshair as high as the highest value of the table, which is that of 72 hours', () => {
+    const line = option({ table: old, cursor: 3 }).series.find(item => item.id === 'cursor-line')!
+    expect(line.data[1]![1]).toBe(depthOf(4320, 100))
   })
 })

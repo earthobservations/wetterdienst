@@ -29,8 +29,8 @@ from wetterdienst.ui.cli import cli
 if TYPE_CHECKING:
     from fastmcp.tools import ToolResult
 
-#: the sentence of the description of the route and the tool (GH-4319): 3 of 9 Haiku runs passed them and were refused
-NO_PROVIDER_SENTENCE = "It takes no `provider` or `network`: it asks every network that lists such ids."
+#: the networks of DWD that declare a list, and every network of a provider that has none (GH-4319)
+DWD_LISTS = {"dwd/observation", "dwd/derived", "dwd/mosmix", "dwd/dmo", "dwd/poi"}
 
 #: Hamburg as three providers list it: the code at DWD's forecasts only, the number at all of them
 HAMBURG = {
@@ -83,6 +83,8 @@ def test_rest_the_block_has_the_licence_of_each_provider_in_the_answer_and_every
         "wmo_id": [],
         "wigos_id": [],
         "icao_id": ["EDDH"],
+        "provider": None,
+        "network": None,
         "also_searched": {"wmo_id": ["10147"], "wigos_id": ["0-20000-0-10147"]},
     }
     assert metadata["counts"] == {
@@ -183,7 +185,7 @@ def test_rest_an_empty_answer_is_a_200(client: TestClient) -> None:
         {"icao_id": "EDD"},
         {"wmo_id": "10147", "format": "geojson"},
         {"wmo_id": "10147", "bogus": "x"},
-        {"wmo_id": "10147", "provider": "dwd"},
+        {"wmo_id": "10147", "providers": "dwd"},
     ],
 )
 def test_rest_a_request_that_is_not_one_is_refused_before_anything_is_read(
@@ -282,19 +284,95 @@ def test_rest_the_route_is_described_in_the_openapi_document(client: TestClient)
     parameters = {parameter["name"]: parameter for parameter in operation["parameters"]}
 
     assert operation["tags"] == ["Stations"]
-    assert set(parameters) == {"wmo_id", "wigos_id", "icao_id", "format", "pretty"}
+    assert set(parameters) == {"wmo_id", "wigos_id", "icao_id", "provider", "network", "format", "pretty"}
     assert not any(parameter["required"] for parameter in parameters.values())
     for text in ("0-20000-0-10381", "matched_by", "`match`", "about 9 s", "longer on a slow", "network-failed"):
         assert text in operation["description"]
     assert "/api/station-ids" not in schema["paths"]  # the alias is no part of the document
-    assert NO_PROVIDER_SENTENCE in operation["description"]
+    assert "optional filters" in operation["description"]
 
 
-def test_rest_refuses_a_provider_or_network(client: TestClient) -> None:
-    """The route takes neither, as its description says (GH-4319): a call that passes one is a 422."""
-    for name in ("provider", "network"):
-        response = client.get("/api/v1/station-ids", params={"wmo_id": "10147", name: "dwd"})
-        assert response.status_code == 422, name
+@pytest.mark.parametrize(
+    ("params", "networks"),
+    [
+        pytest.param({"provider": "dwd"}, DWD_LISTS, id="provider"),
+        pytest.param({"provider": "dwd", "network": "mosmix"}, {"dwd/mosmix"}, id="provider-and-network"),
+        pytest.param({"network": "ghcn"}, {"noaa/ghcn"}, id="network-alone"),
+    ],
+)
+def test_rest_a_provider_and_a_network_are_filters_and_only_those_networks_are_asked(
+    monkeypatch: pytest.MonkeyPatch, params: dict[str, str], networks: set[str]
+) -> None:
+    """The networks the stubs were asked for are counted, and `searched` and the rows are those of the filter."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    response = TestClient(restapi.app).get("/api/v1/station-ids", params={"wmo_id": "10147", **params})
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert set(asked) == networks
+    assert len(asked) == len(networks)
+    assert {f"{row['provider']}/{row['network']}" for row in data["metadata"]["searched"]} == networks
+    assert data["metadata"]["counts"]["networks_searched"] == len(networks)
+    assert {f"{row['provider']}/{row['network']}" for row in data["stations"]} <= networks
+
+
+def test_rest_an_icao_code_is_resolved_whatever_the_filter_and_the_filters_are_echoed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`icao_id=EDDH provider=dwd network=observation` finds 01975, no empty answer of no such station (GH-4319)."""
+    serve(monkeypatch, HAMBURG)
+    client = TestClient(restapi.app)
+
+    data = client.get(
+        "/api/v1/station-ids", params={"icao_id": "EDDH", "provider": "dwd", "network": "observation"}
+    ).json()
+    noaa = client.get("/api/v1/station-ids", params={"icao_id": "EDDH", "provider": "noaa"}).json()
+    nowhere = client.get(
+        "/api/v1/station-ids", params={"icao_id": "EDDB", "provider": "dwd", "network": "observation"}
+    ).json()
+
+    assert [(row["station_id"], row["match"]) for row in data["stations"]] == [("01975", "equivalent")]
+    assert data["metadata"]["request"]["provider"] == "dwd"
+    assert data["metadata"]["request"]["network"] == "observation"
+    assert [row["station_id"] for row in noaa["stations"]] == ["GM000010147"]
+    assert noaa["metadata"]["request"]["network"] is None
+    assert nowhere["stations"] == []
+
+
+def test_rest_without_a_filter_every_network_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unchanged: the eighteen, and the rows of all three providers."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    data = TestClient(restapi.app).get("/api/v1/station-ids", params={"wmo_id": "10147"}).json()
+
+    assert len(asked) == 18
+    assert len(data["stations"]) == 3
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        pytest.param({"provider": "nope"}, id="unknown-provider"),
+        pytest.param({"provider": "dwd", "network": "nope"}, id="unknown-network"),
+        pytest.param({"provider": "imgw"}, id="provider-without-list"),
+        pytest.param({"provider": "dwd", "network": "radar"}, id="standalone-network"),
+    ],
+)
+def test_rest_a_provider_or_network_without_a_list_is_the_404_of_an_unknown_network(
+    monkeypatch: pytest.MonkeyPatch, params: dict[str, str]
+) -> None:
+    """The problem of the other routes (`unknown-network`), which names the networks that can be searched."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    response = TestClient(restapi.app).get("/api/v1/station-ids", params={"wmo_id": "10147", **params})
+
+    assert response.status_code == 404, response.text
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["type"].endswith("unknown-network")
+    assert "dwd/observation" in response.json()["detail"]
+    assert "/api/providers" in response.json()["detail"]
+    assert asked == []
 
 
 # --- the MCP tool ----------------------------------------------------------------------------------------------------
@@ -327,22 +405,86 @@ def test_the_mcp_tool_says_what_it_finds_and_what_it_costs() -> None:
     assert tool.title == "Find a station by WMO, WIGOS or ICAO id"
     assert tool.annotations.read_only_hint is True
     assert tool.annotations.open_world_hint is True
-    assert {"wmo_id", "wigos_id", "icao_id", "format"} == set(tool.parameters["properties"])
+    assert {"wmo_id", "wigos_id", "icao_id", "provider", "network", "format"} == set(tool.parameters["properties"])
     assert tool.parameters.get("required", []) == []
     assert "about 9 s" in tool.description
     assert "longer on a slow" in tool.description
     assert "Do not repeat it" in tool.description
-    assert NO_PROVIDER_SENTENCE in tool.description
+    assert "optional filters" in tool.description
+    assert "takes no `provider`" not in tool.description
+    assert len(tool.description) < 4096
 
 
-def test_the_mcp_tool_refuses_a_provider_and_a_network_and_names_what_it_takes() -> None:
-    """The call that the benchmark models made is refused by naming the arguments the tool does take (GH-4319)."""
-    result = _tool_call({"provider": "dwd", "network": "observation", "wmo_id": "10381"})
+@pytest.mark.parametrize(
+    ("arguments", "networks"),
+    [
+        pytest.param({"provider": "dwd"}, DWD_LISTS, id="provider"),
+        pytest.param({"provider": "dwd", "network": "observation"}, {"dwd/observation"}, id="provider-and-network"),
+    ],
+)
+def test_the_mcp_tool_takes_a_provider_and_a_network_as_filters(
+    monkeypatch: pytest.MonkeyPatch, arguments: dict[str, str], networks: set[str]
+) -> None:
+    """The call that 13 of 20 Haiku runs made (GH-4319) is answered, from the networks of the filter only."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = _tool_call({"wmo_id": "10147", **arguments})
+
+    assert not result.is_error, result.content
+    assert result.structured_content is not None
+    data = result.structured_content.get("result", result.structured_content)
+    assert set(asked) == networks
+    assert len(asked) == len(networks)
+    assert {row["station_id"] for row in data["stations"]} == ({"10147", "01975"} if len(networks) > 1 else {"01975"})
+
+
+def test_the_mcp_tool_resolves_an_icao_code_whatever_the_filter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The call of the benchmark's models: `icao_id=EDDH provider=dwd` finds Hamburg, and so does a network of it."""
+    serve(monkeypatch, HAMBURG)
+
+    result = _tool_call({"icao_id": "EDDH", "provider": "dwd", "network": "observation"})
+    nowhere = _tool_call({"icao_id": "EDDB", "provider": "dwd"})
+
+    assert not result.is_error, result.content
+    assert result.structured_content is not None
+    data = result.structured_content.get("result", result.structured_content)
+    assert [row["station_id"] for row in data["stations"]] == ["01975"]
+    assert data["metadata"]["request"]["provider"] == "dwd"
+    assert not nowhere.is_error
+    assert (nowhere.structured_content or {}).get("result", nowhere.structured_content)["stations"] == []
+
+
+def test_the_mcp_tool_without_a_filter_asks_every_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unchanged."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = _tool_call({"icao_id": "EDDH"})
+
+    assert not result.is_error, result.content
+    assert len(asked) == 18
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param({"provider": "nope"}, id="unknown-provider"),
+        pytest.param({"provider": "imgw"}, id="provider-without-list"),
+        pytest.param({"provider": "dwd", "network": "radar"}, id="standalone-network"),
+    ],
+)
+def test_the_mcp_tool_refuses_a_provider_without_a_list_and_names_the_networks_that_have_one(
+    monkeypatch: pytest.MonkeyPatch, arguments: dict[str, str]
+) -> None:
+    """The tool's error is the 404 of the route: the networks that can be searched, and nothing was read."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = _tool_call({"wmo_id": "10381", **arguments})
 
     assert result.is_error
     text = result.content[0].text
-    assert "provider and network are not arguments of station_ids" in text
-    assert "which takes format, icao_id, wigos_id and wmo_id" in text
+    assert "dwd/observation" in text
+    assert "are not arguments" not in text
+    assert asked == []
 
 
 def test_the_instructions_of_the_server_send_an_id_to_the_tool() -> None:
@@ -423,6 +565,86 @@ def test_cli_a_network_that_fails_is_a_warning_and_the_exit_code_is_0(monkeypatc
 
     assert result.exit_code == 0, result.output
     assert [w["code"] for w in json.loads(result.stdout)["metadata"]["warnings"]] == ["network-failed"]
+
+
+@pytest.mark.parametrize(
+    ("args", "networks"),
+    [
+        pytest.param(["--provider=dwd"], DWD_LISTS, id="provider"),
+        pytest.param(["--provider=dwd", "--network=mosmix"], {"dwd/mosmix"}, id="provider-and-network"),
+        pytest.param(["--network=ghcn"], {"noaa/ghcn"}, id="network-alone"),
+    ],
+)
+def test_cli_a_provider_and_a_network_are_filters_and_only_those_networks_are_asked(
+    monkeypatch: pytest.MonkeyPatch, args: list[str], networks: set[str]
+) -> None:
+    """The networks the stubs were asked for are counted, and the block says which were searched."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = _invoke("--wmo-id=10147", *args)
+
+    assert result.exit_code == 0, result.output
+    assert set(asked) == networks
+    assert len(asked) == len(networks)
+    data = json.loads(result.stdout)
+    assert {f"{row['provider']}/{row['network']}" for row in data["metadata"]["searched"]} == networks
+
+
+def test_cli_an_icao_code_is_resolved_whatever_the_filter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--icao-id=EDDH --provider=dwd --network=observation` finds 01975; a code in no list is still empty."""
+    serve(monkeypatch, HAMBURG)
+
+    found = json.loads(_invoke("--icao-id=EDDH", "--provider=dwd", "--network=observation").stdout)
+    noaa = json.loads(_invoke("--icao-id=EDDH", "--provider=noaa").stdout)
+    nowhere = json.loads(_invoke("--icao-id=EDDB", "--provider=dwd").stdout)
+
+    assert [(row["station_id"], row["match"]) for row in found["stations"]] == [("01975", "equivalent")]
+    assert found["metadata"]["request"]["provider"] == "dwd"
+    assert [row["station_id"] for row in noaa["stations"]] == ["GM000010147"]
+    assert nowhere["stations"] == []
+
+
+def test_cli_the_filters_complete_like_the_other_commands() -> None:
+    """`--provider` and `--network` of `station-ids` have the shell completion of the other commands (GH-4319)."""
+    from wetterdienst.ui.cli import _complete_network, _complete_provider  # noqa: PLC0415
+
+    options = {param.name: param for param in cli.commands["station-ids"].params}
+
+    assert options["provider"]._custom_shell_complete is _complete_provider  # noqa: SLF001
+    assert options["network"]._custom_shell_complete is _complete_network  # noqa: SLF001
+
+
+def test_cli_without_a_filter_every_network_is_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unchanged."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = _invoke("--wmo-id=10147")
+
+    assert result.exit_code == 0, result.output
+    assert len(asked) == 18
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        pytest.param(["--provider=nope"], id="unknown-provider"),
+        pytest.param(["--provider=dwd", "--network=nope"], id="unknown-network"),
+        pytest.param(["--provider=imgw"], id="provider-without-list"),
+        pytest.param(["--provider=dwd", "--network=radar"], id="standalone-network"),
+    ],
+)
+def test_cli_a_provider_or_network_without_a_list_is_a_usage_error_that_names_the_ones_with_one(
+    monkeypatch: pytest.MonkeyPatch, args: list[str]
+) -> None:
+    """Exit 2, as the other commands refuse a provider that does not exist, with the hint, and nothing was read."""
+    asked = serve(monkeypatch, HAMBURG)
+
+    result = _invoke("--wmo-id=10147", *args)
+
+    assert result.exit_code == 2, result.output
+    assert "dwd/observation" in result.output
+    assert "wetterdienst providers" in result.output
+    assert asked == []
 
 
 @pytest.mark.parametrize(

@@ -50,7 +50,7 @@ you need is what tells us what to build next. Hand in an issue or a PR.
 - Unit conversion, and interpolation and summarization for a point between stations
 - DWD weather alerts (CAP warnings) with GeoJSON geometry, by community or district
 - DWD thunderstorm cells (KONRAD3D) of the radar data, near a place, with outline and forecast track
-- DWD heavy-rainfall statistics (KOSTRA-DWD-2020) for a point in Germany: depth, intensity and uncertainty by duration and return period
+- DWD heavy-rainfall statistics (KOSTRA-DWD, versions 2020 and 2010R) for a point in Germany: depth, intensity and uncertainty by duration and return period
 - SQL queries over results, and export to CSV, JSON, Excel, Parquet and Zarr files and to SQLite,
   PostgreSQL, CrateDB, InfluxDB and DuckDB
 - A command line client, a REST API with a public Docker image, and an MCP (Model Context Protocol)

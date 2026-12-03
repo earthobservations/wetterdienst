@@ -703,11 +703,19 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "duration",
         "kostra",
-        "a59514ab8024",
-        "Only this duration of the rain, in minutes (5 minutes to 7 days). Without it all 22, for which 22 tables of "
-        "DWD are read (2 s the first time, then from the cache): give the one you need.",
+        "c10d10027535",
+        "Only this duration of the rain, in minutes (5 minutes to 7 days; 2010R stops at 4320). Without it all of the "
+        "version's, for which a table of DWD each is read (2 s the first time, then from the cache): give the one "
+        "you need.",
     ),
     _short("return_period", "kostra", "878512219fb8", "Only this return period, in years. Without it all nine."),
+    _short(
+        "version",
+        "kostra",
+        "bcee26f33eee",
+        "KOSTRA-DWD version: 2020 (the current one, default) or 2010R (the previous one: up to 72 hours, intensity "
+        "derived, no uncertainty).",
+    ),
 )
 
 #: the same by the tool and option it is for
@@ -1032,16 +1040,17 @@ of the array. `metadata.search` is, in compact text, the `search` header lines a
     ),
     _ToolDescription(
         "station_ids",
-        "e80d97a7b8f6",
+        "d260c7ab1631",
         """\
 Find one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it.
 
 Pass `wmo_id`, `wigos_id` or `icao_id` (one or several, comma-separated, at least one) and get one row for each \
-station that carries one of them, at every network that publishes the id with its stations (the `searched` list of \
-the `metadata` block names them): `provider`, `network`, `station_id` (what you pass to `values`), `name`, the \
+station that carries one of them, at every network that publishes the id with its stations (`searched` names them): \
+`provider`, `network`, `station_id` (what you pass to `values`), `name`, the \
 `resolution` and `dataset` of the station list it comes from (another dataset of the network may list other \
 stations), the three ids, and `matched_by` with `match`. A WMO number can sit on several stations of one provider \
-(NOAA GHCN: up to four). It takes no `provider` or `network`: it asks every network that lists such ids.
+(NOAA GHCN: up to four). `provider` and `network` are optional filters of whose rows are answered; one with no \
+such ids is a 404.
 
 The ids are equivalent: `icao_id=EDDH` finds Hamburg's DWD station `01975` and NOAA GHCN `GM000010147`, which list \
 no ICAO code. `matched_by` says which id of the station matched (`wmo_id`, `wigos_id` or `icao_id`), and `match` \
@@ -1254,16 +1263,17 @@ and `reference_time` says which scan it is of. A filter that leaves no cell of a
     ),
     _ToolDescription(
         "kostra",
-        "be0edb7d1bb7",
+        "b2c2083f3b04",
         """\
-Provide DWD's design rainfall (KOSTRA-DWD-2020: the rain of a duration that returns every N years) of a point.
+Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.
 
-Returns the table of the cell of DWD's 5 km grid that holds the point: for each duration (5 minutes to 7 days) and \
+Returns the table of the cell of DWD's grid that holds the point: for each duration (5 minutes to 7 days) and \
 return period (1 to 100 years) its depth in mm (`depth_mm`), intensity in l/(s ha) (`intensity_l_s_ha`) and \
 uncertainty in plus-minus percent (`uncertainty_percent`), with the cell's `index_rc` and the position of its \
-centre. Pass `duration` (and `return_period`) for the one value you need: without a duration all 22 tables are \
-read. The values are DWD's estimates for the cell, not measurements at the point. A point outside Germany and a \
-border of about 10 km, or in the sea, is refused.""",
+centre. `version` is `2020` (default) or the previous `2010R` (to 72 hours; intensity derived, no \
+uncertainty); the answer names it. Pass `duration` (and `return_period`) for the one value you need: without a \
+duration all its tables are read. The values are DWD's estimates for the cell, not measurements at \
+the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.""",
     ),
 )
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import zipfile
 import zlib
 
 import polars as pl
@@ -15,9 +16,11 @@ import pytest
 from wetterdienst.exceptions import LocationOutOfRangeError, MetaFileFormatError, RequestError, UnknownFormatError
 from wetterdienst.provider.dwd.kostra import DURATIONS, EDITION, RETURN_PERIODS, DwdKostraRequest, DwdKostraResult
 from wetterdienst.provider.dwd.kostra.api import _SCHEMA
-from wetterdienst.provider.dwd.kostra.metadata import KOSTRA_NOTE, table_url
+from wetterdienst.provider.dwd.kostra.metadata import VERSIONS
 
 from .stubs import BERLIN, FRANKFURT, HAMBURG, MUNICH, NORTH_SEA, TABLES, UPDATED, csv_name, csv_of, serve, zipped
+
+KOSTRA_NOTE = VERSIONS["2020"].note
 
 
 def test_a_duration_reads_one_table(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -26,7 +29,7 @@ def test_a_duration_reads_one_table(monkeypatch: pytest.MonkeyPatch) -> None:
 
     result = DwdKostraRequest(latitude=BERLIN[0], longitude=BERLIN[1], duration=60).query()
 
-    assert asked == [table_url(60)]
+    assert asked == [VERSIONS["2020"].table_url(60)]
     assert result.df.height == len(RETURN_PERIODS)
     assert result.df["duration_minutes"].unique().to_list() == [60]
     assert result.df["return_period_years"].to_list() == list(RETURN_PERIODS)
@@ -38,7 +41,7 @@ def test_without_a_duration_all_22_tables_are_read(monkeypatch: pytest.MonkeyPat
 
     result = DwdKostraRequest(latitude=BERLIN[0], longitude=BERLIN[1]).query()
 
-    assert asked == [table_url(duration) for duration in DURATIONS]
+    assert asked == [VERSIONS["2020"].table_url(duration) for duration in DURATIONS]
     assert result.df.height == len(DURATIONS) * len(RETURN_PERIODS)
     assert result.df.schema == pl.Schema(_SCHEMA)
     assert result.df.select("duration_minutes", "return_period_years").rows() == [
@@ -105,14 +108,20 @@ def test_the_cell_is_named_and_placed(monkeypatch: pytest.MonkeyPatch) -> None:
 
     result = DwdKostraRequest(latitude=HAMBURG[0], longitude=HAMBURG[1], duration=60).query()
 
-    assert result.to_dict()["cell"] == {
+    cell = result.to_dict()["cell"]
+    corners = cell.pop("corners")
+    assert cell == {
         "index_rc": "083144",
         "row": 83,
         "column": 144,
         "latitude": 53.550184,
         "longitude": 10.022628,
     }
+    # north-west, north-east, south-east, south-west: a 5 km square of the grid's projection round the centre
+    assert [corner[0] > cell["latitude"] for corner in corners] == [True, True, False, False]
+    assert [corner[1] < cell["longitude"] for corner in corners] == [True, False, False, True]
     assert result.to_dict()["edition"] == EDITION == "KOSTRA-DWD-2020"
+    assert result.to_dict()["version"] == "2020"
 
 
 def test_the_date_of_the_data_is_the_newest_file_written(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -160,7 +169,7 @@ def test_json_and_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     data = json.loads(result.to_json())
     rows = list(csv.DictReader(io.StringIO(result.to_csv())))
 
-    assert list(data) == ["edition", "cell", "values"]
+    assert list(data) == ["version", "edition", "cell", "values"]
     assert data["values"][8]["depth_mm"] == 48.9
     assert list(rows[0]) == list(_SCHEMA)
     assert [row["depth_mm"] for row in rows][8] == "48.9"
@@ -290,15 +299,22 @@ def test_a_duration_given_as_a_whole_float_is_the_duration(monkeypatch: pytest.M
 
     result = DwdKostraRequest(latitude=BERLIN[0], longitude=BERLIN[1], duration=60.0, return_period=100.0).query()  # ty: ignore[invalid-argument-type]
 
-    assert asked == [table_url(60)]
+    assert asked == [VERSIONS["2020"].table_url(60)]
     assert result.df.height == 1
 
 
-@pytest.mark.parametrize("offset", [40, 100, 200, 300, 400])
-def test_a_real_table_with_a_byte_flipped_is_a_format_error(monkeypatch: pytest.MonkeyPatch, offset: int) -> None:
-    """A copy damaged in the cache or on the way: the reader of the archive says so in its own way, and none escapes."""
+@pytest.mark.parametrize("where", [0.1, 0.3, 0.5, 0.7, 0.9])
+def test_a_real_table_with_a_byte_flipped_is_a_format_error(monkeypatch: pytest.MonkeyPatch, where: float) -> None:
+    """A copy damaged in the cache or on the way: the reader of the archive says so in its own way, and none escapes.
+
+    The byte is flipped in the compressed rows, at a share of their length: a fixed offset lands elsewhere where zlib
+    compresses to another length (as on Windows), in a field of the archive that nothing checks, and the last bytes
+    of the stream can be padding that a flip does not change.
+    """
     body = bytearray(TABLES[f"{csv_name(60)}.zip"])
-    body[offset] ^= 0xFF
+    member = zipfile.ZipFile(io.BytesIO(bytes(body))).infolist()[0]
+    start = member.header_offset + 30 + len(member.filename.encode()) + len(member.extra)
+    body[start + round(where * (member.compress_size - 1))] ^= 0xFF
     serve(monkeypatch, {f"{csv_name(60)}.zip": bytes(body)})
 
     with pytest.raises(MetaFileFormatError):
