@@ -456,12 +456,13 @@ Usage: wetterdienst kostra [OPTIONS]
 
   Acquire DWD's design rainfall (KOSTRA: return periods of heavy rain) at a point.
 
-  Reads KOSTRA-DWD-2020 and returns the table of the cell of DWD's 5 km grid that holds the point:
-  for each duration of a rain (5 minutes to 7 days) and each return period (1 to 100 years), its
-  depth in mm, its intensity in l/(s ha) and DWD's uncertainty in plus-minus percent, with the
-  cell's INDEX_RC and the position of its centre. Pass --duration, and --return-period, for the one
-  value you need: a duration reads one table of DWD, without it all 22 are read. A point outside
-  Germany and a border of about 10 km, or in the sea, is refused.
+  Reads KOSTRA-DWD (--version: 2020, the default and current one, or the previous 2010R) and returns
+  the table of the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes
+  to 7 days) and each return period (1 to 100 years), its depth in mm, its intensity in l/(s ha) and
+  DWD's uncertainty in plus-minus percent (2010R: the depth, and the intensity derived from it),
+  with the cell's INDEX_RC and the position of its centre. Pass --duration, and --return-period, for
+  the one value you need: a duration reads one table of DWD, without it all of the version's are
+  read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
 
 Options:
   --latitude FLOAT RANGE   Latitude of the point. DWD's grid covers Germany and a border of about 10
@@ -469,8 +470,12 @@ Options:
   --longitude FLOAT RANGE  Longitude of the point.  [-180<=x<=180; required]
   --duration INTEGER       Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45, 60,
                            90, 120, 180, 240, 360, 540, 720, 1080, 1440, 2880, 4320, 5760, 7200,
-                           8640 or 10080 (7 days). Without it all 22 are read: 22 files of DWD,
-                           which takes 2 s the first time and is then served from the cache.
+                           8640 or 10080 (7 days; the version 2010R stops at 4320). Without it all
+                           of the version's are read: a file of DWD each (22 of 2020), which takes 2
+                           s the first time and is then served from the cache.
+  --version [2020|2010R]   The version of KOSTRA-DWD: 2020 (the current one, 5 km cells) or 2010R
+                           (the previous one: cells of 8.15 km by 8.20 km, durations up to 72 hours,
+                           DWD's depth alone, the intensity derived from it). Default: 2020
   --return-period INTEGER  Only this return period, in years: 1, 2, 3, 5, 10, 20, 30, 50 or 100.
                            Default: all nine.
   --format [json|csv]      Output format: json (with the cell and the metadata block) or csv (the
@@ -493,6 +498,9 @@ Options:
 
   # the whole table of the cell: 22 durations and 9 return periods (22 files of DWD: 2 s the first time)
   wetterdienst kostra --latitude=53.55 --longitude=9.99
+
+  # the previous version, KOSTRA-DWD-2010R: DWD's depth alone (the intensity derived from it), on a grid of 8 km cells
+  wetterdienst kostra --latitude=53.55 --longitude=9.99 --duration=60 --version=2010R
 
 
 $ wetterdienst providers --help
@@ -594,6 +602,8 @@ Options:
                        0-20000-0-<number>, is the WMO number as well. Example: 0-20000-0-10381
   --icao-id TEXT       Search by ICAO location indicator (four letters, any case), comma-separated.
                        The WMO numbers of the stations found are searched too. Example: EDDH,EDDB
+  --provider TEXT      Only this provider's networks, e.g. dwd.
+  --network TEXT       Only networks of this name, e.g. observation; with --provider, its network.
   --format [json|csv]  Output format: json (with the metadata block) or csv (the table alone).
                        Default: json
   --pretty BOOLEAN     Pretty-print JSON with 4-space indentation, as REST's pretty=true. Default:
@@ -613,6 +623,9 @@ Options:
 
   # a WIGOS identifier, as CSV; the identifier of WMO's issuer is the WMO number as well
   wetterdienst station-ids --wigos-id=0-20000-0-10381 --format=csv
+
+  # only DWD's stations: five lists, and the lists with ICAO codes to find the WMO number
+  wetterdienst station-ids --icao-id=EDDH --provider=dwd
 
 
 $ wetterdienst stations --help

@@ -604,12 +604,12 @@ export function defaultHandlers(now: Date = new Date()): Handlers {
     'storm-cells': () => emptyScan(),
     // DWD's weather warnings (GH-4295): the realistic snapshot of `tests/helpers/warnings-answer.ts`, one of which has no polygon, in the language of the product asked for
     'alerts': url => alertsAnswer({ now: now.getTime(), language: url.searchParams.get('language') ?? 'en' }),
-    // DWD's design rainfall of a point (GH-4500): the table of a cell for a point in the box of DWD's grid (Germany and about 10 km), the 400 of the backend for one outside it
+    // DWD's design rainfall of a point (GH-4500): the table of a cell for a point in the box of DWD's grid (Germany and about 10 km) in the version asked for (GH-4593), the 400 of the backend for one outside it
     'kostra': (url) => {
       const latitude = Number(url.searchParams.get('latitude'))
       const longitude = Number(url.searchParams.get('longitude'))
       return latitude >= 47.18 && latitude <= 55.14 && longitude >= 5.7 && longitude <= 15.16
-        ? kostraAnswer()
+        ? kostraAnswer({ version: url.searchParams.get('version') === '2010R' ? '2010R' : '2020' })
         : new ApiFailure(400, OUTSIDE_PROBLEM.detail)
     },
     'radar/frames': () => radarAnswer({ now: now.getTime() }),
