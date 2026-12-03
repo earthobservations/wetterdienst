@@ -376,8 +376,8 @@ Options:
   --format [json|geojson|csv|compact|html|png|jpg|svg|pdf]
                                   Output format: json, geojson, csv or compact (compact: a header,
                                   the stations the estimate was made from and a table of values for
-                                  each dataset, about a tenth of the JSON) for data, html, png, jpg,
-                                  svg or pdf for a chart. Default: json
+                                  each dataset, a fifth to a tenth of the JSON) for data, html, png,
+                                  jpg, svg or pdf for a chart. Default: json
   --width INTEGER RANGE           Width of a rendered chart in pixels.  [x>=1]
   --height INTEGER RANGE          Height of a rendered chart in pixels.  [x>=1]
   --scale FLOAT RANGE             Scale factor of a rendered chart image.  [x>0]
@@ -400,8 +400,10 @@ Options:
                                   --target is refused. Default: false
   --with-stations BOOLEAN         Include in JSON output the stations used, one entry per dataset,
                                   with their distance from the point (km) and elevation difference
-                                  to it (m; null if the point has no elevation). The rows' ids say
-                                  which gave a value. GeoJSON always lists them. Default: false
+                                  to it (m; null if the point has no elevation). In JSON the rows'
+                                  ids (taken_station_id, taken_station_ids) say which gave a value;
+                                  compact always lists the stations, and has them in basis. GeoJSON
+                                  always lists them. Default: false
   --debug BOOLEAN                 Log at debug level. Default: false
   --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
                                   with --debug. Default: false
@@ -1030,8 +1032,8 @@ Options:
   --format [json|geojson|csv|compact|html|png|jpg|svg|pdf]
                                   Output format: json, geojson, csv or compact (compact: a header,
                                   the stations the estimate was made from and a table of values for
-                                  each dataset, about a tenth of the JSON) for data, html, png, jpg,
-                                  svg or pdf for a chart. Default: json
+                                  each dataset, a fifth to a tenth of the JSON) for data, html, png,
+                                  jpg, svg or pdf for a chart. Default: json
   --width INTEGER RANGE           Width of a rendered chart in pixels.  [x>=1]
   --height INTEGER RANGE          Height of a rendered chart in pixels.  [x>=1]
   --scale FLOAT RANGE             Scale factor of a rendered chart image.  [x>0]
@@ -1054,8 +1056,10 @@ Options:
                                   --target is refused. Default: false
   --with-stations BOOLEAN         Include in JSON output the stations used, one entry per dataset,
                                   with their distance from the point (km) and elevation difference
-                                  to it (m; null if the point has no elevation). The rows' ids say
-                                  which gave a value. GeoJSON always lists them. Default: false
+                                  to it (m; null if the point has no elevation). In JSON the rows'
+                                  ids (taken_station_id, taken_station_ids) say which gave a value;
+                                  compact always lists the stations, and has them in basis. GeoJSON
+                                  always lists them. Default: false
   --debug BOOLEAN                 Log at debug level. Default: false
   --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
                                   with --debug. Default: false

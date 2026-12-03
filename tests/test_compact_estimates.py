@@ -316,6 +316,18 @@ def test_an_elevation_is_in_the_point_and_what_was_corrected_is_a_line_and_a_sta
     assert parse(zero).get("point") == "latitude=51.1 longitude=13.8 elevation_m=0"
 
 
+def test_two_parameters_corrected_for_the_elevation_are_words_of_one_line() -> None:
+    """Air temperature and the dew point both fall with height: the line names both, joined by a space."""
+    corrected = ["daily/d/temperature_air_mean_2m", "daily/d/dew_point_mean_2m"]
+    rows = daily("temperature_air_mean_2m", 2, ["01048"]) + daily("dew_point_mean_2m", 2, ["01048"])
+    parameters = [parameter("temperature_air_mean_2m", dataset="d"), parameter("dew_point_mean_2m", dataset="d")]
+
+    parsed, read, _ = round_trip("interpolate", rows, parameters, block=block_of(elevation=1500.0, corrected=corrected))
+
+    assert parsed.get("elevation_corrected") == "daily/d/temperature_air_mean_2m daily/d/dew_point_mean_2m"
+    assert read["elevation_corrected"] == corrected
+
+
 def test_a_station_listed_for_two_datasets_is_listed_once() -> None:
     """The stations are those of the rows; a station of two datasets is one row, as in `values`."""
     both = [{**NEAR, "dataset": "kl"}, {**NEAR, "dataset": "more"}]
@@ -413,6 +425,57 @@ def test_the_basis_text_is_the_distance_and_the_stations() -> None:
     assert compact.basis_text(1.5, ["a+b", "c d", 'q"', ""]) == '1.5@"a+b"+"c d"+"q\\""+""'
     assert basis_of('1.5@"a+b"+"c d"+"q\\""+""') == (1.5, ["a+b", "c d", 'q"', ""])
     assert basis_of(None) == (None, [])
+
+
+def test_the_tables_come_in_the_order_stations_values_with_their_exceptions_and_the_metadata() -> None:
+    """The stations first, each table of values followed by its periods, the parameters of `with_metadata` last."""
+    block = block_of()
+    block["parameters"] = [
+        {
+            **parameter(name, dataset=dataset),
+            "quantity": "temperature",
+            "aggregation": "mean",
+            "timestamp_position": None,
+        }
+        for name, dataset in (("a", "d"), ("b", "e"))
+    ]
+    rows = [
+        ("daily", dataset, name, day(i), float(i), 5.83 if i != 1 else 21.5, "01048" if i != 1 else "04411")
+        for dataset, name in (("d", "a"), ("e", "b"))
+        for i in range(3)
+    ]
+
+    parsed = parse(
+        write(
+            "summarize",
+            rows,
+            [parameter("a", dataset="d"), parameter("b", dataset="e")],
+            block=block,
+            stations=[NEAR, FAR],
+        )
+    )
+
+    assert [t.heading for t in parsed.tables] == [
+        "stations",
+        f"values daily/d point={POINT}",
+        f"basis daily/d point={POINT} (exceptions)",
+        f"values daily/e point={POINT}",
+        f"basis daily/e point={POINT} (exceptions)",
+        "parameters",
+    ]
+
+
+def test_an_id_with_an_at_sign_is_a_json_string_in_the_basis_and_in_nothing_else_is_it_a_separator() -> None:
+    """The docs say an id that is not a letter, a digit or `_.:-` is quoted: an `@` would end the distance early."""
+    assert compact.basis_text(1.5, ["a@b"]) == '1.5@"a@b"'
+    assert compact.basis_text(1.5, ["01048", "a@b"]) == '1.5@01048+"a@b"'
+    rows = [("daily", "d", "a", day(0), 1.0, 5.83, ["x@1", "01048"]), ("daily", "d", "a", day(1), 2.0, 5.83, ["01048"])]
+
+    parsed, read, text = round_trip("interpolate", rows, [parameter("a", dataset="d")])
+
+    assert parsed.table("values").attribute("basis") is not None
+    assert '"x@1"' in text
+    assert read["readings"][(POINT, "daily", "d", "a", day(0))]["taken"] == ["x@1", "01048"]
 
 
 def test_the_estimate_is_a_fraction_of_its_json() -> None:

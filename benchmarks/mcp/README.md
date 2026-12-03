@@ -789,6 +789,13 @@ read from the stations the subject itself got listed, not from a call of yours).
      cases (before that) judged it as failing.
    - `ground_truth_text`: the answer carries what `pick` says, in its own words; `answer_matches_any_of`, if there,
      lists accepted spellings.
+     The tools `interpolate` and `summarize` answer in the compact format by default (GH-4513), which has no
+     `taken_station_id` or `distance` of a row: the station a reading was taken from (`summarize`) or the stations it
+     was calculated from (`interpolate`) are the ids after the `@` of its `basis` cell, the default of its table or
+     that of the period of the `basis ... (exceptions)` table it is in (`docs/usage/compact.md`). `bench.py`
+     reads them as the JSON has them (`compact_rows`: `taken_station_id`, `distance`; `taken_station_ids`,
+     `distance_mean`), so `pick: "the taken_station_id"` is the id of the reading of the answer's date. This changes no
+     case, no prompt and no `LOGIC_VERSION`: the hashes of a baseline still hold.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

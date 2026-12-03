@@ -37,8 +37,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
 #: the characters of the 15 descriptions, a little above what they have (14,172 when they were shortened; 19,230
 #: before; 14,522 with the sentence of `interpolate` and `summarize` that says their default is the compact text, 230
-#: more for the two, GH-4513). Raise it only for a rule a model needs
-CEILING = 14_530
+#: more for the two, GH-4513; 14,561 with the clause of `summarize` that names where the compact text has the station a
+#: reading was taken from, 39 more). Raise it only for a rule a model needs
+CEILING = 14_570
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096

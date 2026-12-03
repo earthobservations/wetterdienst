@@ -416,6 +416,30 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart(tool: str) 
     assert tools["stations"].input_schema["properties"]["format"]["default"] == "json"
 
 
+def test_the_texts_of_the_tools_say_where_the_stations_are_in_each_format() -> None:
+    """The JSON names them in the ids of its rows, the compact text in `basis`; the instructions name the tools."""
+    pytest.importorskip("fastmcp")
+    from fastmcp import Client  # noqa: PLC0415
+
+    from wetterdienst.ui.mcp import INSTRUCTIONS, build_mcp_server  # noqa: PLC0415
+
+    async def listed() -> dict[str, Any]:
+        async with Client(build_mcp_server(restapi.app)) as client:
+            return {t.name: t for t in await client.list_tools()}
+
+    tools = asyncio.run(listed())
+    for tool in TOOLS:
+        said = tools[tool].input_schema["properties"]["with_stations"]["description"]
+        assert "taken_station_id" in said
+        assert "`basis`" in said
+        assert "The rows' ids say which gave a value" not in said
+    assert "`basis`" in tools["summarize"].description
+    assert "taken_station_id" in tools["summarize"].description
+    flat = " ".join(INSTRUCTIONS.split())
+    assert "`values`, `interpolate`, `summarize` answer compact text by default" in flat
+    assert len(INSTRUCTIONS) < 4_000
+
+
 @pytest.mark.parametrize("tool", TOOLS)
 def test_an_estimate_over_the_budget_is_cut_after_whole_timestamps_and_says_so(
     monkeypatch: pytest.MonkeyPatch, tool: str

@@ -88,7 +88,7 @@ VALUES_TOOL_FORMAT = "compact"
 PROVIDERS_TOOL_FORMAT = "compact"
 
 #: the same for the `interpolate` and `summarize` tools (GH-4513): their answer is a series of timestamps at a point, a
-#: shape that the compact text holds in a tenth of the characters of the JSON
+#: shape that the compact text holds in a fifth to a tenth of the characters of the JSON
 ESTIMATE_TOOL_FORMAT = "compact"
 
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
@@ -330,8 +330,8 @@ reach a place".
 releases (dwd/observation, dwd/derived, dwd/phenology: "recent" is roughly the last 1.5 years).
 
 ## Reading results
-- `values` answers compact text by default (format="json" for JSON); do NOT re-request the same data \
-in another format.
+- `values`, `interpolate`, `summarize` answer compact text by default (format="json" for JSON); do NOT \
+re-request in another format.
 - Always give `values` a `timestamp` window and one "resolution/dataset/parameter": a tool answer is \
 cut to 40,000 characters (`answer-truncated`, which names the next `timestamp`). Name the hour \
 (timestamp="2026-07-25T12") for one reading. A station's latest day is its `end_timestamp` from \
@@ -526,8 +526,8 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "format",
         "interpolate summarize",
-        "16a585c756df",
-        "`compact` is a text of tables, about a tenth of the JSON. "
+        "f14c31dbce6a",
+        "`compact` is a text of tables, much smaller than the JSON. "
         f"Default of this tool: {ESTIMATE_TOOL_FORMAT}; pass json only when the JSON is needed. "
         "A `csv` carries no unit.",
     ),
@@ -1184,8 +1184,8 @@ Do NOT use this for the weather at a named place (city, town, station): that is 
 even for a past date. Despite the name this is NOT a plain-language weather summary. Only when the user explicitly \
 asks for a nearest-station estimate at an arbitrary point, or when `stations` -> `values` genuinely finds no \
 station with data near the location. Per parameter and date it takes the value of the closest station that \
-reported it (the result names the `taken_station_id` and its `distance`), so the result may stitch together \
-different stations. Needs a `timestamp`.
+reported it (the JSON names the `taken_station_id` and its `distance`, the compact text each reading's `basis`), \
+so the result may stitch together different stations. Needs a `timestamp`.
 
 Answers compact text by default (format=json for the JSON): the stations used, then a table of values per \
 dataset.""",

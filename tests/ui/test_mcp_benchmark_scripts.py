@@ -5925,6 +5925,108 @@ def test_the_span_command_reads_a_compact_values_call(tmp_path: Path, capsys: py
     assert (out["span"], out["values_used"], out["figures"][0]["in_span"]) == ([7.0, 17.0], 2, True)
 
 
+COMPACT_SUMMARY = """\
+# wetterdienst-compact/1 summarize
+# provider: German Weather Service (dwd/observation)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+# source: https://opendata.dwd.de/climate_environment/CDC/
+# processing: Processed by wetterdienst: the provider's data was reshaped into a uniform table.
+# time: UTC
+# retrieved: 2026-11-12T19:05Z
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# point: latitude=53.9 longitude=10.7
+# basis_format: <distance in km>@<id of the station the reading was taken from>
+# warnings: none
+
+## stations
+station_id,name,latitude,longitude,elevation_m,region,distance_km
+01975,"Hamburg-Fuhlsbüttel, Flughafen",53.6332,9.9881,11,Hamburg,3.1
+04411,Schmücke,50.65,10.77,937,Thüringen,21.5
+
+## values hourly/temperature_air point=edf27153
+# basis: 3.1@01975 (periods that differ are listed after the table)
+timestamp,temperature_air_mean_2m(°C)
+2026-11-13T12:00Z,11
+2026-11-13T18:00Z,13
+2026-11-13T19:00Z,
+2026-11-13T20:00Z,15
+
+## basis hourly/temperature_air point=edf27153 (exceptions)
+columns,from,to,basis
+all,2026-11-13T20:00Z,2026-11-13T20:00Z,21.5@04411
+
+# end rows=4
+"""
+
+
+def test_the_rows_of_a_compact_estimate_are_those_of_its_json_with_what_each_was_made_from() -> None:
+    """The tables of a point are read: the id of the point as the station, the basis of each reading in its row."""
+    rows = bench._rows_of_text(COMPACT_SUMMARY)  # noqa: SLF001
+
+    assert [(r["timestamp"], r["value"], r["distance"], r["taken_station_id"]) for r in rows] == [
+        ("2026-11-13T12:00Z", 11.0, 3.1, "01975"),
+        ("2026-11-13T18:00Z", 13.0, 3.1, "01975"),
+        ("2026-11-13T20:00Z", 15.0, 21.5, "04411"),
+    ]
+    assert {(r["station_id"], r["resolution"], r["dataset"], r["parameter"]) for r in rows} == {
+        ("edf27153", "hourly", "temperature_air", "temperature_air_mean_2m")
+    }
+
+
+@pytest.mark.parametrize("tool", ["interpolate", "summarize"])
+def test_the_rows_of_a_compact_estimate_written_by_the_server_are_its_json_rows(tool: str) -> None:
+    """Both tools, a default and the periods that differ, columns with other defaults, ids that need quotes."""
+    from tests.test_compact_estimates import POINT, day, parameter, write  # noqa: PLC0415
+
+    ids = ["01048", "a+b", 'q"s', "x@1", "c d"]
+
+    def made(index: int, offset: int) -> tuple[float, Any]:
+        group = [ids[(index + offset + n) % len(ids)] for n in range(2)]
+        return 10.0 + index, group if tool == "interpolate" else group[0]
+
+    rows = []
+    for name, offset in (("a", 0), ("b", 2)):
+        for index in range(6):
+            # the first parameter's basis changes now and then; the second's is another default and constant
+            value, taken = made(0 if name == "b" or index % 3 else index, offset)
+            rows.append(("daily", "d", name, day(index), value + index, 2.5 + len(name), taken))
+    text = write(tool, rows, [parameter("a", dataset="d"), parameter("b", dataset="d")])
+
+    read = bench._rows_of_text(text)  # noqa: SLF001
+
+    want = [
+        {
+            "station_id": POINT,
+            "resolution": resolution,
+            "dataset": dataset,
+            "parameter": name,
+            "timestamp": moment.strftime("%Y-%m-%d"),
+            "value": value,
+            **(
+                {"distance_mean": distance, "taken_station_ids": taken}
+                if tool == "interpolate"
+                else {"distance": distance, "taken_station_id": taken}
+            ),
+        }
+        for resolution, dataset, name, moment, value, distance, taken in rows
+    ]
+    assert sorted(read, key=lambda r: (r["parameter"], r["timestamp"])) == want
+
+
+def test_the_span_command_reads_a_compact_estimate_call(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """`span --values` takes the text of a compact `summarize` or `interpolate` answer, which has point tables."""
+    analysis = _analysis_file(tmp_path, "forecast-tokyo", "RESULT: 12 °C | tomorrow")
+    values = tmp_path / "v.txt"
+    values.write_text(COMPACT_SUMMARY, encoding="utf-8")
+
+    assert bench.main(["span", "--analysis", str(analysis), "--values", str(values), "--now", NOW]) == 0
+    out = json.loads(capsys.readouterr().out)
+
+    assert out["values_used"] == 3
+    assert out["figures"][0]["in_span"] is True
+
+
 COMPACT_CUT = COMPACT_VALUES.replace(
     "# warning missing-value-marker: 25 readings of the source were a marker for a missing value and are null.",
     "# warning forecast-from-now: The answer starts at the current hour (2026-11-12T19:00:00+00:00): the 3 earlier "

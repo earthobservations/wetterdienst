@@ -286,7 +286,9 @@ _WithEstimateStationsField = Annotated[
     bool,
     Field(
         description="Include the stations used, one entry per dataset, with their `distance` from the point (km) and "
-        "`elevation_difference` to it (m; null if the point has no elevation). The rows' ids say which gave a value.",
+        "`elevation_difference` to it (m; null if the point has no elevation). In the JSON the rows' ids "
+        "(`taken_station_id`, `taken_station_ids`) say which gave a value; the compact text always lists the stations "
+        "and has them in `basis`.",
     ),
 ]
 # what the description of `format` says of the charts, which the MCP tools leave out with the charts (`ui.mcp`): a
@@ -304,7 +306,7 @@ _FormatField = Annotated[
         description="Output format: data (json, geojson, csv, compact) or a rendered chart (html, png, jpg, svg, pdf)."
         + _CHARTS_NEED_THE_SETTING
         + " `compact` is a text with a header, the stations the estimate was made from and a table of values for each "
-        "dataset, about a tenth of the JSON. A `csv` carries no unit."
+        "dataset, a fifth to a tenth of the JSON. A `csv` carries no unit."
     ),
 ]
 # of the stations and values requests, whose csv is streamed too, and which have a stream of their own (GH-3065)

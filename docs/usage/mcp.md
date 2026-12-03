@@ -130,7 +130,7 @@ content is `{"result": {...}}`, and a long
 no sentence in front: its header carries the licence, the credit line, the processing note and the warnings
 (the `_meta` of the result has them too; the `providers` text has each provider's terms in its tables, as its JSON has).
 The text of `values` is about a tenth of the JSON, so a long series fits in the answer budget, and that of `interpolate` and
-`summarize` is an eighth or less (a week of hourly data of one parameter, 42,459 characters of JSON, is 5,781 in the text;
+`summarize` is a fifth to a tenth (a week of hourly data of one parameter, 42,459 characters of JSON, is 5,781 in the text;
 the stations used are one table and what each reading was made from is the `basis` of its table, see
 [the compact format](compact.md#interpolate-and-summarize)); that of `providers` is
 12,266 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it).
