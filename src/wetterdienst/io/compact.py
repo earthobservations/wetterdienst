@@ -244,7 +244,8 @@ def stations_table(stations: Iterable[Mapping[str, Any]], *, distance: bool = Fa
     """Write the stations of an answer as a table, each once; None where there are none.
 
     The columns are the id, name, position, elevation and region; a WMO number, WIGOS identifier and ICAO code only
-    where some station has one. A station that is listed for several datasets is listed once.
+    where some station has one. A station that is listed for several datasets is listed once. With `distance` (the
+    stations an estimate was made from) the columns `distance_km` and, where there is one, `elevation_difference_m`.
     """
     seen: OrderedDict[str, Mapping[str, Any]] = OrderedDict()
     for station in stations:
@@ -262,7 +263,11 @@ def stations_table(stations: Iterable[Mapping[str, Any]], *, distance: bool = Fa
     ]
     columns += [(key, key) for key in ("wmo_id", "wigos_id", "icao_id") if any(row.get(key) for row in rows)]
     if distance:
+        # how far each station stands from the point of an estimate, and, where an elevation was asked about, how much
+        # higher (+) or lower (-) than the point it stands: the column is there only where some station has one
         columns.append(("distance_km", "distance"))
+        if any(row.get("elevation_difference") is not None for row in rows):
+            columns.append(("elevation_difference_m", "elevation_difference"))
     return Table(
         "stations", [name for name, _ in columns], [[cell(row.get(key)) for _, key in columns] for row in rows]
     )
@@ -350,11 +355,32 @@ def _runs(
     return [(a, b, f) for a, b, f in runs if a is not None]
 
 
+@dataclass(frozen=True)
+class _Notes:
+    """What a table of values says of each reading besides its value, as a default and the periods that differ.
+
+    The quality flags of `values` are one (`flags`); the basis of an estimate (the stations a reading was made from and
+    their distance) is the other (`basis`). Both are written the same way: the default of each column under the
+    table's heading, and a table of the periods that differ after it.
+    """
+
+    #: the column of the long frame that holds the text of each reading
+    column: str
+    #: the attribute of the table, `flags` or `basis` (with `_by_column` where the columns have different defaults),
+    #: and the first word of the heading of the table of exceptions
+    name: str
+
+
+FLAGS = _Notes("quality_flags", "flags")
+BASIS = _Notes("basis", "basis")
+
+
 def _values_tables(
     frame: pl.DataFrame,
     units: Mapping[tuple[str, str, str], str],
     *,
     chronological: bool,
+    notes: _Notes | None = None,
 ) -> list[Table]:
     """Write the values of a long frame as tables: one for each station, resolution and dataset, a column a parameter.
 
@@ -366,13 +392,21 @@ def _values_tables(
     the answer, with a `station_id` column where it has several stations (`_ranked_tables`).
     """
     tables: list[Table] = []
-    has_flags = "quality_flags" in frame.columns
+    if notes is None and "quality_flags" in frame.columns:
+        notes = FLAGS
+    has_flags = notes is FLAGS
     if chronological:
         for key, group in frame.group_by(["station_id", "resolution", "dataset"], maintain_order=True):
             station, resolution, dataset = (str(part) for part in key)
             group = group.with_columns(pl.col("value").cast(pl.Float64, strict=False))
             tables += _series_tables(
-                group, (station, resolution, dataset), "", units, chronological=True, has_flags=has_flags
+                group,
+                (station, resolution, dataset),
+                "",
+                units,
+                chronological=True,
+                notes=notes,
+                subject="point" if notes is BASIS else "station",
             )
         return tables
     for key, group in frame.group_by(["resolution", "dataset"], maintain_order=True):
@@ -384,7 +418,7 @@ def _values_tables(
             if part.get_column("station_id").n_unique() == 1:
                 station = str(part.get_column("station_id")[0])
                 tables += _series_tables(
-                    part, (station, resolution, dataset), tail, units, chronological=False, has_flags=has_flags
+                    part, (station, resolution, dataset), tail, units, chronological=False, notes=notes
                 )
             else:
                 tables += _ranked_tables(part, (resolution, dataset), tail, units, has_flags=has_flags)
@@ -444,9 +478,13 @@ def _series_tables(
     units: Mapping[tuple[str, str, str], str],
     *,
     chronological: bool,
-    has_flags: bool,
+    notes: _Notes | None,
+    subject: str = "station",
 ) -> list[Table]:
-    """Write the table of one station, resolution and dataset (and parameter, in `tail`), and its table of flags."""
+    """Write the table of one station, resolution and dataset (and parameter, in `tail`), and its table of flags.
+
+    `subject` is the word of the heading that names what the series is of: a `station`, or for an estimate its `point`.
+    """
     station, resolution, dataset = series
     parameters = group.get_column("parameter").unique(maintain_order=True).to_list()
     wide = group.pivot(
@@ -461,16 +499,16 @@ def _series_tables(
     ]
     # a cell is a number, which needs no quoting: the separator joins them
     rows = pl.DataFrame(columns).select(pl.concat_str(pl.all(), separator=SEPARATOR)).to_series().to_list()
-    where = f"{token(resolution)}/{token(dataset)} station={token(station)}{tail}"
+    where = f"{token(resolution)}/{token(dataset)} {subject}={token(station)}{tail}"
     table = Table(
         f"values {where}",
         ["timestamp", *(_label(p, resolution, dataset, units) for p in parameters)],
         [row.split(SEPARATOR) for row in rows],
     )
     tables = [table]
-    if has_flags:
+    if notes is not None:
         flags = _flags_tables(
-            group, wide.get_column("timestamp"), parameters, chronological=chronological, date_only=date_only
+            group, wide.get_column("timestamp"), parameters, notes, chronological=chronological, date_only=date_only
         )
         if flags is not None:
             default, exceptions = flags
@@ -479,23 +517,35 @@ def _series_tables(
                 note = FLAGS_DIFFER if exceptions else FLAGS_ALL_ROWS
                 table.attributes.append((attribute, text_value(f"{text} ({note})")))
             if exceptions:
-                exceptions.heading = f"flags {where} (exceptions)"
+                exceptions.heading = f"{notes.name} {where} (exceptions)"
                 tables.append(exceptions)
     return tables
 
 
 def _parameter_runs(
-    group: pl.DataFrame, parameter: str, default: str | None, order: Mapping[dt.datetime, int], *, chronological: bool
+    group: pl.DataFrame,
+    parameter: str,
+    default: str | None,
+    order: Mapping[dt.datetime, int],
+    column: str,
+    *,
+    chronological: bool,
 ) -> list[tuple[dt.datetime, dt.datetime, str | None]]:
     """Give the periods of one parameter whose flags are not the default, in the order of the table."""
-    readings = group.filter(pl.col("parameter") == parameter).select("timestamp", "quality_flags").rows()
+    readings = group.filter(pl.col("parameter") == parameter).select("timestamp", column).rows()
     readings.sort(key=lambda reading: order[reading[0]])
     ordered = chronological or [r[0] for r in readings] == sorted(r[0] for r in readings)
     return _runs(readings, default, ordered=ordered)
 
 
 def _flags_tables(
-    group: pl.DataFrame, timestamps: pl.Series, parameters: list[str], *, chronological: bool, date_only: bool
+    group: pl.DataFrame,
+    timestamps: pl.Series,
+    parameters: list[str],
+    notes: _Notes,
+    *,
+    chronological: bool,
+    date_only: bool,
 ) -> tuple[tuple[str, str] | None, Table | None] | None:
     """Give the attribute of a table of values that says its default flags, and the table of the periods that differ.
 
@@ -504,7 +554,7 @@ def _flags_tables(
     text of it is not written yet. None where no column has flags most of its readings share (those that have some,
     have them now and then); the whole is None where no reading has any.
     """
-    counts = group.group_by(["parameter", "quality_flags"], maintain_order=True).len()
+    counts = group.group_by(["parameter", notes.column], maintain_order=True).len()
     per_parameter: dict[str, list[tuple[str | None, int]]] = {p: [] for p in parameters}
     for parameter, flags, count in counts.iter_rows():
         per_parameter[parameter].append((flags, count))
@@ -517,16 +567,18 @@ def _flags_tables(
         attribute = None
     elif len(distinct) == 1:
         (only,) = distinct
-        attribute = ("flags", str(only))
+        attribute = (notes.name, str(only))
     else:
         listed = ", ".join(f"{_mixed_flag(p)}={_mixed_flag(d)}" for p, d in defaults.items() if d is not None)
-        attribute = ("flags_by_column", listed)
+        attribute = (f"{notes.name}_by_column", listed)
     order = {value: index for index, value in enumerate(timestamps.to_list())}
     runs_of: dict[str, list[tuple[dt.datetime, dt.datetime, str | None]]] = {}
     for parameter in parameters:
         # a parameter whose readings all have the flags most of them have has no period
         if len(per_parameter[parameter]) > 1 and (
-            runs := _parameter_runs(group, parameter, defaults[parameter], order, chronological=chronological)
+            runs := _parameter_runs(
+                group, parameter, defaults[parameter], order, notes.column, chronological=chronological
+            )
         ):
             runs_of[parameter] = runs
     if not runs_of:
@@ -541,7 +593,7 @@ def _flags_tables(
             [cell(label), stamp(a, date_only=date_only), stamp(b, date_only=date_only), cell(flags)]
             for a, b, flags in runs
         ]
-    return attribute, Table("", ["columns", "from", "to", "flags"], rows)
+    return attribute, Table("", ["columns", "from", "to", notes.name], rows)
 
 
 # ------------------------------------------------------------------------------------------------- search, settings
@@ -817,6 +869,136 @@ def values_text(
 ) -> str:
     """Write the answer of a values tool as compact text (`values_document`, `render`)."""
     return render(values_document(block, frame, stations, parameters, settings=settings, tool=tool))
+
+
+# ----------------------------------------------------------------------------------------------------- estimates
+
+#: the tools whose answer is an estimate at a point, made from the stations around it: `interpolate` from up to four of
+#: them, `summarize` from the nearest that has a reading
+ESTIMATE_TOOLS = ("interpolate", "summarize")
+
+#: what the line `basis_format` of an estimate says its `basis` cells hold, which is written once for the answer
+BASIS_FORMAT = {
+    "interpolate": "<mean distance in km>@<ids of the stations the reading was calculated from, joined by +>",
+    "summarize": "<distance in km>@<id of the station the reading was taken from>",
+}
+
+_PLAIN_ID = re.compile(r"[A-Za-z0-9_.:-]+")
+
+
+def _member(station_id: str) -> str:
+    """Write a station id inside a `basis` cell: bare where it is plain, a JSON string where it holds `+`, `@` or more.
+
+    A cell holds several of them (`01048+04411`) behind an `@`, so an id that could be read as a separator or as a
+    bit of the cell is a JSON string, whatever else the cell makes of it.
+    """
+    return station_id if _PLAIN_ID.fullmatch(station_id) else quote(station_id)
+
+
+def basis_text(distance: float | None, stations: Sequence[str]) -> str | None:
+    """Write what an estimated reading was made from: its distance and its stations, `11.91@01048+04411`.
+
+    The distance is the mean one of the stations an interpolation used, and that of the station a summary took the
+    reading from. None where the reading has neither: the estimate had no station to make it from.
+    """
+    if distance is None and not stations:
+        return None
+    return f"{'' if distance is None else number(distance)}@{'+'.join(_member(s) for s in stations)}"
+
+
+def with_basis(frame: pl.DataFrame, tool: str) -> pl.DataFrame:
+    """Give the long frame of an estimate a `basis` column: the text of what each reading was made from.
+
+    A frame without the columns of the tool (a result built by hand from a frame of values) has no basis to tell: every
+    reading has none.
+    """
+    distance_column, taken_column = (
+        ("distance_mean", "taken_station_ids")
+        if tool == "interpolate"
+        else (
+            "distance",
+            "taken_station_id",
+        )
+    )
+    if distance_column not in frame.columns or taken_column not in frame.columns:
+        return frame.with_columns(pl.lit(None, dtype=pl.String).alias("basis"))
+    pairs = zip(frame.get_column(distance_column).to_list(), frame.get_column(taken_column).to_list(), strict=True)
+    if tool == "interpolate":
+        texts = [basis_text(distance, taken or []) for distance, taken in pairs]
+    else:
+        texts = [basis_text(distance, [] if taken is None else [taken]) for distance, taken in pairs]
+    return frame.with_columns(pl.Series("basis", texts, dtype=pl.String))
+
+
+def _point_line(latlon: tuple[float, float], elevation: float | None) -> str:
+    """Write the point of an estimate: its latitude and longitude, and its elevation where there is one."""
+    text = f"latitude={number(latlon[0])} longitude={number(latlon[1])}"
+    return text if elevation is None else f"{text} elevation_m={number(elevation)}"
+
+
+def estimate_document(
+    block: Mapping[str, Any],
+    frame: pl.DataFrame,
+    stations: Iterable[Mapping[str, Any]],
+    parameters: Sequence[Mapping[str, Any]],
+    *,
+    tool: str,
+    latlon: tuple[float, float],
+    settings: Mapping[str, Any] | None = None,
+) -> Document:
+    """Build the answer of `interpolate` or `summarize`: the header, the stations used, a table for each series.
+
+    The grammar is that of `values`: the same header, the same `stations` table (with the distance of each station from
+    the point), the same tables of values (a row a timestamp, a column a parameter, its unit in the column line) and, in
+    place of the quality flags, the basis of each reading in the same form: its default under the heading of the table
+    and the periods that differ in a table of their own. The series is that of the point, `point=<id>` in the heading,
+    not that of a station.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`), with the `elevation` and
+            `elevation_corrected` of its request.
+        frame: The values of the estimate, long, as the core makes them (`station_id` of the point, `resolution`,
+            `dataset`, `parameter`, `timestamp`, `value`; `distance_mean` and `taken_station_ids` of an interpolation,
+            `distance` and `taken_station_id` of a summary).
+        stations: The stations the estimate was made from, with their `distance` and `elevation_difference`.
+        parameters: The parameters of the answer with their unit, which the column lines carry.
+        tool: `interpolate` or `summarize`, the tool of the first line.
+        latlon: The point the estimate was made for.
+        settings: What the estimate was made with, the distances among them, as header lines (`with_metadata`).
+
+    """
+    request = block["request"]
+    tables: list[Table] = []
+    if station_table := stations_table(stations, distance=True):
+        tables.append(station_table)
+    if not frame.is_empty() and "parameter" in frame.columns:
+        tables += _values_tables(with_basis(frame, tool), _units_of(parameters), chronological=True, notes=BASIS)
+    tables += _metadata_tables(block, frame)
+    estimate = [("point", _point_line(latlon, request.get("elevation")))]
+    if request.get("elevation_corrected"):
+        estimate.append(("elevation_corrected", text_value(" ".join(request["elevation_corrected"]))))
+    if not frame.is_empty():
+        estimate.append(("basis_format", BASIS_FORMAT[tool]))
+    header = header_of(block)
+    # the estimate's own lines go before the warnings, which close the header
+    at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))
+    header[at:at] = estimate
+    header += _settings_header(settings)
+    return Document(tool, header, tables, frame.height)
+
+
+def estimate_text(
+    block: Mapping[str, Any],
+    frame: pl.DataFrame,
+    stations: Iterable[Mapping[str, Any]],
+    parameters: Sequence[Mapping[str, Any]],
+    *,
+    tool: str,
+    latlon: tuple[float, float],
+    settings: Mapping[str, Any] | None = None,
+) -> str:
+    """Write the answer of `interpolate` or `summarize` as compact text (`estimate_document`, `render`)."""
+    return render(estimate_document(block, frame, stations, parameters, tool=tool, latlon=latlon, settings=settings))
 
 
 # ------------------------------------------------------------------------------------------------------- providers

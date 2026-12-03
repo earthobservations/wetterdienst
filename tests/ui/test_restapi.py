@@ -1801,7 +1801,7 @@ def test_values_dwd_observation_climate_summary_image_pdf(client: TestClient) ->
 
 @pytest.mark.parametrize(
     "fmt",
-    sorted({*get_args(get_args(_FormatField)[0])} - {"json", "geojson", "csv", "html"}),
+    sorted({*get_args(get_args(_FormatField)[0])} - {"json", "geojson", "csv", "compact", "html"}),
 )
 def test_every_image_format_has_its_media_type(fmt: str) -> None:
     """Test each image format a request model allows is sent as its registered media type.

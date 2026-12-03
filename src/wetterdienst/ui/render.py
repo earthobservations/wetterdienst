@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import functools
 import json
-from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeAlias, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
@@ -413,8 +413,12 @@ def render(
     if request.format == "compact":
         metadata = metadata or response_metadata(result, request)
         settings = _applied_settings(applied, options) if request.with_metadata else None
-        # the format is offered by `values` alone: the request that names it is one for values
-        return render_compact_values(cast("ValuesResult", result), metadata, settings)
+        # the format is offered by `values`, `interpolate` and `summarize`: the request that names it is one of them
+        from wetterdienst.model.result import InterpolatedValuesResult, SummarizedValuesResult  # noqa: PLC0415
+
+        if isinstance(result, InterpolatedValuesResult | SummarizedValuesResult):
+            return render_compact_estimate(result, metadata, settings)
+        return render_compact_values(result, metadata, settings)
     if request.format not in ("json", "geojson"):
         kwargs: dict[str, Any] = {**render_kwargs(request, max_side=max_side), "with_stations": request.with_stations}
         return result.to_format(**kwargs)
@@ -451,6 +455,42 @@ def render_compact_values(
 ) -> str:
     """Write a values result as compact text, the header of it the `metadata` block of the answer."""
     return compact_values(result, metadata_to_dict(metadata), settings=settings)
+
+
+def compact_estimate(
+    result: InterpolatedValuesResult | SummarizedValuesResult,
+    block: Mapping[str, Any],
+    *,
+    settings: _AppliedSettings | None = None,
+) -> str:
+    """Write an interpolation or a summary as compact text, with the `metadata` block as its JSON has it (GH-4513).
+
+    The same grammar as `compact_values`, with the stations the estimate was made from (their distance from the point)
+    and the basis of each reading in place of its quality flags. `settings` are what it was made with, the distances
+    among them, where `with_metadata` asks for them.
+    """
+    from wetterdienst.io.compact import estimate_text  # noqa: PLC0415
+    from wetterdienst.model.result import InterpolatedValuesResult  # noqa: PLC0415
+
+    parameters = block.get("parameters") or [info.model_dump(mode="json") for info in parameter_infos(result.stations)]
+    return estimate_text(
+        block,
+        result.df,
+        result.df_stations.to_dicts(),
+        parameters,
+        tool="interpolate" if isinstance(result, InterpolatedValuesResult) else "summarize",
+        latlon=result.latlon,
+        settings=json.loads(settings.model_dump_json()) if settings is not None else None,
+    )
+
+
+def render_compact_estimate(
+    result: InterpolatedValuesResult | SummarizedValuesResult,
+    metadata: ResponseMetadata,
+    settings: _AppliedSettings | None = None,
+) -> str:
+    """Write an estimate as compact text, the header of it the `metadata` block of the answer."""
+    return compact_estimate(result, metadata_to_dict(metadata), settings=settings)
 
 
 def render_history(

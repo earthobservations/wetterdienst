@@ -255,10 +255,11 @@ def _wide_csv_hint(request: _ListRequest | _SeriesRequest) -> bool:
 def _narrowing(request: _ListRequest | _SeriesRequest) -> str:
     """Write the ways to get less in one answer, leaving out the one the request already took.
 
-    An estimate (`interpolate`, `summarize`) has no wide shape, and its CSV is about half the size of its JSON.
+    An estimate (`interpolate`, `summarize`) has no wide shape, and its CSV is about half the size of its JSON; its
+    compact text is smaller than either, so a compact answer is offered neither (GH-4513).
     """
     if not _has_shape(request):
-        if request.format == "csv":
+        if request.format in ("csv", "compact"):
             return "To get less at a time, narrow the `timestamp` window or ask for fewer parameters."
         return (
             "To get less at a time, narrow the `timestamp` window, ask for fewer parameters, or use `format=csv`, "

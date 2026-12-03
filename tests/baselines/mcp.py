@@ -35,7 +35,13 @@ BASELINE = DIRECTORY / "mcp.baseline.json"
 SHAPED_BY = ("fastapi", "pydantic", "fastmcp")
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {}
+ACCEPTED_BREAKS: dict[str, str] = {
+    f'tool {tool}: argument format: default changed from "json" to "compact"': (
+        f"the MCP `{tool}` tool answers the compact text when a call gives no `format` (GH-4513): a client that reads "
+        "JSON passes `format=json`, which the tool still offers; the REST API, the command line and Python keep `json`"
+    )
+    for tool in ("interpolate", "summarize")
+}
 
 #: the keys of a schema that describe it for a reader and promise nothing
 _PROSE = frozenset({"description", "title", "examples", "example"})

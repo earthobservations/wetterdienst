@@ -393,7 +393,9 @@ def _compact_values_heading(heading: str) -> tuple[str, str, str | None, str | N
 
     Gives (resolution, dataset, station, parameter), None for a heading that is no table of values. A station is not
     in the heading of a table that has a `station_id` column (a sorted answer of several stations); the parameter is
-    only where a sorted answer has a table for each.
+    only where a sorted answer has a table for each. The table of an estimate (`interpolate`, `summarize`) is the
+    series of a point: `point=<id>` stands where `station=` does, and is read as the station, the id the JSON of the
+    estimate gives its rows.
     """
     if not heading.startswith("values "):
         return None
@@ -410,6 +412,8 @@ def _compact_values_heading(heading: str) -> tuple[str, str, str | None, str | N
         station = parameter = None
         if heading.startswith(" station=", i):
             station, i = _compact_word(heading, i + len(" station="))
+        elif heading.startswith(" point=", i):
+            station, i = _compact_word(heading, i + len(" point="))
         if heading.startswith(" parameter=", i):
             parameter, i = _compact_word(heading, i + len(" parameter="))
         return (resolution, dataset, station, parameter) if i == len(heading) else None
@@ -505,6 +509,77 @@ def compact_stations(doc: dict[str, Any]) -> list[dict[str, Any]]:
     return [dict(zip(table["columns"], row)) for row in table["rows"]]  # noqa: B905 - python 3.9 has no `strict`
 
 
+_COMPACT_BASIS_NOTES = (" (all rows)", " (periods that differ are listed after the table)")
+_COMPACT_BASIS_WORD = r'(?:"(?:[^"\\]|\\.)*"|[^\s,="]+)'
+
+
+def compact_basis(text: str | None) -> tuple[float | None, list[str]]:
+    """Read a `basis` cell of an estimate, `<distance>@<id>+<id>`: the distance (none if empty) and the station ids.
+
+    An id that is not plain is a JSON string. No text, or a text that is no basis, is no distance and no stations.
+    """
+    if not text or "@" not in text:
+        return None, []
+    distance, _, rest = text.partition("@")
+    ids: list[str] = []
+    i = 0
+    while i < len(rest):
+        if rest.startswith('"', i):
+            j = i + 1
+            while rest[j] != '"':
+                j += 2 if rest[j] == "\\" else 1
+            ids.append(json.loads(rest[i : j + 1]))
+            i = j + 1
+        else:
+            j = rest.find("+", i)
+            j = len(rest) if j < 0 else j
+            ids.append(rest[i:j])
+            i = j
+        i += 1  # the plus
+    try:
+        return (float(distance) if distance else None), ids
+    except ValueError:
+        return None, []
+
+
+def _compact_basis_defaults(table: dict[str, Any], names: list[str]) -> dict[str, str | None]:
+    """Read the default basis of each column of a table of an estimate.
+
+    `basis` is every column's, `basis_by_column` lists those that have one (a column that is not listed has none).
+    """
+    out: dict[str, str | None] = dict.fromkeys(names)
+    for key, value in table["attrs"]:
+        if key not in ("basis", "basis_by_column"):
+            continue
+        for note in _COMPACT_BASIS_NOTES:
+            value = value.removesuffix(note)
+        if key == "basis":
+            out = dict.fromkeys(names, value)
+            continue
+        word = _COMPACT_BASIS_WORD
+        for name, basis in re.findall(rf"({word})=({word})", value):
+            out[_compact_value(name)] = _compact_value(basis)
+    return out
+
+
+def _compact_made_from(
+    tool: str, default: str | None, name: str, stamp: str, periods: list[list[str]]
+) -> dict[str, Any]:
+    """Give what a reading of an estimate was made from, as the JSON of its tool has it.
+
+    The basis is the default of the column, or that of the period (a row of the table of exceptions: the columns it
+    holds, `all` or names joined by `|`, from one stamp to another) that holds the reading.
+    """
+    basis = default
+    for columns_of, first, last, flagged in periods:
+        if (columns_of == "all" or name in columns_of.split("|")) and first <= stamp <= last:
+            basis = flagged
+    distance, ids = compact_basis(basis)
+    if tool == "interpolate":
+        return {"distance_mean": distance, "taken_station_ids": ids}
+    return {"distance": distance, "taken_station_id": ids[0] if ids else None}
+
+
 def compact_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
     """Give the values of a compact answer as the rows of the JSON of `values`, in long shape.
 
@@ -512,8 +587,18 @@ def compact_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
     table of whole days), `value` (a number) for each cell that has one. The parameter is the text of its column before
     the first `(`, which is where the unit begins. The station is the one of the heading, or the `station_id` column of
     a table of a sorted answer that lists several. The quality flags are not read: no consumer here asks for them.
+
+    The answer of `interpolate` or `summarize` has the tables of a point (`point=<id>`): its rows are those of the JSON
+    of the tool, with what each reading was made from read off its `basis` (the default of the table, or the period of
+    the table of exceptions the reading is in): `distance_mean` and `taken_station_ids` (a list) for `interpolate`,
+    `distance` and `taken_station_id` (the id or None) for `summarize`.
     """
     rows: list[dict[str, Any]] = []
+    exceptions = {
+        "values " + t["heading"].removeprefix("basis ").removesuffix(" (exceptions)"): t
+        for t in doc["tables"]
+        if t["heading"].startswith("basis ") and t["heading"].endswith(" (exceptions)")
+    }
     for table in doc["tables"]:
         found = _compact_values_heading(table["heading"])
         if not found or not table["columns"]:
@@ -522,6 +607,9 @@ def compact_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
         columns = table["columns"]
         offset = 1 if columns[0] == "station_id" else 0
         names = [c.partition("(")[0] for c in columns[offset + 1 :]]
+        estimate = doc["tool"] in ("interpolate", "summarize")
+        bases = _compact_basis_defaults(table, names) if estimate else {}
+        periods = exceptions.get(table["heading"], {"rows": []})["rows"] if estimate else []
         for row in table["rows"]:
             who = row[0] if offset else station
             for name, cell in zip(names, row[offset + 1 :]):  # noqa: B905 - python 3.9 has no `strict`
@@ -531,16 +619,17 @@ def compact_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
                     value = float(cell)
                 except ValueError:
                     continue
-                rows.append(
-                    {
-                        "station_id": who,
-                        "resolution": resolution,
-                        "dataset": dataset,
-                        "parameter": name,
-                        "timestamp": row[offset],
-                        "value": value,
-                    }
-                )
+                made = {
+                    "station_id": who,
+                    "resolution": resolution,
+                    "dataset": dataset,
+                    "parameter": name,
+                    "timestamp": row[offset],
+                    "value": value,
+                }
+                if estimate:
+                    made.update(_compact_made_from(doc["tool"], bases.get(name), name, row[offset], periods))
+                rows.append(made)
     return rows
 
 

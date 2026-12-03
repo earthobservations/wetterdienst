@@ -3,15 +3,15 @@
 The compact format is a text of a header and tables. It carries what the JSON of an answer carries (the provider, the
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
-reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445) and
-`providers` (GH-4513); the other tools get it one at a time.
+reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
+`providers` and `interpolate` and `summarize` (GH-4513); the other tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact` and `GET /api/providers?format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`: held to `rows`, not streamed) |
-| Command line | `wetterdienst values ... --format=compact`, `wetterdienst providers --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()` |
-| MCP | the `values` and `providers` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact` and `GET /api/providers?format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `interpolate` and `summarize`: held to `rows`, not streamed) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `interpolate` and `summarize`, `wetterdienst providers --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of an interpolated and a summarized result, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()` |
+| MCP | the `values`, `interpolate`, `summarize` and `providers` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -78,8 +78,9 @@ An answer is lines of UTF-8 text, each ended by a newline (no other character br
 | anything else up to a blank line | a row of the table, its cells separated by commas |
 | `# end rows=<n>` | the last line, after a blank line: how many readings the answer has: the rows of its long form, one for each non-empty cell and for each null reading the answer keeps (`drop_nulls=false`, which the wide shape always is), the same for either shape (`metadata.counts.rows` is the rows of the shape) |
 
-**The first line** names the version of the format, `1`, and the tool, `values` or `providers` (the header and the
-tables of `providers` are [below](#providers)). A key that is renamed, or a column,
+**The first line** names the version of the format, `1`, and the tool, `values`, `interpolate`, `summarize` or
+`providers` (the header and the tables of `interpolate` and `summarize` are [below](#interpolate-and-summarize), those
+of `providers` [after them](#providers)). A key that is renamed, or a column,
 raises the version. A reader ignores a key of the header and a column of a table it does not know: adding one is no
 change of the version.
 
@@ -167,6 +168,118 @@ the processing note and the warnings. The size that is held to the 40,000 charac
 the `answer-truncated` warning with the `timestamp` window to ask for the rest; where one timestamp alone is more than the budget, it is cut after
 whole stations, never through the readings of one. The note does not offer `format=csv` with `shape=wide`, which is
 larger than this. See [the size of an answer](mcp.md#the-size-of-an-answer).
+
+## Interpolate and summarize
+
+`interpolate` and `summarize` answer an estimate at a point: a series of timestamps, as `values` does, made from the
+stations around it. They share one builder and the grammar of `values`: the same header, the same tables of readings
+(a row a timestamp, a column a parameter, its unit in the column line), the same `stations` table, and, in place of the
+quality flags of a reading, what it was made from. The point is the series, so its tables say `point=<id>` where those of
+`values` say `station=<id>` (the id is the one the JSON has as the `station_id` of the readings: the point's, a hash
+of its name). The answers are values-shaped and about as long as those of `values`: an `interpolate` of one week of
+hourly data was 45,732 characters of JSON.
+
+| Call | JSON | compact | | tool JSON | tool compact | |
+| --- | --- | --- | --- | --- | --- | --- |
+| `interpolate`, 1 parameter, one week of hourly data (168 rows, 4 stations) | 45,732 | 5,563 | -88 % | 42,459 | 5,781 | -86 % |
+| `interpolate`, 5 parameters, one month of daily data (155 rows) | 42,883 | 4,745 | -89 % | 39,853 | 4,881 | -88 % |
+| `summarize`, 2 parameters, one month of daily data (62 rows) | 15,880 | 2,799 | -82 % | 14,806 | 2,919 | -80 % |
+
+(characters; the JSON is what the route answers, without `with_stations`, and the compact text always holds the stations:
+with them the JSON is 47,426, 51,287 and 19,259, so -88 %, -91 % and -85 %. "Tool" is the structured content
+`{"result": ...}` a client receives, which for the JSON is as long as the REST body less its indentation. Measured offline
+on answers of the shape the core hands out, five stand-in stations around Dresden, with the stations an estimate was made
+from changing on 4 % of the readings of the hourly series, 15 % of the interpolated and 20 % of the summarized daily ones;
+a live answer with more gaps has more periods and is longer.) The budget of a tool is 40,000 characters, which hold 156
+hourly timestamps of one parameter in the JSON of `interpolate` and 1,426 in the compact text: the week above is
+cut in the JSON and whole in the text.
+
+```text
+# wetterdienst-compact/1 summarize
+# provider: German Weather Service (dwd/observation)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+# source: https://opendata.dwd.de/climate_environment/CDC/
+# processing: Processed by wetterdienst: the provider's data was reshaped into a uniform table, ...
+# window: 2026-10-01T00:00Z/2026-10-31T23:59:59Z
+# time: UTC
+# retrieved: 2026-12-03T09:44Z
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# point: latitude=51.1 longitude=13.8
+# basis_format: <distance in km>@<id of the station the reading was taken from>
+# warnings: none
+
+## stations
+station_id,name,latitude,longitude,elevation_m,region,distance_km
+01048,Dresden-Klotzsche,51.1278,13.7543,227,Sachsen,3.1
+01050,Dresden-Hosterwitz,51.0124,13.834,114,Sachsen,14.6
+00880,Cottbus,51.777,14.317,69,Brandenburg,33.4
+
+## values daily/climate_summary point=edf27153
+# basis: 3.1@01048 (periods that differ are listed after the table)
+timestamp,temperature_air_mean_2m(°C)
+2026-10-01,8.4
+2026-10-02,8.3
+...
+2026-10-31,10.3
+
+## basis daily/climate_summary point=edf27153 (exceptions)
+columns,from,to,basis
+all,2026-10-21,2026-10-21,33.4@00880
+all,2026-10-24,2026-10-24,14.6@01050
+...
+
+## values daily/precipitation_more point=edf27153
+# basis: 3.1@01048 (periods that differ are listed after the table)
+timestamp,precipitation_amount(mm)
+2026-10-01,0
+...
+
+# end rows=62
+```
+
+(cut at the dots.) The header is that of [`values`](#the-grammar), with two lines that are the estimate's: `point`, and
+`basis_format`, which says once what a `basis` cell holds. **`point`** is `latitude=` and `longitude=` of the point asked
+for and, where an elevation was asked about (or the point was named by a station, which has one), `elevation_m=`; a line
+`elevation_corrected: <resolution>/<dataset>/<parameter> ...` follows only where parameters were brought from each
+station's height to the point's (air temperature and dew point, and only with an elevation); without it nothing was
+corrected, and without `elevation_m` the readings are those of the stations as they came. With `with_metadata` the
+header has `settings` and `unit_targets` as for `values`, which carry the distances the estimate was made with
+(`interpolation_station_distance*` or `summary_station_distance*`), and the table `parameters`; there is no legend of
+quality flags, for an estimate has none.
+
+**The tables** are those of `values`, with these differences:
+
+| Heading | Table |
+| --- | --- |
+| `stations` | the stations the estimate was made from, once each (the JSON lists one for each dataset it was made for): the columns of `values`, then `distance_km`, how far the station stands from the point, and `elevation_difference_m`, how much higher (+) or lower (-) than the point it stands, only where some station has one (an elevation was asked about) |
+| `values <resolution>/<dataset> point=<id>` | the readings of the point in one dataset: `timestamp` and a column for each parameter, written `<parameter>(<unit>)`, as for `values` |
+| `basis <resolution>/<dataset> point=<id> (exceptions)` | the periods in which the readings of that table were made from other stations than its default: `columns` (`all`, or names joined by `\|`), `from`, `to` and `basis` |
+
+**What each reading was made from** is its `basis`, written `<distance>@<stations>`, in the form of the flags of
+`values`: a table has `# basis: <default> (all rows)` where every reading has the same, `# basis_by_column: a=...,
+b=...` where its columns have different defaults, and `(periods that differ are listed after the table)` where some
+readings differ, which the table of exceptions lists with the same rules as the periods of flags (a reading with the
+default ends a period, a missing reading does not). For `interpolate` the distance is the mean one, in km, of the up to
+four stations the reading was calculated from, and the stations are their ids joined by `+`, in the order the core held them,
+`11.91@01048+04411`; for `summarize` they are the distance of the one station the reading was taken
+from and its id, `5.83@01048`, which changes from day to day where the nearest station with a reading does. A station
+id that holds a `+`, an `@`, a space or anything else that is not a letter, a digit or `_.:-` is a JSON string inside
+the cell (`"a+b"+04411`), so that no id can be read as two or as a separator. A reading that has neither (no station
+could make it) has no basis; its cell of the table of values is empty. The distance of each station from the point is in
+`stations`, so a reader that wants the weight of a station, or the stations a reading was made from together with their
+positions, joins the two; the JSON has no weights either.
+
+**Not carried the way the JSON has it:** as for `values`, `periods`, `stations` (the filter and the ids) and the `crs`
+of the request block, `counts.stations` (`# end rows=` is `counts.rows`), `retrieved_at` to the minute and the producer's
+`repository` and `documentation`; of a station its `start_timestamp` and `end_timestamp`, and which datasets it is listed
+for (a station is listed once); the legend of the quality flags of the network, which an estimate has no flag to explain.
+The text has what the JSON lacks: the latitude and longitude of the point. Everything else is in the text, which
+`tests/test_compact_estimates.py` shows by reading it back with a reader that shares no code with the writer.
+
+A tool's answer is cut after whole timestamps as `values` is (every table to the same one, the `answer-truncated` warning
+in the header with the `timestamp` window to ask for the rest), and the stations listed are those of the rows that are
+left. The note does not offer `format=csv`, which is larger than the text.
 
 ## Providers
 
@@ -272,8 +385,8 @@ A reader needs the lines and the cells, and nothing else:
    keeps no null readings (the default, `drop_nulls=true`), and more where it keeps some (their cells are empty);
 4. ignore every key and every column you do not know.
 
-`tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer, and
-`wetterdienst.io.compact` is the writer.
+`tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
+`interpolate`, `summarize` and `providers`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

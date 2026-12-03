@@ -18,6 +18,13 @@ Types of changes:
 
 ### Added
 
+- `format=compact` of `interpolate` and `summarize`: an estimate in a fifth to a tenth of the
+  characters of its JSON (a week of hourly data, 45,732 characters, is 5,563; five parameters over a
+  month, 42,883, are 4,745; a `summarize` of a month, 15,880, is 2,799). A header with the point, a
+  table of the stations it was made from with their distance, a table of values for each dataset,
+  and for each reading the distance and the stations it was made from, as a default and the
+  periods that differ. REST, the command line and `to_compact()` of the results have it, and keep
+  `json` as their default. Not frozen, see `docs/usage/compact.md` (GH-4513)
 - `dwd/kostra` reads KOSTRA-DWD-2010R as well as KOSTRA-DWD-2020, chosen with `version` (`2020`, the
   default and the current one, or `2010R`; any case) on `DwdKostraRequest`, `wetterdienst kostra
   --version`, `/api/kostra` and the MCP tool `kostra`; another is refused with the versions there
@@ -69,6 +76,10 @@ Types of changes:
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
+- **Breaking**: the MCP `interpolate` and `summarize` tools answer `compact` (tables, a fifth to
+  a tenth of the JSON) when a call gives no `format`; their schemas and descriptions say so. A
+  client that parses the answer as JSON passes `format=json`, whose structured content is
+  `{"result": {...}}` as before (GH-4513)
 - The MCP tools' descriptions are shorter: 14,172 characters in all where they were 19,230. They
   leave out what the server's instructions and the options' descriptions say already (the example
   calls, the format of `parameters`, the JSON of a wide or GeoJSON answer of

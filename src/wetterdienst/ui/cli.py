@@ -648,18 +648,20 @@ def _or_list(names: Iterable[str]) -> str:
 
 
 # the formats of a command that answers in one body: `ndjson`, which `to_format` has, is the stream of `stations` and
-# `values` only, as `interpolate` and `summarize` name no stations to stream by (GH-3590); nor do they have `compact`,
-# the text of `values` alone for now (GH-4445): a command lists no format it refuses
-_BODY_FORMATS = [name for name in FORMATS if name not in ("ndjson", "compact")]
-_BODY_DATA_FORMATS = [name for name in names_of("data") if name not in ("ndjson", "compact")]
+# `values` only, as `interpolate` and `summarize` name no stations to stream by (GH-3590); they have `compact`, a
+# header, the stations the estimate was made from and a table of values for each dataset (GH-4513): a command lists no
+# format it refuses
+_BODY_FORMATS = [name for name in FORMATS if name != "ndjson"]
+_BODY_DATA_FORMATS = [name for name in names_of("data") if name != "ndjson"]
 
 format_opt = click.option(
     "--format",
     "fmt",
     type=click.Choice(_BODY_FORMATS, case_sensitive=False),
     default="json",
-    help=f"Output format: {_or_list(_BODY_DATA_FORMATS)} for data, {_or_list(names_of('chart'))} for a chart. "
-    "Default: json",
+    help=f"Output format: {_or_list(_BODY_DATA_FORMATS)} (compact: a header, the stations the estimate was made from "
+    f"and a table of values for each dataset, a fifth to a tenth of the JSON) "
+    f"for data, {_or_list(names_of('chart'))} for a chart. Default: json",
 )
 # of `stations` and `values`, whose csv is streamed by the REST API and which have ndjson (GH-3065)
 _STREAM_FORMATS = [name for name in FORMATS if name != "compact"]
@@ -758,7 +760,8 @@ with_estimate_stations_opt = _bool_opt(
     default=False,
     help=(
         "Include in JSON output the stations used, one entry per dataset, with their distance from the point (km) and "
-        "elevation difference to it (m; null if the point has no elevation). The rows' ids say which gave a value. "
+        "elevation difference to it (m; null if the point has no elevation). In JSON the rows' ids (taken_station_id, "
+        "taken_station_ids) say which gave a value; compact always lists the stations, and has them in basis. "
         "GeoJSON always lists them. Default: false"
     ),
 )

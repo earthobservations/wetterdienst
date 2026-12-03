@@ -9,10 +9,16 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the compact `providers` answer of #4599, the branch at
-label `fc0ce68a9`, run on 2026-12-02, a secret gist,
+Part 8 unless you are given another): **the comparison run of the compact `interpolate` and `summarize` answers of #4600, the branch at
+label `034d9ab0e`, run on 2026-12-03, a secret gist,
+<https://gist.github.com/gutzbenj/2d090398a09c87b81db084abd00037fd>, file
+`mcpbench-results-change-feat-4600-estimates-compact-034d9ab0e-2026-12-03.json`** (reported on #4513; NO WORSE
+in both tiers). All `interpolate` answers of a tier together were 38 to 50 % smaller, and a point answer with stations went
+from 12,778 to 1,373 characters; no model called `summarize`, so it is unmeasured; the first request grew by about 257
+tokens. Before it the reference was the comparison run of the
+compact `providers` answer of #4599, the branch at label `fc0ce68a9`, run on 2026-12-02, a secret gist,
 <https://gist.github.com/gutzbenj/5475c76a50804fbd574ca0ebf35543a2>, file
-`mcpbench-results-change-feat-4599-providers-compact-fc0ce68a9-2026-12-02.json`** (reported on #4513; NO WORSE
+`mcpbench-results-change-feat-4599-providers-compact-fc0ce68a9-2026-12-02.json` (reported on #4513; NO WORSE
 in both tiers). The median `providers` answer went from 20,716 to 12,266 characters, and all `providers` answers of a
 tier together were 32 to 40 % smaller; the first request grew by about 118 tokens (the new `format` option). Before it the
 reference was the comparison run of the shorter tool descriptions of #4594, the branch at
@@ -795,6 +801,13 @@ read from the stations the subject itself got listed, not from a call of yours).
      cases (before that) judged it as failing.
    - `ground_truth_text`: the answer carries what `pick` says, in its own words; `answer_matches_any_of`, if there,
      lists accepted spellings.
+     The tools `interpolate` and `summarize` answer in the compact format by default (GH-4513), which has no
+     `taken_station_id` or `distance` of a row: the station a reading was taken from (`summarize`) or the stations it
+     was calculated from (`interpolate`) are the ids after the `@` of its `basis` cell, the default of its table or
+     that of the period of the `basis ... (exceptions)` table it is in (`docs/usage/compact.md`). `bench.py`
+     reads them as the JSON has them (`compact_rows`: `taken_station_id`, `distance`; `taken_station_ids`,
+     `distance_mean`), so `pick: "the taken_station_id"` is the id of the reading of the answer's date. This changes no
+     case, no prompt and no `LOGIC_VERSION`: the hashes of a baseline still hold.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

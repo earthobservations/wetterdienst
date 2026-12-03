@@ -4673,6 +4673,7 @@
                 "json",
                 "geojson",
                 "csv",
+                "compact",
                 "html",
                 "png",
                 "jpg",
@@ -4680,11 +4681,11 @@
                 "pdf"
               ],
               "type": "string",
-              "description": "Output format: data (json, geojson, csv) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. A `csv` carries no unit.",
+              "description": "Output format: data (json, geojson, csv, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header, the stations the estimate was made from and a table of values for each dataset, a fifth to a tenth of the JSON. A `csv` carries no unit.",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: data (json, geojson, csv) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. A `csv` carries no unit."
+            "description": "Output format: data (json, geojson, csv, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header, the stations the estimate was made from and a table of values for each dataset, a fifth to a tenth of the JSON. A `csv` carries no unit."
           },
           {
             "name": "with_metadata",
@@ -4704,11 +4705,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Include the stations used, one entry per dataset, with their `distance` from the point (km) and `elevation_difference` to it (m; null if the point has no elevation). The rows' ids say which gave a value.",
+              "description": "Include the stations used, one entry per dataset, with their `distance` from the point (km) and `elevation_difference` to it (m; null if the point has no elevation). In the JSON the rows' ids (`taken_station_id`, `taken_station_ids`) say which gave a value; the compact text always lists the stations and has them in `basis`.",
               "default": false,
               "title": "With Stations"
             },
-            "description": "Include the stations used, one entry per dataset, with their `distance` from the point (km) and `elevation_difference` to it (m; null if the point has no elevation). The rows' ids say which gave a value."
+            "description": "Include the stations used, one entry per dataset, with their `distance` from the point (km) and `elevation_difference` to it (m; null if the point has no elevation). In the JSON the rows' ids (`taken_station_id`, `taken_station_ids`) say which gave a value; the compact text always lists the stations and has them in `basis`."
           },
           {
             "name": "pretty",
@@ -4799,6 +4800,12 @@
                   ],
                   "title": "Response Interpolate Api Interpolate Get"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 interpolate\n# provider: ...\n\n## stations\n..."
               }
             }
           },
@@ -5206,6 +5213,7 @@
                 "json",
                 "geojson",
                 "csv",
+                "compact",
                 "html",
                 "png",
                 "jpg",
@@ -5213,11 +5221,11 @@
                 "pdf"
               ],
               "type": "string",
-              "description": "Output format: data (json, geojson, csv) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. A `csv` carries no unit.",
+              "description": "Output format: data (json, geojson, csv, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header, the stations the estimate was made from and a table of values for each dataset, a fifth to a tenth of the JSON. A `csv` carries no unit.",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: data (json, geojson, csv) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. A `csv` carries no unit."
+            "description": "Output format: data (json, geojson, csv, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header, the stations the estimate was made from and a table of values for each dataset, a fifth to a tenth of the JSON. A `csv` carries no unit."
           },
           {
             "name": "with_metadata",
@@ -5237,11 +5245,11 @@
             "required": false,
             "schema": {
               "type": "boolean",
-              "description": "Include the stations used, one entry per dataset, with their `distance` from the point (km) and `elevation_difference` to it (m; null if the point has no elevation). The rows' ids say which gave a value.",
+              "description": "Include the stations used, one entry per dataset, with their `distance` from the point (km) and `elevation_difference` to it (m; null if the point has no elevation). In the JSON the rows' ids (`taken_station_id`, `taken_station_ids`) say which gave a value; the compact text always lists the stations and has them in `basis`.",
               "default": false,
               "title": "With Stations"
             },
-            "description": "Include the stations used, one entry per dataset, with their `distance` from the point (km) and `elevation_difference` to it (m; null if the point has no elevation). The rows' ids say which gave a value."
+            "description": "Include the stations used, one entry per dataset, with their `distance` from the point (km) and `elevation_difference` to it (m; null if the point has no elevation). In the JSON the rows' ids (`taken_station_id`, `taken_station_ids`) say which gave a value; the compact text always lists the stations and has them in `basis`."
           },
           {
             "name": "pretty",
@@ -5332,6 +5340,12 @@
                   ],
                   "title": "Response Summarize Api Summarize Get"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 summarize\n# provider: ...\n\n## stations\n..."
               }
             }
           },

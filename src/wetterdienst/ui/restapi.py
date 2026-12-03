@@ -154,7 +154,7 @@ from wetterdienst.ui.limits import (
     limits_of,
     selected_station_count,
 )
-from wetterdienst.ui.mcp import PROVIDERS_TOOL_FORMAT, VALUES_TOOL_FORMAT, is_tool_request
+from wetterdienst.ui.mcp import ESTIMATE_TOOL_FORMAT, PROVIDERS_TOOL_FORMAT, VALUES_TOOL_FORMAT, is_tool_request
 from wetterdienst.ui.middleware import RequestContextMiddleware, request_timeout, timeout_detail
 from wetterdienst.ui.problems import (
     PROBLEM_MEDIA_TYPE,
@@ -3128,13 +3128,28 @@ def _geo_values(
         raise _failure(e, request, what) from e
 
 
+def _estimate_responses(tool: str) -> dict[int | str, dict[str, Any]]:
+    """Declare the media type of `format=compact` of `interpolate` and `summarize` (GH-4513): one body, as `values`."""
+    return {
+        200: {
+            "content": {
+                COMPACT_MEDIA_TYPE: {
+                    "schema": {"type": "string"},
+                    "example": f"# wetterdienst-compact/1 {tool}\n# provider: ...\n\n## stations\n...",
+                },
+            }
+        }
+    }
+
+
 # response models for the different formats are
 # - _InterpolatedValuesWithSettingsDict for json
 # - _InterpolatedValuesWithSettingsOgcFeatureCollection for geojson
-# - str for csv
+# - str for csv and compact
 @router.get(
     "/interpolate",
     response_model=_InterpolatedValuesWithSettingsDict | _InterpolatedValuesWithSettingsOgcFeatureCollection | str,
+    responses=_estimate_responses("interpolate"),
     tags=[TAG_VALUES],
 )
 def interpolate(
@@ -3152,6 +3167,9 @@ def interpolate(
     station of its own, so the result is a modelled estimate, not a measurement. Requires provider,
     network, parameters and a `timestamp`.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4513)
+        request = request.model_copy(update={"format": ESTIMATE_TOOL_FORMAT})
     _refuse_disabled_chart(request)
     begin_response()
     _refuse_oversized_chart(request)
@@ -3184,10 +3202,11 @@ def interpolate(
 # response models for the different formats are
 # - _SummarizedValuesWithSettingsDict for json
 # - _SummarizedValuesWithSettingsOgcFeatureCollection for geojson
-# - str for csv
+# - str for csv and compact
 @router.get(
     "/summarize",
     response_model=_SummarizedValuesWithSettingsDict | _SummarizedValuesWithSettingsOgcFeatureCollection | str,
+    responses=_estimate_responses("summarize"),
     tags=[TAG_VALUES],
 )
 def summarize(
@@ -3205,6 +3224,9 @@ def summarize(
     result may stitch together different stations. Requires provider, network, parameters and a
     `timestamp`.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4513)
+        request = request.model_copy(update={"format": ESTIMATE_TOOL_FORMAT})
     _refuse_disabled_chart(request)
     begin_response()
     _refuse_oversized_chart(request)

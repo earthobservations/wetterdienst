@@ -307,9 +307,9 @@ def test_a_row_cap_holds_the_text_as_it_holds_every_body(monkeypatch: pytest.Mon
     assert streamed.status_code == 200
 
 
-def test_the_cli_refuses_nothing_it_lists_and_lists_the_text_for_values_alone() -> None:
-    """`values` has `--format=compact`; `stations`, `interpolate` and `summarize` do not list it (and refuse it)."""
-    for command, offered in (("values", True), ("stations", False), ("interpolate", False), ("summarize", False)):
+def test_the_cli_refuses_nothing_it_lists_and_lists_the_text_for_the_values_commands_alone() -> None:
+    """`values`, `interpolate` and `summarize` have `--format=compact`; `stations` does not list it (and refuses it)."""
+    for command, offered in (("values", True), ("stations", False), ("interpolate", True), ("summarize", True)):
         helped = CliRunner().invoke(cli, [command, "--help"]).output
         assert ("compact" in helped) is offered, command
         refused = CliRunner().invoke(cli, [command, "--provider=dwd", "--network=observation", "--format=compact"])
@@ -317,17 +317,18 @@ def test_the_cli_refuses_nothing_it_lists_and_lists_the_text_for_values_alone() 
 
 
 def test_the_openapi_document_offers_the_text_where_it_is_answered() -> None:
-    """`values` lists `compact` and declares its media type; no other route lists it."""
+    """`values`, `interpolate` and `summarize` list `compact` and declare its media type; no other route lists it."""
     paths = app.openapi()["paths"]
 
     def formats(route: str) -> set[str]:
         parameters = {p["name"]: p for p in paths[route]["get"]["parameters"]}
         return set(parameters["format"]["schema"]["enum"])
 
-    assert "compact" in formats("/api/v1/values")
-    for route in ("/api/v1/stations", "/api/v1/interpolate", "/api/v1/summarize", "/api/v1/alerts"):
+    for route in ("/api/v1/values", "/api/v1/interpolate", "/api/v1/summarize"):
+        assert "compact" in formats(route), route
+        assert COMPACT_MEDIA_TYPE in paths[route]["get"]["responses"]["200"]["content"], route
+    for route in ("/api/v1/stations", "/api/v1/alerts"):
         assert "compact" not in formats(route), route
-    assert COMPACT_MEDIA_TYPE in paths["/api/v1/values"]["get"]["responses"]["200"]["content"]
     assert COMPACT_MEDIA_TYPE not in paths["/api/v1/stations"]["get"]["responses"]["200"]["content"]
 
 

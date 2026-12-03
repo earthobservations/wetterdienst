@@ -214,8 +214,8 @@ def test_the_502_of_every_tool_names_the_formats_of_that_tool() -> None:
         assert message == _frame(
             tool, 502, f"The REST API answered image/png, which a tool does not carry: {tool} answers {said}."
         )
-    assert answers["interpolate"][0].endswith("interpolate answers json, geojson or csv.")
-    assert answers["summarize"][0].endswith("summarize answers json, geojson or csv.")
+    assert answers["interpolate"][0].endswith("interpolate answers json, geojson, csv or compact.")
+    assert answers["summarize"][0].endswith("summarize answers json, geojson, csv or compact.")
     assert answers["values"][0].endswith("values answers json, geojson, csv, ndjson or compact.")
     assert answers["glossary"][0].endswith("glossary answers json.")
     assert "ndjson" not in answers["interpolate"][0] + answers["summarize"][0] + answers["station_ids"][0]
