@@ -82,10 +82,10 @@ Types of changes:
 ### Changed
 
 - **Breaking**: the Docker image no longer contains curl; its `HEALTHCHECK` is now
-  `python -m wetterdienst.ui.healthcheck`, which finds the port the server listens on itself, and
-  `python -m wetterdienst.ui.healthcheck <URL>` asks one URL (exit 0 on 2xx, else 1). A health check
-  that runs curl inside the container, in Compose or on a platform, must run the probe instead
-  (GH-4602)
+  `python -P -m wetterdienst.ui.healthcheck`, which finds the port the server listens on itself, and
+  `python -P -m wetterdienst.ui.healthcheck <URL>` asks one `http(s)` URL (exit 0 on 2xx, else 1;
+  3 s in all, no redirect followed). A health check that runs curl inside the container, in
+  Compose or on a platform, must run the probe instead (GH-4602)
 - **Breaking**: the MCP `providers` tool answers `compact` (tables, 12,266 characters against
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now

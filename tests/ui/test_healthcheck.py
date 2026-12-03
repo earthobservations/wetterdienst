@@ -4,22 +4,23 @@
 
 from __future__ import annotations
 
+import http.client
 import http.server
-import json
 import socket
 import subprocess
 import sys
 import threading
+import time
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
+
+import pytest
 
 from wetterdienst.ui.healthcheck import listening_ports, main, ok
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
-
-    import pytest
 
 HEADER = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
 TIMEOUT = 1.0
@@ -106,6 +107,68 @@ def _not_http() -> Iterator[int]:
         thread.join(timeout=5)
 
 
+@contextmanager
+def _redirector(code: int) -> Iterator[int]:
+    """Answer `code` with `Location: /health` anywhere but `/health`, which answers 200; give the port."""
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/health":
+                self.send_response(200)
+            else:
+                self.send_response(code)
+                self.send_header("Location", "/health")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server.server_address[1]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@contextmanager
+def _dribbling(gap: float) -> Iterator[int]:
+    """Send a valid `200 OK` one byte per `gap` seconds, so that no single socket operation is slow; give the port."""
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    sock.listen()
+    stop = threading.Event()
+
+    def serve() -> None:
+        while not stop.is_set():
+            try:
+                conn, _ = sock.accept()
+            except OSError:
+                return
+            with conn:
+                try:
+                    conn.recv(4096)
+                    for byte in b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n":
+                        if stop.wait(gap):
+                            return
+                        conn.sendall(bytes([byte]))
+                except OSError:
+                    continue
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield sock.getsockname()[1]
+    finally:
+        stop.set()
+        sock.close()
+        thread.join(timeout=5)
+
+
 def _free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -164,23 +227,6 @@ def test_main_is_unhealthy_when_the_port_answers_503(tmp_path: Path, capsys: pyt
     assert "unhealthy" in capsys.readouterr().err
 
 
-def test_main_skips_ports_that_are_no_http_server(tmp_path: Path) -> None:
-    """A port that never answers or answers no HTTP is skipped for the one that answers."""
-    with _silent_socket() as silent, _not_http() as junk, _server(200) as good:
-        # the probe sorts the ports and tries each: whichever order they come in, the others are skipped
-        tables = _tables(tmp_path, _tcp(*[(_hex(port, "0100007F"), "0A") for port in (good, junk, silent)]))
-
-        assert main([], tables=tables, timeout=TIMEOUT) == 0
-
-
-def test_main_skips_a_refused_port(tmp_path: Path) -> None:
-    """A listening port that refuses the connection is skipped."""
-    with _server(200) as good:
-        tables = _tables(tmp_path, _tcp((_hex(_free_port()), "0A"), (_hex(good), "0A")))
-
-        assert main([], tables=tables, timeout=TIMEOUT) == 0
-
-
 def test_main_without_listening_sockets_or_tables_is_unhealthy(tmp_path: Path) -> None:
     """No table, or no socket in LISTEN, is unhealthy (macOS has no /proc/net)."""
     assert main([], tables=_tables(tmp_path), timeout=TIMEOUT) == 1
@@ -211,6 +257,67 @@ def test_main_asks_each_port_for_health_on_localhost_from_the_lowest_up(tmp_path
     assert asked == [("http://localhost:3000/health", 3.0), ("http://localhost:7890/health", 3.0)]
 
 
+class _Answer:
+    """What `urlopen` gives, as far as the probe reads it."""
+
+    def __init__(self, status: int | None = 200) -> None:
+        self.status = status
+
+    def __enter__(self) -> _Answer:  # noqa: PYI034
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+
+def _port_of(url: str) -> int:
+    return int(url.split(":")[2].split("/", maxsplit=1)[0])
+
+
+def test_main_skips_ports_that_fail_before_the_one_that_answers(tmp_path: Path) -> None:
+    """A refused port, a reset one, a non-HTTP one and a timeout, all lower, are skipped for the one that answers."""
+    failures = {
+        1000: ConnectionRefusedError("refused"),
+        2000: ConnectionResetError("reset"),
+        3000: http.client.BadStatusLine("SSH-2.0-not-http"),
+        4000: TimeoutError("timed out"),
+    }
+    asked: list[int] = []
+
+    def opener(url: str, *, timeout: float) -> _Answer:  # noqa: ARG001
+        asked.append(_port_of(url))
+        if _port_of(url) in failures:
+            raise failures[_port_of(url)]
+        return _Answer()
+
+    tables = _tables(tmp_path, _tcp(*[(_hex(port), "0A") for port in (5000, 4000, 3000, 2000, 1000)]))
+
+    assert main([], tables=tables, opener=opener) == 0
+    assert asked == [1000, 2000, 3000, 4000, 5000]
+
+
+def test_ok_is_false_for_a_port_that_never_answers() -> None:
+    """A socket that accepts and says nothing is no health, and does not hold the probe longer than its time."""
+    with _silent_socket() as port:
+        started = time.monotonic()
+        assert not ok(f"http://127.0.0.1:{port}/health", timeout=0.5)
+    assert time.monotonic() - started < 3
+
+
+def test_ok_is_false_for_a_port_that_is_no_http_server() -> None:
+    """A socket that answers a line that is no HTTP is no health."""
+    with _not_http() as port:
+        assert not ok(f"http://127.0.0.1:{port}/health", timeout=TIMEOUT)
+
+
+def test_the_time_is_a_total_not_one_per_socket_operation() -> None:
+    """A status line that arrives a byte at a time has no slow read, yet is cut at the total, as `curl --max-time`."""
+    with _dribbling(0.2) as port:  # about 40 bytes: 8 s in all, each read well inside the 1 s of a socket operation
+        started = time.monotonic()
+        assert not ok(f"http://127.0.0.1:{port}/health", timeout=1.0)
+        assert time.monotonic() - started < 3
+
+
 # --- a URL ----------------------------------------------------------------------------------------------------------
 
 
@@ -230,9 +337,36 @@ def test_url_mode_refused_and_not_a_url() -> None:
     assert not ok(f"http://127.0.0.1:{_free_port()}/", timeout=TIMEOUT)
 
 
-def test_too_many_arguments_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
-    """More than one argument is a usage error (2)."""
-    assert main(["http://a", "http://b"]) == 2
+@pytest.mark.parametrize("code", [301, 302, 307])
+def test_a_redirect_is_no_answer_of_health(code: int) -> None:
+    """A redirect is not followed (as `curl --fail` without `-L`), even where it leads to a 200."""
+    with _redirector(code) as port:
+        assert ok(f"http://127.0.0.1:{port}/health", timeout=TIMEOUT)  # the target itself
+        assert not ok(f"http://127.0.0.1:{port}/elsewhere", timeout=TIMEOUT)
+        assert main([f"http://127.0.0.1:{port}/elsewhere"], timeout=TIMEOUT) == 1
+
+
+@pytest.mark.parametrize("url", ["file:///etc/hosts", "data:,x", "ftp://localhost/", "localhost:7890/health", ""])
+def test_a_url_that_is_not_http_is_unhealthy_with_one_line_and_no_traceback(
+    url: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Only `http` and `https` are asked: `file:` and `data:` are refused before they are opened."""
+    assert main([url], timeout=TIMEOUT) == 1
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1
+    assert "unhealthy" in err
+    assert "Traceback" not in err
+
+
+def test_an_answer_without_an_integer_status_is_unhealthy() -> None:
+    """A response with no integer status (as `data:` gives) is no health, not a TypeError."""
+    assert not ok("http://localhost/", timeout=TIMEOUT, opener=lambda url, *, timeout: _Answer(None))  # noqa: ARG005
+
+
+def test_too_many_arguments_is_a_usage_error_that_exits_1(capsys: pytest.CaptureFixture[str]) -> None:
+    """More than one argument is a usage error, which exits 1: Docker reserves 2 for a `HEALTHCHECK`."""
+    assert main(["http://a", "http://b"]) == 1
     assert "usage" in capsys.readouterr().err
 
 
@@ -247,45 +381,56 @@ def test_a_proxy_in_the_environment_is_not_used(monkeypatch: pytest.MonkeyPatch)
 # --- as the image runs it -------------------------------------------------------------------------------------------
 
 
-def test_the_module_runs_as_a_command_and_imports_no_heavy_package() -> None:
-    """Run as `python -m`, the probe imports neither polars, pydantic nor a provider."""
-    code = (
-        "import json, runpy, sys\n"
-        "code = None\n"
-        "try:\n"
-        "    runpy.run_module('wetterdienst.ui.healthcheck', run_name='__main__')\n"
-        "except SystemExit as e:\n"
-        "    code = e.code\n"
-        "print(json.dumps({'code': code, 'modules': sorted(sys.modules)}))\n"
-    )
-    with _server(200, path="/ready") as port:
-        done = subprocess.run(  # noqa: S603
-            [sys.executable, "-c", code, f"http://127.0.0.1:{port}/ready"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,
-        )
-    assert done.returncode == 0, done.stderr
-    report = json.loads(done.stdout.splitlines()[-1])
-    assert report["code"] == 0
-    modules = set(report["modules"])
-    heavy = {"polars", "pydantic", "pydantic_core", "pydantic_settings", "numpy", "pandas", "fsspec", "aiohttp"}
-    assert not {m for m in modules if m.split(".")[0] in heavy}
-    assert not [m for m in modules if m.startswith("wetterdienst.provider")]
-    assert "wetterdienst.settings" not in modules
-    assert "__main__" in modules  # the module itself, run under that name
-
-
-def test_the_module_as_a_command_exits_1_for_a_refused_url() -> None:
-    """`python -m wetterdienst.ui.healthcheck <URL>` exits 1 and prints one line on stderr."""
-    done = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "wetterdienst.ui.healthcheck", f"http://127.0.0.1:{_free_port()}/health"],
+def _command(
+    *args: str,
+    cwd: Path | None = None,
+    flags: tuple[str, ...] = ("-P",),
+) -> subprocess.CompletedProcess[str]:
+    """Run `python <flags> -m wetterdienst.ui.healthcheck <args>`, as the image's `HEALTHCHECK` does."""
+    return subprocess.run(  # noqa: S603
+        [sys.executable, *flags, "-m", "wetterdienst.ui.healthcheck", *args],
         capture_output=True,
         text=True,
         check=False,
         timeout=60,
+        cwd=cwd,
     )
+
+
+def test_the_command_is_healthy_and_imports_no_heavy_package() -> None:
+    """Run as `python -P -m`, the probe exits 0 silently and imports neither polars, pydantic nor a provider."""
+    with _server(200, path="/ready") as port:
+        done = _command(f"http://127.0.0.1:{port}/ready", flags=("-P", "-X", "importtime"))
+
+    # `-X importtime` writes a line for every import to stderr: `import time:  self [us] | cumulative | name`
+    imported = {line.rsplit("|", 1)[1].strip() for line in done.stderr.splitlines() if line.startswith("import time:")}
+    assert done.returncode == 0
+    assert done.stdout == ""
+    assert "wetterdienst" in imported  # the probe is the package's module, run with `-m`
+    heavy = {"polars", "pydantic", "pydantic_core", "pydantic_settings", "numpy", "pandas", "fsspec", "aiohttp"}
+    assert not {name for name in imported if name.split(".")[0] in heavy}
+    assert not [name for name in imported if name.startswith("wetterdienst.provider")]
+    assert "wetterdienst.settings" not in imported
+
+
+def test_the_command_exits_1_for_a_refused_url() -> None:
+    """`python -P -m wetterdienst.ui.healthcheck <URL>` exits 1 and prints one line on stderr."""
+    done = _command(f"http://127.0.0.1:{_free_port()}/health")
+
     assert done.returncode == 1
     assert done.stdout == ""
     assert "unhealthy" in done.stderr
+
+
+def test_a_module_in_the_working_directory_does_not_shadow_the_standard_library(tmp_path: Path) -> None:
+    """With `-P` a `json.py` or an `http/` package in the working directory (the server's own) is not imported."""
+    marker = tmp_path / "marker"
+    shadow = f"from pathlib import Path\nPath({str(marker)!r}).write_text('imported')\nraise SystemExit(99)\n"
+    (tmp_path / "json.py").write_text(shadow)
+    (tmp_path / "http").mkdir()
+    (tmp_path / "http" / "__init__.py").write_text(shadow)
+    with _server(200, path="/ready") as port:
+        done = _command(f"http://127.0.0.1:{port}/ready", cwd=tmp_path)
+
+    assert done.returncode == 0, done.stderr
+    assert not marker.exists()

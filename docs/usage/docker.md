@@ -69,16 +69,19 @@ container and is healthy when `/health` answers on one of them. A server bound t
 is not reached that way, and the probe is meant for a container that runs one server, not one that
 shares the network namespace of the host or of another container (`--network host`).
 
-The probe is a module of the package, `python -m wetterdienst.ui.healthcheck [URL]`, which the image runs
+The probe is a module of the package, `python -P -m wetterdienst.ui.healthcheck [URL]`, which the image runs
 without an argument: it exits 0 when `/health` answers 2xx on one of the listening ports (lowest first, 3
-seconds each) and 1 otherwise, and prints nothing on success. With a URL it asks that URL only, so it also
+seconds each in all) and 1 otherwise, and prints nothing on success. A redirect is no answer of health (as
+for `curl --fail` without `-L`): only a 2xx of the URL itself counts. `-P` keeps the working directory, which the
+server's user can write to, off `sys.path`, so that a stray `json.py` there cannot shadow the standard library of the
+probe. With an `http` or `https` URL it asks that URL only, so it also
 serves where you want another path or a fixed port. The image has no curl: it was installed for the health
 check only, and the probe needs nothing but Python. A platform's command check that used to run curl in the
 container runs the probe instead. Coolify's "Container command" accepts only letters, digits, spaces and
 `- _ . / : = @ , +`, which this passes (a `python -c` one-liner does not):
 
 ```text
-python -m wetterdienst.ui.healthcheck http://localhost:3000/health
+python -P -m wetterdienst.ui.healthcheck http://localhost:3000/health
 ```
 
 The image's check stays on `/health` on purpose: it asks whether the process answers, and an unhealthy container is
@@ -94,7 +97,7 @@ services:
   backend:
     image: ghcr.io/earthobservations/wetterdienst
     healthcheck:
-      test: ["CMD", "python", "-m", "wetterdienst.ui.healthcheck", "http://localhost:7890/ready"]
+      test: ["CMD", "python", "-P", "-m", "wetterdienst.ui.healthcheck", "http://localhost:7890/ready"]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -117,17 +117,19 @@ EXPOSE 7890
 # image has no curl, awk or shell for it. It asks the port the server listens on (Coolify starts it on 3000,
 # the image on 7890), for a server on all interfaces or on loopback: it reads the listening TCP sockets of the
 # container (state 0A in /proc/net/tcp and tcp6, the port is hex), tries them from the lowest port up,
-# and is healthy when `/health` answers 2xx on any of them within 3 s, so a socket of another process that
+# and is healthy when `/health` answers 2xx on any of them, so a socket of another process that
 # is no HTTP server is skipped. A server bound to one container address is not reached as `localhost`,
 # and a container that shares the network namespace of the host or of another container (--network
 # host) lists the sockets of others: the probe is for a container that runs one server. With a URL it asks
-# that one only (`python -m wetterdienst.ui.healthcheck http://localhost:3000/ready`), which is what a
-# platform's command check can run. A cold start imports the dependencies,
+# that one only (`python -P -m wetterdienst.ui.healthcheck http://localhost:3000/ready`), which is what a
+# platform's command check can run. Each request has 3 s in all and a redirect is no answer of health. -P keeps the
+# working directory, which the server's user can write to, off sys.path: no stray json.py there shadows the standard
+# library of the probe. A cold start imports the dependencies,
 # which took 9 s once on a laptop and 1.5 s after, so --start-period leaves a slow disk or a small CPU
 # six times that before a failure counts, and --start-interval (Docker 25 and later) asks every second
 # until the first answer.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --start-interval=1s --retries=3 \
-    CMD ["python", "-m", "wetterdienst.ui.healthcheck"]
+    CMD ["python", "-P", "-m", "wetterdienst.ui.healthcheck"]
 
 # Default command: start restapi on port 7890
 CMD ["wetterdienst", "restapi", "--listen", "0.0.0.0:7890"]
