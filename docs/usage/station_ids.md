@@ -171,6 +171,12 @@ networks (a 502 at REST, exit 1 on the command line). With at least one it is th
 them too and carries the longest wait asked for (a 503 with `Retry-After` at REST, exit 1 on the command line), since the
 same search can succeed once the limit resets.
 
+The same holds for a search for `icao_id` alone (no `wmo_id` or `wigos_id`), as only the lists that hold ICAO codes
+(today DWD's MOSMIX, DMO and POI and FMI's observation) can answer it: if every one of them that was asked failed or was
+rate-limited, it is that error, whatever the other networks answered and with or without `provider` and `network`,
+since they cannot resolve the code and an empty list would read as no station having it. With a `wmo_id` or
+`wigos_id` among the ids the other networks answer, and the lists that failed are warnings.
+
 An MCP tool's answer is cut to 40,000 characters, as that of `stations` is, keeping the first rows, with an
 `answer-truncated` warning that tells to ask for fewer ids; `counts.stations_matched` still says how many were found.
 

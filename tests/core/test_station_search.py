@@ -842,6 +842,98 @@ def test_when_every_filtered_network_fails_the_lists_that_only_resolve_a_code_do
         find_stations_by_id(icao_id="EDDH", provider="noaa")
 
 
+# --- an ICAO search whose ICAO lists all failed (GH-4598) -------------------------------------------------------------
+
+
+#: Hamburg as the networks that hold no ICAO codes list it: the lists that hold them are the ones a test takes down
+WITHOUT_ICAO_LISTS = {name: rows for name, rows in HAMBURG.items() if name not in ICAO_LISTS}
+
+
+def _icao_lists_down(
+    error: BaseException | None = None, **others: list[dict[str, Any]] | BaseException
+) -> dict[str, list[dict[str, Any]] | BaseException]:
+    """Give the networks of a test whose lists that hold ICAO codes all fail, the others answering from `others`."""
+    return {name: error or NoInternetError(f"https://{name}.example/ is down") for name in ICAO_LISTS} | others
+
+
+@pytest.mark.parametrize("filters", [{}, {"provider": "noaa"}, {"provider": "dwd", "network": "observation"}])
+def test_an_icao_search_whose_every_icao_list_failed_is_an_upstream_error(
+    monkeypatch: pytest.MonkeyPatch, filters: dict[str, str]
+) -> None:
+    """The other networks answer, but cannot resolve a code: an empty list would read as no station having it."""
+    serve(monkeypatch, _icao_lists_down(**WITHOUT_ICAO_LISTS))
+
+    with pytest.raises(UpstreamError) as raised:
+        find_stations_by_id(icao_id="EDDH", **filters)
+
+    message = str(raised.value)
+    assert message.startswith(f"None of the {len(ICAO_LISTS)} lists that hold ICAO codes and were asked could be read")
+    assert all(name in message for name in ICAO_LISTS)
+    assert "noaa/ghcn" not in message
+
+
+def test_an_icao_search_with_a_429_among_the_failed_icao_lists_is_the_rate_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same search can succeed once the limit resets: the 429 with the longest wait, as for the whole search."""
+    failures = _icao_lists_down(**WITHOUT_ICAO_LISTS)
+    failures[ICAO_LISTS[0]] = ProviderRateLimitError("https://first.example/", "rate limited", 30)
+    failures[ICAO_LISTS[1]] = ProviderRateLimitError("https://second.example/", "rate limited", 45)
+    serve(monkeypatch, failures)
+
+    with pytest.raises(ProviderRateLimitError) as raised:
+        find_stations_by_id(icao_id="EDDH", provider="noaa")
+
+    assert raised.value.retry_after == 45
+    assert all(name in raised.value.reason for name in ICAO_LISTS)
+    assert "the longest wait asked for is 45 s" in raised.value.reason
+
+
+def test_an_icao_search_with_one_icao_list_answering_is_an_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One list that holds codes read is a search that knows something: the failed ones are warnings."""
+    serve(monkeypatch, _icao_lists_down(**WITHOUT_ICAO_LISTS) | {"dwd/mosmix": HAMBURG["dwd/mosmix"]})
+
+    result = find_stations_by_id(icao_id="EDDH")
+
+    assert ("dwd/observation", "01975", "wmo_id", "equivalent") in _rows(result)
+    assert [w["code"] for w in result.warnings] == ["network-failed"] * (len(ICAO_LISTS) - 1)
+
+
+def test_an_icao_search_with_a_wmo_number_keeps_the_warnings_when_the_icao_lists_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The other networks can answer a WMO number, so the failed lists stay warnings and the rows are theirs."""
+    serve(monkeypatch, _icao_lists_down(**WITHOUT_ICAO_LISTS))
+
+    result = find_stations_by_id(icao_id="EDDH", wmo_id="10147")
+
+    assert ("noaa/ghcn", "GM000010147", "wmo_id", "direct") in _rows(result)
+    assert [w["code"] for w in result.warnings] == ["network-failed"] * len(ICAO_LISTS)
+
+
+def test_an_icao_search_with_a_wigos_id_keeps_the_warnings_when_the_icao_lists_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A WIGOS identifier can be answered by the other networks as well."""
+    serve(monkeypatch, _icao_lists_down(**WITHOUT_ICAO_LISTS))
+
+    result = find_stations_by_id(icao_id="EDDH", wigos_id="0-20000-0-10147", provider="noaa")
+
+    assert ("noaa/ghcn", "GM000010147", "wmo_id", "equivalent") in _rows(result)
+    assert [w["code"] for w in result.warnings] == ["network-failed"] * len(ICAO_LISTS)
+
+
+def test_an_icao_search_with_a_wmo_or_wigos_id_only_does_not_need_the_icao_lists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rule is about codes: a WMO number search with the ICAO lists down is the answer of the others."""
+    serve(monkeypatch, _icao_lists_down(**WITHOUT_ICAO_LISTS))
+
+    result = find_stations_by_id(wmo_id="10147", provider="noaa")
+
+    assert [row["station_id"] for row in result.df.to_dicts()] == ["GM000010147"]
+
+
 def test_a_broken_network_outside_the_filter_is_neither_listed_nor_warned(monkeypatch: pytest.MonkeyPatch) -> None:
     """`provider=dwd` while a noaa network cannot be imported: the answer is DWD's alone."""
     serve(monkeypatch, HAMBURG)
