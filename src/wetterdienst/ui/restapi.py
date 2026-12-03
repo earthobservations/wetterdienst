@@ -154,7 +154,7 @@ from wetterdienst.ui.limits import (
     limits_of,
     selected_station_count,
 )
-from wetterdienst.ui.mcp import VALUES_TOOL_FORMAT, is_tool_request
+from wetterdienst.ui.mcp import PROVIDERS_TOOL_FORMAT, VALUES_TOOL_FORMAT, is_tool_request
 from wetterdienst.ui.middleware import RequestContextMiddleware, request_timeout, timeout_detail
 from wetterdienst.ui.problems import (
     PROBLEM_MEDIA_TYPE,
@@ -1894,9 +1894,22 @@ def coverage(
     return _catalogue_answer(http_request, json.dumps(cov, indent=4 if request.pretty else None))
 
 
-@router.get(
-    "/providers", response_model=ProvidersAnswer, tags=[TAG_CATALOGUE], responses=_revalidatable(last_modified=True)
-)
+#: `/api/providers` answers JSON, and with `format=compact` the compact text (GH-4513)
+_PROVIDERS_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **_revalidatable(last_modified=True),
+    200: {
+        **_revalidatable(last_modified=True)[200],
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 providers\n# producer: ...\n\n## providers\nprovider,...\n",
+            },
+        },
+    },
+}
+
+
+@router.get("/providers", response_model=ProvidersAnswer, tags=[TAG_CATALOGUE], responses=_PROVIDERS_RESPONSES)
 def providers(
     request: Annotated[ProvidersRequest, Query()],
     http_request: Request,
@@ -1920,7 +1933,16 @@ def providers(
 
     Nothing is downloaded and no credential is probed, so it answers at once. The resolutions, datasets and
     parameters of one network are `coverage`'s.
+
+    With `format=compact` the same data is a text of four tables, about half the characters (see the compact format
+    in the documentation): `providers` (a row each, its licence by key), `licenses` (each once, with the URL of its
+    terms), `networks` (a row each, with kind, extent, source and credit) and `credentials` (the networks that need
+    credentials; a network not listed needs none, so `auth` is false and `configured` true). A tool answers compact
+    when a call gives no `format`.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4513)
+        request = request.model_copy(update={"format": PROVIDERS_TOOL_FORMAT})
     begin_response()
 
     try:
@@ -1930,14 +1952,21 @@ def providers(
             status_code=404,
             detail=f"{e} Use {app.url_path_for('providers')} to list the providers.",
         ) from e
-    content = answer.model_dump_json(indent=4 if request.pretty else None)
+    compact = request.format == "compact"
+    # the compact text says when it was made to the minute: that is what the entity tag leaves out
+    retrieved = answer.metadata.retrieved_at
+    if compact:
+        from wetterdienst.io.compact import retrieved_text  # noqa: PLC0415
+
+        retrieved = retrieved_text(retrieved)
     return cached_json(
         http_request,
-        content,
+        answer.to_compact() if compact else answer.model_dump_json(indent=4 if request.pretty else None),
         cache_control=CATALOGUE_CACHE_CONTROL,
         last_modified=settings_changed_at(),
-        ignoring=[answer.metadata.retrieved_at],
+        ignoring=[retrieved],
         headers=catalogue_headers(answer.metadata),
+        media_type=COMPACT_MEDIA_TYPE if compact else "application/json",
     )
 
 

@@ -817,3 +817,213 @@ def values_text(
 ) -> str:
     """Write the answer of a values tool as compact text (`values_document`, `render`)."""
     return render(values_document(block, frame, stations, parameters, settings=settings, tool=tool))
+
+
+# ------------------------------------------------------------------------------------------------------- providers
+
+#: what the table of licences says of its keys, where a key is a `#N` or a name
+KEY_NOTE = "the SPDX id; #N tells two licences of one id apart; the name where there is none"
+#: what the header says where no network needs credentials, which a table of the networks that do would have said
+CREDENTIALS_NONE = "none needed (auth=false, configured=true for every network)"
+#: the credentials of a network that needs none: `auth` false, and `configured` true, since nothing is missing. A table
+#: lists the networks that differ, which is a handful of the 36
+CREDENTIALS_DEFAULT = (False, True)
+
+
+def _list_cell(items: Iterable[Any]) -> str:
+    """Write a list of words of a closed set (continents, country codes) as one cell, joined by `|`."""
+    return cell("|".join(str(item) for item in items))
+
+
+def _license_key(license_: Mapping[str, Any], taken: Mapping[str, Mapping[str, Any]]) -> str:
+    """Name a licence in the table of licences: its SPDX identifier or, where it has none, its name; a key is unique.
+
+    Two licences that share an identifier and differ in their name or terms (a provider's own text under a known
+    identifier) are told apart by a number, so that a provider's `license` cell is never read as the other's.
+    """
+    base = str(license_.get("spdx_id") or license_["name"])
+    key, count = base, 1
+    while key in taken and taken[key] != license_:
+        count += 1
+        key = f"{base}#{count}"
+    return key
+
+
+def _implied_spdx_id(key: str, license_: Mapping[str, Any]) -> str | None:
+    """Give the identifier a reader takes a licence to have without an `spdx_id` column.
+
+    The key without the number that tells it from another licence of the same identifier; none where the key is the
+    name, which a licence without an identifier is keyed by.
+    """
+    return None if key == license_["name"] else re.sub(r"#\d+$", "", key)
+
+
+def _licenses_table(providers: Sequence[Mapping[str, Any]]) -> tuple[Table | None, list[str | None]]:
+    """Write the licences of the providers once each, and give the key of every provider's (None where it has none).
+
+    Most providers publish under the same few licences; a row of each carried the name and the URL of the terms every
+    time. A licence's key is its SPDX identifier, and its name where it has none; a second licence of the same
+    identifier (a provider's own terms under a known identifier) is told apart by `#2`. The identifier is the key
+    without that number, none where the key is the name. A `spdx_id` column is there only where that does not say it
+    (an identifier that is also the name, or that ends in a number): the cell is then the identifier, empty for none.
+    """
+    taken: dict[str, Mapping[str, Any]] = {}
+    keys: list[str | None] = []
+    for provider in providers:
+        license_ = provider.get("license")
+        if not license_:
+            keys.append(None)
+            continue
+        key = _license_key(license_, taken)
+        taken[key] = license_
+        keys.append(key)
+    if not taken:
+        return None, keys
+    columns = ["license", "name", "url"]
+    with_id = any(_implied_spdx_id(key, license_) != license_.get("spdx_id") for key, license_ in taken.items())
+    if with_id:
+        columns.append("spdx_id")
+    rows = [
+        [cell(key), cell(license_["name"]), cell(license_["url"])]
+        + ([cell(license_.get("spdx_id"))] if with_id else [])
+        for key, license_ in taken.items()
+    ]
+    # said only where a key is not the SPDX id as it stands: a `#N`, or a name of a licence that has no identifier
+    unusual = any(key != license_.get("spdx_id") for key, license_ in taken.items())
+    attributes = [("key", KEY_NOTE)] if unusual else []
+    return Table("licenses", columns, rows, attributes), keys
+
+
+def _networks_table(providers: Sequence[Mapping[str, Any]]) -> tuple[Table | None, Table | None]:
+    """Write the networks, a row each, and the credentials of those that differ from the default (none, often).
+
+    The extent is in the row, not in a table of its own that the row names: the question the table answers most is
+    which networks reach a place, and a model that reads a row at a time answers it better than one that joins two
+    tables. `country_codes` is a column only where some network has any (a national network has none: the provider's
+    `country_code` is its).
+    """
+    rows: list[Mapping[str, Any]] = [
+        {**network, "provider": p["provider"]} for p in providers for network in p["networks"]
+    ]
+    if not rows:
+        return None, None
+    with_codes = any(row["extent"].get("country_codes") for row in rows)
+    columns = ["provider", "network", "kind", "scope", "continents", *(["country_codes"] if with_codes else [])]
+    columns += ["bbox", "date_required", "parameters", "url", "copyright"]
+    table_rows = [
+        [
+            cell(row["provider"]),
+            cell(row["network"]),
+            cell(row["kind"]),
+            cell(row["extent"]["scope"]),
+            _list_cell(row["extent"]["continents"]),
+            *([_list_cell(row["extent"].get("country_codes") or ())] if with_codes else []),
+            cell(" ".join(number(value) for value in row["extent"]["bbox"])),
+            cell(row["date_required"]),
+            cell(row["parameters"]),
+            cell(row["url"]),
+            cell(row["copyright"]),
+        ]
+        for row in rows
+    ]
+    differing = [row for row in rows if (row["auth"], row["configured"]) != CREDENTIALS_DEFAULT]
+    if not differing:
+        # said by a line of the header instead: an answer that says nothing of keys reads as "not reported"
+        return Table("networks", columns, table_rows), None
+    credentials = Table(
+        "credentials",
+        ["provider", "network", "auth", "configured"],
+        [
+            [cell(row["provider"]), cell(row["network"]), cell(row["auth"]), cell(row["configured"])]
+            for row in differing
+        ],
+        [("default", "auth=false configured=true, for a network not listed here")],
+    )
+    return Table("networks", columns, table_rows), credentials
+
+
+def retrieved_text(retrieved_at: str) -> str:
+    """Write when an answer was made as the header does, to the minute: the text a cache's entity tag leaves out."""
+    return stamp(_parse(retrieved_at), coarse=True)
+
+
+def catalogue_header(block: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Write the header of an answer about the library, from its `metadata` block (`CatalogueMetadata`).
+
+    The producer, when the answer was made (to the minute), the versions of the API and its schema, what the answer
+    counts, and the warnings, one line each. The terms of the data are the providers', in the tables.
+    """
+    producer = block["producer"]
+    lines: list[tuple[str, str]] = [
+        ("producer", text_value(f"{producer['name']} {producer['version']}, doi {producer['doi']}")),
+        ("retrieved", retrieved_text(block["retrieved_at"])),
+        ("api_version", text_value(str(block["api_version"]))),
+        ("schema_version", text_value(str(block["schema_version"]))),
+        ("counts", text_value(" ".join(f"{key}={value}" for key, value in block["counts"].items()))),
+    ]
+    warnings = block.get("warnings") or []
+    if not warnings:
+        lines.append(("warnings", "none"))
+    lines += [(f"warning {_code(w['code'])}", text_value(warning_text(w))) for w in warnings]
+    return lines
+
+
+def providers_document(answer: Mapping[str, Any]) -> Document:
+    """Build the answer of the `providers` tool: the header, the providers, their licences, the networks.
+
+    Args:
+        answer: The JSON of `/api/providers` as a dict (`ProvidersAnswer.model_dump(mode="json")`): the `metadata`
+            block and the `providers`, each with its `networks`. Nothing the JSON has is left out but what the
+            header words more shortly (`retrieved_at` to the minute, the producer's repository and documentation).
+
+    The tables: `providers` (a row each, its licence by key), `licenses` (each once, its name and the URL of its
+    terms), `networks` (a row each, its provider, kind, extent, source and credit), and `credentials` for the
+    networks that need some, which a line of the header (`credentials: none needed`) says instead where there are none.
+    The last line counts the networks.
+
+    """
+    providers: Sequence[Mapping[str, Any]] = answer["providers"]
+    licenses, keys = _licenses_table(providers)
+    networks, credentials = _networks_table(providers)
+    provider_rows = [
+        [
+            cell(p["provider"]),
+            cell(p["name_short"]),
+            cell(p["name_english"]),
+            cell(p["name_local"]),
+            cell(p["country"]),
+            cell(p["country_code"]),
+            cell(key),
+            cell(p["attribution"]),
+        ]
+        for p, key in zip(providers, keys, strict=True)
+    ]
+    tables: list[Table] = []
+    if provider_rows:
+        tables.append(
+            Table(
+                "providers",
+                [
+                    "provider",
+                    "name_short",
+                    "name_english",
+                    "name_local",
+                    "country",
+                    "country_code",
+                    "license",
+                    "attribution",
+                ],
+                provider_rows,
+            )
+        )
+    tables += [table for table in (licenses, networks, credentials) if table is not None]
+    header = catalogue_header(answer["metadata"])
+    if networks is not None and credentials is None:
+        at = next(i for i, (key, _) in enumerate(header) if key == "counts") + 1
+        header.insert(at, ("credentials", CREDENTIALS_NONE))
+    return Document("providers", header, tables, len(networks.rows) if networks else 0)
+
+
+def providers_text(answer: Mapping[str, Any]) -> str:
+    """Write the answer of the `providers` tool as compact text (`providers_document`, `render`)."""
+    return render(providers_document(answer))

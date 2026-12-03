@@ -954,7 +954,9 @@ format takes is a `TypeError` too, and the formats by surface are in the table o
 
 `indent` defaults to 4 (`True` is 4, `False` or `None` writes the JSON on one line); `with_metadata` and `with_stations` default to `False`.
 `ValuesResult` alone has `to_compact(with_metadata=False)` and `to_format("compact")`, [the compact format](compact.md): the
-other results refuse `compact` from `to_format` as an unknown format, listing the ones they have.
+other results refuse `compact` from `to_format` as an unknown format, listing the ones they have. The answer of
+`wetterdienst.ui.providers.get_providers()` is no result, and has `to_compact()` of its own (the [providers
+tables](compact.md#providers)).
 `with_stations` adds a `stations` block to the values results: `df_stations`, the stations that have a row in the result, one for each resolution, dataset and station that has rows (a row of nulls is a row). A station of the request that returned no rows is not in it, nor is one whose rows `filtered_by_date` or `filtered_by_sql` cut away, and the block is an empty list where no row is left; the stations of the request are `result.stations.df`. Where the wide shape merged several datasets of a resolution into one row, which names no dataset, it has an entry for each of the datasets. In `HistoryResult` it lists the stations of the request.
 `to_dict` and `to_ogc_feature_collection` return dictionaries typed as `StationsDict`, `ValuesDict`,
 `InterpolatedValuesDict`, `SummarizedValuesDict` and `HistoryDict`, and the `...OgcFeatureCollection` of each, which

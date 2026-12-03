@@ -183,12 +183,14 @@ def cached_json(
     last_modified: dt.datetime | None = None,
     ignoring: Iterable[str] = (),
     headers: Mapping[str, str] | None = None,
+    media_type: str = "application/json",
 ) -> Response:
     """Answer with JSON and its cache headers, or with the 304 where the request holds it already.
 
-    `headers` are the headers beyond the cache's that the 200 carries; the 304 leaves them out.
+    `headers` are the headers beyond the cache's that the 200 carries; the 304 leaves them out. `media_type` is
+    that of a text the route answers in place of JSON (the compact format of `/api/providers`).
     """
     checked = validators(request, content, cache_control=cache_control, last_modified=last_modified, ignoring=ignoring)
     if checked.matched:
         return checked.not_modified()
-    return Response(content=content, media_type="application/json", headers={**(headers or {}), **checked.headers})
+    return Response(content=content, media_type=media_type, headers={**(headers or {}), **checked.headers})

@@ -119,16 +119,18 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values` offers ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values` and `providers` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values` is `compact` (the other tools answer `json`; REST, the
-command line and Python keep `json` for `values` too); `format=json` asks for the JSON, and a long `csv` goes through
-the context of the assistant. The structured content of a `compact` answer is the text alone, with
+model the structured content alone. The default of `values` and of `providers` is `compact` (the other tools answer
+`json`; REST, the command line and Python keep `json` for these two too); `format=json` asks for the JSON, and a long
+`csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
 no sentence in front: its header carries the licence, the credit line, the processing note and the warnings
-(the `_meta` of the result has them too). It is about a tenth of the JSON, so a long series fits in the answer budget.
-A client that parses the answer of `values` as JSON passes `format=json`.
+(the `_meta` of the result has them too; the `providers` text has each provider's terms in its tables, as its JSON has).
+The text of `values` is about a tenth of the JSON, so a long series fits in the answer budget; that of `providers` is
+12,266 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it).
+A client that parses the answer of `values` or `providers` as JSON passes `format=json`.
 
 ### What a tool does not take
 
@@ -280,7 +282,7 @@ An answer over the budget is cut, not refused, and says so:
   parameters), no request can give them, so the note does not offer one and names `glossary` for what a parameter
   means. The answer keeps its shape. It has no `metadata` block and takes no key beside the resolutions, so the note is
   the start of the `description` of the first resolution; a JSON answer reaches a client as its body alone, so no header
-  carries it. `providers` is not cut: it is 20,000 characters for all providers together.
+  carries it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together.
 
 - **`alerts`** is mostly polygons and lists of areas: a warning for a coast is 80,000 characters, and the answer for
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can

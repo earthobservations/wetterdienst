@@ -517,14 +517,17 @@ Usage: wetterdienst providers [OPTIONS]
   `values` refuse), `extent`, source `url`, whether they need credentials (`auth`) and have them
   (`configured`), whether a request has to give a date and their number of parameters. Nothing is
   downloaded and no credential is probed. `coverage` lists the resolutions, datasets and parameters
-  of one network.
+  of one network. With --format=compact the same data is a text of tables, about half the size.
 
 Options:
-  --provider TEXT  Only this provider. Without it, every provider. Example: dwd
-  --debug BOOLEAN  Log at debug level. Default: false
-  --quiet BOOLEAN  Log errors and warnings about the answer only: no progress. Not with --debug.
-                   Default: false
-  --help           Show this message and exit.
+  --provider TEXT          Only this provider. Without it, every provider. Example: dwd
+  --format [json|compact]  Output format: json, or compact (a header and the tables of the
+                           providers, their licences and their networks, about half the characters
+                           of the JSON). Default: json
+  --debug BOOLEAN          Log at debug level. Default: false
+  --quiet BOOLEAN          Log errors and warnings about the answer only: no progress. Not with
+                           --debug. Default: false
+  --help                   Show this message and exit.
 
 
 $ wetterdienst radar --help

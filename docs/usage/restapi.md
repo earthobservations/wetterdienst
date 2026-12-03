@@ -891,7 +891,9 @@ http localhost:7890/api/providers
 http localhost:7890/api/providers provider==dwd
 ```
 
-The command line is `wetterdienst providers [--provider dwd]` and the MCP tool is `providers`. They are the one
+`format=compact` answers [a text of tables](compact.md#providers) in about 58 % of the characters. The command line is
+`wetterdienst providers [--provider dwd] [--format compact]` and the MCP tool is `providers`, which answers `compact`
+where a call gives no `format`. They are the one
 overview: `coverage` without a provider and network, which listed every provider and network until 1.0.0, is refused
 with an error that names `providers` (a 400 problem, a usage error, a tool error), and `datasets` of `providers`, which
 listed the resolutions and datasets of each network, is gone: those are `coverage` of one network, below.
@@ -1970,7 +1972,10 @@ station and dataset with the unit in its column line, and an empty cell is no va
 to `rows` as `json` is, not streamed; `# end rows=` counts the readings (the rows of the long form, whatever `shape` is);
 `shape` and `with_stations` do not apply; `with_metadata` adds the settings, the
 parameters and the legend as tables. The headers of the other formats (`X-Wetterdienst-License`, `Link`, ...) are
-sent as well. No other route has it yet: they refuse it as an unknown `format`.
+sent as well. `providers` answers `format=compact` too (`GET /api/providers?format=compact`): the same media type, a
+header with the time, the counts and the warnings, and the tables `providers`, `licenses` (each licence once),
+`networks` and `credentials`, 58 % of the characters of the JSON, with the same cache headers and `ETag` as the JSON
+(the minute of `# retrieved:` is not part of the tag). No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming
 

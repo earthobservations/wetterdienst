@@ -41,10 +41,10 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: tools shows, 27,780 with what `unit_targets` says of its quantities, GH-4319, 27,784 with the list that
 #: `stations` of four shows, GH-4318, and 28,663 with the facts the schemas lacked: the lead times of `issues`, the
 #: default of `min_severity`, the time zone of `timestamp` and that a `csv` has no unit, GH-4319, 28,861 with
-#: the `version` of `kostra` and what 2010R stops at in its `duration`, GH-4593, and 28,978 with the `provider` and
-#: `network` that `station_ids` takes, which 13 of 20 Haiku runs passed and were refused, GH-4319). Raise it only for
-#: a text a model needs
-CEILING = 29_000
+#: the `version` of `kostra` and what 2010R stops at in its `duration`, GH-4593, 28,978 with the `provider` and
+#: `network` that `station_ids` takes, which 13 of 20 Haiku runs passed and were refused, GH-4319, and 29,079 with the
+#: `format` of `providers`, whose default is the compact text, GH-4513). Raise it only for a text a model needs
+CEILING = 29_150
 
 
 def _rest_description(tool: str, option: str) -> str:

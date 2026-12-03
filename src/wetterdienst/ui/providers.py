@@ -102,6 +102,17 @@ class ProvidersAnswer(BaseModel):
     metadata: CatalogueMetadata
     providers: list[Provider]
 
+    def to_compact(self) -> str:
+        """Write the answer as compact text (`wetterdienst.io.compact`, GH-4513), in about half the characters.
+
+        A header (when it was made, what it counts, the warnings) and the tables `providers`, `licenses` (each once),
+        `networks` and, for a network that needs credentials, `credentials`. It is what `format=compact` of
+        `/api/providers` and of `wetterdienst providers` answers, and the answer of the MCP tool.
+        """
+        from wetterdienst.io.compact import providers_text  # noqa: PLC0415
+
+        return providers_text(self.model_dump(mode="json"))
+
 
 def _network(provider: str, network: str) -> tuple[ProviderNetwork, MetadataModel | None] | None:
     """Describe a network, or None where it cannot be imported on this server: it is left out, and told as a warning."""

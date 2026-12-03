@@ -296,7 +296,8 @@ def test_the_mcp_tool_is_the_endpoint() -> None:
 
     async def call() -> dict[str, Any]:
         async with Client(build_mcp_server(restapi.app)) as client:
-            return (await client.call_tool("providers", {"provider": "dwd"})).structured_content or {}
+            result = await client.call_tool("providers", {"provider": "dwd", "format": "json"})
+            return (result.structured_content or {}).get("result", {})
 
     answer = asyncio.run(call())
     assert answer["providers"][0]["provider"] == "dwd"
@@ -414,7 +415,8 @@ def test_the_mcp_tool_has_the_extent() -> None:
 
     async def call() -> dict[str, Any]:
         async with Client(build_mcp_server(restapi.app)) as client:
-            return (await client.call_tool("providers", {"provider": "dwd"})).structured_content or {}
+            result = await client.call_tool("providers", {"provider": "dwd", "format": "json"})
+            return (result.structured_content or {}).get("result", {})
 
     networks = {n["network"]: n for n in asyncio.run(call())["providers"][0]["networks"]}
     assert networks["mosmix"]["extent"]["scope"] == "global"

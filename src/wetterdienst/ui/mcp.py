@@ -83,6 +83,13 @@ _TOOL_REQUEST_SCOPE_KEY = "wetterdienst.mcp_tool_request"
 #: line and Python keep `json`.
 VALUES_TOOL_FORMAT = "compact"
 
+#: the same for the `providers` tool (GH-4513): answered in it by a tool's request that gives no `format`, set in the
+#: route of `providers`, and the default of the tool's schema (`_slim_format`)
+PROVIDERS_TOOL_FORMAT = "compact"
+
+#: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
+_TOOL_FORMAT_DEFAULTS = {"values": VALUES_TOOL_FORMAT, "providers": PROVIDERS_TOOL_FORMAT}
+
 
 def is_tool_request(scope: MutableMapping[str, Any]) -> bool:
     """Tell whether an ASGI request is an MCP tool's in-process request to the REST app.
@@ -509,6 +516,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "format",
+        "providers",
+        "d31b649be804",
+        "`compact` is a text of tables. "
+        f"Default of this tool: {PROVIDERS_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
         "stations",
         "5ac1c33f132b",
         "Output format. One body in every format: a request estimated above the server's row limit (`rows`) is "
@@ -789,10 +803,11 @@ def _answers_of_tools(spec: dict[str, Any]) -> dict[str, str]:
 
 
 def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
-    """Leave a tool's `format` its data formats, and give the `values` tool the default of its own (GH-4445).
+    """Leave a tool's `format` its data formats, and give the `values` and `providers` tools the default of their own.
 
-    The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT`, which its route
-    answers for a tool's request that gives no `format`; the schema and the description say so for the model.
+    The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
+    `providers` `PROVIDERS_TOOL_FORMAT` (GH-4513), which their routes answer for a tool's request that gives no
+    `format`; the schema and the description say so for the model.
     """
     schema = parameter.get("schema", {})
     if "enum" in schema:
@@ -800,13 +815,27 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     for holder in (schema, parameter):
         if "description" in holder:
             holder["description"] = _CHART_CLAUSE.sub("", holder["description"])
-    if tool == "values":
-        schema["default"] = VALUES_TOOL_FORMAT
+    if (default := _TOOL_FORMAT_DEFAULTS.get(tool or "")) is not None:
+        schema["default"] = default
         for holder in (schema, parameter):
             if "description" in holder:
-                holder["description"] += (
-                    f" Default of this tool: {VALUES_TOOL_FORMAT}; pass json only when the JSON is needed."
-                )
+                holder["description"] += f" Default of this tool: {default}; pass json only when the JSON is needed."
+
+
+def _admit_text_answer(operation: dict[str, Any]) -> None:
+    """Let the output schema of a tool that answers text by default admit a string beside its JSON (GH-4513).
+
+    The compact text is the structured content `{"result": <text>}` of the tool, which a schema of the JSON object alone
+    refuses. The REST document keeps the schema of its JSON, as this is a copy: the compact text is another media
+    type of the route there, which is what REST declares for it. `values` has the string in its response model already.
+    """
+    content = operation.get("responses", {}).get("200", {}).get("content", {}).get("application/json")
+    if content is None:
+        return
+    schema = content["schema"]
+    if any(member == {"type": "string"} for member in schema.get("anyOf", [])):
+        return
+    content["schema"] = {"anyOf": [schema, {"type": "string"}]}
 
 
 def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
@@ -826,6 +855,8 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(operation, dict) or "parameters" not in operation:
                 continue
             tool = _TOOL_NAMES.get(operation.get("operationId"))
+            if tool in _TOOL_FORMAT_DEFAULTS:
+                _admit_text_answer(operation)
             kept = []
             for parameter in operation["parameters"]:
                 if parameter.get("in") == "query" and parameter.get("name") in _REST_ONLY_ARGUMENTS:
@@ -1033,7 +1064,7 @@ does not state it: not a reading, not a mean.""",
     ),
     _ToolDescription(
         "providers",
-        "cdfadf7b827c",
+        "d90569d5c2a2",
         """\
 List the providers and their networks, and describe what each provider is: name, country, licence, credit line.
 
@@ -1048,7 +1079,10 @@ and has them (`configured`), and whether a request has to give a date (`date_req
 `alerts` and `storm_cells` are standalone (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`): the other tools answer \
 404 for them. `configured` says only whether the credentials are present; whether the provider accepts them is not \
 checked here, `auth` does, for one network. Nothing is downloaded, so it answers at once; the parameters of one \
-network are `coverage`'s.""",
+network are `coverage`'s.
+
+Answers compact text by default (format=json for the JSON): tables of providers, licenses, networks and \
+credentials.""",
     ),
     _ToolDescription(
         "glossary",

@@ -363,3 +363,139 @@ def differences(got: dict, want: dict) -> list[str]:
         elif found[1] != wanted[1]:
             problems.append(f"flags {key}: {found[1]!r} != {wanted[1]!r}")
     return problems
+
+
+# ------------------------------------------------------------------------------------- the providers answer
+
+#: the default of a network that the table of `credentials` does not list: it needs none, so nothing is missing
+CREDENTIALS_DEFAULT = (False, True)
+
+
+def _column(table: Table, name: str) -> int | None:
+    """Find a column of a table by its name, None if it has none: a reader ignores a column it does not know."""
+    return table.columns.index(name) if name in table.columns else None
+
+
+def _records(table: Table | None) -> list[dict[str, str | None]]:
+    """Read the rows of a table as records by column name (an empty cell is None); no table is no rows."""
+    if table is None:
+        return []
+    return [dict(zip(table.columns, row, strict=True)) for row in table.rows]
+
+
+def _find(parsed: Parsed, heading: str) -> Table | None:
+    """Find the table with exactly this heading, None where the answer has none (a table without rows is left out)."""
+    return next((t for t in parsed.tables if t.heading == heading), None)
+
+
+def _number(text: str) -> int | float:
+    """Read a number as the JSON has it: a whole one is an integer."""
+    return int(text) if re.fullmatch(r"-?\d+", text) else float(text)
+
+
+def _words(text: str | None) -> list[str]:
+    """Read a list of words of a closed set (continents, country codes): joined by `|`, an empty cell is none."""
+    return text.split("|") if text else []
+
+
+def _spdx_id_of(record: dict[str, str | None], has_column: bool) -> str | None:  # noqa: FBT001
+    """Read the SPDX identifier of a licence: the column where there is one, else the key without its `#2`, or none."""
+    if has_column:
+        return record["spdx_id"]
+    key = record["license"] or ""
+    return None if key == record["name"] else re.sub(r"#\d+$", "", key)
+
+
+def providers(parsed: Parsed) -> dict[str, Any]:
+    """Read the answer of `providers` back into the JSON it stands for, but for what the header words more shortly.
+
+    The `metadata` has `api_version`, `schema_version`, `retrieved_at` (to the minute, in the text of the header), the
+    producer's `name`, `version` and `doi`, the `counts` and the `warnings` as `(code, text)`. A provider is its row of
+    `providers`, its `license` read from the table of `licenses` by key, and its `networks`: the rows of the table of
+    `networks` that name it, in order, each with `auth` and `configured` of the table of `credentials` or the default.
+    """
+    if parsed.tool != "providers":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    producer = re.fullmatch(r"(\S+) (\S+), doi (\S+)", parsed.get("producer") or "")
+    if producer is None:
+        msg = "the producer line is not '<name> <version>, doi <doi>'"
+        raise FormatError(msg)
+    counts = {}
+    for item in (parsed.get("counts") or "").split():
+        key, _, value = item.partition("=")
+        counts[key] = int(value)
+    license_table = _find(parsed, "licenses")
+    has_spdx_column = license_table is not None and "spdx_id" in license_table.columns
+    licenses = {
+        record["license"]: {
+            "spdx_id": _spdx_id_of(record, has_spdx_column),
+            "name": record["name"],
+            "url": record["url"],
+        }
+        for record in _records(license_table)
+    }
+    credential_table = _find(parsed, "credentials")
+    has_networks = _find(parsed, "networks") is not None
+    if has_networks and credential_table is not None and credential_table.attribute("default") is None:
+        msg = "a table `credentials` without its default"
+        raise FormatError(msg)
+    # no network differs: the header says none needs credentials, with the default's two values
+    none_needed = parsed.get("credentials") == "none needed (auth=false, configured=true for every network)"
+    if has_networks and credential_table is None and not none_needed:
+        msg = "an answer with networks says what credentials they need: a header line or a table `credentials`"
+        raise FormatError(msg)
+    credentials = {
+        (record["provider"], record["network"]): (record["auth"] == "true", record["configured"] == "true")
+        for record in _records(credential_table)
+    }
+    networks: dict[str | None, list[dict[str, Any]]] = {}
+    for record in _records(_find(parsed, "networks")):
+        extent: dict[str, Any] = {
+            "scope": record["scope"],
+            "continents": _words(record["continents"]),
+            "bbox": [_number(part) for part in (record["bbox"] or "").split(" ")],
+        }
+        if record.get("country_codes"):
+            extent["country_codes"] = _words(record["country_codes"])
+        auth, configured = credentials.get((record["provider"], record["network"]), CREDENTIALS_DEFAULT)
+        networks.setdefault(record["provider"], []).append(
+            {
+                "network": record["network"],
+                "kind": record["kind"],
+                "extent": extent,
+                "url": record["url"],
+                "copyright": record["copyright"],
+                "auth": auth,
+                "configured": configured,
+                "date_required": record["date_required"] == "true",
+                "parameters": int(record["parameters"] or "0"),
+            }
+        )
+    rows = []
+    for record in _records(_find(parsed, "providers")):
+        key = record["license"]
+        rows.append(
+            {
+                "provider": record["provider"],
+                "name_short": record["name_short"],
+                "name_local": record["name_local"],
+                "name_english": record["name_english"],
+                "country": record["country"],
+                "country_code": record["country_code"],
+                "license": None if key is None else licenses[key],
+                "attribution": record["attribution"],
+                "networks": networks.get(record["provider"], []),
+            }
+        )
+    return {
+        "metadata": {
+            "api_version": parsed.get("api_version"),
+            "schema_version": parsed.get("schema_version"),
+            "retrieved_at": parsed.get("retrieved"),
+            "producer": {"name": producer.group(1), "version": producer.group(2), "doi": producer.group(3)},
+            "counts": counts,
+            "warnings": [] if parsed.get("warnings") == "none" else parsed.warnings(),
+        },
+        "providers": rows,
+    }
