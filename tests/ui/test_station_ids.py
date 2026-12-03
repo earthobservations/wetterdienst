@@ -734,6 +734,33 @@ def test_rest_when_every_network_that_was_asked_fails_it_is_a_502(monkeypatch: p
     # the problem does not repeat the provider's text, as for every upstream failure: the log and the error name them
 
 
+def test_rest_an_icao_search_whose_every_icao_list_failed_is_a_502_whatever_the_others_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`icao_id=EDDH provider=noaa` with the lists that hold codes down is no `200` with no rows (GH-4598)."""
+    icao_lists = {
+        "dwd/mosmix": exceptions.NoInternetError("https://mosmix.example/ is down"),
+        "dwd/dmo": exceptions.NoInternetError("https://dmo.example/ is down"),
+        "dwd/poi": exceptions.NoInternetError("https://poi.example/ is down"),
+        "fmi/observation": exceptions.NoInternetError("https://fmi.example/ is down"),
+    }
+    serve(monkeypatch, {**icao_lists, "noaa/ghcn": [station("GM000010147", wmo_id="10147")]})
+    client = TestClient(restapi.app, raise_server_exceptions=False)
+
+    response = client.get("/api/v1/station-ids", params={"icao_id": "EDDH", "provider": "noaa"})
+
+    assert response.status_code == 502, response.text
+    assert response.json()["type"] == "urn:wetterdienst:problem:upstream-failed"
+    assert "Retry-After" in response.headers
+
+    # with a WMO number as well the other network answers, and the lists that failed are warnings
+    response = client.get("/api/v1/station-ids", params={"icao_id": "EDDH", "wmo_id": "10147", "provider": "noaa"})
+
+    assert response.status_code == 200, response.text
+    assert [row["station_id"] for row in response.json()["stations"]] == ["GM000010147"]
+    assert {w["code"] for w in response.json()["metadata"]["warnings"]} == {"network-failed"}
+
+
 def test_rest_a_network_that_answers_429_is_a_warning_and_the_others_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     """One provider's 429 is a 200 with the others' rows and a warning that names it and its wait (GH-4303)."""
     serve(

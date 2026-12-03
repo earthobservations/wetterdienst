@@ -33,6 +33,13 @@ down (GH-4303). Only if every network that was asked failed or was rate-limited 
 them it is the `ProviderRateLimitError` (the longest wait of them), not the `UpstreamError`, since the same search can
 succeed once the limit resets. A single request of one provider keeps the rule: a 429 is never swallowed.
 
+The rule holds for the lists that can answer the question as well (GH-4598): a search for ICAO codes alone (no WMO
+number or WIGOS identifier) can be answered by a list that holds ICAO codes and by none other, so if every one of those
+that was asked failed or was rate-limited it raises the same errors, whatever the other networks answered, with or
+without a `provider` or `network`: with no list that holds them read, the search knows nothing of the code and an empty
+answer would say that no station has it. With a WMO number or WIGOS identifier among the ids the other networks can
+answer, and the lists that failed are warnings.
+
 The hits of a network whose list names stations that have no data (`noaa/ghcn`, read without its inventory) are
 checked one by one for the file of the station, and a station with none is no row. A check that cannot be made, a 429
 included, keeps the row and is a warning.
@@ -568,11 +575,14 @@ def find_stations_by_id(
             unknown provider or network, or one that publishes no ids with its stations); nothing is read. The
             message lists the networks that can be searched.
         TypeError: an id is neither a text nor a number.
-        UpstreamError: every network that was asked failed, so that the search knows nothing: it names them. A network
-            that fails while others answer is a warning of the answer.
+        UpstreamError: every network that was asked failed, so that the search knows nothing: it names them. So does a
+            search for `icao_id` alone (no `wmo_id` or `wigos_id`) in which every list that holds ICAO codes and was
+            asked failed, whatever the other networks answered. A network that fails while others answer is a warning
+            of the answer.
         ProviderRateLimitError: every network that was asked failed or was rate-limited (a 429), and at least one was
-            rate-limited: it carries the longest wait asked for. A network that answers 429 while others answer is a
-            `network-rate-limited` warning of the answer.
+            rate-limited: it carries the longest wait asked for; the same for the lists that hold ICAO codes of a
+            search for `icao_id` alone. A network that answers 429 while others answer is a `network-rate-limited`
+            warning of the answer.
 
     """
     if wmo_id is None and wigos_id is None and icao_id is None:
@@ -616,6 +626,14 @@ def find_stations_by_id(
     _raise_if_nothing_was_read(
         [outcome for outcome in outcomes if (outcome.network.provider, outcome.network.network) in answered]
     )
+    if icao_ids and not wmo_ids and not wigos_ids:
+        # only a list that holds ICAO codes can resolve them: if all of those failed, an empty answer would read as no
+        # station having the code, whichever other networks answered (GH-4598). With a WMO or WIGOS id the others can
+        # answer, and the failed lists stay warnings
+        _raise_if_nothing_was_read(
+            [outcome for outcome in outcomes if "icao_id" in outcome.network.ids],
+            asked_of="lists that hold ICAO codes and were asked",
+        )
 
     stations = pl.concat(frames, how="vertical_relaxed") if frames else _empty(with_match=False)
     if stations.is_empty():
@@ -643,7 +661,7 @@ def find_stations_by_id(
     )
 
 
-def _raise_if_nothing_was_read(outcomes: list[_Outcome]) -> None:
+def _raise_if_nothing_was_read(outcomes: list[_Outcome], *, asked_of: str = "networks that were asked") -> None:
     """Raise the error of a search in which every network that was asked failed or was rate-limited.
 
     An answer of no station, with a warning for each network, would read as there being no such station: an outage is
@@ -651,7 +669,7 @@ def _raise_if_nothing_was_read(outcomes: list[_Outcome]) -> None:
     today, a 503 with `Retry-After`), which carries the longest wait of the 429s, since the search is worth repeating
     once all of them have reset; with none it is the `UpstreamError` that names the networks. A network that is merely
     not configured was never asked and does not count; with none asked at all (no key is held and nothing else
-    declares a list) there is nothing that failed.
+    declares a list) there is nothing that failed. `asked_of` names what the outcomes are, for the message.
     """
     asked = [outcome for outcome in outcomes if outcome.network.status != "not-configured"]
     if not asked or any(outcome.network.status == "searched" for outcome in asked):
@@ -661,13 +679,13 @@ def _raise_if_nothing_was_read(outcomes: list[_Outcome]) -> None:
     )
     limited = [outcome.rate_limit for outcome in asked if outcome.rate_limit is not None]
     if not limited:
-        msg = f"None of the {len(asked)} networks that were asked could be read, so nothing is known of the id: {named}"
+        msg = f"None of the {len(asked)} {asked_of} could be read, so nothing is known of the id: {named}"
         raise UpstreamError(msg)
     waits = [error.retry_after for error in limited if error.retry_after]
     longest = max(waits) if waits else None
     again = f"; the longest wait asked for is {longest} s" if longest else ""
     reason = (
-        f"None of the {len(asked)} networks that were asked could be read, {len(limited)} of them because the "
+        f"None of the {len(asked)} {asked_of} could be read, {len(limited)} of them because the "
         f"provider limits how often this installation asks, so nothing is known of the id: {named}{again}"
     )
     raise ProviderRateLimitError(limited[0].url, reason, longest)

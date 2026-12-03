@@ -180,6 +180,12 @@ Types of changes:
 
 ### Fixed
 
+- `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every list that
+  holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
+  `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429
+  among them, where it answered an empty list with `network-failed` warnings, which read as no
+  station having the code. With a WMO number or WIGOS identifier in the search, and where a list
+  that holds codes answered, it is unchanged (GH-4598)
 - The "Did you mean" hint of an unknown parameter name no longer answers a statistic with another.
   A name that states one (a leading `min(`, `max(`, `mean(` or `sum(`, as Frost's codes write
   them, or a last token `_min`, `_max`, `_mean` or `_sum`) is answered with a parameter that has

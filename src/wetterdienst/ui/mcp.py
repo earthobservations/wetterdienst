@@ -1040,7 +1040,7 @@ of the array. `metadata.search` is, in compact text, the `search` header lines a
     ),
     _ToolDescription(
         "station_ids",
-        "d260c7ab1631",
+        "55033848dd9c",
         """\
 Find one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it.
 
@@ -1057,11 +1057,11 @@ no ICAO code. `matched_by` says which id of the station matched (`wmo_id`, `wigo
 whether it was the id asked for (`direct`) or one equivalent to it (`equivalent`).
 
 The first search reads those networks' station lists, about 30 MB: it takes about 9 s on a good connection and \
-longer on a slow one or when a provider is slow; the same search again takes about a second, from the server's \
+longer on a slow one; the same search again takes about a second, from the server's \
 cache. Do not repeat it within a conversation. A network that cannot be read is left out and named in `warnings` \
-and in `searched`; if every one failed the answer is an error (a 502, or a 503 with `Retry-After` for rate \
-limits), never an empty list. No row means no listed station has the id, not an error. An answer over 40,000 \
-characters is cut (`answer-truncated`): ask for fewer ids.""",
+and in `searched`; if every one failed (for `icao_id` alone, every ICAO list), it is an \
+error (a 502, or a 503 with `Retry-After` for rate limits), never an empty list. No row means no listed \
+station has the id, not an error. An answer over 40,000 characters is cut (`answer-truncated`): ask for fewer ids.""",
     ),
     _ToolDescription(
         "coverage",
