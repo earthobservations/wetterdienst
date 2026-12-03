@@ -352,7 +352,8 @@ answers with hostile text:
    `latitude` or `longitude` column. A key that is empty in some rows only is a column with empty cells, and **an empty
    cell is null**.
 2. A key that has **one value in every row of a table of two or more rows** is a line `# <column>: <value>` between the
-   heading and the column line, and is that column's value in every row: `resolution` and `dataset` (the one dataset the
+   heading and the column line, and is that column's value in every row (a value every listed station has, **not a
+   filter** on the stations: `# region: Berlin` says each station of the table is in Berlin, whatever selected them): `resolution` and `dataset` (the one dataset the
    list is of), often `region` of a search by region or `end_timestamp` of the stations that still report. Not for a table
    of one row, whose columns all stand in the row, and **never for `station_id`, `name`, `latitude` or `longitude`**, which
    say which station a row is: the two rows of a station of two datasets keep them. A column and an attribute of one name

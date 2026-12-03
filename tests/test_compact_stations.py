@@ -102,7 +102,7 @@ def row_of(station_id: str = "01975", **fields: Any) -> dict[str, Any]:  # noqa:
         "resolution": "daily",
         "dataset": "climate_summary",
         "station_id": station_id,
-        "start_timestamp": "1936-01-01T00:00:00+00:00",
+        "start_timestamp": "1936-01-01T00:00:00.000000+00:00",
         "end_timestamp": None,
         "latitude": 53.6332,
         "longitude": 9.9881,
@@ -121,12 +121,20 @@ def write(rows: list[dict[str, Any]], **kwargs: Any) -> str:  # noqa: ANN401
     return compact.stations_text(block_of(rows, **kwargs), rows)
 
 
+def assert_names_are_unique(parsed: Any) -> None:  # noqa: ANN401
+    """Hold the names of a table of stations to be unique: no column twice, and none that is also an attribute."""
+    for table in parsed.tables:
+        names = [*table.columns, *(key for key, _ in table.attributes)]
+        assert len(names) == len(set(names)), (table.heading, names)
+
+
 def round_trip(rows: list[dict[str, Any]], **kwargs: Any) -> tuple[Any, dict[str, Any], str]:  # noqa: ANN401
     """Write rows, read them back and hold every field of every row to the JSON's."""
     text = write(rows, **kwargs)
     parsed = parse(text)
     read = stations(parsed)
     assert station_differences(read, rows) == []
+    assert_names_are_unique(parsed)
     return parsed, read, text
 
 
@@ -136,6 +144,7 @@ def hold_to_json(result: StationsResult) -> tuple[Any, str]:
     parsed = parse(text)
     read = stations(parsed)
     assert station_differences(read, result.to_dict()["stations"]) == []
+    assert_names_are_unique(parsed)
     # the JSON the REST API writes holds the same rows as the dict does
     assert parsed.end == f"rows={result.df.height}"
     return parsed, text
@@ -417,6 +426,47 @@ def test_a_nan_and_an_infinity_are_null_as_in_the_json() -> None:
     assert "elevation_m" not in parse(text).table("stations").columns
     assert [r["elevation"] for r in read["stations"]] == [None, None]
     assert parsed.end == "rows=2"
+
+
+def test_a_column_that_is_nan_in_every_row_is_nowhere_in_the_text() -> None:
+    """Not a column and not an attribute either: a NaN is null, and a column null in every row is left out."""
+    for value in (float("nan"), float("inf"), float("-inf")):
+        rows = [row_of("1", elevation=value), row_of("2", name="B", elevation=value, latitude=1.5)]
+
+        text = write(rows)
+
+        assert "elevation_m" not in text, value
+        parsed = parse(text)
+        assert "elevation_m" not in dict(parsed.table("stations").attributes), value
+        assert [r["elevation"] for r in stations(parsed)["stations"]] == [None, None]
+
+
+def test_a_start_and_an_end_with_an_offset_are_the_instant_they_are_in_utc() -> None:
+    """The writer is given any offset: a date is midnight UTC, not midnight of the offset the stamp has."""
+    rows = [
+        # 00:00 UTC, written as 02:00 in a zone two hours ahead: a date
+        row_of("1", start_timestamp="2026-12-02T02:00:00+02:00", end_timestamp="2026-12-02T00:00:00+02:00"),
+        # 22:00 UTC the day before, though it is midnight where it was written; and 00:00 UTC from two hours behind
+        row_of("2", name="B", start_timestamp="2026-12-02T00:00:00+02:00", end_timestamp="2026-12-01T22:00:00-02:00"),
+    ]
+
+    parsed, _, _ = round_trip(rows)
+
+    table = parsed.table("stations")
+    start, end = table.columns.index("start_timestamp"), table.columns.index("end_timestamp")
+    assert [row[start] for row in table.rows] == ["2026-12-02", "2026-12-01T22:00Z"]
+    assert [row[end] for row in table.rows] == ["2026-12-01T22:00Z", "2026-12-02"]
+
+
+def test_the_names_of_the_columns_are_unique_with_a_distance_and_a_column_of_the_provider() -> None:
+    """The distance is written last and once, whatever the provider's own columns are, and an attribute is no column."""
+    rows = [row_of("1", climate_id="x1", distance=1.5), row_of("2", name="B", climate_id="x1", distance=1.5)]
+
+    parsed, _, _ = round_trip(rows, selection="by_rank")
+
+    table = parsed.table("stations")
+    assert table.columns.count("distance_km") + [k for k, _ in table.attributes].count("distance_km") == 1
+    assert [k for k, _ in table.attributes][-2:] == ["climate_id", "distance_km"]
 
 
 def test_a_start_and_an_end_are_dates_at_midnight_and_times_otherwise() -> None:

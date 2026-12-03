@@ -547,7 +547,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "format",
         "stations",
         "53b53daf716c",
-        "`compact` is a text with a header and a table of the stations, about a third of the JSON. "
+        "`compact` is a table of the stations, a third of the JSON. "
         f"Default of this tool: {STATIONS_TOOL_FORMAT}; pass json only when the JSON is needed. One body in every "
         "format: a request estimated above the server's row limit (`rows`) is refused.",
     ),
@@ -1149,8 +1149,8 @@ nearest stations are not ones that closed decades ago. An id of `stations` the n
 out of the list and named in a warning of the `metadata` block; an empty list is a 200, not an error.
 
 Answers compact text by default (format=json for the JSON): a row for each station and dataset; an empty cell is \
-null, a column empty for every station is left out, a value the same for all (`resolution`, `dataset`) is a line \
-under the heading.""",
+null, a column empty for every station is left out. A `# column: value` line under the heading (`region`, \
+`dataset`) is a value every listed station has, not a filter.""",
     ),
     _ToolDescription(
         "statistics",

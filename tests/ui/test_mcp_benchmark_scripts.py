@@ -28,6 +28,9 @@ if TYPE_CHECKING:
 
 import pytest
 
+from tests.provider.station_catalogue_stubs import STUBS
+from tests.test_compact_stations import results as stub_results  # noqa: F401 - the stubs' stations results
+
 BENCH_DIR = Path(__file__).parents[2] / "benchmarks" / "mcp"
 SPEC = importlib.util.spec_from_file_location("mcp_benchmark_bench", BENCH_DIR / "scripts" / "bench.py")
 assert SPEC is not None
@@ -6583,15 +6586,27 @@ def _station_rows_for_the_benchmark() -> list[dict[str, Any]]:
     from tests.test_compact_stations import row_of  # noqa: PLC0415
 
     return [
-        row_of("01048", name="Dresden-Klotzsche", region="Sachsen", climate_id="1012710", distance=3.1),
+        row_of(
+            "01048",
+            name="Dresden-Klotzsche",
+            region="Sachsen",
+            climate_id="1012710",
+            gauge_zero=25.92,
+            count=3,
+            flag=True,
+            distance=3.1,
+        ),
         row_of(
             "01050",
             name="Schmücke, Hütte",
             region="Sachsen",
             wmo_id=None,
             latitude=50.65,
-            end_timestamp="2026-12-02T00:00:00+00:00",
+            end_timestamp="2026-12-02T00:00:00.000000+00:00",
             climate_id="101AE00",
+            gauge_zero=0.0,
+            count=4,
+            flag=False,
             distance=14.6,
         ),
         row_of(
@@ -6601,9 +6616,12 @@ def _station_rows_for_the_benchmark() -> list[dict[str, Any]]:
             wmo_id=None,
             latitude=50.65,
             dataset="more_precip",
-            start_timestamp="1994-02-01T08:00:00+00:00",
-            end_timestamp="2026-12-02T00:00:00+00:00",
+            start_timestamp="1994-02-01T08:00:00.000000+00:00",
+            end_timestamp="2026-12-02T00:00:00.000000+00:00",
             climate_id="101AE00",
+            gauge_zero=0.0,
+            count=4,
+            flag=False,
             distance=14.6,
         ),
     ]
@@ -6622,13 +6640,33 @@ def test_the_rows_of_a_compact_stations_answer_are_those_of_its_json() -> None:
     assert len(read) == 3
     for got, want in zip(read, rows, strict=True):
         for key, value in want.items():
-            assert got[key] == (value if value is not None else None), (key, got[key], value)
+            assert got[key] == value, (key, got[key], value)
     # the keys of the JSON, in its order, then the provider's own, then the distance
-    assert list(read[0]) == [*list(rows[0])[:13], "climate_id", "distance"]
-    assert read[0]["start_timestamp"] == "1936-01-01T00:00:00+00:00"
-    assert read[2]["start_timestamp"] == "1994-02-01T08:00:00+00:00"
+    assert list(read[0]) == [*list(rows[0])[:13], "climate_id", "gauge_zero", "count", "flag", "distance"]
+    assert read == rows
+    assert read[0]["start_timestamp"] == "1936-01-01T00:00:00.000000+00:00"
+    assert read[2]["start_timestamp"] == "1994-02-01T08:00:00.000000+00:00"
+    # a provider's own column: a bare cell is a number or a bool, a quoted one a text
+    assert [(r["gauge_zero"], r["count"], r["flag"], r["climate_id"]) for r in read] == [
+        (25.92, 3, True, "1012710"),
+        (0.0, 4, False, "101AE00"),
+        (0.0, 4, False, "101AE00"),
+    ]
+    assert isinstance(read[0]["gauge_zero"], float)
+    assert not isinstance(read[0]["count"], bool)
     assert isinstance(read[0]["latitude"], float)
     assert read[1]["wmo_id"] is None
+
+
+def test_an_empty_text_of_a_station_is_a_text_and_an_empty_cell_is_none() -> None:
+    """A name that is `""` is the empty text, as in the JSON, which a missing value is not."""
+    from tests.test_compact_stations import row_of, write  # noqa: PLC0415
+
+    rows = [row_of("1", name="", region=None, own=""), row_of("2", name="B", region="Sachsen", own="x")]
+
+    read = bench._rows_of_text(write(rows))  # noqa: SLF001
+
+    assert [(r["name"], r["region"], r["own"]) for r in read] == [("", None, ""), ("B", "Sachsen", "x")]
 
 
 def test_a_station_left_out_as_empty_everywhere_is_none_in_every_row() -> None:
@@ -6699,3 +6737,35 @@ def test_the_station_a_case_picks_is_read_from_the_compact_answer_of_a_call() ->
     fact = {"places": [{"name": "Dresden", "latitude": 53.6, "longitude": 9.99}], "radius_km": 10}
 
     assert bench.network_serves(run, fact)["ok"] is True
+
+
+def _kind(value: object) -> str:
+    """Name what a field of a station row is: a number (an int and a float are one), a bool, a text or none."""
+    return "number" if isinstance(value, int | float) and not isinstance(value, bool) else type(value).__name__
+
+
+@pytest.mark.parametrize("catalogue", [stub.catalogue for stub in STUBS])
+def test_the_rows_of_a_compact_answer_are_the_rows_of_the_json_for_every_stub(
+    stub_results: dict[str, Any],  # noqa: F811
+    catalogue: str,
+) -> None:
+    """Every network of the stubs: `_rows_of_text` of the text is that of the JSON, key for key and value for value.
+
+    The one thing the text does not name is a column of the provider's own that is null in every row: it is no column
+    of the text, so no key of its rows; the JSON has it, null.
+    """
+    result = stub_results[catalogue]
+
+    from_text = bench._rows_of_text(result.to_compact())  # noqa: SLF001
+    from_json = bench._rows_of_text(result.to_json(indent=None))  # noqa: SLF001
+
+    standard = {"resolution", "dataset", "station_id", "start_timestamp", "end_timestamp", "latitude", "longitude"}
+    standard |= {"elevation", "name", "region", "wmo_id", "wigos_id", "icao_id"}
+    unnamed = {key for key in (from_json[0] if from_json else {}) if key not in standard} & {
+        key for key in (from_json[0] if from_json else {}) if all(row[key] is None for row in from_json)
+    }
+    assert from_text == [{k: v for k, v in row.items() if k not in unnamed} for row in from_json]
+    # a text is a text, a bool a bool and a number a number: `5.0` of the JSON is the number `5` of the text
+    assert [{k: _kind(v) for k, v in row.items()} for row in from_text] == [
+        {k: _kind(v) for k, v in row.items() if k not in unnamed} for row in from_json
+    ]

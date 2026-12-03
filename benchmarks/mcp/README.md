@@ -800,7 +800,10 @@ read from the stations the subject itself got listed, not from a call of yours).
      its heading (`# dataset: climate_summary`). `bench.py` reads the rows as the JSON has them (`compact_station_rows`,
      which `compact_rows` and `_rows_of_text` give for a `stations` answer: `station_id`, `name`, `latitude`, `longitude`,
      `elevation`, `start_timestamp`, `end_timestamp`, the ids, `resolution`, `dataset`, `distance`) and `listed_stations`
-     lifts the lines under the heading into each station: a `pick` of a `station_id` works from the text.
+     lifts the lines under the heading into each station: a `pick` of a `station_id` works from the text. The rows are the
+     JSON's, value for value (a start as `1937-01-01T00:00:00.000000+00:00`, a provider's own number as a number, a quoted
+     text as a text; a test holds it for the stubs of every station catalogue), but for a provider's own column that is
+     null in every row: the text leaves it out, so its rows have no such key.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

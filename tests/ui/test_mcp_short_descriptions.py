@@ -43,9 +43,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: default of `min_severity`, the time zone of `timestamp` and that a `csv` has no unit, GH-4319, and 28,789 with the
 #: `format` of `providers`, whose default is the compact text, GH-4513, and 28,968 with the one of `interpolate` and
 #: `summarize`, whose default is the compact text too: 179 more for the two, and 29,214 with what their `with_stations`
-#: says of the stations in the JSON and in the compact text: 246 more, GH-4513, and 29,360 with the `format` of
-#: `stations`, whose default is the compact text too: 146 more). Raise it only for a text a model needs
-CEILING = 29_360
+#: says of the stations in the JSON and in the compact text: 246 more, GH-4513, and 29,329 with the `format` of
+#: `stations`, whose default is the compact text too: 115 more). Raise it only for a text a model needs
+CEILING = 29_329
 
 
 def _rest_description(tool: str, option: str) -> str:

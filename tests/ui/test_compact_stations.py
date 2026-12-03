@@ -406,7 +406,8 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     description = tools["stations"].description or ""
     assert "Answers compact text by default (format=json for the JSON)" in description
     assert "a row for each station and dataset" in description
-    assert "`resolution`, `dataset`" in description
+    assert "A `# column: value` line under the heading" in description
+    assert "is a value every listed station has, not a filter" in description
     flat = " ".join(INSTRUCTIONS.split())
     assert (
         '`values`, `stations`, `interpolate`, `summarize` answer `compact` by default (format="json" for JSON)' in flat
