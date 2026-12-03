@@ -23,7 +23,12 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 HEADER = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+#: for a test that expects a failure or a timeout: short, so that the test is fast
 TIMEOUT = 1.0
+#: for a test that expects a healthy answer (and for one that must see a real 404, 503 or redirect rather than a
+#: timeout): a success returns at once, so a long limit costs nothing. On Windows `localhost` is tried as ::1 first,
+#: and a refusal there takes about 2 s before the fall back to 127.0.0.1 where these servers listen
+HEALTHY = 10.0
 
 
 def _row(slot: int, local: str, state: str) -> str:
@@ -211,7 +216,7 @@ def test_main_is_healthy_when_a_listening_port_answers_200(tmp_path: Path, capsy
     with _server(200) as port:
         tables = _tables(tmp_path, _tcp((_hex(port, "0100007F"), "0A")))
 
-        assert main([], tables=tables, timeout=TIMEOUT) == 0
+        assert main([], tables=tables, timeout=HEALTHY) == 0
 
     out = capsys.readouterr()
     assert (out.out, out.err) == ("", "")
@@ -222,7 +227,7 @@ def test_main_is_unhealthy_when_the_port_answers_503(tmp_path: Path, capsys: pyt
     with _server(503) as port:
         tables = _tables(tmp_path, _tcp((_hex(port, "0100007F"), "0A")))
 
-        assert main([], tables=tables, timeout=TIMEOUT) == 1
+        assert main([], tables=tables, timeout=HEALTHY) == 1
 
     assert "unhealthy" in capsys.readouterr().err
 
@@ -324,9 +329,9 @@ def test_the_time_is_a_total_not_one_per_socket_operation() -> None:
 def test_url_mode_asks_that_url_only(capsys: pytest.CaptureFixture[str]) -> None:
     """With a URL only that URL is asked: 200 is healthy, a 404 is not."""
     with _server(200, path="/ready") as port:
-        assert main([f"http://127.0.0.1:{port}/ready"], timeout=TIMEOUT) == 0
+        assert main([f"http://127.0.0.1:{port}/ready"], timeout=HEALTHY) == 0
         assert capsys.readouterr().err == ""
-        assert main([f"http://127.0.0.1:{port}/health"], timeout=TIMEOUT) == 1  # 404
+        assert main([f"http://127.0.0.1:{port}/health"], timeout=HEALTHY) == 1  # 404
         assert "unhealthy" in capsys.readouterr().err
 
 
@@ -341,9 +346,9 @@ def test_url_mode_refused_and_not_a_url() -> None:
 def test_a_redirect_is_no_answer_of_health(code: int) -> None:
     """A redirect is not followed (as `curl --fail` without `-L`), even where it leads to a 200."""
     with _redirector(code) as port:
-        assert ok(f"http://127.0.0.1:{port}/health", timeout=TIMEOUT)  # the target itself
-        assert not ok(f"http://127.0.0.1:{port}/elsewhere", timeout=TIMEOUT)
-        assert main([f"http://127.0.0.1:{port}/elsewhere"], timeout=TIMEOUT) == 1
+        assert ok(f"http://127.0.0.1:{port}/health", timeout=HEALTHY)  # the target itself
+        assert not ok(f"http://127.0.0.1:{port}/elsewhere", timeout=HEALTHY)
+        assert main([f"http://127.0.0.1:{port}/elsewhere"], timeout=HEALTHY) == 1
 
 
 @pytest.mark.parametrize("url", ["file:///etc/hosts", "data:,x", "ftp://localhost/", "localhost:7890/health", ""])
@@ -375,7 +380,7 @@ def test_a_proxy_in_the_environment_is_not_used(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
     monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
     with _server(200) as port:
-        assert ok(f"http://localhost:{port}/health", timeout=TIMEOUT)
+        assert ok(f"http://localhost:{port}/health", timeout=HEALTHY)
 
 
 # --- as the image runs it -------------------------------------------------------------------------------------------
