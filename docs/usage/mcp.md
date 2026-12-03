@@ -132,10 +132,10 @@ no sentence in front: its header carries the licence, the credit line, the proce
 The text of `values` is about a tenth of the JSON, so a long series fits in the answer budget, and that of `interpolate` and
 `summarize` is a fifth to a tenth (a week of hourly data of one parameter, 42,459 characters of JSON, is 5,781 in the text;
 the stations used are one table and what each reading was made from is the `basis` of its table, see
-[the compact format](compact.md#interpolate-and-summarize)); that of `stations` is a quarter to a third (one table, a row
+[the compact format](compact.md#interpolate-and-summarize)); that of `stations` is a half to a quarter (the parameters of the request, one line for each dataset, included; one table, a row
 for each station and dataset; a column that is empty for every station is left out and a value the same for all is a line
 under the heading, [Stations](compact.md#stations)), so the 40,000 characters hold about four times the stations of the
-JSON; that of `providers` is
+JSON (474 against 115 for every station of DWD observation); that of `providers` is
 12,266 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it).
 A client that parses the answer of `values`, `stations`, `interpolate`, `summarize` or `providers` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`, as it was.

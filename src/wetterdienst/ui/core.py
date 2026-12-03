@@ -318,7 +318,7 @@ _StreamFormatField = Annotated[
         "svg, pdf)."
         + _CHARTS_NEED_THE_SETTING
         + " `compact` is a text with a header and a table of the stations, a row for each station and dataset, "
-        "about a third of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are "
+        "half the JSON or less. Over the REST API, ndjson and csv are streamed station by station, so they are "
         "allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body "
         "capped at `rows`: see the limits of the server."
     ),

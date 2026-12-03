@@ -92,7 +92,7 @@ PROVIDERS_TOOL_FORMAT = "compact"
 ESTIMATE_TOOL_FORMAT = "compact"
 
 #: the same for the `stations` tool (GH-4513): a table of stations, a row each, which the compact text holds in a
-#: quarter to a third of the characters of the JSON
+#: half to a quarter of the characters of the JSON, the parameters of the request included
 STATIONS_TOOL_FORMAT = "compact"
 
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
@@ -546,8 +546,8 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "format",
         "stations",
-        "53b53daf716c",
-        "`compact` is a table of the stations, a third of the JSON. "
+        "2c68fbf47907",
+        "`compact` is a table of the stations, half the JSON or less. "
         f"Default of this tool: {STATIONS_TOOL_FORMAT}; pass json only when the JSON is needed. One body in every "
         "format: a request estimated above the server's row limit (`rows`) is refused.",
     ),
@@ -1150,7 +1150,8 @@ out of the list and named in a warning of the `metadata` block; an empty list is
 
 Answers compact text by default (format=json for the JSON): a row for each station and dataset; an empty cell is \
 null, a column empty for every station is left out. A `# column: value` line under the heading (`region`, \
-`dataset`) is a value every listed station has, not a filter.""",
+`dataset`) is a value every listed station has, not a filter. `# parameters: hourly/small: a, b` lines give the names \
+for `values` (`hourly/small/a`).""",
     ),
     _ToolDescription(
         "statistics",

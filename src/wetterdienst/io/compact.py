@@ -1111,6 +1111,32 @@ def stations_listing(rows: Sequence[Mapping[str, Any]]) -> Table | None:
     )
 
 
+def _dataset_word(word: str) -> str:
+    """Write a resolution or a dataset in a `parameters` line: bare, or a JSON string where `/` or `:` would end it."""
+    return quote(word) if "/" in word or ":" in word or token(word) != word else word
+
+
+def parameters_lines(parameters: Iterable[str]) -> list[tuple[str, str]]:
+    """Write the parameters a request asked for as header lines, `parameters: hourly/small: a, b, c`, one for each run.
+
+    The parameters are the JSON's `request.parameters`, `<resolution>/<dataset>/<name>` in their order: a run of one
+    dataset is one line, the dataset once and the names after it, so that a reader can write a whole name back
+    (`hourly/small/a`). A name is bare, or a JSON string where it holds a comma, a quote or more (`cell`); a line whose
+    text could be misread as a line of the format is a JSON string as a whole (`text_value`).
+    """
+    runs: list[tuple[str, str, list[str]]] = []
+    for entry in parameters:
+        resolution, dataset, name = entry.split("/", 2)
+        if runs and runs[-1][:2] == (resolution, dataset):
+            runs[-1][2].append(name)
+        else:
+            runs.append((resolution, dataset, [name]))
+    return [
+        ("parameters", text_value(f"{_dataset_word(r)}/{_dataset_word(d)}: " + ", ".join(cell(n) for n in names)))
+        for r, d, names in runs
+    ]
+
+
 def stations_document(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> Document:
     """Build the answer of the `stations` tool: the header and the table of the stations the request selected.
 
@@ -1118,7 +1144,9 @@ def stations_document(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]
     did, the window, the warnings), the same `stations` table, which here holds every field of the JSON's station rows
     (`stations_listing`). The header adds what the JSON's block says of the selection: `selection: <filter>
     matched=<n>`, how the stations were chosen and how many the request matched, which is more than the table lists
-    where a `rank` or the budget of a tool cut it. With `with_metadata` the `parameters` table follows.
+    where a `rank` or the budget of a tool cut it, and `parameters: <resolution>/<dataset>: <name>, ...`, the parameters
+    the request resolved (`parameters_lines`), whole, which a `values` call is made of. With `with_metadata` the
+    `parameters` table follows.
 
     Args:
         block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`).
@@ -1132,10 +1160,12 @@ def stations_document(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]
     header = header_of(block)
     selected = block["request"].get("stations")
     matched = block["counts"].get("stations_matched")
+    at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))
+    lines = parameters_lines(block["request"].get("parameters") or [])
     if selected is not None:
         words = [selected["filter"]] + ([] if matched is None else [f"matched={matched}"])
-        at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))
-        header.insert(at, ("selection", " ".join(words)))
+        lines.insert(0, ("selection", " ".join(words)))
+    header[at:at] = lines
     return Document("stations", header, tables, len(rows))
 
 

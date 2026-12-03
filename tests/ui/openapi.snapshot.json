@@ -1904,11 +1904,11 @@
                 "pdf"
               ],
               "type": "string",
-              "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table of the stations, a row for each station and dataset, about a third of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server.",
+              "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table of the stations, a row for each station and dataset, half the JSON or less. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server.",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table of the stations, a row for each station and dataset, about a third of the JSON. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server."
+            "description": "Output format: data (json, geojson, csv, ndjson, compact) or a rendered chart (html, png, jpg, svg, pdf). Charts are drawn only by a server whose operator switched them on (WD_RESTAPI_PLOTTING=true), any other answers a chart format with a 403. `compact` is a text with a header and a table of the stations, a row for each station and dataset, half the JSON or less. Over the REST API, ndjson and csv are streamed station by station, so they are allowed up to the higher `stream_rows` limit; `compact`, and an MCP tool in every format, is one body capped at `rows`: see the limits of the server."
           },
           {
             "name": "pretty",

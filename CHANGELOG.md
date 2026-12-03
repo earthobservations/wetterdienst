@@ -18,11 +18,13 @@ Types of changes:
 
 ### Added
 
-- `format=compact` of `stations`: a list of stations in a quarter to a third of the characters of
-  its JSON (a name, 2,368 characters, is 788; `distance=50`, 14,592, is 3,552; every station of DWD
-  observation, 460,834, is 106,079). A header with `selection` and `matched`, and one table with a
-  row for each row of the JSON and every field of it; a column empty in every row is left out and a
-  value the same in every row is said once under the heading. REST, the command line and
+- `format=compact` of `stations`: a list of stations in half the characters of its JSON or less (a
+  name, 2,368 characters, is 1,122; `distance=50`, 14,592, is 3,886; every station of DWD
+  observation, 460,834, is 106,413). A header with `selection` and `matched`, the parameters the
+  request resolved (`parameters: hourly/small: temperature_air_2m, ...`, whole, as the JSON's
+  `request.parameters` has them), and one table with a row for each row of the JSON and every
+  field of it; a column empty in every row is left out and a value the same in every row is said
+  once under the heading. REST, the command line and
   `StationsResult.to_compact()` have it, and keep `json` as their default. Not frozen, see
   `docs/usage/compact.md` (GH-4513)
 - `format=compact` of `interpolate` and `summarize`: an estimate in a fifth to a tenth of the
@@ -66,8 +68,8 @@ Types of changes:
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
-- **Breaking**: the MCP `stations` tool answers `compact` (a table, a quarter to a third of the
-  JSON; its 40,000 characters hold about four times the stations) when a call gives no `format`;
+- **Breaking**: the MCP `stations` tool answers `compact` (a table, half the JSON or less; its
+  40,000 characters hold about four times the stations) when a call gives no `format`;
   its schema and description say so. A client that parses the answer as JSON passes
   `format=json`, whose structured content is `{"result": {...}}` as before (GH-4513)
 - **Breaking**: the MCP `interpolate` and `summarize` tools answer `compact` (tables, a fifth to

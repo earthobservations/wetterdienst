@@ -25,6 +25,7 @@ from tests.provider.station_catalogue_stubs import STUBS, hubeau_request
 from tests.test_compact import BLOCK, NASTY, structural
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst.io import compact
+from wetterdienst.io.file_metadata import metadata_block
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.ui.core import limit_stations_to_rank
 from wetterdienst.util.response_warnings import begin_response
@@ -80,12 +81,27 @@ def dwd(monkeypatch: pytest.MonkeyPatch) -> StationsResult:
     return made[-1]
 
 
-def block_of(rows: list[dict[str, Any]], *, selection: str = "all", matched: int | None = None) -> dict[str, Any]:
+#: what a request resolved to, as the JSON's `request.parameters` has it: two datasets, in a list
+PARAMETERS = [
+    "daily/climate_summary/temperature_air_mean_2m",
+    "daily/climate_summary/wind_speed_mean",
+    "daily/more_precip/precipitation_height",
+]
+
+
+def block_of(
+    rows: list[dict[str, Any]],
+    *,
+    selection: str = "all",
+    matched: int | None = None,
+    parameters: list[str] | None = None,
+) -> dict[str, Any]:
     """Give the block of the metadata of a stations answer as its JSON has it: that of values, with the selection."""
     block = copy.deepcopy(BLOCK)
     ids = list(dict.fromkeys(row["station_id"] for row in rows))
     block["request"] = {
         **block["request"],
+        "parameters": PARAMETERS if parameters is None else parameters,
         "stations": {"filter": selection, "count": len(ids), "ids": ids if len(ids) <= 100 else None},
     }
     block["counts"] = {
@@ -134,6 +150,7 @@ def round_trip(rows: list[dict[str, Any]], **kwargs: Any) -> tuple[Any, dict[str
     parsed = parse(text)
     read = stations(parsed)
     assert station_differences(read, rows) == []
+    assert read["parameters"] == block_of(rows, **kwargs)["request"]["parameters"]
     assert_names_are_unique(parsed)
     return parsed, read, text
 
@@ -144,6 +161,10 @@ def hold_to_json(result: StationsResult) -> tuple[Any, str]:
     parsed = parse(text)
     read = stations(parsed)
     assert station_differences(read, result.to_dict()["stations"]) == []
+    # the parameters the request resolved, as the `metadata` block of the JSON answer has them, whole and in its order
+    wanted = metadata_block(result, heavy=False)["request"]["parameters"]  # ty: ignore[not-subscriptable]
+    assert read["parameters"] == wanted
+    assert read["parameters"], "a request that names no parameter has no stations to ask values for"
     assert_names_are_unique(parsed)
     # the JSON the REST API writes holds the same rows as the dict does
     assert parsed.end == f"rows={result.df.height}"
@@ -571,6 +592,8 @@ def test_the_header_is_that_of_values_with_the_selection_before_the_warnings() -
         "retrieved",
         "producer",
         "selection",
+        "parameters",
+        "parameters",
         "warning stations-outside-window",
     ]
     assert "# selection: by_distance matched=19" in lines
@@ -649,11 +672,21 @@ def test_no_text_of_a_station_forges_a_line_of_the_answer(hostile: str) -> None:
         block["provider"] = {**block["provider"], "name_english": hostile, "attribution": hostile}
         block["processing_note"] = hostile
         block["warnings"] = [{"code": hostile, "message": hostile, "parameter": hostile, "stations": [hostile]}]
+        # a hostile name, and a hostile resolution and dataset (which are no part of a name's own slashes)
+        word = hostile if "/" not in hostile else "w"
+        block["request"]["parameters"] = [
+            f"daily/d/{hostile}",
+            "daily/d/plain",
+            f"{word}/{word}/{hostile}",
+            f"{word}/{word}/b",
+        ]
         text = compact.stations_text(block, rows)
 
         parsed = parse(text)
         read = stations(parsed)
         assert station_differences(read, rows) == []
+        assert read["parameters"] == block["request"]["parameters"]
+        assert len(parsed.header) == len(text.split("\n\n")[0].split("\n")[1:])
         assert [t.heading for t in parsed.tables] == ["stations"]
         assert len(parsed.header) == len(text.split("\n\n")[0].split("\n")[1:])
         assert parsed.get("processing") == hostile
@@ -683,11 +716,13 @@ def test_a_forged_structure_in_a_name_an_id_or_a_value_is_one_cell_or_one_value(
         row_of(forge or "x", name=forge, region=forge, own=forge, resolution=forge, dataset=forge),
         row_of("2", name=forge, region=forge, own=forge, resolution=forge, dataset=forge),
     ]
-    text = write(rows)
+    parameters = [f"daily/d/{forge}", f"daily/{forge.replace('/', '')}/{forge}", "daily/d/plain"]
+    text = write(rows, parameters=parameters)
 
     parsed, read, _ = parse(text), stations(parse(text)), None
 
     assert station_differences(read, rows) == []
+    assert read["parameters"] == parameters
     assert [t.heading for t in parsed.tables] == ["stations"]
     assert parsed.get("selection") == "all matched=2"
     assert parsed.get("warnings") == "none"
@@ -748,13 +783,84 @@ def test_a_random_listing_with_hostile_text_in_every_field_reads_back_exactly(se
     # NaN and the infinity are null in the JSON
     wrote = [{key: (None if _not_a_number(value) else value) for key, value in row.items()} for row in rows]
 
-    text = write(rows)
+    rnd = random.Random(7 + seed)  # noqa: S311 - a seeded test of a format, no secret
+    datasets = [("daily", "d"), ("hourly", "small"), ("daily", "more"), (rnd.choice(NASTY).replace("/", ""), "x")]
+    parameters = [
+        "{}/{}/{}".format(*rnd.choice(datasets), rnd.choice(["a", "b c", "d,e", *NASTY]))
+        for _ in range(rnd.randint(0, 12))
+    ]
+    text = write(rows, parameters=parameters)
     parsed = parse(text)
     read = stations(parsed)
 
+    assert read["parameters"] == parameters, text
     assert station_differences(read, wrote) == [], text
     assert parsed.end == f"rows={len(rows)}"
     assert [t.heading for t in parsed.tables] == ["stations"]
+
+
+def test_the_parameters_are_one_line_for_each_run_of_a_dataset_in_the_order_of_the_json() -> None:
+    """A dataset is named once for its names; a dataset that comes back later is a line again, so the order is kept."""
+    parameters = [
+        "hourly/small/temperature_air_2m",
+        "hourly/small/wind_speed",
+        "daily/kl/a",
+        "hourly/small/pressure_air_sea_level",
+    ]
+
+    parsed, read, text = round_trip([row_of()], parameters=parameters)
+
+    assert [value for key, value in parsed.header if key == "parameters"] == [
+        "hourly/small: temperature_air_2m, wind_speed",
+        "daily/kl: a",
+        "hourly/small: pressure_air_sea_level",
+    ]
+    assert read["parameters"] == parameters
+    # before the warnings, after the selection, as lines of the header
+    keys = [k for k, _ in parsed.header]
+    assert keys.index("selection") < keys.index("parameters") < keys.index("warnings")
+    assert "# parameters: hourly/small: temperature_air_2m, wind_speed\n" in text
+
+
+def test_a_whole_dataset_lists_every_parameter_of_it_whole() -> None:
+    """Asked for `hourly/small`, the JSON lists them all, and so does the text: no name is cut or summarised."""
+    names = [f"parameter_{i:02d}" for i in range(75)]
+    parameters = [f"hourly/small/{name}" for name in names]
+
+    parsed, read, _ = round_trip([row_of()], parameters=parameters)
+
+    assert read["parameters"] == parameters
+    assert [value for key, value in parsed.header if key == "parameters"] == ["hourly/small: " + ", ".join(names)]
+
+
+def test_a_request_with_no_parameters_has_no_parameters_line() -> None:
+    """Nothing to say, nothing written: a block whose `request` has no parameters (or an empty list) has no line."""
+    for parameters in ([], None):
+        block = block_of([row_of()], parameters=[] if parameters is None else parameters)
+        if parameters is None:
+            del block["request"]["parameters"]
+        text = compact.stations_text(block, [row_of()])
+
+        assert "# parameters" not in text
+        assert stations(parse(text))["parameters"] == []
+
+
+def test_a_name_with_a_comma_or_a_quote_is_a_json_string_and_the_others_are_bare() -> None:
+    """The names are told apart by `, `: a name that holds a comma, a quote or an edge space is quoted."""
+    parameters = [
+        "daily/d/a,b",
+        'daily/d/say "hi"',
+        "daily/d/ lead",
+        "daily/d/plain",
+        "daily/d/with space",
+        "daily/d/#hash",
+    ]
+
+    parsed, read, _ = round_trip([row_of()], parameters=parameters)
+
+    (line,) = [value for key, value in parsed.header if key == "parameters"]
+    assert line == 'd: "a,b", "say \\"hi\\"", " lead", plain, with space, "#hash"'.replace("d:", "daily/d:", 1)
+    assert read["parameters"] == parameters
 
 
 def test_the_reader_finds_a_lost_row_a_changed_value_and_a_key_the_json_lacks() -> None:

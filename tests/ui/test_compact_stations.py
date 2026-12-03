@@ -75,7 +75,16 @@ def _listing(count: int = 5) -> Result:
 _STATES = ("Baden-Württemberg", "Bayern", "Niedersachsen", "Nordrhein-Westfalen", "Sachsen-Anhalt", "Thüringen")
 
 
-def _realistic(count: int, *, by: str = "all", rank: int | None = None) -> Result:
+def _wide_request() -> Any:  # noqa: ANN401
+    """Give a request that asked for whole datasets: the JSON lists every parameter of them, and so does the text."""
+    from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
+
+    return DwdObservationRequest(
+        parameters=[("daily", "climate_summary"), ("hourly", "temperature_air"), ("hourly", "wind")]
+    )
+
+
+def _realistic(count: int, *, by: str = "all", rank: int | None = None, wide: bool = False) -> Result:
     """Give `count` stations with rows as long as a real list's: a place's name, its state, its dates and a WMO number.
 
     `by` is how they were selected: `rank` and `distance` list them nearest first, each with its distance in km.
@@ -93,7 +102,12 @@ def _realistic(count: int, *, by: str = "all", rank: int | None = None) -> Resul
     )
     if by != "all":
         frame = frame.with_columns(distance=pl.Series([0.4 + i * 1.5 for i in range(count)]))
-    result = StationsResult(request=base.request, df=frame, _df_all=frame, _stations_filter=base._stations_filter)  # noqa: SLF001
+    result = StationsResult(
+        request=_wide_request() if wide else base.request,
+        df=frame,
+        _df_all=frame,
+        _stations_filter=base._stations_filter,  # noqa: SLF001
+    )
     if by == "rank":
         return _stations_by_rank_of(result, rank or count)
     if by == "distance":
@@ -115,6 +129,11 @@ def _stations_by_distance_of(result: Result) -> Result:
     from wetterdienst.model.result import StationsFilter  # noqa: PLC0415
 
     return replace(result, _stations_filter=StationsFilter.BY_DISTANCE, _rank=None)
+
+
+def _parameters_of(result: Result) -> list[str]:
+    """Give the parameters a result's request resolved as the JSON's `request.parameters` writes them."""
+    return [f"{p.dataset.resolution.name}/{p.dataset.name}/{p.name}" for p in result.parameters]
 
 
 def _size_of_the_text(response: Any) -> int:  # noqa: ANN401
@@ -145,6 +164,7 @@ def _held_to_json(text: str, **params: Any) -> dict[str, Any]:  # noqa: ANN401
         "filter": metadata["request"]["stations"]["filter"],
         "matched": metadata["counts"]["stations_matched"],
     }
+    assert read["parameters"] == metadata["request"]["parameters"]
     provider = metadata["provider"]
     assert (
         parsed.get("provider")
@@ -408,6 +428,9 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     assert "a row for each station and dataset" in description
     assert "A `# column: value` line under the heading" in description
     assert "is a value every listed station has, not a filter" in description
+    assert "`# parameters: hourly/small: a, b` lines give the names for `values` (`hourly/small/a`)" in " ".join(
+        description.split()
+    )
     flat = " ".join(INSTRUCTIONS.split())
     assert (
         '`values`, `stations`, `interpolate`, `summarize` answer `compact` by default (format="json" for JSON)' in flat
@@ -467,6 +490,24 @@ def test_a_listing_over_the_budget_is_cut_after_whole_stations_and_says_so(monke
     assert text.endswith(f"\n# end rows={kept}\n")
 
 
+def test_the_parameters_of_a_wide_request_are_whole_in_a_cut_answer_and_cost_stations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The lines count toward the 40,000 characters, so the answer keeps fewer stations; none of them is cut."""
+    kept, lengths = {}, {}
+    for wide in (False, True):
+        _stub_stations(monkeypatch, _realistic(1000, wide=wide))
+        result = _client_sees("stations", _NO_FORMAT)
+        read, text = _stations_of_the_text(result)
+        assert _received(result) <= ANSWER_BUDGET
+        assert read["parameters"] == _parameters_of(_realistic(1, wide=wide))
+        assert "answer-truncated" in text
+        kept[wide] = len(read["stations"])
+        lengths[wide] = sum(len(line) + 1 for line in text.split("\n") if line.startswith("# parameters: "))
+    assert lengths[True] > 3 * lengths[False]
+    assert kept[True] < kept[False]
+
+
 def test_the_text_keeps_more_than_twice_the_stations_of_the_json_in_the_budget(monkeypatch: pytest.MonkeyPatch) -> None:
     """What the format is for: the same budget holds more of the list."""
     _stub_stations(monkeypatch, _realistic(1000))
@@ -488,12 +529,16 @@ def test_a_listing_within_the_budget_is_left_as_it_is(monkeypatch: pytest.Monkey
     assert parse(text).get("warnings") == "none"
 
 
-def test_a_rank_keeps_at_least_the_stations_of_a_smaller_one_whole_or_cut(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("wide", [False, True])
+def test_a_rank_keeps_at_least_the_stations_of_a_smaller_one_whole_or_cut(
+    monkeypatch: pytest.MonkeyPatch, *, wide: bool
+) -> None:
     """GH-4525 for the text: an answer is whole only if it would also fit with the note of a cut of it.
 
     The ranks swept cross the edge of what fits whole; a larger rank never returns fewer stations, and the sweep has a
     whole answer followed by a cut one, which is the pair the note's room is for. The rows of the answer are of a real
-    list's length, so the edge is a few hundred stations in.
+    list's length, so the edge is a few hundred stations in. With `wide` the request asked for whole datasets: the
+    `parameters` lines are long, count toward the budget, and are whole in every answer, cut or not.
     """
     probe = _tool_client().get
     kept, sizes = [], []
@@ -501,7 +546,7 @@ def test_a_rank_keeps_at_least_the_stations_of_a_smaller_one_whole_or_cut(monkey
     low, high = 1, 700
     while low < high:
         middle = (low + high + 1) // 2
-        text = _realistic(middle, by="rank", rank=middle).to_compact()
+        text = _realistic(middle, by="rank", rank=middle, wide=wide).to_compact()
         if len(json.dumps({"result": text}, separators=(",", ":"), ensure_ascii=False)) <= ANSWER_BUDGET:
             low = middle
         else:
@@ -510,11 +555,16 @@ def test_a_rank_keeps_at_least_the_stations_of_a_smaller_one_whole_or_cut(monkey
     assert 150 < edge < 600, edge
     ranks = range(edge - 12, edge + 12)
     for rank in ranks:
-        monkeypatch.setattr(restapi, "get_stations", lambda rank=rank, **_kwargs: _realistic(700, by="rank", rank=rank))
+        monkeypatch.setattr(
+            restapi, "get_stations", lambda rank=rank, **_kwargs: _realistic(700, by="rank", rank=rank, wide=wide)
+        )
         response = probe("/api/stations", params={**_A_RANK, "rank": rank, "format": "compact"})
         assert response.status_code == 200, response.text
         sizes.append(_size_of_the_text(response))
-        kept.append(len(stations(parse(response.text))["stations"]))
+        read = stations(parse(response.text))
+        kept.append(len(read["stations"]))
+        # the parameters are those the request resolved, every one, cut or not
+        assert read["parameters"] == _parameters_of(_realistic(1, wide=wide)), rank
     assert max(sizes) <= ANSWER_BUDGET, sizes
     assert kept == sorted(kept), kept
     whole = [rank for rank, count in zip(ranks, kept, strict=True) if count == rank]

@@ -288,20 +288,24 @@ else. It is one table under the header of `values`. The JSON of a list of statio
 names of its keys, which every station repeats, on the dataset that every station is listed for and on the many ids and
 dates that are null; the text says each of these once.
 
-| Call (DWD observation, `daily/kl`) | JSON | compact | | tool JSON | tool compact | |
+| Call (DWD observation, `daily/kl` unless said) | JSON | compact | | tool JSON | tool compact | |
 | --- | --- | --- | --- | --- | --- | --- |
-| a name, `rank=1` (1 station) | 2,368 | 788 | -67 % | 2,249 | 818 | -64 % |
-| `rank=3` around a point (3) | 3,154 | 988 | -69 % | 2,975 | 1,023 | -66 % |
-| `distance=50`, `timestamp` of a day (10) | 5,897 | 1,591 | -73 % | 5,516 | 1,634 | -70 % |
-| `distance=50`, no window (33, the closed ones too) | 14,592 | 3,552 | -76 % | 13,518 | 3,616 | -73 % |
-| `all=true`, a day's window (558 stations: 444 in a tool) | 203,841 | 49,570 | -76 % | 39,745 | 39,990 | cut |
-| `all=true` (1,284 stations: 478 in a tool) | 460,834 | 106,079 | -77 % | 39,918 | 39,981 | cut |
+| a name, `rank=1` (1 station) | 2,368 | 1,122 | -53 % | 2,249 | 1,153 | -49 % |
+| `rank=3` around a point (3) | 3,154 | 1,322 | -58 % | 2,975 | 1,358 | -54 % |
+| `distance=50`, `timestamp` of a day (10) | 5,897 | 1,925 | -67 % | 5,516 | 1,969 | -64 % |
+| `distance=50`, no window (33, the closed ones too) | 14,592 | 3,886 | -73 % | 13,518 | 3,951 | -71 % |
+| `all=true`, a day's window (558 stations: 440 in a tool) | 203,841 | 49,904 | -76 % | 39,745 | 39,947 | cut |
+| `all=true` (1,284 stations: 474 in a tool) | 460,834 | 106,413 | -77 % | 39,918 | 39,974 | cut |
+| MOSMIX `hourly/small`, a name, `rank=1` (1) | 3,500 | 2,007 | -43 % | 3,361 | 2,038 | -39 % |
+| MOSMIX `hourly/small`, `rank=3` (3) | 4,126 | 2,142 | -48 % | 3,927 | 2,177 | -45 % |
 
-(characters, measured on the live DWD station list on 2026-12-03 with 0.203.0; the JSON is what the route answers, one
+(characters, measured on the live DWD station lists on 2026-12-03 with 0.203.0; the JSON is what the route answers, one
 line. "Tool" is the structured content `{"result": ...}` a client receives, which for the JSON is as long as the REST body
-less its indentation, and for the text the body with each line break an escape. An answer over the 40,000 characters of
-a tool is cut after whole stations: the budget holds 115 stations of the list in the JSON and 478 in the text, four
-times as many.)
+less its indentation, and for the text the body with each line break an escape. The `parameters` lines are in these
+numbers: 334 characters for `daily/kl` (`daily/climate_summary`, 14 names; the answer of `daily/climate_summary` is the
+same) and 1,301 for the whole MOSMIX `hourly/small` dataset (40 names), which is why a one-station MOSMIX answer is the
+smaller saving: the JSON had those names too. An answer over the 40,000 characters of a tool is cut after whole stations:
+the budget holds 115 stations of the list in the JSON and 474 in the text, four times as many.)
 
 ```text
 # wetterdienst-compact/1 stations
@@ -311,9 +315,10 @@ times as many.)
 # source: https://opendata.dwd.de/climate_environment/CDC/
 # processing: Processed by wetterdienst: the provider's data was reshaped into a uniform table, ...
 # time: UTC
-# retrieved: 2026-12-03T10:51Z
+# retrieved: 2026-12-03T13:37Z
 # producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
 # selection: by_rank matched=1284
+# parameters: daily/climate_summary: wind_gust_max, wind_speed_mean, precipitation_amount, precipitation_form, ...
 # warnings: none
 
 ## stations
@@ -334,7 +339,13 @@ the request has a `timestamp`, the clock, the producer, the warnings), with one 
 `by_name`, `by_region`, `by_wmo_id`, `by_wigos_id`, `by_icao_id`, `by_rank`, `by_distance`, `by_bbox`, `by_sql`) and its
 `counts.stations_matched`: how many stations the selection found, which is more than the table lists where a `rank` or
 the budget of a tool cut the list (the `answer-truncated` warning says so too). It comes before the warnings, as the
-`point` of an estimate does. With `with_metadata` the table `parameters` follows the stations, as for `values`.
+`point` of an estimate does. **`parameters`**, one line for each run of a dataset in the JSON's `request.parameters`:
+`<resolution>/<dataset>: <name>, <name>, ...`, the names the request resolved, whole (the whole `hourly/small` dataset, if
+that was asked for), in the order of the JSON, so that a name to give `values` is the line's `<resolution>/<dataset>/`
+and one of its names (`hourly/small/temperature_air_2m`). A dataset that comes back later in the list is a line again, so
+the order is kept; a name that holds a comma, a quote, an edge space or anything a line cannot hold is a JSON string, as
+a cell is, and a line that could be misread is a JSON string as a whole. With `with_metadata` the table `parameters`
+follows the stations, as for `values`.
 
 **The table** has a row for each row of the JSON's `stations`, in its order: a station listed for two datasets has two
 rows, which share its id, name and position. Its columns are the JSON's keys, in this order, the ones a station of every
@@ -373,8 +384,7 @@ answers with hostile text:
 An answer with no station has the header (with `selection: <filter> matched=0`), no table and `# end rows=0`. The last
 line counts the rows of the table, which is `metadata.counts.rows` of the JSON.
 
-**Not carried the way the JSON has it:** `request.parameters` (every parameter of the datasets asked for, a long list for
-`daily/kl`: the datasets are the `resolution` and `dataset` of the rows), `request.periods`, `request.stations.count` and
+**Not carried the way the JSON has it:** `request.periods`, `request.stations.count` and
 `request.stations.ids` (the ids are the distinct `station_id` of the table) and `counts.stations` (their number), the `crs`
 (always WGS 84, `EPSG:4326`: `latitude` and `longitude` in degrees, `elevation_m` in metres above mean sea level),
 `retrieved_at` to the minute and the producer's `repository` and `documentation`; with `with_metadata` the legend of

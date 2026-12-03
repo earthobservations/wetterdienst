@@ -780,14 +780,65 @@ def _value_of(key: str, text: str | None, *, quoted: bool) -> Any:  # noqa: ANN4
         return text
 
 
+def _parameter_word(text: str, i: int, end: str) -> tuple[str, int]:
+    """Read a word of a `parameters` line at `i`: a JSON string, or the text up to the first `end`."""
+    if text.startswith('"', i):
+        return _word(text, i)
+    j = text.index(end, i)
+    return text[i:j], j
+
+
+def _parameter_names(text: str, i: int) -> list[str]:
+    """Read the names after `<resolution>/<dataset>: `: bare, or JSON strings, joined by a comma and a space."""
+    names: list[str] = []
+    while True:
+        if text.startswith('"', i):
+            j = i + 1
+            while text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            names.append(json.loads(text[i : j + 1]))
+            i = j + 1
+        else:
+            j = text.find(",", i)
+            j = len(text) if j < 0 else j
+            names.append(text[i:j])
+            i = j
+        if i >= len(text):
+            return names
+        if not text.startswith(", ", i):
+            msg = f"a name that is not followed by a comma and a space: {text!r}"
+            raise FormatError(msg)
+        i += 2
+
+
+def request_parameters(parsed: Parsed) -> list[str]:
+    """Read the lines `parameters: <resolution>/<dataset>: <name>, ...` back into the JSON's `request.parameters`.
+
+    Each line is a dataset (a word each for the resolution and the dataset, a JSON string where it holds `/` or `:`) and
+    its names; the lines are in the order of the JSON's list, which a name is `<resolution>/<dataset>/<name>` of.
+    """
+    out: list[str] = []
+    for key, text in parsed.header:
+        if key != "parameters":
+            continue
+        resolution, i = _parameter_word(text, 0, "/")
+        dataset, i = _parameter_word(text, i + 1, ": ")
+        if not text.startswith(": ", i):
+            msg = f"no colon after the dataset of {text!r}"
+            raise FormatError(msg)
+        out += [f"{resolution}/{dataset}/{name}" for name in _parameter_names(text, i + 2)]
+    return out
+
+
 def stations(parsed: Parsed) -> dict[str, Any]:
     """Read the answer of `stations` back into the rows of its JSON.
 
-    Gives `tool`, `selection` (`filter` and `matched`, None where the header has no such line), and `stations`: a
-    record for each row of the table with the keys the table has, a column that the table lifted into an attribute in
-    every row, and a key it left out (null in every row) as None for each of `STATION_KEYS`. The start and the end are
-    UTC datetimes, a number is a float, a text is a text; of the provider's own columns a cell is a number or a bool
-    where it is bare and reads as one, and a text where it is a JSON string.
+    Gives `tool`, `selection` (`filter` and `matched`, None where the header has no such line), `parameters` (the JSON's
+    `request.parameters`, `request_parameters`) and `stations`: a record for each row of the table with the keys the
+    table has, a column that the table lifted into an attribute in every row, and a key it left out (null in every row)
+    as None for each of `STATION_KEYS`. The start and the end are UTC datetimes, a number is a float, a text is a text;
+    of the provider's own columns a cell is a number or a bool where it is bare and reads as one, and a text where it is
+    a JSON string.
     """
     if parsed.tool != "stations":
         msg = f"the answer is of the tool {parsed.tool!r}"
@@ -827,6 +878,7 @@ def stations(parsed: Parsed) -> dict[str, Any]:
         "tool": "stations",
         "selection": selection,
         "stations": records,
+        "parameters": request_parameters(parsed),
         "rows": int(parsed.end.removeprefix("rows=")),
     }
 
