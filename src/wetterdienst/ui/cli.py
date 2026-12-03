@@ -3558,7 +3558,8 @@ def station_ids(
     equivalent one (match). The ids are equivalent: the WIGOS identifier 0-20000-0-10381 and the WMO number 10381 find
     each other, and an ICAO code also searches the WMO numbers of the stations it finds. A network that cannot be read,
     needs credentials that are not set, or is rate-limited by its provider, is left out and named in a warning; if
-    every network that was asked failed or was rate-limited the command fails.
+    every network that was asked failed or was rate-limited the command fails, and so it does for an icao_id
+    search without wmo_id or wigos_id whose every list that holds ICAO codes failed or was rate-limited.
 
     The first search reads about 30 MB of station lists and takes about 9 s on a good connection, longer on a slow
     one; the next is served from the cache in about a second.

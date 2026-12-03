@@ -2494,8 +2494,10 @@ def station_ids(
     networks without credentials are named in a warning too (`network-not-configured`), and one that answers 429 is
     named with the wait it asks for (`network-rate-limited`); the others answer. If every network that was asked
     fails it is a 502 and no answer, and if every one failed or was rate-limited, with at least one 429, it is the
-    503 of a provider's rate limit with `Retry-After`, since an outage is no station that does not exist. A
-    station of `noaa/ghcn` that has no data file is left out. No row means no listed station has the id, not an error.
+    503 of a provider's rate limit with `Retry-After`, since an outage is no station that does not exist; the same
+    for an `icao_id` search without `wmo_id` or `wigos_id` whose every list that holds ICAO codes failed, whatever
+    the other networks answered. A station of `noaa/ghcn` that has no data file is left out. No row means no listed
+    station has the id, not an error.
     A tool's answer is cut to 40,000 characters, with an `answer-truncated` warning: ask for fewer ids.
     """
     begin_response()
