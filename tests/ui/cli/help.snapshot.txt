@@ -599,6 +599,8 @@ Options:
                        0-20000-0-<number>, is the WMO number as well. Example: 0-20000-0-10381
   --icao-id TEXT       Search by ICAO location indicator (four letters, any case), comma-separated.
                        The WMO numbers of the stations found are searched too. Example: EDDH,EDDB
+  --provider TEXT      Only this provider's networks, e.g. dwd.
+  --network TEXT       Only networks of this name, e.g. observation; with --provider, its network.
   --format [json|csv]  Output format: json (with the metadata block) or csv (the table alone).
                        Default: json
   --pretty BOOLEAN     Pretty-print JSON with 4-space indentation, as REST's pretty=true. Default:
@@ -618,6 +620,9 @@ Options:
 
   # a WIGOS identifier, as CSV; the identifier of WMO's issuer is the WMO number as well
   wetterdienst station-ids --wigos-id=0-20000-0-10381 --format=csv
+
+  # only DWD's stations: five lists, and the lists with ICAO codes to find the WMO number
+  wetterdienst station-ids --icao-id=EDDH --provider=dwd
 
 
 $ wetterdienst stations --help

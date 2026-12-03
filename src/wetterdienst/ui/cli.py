@@ -1340,6 +1340,9 @@ STATION_IDS_EXAMPLES = r"""
 
     # a WIGOS identifier, as CSV; the identifier of WMO's issuer is the WMO number as well
     wetterdienst station-ids --wigos-id=0-20000-0-10381 --format=csv
+
+    # only DWD's stations: five lists, and the lists with ICAO codes to find the WMO number
+    wetterdienst station-ids --icao-id=EDDH --provider=dwd
 """
 
 #: the versions of KOSTRA-DWD the command takes, the current one first. They are written out, not read from
@@ -3500,6 +3503,18 @@ def storm_cells(
     ),
 )
 @click.option(
+    "--provider",
+    type=click.STRING,
+    shell_complete=_complete_provider,
+    help="Only this provider's networks, e.g. dwd.",
+)
+@click.option(
+    "--network",
+    type=click.STRING,
+    shell_complete=_complete_network,
+    help="Only networks of this name, e.g. observation; with --provider, its network.",
+)
+@click.option(
     "--format",
     "fmt",
     type=click.Choice(["json", "csv"], case_sensitive=False),
@@ -3512,6 +3527,8 @@ def station_ids(
     wmo_id: str | None,
     wigos_id: str | None,
     icao_id: str | None,
+    provider: str | None,
+    network: str | None,
     fmt: str,
     pretty: bool,  # noqa: FBT001
     debug: bool,  # noqa: FBT001
@@ -3534,7 +3551,15 @@ def station_ids(
     from wetterdienst.ui.core import StationIdsRequest
     from wetterdienst.ui.render import render_station_ids
 
-    asked = {"wmo_id": wmo_id, "wigos_id": wigos_id, "icao_id": icao_id, "format": fmt.lower(), "pretty": pretty}
+    asked = {
+        "wmo_id": wmo_id,
+        "wigos_id": wigos_id,
+        "icao_id": icao_id,
+        "provider": provider,
+        "network": network,
+        "format": fmt.lower(),
+        "pretty": pretty,
+    }
     request = _validate_request(StationIdsRequest, {key: value for key, value in asked.items() if value is not None})
     _apply_log_level(debug=debug)
     begin_response()
@@ -3543,8 +3568,16 @@ def station_ids(
     settings = Settings()
     try:
         result = find_stations_by_id(
-            wmo_id=request.wmo_id, wigos_id=request.wigos_id, icao_id=request.icao_id, settings=settings
+            wmo_id=request.wmo_id,
+            wigos_id=request.wigos_id,
+            icao_id=request.icao_id,
+            provider=request.provider,
+            network=request.network,
+            settings=settings,
         )
+    except ApiNotFoundError as e:
+        msg = f"{e} {_PROVIDERS_HINT}"
+        raise click.UsageError(msg) from e
     except Exception as e:
         _refuse_if_callers(e, request)
         log.exception("Failed to find the stations.")

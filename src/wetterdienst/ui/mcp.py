@@ -986,16 +986,17 @@ of the array. `metadata.search` is, in compact text, the `search` header lines a
     ),
     _ToolDescription(
         "station_ids",
-        "e80d97a7b8f6",
+        "d260c7ab1631",
         """\
 Find one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it.
 
 Pass `wmo_id`, `wigos_id` or `icao_id` (one or several, comma-separated, at least one) and get one row for each \
-station that carries one of them, at every network that publishes the id with its stations (the `searched` list of \
-the `metadata` block names them): `provider`, `network`, `station_id` (what you pass to `values`), `name`, the \
+station that carries one of them, at every network that publishes the id with its stations (`searched` names them): \
+`provider`, `network`, `station_id` (what you pass to `values`), `name`, the \
 `resolution` and `dataset` of the station list it comes from (another dataset of the network may list other \
 stations), the three ids, and `matched_by` with `match`. A WMO number can sit on several stations of one provider \
-(NOAA GHCN: up to four). It takes no `provider` or `network`: it asks every network that lists such ids.
+(NOAA GHCN: up to four). `provider` and `network` are optional filters of whose rows are answered; one with no \
+such ids is a 404.
 
 The ids are equivalent: `icao_id=EDDH` finds Hamburg's DWD station `01975` and NOAA GHCN `GM000010147`, which list \
 no ICAO code. `matched_by` says which id of the station matched (`wmo_id`, `wigos_id` or `icao_id`), and `match` \

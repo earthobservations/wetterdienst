@@ -329,13 +329,21 @@ class StationIdsAlsoSearched(BaseModel):
 
 
 class StationIdsRequestInfo(BaseModel):
-    """What was asked: the ids given, each in the notation of its column, and the ones searched besides."""
+    """What was asked: the ids given, each in the notation of its column, the filters, and the ids searched besides."""
 
     model_config = ConfigDict(extra="forbid")
 
     wmo_id: list[str]
     wigos_id: list[str]
     icao_id: list[str]
+    provider: str | None = Field(
+        description="The `provider` filter as it was read (lower case), null where none was given: only the rows of "
+        "its networks are answered."
+    )
+    network: str | None = Field(
+        description="The `network` filter as it was read (lower case), null where none was given: only the rows of "
+        "networks of that name are answered."
+    )
     also_searched: StationIdsAlsoSearched
 
 
@@ -1080,6 +1088,8 @@ def station_ids_metadata(result: StationIdSearchResult) -> StationIdsMetadata:
             wmo_id=result.request["wmo_id"],
             wigos_id=result.request["wigos_id"],
             icao_id=result.request["icao_id"],
+            provider=result.provider,
+            network=result.network,
             also_searched=StationIdsAlsoSearched(
                 wmo_id=result.also_searched["wmo_id"], wigos_id=result.also_searched["wigos_id"]
             ),

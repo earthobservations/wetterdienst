@@ -2424,7 +2424,8 @@ def station_ids(
     station list it comes from (another dataset of the network may list other stations), `station_id` (what you pass
     to `values`), `name`, `latitude`, `longitude`, `elevation`, `wmo_id`, `wigos_id`, `icao_id`, and `matched_by`
     with `match`. One WMO number can sit on several stations of one provider (NOAA GHCN has up to four), so the
-    answer is a list. It takes no `provider` or `network`: it asks every network that lists such ids.
+    answer is a list. `provider` and `network` are optional filters of whose rows are answered: `provider=dwd` answers
+    only DWD's networks. One that names no network that lists such ids is a 404 that names the ones that do.
 
     The ids are equivalent: the WIGOS identifier `0-20000-0-10381` and the WMO number `10381` find each other, and
     an ICAO code also searches the WMO numbers of the stations it finds, so `icao_id=EDDH` finds Hamburg's DWD
@@ -2432,9 +2433,11 @@ def station_ids(
     matched (`wmo_id`, `wigos_id` or `icao_id`), and `match` whether it was the id asked for (`direct`) or one
     equivalent to it (`equivalent`).
 
-    Every network that declares id columns is asked, with no narrowing by region. The first search reads their station
-    lists, about 30 MB: it takes about 9 s on a good connection and longer on a slow one or when a provider is slow;
-    the same search again takes about a second, from the server's cache. Do not repeat it within a conversation. A
+    Every network that declares id columns is asked, with no narrowing by region; a filter reads only the lists of
+    its networks, and with an `icao_id` also those that hold ICAO codes, to find the WMO number. The first search reads
+    the station lists, about 30 MB for all of them: it takes about 9 s on a good connection and longer on a slow one
+    or when a provider is slow; the same search again takes about a second, from the server's cache. Do not repeat it
+    within a conversation. A
     network that cannot be read is left out and named in `warnings` (`network-failed`) and in `searched`, and keyed
     networks without credentials are named in a warning too (`network-not-configured`), and one that answers 429 is
     named with the wait it asks for (`network-rate-limited`); the others answer. If every network that was asked
@@ -2449,10 +2452,19 @@ def station_ids(
     settings = Settings()
     try:
         result = find_stations_by_id(
-            wmo_id=request.wmo_id, wigos_id=request.wigos_id, icao_id=request.icao_id, settings=settings
+            wmo_id=request.wmo_id,
+            wigos_id=request.wigos_id,
+            icao_id=request.icao_id,
+            provider=request.provider,
+            network=request.network,
+            settings=settings,
         )
     except AssertionError:
         raise
+    except ApiNotFoundError as e:
+        msg = f"{e} Use {app.url_path_for('providers')} to discover available providers and networks."
+        log.info(f"Refused a provider and network that list no ids for the request: {msg}")
+        raise ProblemError(404, msg, ProblemKind.UNKNOWN_NETWORK) from e
     except Exception as e:
         raise _failure(e, request, "find stations by id") from e
 
