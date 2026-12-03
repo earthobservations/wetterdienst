@@ -1,39 +1,110 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cellCorners,
   durationLabel,
+  KOSTRA_CURRENT_VERSION,
   KOSTRA_CURVE_COLOURS,
-  KOSTRA_DURATIONS,
-  KOSTRA_RETURN_PERIODS,
+  KOSTRA_VERSIONS,
   linkPoint,
+  linkVersion,
   parseKostra,
   pointText,
   quantityOf,
   queryOfPoint,
+  queryOfVersion,
   roundLinkCoordinate,
 } from '../../app/utils/kostra'
-import { depthOf, DURATIONS, kostraAnswer, RETURN_PERIODS } from '../helpers/kostra-answer'
+import { depthOf, DURATIONS, DURATIONS_2010R, kostraAnswer, RETURN_PERIODS } from '../helpers/kostra-answer'
 
 // The Heavy-rainfall tool's reading of DWD's design rainfall (GH-4500): the table of an answer, the labels of the durations, the point
-// in the link and the cell on the map.
+// and the version in the link and the cell on the map (the corners the answer gives, GH-4593).
 
 function t(key: string, named: Record<string, unknown> = {}) {
   return ({ 'kostra.duration.minutes': `${named.n} min`, 'kostra.duration.hours': `${named.n} h`, 'kostra.duration.days': `${named.n} d` })[key] ?? key
 }
 
 describe('the durations and return periods', () => {
-  it('are the 22 and the 9 of DWD, in the order of the table', () => {
-    expect([...KOSTRA_DURATIONS]).toEqual(DURATIONS)
-    expect(KOSTRA_DURATIONS).toHaveLength(22)
-    expect([...KOSTRA_RETURN_PERIODS]).toEqual(RETURN_PERIODS)
-    expect(KOSTRA_RETURN_PERIODS).toHaveLength(9)
+  it('are those the answer names: the 22 and the 9 of 2020, in the order of the table', () => {
+    const table = parseKostra(kostraAnswer())!
+    expect(table.durations).toEqual(DURATIONS)
+    expect(table.durations).toHaveLength(22)
+    expect(table.returnPeriods).toEqual(RETURN_PERIODS)
+    expect(table.returnPeriods).toHaveLength(9)
+  })
+
+  it('are the 18 of 2010R, which stops at 72 hours, with the same 9 return periods', () => {
+    const table = parseKostra(kostraAnswer({ version: '2010R' }))!
+    expect(table.durations).toEqual(DURATIONS_2010R)
+    expect(table.durations).toHaveLength(18)
+    expect(table.durations.at(-1)).toBe(4320)
+    expect(table.returnPeriods).toEqual(RETURN_PERIODS)
+    expect(table.rows).toHaveLength(18)
+  })
+
+  it('are sorted whatever order the answer lists its values in', () => {
+    const answer = kostraAnswer()
+    answer.values.reverse()
+    const table = parseKostra(answer)!
+    expect(table.durations).toEqual(DURATIONS)
+    expect(table.rows[table.durations.indexOf(60)]![8]!.depthMm).toBe(depthOf(60, 100))
+  })
+
+  it('fit the colours of the curves, which are nine', () => {
+    for (const version of KOSTRA_VERSIONS)
+      expect(parseKostra(kostraAnswer({ version }))!.returnPeriods.length).toBeLessThanOrEqual(KOSTRA_CURVE_COLOURS.light.length)
+  })
+})
+
+describe('the version', () => {
+  it('is the current one first, and the answer names it', () => {
+    expect([...KOSTRA_VERSIONS]).toEqual(['2020', '2010R'])
+    expect(KOSTRA_CURRENT_VERSION).toBe('2020')
+    expect(parseKostra(kostraAnswer())!).toMatchObject({ version: '2020', edition: 'KOSTRA-DWD-2020' })
+    expect(parseKostra(kostraAnswer({ version: '2010R' }))!).toMatchObject({ version: '2010R', edition: 'KOSTRA-DWD-2010R' })
+  })
+
+  it('takes the version from the edition where an answer names only that', () => {
+    const answer: Record<string, unknown> = { ...kostraAnswer({ version: '2010R' }) }
+    delete answer.version
+    expect(parseKostra(answer)!.version).toBe('2010R')
+  })
+
+  it('has no uncertainty in 2010R, which has the depth and an intensity derived from it, and all three in 2020', () => {
+    expect(parseKostra(kostraAnswer())).toMatchObject({ hasIntensity: true, hasUncertainty: true })
+    const old = parseKostra(kostraAnswer({ version: '2010R' }))!
+    expect(old).toMatchObject({ hasIntensity: true, hasUncertainty: false })
+    const entry = old.rows[old.durations.indexOf(60)]![8]!
+    expect(entry).toMatchObject({ depthMm: depthOf(60, 100), uncertaintyPercent: null })
+    expect(entry.intensity).toBeCloseTo(depthOf(60, 100) / 60 * 10000 / 60, 0)
+  })
+
+  it('has no intensity where an answer has none (a version that derives none)', () => {
+    const answer = kostraAnswer({ version: '2010R' })
+    for (const value of answer.values)
+      value.intensity_l_s_ha = null
+    expect(parseKostra(answer)).toMatchObject({ hasIntensity: false, hasUncertainty: false })
+  })
+
+  it('is read from the link in any case, and is the current one where the link names none or another', () => {
+    expect(linkVersion({ version: '2010R' })).toBe('2010R')
+    expect(linkVersion({ version: '2010r' })).toBe('2010R')
+    expect(linkVersion({ version: [' 2010R ', '2020'] })).toBe('2010R')
+    expect(linkVersion({ version: '2020' })).toBe('2020')
+    for (const query of [{}, { version: '' }, { version: '1999' }, { version: ['x'] }, { version: 2010 }])
+      expect(linkVersion(query)).toBe('2020')
+  })
+
+  it('is left out of the link where it is the current one, and goes round', () => {
+    expect(queryOfVersion('2020')).toEqual({})
+    expect(queryOfVersion('2010R')).toEqual({ version: '2010R' })
+    for (const version of KOSTRA_VERSIONS)
+      expect(linkVersion(queryOfVersion(version))).toBe(version)
   })
 })
 
 describe('parseKostra', () => {
   it('reads the cell, the edition and the credit of an answer', () => {
     const table = parseKostra(kostraAnswer())!
-    expect(table.cell).toEqual({ indexRc: '144197', latitude: 50.747211, longitude: 13.777738 })
+    expect(table.cell).toMatchObject({ indexRc: '144197', latitude: 50.747211, longitude: 13.777738 })
     expect(table.edition).toBe('KOSTRA-DWD-2020')
     expect(table.credit?.attribution).toBe('Source: Deutscher Wetterdienst')
     expect(table.credit?.license?.name).toBe('CC BY 4.0')
@@ -44,7 +115,7 @@ describe('parseKostra', () => {
     expect(table.rows).toHaveLength(22)
     expect(table.rows.every(row => row.length === 9)).toBe(true)
     // 1 h is the 7th duration, 100 years the 9th period
-    const entry = table.rows[KOSTRA_DURATIONS.indexOf(60)]![KOSTRA_RETURN_PERIODS.indexOf(100)]!
+    const entry = table.rows[table.durations.indexOf(60)]![table.returnPeriods.indexOf(100)]!
     expect(entry.depthMm).toBe(depthOf(60, 100))
     expect(entry.intensity).toBeCloseTo(depthOf(60, 100) / 60 * 10000 / 60, 0)
     expect(entry.uncertaintyPercent).toBe(12)
@@ -52,13 +123,13 @@ describe('parseKostra', () => {
 
   it('keeps a value DWD gives none for as a gap, not a zero', () => {
     const table = parseKostra(kostraAnswer({ missing: [[60, 100]] }))!
-    const row = table.rows[KOSTRA_DURATIONS.indexOf(60)]!
+    const row = table.rows[table.durations.indexOf(60)]!
     expect(row[8]).toEqual({ depthMm: null, intensity: null, uncertaintyPercent: null })
     expect(quantityOf(row[8]!, 'depth')).toBeNull()
     expect(quantityOf(row[7]!, 'depth')).toBe(depthOf(60, 50))
   })
 
-  it('leaves out a value for a duration or a return period DWD does not give, and reads a table with holes', () => {
+  it('reads a table with holes: a pair the answer does not name is a gap', () => {
     const answer = kostraAnswer()
     answer.values = [
       { duration_minutes: 7, return_period_years: 1, depth_mm: 1, intensity_l_s_ha: 1, uncertainty_percent: 1 },
@@ -66,8 +137,13 @@ describe('parseKostra', () => {
       answer.values[0]!,
     ]
     const table = parseKostra(answer)!
-    expect(table.rows.flat().filter(entry => entry !== null)).toHaveLength(1)
+    // the table has the durations and return periods the values name: 7 minutes and 4 years are there, with one value
+    // where the answer has one, and a hole where it has none
+    expect(table.durations).toEqual([5, 7])
+    expect(table.returnPeriods).toEqual([1, 4])
+    expect(table.rows.flat().filter(entry => entry !== null)).toHaveLength(3)
     expect(table.rows[0]![0]!.depthMm).toBe(depthOf(5, 1))
+    expect(table.rows[1]![1]).toBeNull()
   })
 
   it.each([
@@ -111,7 +187,7 @@ describe('durationLabel', () => {
   })
 
   it('gives every one of the 22 durations a label of its own', () => {
-    const labels = KOSTRA_DURATIONS.map(minutes => durationLabel(minutes, t))
+    const labels = DURATIONS.map(minutes => durationLabel(minutes, t))
     expect(new Set(labels).size).toBe(22)
     expect(labels).toEqual(['5 min', '10 min', '15 min', '20 min', '30 min', '45 min', '1 h', '90 min', '2 h', '3 h', '4 h', '6 h', '9 h', '12 h', '18 h', '1 d', '2 d', '3 d', '4 d', '5 d', '6 d', '7 d'])
   })
@@ -165,38 +241,31 @@ describe('the point in the link', () => {
 })
 
 describe('the cell on the map', () => {
-  /** The distance between two points, in metres (haversine) */
-  const distance = (a: [number, number], b: [number, number]) => {
-    const rad = (x: number) => x * Math.PI / 180
-    const h = Math.sin(rad(b[0] - a[0]) / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(rad(b[1] - a[1]) / 2) ** 2
-    return 2 * 6_371_007 * Math.asin(Math.sqrt(h))
-  }
-  const centre = { latitude: 50.747211, longitude: 13.777738 }
+  const corners = [[50.77, 13.73], [50.77, 13.82], [50.72, 13.82], [50.72, 13.73]]
 
-  it('is four corners of a square 5 km wide (to a few metres: the corners are drawn on a sphere)', () => {
-    const corners = cellCorners(centre)
-    expect(corners).toHaveLength(4)
-    for (let i = 0; i < 4; i++)
-      expect(distance(corners[i]!, corners[(i + 1) % 4]!)).toBeGreaterThan(4950)
-    for (let i = 0; i < 4; i++)
-      expect(distance(corners[i]!, corners[(i + 1) % 4]!)).toBeLessThan(5050)
-    // and the diagonals are 5 km times the square root of two
-    expect(distance(corners[0]!, corners[2]!)).toBeCloseTo(5000 * Math.SQRT2, -2)
+  it('is the four corners the answer gives, north-west first, as latitude and longitude', () => {
+    const table = parseKostra(kostraAnswer({ cell: { index_rc: '144197', row: 144, column: 197, latitude: 50.747211, longitude: 13.777738, corners } }))!
+    expect(table.cell.corners).toEqual(corners)
   })
 
-  it('has the centre of the cell in the middle of its corners', () => {
-    const corners = cellCorners(centre)
-    const mean = (index: 0 | 1) => corners.reduce((sum, corner) => sum + corner[index], 0) / 4
-    expect(mean(0)).toBeCloseTo(centre.latitude, 3)
-    expect(mean(1)).toBeCloseTo(centre.longitude, 3)
+  it('is each version\'s own: the answer of 2010R has the corners of its cell', () => {
+    const table = parseKostra(kostraAnswer({ version: '2010R' }))!
+    expect(table.cell.corners).toHaveLength(4)
+    expect(table.cell.indexRc).toBe('70029')
   })
 
-  it('is turned a little off north where the grid is: the grid is aligned to 10 E, so at 13.8 E the north edge is not level', () => {
-    const [northWest, northEast] = cellCorners(centre)
-    expect(northWest![0]).not.toBeCloseTo(northEast![0], 4)
-    // at the grid's own meridian it is level
-    const [west, east] = cellCorners({ latitude: 52, longitude: 10 })
-    expect(west![0]).toBeCloseTo(east![0], 5)
+  it.each([
+    ['none', undefined],
+    ['three', [[1, 2], [3, 4], [5, 6]]],
+    ['a corner that is no pair', [[1, 2], [3, 4], [5, 6], [7]]],
+    ['a corner that is no number', [[1, 2], [3, 4], [5, 6], ['x', 8]]],
+    ['text', 'corners'],
+  ])('is none where the answer has %s', (_what, value) => {
+    const answer = kostraAnswer()
+    const cell = { ...answer.cell, corners: value } as Record<string, unknown>
+    if (value === undefined)
+      delete cell.corners
+    expect(parseKostra({ ...answer, cell })!.cell.corners).toBeNull()
   })
 })
 

@@ -1,11 +1,12 @@
 import type { ChartTheme } from './chart-theme'
 import type { KostraQuantity, KostraTable } from './kostra'
-import { KOSTRA_CURVE_COLOURS, KOSTRA_DURATIONS, KOSTRA_RETURN_PERIODS, quantityOf } from './kostra'
+import { KOSTRA_CURVE_COLOURS, quantityOf } from './kostra'
 
 /**
  * The chart of the Heavy-rainfall tool (GH-4500) as the option ECharts is given: one depth-duration curve for each return period, the
  * duration on a logarithmic axis (5 minutes to 7 days) labelled in min, h and d, the depth in mm or the intensity in l/(s·ha) on a
- * linear one that starts at 0. The curves are one hue from light to dark in the order of the return periods (`KOSTRA_CURVE_COLOURS`);
+ * linear one that starts at 0. The durations and the return periods are those of the table (a version's own: 2010R stops at 72 hours).
+ * The curves are one hue from light to dark in the order of the return periods (`KOSTRA_CURVE_COLOURS`);
  * the legend and the readout are the component's own (real elements a pointer can move onto), as in the other charts, so no tooltip
  * is drawn here, only the crosshair and the marks of the duration the reader is at.
  *
@@ -13,15 +14,19 @@ import { KOSTRA_CURVE_COLOURS, KOSTRA_DURATIONS, KOSTRA_RETURN_PERIODS, quantity
  * own log axis puts its ticks at the powers of ten, and a duration is read at 5 min, 1 h, 1 d.
  */
 
-const LOG_FIRST = Math.log10(KOSTRA_DURATIONS[0])
-const LOG_LAST = Math.log10(KOSTRA_DURATIONS.at(-1)!)
+/** The ends of the axis, as logarithms of the first and the last duration */
+const logEnds = (durations: readonly number[]) => ({ first: Math.log10(durations[0]!), last: Math.log10(durations.at(-1)!) })
 
 /** The margins of the plot, in px */
 export const KOSTRA_PLOT = { left: 48, right: 14, top: 12, bottom: 34 }
 
-/** The durations the axis is labelled at: fewer on a narrow chart, where 5 and 15 minutes would run together */
-export function kostraTicks(width: number): number[] {
-  return width >= 520 ? [5, 15, 60, 360, 1440, 10080] : [5, 60, 360, 1440, 10080]
+/**
+ * The durations the axis is labelled at: fewer on a narrow chart, where 5 and 15 minutes would run together, and none beyond the
+ * last duration of the version
+ */
+export function kostraTicks(width: number, durations: readonly number[]): number[] {
+  const ticks = width >= 520 ? [5, 15, 60, 360, 1440, 10080] : [5, 60, 360, 1440, 10080]
+  return ticks.filter(minutes => minutes >= durations[0]! && minutes <= durations.at(-1)!)
 }
 
 /** The height of the chart for its width: lower on a phone, where the page is a column */
@@ -35,21 +40,23 @@ export function xOfDuration(minutes: number): number {
 }
 
 /** The pixel of a duration, from the left of the chart of `width` px */
-export function pixelOfDuration(minutes: number, width: number): number {
+export function pixelOfDuration(minutes: number, width: number, durations: readonly number[]): number {
   const plot = width - KOSTRA_PLOT.left - KOSTRA_PLOT.right
-  return KOSTRA_PLOT.left + (xOfDuration(minutes) - LOG_FIRST) / (LOG_LAST - LOG_FIRST) * plot
+  const { first, last } = logEnds(durations)
+  return KOSTRA_PLOT.left + (xOfDuration(minutes) - first) / (last - first) * plot
 }
 
 /**
  * The index of the duration of the table nearest to a pixel from the left of the chart of `width` px, nearest as the axis shows them
  * (on the logarithm); a pixel outside the plot is the first or the last.
  */
-export function nearestDurationIndex(pixel: number, width: number): number {
+export function nearestDurationIndex(pixel: number, width: number, durations: readonly number[]): number {
   const plot = width - KOSTRA_PLOT.left - KOSTRA_PLOT.right
-  const at = LOG_FIRST + (pixel - KOSTRA_PLOT.left) / plot * (LOG_LAST - LOG_FIRST)
+  const { first, last } = logEnds(durations)
+  const at = first + (pixel - KOSTRA_PLOT.left) / plot * (last - first)
   let best = 0
-  KOSTRA_DURATIONS.forEach((minutes, index) => {
-    if (Math.abs(xOfDuration(minutes) - at) < Math.abs(xOfDuration(KOSTRA_DURATIONS[best]!) - at))
+  durations.forEach((minutes, index) => {
+    if (Math.abs(xOfDuration(minutes) - at) < Math.abs(xOfDuration(durations[best]!) - at))
       best = index
   })
   return best
@@ -62,7 +69,7 @@ export function curveColour(index: number, dark: boolean): string {
 
 /** The values of a duration, one for each return period, in the quantity shown: what the readout lists */
 export function kostraReadoutRows(table: KostraTable, quantity: KostraQuantity, durationIndex: number): { years: number, value: number | null, colourIndex: number }[] {
-  return KOSTRA_RETURN_PERIODS.map((years, colourIndex) => ({ years, value: quantityOf(table.rows[durationIndex]?.[colourIndex] ?? null, quantity), colourIndex }))
+  return table.returnPeriods.map((years, colourIndex) => ({ years, value: quantityOf(table.rows[durationIndex]?.[colourIndex] ?? null, quantity), colourIndex }))
 }
 
 export interface KostraOptionInput {
@@ -82,19 +89,21 @@ export interface KostraOptionInput {
 /** The option for the chart: a plain object, so that a test reads it without the library */
 export function buildKostraOption(input: KostraOptionInput) {
   const { table, quantity, theme, cursor } = input
-  const ticks = kostraTicks(input.width).map(xOfDuration)
+  const { durations } = table
+  const { first, last } = logEnds(durations)
+  const ticks = kostraTicks(input.width, durations).map(xOfDuration)
   const labelOf = (value: number) => input.durationLabel(Math.round(10 ** value))
   const text = theme.textMuted || undefined
   const grid = theme.grid || undefined
 
-  const curves = KOSTRA_RETURN_PERIODS.map((years, periodIndex) => ({
+  const curves = table.returnPeriods.map((years, periodIndex) => ({
     id: `curve-${years}`,
     name: String(years),
     type: 'line' as const,
     silent: true,
     showSymbol: false,
     // a value DWD gives none for leaves a gap in the curve, never a zero
-    data: KOSTRA_DURATIONS.map((minutes, durationIndex) => [xOfDuration(minutes), quantityOf(table.rows[durationIndex]?.[periodIndex] ?? null, quantity)]),
+    data: durations.map((minutes, durationIndex) => [xOfDuration(minutes), quantityOf(table.rows[durationIndex]?.[periodIndex] ?? null, quantity)]),
     lineStyle: { width: 2, color: curveColour(periodIndex, theme.dark) },
     itemStyle: { color: curveColour(periodIndex, theme.dark) },
     z: 2 + periodIndex,
@@ -102,7 +111,7 @@ export function buildKostraOption(input: KostraOptionInput) {
 
   // the crosshair reaches the highest value of the chart, so that it does not lift the axis
   const top = Math.max(0, ...table.rows.flat().map(entry => quantityOf(entry, quantity) ?? 0))
-  const at = cursor === null ? null : KOSTRA_DURATIONS[cursor] ?? null
+  const at = cursor === null ? null : durations[cursor] ?? null
   const marks = at === null
     ? []
     : [
@@ -136,8 +145,8 @@ export function buildKostraOption(input: KostraOptionInput) {
     grid: { left: KOSTRA_PLOT.left, right: KOSTRA_PLOT.right, top: KOSTRA_PLOT.top, bottom: KOSTRA_PLOT.bottom },
     xAxis: {
       type: 'value' as const,
-      min: LOG_FIRST,
-      max: LOG_LAST,
+      min: first,
+      max: last,
       axisLine: { lineStyle: { color: theme.axis || undefined } },
       axisTick: { customValues: ticks, lineStyle: { color: theme.axis || undefined } },
       axisLabel: { customValues: ticks, formatter: labelOf, color: text, margin: 10, hideOverlap: true },
