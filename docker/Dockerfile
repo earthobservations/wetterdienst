@@ -49,13 +49,13 @@ ENV UV_NO_DEV=1
 ENV UV_LINK_MODE=copy
 ENV UV_PROJECT_ENVIRONMENT=/usr/local
 
-# Install curl for health checks, and the ecCodes
+# Install the ecCodes
 # library (with its definitions, libeccodes-data) that the eccodes bindings of the `bufr` extra
 # load to decode BUFR -- the lock installs the bindings only. The dev stage installs in place, so it
 # also has the compiler and the HDF5 headers (which bring the HDF5 library h5py links to) that the
 # build stage has
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl libeccodes0 libeccodes-data \
+    apt-get install -y --no-install-recommends libeccodes0 libeccodes-data \
     build-essential libhdf5-dev pkg-config && \
     rm -rf /var/lib/apt/lists/*
 
@@ -81,12 +81,12 @@ CMD ["wetterdienst", "restapi", "--listen", "0.0.0.0:7890", "--reload"]
 # Final stage
 FROM python:3.15-slim-trixie@sha256:044d5bd747976e21f8bc4d746c3479b19a84bb8ae6261b802acdd26b29036c93
 
-# Install curl for health checks, and the ecCodes
+# Install the ecCodes
 # library (with its definitions, libeccodes-data) that the eccodes bindings of the `bufr` extra
 # load to decode BUFR -- the lock installs the bindings only. libhdf5-310 and libhdf5-hl-310 are the
 # HDF5 libraries that h5py, built from source in the build stage, links to
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl libeccodes0 libeccodes-data \
+    apt-get install -y --no-install-recommends libeccodes0 libeccodes-data \
     libhdf5-310 libhdf5-hl-310 && \
     rm -rf /var/lib/apt/lists/*
 
@@ -113,22 +113,21 @@ EXPOSE 7890
 # `/health` answers as long as the server does and reads nothing else, from any Host (GH-3346). A platform
 # that defines a health check of its own replaces this one; where it defines none (Coolify's default), this
 # is what a proxy such as Traefik routes by: it sends traffic to containers that are healthy or have no
-# health state. The probe asks the port the server listens on (Coolify starts it on 3000, the image on
-# 7890), for a server on all interfaces or on loopback: it reads the listening TCP sockets of the
+# health state. The probe is `wetterdienst.ui.healthcheck` (GH-4602), Python of the standard library, so the
+# image has no curl, awk or shell for it. It asks the port the server listens on (Coolify starts it on 3000,
+# the image on 7890), for a server on all interfaces or on loopback: it reads the listening TCP sockets of the
 # container (state 0A in /proc/net/tcp and tcp6, the port is hex), tries them from the lowest port up,
-# and is healthy when `/health` answers on any of them, so a socket of another process that
+# and is healthy when `/health` answers 2xx on any of them within 3 s, so a socket of another process that
 # is no HTTP server is skipped. A server bound to one container address is not reached as `localhost`,
 # and a container that shares the network namespace of the host or of another container (--network
-# host) lists the sockets of others: the probe is for a container that runs one server. awk (mawk of
-# Debian), sh (dash), sort, printf and curl are what it needs. A cold start imports the dependencies,
+# host) lists the sockets of others: the probe is for a container that runs one server. With a URL it asks
+# that one only (`python -m wetterdienst.ui.healthcheck http://localhost:3000/ready`), which is what a
+# platform's command check can run. A cold start imports the dependencies,
 # which took 9 s once on a laptop and 1.5 s after, so --start-period leaves a slow disk or a small CPU
 # six times that before a failure counts, and --start-interval (Docker 25 and later) asks every second
 # until the first answer.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --start-interval=1s --retries=3 \
-    CMD for port in $(awk '$4=="0A"{print $2}' /proc/net/tcp /proc/net/tcp6 2>/dev/null | \
-        while read -r address; do printf '%d\n' "0x${address##*:}"; done | sort -nu); do \
-        curl --fail --silent --max-time 3 --output /dev/null "http://localhost:$port/health" && exit 0; \
-    done; exit 1
+    CMD ["python", "-m", "wetterdienst.ui.healthcheck"]
 
 # Default command: start restapi on port 7890
 CMD ["wetterdienst", "restapi", "--listen", "0.0.0.0:7890"]
