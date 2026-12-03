@@ -46,7 +46,14 @@ _VALUES = {
     "stations": "01048",
     "format": "json",
 }
-_STATIONS = {"provider": "dwd", "network": "observation", "parameters": "daily/climate_summary", "all": "true"}
+# `format` is given: a call that gives none is answered in the compact text (GH-4513), held by test_compact_stations
+_STATIONS = {
+    "provider": "dwd",
+    "network": "observation",
+    "parameters": "daily/climate_summary",
+    "all": "true",
+    "format": "json",
+}
 _NOW = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0)
 
 
@@ -974,7 +981,7 @@ def test_the_instructions_window_their_values_examples_and_say_of_the_budget() -
     flat = " ".join(INSTRUCTIONS.split())
     assert "cut to 40,000 characters" in flat
     assert "`answer-truncated`" in flat
-    assert "`values`, `interpolate`, `summarize` answer compact text by default" in flat
+    assert "`values`, `stations`, `interpolate`, `summarize` answer `compact` by default" in flat
     assert 'format="json" for JSON' in flat
     assert "shape=" not in flat
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS

@@ -663,15 +663,14 @@ format_opt = click.option(
     f"and a table of values for each dataset, a fifth to a tenth of the JSON) "
     f"for data, {_or_list(names_of('chart'))} for a chart. Default: json",
 )
-# of `stations` and `values`, whose csv is streamed by the REST API and which have ndjson (GH-3065)
-_STREAM_FORMATS = [name for name in FORMATS if name != "compact"]
-_STREAM_DATA_FORMATS = [name for name in names_of("data") if name != "compact"]
+# of `stations`, whose csv is streamed by the REST API and which has ndjson (GH-3065) and the compact text (GH-4513)
 stream_format_opt = click.option(
     "--format",
     "fmt",
-    type=click.Choice(_STREAM_FORMATS, case_sensitive=False),
+    type=click.Choice(list(FORMATS), case_sensitive=False),
     default="json",
-    help=f"Output format: {_or_list(_STREAM_DATA_FORMATS)} (the metadata, a line for each row, then the end) "
+    help=f"Output format: {_or_list(names_of('data'))} (ndjson: the metadata, a line for each row, then the end; "
+    f"compact: a header and a table of the stations, a row for each station and dataset) "
     f"for data, {_or_list(names_of('chart'))} for a chart. Default: json",
 )
 # of `values`: those of `stations` and the compact text, a header and a table for each station and dataset (GH-4445)
@@ -2282,7 +2281,7 @@ def stations(
         _export_or_exit(stations_, target, if_exists, with_metadata=request.with_metadata)
         return
 
-    _echo(render_stations(stations_, request))
+    _echo(render_stations(stations_, request), newline=request.format != "compact")
 
 
 @cli.command("issues")

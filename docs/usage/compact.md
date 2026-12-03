@@ -4,14 +4,14 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers` and `interpolate` and `summarize` (GH-4513); the other tools get it one at a time.
+`providers`, `interpolate`, `summarize` and `stations` (GH-4513); the other tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact` and `GET /api/providers?format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `interpolate` and `summarize`: held to `rows`, not streamed) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `interpolate` and `summarize`, `wetterdienst providers --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of an interpolated and a summarized result, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()` |
-| MCP | the `values`, `interpolate`, `summarize` and `providers` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact` and `GET /api/providers?format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()` |
+| MCP | the `values`, `stations`, `interpolate`, `summarize` and `providers` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -78,9 +78,9 @@ An answer is lines of UTF-8 text, each ended by a newline (no other character br
 | anything else up to a blank line | a row of the table, its cells separated by commas |
 | `# end rows=<n>` | the last line, after a blank line: how many readings the answer has: the rows of its long form, one for each non-empty cell and for each null reading the answer keeps (`drop_nulls=false`, which the wide shape always is), the same for either shape (`metadata.counts.rows` is the rows of the shape) |
 
-**The first line** names the version of the format, `1`, and the tool, `values`, `interpolate`, `summarize` or
+**The first line** names the version of the format, `1`, and the tool, `values`, `stations`, `interpolate`, `summarize` or
 `providers` (the header and the tables of `interpolate` and `summarize` are [below](#interpolate-and-summarize), those
-of `providers` [after them](#providers)). A key that is renamed, or a column,
+of `stations` [after them](#stations) and those of `providers` [after that](#providers)). A key that is renamed, or a column,
 raises the version. A reader ignores a key of the header and a column of a table it does not know: adding one is no
 change of the version.
 
@@ -281,6 +281,123 @@ A tool's answer is cut after whole timestamps as `values` is (every table to the
 in the header with the `timestamp` window to ask for the rest), and the stations listed are those of the rows that are
 left. The note does not offer `format=csv`, which is larger than the text.
 
+## Stations
+
+`stations` answers a list: the stations a request selected, a row each, the fields of the JSON's `stations` and nothing
+else. It is one table under the header of `values`. The JSON of a list of stations spends most of its characters on the
+names of its keys, which every station repeats, on the dataset that every station is listed for and on the many ids and
+dates that are null; the text says each of these once.
+
+| Call (DWD observation, `daily/kl` unless said) | JSON | compact | | tool JSON | tool compact | |
+| --- | --- | --- | --- | --- | --- | --- |
+| a name, `rank=1` (1 station) | 2,368 | 1,122 | -53 % | 2,249 | 1,153 | -49 % |
+| `rank=3` around a point (3) | 3,154 | 1,322 | -58 % | 2,975 | 1,358 | -54 % |
+| `distance=50`, `timestamp` of a day (10) | 5,897 | 1,925 | -67 % | 5,516 | 1,969 | -64 % |
+| `distance=50`, no window (33, the closed ones too) | 14,592 | 3,886 | -73 % | 13,518 | 3,951 | -71 % |
+| `all=true`, a day's window (558 stations: 440 in a tool) | 203,841 | 49,904 | -76 % | 39,745 | 39,947 | cut |
+| `all=true` (1,284 stations: 474 in a tool) | 460,834 | 106,413 | -77 % | 39,918 | 39,974 | cut |
+| MOSMIX `hourly/small`, a name, `rank=1` (1) | 3,500 | 2,007 | -43 % | 3,361 | 2,038 | -39 % |
+| MOSMIX `hourly/small`, `rank=3` (3) | 4,126 | 2,142 | -48 % | 3,927 | 2,177 | -45 % |
+
+(characters, measured on the live DWD station lists on 2026-12-03 with 0.203.0; the JSON is what the route answers, one
+line. "Tool" is the structured content `{"result": ...}` a client receives, which for the JSON is as long as the REST body
+less its indentation, and for the text the body with each line break an escape. The `parameters` lines are in these
+numbers: 334 characters for `daily/kl` (`daily/climate_summary`, 14 names; the answer of `daily/climate_summary` is the
+same) and 1,301 for the whole MOSMIX `hourly/small` dataset (40 names), which is why a one-station MOSMIX answer is the
+smaller saving: the JSON had those names too. An answer over the 40,000 characters of a tool is cut after whole stations:
+the budget holds 115 stations of the list in the JSON and 474 in the text, four times as many.)
+
+```text
+# wetterdienst-compact/1 stations
+# provider: German Weather Service (dwd/observation)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+# source: https://opendata.dwd.de/climate_environment/CDC/
+# processing: Processed by wetterdienst: the provider's data was reshaped into a uniform table, ...
+# time: UTC
+# retrieved: 2026-12-03T13:37Z
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# selection: by_rank matched=1284
+# parameters: daily/climate_summary: wind_gust_max, wind_speed_mean, precipitation_amount, precipitation_form, ...
+# warnings: none
+
+## stations
+# region: Berlin
+# resolution: daily
+# dataset: climate_summary
+station_id,name,latitude,longitude,elevation_m,start_timestamp,end_timestamp,wmo_id,wigos_id,distance_km
+00399,Berlin-Alexanderplatz,52.5198,13.4057,36,1975-01-01,2015-06-30,10389,0-276-6-399,0.3863
+00408,Berlin-Invalidenstraße,52.5333,13.3833,35,1948-12-01,1951-11-30,,,1.861
+00422,Berlin-Mitte,52.5333,13.3833,35,1956-01-01,1964-12-31,,,1.861
+
+# end rows=3
+```
+
+The header is that of [`values`](#the-grammar) (the provider, the licence and the credit line, `processing`, `window` where
+the request has a `timestamp`, the clock, the producer, the warnings), with one line of the stations': **`selection`**,
+`<filter> matched=<n>`, which is the `request.stations.filter` of the JSON's `metadata` block (`all`, `by_station_id`,
+`by_name`, `by_region`, `by_wmo_id`, `by_wigos_id`, `by_icao_id`, `by_rank`, `by_distance`, `by_bbox`, `by_sql`) and its
+`counts.stations_matched`: how many stations the selection found, which is more than the table lists where a `rank` or
+the budget of a tool cut the list (the `answer-truncated` warning says so too). It comes before the warnings, as the
+`point` of an estimate does. **`parameters`**, one line for each run of a dataset in the JSON's `request.parameters`:
+`<resolution>/<dataset>: <name>, <name>, ...`, the names the request resolved, whole (the whole `hourly/small` dataset, if
+that was asked for), in the order of the JSON, so that a name to give `values` is the line's `<resolution>/<dataset>/`
+and one of its names (`hourly/small/temperature_air_2m`). A dataset that comes back later in the list is a line again, so
+the order is kept; a name that holds a comma, a quote, an edge space or anything a line cannot hold is a JSON string, as
+a cell is, and a line that could be misread is a JSON string as a whole. With `with_metadata` the table `parameters`
+follows the stations, as for `values`.
+
+**The table** has a row for each row of the JSON's `stations`, in its order: a station listed for two datasets has two
+rows, which share its id, name and position. Its columns are the JSON's keys, in this order, the ones a station of every
+network has first: `station_id`, `name`, `latitude`, `longitude`, `elevation_m` (the JSON's `elevation`), `region`,
+`start_timestamp`, `end_timestamp`, `wmo_id`, `wigos_id`, `icao_id`, `resolution`, `dataset`; then the columns of the
+provider's own (`river`, `climate_id`, `gauge_zero`, ..., as the provider's JSON rows have them), and `distance_km` (the
+JSON's `distance`) for a search by place, the distance from the point in km, nearest first.
+
+**What repeats is said once, and the JSON can still be read back from the text.** The rules, which `tests/compact_reader.py`
+(a reader that shares no code with the writer) applies to the stubs of the station lists of 39 networks and to random
+answers with hostile text:
+
+1. A key that is **empty in every row is not a column**: a reader reads it as null in every row. `wigos_id` and `icao_id`
+   are there only where some station of the answer has one; the pollen regions of DWD, which have no position, have no
+   `latitude` or `longitude` column. A key that is empty in some rows only is a column with empty cells, and **an empty
+   cell is null**.
+2. A key that has **one value in every row of a table of two or more rows** is a line `# <column>: <value>` between the
+   heading and the column line, and is that column's value in every row (a value every listed station has, **not a
+   filter** on the stations: `# region: Berlin` says each station of the table is in Berlin, whatever selected them): `resolution` and `dataset` (the one dataset the
+   list is of), often `region` of a search by region or `end_timestamp` of the stations that still report. Not for a table
+   of one row, whose columns all stand in the row, and **never for `station_id`, `name`, `latitude` or `longitude`**, which
+   say which station a row is: the two rows of a station of two datasets keep them. A column and an attribute of one name
+   do not both occur.
+3. A start and an end are a **date where the time is midnight UTC** (`1936-01-01` is `1936-01-01T00:00:00+00:00`) and the
+   time to the minute otherwise, `1994-02-01T08:00Z`, with seconds and a fraction only where there are some. They are an
+   instant, as in the table of `values`.
+4. A number is as short as it reads back (`11` for `11.0`); a NaN or an infinity, which the JSON writes `null`, is empty.
+   Of the columns of a station every one but the four numbers (`latitude`, `longitude`, `elevation_m`, `distance_km`) is
+   text whatever it looks like, so `00011` and `10147` are bare. Of the provider's own columns **a text that reads as a
+   number or a bool is a JSON string** (`climate_id` `"1012710"`, where `101AE00` is bare), so that a cell that is a
+   number is a number and one that is text is text.
+5. Text is bare or a JSON string as everywhere in the format: a name with a comma, a quote, a line break or the text of a
+   structural line is one value of one cell. The names, regions and ids of the stations are provider text and are written
+   so, in a row and in an attribute.
+
+An answer with no station has the header (with `selection: <filter> matched=0`), no table and `# end rows=0`. The last
+line counts the rows of the table, which is `metadata.counts.rows` of the JSON.
+
+**Not carried the way the JSON has it:** `request.periods`, `request.stations.count` and
+`request.stations.ids` (the ids are the distinct `station_id` of the table) and `counts.stations` (their number), the `crs`
+(always WGS 84, `EPSG:4326`: `latitude` and `longitude` in degrees, `elevation_m` in metres above mean sea level),
+`retrieved_at` to the minute and the producer's `repository` and `documentation`; with `with_metadata` the legend of
+the quality flags, which a list of stations has no reading to explain (the `parameters` are a table). Everything else is in
+the text: every field of every row, and the metadata of the header.
+
+A tool's answer is cut after whole stations, as the JSON's is: the first stations of the list, or the nearest of a `rank`
+or a `distance`, with all their rows, so that the table is whole and its end line counts the rows kept. `selection` still
+says how many stations matched and the `answer-truncated` note, a line of the header, how many were kept and what narrows
+them. The note offers no `format=csv`, which is no smaller than the text. An answer is whole only if it would also fit with
+the note of a cut of it, so a larger `rank` never keeps fewer stations ([the size of an
+answer](mcp.md#the-size-of-an-answer)).
+
 ## Providers
 
 `providers` answers what each provider is and what its networks are, in tables a reader can look a row up in. The
@@ -386,7 +503,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`interpolate`, `summarize` and `providers`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize` and `providers`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

@@ -6,8 +6,9 @@ It shares no code with `wetterdienst.io.compact`: a writer and a reader that agr
 hostile text included, hold the grammar and not one function against itself. `parse` reads the lines (the first
 line, the header, the tables, the end line), `values` reads the tables of values back into what they stand for,
 `{(station, resolution, dataset, parameter, timestamp): (value, flags)}`, `providers` the answer of that tool back into
-its JSON, and `estimate` the answer of `interpolate` and `summarize` (GH-4513): the point, the stations it was made
-from, and each reading with its distance and stations.
+its JSON, `estimate` the answer of `interpolate` and `summarize` (GH-4513): the point, the stations it was made
+from, and each reading with its distance and stations, and `stations` the answer of that tool (GH-4513): the rows of
+its JSON, a column left out or lifted into an attribute put back.
 """
 
 from __future__ import annotations
@@ -36,6 +37,9 @@ class Table:
     attributes: list[tuple[str, str]] = field(default_factory=list)
     columns: list[str] = field(default_factory=list)
     rows: list[list[str | None]] = field(default_factory=list)
+    #: the attributes and the rows as written, which tell a text from a number that a quote marks (`stations`)
+    raw_attributes: list[tuple[str, str]] = field(default_factory=list)
+    raw_rows: list[str] = field(default_factory=list)
 
     def attribute(self, key: str) -> str | None:
         """Give the text of an attribute, None if the table has none."""
@@ -139,7 +143,9 @@ def parse(text: str) -> Parsed:  # noqa: C901
         table = Table(block[0][3:])
         rest = block[1:]
         while rest and rest[0].startswith("# "):
-            table.attributes.append(_keyed(rest.pop(0)))
+            line = rest.pop(0)
+            table.attributes.append(_keyed(line))
+            table.raw_attributes.append((line[2:].partition(": ")[0], line[2:].partition(": ")[2]))
         if not rest:
             msg = f"a table without a column line: {table.heading!r}"
             raise FormatError(msg)
@@ -154,6 +160,7 @@ def parse(text: str) -> Parsed:  # noqa: C901
                 msg = f"a row of {len(parsed)} cells in a table of {len(columns)} columns: {row!r}"
                 raise FormatError(msg)
             table.rows.append(parsed)
+            table.raw_rows.append(row)
         tables.append(table)
     if end is None:
         msg = "no end line"
@@ -715,4 +722,215 @@ def estimate_differences(got: dict[str, Any], rows: list[dict[str, Any]], tool: 
                 problems.append(f"{column} {key}: {b} != {a}")
         if wanted["taken"] != found["taken"]:
             problems.append(f"taken {key}: {found['taken']!r} != {wanted['taken']!r}")
+    return problems
+
+
+# ------------------------------------------------------------------------------------------------------- stations
+
+#: the keys of a station row of the JSON that are text whatever they hold, and so are bare where they read as a number
+_TEXT_KEYS = frozenset(
+    {"station_id", "name", "region", "wmo_id", "wigos_id", "icao_id", "resolution", "dataset"}
+    | {"start_timestamp", "end_timestamp"}
+)
+_STAMP_KEYS = frozenset({"start_timestamp", "end_timestamp"})
+_NUMBER_KEYS = frozenset({"latitude", "longitude", "elevation", "distance"})
+#: the keys whose column is named with its unit
+_UNITS = {"elevation_m": "elevation", "distance_km": "distance"}
+
+
+def raw_cells(line: str) -> list[tuple[str | None, bool]]:
+    """Split a row at its commas into `(text, quoted)`: an empty cell is None, a quoted one is a JSON string."""
+    out: list[tuple[str | None, bool]] = []
+    i = 0
+    while True:
+        if line.startswith('"', i):
+            j = i + 1
+            while line[j] != '"':
+                j += 2 if line[j] == "\\" else 1
+            out.append((json.loads(line[i : j + 1]), True))
+            i = j + 1
+        else:
+            j = line.find(",", i)
+            j = len(line) if j < 0 else j
+            out.append((line[i:j] or None, False))
+            i = j
+        if i >= len(line):
+            return out
+        i += 1
+        if i == len(line):
+            out.append((None, False))
+            return out
+
+
+def _value_of(key: str, text: str | None, *, quoted: bool) -> Any:  # noqa: ANN401
+    """Read a cell of the listing as the JSON's field: a number, a UTC time, a text, or (the provider's own) either."""
+    if text is None:
+        return None
+    if key in _NUMBER_KEYS:
+        return float(text)
+    if key in _STAMP_KEYS:
+        return stamp(text)
+    if key in _TEXT_KEYS or quoted:
+        return text
+    if text in ("true", "false"):
+        return text == "true"
+    try:
+        return int(text) if re.fullmatch(r"-?\d+", text) else float(text)
+    except ValueError:
+        return text
+
+
+def _parameter_word(text: str, i: int, end: str) -> tuple[str, int]:
+    """Read a word of a `parameters` line at `i`: a JSON string, or the text up to the first `end`."""
+    if text.startswith('"', i):
+        return _word(text, i)
+    j = text.index(end, i)
+    return text[i:j], j
+
+
+def _parameter_names(text: str, i: int) -> list[str]:
+    """Read the names after `<resolution>/<dataset>: `: bare, or JSON strings, joined by a comma and a space."""
+    names: list[str] = []
+    while True:
+        if text.startswith('"', i):
+            j = i + 1
+            while text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            names.append(json.loads(text[i : j + 1]))
+            i = j + 1
+        else:
+            j = text.find(",", i)
+            j = len(text) if j < 0 else j
+            names.append(text[i:j])
+            i = j
+        if i >= len(text):
+            return names
+        if not text.startswith(", ", i):
+            msg = f"a name that is not followed by a comma and a space: {text!r}"
+            raise FormatError(msg)
+        i += 2
+
+
+def request_parameters(parsed: Parsed) -> list[str]:
+    """Read the lines `parameters: <resolution>/<dataset>: <name>, ...` back into the JSON's `request.parameters`.
+
+    Each line is a dataset (a word each for the resolution and the dataset, a JSON string where it holds `/` or `:`) and
+    its names; the lines are in the order of the JSON's list, which a name is `<resolution>/<dataset>/<name>` of.
+    """
+    out: list[str] = []
+    for key, text in parsed.header:
+        if key != "parameters":
+            continue
+        resolution, i = _parameter_word(text, 0, "/")
+        dataset, i = _parameter_word(text, i + 1, ": ")
+        if not text.startswith(": ", i):
+            msg = f"no colon after the dataset of {text!r}"
+            raise FormatError(msg)
+        out += [f"{resolution}/{dataset}/{name}" for name in _parameter_names(text, i + 2)]
+    return out
+
+
+def stations(parsed: Parsed) -> dict[str, Any]:
+    """Read the answer of `stations` back into the rows of its JSON.
+
+    Gives `tool`, `selection` (`filter` and `matched`, None where the header has no such line), `parameters` (the JSON's
+    `request.parameters`, `request_parameters`) and `stations`: a record for each row of the table with the keys the
+    table has, a column that the table lifted into an attribute in every row, and a key it left out (null in every row)
+    as None for each of `STATION_KEYS`. The start and the end are UTC datetimes, a number is a float, a text is a text;
+    of the provider's own columns a cell is a number or a bool where it is bare and reads as one, and a text where it is
+    a JSON string.
+    """
+    if parsed.tool != "stations":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    tables = [t for t in parsed.tables if t.heading == "stations"]
+    if len(tables) > 1:
+        msg = "two tables of stations"
+        raise FormatError(msg)
+    selection = None
+    if (line := parsed.get("selection")) is not None:
+        words = line.split(" ")
+        matched = [w.removeprefix("matched=") for w in words[1:] if w.startswith("matched=")]
+        selection = {"filter": words[0], "matched": int(matched[0]) if matched else None}
+    records: list[dict[str, Any]] = []
+    if tables:
+        table = tables[0]
+        columns = [_UNITS.get(name, name) for name in table.columns]
+        lifted = {_UNITS.get(key, key): raw for key, raw in table.raw_attributes}
+        if set(lifted) & set(columns):
+            msg = "a column that is also an attribute"
+            raise FormatError(msg)
+        for line in table.raw_rows:
+            cells_of = raw_cells(line)
+            if len(cells_of) != len(columns):
+                msg = f"a row of {len(cells_of)} cells in a table of {len(columns)} columns: {line!r}"
+                raise FormatError(msg)
+            record = {
+                key: _value_of(key, text, quoted=quoted) for key, (text, quoted) in zip(columns, cells_of, strict=True)
+            }
+            for key, raw in lifted.items():
+                value = text_of(raw)
+                record[key] = _value_of(key, value, quoted=raw.startswith('"'))
+            for key in STATION_KEYS:
+                record.setdefault(key, None)
+            records.append(record)
+    return {
+        "tool": "stations",
+        "selection": selection,
+        "stations": records,
+        "parameters": request_parameters(parsed),
+        "rows": int(parsed.end.removeprefix("rows=")),
+    }
+
+
+#: the keys of a station row of the JSON that a listing always has (a null where the answer leaves the column out)
+STATION_KEYS = (
+    "resolution",
+    "dataset",
+    "station_id",
+    "start_timestamp",
+    "end_timestamp",
+    "latitude",
+    "longitude",
+    "elevation",
+    "name",
+    "region",
+    "wmo_id",
+    "wigos_id",
+    "icao_id",
+)
+
+
+def _differs(key: str, want: Any, have: Any) -> bool:  # noqa: ANN401
+    """Tell whether a field read from the text is not the JSON's: by type for a text or a bool, by value if a number."""
+    if key in _STAMP_KEYS and want is not None:
+        want = dt.datetime.fromisoformat(want)
+    if isinstance(want, float) and want != want:  # noqa: PLR0124
+        want = None
+    if isinstance(want, bool | str) or isinstance(have, bool | str):
+        return want != have or type(want) is not type(have)
+    if isinstance(want, int | float) and isinstance(have, int | float):
+        return abs(want - have) > 1e-9 * max(1, abs(want))
+    return bool(want != have)
+
+
+def station_differences(got: dict[str, Any], rows: list[dict[str, Any]]) -> list[str]:
+    """List how the stations read from the text differ from the rows of the JSON answer (`[]`: the same).
+
+    A row, a key and a value must come back: a start or an end is compared as the instant it is, a number to a part in a
+    billion, a number of the provider's own as the number it is (5 is 5.0) and a text as a text. The text may have
+    no key the JSON lacks; a key the JSON has and the text left out is null in every row of the JSON.
+    """
+    problems: list[str] = []
+    found = got["stations"]
+    if len(found) != len(rows):
+        problems.append(f"{len(found)} rows read, {len(rows)} in the JSON")
+    if got["rows"] != len(rows):
+        problems.append(f"the end line counts {got['rows']}, the JSON {len(rows)}")
+    for i, (record, row) in enumerate(zip(found, rows, strict=False)):
+        problems += [
+            f"row {i} {key}: {record.get(key)!r} != {row.get(key)!r}"
+            for key in sorted(set(record) | set(row))
+            if _differs(key, row.get(key), record.get(key))
+        ]
     return problems

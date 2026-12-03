@@ -308,8 +308,8 @@ def test_a_row_cap_holds_the_text_as_it_holds_every_body(monkeypatch: pytest.Mon
 
 
 def test_the_cli_refuses_nothing_it_lists_and_lists_the_text_for_the_values_commands_alone() -> None:
-    """`values`, `interpolate` and `summarize` have `--format=compact`; `stations` does not list it (and refuses it)."""
-    for command, offered in (("values", True), ("stations", False), ("interpolate", True), ("summarize", True)):
+    """`values`, `stations`, `interpolate` and `summarize` have `--format=compact`; no other command lists it."""
+    for command, offered in (("values", True), ("stations", True), ("interpolate", True), ("summarize", True)):
         helped = CliRunner().invoke(cli, [command, "--help"]).output
         assert ("compact" in helped) is offered, command
         refused = CliRunner().invoke(cli, [command, "--provider=dwd", "--network=observation", "--format=compact"])
@@ -317,19 +317,18 @@ def test_the_cli_refuses_nothing_it_lists_and_lists_the_text_for_the_values_comm
 
 
 def test_the_openapi_document_offers_the_text_where_it_is_answered() -> None:
-    """`values`, `interpolate` and `summarize` list `compact` and declare its media type; no other route lists it."""
+    """`values`, `stations`, `interpolate` and `summarize` list `compact` and declare its media type; no other does."""
     paths = app.openapi()["paths"]
 
     def formats(route: str) -> set[str]:
         parameters = {p["name"]: p for p in paths[route]["get"]["parameters"]}
         return set(parameters["format"]["schema"]["enum"])
 
-    for route in ("/api/v1/values", "/api/v1/interpolate", "/api/v1/summarize"):
+    for route in ("/api/v1/values", "/api/v1/stations", "/api/v1/interpolate", "/api/v1/summarize"):
         assert "compact" in formats(route), route
         assert COMPACT_MEDIA_TYPE in paths[route]["get"]["responses"]["200"]["content"], route
-    for route in ("/api/v1/stations", "/api/v1/alerts"):
+    for route in ("/api/v1/alerts",):
         assert "compact" not in formats(route), route
-    assert COMPACT_MEDIA_TYPE not in paths["/api/v1/stations"]["get"]["responses"]["200"]["content"]
 
 
 # --- MCP ----------------------------------------------------------------------------------------------------------
@@ -597,11 +596,10 @@ def test_the_values_tool_describes_the_text_in_a_sentence_and_the_instructions_s
     assert "pass format=json for the JSON" in tools["values"].description
     assert tools["values"].input_schema["properties"]["format"]["default"] == "compact"
     assert "Default of this tool: compact" in tools["values"].input_schema["properties"]["format"]["description"]
-    assert tools["stations"].input_schema["properties"]["format"]["default"] == "json"
-    assert "compact text by default" in INSTRUCTIONS
+    # `stations` answers compact too since GH-4513
+    assert tools["stations"].input_schema["properties"]["format"]["default"] == "compact"
+    assert "`compact` by default" in INSTRUCTIONS
     assert 'format="json"' in INSTRUCTIONS
-    assert "compact" not in tools["stations"].description
-    assert "compact" not in tools["stations"].input_schema["properties"]["format"]["description"]
     assert INSTRUCTIONS.count("compact") == 1
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
     # a model is never offered a chart, the charts being REST's alone

@@ -348,32 +348,41 @@ def compact_text(text: str) -> str | None:
     return None
 
 
-def _compact_cells(line: str) -> list[str]:
-    """Split a row of a table: a cell is a JSON string (it starts with a quote) or runs to the next comma.
+def _compact_cells_raw(line: str) -> list[tuple[str, bool]]:
+    """Split a row of a table into `(text, quoted)`: a cell is a JSON string (it starts with a quote) or a bare text.
 
-    A quoted cell is read as the text it holds, so an empty cell (a value that is not there) and a quoted empty text
-    are not told apart here, as they are not by a reader of the numbers.
+    A quoted cell is read as the text it holds; `quoted` tells it from a bare one, which an empty cell (a value that is
+    not there) and a number are.
     """
-    cells: list[str] = []
+    cells: list[tuple[str, bool]] = []
     i = 0
     while True:
         if line.startswith('"', i):
             j = i + 1
             while line[j] != '"':
                 j += 2 if line[j] == "\\" else 1
-            cells.append(json.loads(line[i : j + 1]))
+            cells.append((json.loads(line[i : j + 1]), True))
             i = j + 1
         else:
             j = line.find(",", i)
             j = len(line) if j < 0 else j
-            cells.append(line[i:j])
+            cells.append((line[i:j], False))
             i = j
         if i >= len(line):
             return cells
         i += 1  # the comma
         if i == len(line):
-            cells.append("")
+            cells.append(("", False))
             return cells
+
+
+def _compact_cells(line: str) -> list[str]:
+    """Split a row of a table: a cell is a JSON string (it starts with a quote) or runs to the next comma.
+
+    A quoted cell is read as the text it holds, so an empty cell (a value that is not there) and a quoted empty text
+    are not told apart here, as they are not by a reader of the numbers (`_compact_cells_raw` tells them).
+    """
+    return [text for text, _ in _compact_cells_raw(line)]
 
 
 def _compact_word(text: str, i: int) -> tuple[str, int]:
@@ -477,13 +486,24 @@ def _compact_line(line: str) -> tuple[str, str]:
 
 def _compact_table(block: list[str]) -> dict[str, Any]:
     """Read a table: its heading, the attributes under it, its column line and its rows."""
-    table: dict[str, Any] = {"heading": block[0][3:], "attrs": [], "columns": [], "rows": []}
+    table: dict[str, Any] = {
+        "heading": block[0][3:],
+        "attrs": [],
+        "columns": [],
+        "rows": [],
+        "raw_attrs": [],
+        "raw_rows": [],
+    }
     rest = block[1:]
     while rest and rest[0].startswith("# "):
-        table["attrs"].append(_compact_line(rest.pop(0)))
+        line = rest.pop(0)
+        table["attrs"].append(_compact_line(line))
+        # the value as written, which tells a quoted text from a bare number (`compact_station_rows`)
+        table["raw_attrs"].append((line.removeprefix("# ").partition(": ")[0], line.partition(": ")[2]))
     if rest:
         table["columns"] = _compact_cells(rest[0])
         table["rows"] = [_compact_cells(row) for row in rest[1:]]
+        table["raw_rows"] = [_compact_cells_raw(row) for row in rest[1:]]
     return table
 
 
@@ -502,11 +522,108 @@ def compact_metadata(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 def compact_stations(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    """Give the stations of the `stations` table of a compact answer, one dict of its columns for each."""
+    """Give the stations of the `stations` table of a compact answer, one dict of its columns for each.
+
+    A column the table lifted into an attribute (`# dataset: climate_summary`, the same value in every row) is in each
+    dict as the column it is; a column the table lacks is not in the dicts (null in the JSON).
+    """
     table = next((t for t in doc["tables"] if t["heading"] == "stations"), None)
     if table is None:
         return []
-    return [dict(zip(table["columns"], row)) for row in table["rows"]]  # noqa: B905 - python 3.9 has no `strict`
+    lifted = {key: value for key, value in table["attrs"] if key not in table["columns"]}
+    return [
+        {**lifted, **dict(zip(table["columns"], row))}  # noqa: B905 - python 3.9 has no `strict`
+        for row in table["rows"]
+    ]
+
+
+#: the keys of a station row of the JSON of `stations`, in its order; a column is named as its key but `elevation_m` and
+#: `distance_km`, whose units are in the names
+_STATION_KEYS = (
+    "resolution",
+    "dataset",
+    "station_id",
+    "start_timestamp",
+    "end_timestamp",
+    "latitude",
+    "longitude",
+    "elevation",
+    "name",
+    "region",
+    "wmo_id",
+    "wigos_id",
+    "icao_id",
+)
+_STATION_UNITS = {"elevation_m": "elevation", "distance_km": "distance"}
+_STATION_NUMBERS = frozenset({"latitude", "longitude", "elevation", "distance"})
+_STATION_STAMPS = frozenset({"start_timestamp", "end_timestamp"})
+#: the keys that are text whatever a cell looks like; the provider's own columns are told by a quote
+_STATION_TEXT = frozenset({"resolution", "dataset", "station_id", "name", "region", "wmo_id", "wigos_id", "icao_id"})
+#: how the station table writes a start or an end: a date (midnight UTC) or a time to the minute, with more where it has
+_COMPACT_STAMP_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::(\d{2})(?:\.(\d+))?)?Z)?$")
+
+
+def _station_stamp(text: str) -> str:
+    """Write a start or an end as the JSON has it, `1937-01-01T00:00:00.000000+00:00`: UTC, with microseconds."""
+    found = _COMPACT_STAMP_RE.match(text)
+    if not found:
+        return text
+    day, minute, second, fraction = found.groups()
+    return f"{day}T{minute or '00:00'}:{second or '00'}.{(fraction or '').ljust(6, '0')}+00:00"
+
+
+def _station_value(key: str, text: str, *, quoted: bool) -> Any:  # noqa: ANN401
+    """Read a cell of the table of stations as the JSON's field: None for an empty cell, a number, a text, a stamp.
+
+    The provider's own columns hold what the writer made of them: a bare cell is a bool or a number where it reads as
+    one, a quoted cell is a text (`climate_id` `"1012710"`).
+    """
+    if text == "" and not quoted:
+        return None
+    if key in _STATION_NUMBERS:
+        return float(text)
+    if key in _STATION_STAMPS:
+        return _station_stamp(text)
+    if key in _STATION_TEXT or quoted:
+        return text
+    if text in ("true", "false"):
+        return text == "true"
+    try:
+        return int(text) if re.fullmatch(r"-?\d+", text) else float(text)
+    except ValueError:
+        return text
+
+
+def compact_station_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    """Give the stations of a compact `stations` answer as the rows of its JSON: the same keys and values.
+
+    A row has the keys of a station of the JSON (`resolution`, `dataset`, `station_id`, `start_timestamp`,
+    `end_timestamp`, `latitude`, `longitude`, `elevation`, `name`, `region`, `wmo_id`, `wigos_id`, `icao_id`), then the
+    provider's own columns (those the text lifted into the heading first: the order of the JSON's own columns is not
+    kept), then `distance` of a search by place. A number is a number (a provider's own column too,
+    where its cell is bare), a text is a text (a quoted cell), a start and an end are written as the JSON writes them. A
+    column the answer leaves out (empty in every row) is None for the standard keys; of the provider's own it is not a
+    key of the rows, which the answer does not name (`docs/usage/compact.md`).
+    """
+    table = next((t for t in doc["tables"] if t["heading"] == "stations"), None)
+    if table is None:
+        return []
+    columns = [_STATION_UNITS.get(name, name) for name in table["columns"]]
+    lifted = {
+        _STATION_UNITS.get(key, key): (_compact_value(raw), raw.startswith('"'))
+        for key, raw in table["raw_attrs"]
+        if _STATION_UNITS.get(key, key) not in columns
+    }
+    rows = []
+    for cells in table["raw_rows"]:
+        made = {key: _station_value(key, text, quoted=quoted) for key, (text, quoted) in lifted.items()}
+        made.update({key: _station_value(key, text, quoted=quoted) for key, (text, quoted) in zip(columns, cells)})  # noqa: B905 - python 3.9 has no `strict`
+        row = {key: made.get(key) for key in _STATION_KEYS}
+        row.update({key: value for key, value in made.items() if key not in _STATION_KEYS and key != "distance"})
+        if "distance" in made:
+            row["distance"] = made["distance"]
+        rows.append(row)
+    return rows
 
 
 _COMPACT_BASIS_NOTES = (" (all rows)", " (periods that differ are listed after the table)")
@@ -592,7 +709,11 @@ def compact_rows(doc: dict[str, Any]) -> list[dict[str, Any]]:
     of the tool, with what each reading was made from read off its `basis` (the default of the table, or the period of
     the table of exceptions the reading is in): `distance_mean` and `taken_station_ids` (a list) for `interpolate`,
     `distance` and `taken_station_id` (the id or None) for `summarize`.
+
+    The answer of `stations` is read as the rows of its JSON, `compact_station_rows`: the same keys.
     """
+    if doc["tool"] == "stations":
+        return compact_station_rows(doc)
     rows: list[dict[str, Any]] = []
     exceptions = {
         "values " + t["heading"].removeprefix("basis ").removesuffix(" (exceptions)"): t
@@ -3498,7 +3619,10 @@ def span_of_values(
 
 
 def _rows_of_text(text: str) -> list[dict[str, Any]]:
-    """Take the rows out of the text of a `values` call: an answer in the compact format, else its JSON (`_rows_of`)."""
+    """Take the rows out of the text of a `values` or `stations` call: a compact answer, else its JSON (`_rows_of`).
+
+    The rows of a `stations` answer have the keys of its JSON in either format.
+    """
     doc = parse_compact(text)
     if doc is not None:
         return compact_rows(doc)
@@ -3508,7 +3632,15 @@ def _rows_of_text(text: str) -> list[dict[str, Any]]:
 def _rows_of(payload: Any) -> list[dict[str, Any]]:  # noqa: ANN401
     """Take the rows out of the JSON of a `values` call: a list, or an object with `values` (or `result.values`)."""
     if isinstance(payload, dict):
-        payload = payload.get("values", (payload.get("result") or {}).get("values"))
+        inner = payload.get("result") if isinstance(payload.get("result"), dict) else {}
+        payload = next(
+            (
+                v
+                for v in (payload.get("values"), inner.get("values"), payload.get("stations"), inner.get("stations"))
+                if v is not None
+            ),
+            None,
+        )
     if not isinstance(payload, list):
         msg = "the JSON of the call holds no list of values (expected a list or an object with `values`)"
         raise ValueError(msg)  # noqa: TRY004

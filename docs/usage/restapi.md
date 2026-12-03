@@ -1980,8 +1980,14 @@ of the same media type (not streamed, held to `rows`): the header of `values` wi
 `stations` with the distance of each station from the point, a table of the point's readings for each dataset
 (`values <resolution>/<dataset> point=<id>`) and, where the stations an estimate was made from change, the periods that
 differ (`basis ... (exceptions)`): [the grammar](compact.md#interpolate-and-summarize). `with_stations` does not apply (the
-stations are always listed), `with_metadata` adds the distances it was made with and the parameters. No other route has
-it yet: they refuse it as an unknown `format`.
+stations are always listed), `with_metadata` adds the distances it was made with and the parameters. `stations` answers
+`format=compact` as well, as one body of the same media type (not streamed: `csv` and `ndjson` of it are, and `compact`
+is held to `rows`): the header of `values` with `# selection: <filter> matched=<n>` (how the stations were chosen and how
+many matched, which is more than the table lists where a `rank` cut it), and one table `stations` with a row for each row
+of the JSON's `stations`, every field of it: a column that is empty for every row is left out, and one that has the same
+value in every row of two or more (`resolution`, `dataset`, often `region`) is a line under the heading
+([Stations](compact.md#stations)). `with_metadata` adds the parameters. No other route has it yet: they refuse it as an
+unknown `format`.
 
 ## Streaming
 

@@ -40,7 +40,7 @@ ACCEPTED_BREAKS: dict[str, str] = {
         f"the MCP `{tool}` tool answers the compact text when a call gives no `format` (GH-4513): a client that reads "
         "JSON passes `format=json`, which the tool still offers; the REST API, the command line and Python keep `json`"
     )
-    for tool in ("interpolate", "summarize")
+    for tool in ("interpolate", "stations", "summarize")
 }
 
 #: the keys of a schema that describe it for a reader and promise nothing

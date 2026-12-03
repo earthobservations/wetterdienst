@@ -248,4 +248,4 @@ def test_the_providers_tool_schema_offers_the_text_as_its_default_and_no_chart()
     assert "Default of this tool: compact" in schema["description"]
     assert "chart" not in schema["description"].lower()
     assert "format=json for the JSON" in tools["providers"].description
-    assert tools["stations"].input_schema["properties"]["format"]["default"] == "json"
+    assert tools["stations"].input_schema["properties"]["format"]["default"] == "compact"

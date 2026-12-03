@@ -384,11 +384,24 @@ def render_stations(
     if request.format == "ndjson":
         metadata = metadata or response_metadata(result, request)
         return _render_ndjson(result.to_dict()["stations"], result.df, metadata, None)
+    if request.format == "compact":
+        return compact_stations(result, metadata_to_dict(metadata or response_metadata(result, request)))
     if request.format not in ("json", "geojson"):
         return result.to_format(**render_kwargs(request, max_side=max_side))
     metadata = metadata or response_metadata(result, request)
     data = result.to_dict() if request.format == "json" else result.to_ogc_feature_collection()
     return _json_answer(dict(data), request, metadata)
+
+
+def compact_stations(result: StationsResult, block: Mapping[str, Any]) -> str:
+    """Write a stations listing as compact text, with the `metadata` block as its JSON has it (GH-4513).
+
+    The same grammar as `compact_values`: the table has the fields of the rows of the JSON (`result.to_dict()`), the
+    header what its block says, with how the stations were selected and how many the selection matched.
+    """
+    from wetterdienst.io.compact import stations_text  # noqa: PLC0415
+
+    return stations_text(block, result.to_dict()["stations"])
 
 
 def render(

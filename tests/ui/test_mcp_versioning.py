@@ -133,7 +133,7 @@ def _call(
 @pytest.mark.parametrize("path", MCP_PATHS)
 def test_a_client_lists_the_tools_and_calls_one_at_either_path(app: FastAPI, stations: list[str], path: str) -> None:
     """A real MCP client, at `/mcp/v1` and at `/mcp`: the handshake, the tool list and a tool call."""
-    arguments = {"provider": "dwd", "network": "observation", "parameters": "daily/kl", "all": True}
+    arguments = {"provider": "dwd", "network": "observation", "parameters": "daily/kl", "all": True, "format": "json"}
 
     names, answer = _call(app, [path], "stations", arguments)[path]
 
@@ -144,7 +144,7 @@ def test_a_client_lists_the_tools_and_calls_one_at_either_path(app: FastAPI, sta
 @pytest.mark.usefixtures("stations")
 def test_the_tool_surface_is_the_same_at_both_paths(app: FastAPI) -> None:
     """The tools, their arguments and the answer of one are alike at the pinned path and at the alias."""
-    arguments = {"provider": "dwd", "network": "observation", "parameters": "daily/kl", "all": True}
+    arguments = {"provider": "dwd", "network": "observation", "parameters": "daily/kl", "all": True, "format": "json"}
 
     answers = _call(app, MCP_PATHS, "stations", arguments)
     pinned, alias = answers[MCP_PREFIX], answers[MCP_ALIAS_PREFIX]
@@ -278,7 +278,7 @@ def test_the_origin_is_not_checked_where_any_host_is_allowed(app: FastAPI) -> No
 def test_the_tools_work_when_the_hosts_are_restricted(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
     """A tool's request to the REST app is made in process, with a `Host` of its own, and is not refused for it."""
     monkeypatch.setenv("WD_RESTAPI_ALLOWED_HOSTS", "testserver")
-    arguments = {"provider": "dwd", "network": "observation", "parameters": "daily/kl", "all": True}
+    arguments = {"provider": "dwd", "network": "observation", "parameters": "daily/kl", "all": True, "format": "json"}
 
     names, answer = _call(app, [MCP_PREFIX], "stations", arguments)[MCP_PREFIX]
 

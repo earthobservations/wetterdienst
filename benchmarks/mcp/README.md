@@ -9,10 +9,16 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the compact `interpolate` and `summarize` answers of #4600, the branch at
-label `034d9ab0e`, run on 2026-12-03, a secret gist,
+Part 8 unless you are given another): **the comparison run of the compact `stations` answer, with the parameters the request resolved, of #4601, the
+branch at label `28cf5a466`, run on 2026-12-03, a secret gist,
+<https://gist.github.com/gutzbenj/60390064122f2ec957d72f9db8d41c54>, file
+`mcpbench-results-change-feat-4601b-stations-compact-parameters-28cf5a466-2026-12-03.json`** (reported on #4601 and
+#4513; NO WORSE in both tiers). All `stations` answers of a tier together were 41 to 42 % smaller; the `# parameters:`
+line of the text brought the wrong-name calls of the forecast cases back to the reference (an earlier run without it had 31
+more); the first request grew by about 176 tokens. Before it the reference was the comparison run of the compact
+`interpolate` and `summarize` answers of #4600, the branch at label `034d9ab0e`, run on 2026-12-03, a secret gist,
 <https://gist.github.com/gutzbenj/2d090398a09c87b81db084abd00037fd>, file
-`mcpbench-results-change-feat-4600-estimates-compact-034d9ab0e-2026-12-03.json`** (reported on #4513; NO WORSE
+`mcpbench-results-change-feat-4600-estimates-compact-034d9ab0e-2026-12-03.json` (reported on #4513; NO WORSE
 in both tiers). All `interpolate` answers of a tier together were 38 to 50 % smaller, and a point answer with stations went
 from 12,778 to 1,373 characters; no model called `summarize`, so it is unmeasured; the first request grew by about 257
 tokens. Before it the reference was the comparison run of the
@@ -807,7 +813,15 @@ read from the stations the subject itself got listed, not from a call of yours).
      that of the period of the `basis ... (exceptions)` table it is in (`docs/usage/compact.md`). `bench.py`
      reads them as the JSON has them (`compact_rows`: `taken_station_id`, `distance`; `taken_station_ids`,
      `distance_mean`), so `pick: "the taken_station_id"` is the id of the reading of the answer's date. This changes no
-     case, no prompt and no `LOGIC_VERSION`: the hashes of a baseline still hold.
+     case, no prompt and no `LOGIC_VERSION`: the hashes of a baseline still hold. The tool `stations` answers compact too
+     (GH-4513): its one table has a row for each row of the JSON, and a column that every row has alike is a line under
+     its heading (`# dataset: climate_summary`). `bench.py` reads the rows as the JSON has them (`compact_station_rows`,
+     which `compact_rows` and `_rows_of_text` give for a `stations` answer: `station_id`, `name`, `latitude`, `longitude`,
+     `elevation`, `start_timestamp`, `end_timestamp`, the ids, `resolution`, `dataset`, `distance`) and `listed_stations`
+     lifts the lines under the heading into each station: a `pick` of a `station_id` works from the text. The rows are the
+     JSON's, value for value (a start as `1937-01-01T00:00:00.000000+00:00`, a provider's own number as a number, a quoted
+     text as a text; a test holds it for the stubs of every station catalogue), but for a provider's own column that is
+     null in every row: the text leaves it out, so its rows have no such key.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

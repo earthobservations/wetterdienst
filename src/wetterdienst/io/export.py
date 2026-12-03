@@ -174,7 +174,8 @@ class ExportMixin(RefusesRenamedMembers):
     df: pl.DataFrame
 
     #: the formats of `FORMATS` this result does not render, which `to_format` refuses as it refuses an unknown one:
-    #: the compact format is that of the values results (GH-4445, GH-4513); the other results add theirs as they get it
+    #: the compact format is that of the stations and values results (GH-4445, GH-4513); the other results add theirs as
+    #: they get it
     _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset({"compact"})
 
     def filtered_by_sql(self, sql: str) -> Self:
@@ -316,7 +317,7 @@ class ExportMixin(RefusesRenamedMembers):
         - `to_csv`
         - `to_geojson`
         - `to_ndjson`
-        - `to_compact`, of the results that have it (`ValuesResult`, `InterpolatedValuesResult`,
+        - `to_compact`, of the results that have it (`StationsResult`, `ValuesResult`, `InterpolatedValuesResult`,
           `SummarizedValuesResult`)
         - `to_image`
 
@@ -334,8 +335,8 @@ class ExportMixin(RefusesRenamedMembers):
             Formatted data
 
         Raises:
-            UnknownFormatError: Nothing renders `fmt`, or this result does not (`compact` of a stations result). It is a
-                `KeyError` and a `ValueError`, and lists the formats this result renders.
+            UnknownFormatError: Nothing renders `fmt`, or this result does not (`compact` of a result that has none).
+                It is a `KeyError` and a `ValueError`, and lists the formats this result renders.
             TypeError: An argument that is the name of none of the arguments any format takes.
 
         """

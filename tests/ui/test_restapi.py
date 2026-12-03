@@ -618,7 +618,7 @@ def test_stations_wrong_format(client: TestClient) -> None:
     assert response.status_code == 422
     assert (
         response.json()["errors"][0]["msg"]
-        == "Input should be 'json', 'geojson', 'csv', 'ndjson', 'html', 'png', 'jpg', 'svg' or 'pdf'"
+        == "Input should be 'json', 'geojson', 'csv', 'ndjson', 'compact', 'html', 'png', 'jpg', 'svg' or 'pdf'"
     )
 
 

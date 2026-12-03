@@ -45,8 +45,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: `network` that `station_ids` takes, which 13 of 20 Haiku runs passed and were refused, GH-4319, and 29,079 with the
 #: `format` of `providers`, whose default is the compact text, GH-4513, and 29,499 with the `format` of `interpolate`
 #: and `summarize`, whose default is the compact text too, and what their `with_stations` says of the stations in the
-#: JSON and in the compact text: 420 more for the two, GH-4513). Raise it only for a text a model needs
-CEILING = 29_510
+#: JSON and in the compact text: 420 more for the two, GH-4513, and 29,616 with the `format` of `stations`, whose
+#: default is the compact text too: 117 more). Raise it only for a text a model needs
+CEILING = 29_627
 
 
 def _rest_description(tool: str, option: str) -> str:

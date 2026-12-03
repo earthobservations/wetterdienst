@@ -119,11 +119,11 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values`, `interpolate`, `summarize` and `providers` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `interpolate`, `summarize` and `providers` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values`, `interpolate`, `summarize` and `providers` is `compact` (the other tools answer
+model the structured content alone. The default of `values`, `stations`, `interpolate`, `summarize` and `providers` is `compact` (the other tools answer
 `json`; REST, the command line and Python keep `json` for these too); `format=json` asks for the JSON, whose structured
 content is `{"result": {...}}`, and a long
 `csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
@@ -132,9 +132,13 @@ no sentence in front: its header carries the licence, the credit line, the proce
 The text of `values` is about a tenth of the JSON, so a long series fits in the answer budget, and that of `interpolate` and
 `summarize` is a fifth to a tenth (a week of hourly data of one parameter, 42,459 characters of JSON, is 5,781 in the text;
 the stations used are one table and what each reading was made from is the `basis` of its table, see
-[the compact format](compact.md#interpolate-and-summarize)); that of `providers` is
+[the compact format](compact.md#interpolate-and-summarize)); that of `stations` is a half to a quarter (the parameters of the request, one line for each dataset, included; one table, a row
+for each station and dataset; a column that is empty for every station is left out and a value the same for all is a line
+under the heading, [Stations](compact.md#stations)), so the 40,000 characters hold about four times the stations of the
+JSON (474 against 115 for every station of DWD observation); that of `providers` is
 12,266 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it).
-A client that parses the answer of `values`, `interpolate`, `summarize` or `providers` as JSON passes `format=json`.
+A client that parses the answer of `values`, `stations`, `interpolate`, `summarize` or `providers` as JSON passes
+`format=json`, whose structured content is `{"result": {...}}`, as it was.
 
 ### What a tool does not take
 
@@ -251,6 +255,10 @@ An answer over the budget is cut, not refused, and says so:
   **`interpolate`** and **`summarize`** are cut the same way in the compact text, which they answer by default (every
   table to the same whole timestamp, the stations listed those of the rows that are left, no `csv` offered by the note,
   which is larger than the text).
+  **`stations`** keeps the first stations of the list (the nearest of a `rank` or a `distance`) whole, with all their
+  rows, in the compact text as in the JSON: the table ends where the budget did, its end line counts the rows kept, the
+  `selection` line of the header still says how many stations matched, and the `answer-truncated` warning is a header
+  line. An answer is whole only if it would also fit with that note, so a larger `rank` never keeps fewer stations.
 - **`values`** with `filter`, `sort`, `first` or `by` (see [Choose the rows](restapi.md#choose-the-rows)) has the rows of
   its own order (`max_rows` has cut it already if it was given, and the `rows-capped` warning says so) and is cut in it: the first rows are kept, so with `sort=-value` the highest, and the
   `answer-truncated` note says how many of how many rows matched and how many values were searched. `metadata.search`

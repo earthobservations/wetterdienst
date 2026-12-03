@@ -1459,7 +1459,14 @@ def test_an_mcp_list_argument_is_a_list_or_one_comma_separated_string(given: lis
     async def call() -> Any:  # noqa: ANN401
         async with Client(build_mcp_server(restapi.app)) as client:
             result = await client.call_tool(
-                "stations", {"provider": "dwd", "network": "observation", "parameters": PARAMETER, "stations": given}
+                "stations",
+                {
+                    "provider": "dwd",
+                    "network": "observation",
+                    "parameters": PARAMETER,
+                    "stations": given,
+                    "format": "json",
+                },
             )
             return result.structured_content
 

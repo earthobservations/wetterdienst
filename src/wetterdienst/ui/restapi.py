@@ -154,7 +154,13 @@ from wetterdienst.ui.limits import (
     limits_of,
     selected_station_count,
 )
-from wetterdienst.ui.mcp import ESTIMATE_TOOL_FORMAT, PROVIDERS_TOOL_FORMAT, VALUES_TOOL_FORMAT, is_tool_request
+from wetterdienst.ui.mcp import (
+    ESTIMATE_TOOL_FORMAT,
+    PROVIDERS_TOOL_FORMAT,
+    STATIONS_TOOL_FORMAT,
+    VALUES_TOOL_FORMAT,
+    is_tool_request,
+)
 from wetterdienst.ui.middleware import RequestContextMiddleware, request_timeout, timeout_detail
 from wetterdienst.ui.problems import (
     PROBLEM_MEDIA_TYPE,
@@ -2359,14 +2365,28 @@ def _stream_chosen_values(
     return _stream_response(chunks, "text/csv", metadata, ndjson=False)
 
 
+#: the media types of `format=csv`, `format=ndjson` and `format=compact` of `stations`: the first two are streamed
+_STATIONS_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            **_STREAM_RESPONSES[200]["content"],
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 stations\n# provider: ...\n\n## stations\nstation_id,name,...\n",
+            },
+        }
+    }
+}
+
+
 # response models for the different formats are
 # - _StationsWithMetadataDict for json
 # - _StationsWithMetadataOgcFeatureCollection for geojson
-# - str for csv
+# - str for csv and compact
 @router.get(
     "/stations",
     response_model=_StationsWithMetadataDict | _StationsWithMetadataOgcFeatureCollection | str,
-    responses=_STREAM_RESPONSES,
+    responses=_STATIONS_RESPONSES,
     tags=[TAG_STATIONS],
 )
 def stations(
@@ -2388,6 +2408,9 @@ def stations(
     the network has no station for is left out of the list, which is then empty or shorter, and
     named in a warning of the `metadata` block and in the server's log; an empty list is a 200, not an error.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4513)
+        request = request.model_copy(update={"format": STATIONS_TOOL_FORMAT})
     _refuse_disabled_chart(request)
     begin_response()
     _refuse_oversized_chart(request)

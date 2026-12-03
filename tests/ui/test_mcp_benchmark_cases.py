@@ -298,6 +298,7 @@ FIXTURES = (
     "aa7cb2ce5e0663ac38ddf1c4f0235f42",
     "5475c76a50804fbd574ca0ebf35543a2",
     "2d090398a09c87b81db084abd00037fd",
+    "60390064122f2ec957d72f9db8d41c54",
 )
 PERSONAL_TESTS = (
     (["+49 40 1234567", "(040) 1234567", "someone@example.org"], ["105 106 107 4115", "02564 02961", "53.9 N, 10.7 E"]),
