@@ -76,8 +76,8 @@ Types of changes:
   client that parses the answer as JSON passes `format=json`, whose structured content is now
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
 - **Breaking**: the MCP `coverage` tool answers `compact` (a table for each dataset, a half to two
-  thirds of the JSON; `noaa/ghcn` is whole with every description where the JSON was cut to one
-  dataset) when a call gives no `format`; its schema and description say so, and the cut note of a
+  thirds of the JSON; `noaa/ghcn` is whole with every description where the JSON was cut to 22 of
+  its 232 parameters, `hourly/data` alone, and without descriptions) when a call gives no `format`; its schema and description say so, and the cut note of a
   big network is the header warning `answer-truncated`. A client that parses the answer as JSON
   passes `format=json`, whose structured content is now `{"result": {...}}`, and was the object
   itself (GH-4513)

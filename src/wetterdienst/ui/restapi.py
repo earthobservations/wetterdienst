@@ -1841,7 +1841,8 @@ _COVERAGE_RESPONSES: dict[int | str, dict[str, Any]] = {
         "content": {
             COMPACT_MEDIA_TYPE: {
                 "schema": {"type": "string"},
-                "example": "# wetterdienst-compact/1 coverage\n# network: ...\n\n## dataset daily/kl\nname,...\n",
+                "example": "# wetterdienst-compact/1 coverage\n# network: ...\n\n## dataset daily/climate_summary\n"
+                "# about: ...\nname,name_original,unit_type,unit,...\n",
             },
         },
     },

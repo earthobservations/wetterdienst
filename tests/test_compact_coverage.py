@@ -264,6 +264,19 @@ def test_a_resolution_with_a_description_says_it_in_a_line_of_the_header() -> No
     assert read["coverage"] == cov
 
 
+def test_a_resolution_that_has_no_datasets_has_no_description_line_either() -> None:
+    """A cut that leaves a resolution none leaves no line of its description: its text is of no table of the answer."""
+    cov = _discover("dwd", "observation", resolutions="daily", datasets="climate_summary")
+    cov["daily"]["description"] = "kept"
+    left = {"daily": cov["daily"], "hourly": {"description": "gone with its datasets", "datasets": {}}}
+
+    text, read = _round_trip(left)
+
+    assert [value for key, value in parse(text).header if key == "resolution"] == ["daily: kept"]
+    assert "gone with its datasets" not in text
+    assert read["coverage"]["daily"]["description"] == "kept"
+
+
 def test_a_resolution_that_has_no_datasets_has_nothing_to_write_and_is_not_counted() -> None:
     """A cut that leaves a resolution none: no table, and the counts are those of what the text holds."""
     cov = _discover("dwd", "observation", resolutions="daily", datasets="climate_summary")

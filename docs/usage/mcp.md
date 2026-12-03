@@ -140,7 +140,8 @@ JSON (474 against 115 for every station of DWD observation); that of `providers`
 dataset, a row for each parameter, every name a call is written from, [Coverage](compact.md#coverage)), so more of a big network fits (noaa/ghcn, 58,551
 characters of JSON, is whole in 33,604 with every description).
 A client that parses the answer of `values`, `stations`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
-`format=json`, whose structured content is `{"result": {...}}`, as it was.
+`format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `interpolate` and
+`summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the object itself.
 
 ### What a tool does not take
 

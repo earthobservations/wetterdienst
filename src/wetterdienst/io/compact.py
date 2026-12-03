@@ -1491,7 +1491,7 @@ def coverage_document(coverage: Mapping[str, Any], *, network: str, note: str | 
     header += [
         ("resolution", text_value(f"{_dataset_word(resolution)}: {body['description']}"))
         for resolution, body in coverage.items()
-        if body.get("description") is not None
+        if body.get("description") is not None and body["datasets"]
     ]
     return Document("coverage", header, tables, rows)
 

@@ -1968,8 +1968,8 @@ to `rows` as `json` is, not streamed; `# end rows=` counts the readings (the row
 parameters and the legend as tables. The headers of the other formats (`X-Wetterdienst-License`, `Link`, ...) are
 sent as well. `providers` answers `format=compact` too (`GET /api/providers?format=compact`): the same media type, a
 header with the time, the counts and the warnings, and the tables `providers`, `licenses` (each licence once),
-`networks` and `credentials`, 58 % of the characters of the JSON, with the same cache headers and `ETag` as the JSON
-(the minute of `# retrieved:` is not part of the tag). `interpolate` and `summarize` answer `format=compact` too, as one body
+`networks` and `credentials`, 58 % of the characters of the JSON, with the cache headers of the JSON and an `ETag` of its own, revalidated as the
+JSON is (the minute of `# retrieved:` is not part of the tag). `interpolate` and `summarize` answer `format=compact` too, as one body
 of the same media type (not streamed, held to `rows`): the header of `values` with the point (`# point:`), the table
 `stations` with the distance of each station from the point, a table of the point's readings for each dataset
 (`values <resolution>/<dataset> point=<id>`) and, where the stations an estimate was made from change, the periods that
@@ -1981,7 +1981,7 @@ many matched, which is more than the table lists where a `rank` cut it), and one
 of the JSON's `stations`, every field of it: a column that is empty for every row is left out, and one that has the same
 value in every row of two or more (`resolution`, `dataset`, often `region`) is a line under the heading
 ([Stations](compact.md#stations)). `with_metadata` adds the parameters. `coverage` answers `format=compact` too
-(`GET /api/coverage?provider=dwd&network=observation&format=compact`), with the same cache headers and `ETag` as the JSON: a
+(`GET /api/coverage?provider=dwd&network=observation&format=compact`), with the cache headers of the JSON and an `ETag` of its own, revalidated as the JSON is: a
 header with the network, the counts, how a name is written and the extent, and one table `dataset <resolution>/<dataset>`
 for each dataset with a row for each parameter, a half to two thirds of the characters of the JSON
 ([Coverage](compact.md#coverage)); a route is not cut, a tool is. No other route has it yet: they refuse it as an
