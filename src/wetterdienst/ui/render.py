@@ -582,13 +582,26 @@ def render_kostra(result: DwdKostraResult, fmt: str, *, pretty: bool = False) ->
     return dumps_json(answer, indent=4 if pretty else None, ensure_ascii=False), metadata
 
 
+def compact_statistics(result: StatisticsResult, block: Mapping[str, Any]) -> str:
+    """Write the statistics as compact text, with the `metadata` block as its JSON has it (GH-4513).
+
+    The same grammar as `compact_values`: the groups of each parameter are a table with the station in a column, the
+    series with what was searched of each and the statistics over their groups are two more, the header what the block
+    says, with the options as read and the totals (`statistics_document`).
+    """
+    from wetterdienst.io.compact import statistics_text  # noqa: PLC0415
+
+    return statistics_text(block, result.series_dicts())
+
+
 def render_statistics(
     result: StatisticsResult, request: StatisticsRequest, *, metadata: StatisticsMetadata | None = None
 ) -> tuple[str, StatisticsMetadata]:
     """Write the statistics in the format the request names, JSON with the `metadata` block, which is given back too.
 
     JSON is `{"metadata": ..., "series": [...]}`, each series with its report, the statistics over its groups and its
-    groups; CSV is one row per group with the identity of its series in front, with no place for the block, so it
+    groups; compact is the text of `io.compact` (a table of groups for each parameter, the block as its header); CSV is
+    one row per group with the identity of its series in front, with no place for the block, so it
     travels in the headers (`response_headers`); NDJSON is the block, a line for each group, then the `end` line with
     the counts, the warnings and the series without their groups. `metadata` is the block, where the caller has built
     it (a tool's answer cut to the budget carries its note).
@@ -596,6 +609,8 @@ def render_statistics(
     metadata = metadata or statistics_metadata(result, provider=request.provider, network=request.network)
     if request.format == "csv":
         return result.to_csv(), metadata
+    if request.format == "compact":
+        return compact_statistics(result, metadata_to_dict(metadata)), metadata
     if request.format == "ndjson":
         end = ndjson_end(metadata.counts.stations, metadata.counts.rows, metadata.warnings)
         end["series"] = result.series_dicts(groups=False)

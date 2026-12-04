@@ -4,14 +4,15 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers`, `interpolate`, `summarize`, `stations` and `coverage` (GH-4513); the other tools get it one at a time.
+`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513); the other tools get it one at a
+time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact` and `GET /api/coverage?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result) |
-| MCP | the `values`, `stations`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact` and `GET /api/statistics?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`: one body as its JSON is) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)` |
+| MCP | the `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -564,6 +565,128 @@ network, with those left out named; where the first dataset alone is over it, th
 note is the warning `answer-truncated` of the header (the JSON has it in the `description` of the first resolution, which
 its shape has no other place for), and counts toward the size.
 
+## Statistics
+
+`statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day or hour. Its
+JSON is one object for each series (a station and a parameter) with its report, the statistics over its groups
+(`over_groups`) and the groups, each group an object with the same keys. The compact text turns that inside out: the
+groups of a parameter are one table with the station in a column, and what is said once for a series is a table of its
+own.
+
+```text
+# wetterdienst-compact/1 statistics
+# provider: German Weather Service (dwd/observation)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+# source: https://opendata.dwd.de/climate_environment/CDC/
+# processing: Processed by wetterdienst: ... `searched` and `expected` say how many readings each group rests on.
+# window: 2018-01-01T00:00Z/2020-12-31T23:59:59Z
+# time: UTC
+# retrieved: 2026-12-04T03:31Z
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# selection: all count=3
+# parameters: daily/climate_summary: temperature_air_min_2m
+# search: aggregate=max,mean by=year per=station sort=-max first=2 year_start=1 max_missing=30
+# search_totals: stations_read=3 stations_with_values=3 series=3 searched=3036 expected=3288 gaps=252 groups=9 groups_not_listed=0 groups_incomplete=0 groups_matched=9 groups_returned=6
+# warning ties-not-shown: 3 more groups tie with the last one shown ...
+# warning gaps-allowed: 6 groups lack up to 28 values (168 in all) and are ranked because `max_missing` is 30: ...
+
+## groups daily/climate_summary/temperature_air_min_2m
+# expected: 365
+# complete: true
+station_id,year,max(°C),max_at,mean(°C),searched
+00001,2018,20,2018-04-09,4.976261,337
+00001,2019,20,2019-02-08,5.02819,337
+00002,2018,20,2018-02-10,5.133531,337
+...
+
+## series
+# parameter: daily/climate_summary/temperature_air_min_2m
+# unit: °C
+station_id,name,first,last,searched,expected,gaps
+00001,Alpha,2018-01-01,2020-12-31,1012,1096,84
+...
+
+## over_groups
+# parameter: daily/climate_summary/temperature_air_min_2m
+station_id,aggregate,groups,usable,min,max,mean
+00001,max,3,3,20,20,20
+00001,mean,3,3,4.920118,5.02819,4.974856
+...
+
+# end rows=6
+```
+
+(cut at the dots; `aggregate=max,mean&by=year&sort=-max&first=2&max_missing=30` of three stations of the stub, `all` of them.)
+
+**The header** is that of `values` (the provider, the licence and the credit line, what wetterdienst did, the window,
+the warnings) with four lines of the answer's own, before the warnings: `selection` (how the stations were chosen,
+`all`, `by_station_id`, `by_name`, ..., and how many: `count`), `parameters` (what the request resolved, whole, as in
+`stations`: `<resolution>/<dataset>: <name>, ...`, so that a name copied into the next call is the one the answer used),
+`search` (the options as read, those that are not null: `aggregate`, `by`, `per`, `year_start`, `max_missing`, and
+`filter`, `having`, `sort`, `first`, `max_rows` where given; `metadata.search.options` of the JSON) and `search_totals`
+(what the whole answer searched and made, summed over all its series, those it does not list included:
+`metadata.search.totals`; `groups_returned` is the rows of the tables, fewer than `groups` where `first`, `having`,
+`max_rows` or the budget of a tool left some out). A `search_window` line follows only where the window searched is not
+the request's. **Every warning of the JSON is a line of the header with its whole text**: `incomplete-groups` and
+`gaps-allowed` (a group that lacks values, its `mean` and `sum`, what `max_missing` let in), `extreme-flagged` (a `min` or
+a `max` that is a reading the checks or the provider flag as doubtful, with its station, date, value and flag),
+`ties-not-shown` (how many more groups tie with the last one `first` shows), `rows-capped` and, in a tool's answer,
+`answer-truncated`.
+
+**`groups <resolution>/<dataset>/<parameter>`** is a table for each parameter, a row for each group, in the order of the
+answer: the series in the order of the stations, each series' groups in the order of `sort` or of the columns of `by`.
+The heading is the parameter as `parameters` takes it. The columns are those of a group of the JSON: `station_id` in
+front, `rank` (`per=none`) and the columns of `by` (`year`, `month`, `day`, `hour`), each aggregate in the order asked
+for (a `min`, `max`, `earliest` or `latest` followed by its date, `min_at`), then `searched`, `expected` and `complete`
+(`true` or `false`). **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in
+degree days (`sum(°Cd)`, the JSON's `units`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
+of a group that is not `complete` are empty (the completeness rules are those of [Statistics](restapi.md#statistics): a
+gap, a year the window cuts or that is not over, `max_missing`), whereas its `min`, `max` and `count` are there. `station_id`, the
+columns of `by`, `expected` and `complete` that are the same in every row of a table of two or more are said once as an
+attribute `# column: value` under the heading, which is that column's value in every row, never a filter; an aggregate
+or `searched` is never lifted. With `per=none` the table is in the order of the rank, over the stations of the parameter,
+and `rank` is a column; the series are in the order of their best group, as in the JSON. A parameter whose series have no
+group has no table.
+
+**`series`** has a row for each series (the same station can be in it for several parameters): `station_id`, `name`,
+`parameter` (`<resolution>/<dataset>/<name>`), `unit`, `units` (an aggregate whose unit is not the series', `sum=°Cd`;
+`; ` between several, a unit with a `;` or a quote a JSON string), `first` and `last` (the span of the values searched, as the JSON says them: a date from daily
+data on, else the minute), `searched`, `expected` and `gaps`. A column that is null in every row is left out, and
+`parameter`, `unit` and `units` the same in every row of two or more are attributes, as in `stations`. A series that
+kept no group (a `having` nothing meets, a station without a reading) is a row here and has none in `groups`.
+
+**`over_groups`** has a row for each series and each aggregate that has statistics over its groups (not `earliest` and
+`latest`), `station_id`, `parameter`, `aggregate`, `groups` (all the groups of the series, those a `having`, `sort` or
+`first` left out too), `usable` (the complete groups with a value), and the `min`, `max` and `mean` over them. They cover all the groups,
+as in the JSON, whatever the budget of a tool cut.
+
+The end line counts the rows of the tables of groups. `tests/test_compact_statistics.py` and
+`tests/ui/test_compact_statistics.py` read the text of the stub requests back with a reader that shares no code with the
+writer and get the JSON field by field (the series, the groups with their nulls and their ranks, the units, the options as
+read, the totals and the warnings); random answers with hostile text in every free field (a station's name, a parameter,
+a unit) come back as they went in.
+
+| Call (3 to 20 stations of the stub, daily 2018 to 2020) | tool JSON | tool compact | |
+| --- | --- | --- | --- |
+| `aggregate=count&by=year&filter=value<0` | 4,076 | 2,335 | -43 % |
+| `aggregate=mean,min,max&by=year,month` (108 groups) | 20,971 | 9,583 | -54 % |
+| `aggregate=mean&by=year,month&sort=-mean&first=5` (6 stations) | 7,079 | 3,355 | -53 % |
+| `aggregate=max,count&by=year&sort=-max&first=10&per=none` (20 stations) | 8,956 | 4,220 | -53 % |
+
+(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`. About half: the groups'
+numbers are what is left, and the header, with the licence, the processing note and the warnings in full, is a few
+hundred characters of it. The smaller the group, the more is saved, as a group of the JSON repeats every key: a tool's
+40,000 characters hold 1,268 daily groups (`aggregate=count,mean&by=year,month,day`, six stations) in the text and 375 in
+the JSON.)
+
+A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) after whole groups as the JSON is, measured on the
+text: the first groups that fit in the order of the answer, the series that keep none left out of the tables (the totals
+count them), up to 20 series (the first 20 with a group; `per=none` the 20 with the best groups). The note is the warning
+`answer-truncated` of the header, which says how many of how many groups are shown and that the `search_totals` line and the
+`over_groups` table cover all of them; the answer is whole only if it would also fit with the note of a cut of it (GH-4525),
+so a larger request never returns fewer groups than a smaller one that was whole.
+
 ## Reading it
 
 A reader needs the lines and the cells, and nothing else:
@@ -577,7 +700,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`stations`, `interpolate`, `summarize`, `providers` and `coverage`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize`, `providers`, `coverage` and `statistics`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

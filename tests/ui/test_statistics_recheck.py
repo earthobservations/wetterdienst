@@ -30,7 +30,9 @@ def _tool(arguments: dict[str, Any]) -> dict[str, Any]:
 
     async def call() -> Any:  # noqa: ANN401
         async with Client(build_mcp_server(app)) as client:
-            return await client.call_tool("statistics", {**_BASE, **arguments}, raise_on_error=False)
+            # the tool answers the compact text where a call gives no `format` (GH-4513): these tests read the JSON,
+            # the compact text is `tests/ui/test_compact_statistics.py`'s
+            return await client.call_tool("statistics", {"format": "json", **_BASE, **arguments}, raise_on_error=False)
 
     result = asyncio.run(call())
     assert not result.is_error, result.content
@@ -369,7 +371,8 @@ def test_the_tool_says_what_statistics_cannot_do_and_not_to_estimate_it() -> Non
     )
     assert "say so, do not estimate them, unless the values of a short window fit in one `values` answer" in description
     assert "the wettest 3 days" not in description
-    assert len(description) < 1_300
+    # 1,300 before the sentence that says the default is the compact text (GH-4513), 1,400 with it (1,371)
+    assert len(description) < 1_400
 
 
 def test_the_instructions_say_it_too_within_the_cap() -> None:

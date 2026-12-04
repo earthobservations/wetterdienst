@@ -1661,10 +1661,11 @@ _StatisticsMaxRowsField = Annotated[
     ),
 ]
 _StatisticsFormatField = Annotated[
-    Literal["json", "csv", "ndjson"],
+    Literal["json", "csv", "ndjson", "compact"],
     Field(
-        description="Output format: json (with the metadata block), csv (a row per group) or ndjson (a line per group)."
-        " A `csv` carries no unit."
+        description="Output format: json (with the metadata block), csv (a row per group), ndjson (a line per group) "
+        "or compact (a text with a header and a table of the groups for each parameter, a fraction of the JSON). "
+        "A `csv` carries no unit."
     ),
 ]
 

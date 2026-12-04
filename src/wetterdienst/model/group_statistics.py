@@ -217,7 +217,7 @@ def restate_incomplete(message: str, shown: int) -> str:
 NO_VALUES_IN_GROUPS = "no-values-in-groups"
 NO_VALUES_IN_GROUPS_MESSAGE = (
     "{count} groups lie before the first or after the last value of their series and are not listed{where}; "
-    "`metadata.search.totals.groups` counts them."
+    "the search totals (`groups`) count them."
 )
 COMPLETENESS_UNKNOWN = "completeness-unknown"
 COMPLETENESS_UNKNOWN_MESSAGE = (
@@ -1725,9 +1725,9 @@ class StatisticsResult:
     `series` is in the order the stations were read, and with `per=none` in the order of the rank of their best group
     (`rank` is the place of each group over the stations of a parameter), those that kept no group left out
     (`left_out`, which the totals count). The groups of a series are in the order of `sort`, or by the columns of `by`.
-    `df` is one row per group with the identity of its series in front of it. `to_dict`, `to_json`, `to_csv` and
-    `to_ndjson` write the answer, `search` the report of what was searched that the `metadata` block of a REST answer
-    carries.
+    `df` is one row per group with the identity of its series in front of it. `to_dict`, `to_json`, `to_csv`,
+    `to_ndjson` and `to_compact` write the answer, `search` the report of what was searched that the `metadata` block
+    of a REST answer carries.
     """
 
     stations: StationsResult
@@ -1875,7 +1875,7 @@ class StatisticsResult:
                 ROWS_CAPPED,
                 f"{returned:,} of {matched:,} groups are returned: `max_rows` is {plan.max_rows}. The groups are the "
                 f"{'best by rank' if not plan.per_station else 'first in the order of the answer'}, and "
-                "`metadata.search.totals` counts all that matched.",
+                "the search totals count all that matched.",
                 level=logging.INFO,
             )
 
@@ -1987,6 +1987,37 @@ class StatisticsResult:
         return json.dumps(
             answer, indent=2 if pretty else None, separators=None if pretty else (",", ":"), ensure_ascii=False
         )
+
+    def to_compact(self) -> str:
+        """Write the answer as compact text: a header, a table of the groups for each parameter, the series (GH-4513).
+
+        The header says the provider, the licence, the credit line, what wetterdienst did to the data, the parameters,
+        how the stations were selected, the options as read, the totals and the warnings; the tables hold every field
+        of `to_dict()`: the groups of a parameter with the station in a column and each aggregate's unit in its column
+        line, the series with what was searched of each, and the statistics over their groups. The grammar is in
+        `docs/usage/compact.md`. Warnings are those recorded since the request began, as for `to_json`.
+
+        Returns:
+            The text, UTF-8, ending with a line `# end rows=N`, N the groups.
+
+        Raises:
+            ExportRefusedError: The stations of the result are those of a request that the registry of Wetterdienst does
+                not name, so there is no provider to describe in the header.
+
+        """
+        from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+        from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
+        from wetterdienst.ui.render import compact_statistics  # noqa: PLC0415
+        from wetterdienst.ui.response_metadata import metadata_to_dict, statistics_metadata  # noqa: PLC0415
+
+        provider, _, network = Wetterdienst._network_of(type(self.stations.request)).partition("/")  # noqa: SLF001
+        if not network:
+            msg = (
+                f"{type(self).__name__} has no provider to describe, which the compact format carries in its header; "
+                "it needs the result of a request that the registry of Wetterdienst names"
+            )
+            raise ExportRefusedError(msg)
+        return compact_statistics(self, metadata_to_dict(statistics_metadata(self, provider=provider, network=network)))
 
     def to_csv(self, *, include_header: bool = True) -> str:
         """Write the groups as CSV, one row per group, the identity of its series first; no names, no statistics."""

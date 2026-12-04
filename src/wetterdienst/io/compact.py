@@ -1499,3 +1499,207 @@ def coverage_document(coverage: Mapping[str, Any], *, network: str, note: str | 
 def coverage_text(coverage: Mapping[str, Any], *, network: str, note: str | None = None) -> str:
     """Write the answer of the `coverage` tool as compact text (`coverage_document`, `render`)."""
     return render(coverage_document(coverage, network=network, note=note))
+
+
+# ------------------------------------------------------------------------------------------------------ statistics
+
+#: the columns of the table of series, in this order: who a series is (`parameter` is `<resolution>/<dataset>/<name>`,
+#: the form `parameters` takes), what it was searched over. A column null in every row is left out, as in `stations`
+_SERIES_COLUMNS = ("station_id", "name", "parameter", "unit", "units", "first", "last", "searched", "expected", "gaps")
+#: the columns of the table of series that are an attribute of the table where every row of two or more has the same
+_SERIES_LIFTED = frozenset({"parameter", "unit", "units"})
+#: the columns of the table of the statistics over the groups of each series (`over_groups`), one row for each aggregate
+_OVER_COLUMNS = ("station_id", "parameter", "aggregate", "groups", "usable", "min", "max", "mean")
+_OVER_LIFTED = frozenset({"parameter", "aggregate"})
+#: the columns of a table of groups that are an attribute of the table where every row of two or more has the same: the
+#: identity of the series and the facts every group has, never an aggregate (a value that happens to repeat is no rule)
+_GROUPS_LIFTED = frozenset({"station_id", "year", "month", "day", "hour", "expected", "complete"})
+#: the aggregates of a request (`group_statistics.AGGREGATES`), which the columns of a group are named by: each is
+#: written with the unit of its values in the column line, `count` (a number of values) with none
+AGGREGATE_NAMES = frozenset({"count", "mean", "sum", "min", "max", "earliest", "latest"})
+
+
+def _stat_cell(value: object) -> str:
+    """Write one cell of the statistics: nothing for a null (or a NaN or an infinity, null in the JSON too)."""
+    if value is None or (isinstance(value, float) and not math.isfinite(value)):
+        return ""
+    return cell(value)
+
+
+def _units_text(units: Mapping[str, str] | None) -> str:
+    """Write the units of the aggregates that differ from the series' (`sum=°Cd; mean=K`), `; ` between them.
+
+    A unit that holds a `;`, a quote, a backslash or more than a bare text can hold is a JSON string, so that the pairs
+    are told apart whatever a unit says.
+    """
+    return "; ".join(
+        f"{name}={unit if _is_bare(unit) and ';' not in unit else quote(unit)}" for name, unit in (units or {}).items()
+    )
+
+
+def _parameter_path(entry: Mapping[str, Any]) -> str:
+    """Write the parameter of a series as `<resolution>/<dataset>/<name>`, the form `parameters` takes.
+
+    Each of the first two words is a JSON string where it holds a slash or a colon (`_dataset_word`), the name where it
+    holds a space, a quote or more (`token`): the words are told apart by the slashes, in a heading and in a cell alike.
+    """
+    return f"{_dataset_word(entry['resolution'])}/{_dataset_word(entry['dataset'])}/{token(entry['parameter'])}"
+
+
+def _lifted(
+    columns: Sequence[str], cells: Mapping[str, Sequence[str]], rows: int, liftable: frozenset[str]
+) -> tuple[list[str], list[tuple[str, str]]]:
+    """Split the columns into those a table shows and those it says once as an attribute `# <column>: <value>`.
+
+    A column of the liftable ones that has the same non-empty cell in every row of a table of two or more is the
+    attribute; every other column is shown.
+    """
+    lifted = [
+        key for key in columns if key in liftable and rows > 1 and len(set(cells[key])) == 1 and cells[key][0] != ""
+    ]
+    return [key for key in columns if key not in lifted], [(key, cells[key][0]) for key in lifted]
+
+
+def _series_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
+    """Write the series of the answer, a row each: who it is, from when to when it was searched, how much of it."""
+    if not series:
+        return None
+    cells = {
+        "station_id": [cell(s["station_id"]) for s in series],
+        "name": [_stat_cell(s.get("name")) for s in series],
+        "parameter": [cell(_parameter_path(s)) for s in series],
+        "unit": [_stat_cell(s.get("unit")) for s in series],
+        "units": [cell(_units_text(s.get("units"))) if s.get("units") else "" for s in series],
+        "first": [_stat_cell(s.get("first_timestamp")) for s in series],
+        "last": [_stat_cell(s.get("last_timestamp")) for s in series],
+        "searched": [_stat_cell(s.get("searched")) for s in series],
+        "expected": [_stat_cell(s.get("expected")) for s in series],
+        "gaps": [_stat_cell(s.get("gaps")) for s in series],
+    }
+    present = [key for key in _SERIES_COLUMNS if any(cells[key])]
+    shown, attributes = _lifted(present, cells, len(series), _SERIES_LIFTED)
+    return Table("series", shown, [[cells[key][i] for key in shown] for i in range(len(series))], attributes)
+
+
+def _over_groups_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
+    """Write the statistics over the complete groups of each series (`over_groups`), a row for each aggregate."""
+    rows = [(s, name, body) for s in series for name, body in (s.get("over_groups") or {}).items()]
+    if not rows:
+        return None
+    cells = {
+        "station_id": [cell(s["station_id"]) for s, _, _ in rows],
+        "parameter": [cell(_parameter_path(s)) for s, _, _ in rows],
+        "aggregate": [name for _, name, _ in rows],
+        **{key: [_stat_cell(body.get(key)) for _, _, body in rows] for key in _OVER_COLUMNS[3:]},
+    }
+    shown, attributes = _lifted(_OVER_COLUMNS, cells, len(rows), _OVER_LIFTED)
+    return Table("over_groups", shown, [[cells[key][i] for key in shown] for i in range(len(rows))], attributes)
+
+
+def _group_label(key: str, unit: str | None, units: Mapping[str, str]) -> str:
+    """Write the column line of a group's field: an aggregate with the unit of its values, `mean(°C)`, any other as is.
+
+    A `count` has no unit; the unit of a `sum` of temperatures is the degree days of `units`. The name is the text
+    before the first bracket, which is where the unit begins.
+    """
+    if key not in AGGREGATE_NAMES or key == "count":
+        return cell(key)
+    unit = units.get(key, unit)
+    return cell(f"{key}({unit})" if unit else key)
+
+
+def _groups_table(members: Sequence[Mapping[str, Any]]) -> Table | None:
+    """Write the groups of one parameter, a row each, with the station of each: the answer's order, or by rank.
+
+    The order is that of the series and, in each, of its groups; with `per=none` the groups carry the `rank` that
+    places them over the stations of the parameter, and they are written in that order, which the series (in the order
+    of their best group) and their groups (in the order of `sort`) have in the JSON too. The columns are the keys of a
+    group in the order the JSON has them; the unit is in the column line of each aggregate.
+    """
+    rows = [(s["station_id"], group) for s in members for group in s.get("groups") or []]
+    if not rows:
+        return None
+    if any("rank" in group for _, group in rows):
+        rows.sort(key=lambda row: row[1].get("rank", 0))
+    keys = list(dict.fromkeys(key for _, group in rows for key in group))
+    cells = {"station_id": [cell(station) for station, _ in rows]}
+    cells.update({key: [_stat_cell(group.get(key)) for _, group in rows] for key in keys})
+    shown, attributes = _lifted(["station_id", *keys], cells, len(rows), _GROUPS_LIFTED)
+    unit, units = members[0].get("unit"), members[0].get("units") or {}
+    heading = f"groups {_parameter_path(members[0])}"
+    columns = [key if key == "station_id" else _group_label(key, unit, units) for key in shown]
+    return Table(heading, columns, [[cells[key][i] for key in shown] for i in range(len(rows))], attributes)
+
+
+def _search_lines(block: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Write what `statistics` searched: the options as read, the window where it is not the request's, the totals.
+
+    The totals are the sums over all the series, those the answer does not list included, and where the answer was cut
+    `groups_returned` is the groups it holds.
+    """
+    search = block.get("search")
+    if not search:
+        return []
+    options = " ".join(
+        f"{key}={','.join(value) if isinstance(value, list) else value}"
+        for key, value in search["options"].items()
+        if value is not None and value != []
+    )
+    lines = [("search", text_value(options or "none"))]
+    window, request = search.get("window") or {}, block["request"]
+    if (window.get("start"), window.get("end")) != (request.get("start"), request.get("end")):
+        lines.append(("search_window", f"{_window_bound(window.get('start'))}/{_window_bound(window.get('end'))}"))
+    totals = " ".join(f"{key}={value}" for key, value in search["totals"].items() if value is not None)
+    lines.append(("search_totals", totals))
+    return lines
+
+
+def statistics_document(block: Mapping[str, Any], series: Sequence[Mapping[str, Any]]) -> Document:
+    """Build the answer of the `statistics` tool: the header, a table of groups for each parameter, the series.
+
+    The grammar is that of `values`: the same header (the provider, the licence and the credit line, what wetterdienst
+    did, the window, the warnings, among them `extreme-flagged`, `incomplete-groups`, `gaps-allowed` and
+    `ties-not-shown`),
+    with `parameters` (what the request resolved, whole: `parameters_lines`), `selection` (how the stations were chosen
+    and how many), `search` (the options as read) and `search_totals` (what the whole answer searched and made).
+
+    The tables, each with every field of the JSON's series (`StatisticsResult.series_dicts()`):
+
+    - `groups <resolution>/<dataset>/<parameter>`, a row for each group with the `station_id` in front, the columns of
+      `by` and the aggregates with their unit in the column line, then `searched`, `expected` and `complete`. A null
+      (the `mean` of a group that is not complete) is an empty cell; `<aggregate>_at` is the date of a `min`, a `max`,
+      an `earliest` or a `latest`. A station, a calendar column, `expected` or `complete` that is the same in every row
+      of two or more is an attribute `# column: value` under the heading;
+    - `series`, a row for each station and parameter: its `name`, `unit`, the span searched (`first`, `last`) and how
+      much of it (`searched`, `expected`, `gaps`);
+    - `over_groups`, the min, max and mean over the complete groups of a series, a row for each aggregate.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`), with `search`.
+        series: The series of the answer as its JSON has them, each with its `groups`.
+
+    """
+    tables = [table for table in (_groups_table(members) for members in _by_parameter(series)) if table is not None]
+    tables += [table for table in (_series_table(series), _over_groups_table(series)) if table is not None]
+    header = header_of(block)
+    selected = block["request"].get("stations")
+    at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))
+    lines = parameters_lines(block["request"].get("parameters") or [])
+    if selected is not None:
+        lines.insert(0, ("selection", f"{selected['filter']} count={selected['count']}"))
+    header[at:at] = [*lines, *_search_lines(block)]
+    rows = sum(len(s.get("groups") or []) for s in series)
+    return Document("statistics", header, tables, rows)
+
+
+def _by_parameter(series: Sequence[Mapping[str, Any]]) -> list[list[Mapping[str, Any]]]:
+    """Group the series by parameter (resolution, dataset, name), in the order the answer first has each."""
+    grouped: dict[tuple[str, str, str], list[Mapping[str, Any]]] = {}
+    for s in series:
+        grouped.setdefault((s["resolution"], s["dataset"], s["parameter"]), []).append(s)
+    return list(grouped.values())
+
+
+def statistics_text(block: Mapping[str, Any], series: Sequence[Mapping[str, Any]]) -> str:
+    """Write the answer of the `statistics` tool as compact text (`statistics_document`, `render`)."""
+    return render(statistics_document(block, series))

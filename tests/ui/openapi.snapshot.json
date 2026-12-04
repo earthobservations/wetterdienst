@@ -3728,7 +3728,7 @@
           "Values"
         ],
         "summary": "Statistics",
-        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`; `by`: `year`, `month`, `day`, `hour` (UTC). `filter=value<0`\ncounts values below 0. A group says how many values it has (`searched`) and should have (`expected`) and is\n`complete` or not: a gap, a year the window cuts or that is not over leaves `mean` and `sum` null unless\n`max_missing` allows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the\nfive warmest years; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete\ngroups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out\nwith `filter`.",
+        "description": "Count, average, add up or find the extremes of each station's values per year, month, day or hour.\n\nStations and `timestamp` as in `values`; the groups are in `series[].groups`. `aggregate`: up to five of `count`,\n`mean`, `sum`, `min`, `max`, `earliest`, `latest`; `by`: `year`, `month`, `day`, `hour` (UTC). `filter=value<0`\ncounts values below 0. A group says how many values it has (`searched`) and should have (`expected`) and is\n`complete` or not: a gap, a year the window cuts or that is not over leaves `mean` and `sum` null unless\n`max_missing` allows it. `having`, `sort`, `first` choose groups (`aggregate=mean&by=year&sort=-mean&first=5`: the\nfive warmest years; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete\ngroups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out\nwith `filter`.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each\ngroup with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the\nJSON. A tool answers compact when a call gives no `format`.",
         "operationId": "statistics_api_statistics_get",
         "parameters": [
           {
@@ -4205,14 +4205,15 @@
               "enum": [
                 "json",
                 "csv",
-                "ndjson"
+                "ndjson",
+                "compact"
               ],
               "type": "string",
-              "description": "Output format: json (with the metadata block), csv (a row per group) or ndjson (a line per group). A `csv` carries no unit.",
+              "description": "Output format: json (with the metadata block), csv (a row per group), ndjson (a line per group) or compact (a text with a header and a table of the groups for each parameter, a fraction of the JSON). A `csv` carries no unit.",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: json (with the metadata block), csv (a row per group) or ndjson (a line per group). A `csv` carries no unit."
+            "description": "Output format: json (with the metadata block), csv (a row per group), ndjson (a line per group) or compact (a text with a header and a table of the groups for each parameter, a fraction of the JSON). A `csv` carries no unit."
           },
           {
             "name": "pretty",
@@ -4243,6 +4244,12 @@
                   ],
                   "title": "Response Statistics Api Statistics Get"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 statistics\n# provider: ...\n\n## groups daily/climate_summary/temperature_air_mean_2m\nstation_id,year,mean(°C),...\n"
               }
             }
           },

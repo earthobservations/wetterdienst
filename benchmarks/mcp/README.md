@@ -9,9 +9,16 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the compact `coverage` answer of #4603, the branch at label `1b0458e7c`, run on 2026-12-03,
+Part 8 unless you are given another): **the comparison run of the compact `statistics` answer of #4610, the branch at
+label `233d2a0cb`, run on 2026-12-04, a secret gist,
+<https://gist.github.com/gutzbenj/c11a4b349140d0340a758df539cd8f6f>, file
+`mcpbench-results-change-feat-4513-compact-statistics-233d2a0cb-2026-12-04.json`** (reported on #4513; NO WORSE in both
+tiers). The `statistics` answers were about 30 % smaller for the same call (the median of 10 argument sets); the first
+request grew by about 167 tokens; in `statistics-incomplete-year-hamburg` [large] the models went on to the monthly
+dataset (5 steps in place of 3, passed 3/5), which the JSON answer did not make them do. Before it the reference was the
+comparison run of the compact `coverage` answer of #4603, the branch at label `1b0458e7c`, run on 2026-12-03,
 a secret gist, <https://gist.github.com/gutzbenj/06f3745c2c82f4481a06556a82e0306c>, file
-`mcpbench-results-change-feat-4513-compact-coverage-1b0458e7c-2026-12-03.json`** (reported on #4603 and #4513; NO WORSE
+`mcpbench-results-change-feat-4513-compact-coverage-1b0458e7c-2026-12-03.json` (reported on #4603 and #4513; NO WORSE
 in both tiers: small 182 to 180 passed of 185, large 180 to 180). The `coverage` answers on identical arguments were
 about 26 % smaller, noaa/ghcn came whole at 33,604 characters where the JSON was cut, the calls whose answer was cut fell
 from 20 to 13 over all runs, and the first request grew by about 294 tokens. Before it the reference was the comparison
@@ -830,7 +837,10 @@ read from the stations the subject itself got listed, not from a call of yours).
      null in every row: the text leaves it out, so its rows have no such key. The tool `coverage` answers compact too (GH-4513): a table
      `dataset <resolution>/<dataset>` for each dataset, a row for each parameter, with `name` (the last word of what
      `parameters` takes) in its first column. `bench.py` reads no `coverage` answer but for its cut note, which is the header
-     line `# warning answer-truncated: ...` as in the other tools (`TRUNCATED_COMPACT_RE`, `TRUNCATED_NOTE_RE`).
+     line `# warning answer-truncated: ...` as in the other tools (`TRUNCATED_COMPACT_RE`, `TRUNCATED_NOTE_RE`). The tool `statistics`
+     answers compact too (GH-4513): a table `groups <resolution>/<dataset>/<parameter>` with a row for each group and its `station_id`
+     in a column (the unit in the column line, a null an empty cell), then the tables `series` (name, unit, what was searched) and
+     `over_groups`; its warnings are header lines. `bench.py` reads no `statistics` answer but for the cut note.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind
