@@ -4,8 +4,8 @@
 
 The answers it holds are those of `values`, `stations`, `interpolate`, `summarize`,
 `station_ids` (`fit_station_ids`: the stations that fit, with a note), `coverage` (which is no rows but nested:
-`fit_coverage`) and `alerts` (`fit_alerts`, GH-4338: a warning is mostly polygon and areas, which go first, then the
-least severe warnings).
+`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513) and `alerts` (`fit_alerts`,
+GH-4338: a warning is mostly polygon and areas, which go first, then the least severe warnings).
 
 An assistant reads a tool's answer in its context, and a client saves one of more than 50,000 characters to a file
 instead of handing it over (Claude Code does, whatever its tokens). Two calls spilled in the transcripts: a forecast
@@ -68,6 +68,9 @@ from wetterdienst.util.response_warnings import ANSWER_TRUNCATED, ResponseWarnin
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
+
+    #: counts what a client receives of a `coverage` answer and its note (`fit_coverage`)
+    CoverageMeasure = Callable[[Mapping[str, Any], "str | None"], int]
 
     from wetterdienst.core.station_search import StationIdSearchResult
     from wetterdienst.model.group_statistics import SeriesStatistics, StatisticsPlan, StatisticsResult
@@ -1218,6 +1221,25 @@ def coverage_size(coverage: Mapping[str, Any]) -> int:
     return len(json.dumps(coverage, separators=(",", ":"), ensure_ascii=False))
 
 
+def _json_measure(coverage: Mapping[str, Any], note: str | None) -> int:
+    """Count the characters of the JSON answer, whose note, where there is one, is in the first `description`."""
+    return coverage_size(coverage if note is None else _noted_coverage(coverage, note))
+
+
+def compact_coverage_measure(network: str) -> CoverageMeasure:
+    """Give the measure of the compact answer of `network`: what a client receives of its text as `{"result": text}`.
+
+    The text of a cut answer has the note in its header as a warning (`coverage_text`), so the note is passed beside
+    the coverage and not put in a `description`.
+    """
+    from wetterdienst.io.compact import coverage_text  # noqa: PLC0415
+
+    def measure(coverage: Mapping[str, Any], note: str | None) -> int:
+        return structured_size(COMPACT_MEDIA_TYPE, coverage_text(coverage, network=network, note=note), {})
+
+    return measure
+
+
 def _without_descriptions(coverage: Mapping[str, Any]) -> dict[str, Any]:
     """Give the coverage with the `description` of every parameter null: the shape stays, the long text goes."""
     return {
@@ -1260,17 +1282,17 @@ def _noted_coverage(coverage: Mapping[str, Any], note: str) -> dict[str, Any]:
     return {**coverage, first: {**coverage[first], "description": f"{note}\n\n{original}" if original else note}}
 
 
-def _too_big_alone(coverage: Mapping[str, Any]) -> list[tuple[str, str]]:
+def _too_big_alone(coverage: Mapping[str, Any], measure: CoverageMeasure | None = None) -> list[tuple[str, str]]:
     """List the datasets whose answer for `datasets=<name>` and `resolutions=<resolution>` is over the budget.
 
     That is the answer a caller gets by following the advice of the note, so where it is over the budget no advice to
-    ask for the dataset can give its descriptions: they do not fit in one answer.
+    ask for the dataset can give its descriptions: they do not fit in one answer. `measure` is that of `fit_coverage`.
     """
     return [
         (resolution, name)
         for resolution, body in coverage.items()
         for name, dataset in body["datasets"].items()
-        if coverage_size({resolution: {**body, "datasets": {name: dataset}}}) > ANSWER_BUDGET
+        if (measure or _json_measure)({resolution: {**body, "datasets": {name: dataset}}}, None) > ANSWER_BUDGET
     ]
 
 
@@ -1333,7 +1355,9 @@ def _coverage_note(
     return f"{text}. {_ask_for_a_dataset(big, the_rest=False)}"
 
 
-def fit_coverage(coverage: Mapping[str, Any]) -> tuple[Mapping[str, Any], str | None]:
+def fit_coverage(
+    coverage: Mapping[str, Any], *, measure: CoverageMeasure | None = None
+) -> tuple[Mapping[str, Any], str | None]:
     """Cut a `coverage` tool answer to the budget in steps, each only where the one before is still over it (GH-4024).
 
     1. The answer as it is, where it fits. 2. The `description` of each parameter null (the long text of a
@@ -1345,24 +1369,34 @@ def fit_coverage(coverage: Mapping[str, Any]) -> tuple[Mapping[str, Any], str | 
     that of the REST answer: the keys are the same, a `description` is null, a resolution may have no datasets.
     Returns the answer and its note, None where nothing was cut; the note is in the first resolution's `description`
     and counts toward the size.
+
+    `measure` counts what a client receives of a coverage and the note that goes with it (`compact_coverage_measure`
+    for the compact text); without it the answer is the JSON. With it the note is not put in a `description`: the
+    answer is returned as it is cut and the note beside it, for the header of the text to carry.
     """
-    size = coverage_size(coverage)
+    measured = measure or _json_measure
+
+    def noted(cut: Mapping[str, Any], note: str) -> Mapping[str, Any]:
+        return cut if measure else _noted_coverage(cut, note)
+
+    size = measured(coverage, None)
     if size <= ANSWER_BUDGET or not coverage:
         return coverage, None
     lean = _without_descriptions(coverage)
     datasets = _datasets_of(lean)
     total = len(datasets)
-    big = _too_big_alone(coverage)
+    big = _too_big_alone(coverage, measured)
     only = len(lean[datasets[0][0]]["datasets"][datasets[0][1]]["parameters"]) if total == 1 else 0
     note = _coverage_note(left=[], total=total, big=big, parameters=only)
-    if coverage_size(noted := _noted_coverage(lean, note)) <= ANSWER_BUDGET:
-        return noted, note
-    cut: dict[int, tuple[dict[str, Any], str]] = {}
+    if measured(lean, note) <= ANSWER_BUDGET:
+        return noted(lean, note), note
+    cut: dict[int, tuple[Mapping[str, Any], str]] = {}
 
     def fits(count: int) -> bool:
         text = _coverage_note(left=datasets[count:], total=total, big=big)
-        cut[count] = (_noted_coverage(_first_datasets(lean, datasets[:count]), text), text)
-        return coverage_size(cut[count][0]) <= ANSWER_BUDGET
+        first = _first_datasets(lean, datasets[:count])
+        cut[count] = (noted(first, text), text)
+        return measured(first, text) <= ANSWER_BUDGET
 
     best = _largest(1, total - 1, fits, max(1, total * ANSWER_BUDGET // size)) if total > 1 else None
     if best is not None:
@@ -1370,7 +1404,7 @@ def fit_coverage(coverage: Mapping[str, Any]) -> tuple[Mapping[str, Any], str | 
     # the first dataset alone is more than the budget: keep the first of its parameters that fit
     resolution, name = datasets[0]
     parameters = lean[resolution]["datasets"][name]["parameters"]
-    partial: dict[int, tuple[dict[str, Any], str]] = {}
+    partial: dict[int, tuple[Mapping[str, Any], str]] = {}
 
     def fits_parameters(count: int, *, honest: bool = False) -> bool:
         text = _coverage_note(
@@ -1382,8 +1416,8 @@ def fit_coverage(coverage: Mapping[str, Any]) -> tuple[Mapping[str, Any], str | 
         )
         first = _first_datasets(lean, datasets[:1])
         first[resolution]["datasets"][name] = {**first[resolution]["datasets"][name], "parameters": parameters[:count]}
-        partial[count] = (_noted_coverage(first, text), text)
-        return coverage_size(partial[count][0]) <= ANSWER_BUDGET
+        partial[count] = (noted(first, text), text)
+        return measured(first, text) <= ANSWER_BUDGET
 
     kept = _largest(1, max(1, len(parameters) - 1), fits_parameters, max(1, len(parameters) * ANSWER_BUDGET // size))
     if kept is None:

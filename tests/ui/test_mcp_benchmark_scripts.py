@@ -6068,6 +6068,31 @@ def test_the_notes_of_a_compact_answer_are_kept_for_the_judge(tmp_path: Path, *,
     assert run["truncated_calls"] == 1
 
 
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_the_cut_note_of_a_compact_coverage_answer_is_kept_for_the_judge(tmp_path: Path, *, wrapped: bool) -> None:
+    """`coverage` answers compact too (GH-4513): its cut note is the header warning of the other tools, one line."""
+    from wetterdienst.io.compact import coverage_text  # noqa: PLC0415
+    from wetterdienst.ui.budget import compact_coverage_measure, fit_coverage  # noqa: PLC0415
+    from wetterdienst.ui.core import resolve_network  # noqa: PLC0415
+
+    cov = resolve_network("dwd", "phenology").discover()  # ty: ignore[unresolved-attribute]
+    cut, note = fit_coverage(cov, measure=compact_coverage_measure("dwd/phenology"))
+    assert note is not None
+    answer = coverage_text(cut, network="dwd/phenology", note=note)
+    text = json.dumps({"result": answer}) if wrapped else answer
+
+    run = bench.parse_transcript(
+        _stream(tmp_path, _use("coverage", "a", provider="dwd", network="phenology"), _result("a", text)), PREFIX
+    )
+
+    [call] = run["calls"]
+    assert call["truncated"] is True
+    # kept to 700 characters, as the notes of the other tools are
+    assert call["truncated_note"] == note[:700]
+    assert call["truncated_note"].startswith("The answer was cut to stay within 40,000 characters: ")
+    assert run["truncated_calls"] == 1
+
+
 def test_a_note_that_is_a_json_string_still_ends_at_its_closing_quote() -> None:
     """The cut note of a JSON answer is read to its closing quote as before; a real newline ends it as well."""
     found = bench.TRUNCATED_NOTE_RE.search(CUT)

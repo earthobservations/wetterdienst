@@ -174,18 +174,24 @@ Usage: wetterdienst coverage [OPTIONS]
   `timestamp_position` where its timestamp sits in the row's interval (`instant`, `start`, `end`,
   `middle`); `null` in either: the source does not state it.
 
+  With --format=compact the same data is a text: a header and a table for each dataset, a row for
+  each parameter.
+
 Options:
-  --provider TEXT     Data provider/organisation. List the provider/network combinations with:
-                      wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance, nws,
-                      geosphere  [required]
-  --network TEXT      Data network of the provider. Examples: observation, mosmix, radar, ghcn,
-                      pegel, hydrology  [required]
-  --resolutions TEXT  Only these resolutions, comma-separated. Example: daily,hourly
-  --datasets TEXT     Only these datasets, comma-separated. Example: climate_summary
-  --debug BOOLEAN     Log at debug level. Default: false
-  --quiet BOOLEAN     Log errors and warnings about the answer only: no progress. Not with --debug.
-                      Default: false
-  --help              Show this message and exit.
+  --provider TEXT          Data provider/organisation. List the provider/network combinations with:
+                           wetterdienst providers. Examples: dwd, eccc, noaa, wsv, ea, eaufrance,
+                           nws, geosphere  [required]
+  --network TEXT           Data network of the provider. Examples: observation, mosmix, radar, ghcn,
+                           pegel, hydrology  [required]
+  --resolutions TEXT       Only these resolutions, comma-separated. Example: daily,hourly
+  --datasets TEXT          Only these datasets, comma-separated. Example: climate_summary
+  --format [json|compact]  Output format: json, or compact (a header and a table for each dataset
+                           with a row for each parameter, a fraction of the characters of the JSON).
+                           Default: json
+  --debug BOOLEAN          Log at debug level. Default: false
+  --quiet BOOLEAN          Log errors and warnings about the answer only: no progress. Not with
+                           --debug. Default: false
+  --help                   Show this message and exit.
 
   Examples:
 

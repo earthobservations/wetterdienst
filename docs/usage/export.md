@@ -207,8 +207,8 @@ take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([
 `compact` is [a text of a header and tables](compact.md), written by `to_compact` of a stations result (`StationsResult`),
 of a values result (`ValuesResult`) and of an interpolated or a summarized one, and by `to_format("compact")` of them; the
 history result does not have it, so `to_format("compact")` of it is an `UnknownFormatError` listing the formats it has, and
-no other command, route or tool offers it but `providers`, whose answer (`ProvidersAnswer.to_compact()`, no result) is not a
-result of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
+no other command, route or tool offers it but `providers` and `coverage`, whose answers (`ProvidersAnswer.to_compact()` and
+`wetterdienst.io.compact.coverage_text()`, no result) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
 
 The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a
 small `typing.Protocol` of `to_dict`, `to_json` and `to_format`, so that one function can write them all (the radar

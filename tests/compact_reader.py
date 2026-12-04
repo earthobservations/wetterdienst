@@ -934,3 +934,88 @@ def station_differences(got: dict[str, Any], rows: list[dict[str, Any]]) -> list
             if _differs(key, row.get(key), record.get(key))
         ]
     return problems
+
+
+# ------------------------------------------------------------------------------------------------------ coverage
+
+_COVERAGE_REQUIRED = ("name", "name_original", "unit_type", "unit", "description", "aggregation", "timestamp_position")
+#: the keys a parameter of the JSON has only where it has something to say: an empty cell is no key
+_COVERAGE_OPTIONAL = ("unit_source", "lead_times")
+
+
+def _extent_of(text: str) -> dict[str, Any]:
+    """Read `scope=<s> continents=<a|b> [country_codes=<DE|AT>] bbox=<w,s,e,n>` back into the JSON's extent."""
+    words = dict(word.split("=", 1) for word in text.split(" "))
+    out: dict[str, Any] = {"scope": words["scope"], "continents": words["continents"].split("|")}
+    if "country_codes" in words:
+        out["country_codes"] = words["country_codes"].split("|")
+    out["bbox"] = [_number(part) for part in words["bbox"].split(",")]
+    return out
+
+
+def coverage(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `coverage` back into the JSON of `/api/coverage`, and what the header says besides.
+
+    Gives `network`, `counts` (the three numbers of its line), `note` (the text of the `answer-truncated` warning, None
+    where the warnings are none), `rows` (the end line), `names` (the line that says how a name is written), and
+    `coverage`: resolutions in order, each with its `description` (null, or the header's `resolution` line) and
+    its datasets in order, each with its `description` (the attribute `about`, else null), its `extent` (the table's own
+    attribute, else the header's) and its `parameters`: the keys of the JSON for each row, where a column of the table
+    or an attribute of it that is the column's value in every row has them, and `unit_source` and `lead_times` only
+    where a row has a cell (an empty cell is no key; a column that is left out is null in every row).
+    """
+    if parsed.tool != "coverage":
+        msg = f"not an answer of coverage: {parsed.tool!r}"
+        raise FormatError(msg)
+    counts = dict(word.split("=", 1) for word in (parsed.get("counts") or "").split(" ") if word)
+    shared = parsed.get("extent")
+    notes = [text for key, text in parsed.header if key == "warning answer-truncated"]
+    if len(notes) > 1 or (notes and parsed.get("warnings") is not None):
+        msg = "a cut is told once, and not beside `warnings: none`"
+        raise FormatError(msg)
+    if not notes and parsed.get("warnings") != "none":
+        msg = "no warnings line"
+        raise FormatError(msg)
+    described: dict[str, str] = {}
+    for key, text in parsed.header:
+        if key == "resolution":
+            # `<resolution>: <text>`, the resolution a JSON string where it holds a space or a quote
+            resolution, i = _parameter_word(text, 0, ": ")
+            described[resolution] = text[i + 2 :]
+    out: dict[str, Any] = {}
+    for table in parsed.tables:
+        kind, resolution, dataset, *_ = heading_of(table.heading)
+        if kind != "dataset":
+            msg = f"a table that is no dataset: {table.heading!r}"
+            raise FormatError(msg)
+        body = out.setdefault(resolution, {"description": described.get(resolution), "datasets": {}})
+        if dataset in body["datasets"]:
+            msg = f"a dataset twice: {table.heading!r}"
+            raise FormatError(msg)
+        attributes = dict(table.attributes)
+        extent_text = attributes.get("extent", shared)
+        if extent_text is None:
+            msg = f"a dataset without an extent: {table.heading!r}"
+            raise FormatError(msg)
+        parameters = []
+        for row in _records(table):
+            record: dict[str, Any] = {}
+            for key in (*_COVERAGE_REQUIRED, *_COVERAGE_OPTIONAL):
+                text = row[key] if key in row else attributes.get(key)
+                if key in _COVERAGE_OPTIONAL and text is None:
+                    continue
+                record[key] = _words(text) if key == "lead_times" else text
+            parameters.append(record)
+        body["datasets"][dataset] = {
+            "description": attributes.get("about"),
+            "parameters": parameters,
+            "extent": _extent_of(extent_text),
+        }
+    return {
+        "network": parsed.get("network"),
+        "counts": {key: int(value) for key, value in counts.items()},
+        "names": parsed.get("names"),
+        "note": notes[0] if notes else None,
+        "rows": int(parsed.end.removeprefix("rows=")),
+        "coverage": out,
+    }

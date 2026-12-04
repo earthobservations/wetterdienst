@@ -692,6 +692,15 @@ providers_format_opt = click.option(
     help="Output format: json, or compact (a header and the tables of the providers, their licences and their "
     "networks, about half the characters of the JSON). Default: json",
 )
+# of `coverage`, whose answer is JSON or the compact text (GH-4513)
+coverage_format_opt = click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["json", "compact"], case_sensitive=False),
+    default="json",
+    help="Output format: json, or compact (a header and a table for each dataset with a row for each parameter, "
+    "a fraction of the characters of the JSON). Default: json",
+)
 # the size of a chart, for --format of html, png, jpg, svg or pdf
 width_opt = click.option("--width", type=click.IntRange(min=1), help="Width of a rendered chart in pixels.")
 height_opt = click.option("--height", type=click.IntRange(min=1), help="Height of a rendered chart in pixels.")
@@ -1871,12 +1880,14 @@ def restapi(
     type=click.STRING,
     help="Only these datasets, comma-separated. Example: climate_summary",
 )
+@coverage_format_opt
 @debug_opt
 def coverage(
     provider: str,
     network: str,
     resolutions: str,
     datasets: str,
+    fmt: str,
     debug: bool,  # noqa: FBT001
 ) -> None:
     """Get the resolutions, datasets and parameters of one network.
@@ -1892,6 +1903,8 @@ def coverage(
     not this answer. `aggregation` is what the value is relative to its interval (`mean`, `max`, `sum`, ...,
     `instant` for a single reading) and `timestamp_position` where its timestamp sits in the row's interval
     (`instant`, `start`, `end`, `middle`); `null` in either: the source does not state it.
+
+    With --format=compact the same data is a text: a header and a table for each dataset, a row for each parameter.
     """
     from wetterdienst import Settings
     from wetterdienst.model.request import TimeseriesRequest
@@ -1927,6 +1940,12 @@ def coverage(
         # `/api/coverage` answers with a 404
         raise click.UsageError(str(e)) from e
 
+    if fmt.lower() == "compact":
+        from wetterdienst.io.compact import coverage_text
+
+        # the text ends with its own newline: the bytes are those the REST API sends
+        _echo(coverage_text(cov, network=f"{provider.strip().lower()}/{network.strip().lower()}"), newline=False)
+        return
     print(json.dumps(cov, indent=2))  # noqa: T201
 
 

@@ -348,6 +348,14 @@ _ProvidersFormatField = Annotated[
         "networks, credentials), about half the characters of the JSON."
     ),
 ]
+# of the coverage request, whose answer has two formats: the JSON and the compact text (GH-4513)
+_CoverageFormatField = Annotated[
+    Literal["json", "compact"],
+    Field(
+        description="Output format: `json`, or `compact`, a text with a table for each dataset (a row for each "
+        "parameter), a fraction of the characters of the JSON."
+    ),
+]
 _PrettyField = Annotated[bool, Field(description="Pretty-print JSON/GeoJSON output.")]
 _WidthField = Annotated[int | None, Field(gt=0, description="Width of the rendered chart image in pixels.")]
 _HeightField = Annotated[int | None, Field(gt=0, description="Height of the rendered chart image in pixels.")]
@@ -2198,6 +2206,7 @@ class CoverageRequest(_RefusesRenamedParameters):
         list[str] | None,
         Field(description="Only these datasets, comma-separated, e.g. 'climate_summary'."),
     ] = None
+    format: _CoverageFormatField = "json"
     pretty: _PrettyField = False
 
     @field_validator("resolutions", "datasets", mode="before")

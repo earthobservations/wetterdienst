@@ -21,7 +21,8 @@ from typing import Any
 
 import pytest
 
-from tests.ui.test_mcp_budget import _client_sees, _rest_client, _tool_client
+from tests.ui.test_mcp_budget import _client_sees, _rest_client
+from tests.ui.test_mcp_budget import _tool_client as _any_tool_client
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst.ui import restapi
 from wetterdienst.ui.budget import (
@@ -38,6 +39,20 @@ from wetterdienst.ui.budget import (
 from wetterdienst.ui.core import resolve_network
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
+
+
+class _tool_client:  # noqa: N801
+    """A tool's request that asks for the JSON: the tool answers compact where a call gives no `format` (GH-4513).
+
+    The cut of the JSON answer is the subject of this module; the compact text is cut by the same steps, measured on
+    the text, in `tests/ui/test_compact_coverage.py`.
+    """
+
+    def __init__(self) -> None:
+        self._client = _any_tool_client()
+
+    def get(self, url: str, params: dict[str, str]) -> Any:  # noqa: ANN401
+        return self._client.get(url, params={**params, "format": "json"})
 
 
 def _discover(provider: str, network: str, **filters: str) -> dict[str, Any]:
@@ -288,7 +303,7 @@ def test_the_tool_cuts_the_parameters_of_a_huge_dataset(monkeypatch: pytest.Monk
     api = resolve_network("noaa", "ghcn")
     monkeypatch.setattr(api, "discover", classmethod(lambda _cls, **_kwargs: huge))
 
-    result = _client_sees("coverage", _params("noaa", "ghcn"))
+    result = _client_sees("coverage", {**_params("noaa", "ghcn"), "format": "json"})
 
     assert not result.is_error, result.content
     assert len(json.dumps(result.structured_content, separators=(",", ":"), ensure_ascii=False)) <= ANSWER_BUDGET
@@ -320,12 +335,13 @@ def test_a_dataset_that_cannot_be_cut_to_the_budget_says_so(monkeypatch: pytest.
 )
 def test_what_a_client_receives_of_coverage_is_within_the_budget(selection: dict[str, str]) -> None:
     """The structured content of the tool result, which validates against the output schema, is within the budget."""
-    result = _client_sees("coverage", selection)
+    result = _client_sees("coverage", {**selection, "format": "json"})
 
     assert not result.is_error, result.content
     assert len(json.dumps(result.structured_content, separators=(",", ":"), ensure_ascii=False)) <= ANSWER_BUDGET
     assert result.structured_content == json.loads(result.content[0].text)
-    assert "answer was cut" in result.structured_content[next(iter(result.structured_content))]["description"]
+    cut = result.structured_content["result"]
+    assert "answer was cut" in cut[next(iter(cut))]["description"]
 
 
 @pytest.mark.parametrize(

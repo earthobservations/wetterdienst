@@ -95,10 +95,15 @@ ESTIMATE_TOOL_FORMAT = "compact"
 #: half to a quarter of the characters of the JSON, the parameters of the request included
 STATIONS_TOOL_FORMAT = "compact"
 
+#: the same for the `coverage` tool (GH-4513): a table of parameters for each dataset, which the compact text holds in
+#: a half or less of the characters of the JSON, every name a call copies from it included
+COVERAGE_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
     "stations": STATIONS_TOOL_FORMAT,
+    "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
     "summarize": ESTIMATE_TOOL_FORMAT,
@@ -538,6 +543,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "format",
+        "coverage",
+        "94a36eefc378",
+        "`compact` is a table for each dataset. "
+        f"Default of this tool: {COVERAGE_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
         "providers",
         "d31b649be804",
         "`compact` is a text of tables. "
@@ -826,11 +838,11 @@ def _answers_of_tools(spec: dict[str, Any]) -> dict[str, str]:
 
 
 def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
-    """Leave a tool's `format` its data formats, and give the `values` and `providers` tools the default of their own.
+    """Leave a tool's `format` its data formats, and give the tools of `_TOOL_FORMAT_DEFAULTS` the default of their own.
 
     The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
-    `providers` `PROVIDERS_TOOL_FORMAT` (GH-4513), which their routes answer for a tool's request that gives no
-    `format`; the schema and the description say so for the model.
+    `stations`, `coverage`, `providers`, `interpolate` and `summarize` the constant of each (GH-4513), which their
+    routes answer for a tool's request that gives no `format`; the schema and the description say so for the model.
     """
     schema = parameter.get("schema", {})
     if "enum" in schema:
@@ -1065,25 +1077,29 @@ station has the id, not an error. An answer over 40,000 characters is cut (`answ
     ),
     _ToolDescription(
         "coverage",
-        "8024135553d2",
+        "eb269080b55b",
         """\
 List the resolutions, datasets and parameters of one network.
 
-`provider` and `network` are required (`providers` lists them). Narrow the answer with resolutions=... or \
-datasets=... (e.g. datasets="climate_summary") to discover parameter names. It is keyed by resolution, then \
-`datasets`, then each dataset's `parameters`. Nothing is downloaded, so it answers at once. A standalone network \
-(see `providers`) has none: a 404. Each dataset has its `extent` as `providers` gives it for a network: its own \
-where it is narrower than its network's.
+`provider` and `network` are required (`providers` lists them). Narrow it with resolutions=... or \
+datasets=... (e.g. datasets="climate_summary") to discover parameter names. Nothing is downloaded: it answers at \
+once. A standalone network (see `providers`) has none: a 404.
+
+Answers compact text by default (format=json for the JSON, keyed by resolution, then `datasets`, then each \
+dataset's `parameters`): a table `dataset <resolution>/<dataset>` per dataset, a row per parameter, written \
+`<resolution>/<dataset>/<name>` in `parameters`. Under a heading `# about:` is the dataset's description, \
+`# extent:` where its stations are (one header line where all datasets share it) and `# column: value` that \
+column's value in every row. A column that is missing is null in every row.
 
 `unit` of a parameter is the unit its `values` come back in when the request gives no `unit_targets` or \
 `convert_units` (`degree_celsius`, never Kelvin; `percent` for a percentage); `unit_source` is the unit the \
-provider publishes it in, there only where it differs from `unit`. This takes no options: a `unit_targets` of your \
-own changes what `values` return, not this answer.
+provider publishes it in: an empty cell or no column means the same as `unit`. A `unit_targets` changes what \
+`values` return, not this answer.
 
 `aggregation` of a parameter is what its value is relative to its interval: `mean`, `max`, `min`, `sum` and the \
 others of `glossary`, or `instant` for a single reading. `timestamp_position` is where its timestamp sits in the \
-row's interval: `instant`, `start`, `end` or `middle` of it. Both are always there, and `null` means the source \
-does not state it: not a reading, not a mean.""",
+row's interval: `instant`, `start`, `end` or `middle` of it. `null` means the source does not state it (an empty \
+cell or no column): not a reading, not a mean.""",
     ),
     _ToolDescription(
         "providers",

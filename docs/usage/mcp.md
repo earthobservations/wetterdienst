@@ -119,11 +119,11 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `interpolate`, `summarize` and `providers` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values`, `stations`, `interpolate`, `summarize` and `providers` is `compact` (the other tools answer
+model the structured content alone. The default of `values`, `stations`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
 `json`; REST, the command line and Python keep `json` for these too); `format=json` asks for the JSON, whose structured
 content is `{"result": {...}}`, and a long
 `csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
@@ -136,9 +136,12 @@ the stations used are one table and what each reading was made from is the `basi
 for each station and dataset; a column that is empty for every station is left out and a value the same for all is a line
 under the heading, [Stations](compact.md#stations)), so the 40,000 characters hold about four times the stations of the
 JSON (474 against 115 for every station of DWD observation); that of `providers` is
-12,266 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it).
-A client that parses the answer of `values`, `stations`, `interpolate`, `summarize` or `providers` as JSON passes
-`format=json`, whose structured content is `{"result": {...}}`, as it was.
+12,266 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it); that of `coverage` is a half to two thirds (a table for each
+dataset, a row for each parameter, every name a call is written from, [Coverage](compact.md#coverage)), so more of a big network fits (noaa/ghcn, 58,551
+characters of JSON, is whole in 33,604 with every description).
+A client that parses the answer of `values`, `stations`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
+`format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `interpolate` and
+`summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the object itself.
 
 ### What a tool does not take
 
@@ -288,16 +291,19 @@ An answer over the budget is cut, not refused, and says so:
   answers the digits of the note (999 is 1,000) can still cost a station; `statistics` with `per=none` and a longer list
   of `station_ids` (an id added can bring its provider's licence and credit line) are not promised.
 - **`coverage`** is not rows but resolutions, datasets and parameters with a description each, and noaa/ghcn (59,000
-  characters), dwd/observation (89,000) and dwd/phenology (139,000) are over the budget. It is cut in steps, each only
+  characters of JSON, 34,000 of the compact text), dwd/observation (89,000 and 59,000) and dwd/phenology (139,000 and
+  85,000) are over the budget, the first in JSON only. It is cut, in the compact text as in the JSON and measured on
+  what the client receives of each, in steps, each only
   where the one before is still over: the answer as it is; the `description` of every parameter null (everything else
   stays); whole datasets in the order of the network, as many as fit; and, where the first dataset alone is more than
   the budget, its first parameters, the others not being available through the tool. The note names the datasets that
   were left out as `resolution/dataset` and says how to ask for one: `datasets=<name>` with `resolutions=<resolution>`
   gives its full detail. Where a dataset alone is over the budget with its descriptions (noaa/ghcn `daily/data`, 210
   parameters), no request can give them, so the note does not offer one and names `glossary` for what a parameter
-  means. The answer keeps its shape. It has no `metadata` block and takes no key beside the resolutions, so the note is
-  the start of the `description` of the first resolution; a JSON answer reaches a client as its body alone, so no header
-  carries it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together.
+  means. The answer keeps its shape. The JSON has no `metadata` block and takes no key beside the resolutions, so its
+  note is the start of the `description` of the first resolution, a JSON answer reaching a client as its body alone, so
+  no header carries it; the compact text has the note as the warning `answer-truncated` of its header, where the other
+  tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together.
 
 - **`alerts`** is mostly polygons and lists of areas: a warning for a coast is 80,000 characters, and the answer for
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can

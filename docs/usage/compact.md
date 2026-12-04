@@ -4,14 +4,14 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers`, `interpolate`, `summarize` and `stations` (GH-4513); the other tools get it one at a time.
+`providers`, `interpolate`, `summarize`, `stations` and `coverage` (GH-4513); the other tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact` and `GET /api/providers?format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()` |
-| MCP | the `values`, `stations`, `interpolate`, `summarize` and `providers` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact` and `GET /api/coverage?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result) |
+| MCP | the `values`, `stations`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -490,6 +490,80 @@ A tool's answer is not cut: it is a third of the 40,000 characters of [the budge
 test holds it there, so that a registry that grows past it makes the cut a decision (after whole rows of `networks`, as the
 rows of `values` are).
 
+## Coverage
+
+`coverage` lists the resolutions, datasets and parameters of one network, which is where every name a call of `values`
+or `statistics` is written from comes from. Its JSON is nested (resolution, dataset, parameter, each with keys) and most
+of it is the long description of each parameter; the compact text is one table for each dataset, a row for each
+parameter, in the order of the network.
+
+| Call | JSON | compact | | tool JSON | tool compact |
+| --- | --- | --- | --- | --- | --- |
+| `dwd/observation` (62 datasets, 246 parameters) | 89,184 | 59,313 | -33 % | 39,934 (48 datasets, no description) | 29,258 (all 62, no description) |
+| `dwd/observation`, `resolutions=daily` (7, 44) | 12,832 | 7,812 | -39 % | 12,832 | 7,812 |
+| `dwd/mosmix` (3, 174) | 49,559 | 31,272 | -37 % | 34,452 (no description) | 31,272 (every description) |
+| `noaa/ghcn` (2, 232) | 58,551 | 33,604 | -43 % | 4,926 (1 dataset, 22 parameters) | 33,604 (every description) |
+| `lhmt/observation` (1, 9) | 2,225 | 1,542 | -31 % | 2,225 | 1,542 |
+
+(characters, measured on the registry of 0.203.0: the JSON as a tool's structured content has it, the text as
+`{"result": <text>}`; the two tool columns are what a tool answers, [cut to the budget](mcp.md#the-size-of-an-answer).
+The text is smaller, so less of it has to be cut: `noaa/ghcn` is whole with every description in a tool's answer where
+its JSON is cut to one dataset.) The text of a network of a few parameters is a little larger than its JSON would be
+without the keys: its header is a third of it.
+
+```text
+# wetterdienst-compact/1 coverage
+# network: dwd/observation
+# counts: resolutions=1 datasets=1 parameters=14
+# names: write a parameter as <resolution>/<dataset>/<name> (table heading, name column)
+# extent: scope=national continents=europe bbox=5.8,47.2,15.1,55.1
+# warnings: none
+
+## dataset daily/climate_summary
+# about: Daily station observations (temperature, pressure, precipitation, sunshine duration, etc.) for Germany.
+name,name_original,unit_type,unit,unit_source,aggregation,timestamp_position,description
+wind_gust_max,fx,speed,meter_per_second,,max,,Daily maximum of windgust.
+precipitation_amount,rsk,precipitation,millimeter,,sum,start,Daily precipitation height.
+snow_depth,shk_tag,length_short,centimeter,,,instant,Daily snow depth.
+cloud_cover_total_mean,nm,fraction,percent,one_eighth,mean,,"Daily mean of cloud cover: the arithmetic mean of ..."
+temperature_air_mean_2m,tmk,temperature,degree_celsius,,mean,,"Daily mean of temperature: ..."
+...
+
+# end rows=14
+```
+
+(cut at the dots). **A name is written as the heading and the name column give it**: `daily/climate_summary` is the
+heading (`dataset <resolution>/<dataset>`, either word a JSON string where it holds a space, a slash or a colon), and the
+`name` of a row follows it, so `daily/climate_summary/temperature_air_mean_2m` is what `parameters` takes. The header
+says so (`names`), because a model that is not told writes the name of a column it has seen (`tmk`, which is
+`name_original` and is accepted too) or leaves out the resolution, and the lesson of `stations` was that a form that
+keeps the data but not what a call is made from makes the next call a guess.
+
+**The header** has `network` (`<provider>/<network>`, which the JSON does not say), `counts` (resolutions, datasets and
+parameters of what the text holds), `names`, the `extent` where every dataset has the same one (a national network:
+`scope=<scope> continents=<a|b> [country_codes=<DE|AT>] bbox=<west,south,east,north>`; a dataset that is narrower than its
+network, as in `dwd/dmo` and `dwd/mosmix`, has its own `extent` attribute instead and the header none), the warnings
+(`warnings: none`, or the `answer-truncated` warning of a cut) and a line `resolution: <resolution>: <text>` for a
+resolution whose JSON `description` is not null.
+
+**The tables** carry every field of the JSON, one `dataset <resolution>/<dataset>` table for each dataset: its
+`description` is the attribute `about` (a parameter's `description` is a column), its `extent` an attribute where the
+header has none, and its parameters are the rows, with the columns `name`, `name_original`, `unit_type`, `unit`,
+`unit_source` (the unit the provider publishes it in, there only where it differs from `unit`: an empty cell is the
+same), `aggregation`, `timestamp_position`, `lead_times` (`short|long`, only of `dwd/dmo`) and `description`. As in
+`stations`, a column that is empty in every row is left out (`timestamp_position` of `noaa/ghcn` is null for each
+parameter), and a value every row of a table of two or more has, but for `name` and `name_original`, is an attribute
+`# column: value` under the heading, which is the column's value in every row. A null is an empty cell; the end line
+counts the parameters. `tests/test_compact_coverage.py` reads the text of every network back with a reader that shares
+no code with the writer and gets the JSON field by field.
+
+A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) as the JSON is, measured on the text: where the whole
+text is over it, the `description` of every parameter is left out and the note says to ask for `datasets=<name>` and
+`resolutions=<resolution>` for the detail of one dataset; where that is over it too, whole datasets in the order of the
+network, with those left out named; where the first dataset alone is over it, the first of its parameters that fit. The
+note is the warning `answer-truncated` of the header (the JSON has it in the `description` of the first resolution, which
+its shape has no other place for), and counts toward the size.
+
 ## Reading it
 
 A reader needs the lines and the cells, and nothing else:
@@ -503,7 +577,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`stations`, `interpolate`, `summarize` and `providers`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize`, `providers` and `coverage`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed
