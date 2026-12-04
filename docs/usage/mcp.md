@@ -142,9 +142,9 @@ characters of JSON, is whole in 33,604 with every description); that of `statist
 of the JSON): the groups of a parameter are one table with the station in a column and the unit in the column line; the `series` and the `over_groups`
 are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit.
 A client that parses the answer of `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
-`format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `interpolate` and
-`summarize`, and since GH-4513 for `providers`, `coverage` and `statistics` too, whose structured content was the object
-itself.
+`format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
+`interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the
+object itself.
 
 ### What a tool does not take
 

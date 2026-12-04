@@ -377,6 +377,11 @@ def _random_answer(rng: random.Random) -> list[dict[str, Any]]:
                     "dataset": dataset,
                     "parameter": parameter,
                     "unit": unit,
+                    **(
+                        {"units": {"sum": rng.choice(words) or "u"}}
+                        if "sum" in aggregates and rng.random() < 0.5
+                        else {}
+                    ),
                     "first_timestamp": rng.choice([None, "2000-01-01"]),
                     "last_timestamp": rng.choice([None, "2024-12-31"]),
                     "searched": rng.randint(0, 5000),

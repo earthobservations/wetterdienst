@@ -217,7 +217,7 @@ def restate_incomplete(message: str, shown: int) -> str:
 NO_VALUES_IN_GROUPS = "no-values-in-groups"
 NO_VALUES_IN_GROUPS_MESSAGE = (
     "{count} groups lie before the first or after the last value of their series and are not listed{where}; "
-    "`metadata.search.totals.groups` counts them."
+    "the search totals (`groups`) count them."
 )
 COMPLETENESS_UNKNOWN = "completeness-unknown"
 COMPLETENESS_UNKNOWN_MESSAGE = (
@@ -1875,7 +1875,7 @@ class StatisticsResult:
                 ROWS_CAPPED,
                 f"{returned:,} of {matched:,} groups are returned: `max_rows` is {plan.max_rows}. The groups are the "
                 f"{'best by rank' if not plan.per_station else 'first in the order of the answer'}, and "
-                "`metadata.search.totals` counts all that matched.",
+                "the search totals count all that matched.",
                 level=logging.INFO,
             )
 

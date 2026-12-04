@@ -43,8 +43,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: lines are for, 371 more; 15,210 with the sentence of `coverage` that says its default is the compact text, how a
 #: parameter is written from its table and what a `# column: value` line is, 278 more, GH-4513; 15,512 with the
 #: sentence of `statistics` that says its default is the compact text, where its groups, series and `over_groups` are,
-#: and what a `# column: value` line is, 302 more, GH-4513). Raise it only for a rule a model needs
-CEILING = 15_512
+#: and what a `# column: value` line is, 302 more, GH-4513; 15,584 with the clause that a column `mean(°C)` is the
+#: aggregate `mean`, 72 more). Raise it only for a rule a model needs
+CEILING = 15_584
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096

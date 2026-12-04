@@ -617,7 +617,7 @@ station_id,aggregate,groups,usable,min,max,mean
 # end rows=6
 ```
 
-(cut at the dots; `aggregate=max,mean&by=year&sort=-max&first=2` of three stations of the stub, `all` of them.)
+(cut at the dots; `aggregate=max,mean&by=year&sort=-max&first=2&max_missing=30` of three stations of the stub, `all` of them.)
 
 **The header** is that of `values` (the provider, the licence and the credit line, what wetterdienst did, the window,
 the warnings) with four lines of the answer's own, before the warnings: `selection` (how the stations were chosen,
@@ -651,7 +651,7 @@ group has no table.
 
 **`series`** has a row for each series (the same station can be in it for several parameters): `station_id`, `name`,
 `parameter` (`<resolution>/<dataset>/<name>`), `unit`, `units` (an aggregate whose unit is not the series', `sum=°Cd`;
-`; ` between several), `first` and `last` (the span of the values searched, as the JSON says them: a date from daily
+`; ` between several, a unit with a `;` or a quote a JSON string), `first` and `last` (the span of the values searched, as the JSON says them: a date from daily
 data on, else the minute), `searched`, `expected` and `gaps`. A column that is null in every row is left out, and
 `parameter`, `unit` and `units` the same in every row of two or more are attributes, as in `stations`. A series that
 kept no group (a `having` nothing meets, a station without a reading) is a row here and has none in `groups`.

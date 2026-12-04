@@ -1082,7 +1082,24 @@ def _parameter_triple(text: str) -> tuple[str, str, str]:
 
 def _units_of_series(text: str | None) -> dict[str, str]:
     """Read `sum=°Cd; mean=K` into the JSON's `units`."""
-    return {} if not text else dict(part.partition("=")[::2] for part in text.split("; "))
+    units: dict[str, str] = {}
+    i = 0
+    while text and i < len(text):
+        name, _, _rest = text[i:].partition("=")
+        i += len(name) + 1
+        if text.startswith('"', i):
+            unit, i = _word(text, i)
+        else:
+            j = text.find("; ", i)
+            j = len(text) if j < 0 else j
+            unit, i = text[i:j], j
+        units[name] = unit
+        if i < len(text):
+            if not text.startswith("; ", i):
+                msg = f"a unit that is not followed by a semicolon and a space: {text!r}"
+                raise FormatError(msg)
+            i += 2
+    return units
 
 
 def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901

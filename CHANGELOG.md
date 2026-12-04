@@ -86,8 +86,9 @@ Types of changes:
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
 - **Breaking**: the MCP `statistics` tool answers `compact` (the groups of a parameter in one
   table, about half the JSON; the 40,000 characters hold 1,268 daily groups where the JSON holds
-  375) when a call gives no `format`; its schema and description say so. A client that parses the answer as JSON passes
-  `format=json`, whose structured content is `{"result": {...}}` as before (GH-4513)
+  375) when a call gives no `format`; its schema and description say so. A client that parses
+  the answer as JSON passes `format=json`, whose structured content is `{"result": {...}}` as
+  before (GH-4513)
 - **Breaking**: the MCP `coverage` tool answers `compact` (a table for each dataset, a half to two
   thirds of the JSON; `noaa/ghcn` is whole with every description where the JSON was cut to 22 of
   its 232 parameters, `hourly/data` alone, and without descriptions) when a call gives no `format`; its schema and description say so, and the cut note of a

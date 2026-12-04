@@ -1190,8 +1190,8 @@ Count, average, add up or find the extremes of each station's values per year, m
 
 Answers compact text by default (format=json for the JSON, where the groups are `series[].groups`): a table \
 `groups <resolution>/<dataset>/<parameter>`, a row per group with its `station_id`; then `series` (name, unit, \
-span searched) and `over_groups`. An empty cell is null; a `# column: value` line is what every row has, not a \
-filter.
+span searched) and `over_groups`. A column `mean(°C)` is the aggregate `mean` in its unit (`sort=-mean`). An empty \
+cell is null; a `# column: value` line is what every row has, not a filter.
 
 Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0. A group says \
 how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a year the \

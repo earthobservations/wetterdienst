@@ -371,8 +371,8 @@ def test_the_tool_says_what_statistics_cannot_do_and_not_to_estimate_it() -> Non
     )
     assert "say so, do not estimate them, unless the values of a short window fit in one `values` answer" in description
     assert "the wettest 3 days" not in description
-    # 1,300 before the sentence that says the default is the compact text (GH-4513), 1,350 with it
-    assert len(description) < 1_350
+    # 1,300 before the sentence that says the default is the compact text (GH-4513), 1,400 with it (1,371)
+    assert len(description) < 1_400
 
 
 def test_the_instructions_say_it_too_within_the_cap() -> None:

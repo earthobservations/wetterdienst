@@ -2734,7 +2734,7 @@ _STATISTICS_RESPONSES: dict[int | str, dict[str, Any]] = {
             COMPACT_MEDIA_TYPE: {
                 "schema": {"type": "string"},
                 "example": "# wetterdienst-compact/1 statistics\n# provider: ...\n\n"
-                "## groups daily/kl/temperature_air_mean_2m\nstation_id,year,mean(\u00b0C),...\n",
+                "## groups daily/climate_summary/temperature_air_mean_2m\nstation_id,year,mean(\u00b0C),...\n",
             },
         }
     }

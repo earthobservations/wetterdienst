@@ -1527,8 +1527,14 @@ def _stat_cell(value: object) -> str:
 
 
 def _units_text(units: Mapping[str, str] | None) -> str:
-    """Write the units of the aggregates that differ from the series' (`sum=°Cd; mean=K`), `; ` between them."""
-    return "; ".join(f"{name}={unit}" for name, unit in (units or {}).items())
+    """Write the units of the aggregates that differ from the series' (`sum=°Cd; mean=K`), `; ` between them.
+
+    A unit that holds a `;`, a quote, a backslash or more than a bare text can hold is a JSON string, so that the pairs
+    are told apart whatever a unit says.
+    """
+    return "; ".join(
+        f"{name}={unit if _is_bare(unit) and ';' not in unit else quote(unit)}" for name, unit in (units or {}).items()
+    )
 
 
 def _parameter_path(entry: Mapping[str, Any]) -> str:
