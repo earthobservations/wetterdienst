@@ -1092,9 +1092,8 @@ def test_a_group_with_no_value_at_all_names_no_max_missing(monkeypatch: pytest.M
     assert [row["searched"] for row in _rows(result)] == [365, 0, 365]
     message = _codes()["incomplete-groups"]
     assert message.endswith(
-        "its `sum` has no value (null in JSON, an empty cell in the compact text); `complete` is false, and "
-        "`searched` and `expected` beside it say how many; a group with no value has none of the aggregates asked "
-        "for, whatever `max_missing` is."
+        "it has no value, so none of the aggregates asked for has a value (null in JSON, an empty cell in the compact "
+        "text), whatever `max_missing` is; `complete` is false, and `searched` and `expected` beside it say how many."
     )
     assert "pass `max_missing" not in message
 
@@ -1164,17 +1163,57 @@ def test_the_text_of_a_count_only_answer_is_the_one_group_that_lacks(monkeypatch
     )
 
 
-def test_a_group_with_no_value_says_it_has_none_of_the_aggregates_asked(monkeypatch: pytest.MonkeyPatch) -> None:
-    """2020 has no value: its `count` is not "of the values there are", and no `max_missing` gives it a `sum`."""
-    readings = {**daily(dt.date(2019, 1, 1), [1.0] * 365), **daily(dt.date(2021, 1, 1), [1.0] * 365)}
-    _serve(monkeypatch, readings)
+_HOLE = {**daily(dt.date(2019, 1, 1), [1.0] * 365), **daily(dt.date(2021, 1, 1), [1.0] * 365)}
+
+
+def test_a_group_with_no_value_alone_says_it_has_none_of_the_aggregates_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2020 has no value: its `count` is null, not "of the values there are", and nothing is said to pass."""
+    _serve(monkeypatch, _HOLE)
     request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
-    request.values().statistics("sum,count", by="year")
+    result = request.values().statistics("sum,count", by="year")
+    assert [(row["year"], row["count"], row["sum"]) for row in _rows(result)] == [
+        (2019, 365, 365.0),
+        (2020, None, None),
+        (2021, 365, 365.0),
+    ]
     assert _codes()["incomplete-groups"] == (
-        "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer): its `sum` has no "
-        "value (null in JSON, an empty cell in the compact text); its `count` is of the values there are, `complete` "
-        "is false, and `searched` and `expected` beside it say how many; a group with no value has none of the "
-        "aggregates asked for, whatever `max_missing` is."
+        "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer): it has no value, "
+        "so none of the aggregates asked for has a value (null in JSON, an empty cell in the compact text), whatever "
+        "`max_missing` is; `complete` is false, and `searched` and `expected` beside it say how many."
+    )
+
+
+def test_groups_with_no_value_only_say_they_have_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two stations, each with only an empty 2020 incomplete: the plural, and no hint, no 'of the values there are'."""
+    monkeypatch.setattr(group_statistics, "_now", lambda: dt.datetime(2100, 1, 1, tzinfo=UTC))
+    serve_custom(monkeypatch, {"00001": _HOLE, "00002": _HOLE}, parameter=PARAMETER)
+    begin_response()
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    request.values().statistics("mean,sum,count", by="year")
+    message = _codes()["incomplete-groups"]
+    assert message.startswith("2 groups have fewer values than expected, at 00001 Station 00001 (1) and 00002 ")
+    assert message.endswith(
+        "(2 of them in this answer): they have no value, so none of the aggregates asked for has a value (null in "
+        "JSON, an empty cell in the compact text), whatever `max_missing` is; `complete` is false, and `searched` "
+        "and `expected` beside them say how many."
+    )
+    assert "of the values there are" not in message
+
+
+def test_a_group_with_no_value_in_a_series_that_is_left_out_is_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With `per=none` and a `having` that drops every group of 00002, its empty 2020 is still told (not in answer)."""
+    only_leap = daily(dt.date(2020, 1, 1), [1.0] * 366)
+    monkeypatch.setattr(group_statistics, "_now", lambda: dt.datetime(2100, 1, 1, tzinfo=UTC))
+    serve_custom(monkeypatch, {"00001": only_leap, "00002": _HOLE}, parameter=PARAMETER)
+    begin_response()
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    result = request.values().statistics("count", by="year", per="none", first=5, sort="-count", having="count>=366")
+    assert [s["station_id"] for s in result.series_dicts()] == ["00001"]
+    assert [s.station_id for s in result.left_out] == ["00002"]
+    assert _codes()["incomplete-groups"] == (
+        "1 group has fewer values than expected, at 00002 Station 00002 (1) (it is not in this answer): it has no "
+        "value, so none of the aggregates asked for has a value (null in JSON, an empty cell in the compact text), "
+        "whatever `max_missing` is; `complete` is false, and `searched` and `expected` beside it say how many."
     )
 
 
@@ -1182,8 +1221,12 @@ def test_a_group_with_values_is_not_told_to_have_none(monkeypatch: pytest.Monkey
     """Only where a counted group has no value at all is it said; the gappy year alone does not say it."""
     request = _gappy(monkeypatch)
     request.values().statistics("sum,count", by="year")
-    assert "no value, " not in _codes()["incomplete-groups"]
-    assert "a group with no value" not in _codes()["incomplete-groups"]
+    assert _codes()["incomplete-groups"] == (
+        "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer): its `sum` has no "
+        "value (null in JSON, an empty cell in the compact text) because `max_missing` is 0; pass `max_missing=66` to "
+        "have it over the values there are; its `count` is of the values there are, `complete` is false, and "
+        "`searched` and `expected` beside it say how many."
+    )
 
 
 def test_several_groups_one_of_them_with_no_value(monkeypatch: pytest.MonkeyPatch) -> None:

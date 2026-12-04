@@ -1597,13 +1597,14 @@ follow these twelve rules, each held by a test that works the case out by hand (
    is null (a forecast, a resolution with no fixed step, a series whose step is coarser than its resolution) completeness
    is not known: the group counts as complete and `completeness-unknown` says so once per series.
 6. **What an incomplete group gets.** Its `mean` and `sum` are null. Its `count`, `min`, `max`, `earliest` and `latest`
-   are those of the values there are (a count is a lower bound, an extreme can have been missed), with `searched` and
+   are those of the values there are (a count is a lower bound, an extreme can have been missed; a group with no value
+   has none, rule 7), with `searched` and
    `expected` beside them, `complete` false, and always the warning `incomplete-groups`, whatever is asked. An
    incomplete group may compete in `sort` and `first` (`having=complete` keeps the complete ones).
 7. **No value, and no match.** A group with no present value has `searched` 0 and every aggregate null, `count` too:
    nothing was looked at, it is not 0 frost days. A group with values and none that meets the value conditions has a
    `count` of 0 and a `sum` of 0 (a sum of nothing: the Hellmann number of a winter without frost is 0), and a null
-   `mean`, `min`, `max`, `first` and `last`. So the tropical nights of 1961 to 1990 average 0.2333 a year over 30
+   `mean`, `min`, `max`, `earliest` and `latest`. So the tropical nights of 1961 to 1990 average 0.2333 a year over 30
    years, not 1.1667 over the 6 years that had one.
 8. **Which groups are rows.** Every group of the window is a group. Those with no present value that lie wholly before
    the series' first value or after its last are not rows (counted in `groups` and `groups_not_listed`, with the warning
@@ -1699,7 +1700,7 @@ tool answers it where a call gives no `format`.
 
 | Warning | Meaning |
 | --- | --- |
-| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"); a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest` and `latest` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted |
+| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"); a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest` and `latest` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted (where every counted group has no value it says only that, in place of the `mean` and `sum` clause and of what is "of the values there are") |
 | `no-values-in-groups` | how many groups lie before the first or after the last value and are not listed |
 | `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` allows it, the most one lacks and what all lack; not told where there is none |
 | `completeness-unknown` | for how many series how many values a group should have is not known |

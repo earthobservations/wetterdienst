@@ -154,7 +154,7 @@ def incomplete_groups_message(
     gap: int | None = None,
     *,
     over_limit: bool = False,
-    empty: bool = False,
+    empty: int = 0,
 ) -> str:
     """Write the warning about groups with fewer values than expected, for `total` of them, `shown` in the answer.
 
@@ -168,15 +168,23 @@ def incomplete_groups_message(
     no value at all) it names nothing to pass.
 
     The rest names only those of `count`, `min`, `max`, `earliest` and `latest` that `aggregate` asked for (GH-4614),
-    then says that `complete` is false and where to read how many are lacking. `empty` is whether a group the warning
-    counts has no value at all: it has none of the aggregates asked for whatever `max_missing` is, which the text then
-    says, since the rest speaks of "the values there are" and the hint of what `max_missing` gives.
+    then says that `complete` is false and where to read how many are lacking. `empty` is how many of the `total` have
+    no value at all: such a group has none of the aggregates asked for whatever `max_missing` is. Among others (some
+    have values) the text says so after the rest. Where every group counted has none (`empty == total`) nothing is "of
+    the values there are" and `max_missing` gives nothing, so the text says that alone, in place of the `mean` and
+    `sum` clause and the names of the rest.
     """
     one = total == 1
     owner, they = ("its", "it") if one else ("their", "they")
     asked = [name for name in ("mean", "sum") if name in aggregate]
+    all_empty = empty > 0 and empty >= total
     clause = ""
-    if asked:
+    if all_empty:
+        clause = (
+            f"{they} {'has' if one else 'have'} no value, so none of the aggregates asked for has a value (null in "
+            "JSON, an empty cell in the compact text), whatever `max_missing` is; "
+        )
+    elif asked:
         names = " and ".join(f"`{name}`" for name in asked)
         clause = (
             f"{owner} {names} {'have' if len(asked) > 1 else 'has'} no value (null in JSON, an empty cell in the "
@@ -198,12 +206,12 @@ def incomplete_groups_message(
     beside = "beside it" if one else "beside them"
     others = [f"`{name}`" for name in ("count", "min", "max", "earliest", "latest") if name in aggregate]
     parts = []
-    if others:
+    if others and not all_empty:
         listed = others[0] if len(others) == 1 else ", ".join(others[:-1]) + " and " + others[-1]
         parts.append(f"{owner} {listed} {'is' if len(others) == 1 else 'are'} of the values there are")
     parts += ["`complete` is false", f"`searched` and `expected` {beside} say how many"]
     tail = ", ".join(parts[:-1]) + ", and " + parts[-1]
-    if empty:
+    if empty and not all_empty:
         tail += "; a group with no value has none of the aggregates asked for, whatever `max_missing` is"
     tail += "."
     if one:
@@ -1917,7 +1925,7 @@ class StatisticsResult:
             plan.aggregate,
             max(gaps) if gaps else None,
             over_limit=any(s.gap_over_limit for s in every),
-            empty=any(s.incomplete_empty for s in every),
+            empty=sum(s.incomplete_empty for s in every),
         )
         for s in every:
             name = s.name
