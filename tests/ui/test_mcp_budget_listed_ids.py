@@ -279,14 +279,20 @@ def test_a_window_of_one_more_timestamp_keeps_at_least_the_timestamps_of_a_whole
 
 
 def _values_of_stations_and_hours(count: int, hours: int) -> Any:  # noqa: ANN401
-    """Give `hours` timestamps of `count` stations, each a row of one parameter."""
+    """Give `hours` timestamps of `count` stations, each a row of one parameter.
+
+    The stamps begin at noon, never at midnight: the compact text writes the stamps of a daily resolution as dates
+    where all of them are at midnight, so an answer of one hour would be shorter than one of two only when the test
+    runs between 00:00 and 01:00 UTC (GH-4608).
+    """
+    noon = _NOW.replace(hour=12)
     rows = [
         {
             "station_id": f"{i:05d}",
             "resolution": "daily",
             "dataset": "climate_summary",
             "parameter": "temperature_air_mean_2m",
-            "timestamp": _NOW + dt.timedelta(hours=hour),
+            "timestamp": noon + dt.timedelta(hours=hour),
             "value": 10.0 + i / 10,
             "quality_flags": None,
         }
