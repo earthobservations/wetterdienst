@@ -97,6 +97,13 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: a `statistics` group with no value at all (`searched` 0) is never `complete`,
+  whatever `max_missing` is. A year without a reading and `max_missing=400` was `complete: true`
+  with a null `mean`, `sum` and `count`, kept by `having=complete` and told by no warning; it is now
+  `complete: false`, dropped by `having=complete`, and counted by `incomplete-groups` and
+  `metadata.search.totals.groups_incomplete`. A group with some values is judged as before. To list
+  such a group as before, leave `having=complete` out; `having=complete=0` (or `searched=0`) finds
+  it (GH-4614)
 - The `incomplete-groups` warning of `statistics` now names only the `mean` and `sum` that
   `aggregate` asked for (none: no such clause) and says what to pass: "have no value (null in JSON,
   an empty cell in the compact text) because `max_missing` is 0; pass `max_missing=9` to have it

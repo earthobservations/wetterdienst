@@ -748,12 +748,16 @@ def test_no_group_that_lacks_values_in_the_answer_is_no_warning(
 
 
 def test_a_group_with_no_value_at_all_is_not_one_that_is_ranked(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A month inside the record with no value has no mean to rank: it lacks values, but is none the warning counts."""
+    """A month inside the record with no value has no mean to rank: it is incomplete, and no gap that is allowed."""
     readings = {**{at(2020, 1, d): 1.0 for d in range(1, 32)}, **{at(2020, 3, d): 1.0 for d in range(1, 32)}}
     _serve(monkeypatch, readings)
     request = _request(None, None)
     rows = _rows(request.values().statistics("mean", by="month", max_missing=400))
-    assert [(r["month"], r["searched"], r["mean"]) for r in rows] == [(1, 31, 1.0), (2, 0, None), (3, 31, 1.0)]
+    assert [(r["month"], r["searched"], r["mean"], r["complete"]) for r in rows] == [
+        (1, 31, 1.0, True),
+        (2, 0, None, False),
+        (3, 31, 1.0, True),
+    ]
     assert "gaps-allowed" not in _codes()
 
 
@@ -1273,19 +1277,106 @@ def test_a_filter_that_matches_none_keeps_its_mean_null_and_gives_a_sum_of_0(mon
     assert "incomplete-groups" not in _codes()
 
 
-def test_a_group_with_no_value_is_complete_where_max_missing_covers_all_its_cells(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Rule 5 as written (GH-4614): 2020 has no value, 366 cells, `max_missing=400`: `complete` true, no `sum`."""
+def test_a_group_with_no_value_is_never_complete_whatever_max_missing_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rule 5 (GH-4614): 2020 has no value, 366 cells, `max_missing=400` covers them all: still `complete` false."""
     readings = {**daily(dt.date(2019, 1, 1), [1.0] * 365), **daily(dt.date(2021, 1, 1), [1.0] * 365)}
     _serve(monkeypatch, readings)
     request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
     result = request.values().statistics("mean,sum,count", by="year", max_missing=400)
-    row = _rows(result)[1]
-    assert (row["year"], row["searched"], row["expected"], row["complete"]) == (2020, 0, 366, True)
-    assert (row["mean"], row["sum"], row["count"]) == (None, None, None)
-    assert "incomplete-groups" not in _codes()
+    rows = _rows(result)
+    # the years with their 365 cells are complete under max_missing=400, 2019 and 2021 by the rule that was
+    assert [(r["year"], r["searched"], r["expected"], r["complete"]) for r in rows] == [
+        (2019, 365, 365, True),
+        (2020, 0, 366, False),
+        (2021, 365, 365, True),
+    ]
+    assert (rows[1]["mean"], rows[1]["sum"], rows[1]["count"]) == (None, None, None)
+    assert _codes()["incomplete-groups"] == (
+        "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer): it has no value, "
+        "so none of the aggregates asked for has a value (null in JSON, an empty cell in the compact text), whatever "
+        "`max_missing` is; `complete` is false, and `searched` and `expected` beside it say how many."
+    )
     assert "gaps-allowed" not in _codes()
+    assert result.totals()["groups_incomplete"] == 1
+
+
+def test_having_complete_drops_a_group_with_no_value_where_max_missing_covers_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`having=complete` kept 2020 (no value, `max_missing=400`) before GH-4614; `having=complete=0` finds it."""
+    readings = {**daily(dt.date(2019, 1, 1), [1.0] * 365), **daily(dt.date(2021, 1, 1), [1.0] * 365)}
+    _serve(monkeypatch, readings)
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    kept = request.values().statistics("mean", by="year", max_missing=400, having="complete")
+    assert [r["year"] for r in _rows(kept)] == [2019, 2021]
+    begin_response()
+    dropped = request.values().statistics("mean", by="year", max_missing=400, having="complete=0")
+    assert [r["year"] for r in _rows(dropped)] == [2020]
+
+
+def test_a_group_with_no_value_and_a_gap_that_max_missing_allows_are_told_apart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """2019 lacks 65 days and `max_missing=400` allows it (`gaps-allowed`); 2020 has none and is not allowed."""
+    readings = {**daily(dt.date(2019, 1, 1), [1.0] * 300), **daily(dt.date(2021, 1, 1), [1.0] * 365)}
+    _serve(monkeypatch, readings)
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    rows = _rows(request.values().statistics("mean", by="year", max_missing=400))
+    assert [(r["year"], r["searched"], r["complete"], r["mean"]) for r in rows] == [
+        (2019, 300, True, 1.0),
+        (2020, 0, False, None),
+        (2021, 365, True, 1.0),
+    ]
+    assert _codes()["gaps-allowed"].startswith("1 group lacks 65 values")
+    assert _codes()["incomplete-groups"].startswith("1 group has fewer values than expected")
+
+
+def test_an_empty_group_under_per_none_is_incomplete_and_ranked_by_its_year(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GH-4614: with `per=none` the empty 2020 of 00002 is `complete` false, though `max_missing=400` covers it."""
+    full = {**daily(dt.date(2019, 1, 1), [1.0] * 365), **daily(dt.date(2020, 1, 1), [1.0] * 366)}
+    monkeypatch.setattr(group_statistics, "_now", lambda: dt.datetime(2100, 1, 1, tzinfo=UTC))
+    serve_custom(monkeypatch, {"00001": full, "00002": _HOLE}, parameter=PARAMETER)
+    begin_response()
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    result = request.values().statistics("mean", by="year", per="none", first=9, sort="year", max_missing=400)
+    flags = {
+        (s["station_id"], g["year"]): (g["searched"], g["complete"]) for s in result.series_dicts() for g in s["groups"]
+    }
+    assert flags[("00002", 2020)] == (0, False)
+    assert flags[("00002", 2019)] == (365, True)
+    kept = request.values().statistics(
+        "mean", by="year", per="none", first=9, sort="year", max_missing=400, having="complete"
+    )
+    assert ("00002", 2020) not in {(s["station_id"], g["year"]) for s in kept.series_dicts() for g in s["groups"]}
+
+
+def test_an_empty_group_is_a_false_in_the_compact_text_and_a_null_mean(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GH-4614: the compact text writes `false` in the `complete` column of the empty 2020 and nothing in its `mean`."""
+    _serve(monkeypatch, _HOLE)
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    text = request.values().statistics("mean", by="year", max_missing=400).to_compact()
+    row = next(line for line in text.splitlines() if line.lstrip().startswith("2020"))
+    assert "false" in row
+    assert "true" not in row
+
+
+def test_empty_and_over_the_limit_together_name_the_groups_with_values_only() -> None:
+    """GH-4614: a group with no value lacks nothing a `max_missing` could give it, so only the others lack too much."""
+    message = incomplete_groups_message(2, 2, 400, ("sum",), None, over_limit=True, empty=1)
+    assert message == (
+        "{count} groups have fewer values than expected{where} (2 of them in this answer): their `sum` has no value "
+        "(null in JSON, an empty cell in the compact text); those with values lack more than 10,000 values, which no "
+        "`max_missing` allows, so ask for fewer values with a narrower `by` or a shorter window; `complete` is false, "
+        "and `searched` and `expected` beside them say how many; a group with no value has none of the aggregates "
+        "asked for, whatever `max_missing` is."
+    )
+
+
+def test_empty_and_a_reachable_gap_and_over_the_limit_say_each_what_is_true() -> None:
+    """With a gap to pass, the hint and the limit of the others stand, and the empty group is told last."""
+    message = incomplete_groups_message(3, 3, 0, ("sum",), 9, over_limit=True, empty=1)
+    assert "pass `max_missing=9` to have them over the values there are; groups that lack more than 10,000" in message
+    assert message.endswith("a group with no value has none of the aggregates asked for, whatever `max_missing` is.")
 
 
 def test_one_group_with_mean_and_sum_says_them() -> None:
