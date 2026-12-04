@@ -132,7 +132,8 @@ def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, 
         if first is None:
             not_listed += 1
             continue
-        incomplete = expected - searched > case.max_missing
+        # rule 5 (GH-4614): a group with no value is never complete, whatever `max_missing` is
+        incomplete = searched == 0 or expected - searched > case.max_missing
         row: dict[str, Any] = dict(zip(case.by, key, strict=True))
         values = [readings[day] for day in counted]
         low = min(values) if values else None

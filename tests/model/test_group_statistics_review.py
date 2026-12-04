@@ -131,7 +131,9 @@ def test_an_incomplete_group_is_warned_of_whatever_is_asked(monkeypatch: pytest.
         "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer)"
     )
     assert "`complete` is false" in message
-    assert "`max_missing` is 0" in message
+    # `count` alone: no `mean` or `sum` to name, so nothing to pass (GH-4613)
+    assert "max_missing" not in message
+    assert "`mean`" not in message
 
 
 def test_max_missing_is_taken_with_any_aggregate(monkeypatch: pytest.MonkeyPatch) -> None:

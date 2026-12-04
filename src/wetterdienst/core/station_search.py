@@ -14,6 +14,12 @@ The ids are taken as equivalent where the standards say they are:
   every provider whose list has the aerodrome's code, and then those that list its WMO number, which most do not
   write the ICAO code beside.
 
+`provider` and `network` narrow the answer to the declared networks that match (GH-4319): `provider="dwd"` reads DWD's
+five lists and answers their rows, which is faster. They say whose rows are answered, not how an id is resolved: an ICAO
+code is turned into WMO numbers through every list that holds ICAO codes, so `icao_id="EDDH", provider="dwd",
+network="observation"` finds DWD's station `01975` as the search without a filter does. A provider or network that
+names none that declares a list is an `ApiNotFoundError` that lists the ones that do, raised before anything is read.
+
 A row says which of its ids matched (``matched_by``) and whether the id searched for was the station's own
 (``direct``) or came by an equivalence (``equivalent``). The lists are one for each network, named in the row
 (``resolution`` and ``dataset``): another dataset of a network may list stations this one does not.
@@ -26,6 +32,13 @@ answer: the search asks eighteen providers, and one that limits this installatio
 down (GH-4303). Only if every network that was asked failed or was rate-limited is it an error, and with one 429 among
 them it is the `ProviderRateLimitError` (the longest wait of them), not the `UpstreamError`, since the same search can
 succeed once the limit resets. A single request of one provider keeps the rule: a 429 is never swallowed.
+
+The rule holds for the lists that can answer the question as well (GH-4598): a search for ICAO codes alone (no WMO
+number or WIGOS identifier) can be answered by a list that holds ICAO codes and by none other, so if every one of those
+that was asked failed or was rate-limited it raises the same errors, whatever the other networks answered, with or
+without a `provider` or `network`: with no list that holds them read, the search knows nothing of the code and an empty
+answer would say that no station has it. With a WMO number or WIGOS identifier among the ids the other networks can
+answer, and the lists that failed are warnings.
 
 The hits of a network whose list names stations that have no data (`noaa/ghcn`, read without its inventory) are
 checked one by one for the file of the station, and a station with none is no row. A check that cannot be made, a 429
@@ -44,6 +57,7 @@ import polars as pl
 
 from wetterdienst.api import Wetterdienst
 from wetterdienst.exceptions import (
+    ApiNotFoundError,
     ConfigurationError,
     CredentialMissingError,
     ProviderRateLimitError,
@@ -157,6 +171,9 @@ class StationIdSearchResult:
     #: how many stations were found where `df` holds fewer because a tool's answer was cut to its budget; None
     #: where nothing was cut, so that the rows of `df` are the count (`counts.stations_matched`, GH-4472)
     matched: int | None = None
+    #: the filters the search was given (`provider`, `network`), lower case, None where not given (GH-4319)
+    provider: str | None = None
+    network: str | None = None
 
     def to_dict(self) -> list[dict[str, object]]:
         """Give the stations as a list of dictionaries, one for each row of `df`."""
@@ -197,6 +214,56 @@ def _declared_lists() -> tuple[list[tuple[str, str, StationIdList]], list[Search
             if metadata.station_id_list is not None:
                 declared.append((provider, network, metadata.station_id_list))
     return declared, failed
+
+
+def _unlisted_message(
+    provider: str | None,
+    network: str | None,
+    declared: list[tuple[str, str, StationIdList]],
+    import_failures: list[SearchedNetwork],
+) -> str:
+    """Say why `provider` and `network` select no network of the search, and which networks it can be narrowed to."""
+    registry = Wetterdienst.registry
+    if provider is not None and provider not in registry:
+        what = f"No API available for provider '{provider}'."
+    elif provider is not None and network is not None and network not in registry[provider]:
+        what = f"No API available for provider '{provider}' and network '{network}'."
+    elif provider is None and network is not None and not any(network in networks for networks in registry.values()):
+        what = f"No provider has a network '{network}'."
+    else:
+        named = "/".join(name for name in (provider, network) if name is not None)
+        what = f"'{named}' does not list stations with a WMO, WIGOS or ICAO id."
+    listed = ", ".join(
+        sorted(
+            [f"{p}/{n}" for p, n, _ in declared] + [f"{entry.provider}/{entry.network}" for entry in import_failures]
+        )
+    )
+    return f"{what} The networks that can be searched by id are: {listed}."
+
+
+def _narrowed(
+    declared: list[tuple[str, str, StationIdList]],
+    import_failures: list[SearchedNetwork],
+    provider: str | None,
+    network: str | None,
+) -> tuple[list[tuple[str, str, StationIdList]], list[SearchedNetwork]]:
+    """Keep the declared networks that `provider` and `network` name, both of them where both are given.
+
+    Raises:
+        ApiNotFoundError: they select no network that declares a list.
+
+    """
+    if provider is None and network is None:
+        return declared, import_failures
+
+    def wanted(name: tuple[str, str]) -> bool:
+        return (provider is None or name[0] == provider) and (network is None or name[1] == network)
+
+    kept = [entry for entry in declared if wanted(entry[:2])]
+    failed = [entry for entry in import_failures if wanted((entry.provider, entry.network))]
+    if not kept and not failed:
+        raise ApiNotFoundError(_unlisted_message(provider, network, declared, import_failures))
+    return kept, failed
 
 
 def _reason_of(error: Exception, name: str) -> str:
@@ -415,18 +482,66 @@ def _unique(values: Sequence[str] | object) -> list[str]:
     return list(dict.fromkeys(cast("Sequence[str]", values)))
 
 
+def _warn_not_read(entry: SearchedNetwork) -> ResponseWarning | None:
+    """Tell, and give, the warning that names a network that was not read, else None.
+
+    Each code is written as its constant where it is told, so that the scan of the documented codes reads it.
+    """
+    name = f"{entry.provider}/{entry.network}"
+    if entry.status == "not-configured":
+        message = f"{name} needs credentials the settings do not hold, so it is not searched: {entry.message}"
+        warn_response(log, NETWORK_NOT_CONFIGURED, message)
+        return {"code": NETWORK_NOT_CONFIGURED, "message": message}
+    if entry.status == "rate-limited":
+        message = f"{name} is rate-limited and is not searched: {entry.message}"
+        warn_response(log, NETWORK_RATE_LIMITED, message)
+        return {"code": NETWORK_RATE_LIMITED, "message": message}
+    if entry.status == "failed":
+        message = f"{name} could not be read and is not searched: {entry.message}"
+        warn_response(log, NETWORK_FAILED, message)
+        return {"code": NETWORK_FAILED, "message": message}
+    return None
+
+
+def _networks_to_read(
+    provider: str | None, network: str | None, *, wants_codes: bool
+) -> tuple[list[tuple[str, str, StationIdList]], list[SearchedNetwork], set[tuple[str, str]]]:
+    """Choose the networks to read for a search, and which of them have their rows answered.
+
+    The filter says whose rows are answered, not how an id is resolved: an ICAO code finds its WMO number in every list
+    that holds ICAO codes, whatever the filter, so that `icao_id=EDDH provider=dwd network=observation` finds DWD's
+    station 01975 as it does without a filter (GH-4319). Those lists are read besides the networks of the filter.
+
+    Raises:
+        ApiNotFoundError: the filter selects no network that declares a list.
+
+    """
+    every_declared, every_failure = _declared_lists()
+    declared, import_failures = _narrowed(every_declared, every_failure, provider, network)
+    answered = {(entry[0], entry[1]) for entry in declared} | {(e.provider, e.network) for e in import_failures}
+    if wants_codes and (provider or network):
+        declared = [
+            *declared,
+            *(entry for entry in every_declared if "icao_id" in entry[2].ids and entry[:2] not in answered),
+        ]
+    return declared, import_failures, answered
+
+
 def find_stations_by_id(
     *,
     wmo_id: str | int | Sequence[str | int] | None = None,
     wigos_id: str | Sequence[str] | None = None,
     icao_id: str | Sequence[str] | None = None,
+    provider: str | None = None,
+    network: str | None = None,
     settings: Settings | None = None,
 ) -> StationIdSearchResult:
     """Find the stations that carry a WMO number, WIGOS identifier or ICAO code, at every provider that lists them.
 
     Asks every network that declares the id columns its station list fills (`MetadataModel.station_id_list`), all at
-    once and whatever the region, and answers one row for each station that has one of the ids searched for, or an
-    equivalent one. A WMO number sits on one station of most providers and on up to four of `noaa/ghcn`, so the
+    once and whatever the region, and answers one row for
+    each station that has one of the ids searched for, or an equivalent one. A WMO number sits on one station of most
+    providers and on up to four of `noaa/ghcn`, so the
     answer is a list, and a station that two providers list is a row of each.
 
     The list of a network is the one it declares, named in each row by `resolution` and `dataset`: the other datasets
@@ -442,6 +557,11 @@ def find_stations_by_id(
         wigos_id: One WIGOS station identifier or several, ``<series>-<issuer>-<issue number>-<local id>``. One of WMO's
             own issuer, ``0-20000-0-10381``, is the WMO number ``10381`` as well.
         icao_id: One ICAO code or several, in any case. The WMO numbers of the stations it finds are searched too.
+        provider: Answer only the networks of this provider, e.g. ``"dwd"``; only their lists are read, besides those
+            that hold ICAO codes where an `icao_id` is searched. Left out, every provider.
+        network: Answer only the networks of this name, e.g. ``"observation"``: of the `provider` where one is given,
+            else of every provider that has a network of that name. Both given, the network of that provider. Left
+            out, every network.
         settings: The settings of the host, which the networks read their cache directory, network client and
             credentials from; the process-wide ones where left out.
 
@@ -451,12 +571,18 @@ def find_stations_by_id(
 
     Raises:
         ValueError: no id is given, or one is not in the notation of its kind.
+        ApiNotFoundError: `provider` or `network` names no network that declares a station list for the search (an
+            unknown provider or network, or one that publishes no ids with its stations); nothing is read. The
+            message lists the networks that can be searched.
         TypeError: an id is neither a text nor a number.
-        UpstreamError: every network that was asked failed, so that the search knows nothing: it names them. A network
-            that fails while others answer is a warning of the answer.
+        UpstreamError: every network that was asked failed, so that the search knows nothing: it names them. So does a
+            search for `icao_id` alone (no `wmo_id` or `wigos_id`) in which every list that holds ICAO codes and was
+            asked failed, whatever the other networks answered. A network that fails while others answer is a warning
+            of the answer.
         ProviderRateLimitError: every network that was asked failed or was rate-limited (a 429), and at least one was
-            rate-limited: it carries the longest wait asked for. A network that answers 429 while others answer is a
-            `network-rate-limited` warning of the answer.
+            rate-limited: it carries the longest wait asked for; the same for the lists that hold ICAO codes of a
+            search for `icao_id` alone. A network that answers 429 while others answer is a `network-rate-limited`
+            warning of the answer.
 
     """
     if wmo_id is None and wigos_id is None and icao_id is None:
@@ -471,7 +597,9 @@ def find_stations_by_id(
 
         settings = Settings()
 
-    declared, import_failures = _declared_lists()
+    provider = (provider or "").strip().lower() or None
+    network = (network or "").strip().lower() or None
+    declared, import_failures, answered = _networks_to_read(provider, network, wants_codes=bool(icao_ids))
     outcomes = _read_networks(declared, settings)
     # in the order of the registry, the networks that could not be imported where they stand
     order = {
@@ -488,31 +616,35 @@ def find_stations_by_id(
     warnings: list[ResponseWarning] = []
     frames: list[pl.DataFrame] = []
     for outcome in outcomes:
-        network = outcome.network
-        name = f"{network.provider}/{network.network}"
-        if network.status == "not-configured":
-            message = f"{name} needs credentials the settings do not hold, so it is not searched: {network.message}"
-            warnings.append({"code": NETWORK_NOT_CONFIGURED, "message": message})
-            warn_response(log, NETWORK_NOT_CONFIGURED, message)
-        elif network.status == "rate-limited":
-            message = f"{name} is rate-limited and is not searched: {network.message}"
-            warnings.append({"code": NETWORK_RATE_LIMITED, "message": message})
-            warn_response(log, NETWORK_RATE_LIMITED, message)
-        elif network.status == "failed":
-            message = f"{name} could not be read and is not searched: {network.message}"
-            warnings.append({"code": NETWORK_FAILED, "message": message})
-            warn_response(log, NETWORK_FAILED, message)
+        if (told := _warn_not_read(outcome.network)) is not None:
+            warnings.append(told)
         if outcome.frame is not None:
             frames.append(outcome.frame)
         warnings.extend(w for w in outcome.warnings if w not in warnings)
 
-    _raise_if_nothing_was_read(outcomes)
+    # only the networks whose rows are answered decide whether nothing was read: the others only resolve an ICAO code
+    _raise_if_nothing_was_read(
+        [outcome for outcome in outcomes if (outcome.network.provider, outcome.network.network) in answered]
+    )
+    if icao_ids and not wmo_ids and not wigos_ids:
+        # only a list that holds ICAO codes can resolve them: if all of those failed, an empty answer would read as no
+        # station having the code, whichever other networks answered (GH-4598). With a WMO or WIGOS id the others can
+        # answer, and the failed lists stay warnings
+        _raise_if_nothing_was_read(
+            [outcome for outcome in outcomes if "icao_id" in outcome.network.ids],
+            asked_of="lists that hold ICAO codes and were asked",
+        )
 
     stations = pl.concat(frames, how="vertical_relaxed") if frames else _empty(with_match=False)
     if stations.is_empty():
         found, also = _empty(with_match=True), _equivalents(wmo_ids, wigos_ids, [])
     else:
         found, also = _match(stations, wmo_ids, wigos_ids, icao_ids)
+        if provider or network:
+            # the rows of the lists that only resolved an ICAO code are not part of the answer
+            found = found.filter(
+                pl.concat_str("provider", "network", separator="/").is_in([f"{p}/{n}" for p, n in sorted(answered)])
+            )
         found, unchecked = _without_stations_that_have_no_file(found, settings)
         for warning in unchecked:
             log.warning(warning["message"])
@@ -524,10 +656,12 @@ def find_stations_by_id(
         df=found,
         searched=[outcome.network for outcome in outcomes],
         warnings=warnings,
+        provider=provider,
+        network=network,
     )
 
 
-def _raise_if_nothing_was_read(outcomes: list[_Outcome]) -> None:
+def _raise_if_nothing_was_read(outcomes: list[_Outcome], *, asked_of: str = "networks that were asked") -> None:
     """Raise the error of a search in which every network that was asked failed or was rate-limited.
 
     An answer of no station, with a warning for each network, would read as there being no such station: an outage is
@@ -535,7 +669,7 @@ def _raise_if_nothing_was_read(outcomes: list[_Outcome]) -> None:
     today, a 503 with `Retry-After`), which carries the longest wait of the 429s, since the search is worth repeating
     once all of them have reset; with none it is the `UpstreamError` that names the networks. A network that is merely
     not configured was never asked and does not count; with none asked at all (no key is held and nothing else
-    declares a list) there is nothing that failed.
+    declares a list) there is nothing that failed. `asked_of` names what the outcomes are, for the message.
     """
     asked = [outcome for outcome in outcomes if outcome.network.status != "not-configured"]
     if not asked or any(outcome.network.status == "searched" for outcome in asked):
@@ -545,13 +679,13 @@ def _raise_if_nothing_was_read(outcomes: list[_Outcome]) -> None:
     )
     limited = [outcome.rate_limit for outcome in asked if outcome.rate_limit is not None]
     if not limited:
-        msg = f"None of the {len(asked)} networks that were asked could be read, so nothing is known of the id: {named}"
+        msg = f"None of the {len(asked)} {asked_of} could be read, so nothing is known of the id: {named}"
         raise UpstreamError(msg)
     waits = [error.retry_after for error in limited if error.retry_after]
     longest = max(waits) if waits else None
     again = f"; the longest wait asked for is {longest} s" if longest else ""
     reason = (
-        f"None of the {len(asked)} networks that were asked could be read, {len(limited)} of them because the "
+        f"None of the {len(asked)} {asked_of} could be read, {len(limited)} of them because the "
         f"provider limits how often this installation asks, so nothing is known of the id: {named}{again}"
     )
     raise ProviderRateLimitError(limited[0].url, reason, longest)

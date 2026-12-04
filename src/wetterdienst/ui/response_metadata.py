@@ -63,6 +63,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.metadata import ParameterModel
     from wetterdienst.model.result import _ProviderTerms, _ValuesResult
     from wetterdienst.options import Options
+    from wetterdienst.provider.dwd.kostra import DwdKostraResult
     from wetterdienst.ui.core import (
         HistoryRequest,
         InterpolationRequest,
@@ -141,6 +142,16 @@ class EstimateRequest(ResolvedRequest):
         "values are the stations' readings as they came. The other parameters are not corrected whatever `elevation` "
         "says.",
     )
+
+
+class KostraRequestResolved(ResolvedRequest):
+    """What `kostra` was asked for: the request as resolved, and the version of KOSTRA-DWD it was answered from."""
+
+    version: str = Field(
+        description="The version of KOSTRA-DWD the values are from, as the request names it: `2020` (the current one) "
+        "or `2010R` (the previous one, on a coarser grid and with the depth alone).",
+    )
+    edition: str = Field(description="The version as DWD names it: `KOSTRA-DWD-2020`, `KOSTRA-DWD-2010R`.")
 
 
 class Counts(BaseModel):
@@ -318,13 +329,21 @@ class StationIdsAlsoSearched(BaseModel):
 
 
 class StationIdsRequestInfo(BaseModel):
-    """What was asked: the ids given, each in the notation of its column, and the ones searched besides."""
+    """What was asked: the ids given, each in the notation of its column, the filters, and the ids searched besides."""
 
     model_config = ConfigDict(extra="forbid")
 
     wmo_id: list[str]
     wigos_id: list[str]
     icao_id: list[str]
+    provider: str | None = Field(
+        description="The `provider` filter as it was read (lower case), null where none was given: only the rows of "
+        "its networks are answered."
+    )
+    network: str | None = Field(
+        description="The `network` filter as it was read (lower case), null where none was given: only the rows of "
+        "networks of that name are answered."
+    )
     also_searched: StationIdsAlsoSearched
 
 
@@ -560,7 +579,9 @@ class StatisticsTotals(BaseModel):
         description="The groups wholly before the first or after the last value of their series that have none: "
         "counted, no rows. A hole inside the record is a row.",
     )
-    groups_incomplete: int = Field(description="The rows that lack more values than `max_missing` allows.")
+    groups_incomplete: int = Field(
+        description="The rows that are not complete: they lack more values than `max_missing` allows, or have none.",
+    )
     groups_matched: int = Field(description="The rows left after `having`, before `sort`, `first` and `max_rows`.")
     groups_returned: int = Field(description="The groups of the answer, as `counts.rows` has them.")
 
@@ -631,6 +652,12 @@ class EstimateMetadata(ResponseMetadata):
     """The `metadata` block of the answer of `interpolate` and `summarize`: that of `values`, with the elevation."""
 
     request: EstimateRequest
+
+
+class KostraMetadata(ResponseMetadata):
+    """The `metadata` block of the answer of `kostra`: that of `values`, with the version of KOSTRA-DWD."""
+
+    request: KostraRequestResolved
 
 
 class StatisticsMetadata(ResponseMetadata):
@@ -869,7 +896,15 @@ def catalogue_metadata(*, providers: int, networks: int, parameters: int) -> Cat
 
 
 def _provider_terms(api: object) -> _ProviderTerms:
-    """Give what a network says of its provider: its metadata model, or the `terms` of a standalone network."""
+    """Give what a network says of its provider: its metadata model, or the `terms` of a standalone network.
+
+    A standalone network whose terms depend on the request (the version of KOSTRA-DWD) is given as its terms.
+    """
+    from wetterdienst.model.metadata import ProviderTerms  # noqa: PLC0415
+
+    if isinstance(api, ProviderTerms):
+        # a frozen dataclass says what the protocol's attributes say, which the checker reads as writable
+        return api  # ty: ignore[invalid-return-type]
     metadata = getattr(api, "metadata", None)
     # a standalone network has no `metadata` and declares its `terms`, which the checker cannot know of `object`
     return metadata if metadata is not None else api.terms  # ty: ignore[unresolved-attribute]
@@ -958,25 +993,28 @@ def storm_cells_metadata(api: object, cells: int, data_updated_at: dt.datetime |
     )
 
 
-def kostra_metadata(api: object, rows: int, data_updated_at: dt.datetime | None = None) -> ResponseMetadata:
-    """Build the block of the KOSTRA-DWD-2020 statistics of a point (`/api/kostra`), which are about no stations.
+def kostra_metadata(result: DwdKostraResult) -> KostraMetadata:
+    """Build the block of the KOSTRA-DWD statistics of a point (`/api/kostra`), which are about no stations.
 
-    `rows` is the rows of the table (a duration and a return period each), `data_updated_at` when DWD wrote the newest
-    file read (`DwdKostraResult.data_updated_at`). The processing note says that the values are DWD's statistics of
-    a grid cell, not readings.
+    The provider's terms, the processing note and the `request` are those of the version the result is from
+    (`DwdKostraResult.declaration`), and the date is when DWD wrote the newest file read (`data_updated_at`). The
+    processing note says that the values are DWD's statistics of a grid cell, not readings.
     """
-    from wetterdienst.provider.dwd.kostra.metadata import KOSTRA_NOTE  # noqa: PLC0415
+    from wetterdienst.provider.dwd.kostra import DwdKostraRequest  # noqa: PLC0415
 
-    return _block_without_result(
-        api,
+    declared = result.declaration
+    block = _block_without_result(
+        DwdKostraRequest.terms_of(declared),
         ResolvedRequest(
             provider="dwd", network="kostra", parameters=[], periods=[], start=None, end=None, stations=None
         ),
         stations=0,
-        rows=rows,
-        data_updated_at=data_updated_at,
-        calculated=KOSTRA_NOTE,
+        rows=result.df.height,
+        data_updated_at=result.data_updated_at,
+        calculated=declared.note,
     )
+    request = KostraRequestResolved(**block.request.model_dump(), version=declared.version, edition=declared.edition)
+    return KostraMetadata.model_validate({**dict(block), "request": request})
 
 
 def radar_metadata(frames: int, *, image: bool, data_updated_at: dt.datetime | None = None) -> ResponseMetadata:
@@ -1052,6 +1090,8 @@ def station_ids_metadata(result: StationIdSearchResult) -> StationIdsMetadata:
             wmo_id=result.request["wmo_id"],
             wigos_id=result.request["wigos_id"],
             icao_id=result.request["icao_id"],
+            provider=result.provider,
+            network=result.network,
             also_searched=StationIdsAlsoSearched(
                 wmo_id=result.also_searched["wmo_id"], wigos_id=result.also_searched["wigos_id"]
             ),

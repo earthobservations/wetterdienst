@@ -1038,7 +1038,11 @@ def test_a_renamed_resolution_is_refused_with_the_new_value_named() -> None:
     with pytest.raises(ValueError, match="'6_hour' is not a valid Resolution"):
         Resolution("6_hour")
 
-    message = r"'6_hour'\. It was renamed to '6_hours'\. Available resolutions( \(source code in brackets\))?:"
+    # the rename's text is as it was; what to write follows it (GH-4319)
+    message = (
+        r"'6_hour'\. It was renamed to '6_hours'\. Write '6_hours/data' or '6_hours/data/<name>'\. "
+        r"Available resolutions( \(source code in brackets\))?:"
+    )
     with pytest.raises(InvalidParameterError, match=message):
         parse_parameters("6_hour/data/precipitation_amount", MetnoFrostMetadata)
     assert [parameter.name for parameter in parse_parameters("6_hours/data", MetnoFrostMetadata)] == [

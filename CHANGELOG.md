@@ -50,14 +50,31 @@ Types of changes:
   and for each reading the distance and the stations it was made from, as a default and the
   periods that differ. REST, the command line and `to_compact()` of the results have it, and keep
   `json` as their default. Not frozen, see `docs/usage/compact.md` (GH-4513)
+- `dwd/kostra` reads KOSTRA-DWD-2010R as well as KOSTRA-DWD-2020, chosen with `version` (`2020`, the
+  default and the current one, or `2010R`; any case) on `DwdKostraRequest`, `wetterdienst kostra
+  --version`, `/api/kostra` and the MCP tool `kostra`; another is refused with the versions there
+  are. 2010R has its own grid (8.15 km by 8.20 km cells on EPSG:3034), 18 durations (5 minutes to
+  72 hours) and the depth alone: `intensity_l_s_ha` is derived from the depth and the duration
+  (l/(s ha), to 0.1, as in 2020) and the processing note says so, `uncertainty_percent` is null.
+  The answer names its `version` and `edition`, the `cell` has its four `corners`, and the `metadata` block has
+  `request.version`, `request.edition` and the copyright and processing note of the version. A
+  version is one declaration (`provider/dwd/kostra/metadata.py`, `grid.py`); `duration` is checked
+  against the version's durations (GH-4593)
+- `station-ids` (command, `/api/station-ids`, the MCP tool `station_ids`, `find_stations_by_id`)
+  takes `provider` and `network` as optional filters of whose rows are answered, so `provider=dwd`
+  reads five lists and not eighteen; an `icao_id` is still resolved through every list that has ICAO
+  codes, so `icao_id=EDDH provider=dwd network=observation` finds 01975. `network` alone is every
+  provider's network of that name. A provider or network that lists no ids (unknown, or `imgw`,
+  `dwd/radar`) is a 404 `unknown-network` that names the networks that can be searched, a usage
+  error on the command line and `ApiNotFoundError` in Python; `metadata.request` echoes the two
+  filters; the tool no longer refuses the two as arguments (GH-4319)
 - `format=compact` of `providers`: the same data in 58 % of the characters of the JSON (12,085
   against 20,716 for every provider; the licences, which many providers share, are told once). A
   header (producer, time, counts, warnings) and the tables `providers`, `licenses`, `networks`
   (kind, extent, source, credit) and `credentials` (the networks that need some; a header line says
-  none does). REST
-  (`/api/providers?format=compact`, `text/vnd.wetterdienst.compact`), the command line
-  (`providers --format compact`) and `ProvidersAnswer.to_compact()` have it, and keep `json` as
-  their default. Not frozen, see `docs/usage/compact.md` (GH-4513)
+  none does). REST (`/api/providers?format=compact`, `text/vnd.wetterdienst.compact`), the command
+  line (`providers --format compact`) and `ProvidersAnswer.to_compact()` have it, and keep `json`
+  as their default. Not frozen, see `docs/usage/compact.md` (GH-4513)
 - `values` with `sort` and `first`, and the `min` and `max` of `statistics`, warn when the extreme
   they put first is a reading flagged as doubtful: `extreme-flagged` names the station, the date,
   the value and the `quality_flags`, and whether it is incomplete (`completeness:Incomplete`),
@@ -80,6 +97,28 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: a `statistics` group with no value at all (`searched` 0) is never `complete`,
+  whatever `max_missing` is. A year without a reading and `max_missing=400` was `complete: true`
+  with a null `mean`, `sum` and `count`, kept by `having=complete` and told by no warning; it is now
+  `complete: false`, dropped by `having=complete`, and counted by `incomplete-groups` and
+  `metadata.search.totals.groups_incomplete`. A group with some values is judged as before. To list
+  such a group as before, leave `having=complete` out; `having=complete=0` (or `searched=0`) finds
+  it (GH-4614)
+- The `incomplete-groups` warning of `statistics` now names only the `mean` and `sum` that
+  `aggregate` asked for (none: no such clause) and says what to pass: "have no value (null in JSON,
+  an empty cell in the compact text) because `max_missing` is 0; pass `max_missing=9` to have it
+  over the values there are", 9 being the most an incomplete group with values lacks (a group that
+  lacks more than 10,000 keeps none, and the text says so). Match the code `incomplete-groups`, not
+  its text, which is not frozen (GH-4611, GH-4613)
+- The `incomplete-groups` warning of `statistics` now names only the `count`, `min`, `max`,
+  `earliest` and `latest` that `aggregate` asked for, and where a counted group has no value at all
+  it says that such a group has none of the aggregates asked for, whatever `max_missing` is (where
+  every counted group has no value, that alone) (GH-4614)
+- **Breaking**: the Docker image no longer contains curl; its `HEALTHCHECK` is now
+  `python -P -m wetterdienst.ui.healthcheck`, which finds the port the server listens on itself, and
+  `python -P -m wetterdienst.ui.healthcheck <URL>` asks one `http(s)` URL (exit 0 on 2xx, else 1;
+  3 s in all, no redirect followed). A health check that runs curl inside the container, in
+  Compose or on a platform, must run the probe instead (GH-4602)
 - **Breaking**: the MCP `providers` tool answers `compact` (tables, 12,266 characters against
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now
@@ -131,6 +170,15 @@ Types of changes:
   resolution alone (`daily`) keeps its parse error and gets that form and the parameters after it.
   A rename's text is as before. Resolutions with several datasets, the exception and the status
   are unchanged (GH-4575)
+- The refusal of a resolution the network does not have (`hourly/synop` at `meteofrance/synop`)
+  keeps its text and says what to write: `Write 'subdaily/data' or 'subdaily/data/<name>'.`, or
+  `Write 'daily/core', 'daily/others' or 'daily/core/<name>'.` where it has a few datasets
+  (`<dataset>` where it has more), the resolution nearest in time first for a word like `hourly`.
+  In a request of several names each resolution is written once, and the strings give way before
+  any other entry's hint or list. A resolution alone at a resolution of several datasets (`daily`)
+  keeps its parse error and gets `'daily' is a resolution of this network; write 'daily/core'
+  (datasets: core, others) or 'daily/core/<name>'.` after it. The error class, the status and the
+  text of `coverage` are unchanged (GH-4319)
 - The option descriptions state what a reader of the schema could not tell: `lead_time` of `issues`
   says `short` is the 78 h run and `long` the 168 h run, `min_severity` of `storm_cells` that
   without it cells of every severity are returned, `timestamp` that it is read as UTC unless a time
@@ -191,6 +239,12 @@ Types of changes:
 
 ### Fixed
 
+- `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every list that
+  holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
+  `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429
+  among them, where it answered an empty list with `network-failed` warnings, which read as no
+  station having the code. With a WMO number or WIGOS identifier in the search, and where a list
+  that holds codes answered, it is unchanged (GH-4598)
 - The "Did you mean" hint of an unknown parameter name no longer answers a statistic with another.
   A name that states one (a leading `min(`, `max(`, `mean(` or `sum(`, as Frost's codes write
   them, or a last token `_min`, `_max`, `_mean` or `_sum`) is answered with a parameter that has

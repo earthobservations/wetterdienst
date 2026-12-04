@@ -1360,7 +1360,15 @@ STATION_IDS_EXAMPLES = r"""
 
     # a WIGOS identifier, as CSV; the identifier of WMO's issuer is the WMO number as well
     wetterdienst station-ids --wigos-id=0-20000-0-10381 --format=csv
+
+    # only DWD's stations: five lists, and the lists with ICAO codes to find the WMO number
+    wetterdienst station-ids --icao-id=EDDH --provider=dwd
 """
+
+#: the versions of KOSTRA-DWD the command takes, the current one first. They are written out, not read from
+#: `provider/dwd/kostra/metadata.py`: that would import polars when `--help` is asked, which this module's
+#: imports must not (`tests/ui/cli/test_cli_imports.py`); `tests/ui/test_kostra.py` holds them to the declarations
+KOSTRA_VERSIONS = ["2020", "2010R"]
 
 KOSTRA_EXAMPLES = r"""
     # the 60-minute rain that comes once in 100 years at a point in Berlin: the depth (mm), the intensity (l/(s ha))
@@ -1372,6 +1380,9 @@ KOSTRA_EXAMPLES = r"""
 
     # the whole table of the cell: 22 durations and 9 return periods (22 files of DWD: 2 s the first time)
     wetterdienst kostra --latitude=53.55 --longitude=9.99
+
+    # the previous version, KOSTRA-DWD-2010R: DWD's depth alone (the intensity derived from it), on a grid of 8 km cells
+    wetterdienst kostra --latitude=53.55 --longitude=9.99 --duration=60 --version=2010R
 """
 
 STATISTICS_EXAMPLES = r"""
@@ -3528,6 +3539,18 @@ def storm_cells(
     ),
 )
 @click.option(
+    "--provider",
+    type=click.STRING,
+    shell_complete=_complete_provider,
+    help="Only this provider's networks, e.g. dwd.",
+)
+@click.option(
+    "--network",
+    type=click.STRING,
+    shell_complete=_complete_network,
+    help="Only networks of this name, e.g. observation; with --provider, its network.",
+)
+@click.option(
     "--format",
     "fmt",
     type=click.Choice(["json", "csv"], case_sensitive=False),
@@ -3540,6 +3563,8 @@ def station_ids(
     wmo_id: str | None,
     wigos_id: str | None,
     icao_id: str | None,
+    provider: str | None,
+    network: str | None,
     fmt: str,
     pretty: bool,  # noqa: FBT001
     debug: bool,  # noqa: FBT001
@@ -3552,7 +3577,8 @@ def station_ids(
     equivalent one (match). The ids are equivalent: the WIGOS identifier 0-20000-0-10381 and the WMO number 10381 find
     each other, and an ICAO code also searches the WMO numbers of the stations it finds. A network that cannot be read,
     needs credentials that are not set, or is rate-limited by its provider, is left out and named in a warning; if
-    every network that was asked failed or was rate-limited the command fails.
+    every network that was asked failed or was rate-limited the command fails, and so it does for an icao_id
+    search without wmo_id or wigos_id whose every list that holds ICAO codes failed or was rate-limited.
 
     The first search reads about 30 MB of station lists and takes about 9 s on a good connection, longer on a slow
     one; the next is served from the cache in about a second.
@@ -3562,7 +3588,15 @@ def station_ids(
     from wetterdienst.ui.core import StationIdsRequest
     from wetterdienst.ui.render import render_station_ids
 
-    asked = {"wmo_id": wmo_id, "wigos_id": wigos_id, "icao_id": icao_id, "format": fmt.lower(), "pretty": pretty}
+    asked = {
+        "wmo_id": wmo_id,
+        "wigos_id": wigos_id,
+        "icao_id": icao_id,
+        "provider": provider,
+        "network": network,
+        "format": fmt.lower(),
+        "pretty": pretty,
+    }
     request = _validate_request(StationIdsRequest, {key: value for key, value in asked.items() if value is not None})
     _apply_log_level(debug=debug)
     begin_response()
@@ -3571,8 +3605,16 @@ def station_ids(
     settings = Settings()
     try:
         result = find_stations_by_id(
-            wmo_id=request.wmo_id, wigos_id=request.wigos_id, icao_id=request.icao_id, settings=settings
+            wmo_id=request.wmo_id,
+            wigos_id=request.wigos_id,
+            icao_id=request.icao_id,
+            provider=request.provider,
+            network=request.network,
+            settings=settings,
         )
+    except ApiNotFoundError as e:
+        msg = f"{e} {_PROVIDERS_HINT}"
+        raise click.UsageError(msg) from e
     except Exception as e:
         _refuse_if_callers(e, request)
         log.exception("Failed to find the stations.")
@@ -3596,8 +3638,21 @@ def station_ids(
     default=None,
     help=(
         "Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 540, 720, "
-        "1080, 1440, 2880, 4320, 5760, 7200, 8640 or 10080 (7 days). Without it all 22 are read: 22 files of DWD, "
-        "which takes 2 s the first time and is then served from the cache."
+        "1080, 1440, 2880, 4320, 5760, 7200, 8640 or 10080 (7 days; the version 2010R stops at 4320). Without it all "
+        "of the version's are read: a file of DWD each (22 of 2020), which takes 2 s the first time and is then "
+        "served from the cache."
+    ),
+)
+@click.option(
+    "--version",
+    "kostra_version",
+    type=click.Choice(KOSTRA_VERSIONS, case_sensitive=False),
+    # click lowercases the choices it shows where their case does not matter
+    metavar=f"[{'|'.join(KOSTRA_VERSIONS)}]",
+    default=KOSTRA_VERSIONS[0],
+    help=(
+        "The version of KOSTRA-DWD: 2020 (the current one, 5 km cells) or 2010R (the previous one: cells of 8.15 km "
+        "by 8.20 km, durations up to 72 hours, DWD's depth alone, the intensity derived from it). Default: 2020"
     ),
 )
 @click.option(
@@ -3620,17 +3675,19 @@ def kostra(
     longitude: float,
     duration: int | None,
     return_period: int | None,
+    kostra_version: str,
     fmt: str,
     pretty: bool,  # noqa: FBT001
     debug: bool,  # noqa: FBT001
 ) -> None:
     """Acquire DWD's design rainfall (KOSTRA: return periods of heavy rain) at a point.
 
-    Reads KOSTRA-DWD-2020 and returns the table of the cell of DWD's 5 km grid that holds the point: for each
-    duration of a rain (5 minutes to 7 days) and each return period (1 to 100 years), its depth in mm, its intensity
-    in l/(s ha) and DWD's uncertainty in plus-minus percent, with the cell's INDEX_RC and the position of its centre.
+    Reads KOSTRA-DWD (--version: 2020, the default and current one, or the previous 2010R) and returns the table of
+    the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to 7 days) and each return
+    period (1 to 100 years), its depth in mm, its intensity in l/(s ha) and DWD's uncertainty in plus-minus percent
+    (2010R: the depth, and the intensity derived from it), with the cell's INDEX_RC and the position of its centre.
     Pass --duration, and --return-period, for the one value you need: a duration reads one table of DWD, without it
-    all 22 are read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
+    all of the version's are read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
     """
     from wetterdienst import Settings
     from wetterdienst.provider.dwd.kostra import DwdKostraRequest
@@ -3648,6 +3705,7 @@ def kostra(
         "longitude": longitude,
         "duration": duration,
         "return_period": return_period,
+        "version": kostra_version,
         "format": fmt.lower(),
         "pretty": pretty,
     }
@@ -3658,6 +3716,7 @@ def kostra(
             longitude=validated.longitude,
             duration=validated.duration,
             return_period=validated.return_period,
+            version=validated.version,
             settings=settings,
         ).query()
     except RequestError as e:
