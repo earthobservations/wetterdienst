@@ -146,25 +146,54 @@ INCOMPLETE_GROUPS = "incomplete-groups"
 GAPS_ALLOWED = "gaps-allowed"
 
 
-def incomplete_groups_message(total: int, shown: int, maximum: int) -> str:
+def incomplete_groups_message(
+    total: int, shown: int, maximum: int, aggregate: Sequence[str] = ("mean", "sum"), gap: int | None = None
+) -> str:
     """Write the warning about groups with fewer values than expected, for `total` of them, `shown` in the answer.
 
-    `{count}` and `{where}` are left for the sum over the series and the stations that have one.
+    `{count}` and `{where}` are left for the sum over the series and the stations that have one. Of `mean` and `sum`
+    only those of `aggregate` are named (GH-4613), with the same words for every format: a null of the JSON is an empty
+    cell of the compact text. With neither, there is no such clause. `gap` is the most values an incomplete group with
+    values lacks (`expected - searched`, over the groups the warning counts): it makes the clause say what to pass, the
+    `max_missing` that gives those groups their `mean` and `sum`, or, where that is more than `max_missing` takes, the
+    most it takes (GH-4611). `None`: none lacks only some, so no value of `max_missing` helps and none is named.
     """
-    if total == 1:
-        return (
-            "{count} group has fewer values than expected{where} ("
-            + ("it is in this answer" if shown else "it is not in this answer")
-            + "): its `mean` and `sum` have no value (null in JSON, an empty cell in the compact text) while "
-            f"`max_missing` is {maximum}; its `count`, `min`, `max`, `earliest` and `latest` are of the values there "
-            "are, `complete` is false, and `searched` and `expected` beside it say how many."
+    one = total == 1
+    owner, its = ("its", "it") if one else ("their", "them")
+    asked = [name for name in ("mean", "sum") if name in aggregate]
+    clause = ""
+    if asked:
+        names = " and ".join(f"`{name}`" for name in asked)
+        clause = (
+            f"{owner} {names} {'have' if len(asked) > 1 else 'has'} no value (null in JSON, an empty cell in the "
+            "compact text)"
         )
-    return (
-        "{count} groups have fewer values than expected{where} "
-        f"({shown:,} of them in this answer): their `mean` and `sum` have no value (null in JSON, an empty cell in "
-        f"the compact text) while `max_missing` is {maximum}; their `count`, `min`, `max`, `earliest` and `latest` are "
-        "of the values there are, `complete` is false, and `searched` and `expected` beside them say how many."
+        if gap is not None:
+            lack = _values_text(gap)
+            if gap <= MAX_MISSING:
+                clause += (
+                    f" because `max_missing` is {maximum}; pass `max_missing={gap}` to have {its} over the values "
+                    "there are"
+                )
+            else:
+                clause += (
+                    f" because `max_missing` is {maximum}; the largest gap, {lack}, is more than the {MAX_MISSING:,} "
+                    f"that `max_missing` takes, so pass `max_missing={MAX_MISSING}` to have {its} over the values "
+                    "there are where the gap is smaller"
+                )
+        clause += "; "
+    beside = "beside it" if one else "beside them"
+    tail = (
+        f"{owner} `count`, `min`, `max`, `earliest` and `latest` are of the values there are, `complete` is false, and "
+        f"`searched` and `expected` {beside} say how many."
     )
+    if one:
+        head = "{count} group has fewer values than expected{where} (" + (
+            "it is in this answer" if shown else "it is not in this answer"
+        )
+    else:
+        head = f"{{count}} groups have fewer values than expected{{where}} ({shown:,} of them in this answer"
+    return f"{head}): {clause}{tail}"
 
 
 def _values_text(count: int) -> str:
@@ -1078,6 +1107,8 @@ class SeriesStatistics:
     groups: int = 0
     not_listed: int = 0
     incomplete: int = 0
+    #: the most values an incomplete group with values lacks, of all the series' groups (`None`: none, GH-4611)
+    largest_gap: int | None = None
     #: the groups left after `having`, before `sort` and `first` chose among them
     matched: int = 0
     #: how many groups tie with the last one shown, and are not shown (`first` is exactly N)
@@ -1268,9 +1299,24 @@ def reduce_series(  # noqa: C901
         groups=total,
         not_listed=not_listed,
         incomplete=int(base.get_column("_incomplete").sum()),
+        largest_gap=_largest_gap(base),
         matched=base.height,
         unknown_completeness=bool(base.filter(pl.col("expected").is_null() & (pl.col("searched") > 0)).height),
     )
+
+
+def _largest_gap(base: pl.DataFrame) -> int | None:
+    """Give the most values an incomplete group with values lacks, `None` where there is none.
+
+    A group with no value at all has no `mean` and no `sum` whatever `max_missing` is, so it is not asked about; an
+    incomplete group has a known `expected` (a group whose `expected` is not known counts as complete).
+    """
+    import polars as pl  # noqa: PLC0415
+
+    lacking = base.filter(pl.col("_incomplete") & (pl.col("searched") > 0))
+    if lacking.is_empty():
+        return None
+    return int(lacking.select((pl.col("expected") - pl.col("searched")).max()).item())
 
 
 def _flags_of(aggregate: str) -> str:
@@ -1834,7 +1880,14 @@ class StatisticsResult:
             )
         every = [*self.series, *self.left_out]
         in_answer = sum(int(s.frame.get_column("_incomplete").sum()) for s in self.series)
-        message = incomplete_groups_message(sum(s.incomplete for s in every), in_answer, plan.max_missing)
+        gaps = [s.largest_gap for s in every if s.largest_gap is not None]
+        message = incomplete_groups_message(
+            sum(s.incomplete for s in every),
+            in_answer,
+            plan.max_missing,
+            plan.aggregate,
+            max(gaps) if gaps else None,
+        )
         for s in every:
             name = s.name
             if s.incomplete:
