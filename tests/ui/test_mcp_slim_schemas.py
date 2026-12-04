@@ -1254,7 +1254,7 @@ def test_a_mode_with_no_plausibility_beside_it_is_judged_against_the_servers() -
     assert "This server judges `step` soft." in answers[1][0].content[0].text
 
 
-@pytest.mark.parametrize("empty", [{}, "", "{}", "  {}  "])
+@pytest.mark.parametrize("empty", [{}, "", "{}", "  {}  ", [], "null", " null "])
 def test_an_empty_limits_is_let_go_on_any_server(empty: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN401
     """The route reads an empty `limits` as none given and the server's bounds apply: nothing is sent.
 
@@ -1277,7 +1277,7 @@ def test_an_empty_limits_means_the_route_applies_the_servers_bounds_alone() -> N
     """What is let go above is what REST does with an empty `limits`: it is read as none given."""
     from wetterdienst.ui.core import ValuesRequest  # noqa: PLC0415
 
-    for empty in ("", "{}"):
+    for empty in ("", "{}", [], "null"):
         request = ValuesRequest(
             provider="dwd",
             network="observation",
@@ -1338,3 +1338,18 @@ def test_the_timestamp_of_a_tool_names_no_option_the_tool_does_not_take() -> Non
     assert "ended before it by more than the buffer, as the end a source publishes lags" in stations
     rest = _query_parameters("stations")["timestamp"]["description"]
     assert "(`station_window_end_buffer`)" in rest
+
+
+@pytest.mark.parametrize("every", [["hard"], {"mode": "hard"}, 7])
+def test_a_plausibility_that_is_no_text_is_not_read_as_a_mode_and_is_not_put_in_the_refusal(every: Any) -> None:  # noqa: ANN401
+    """`plausibility=["hard"]` is the route's to refuse: the refusal of the mode says what the server does, plainly."""
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "plausibility": every, "plausibility_step": "hard"})])
+
+    assert result.is_error
+    text = result.content[0].text
+    assert "This server judges `step` soft." in text
+    assert "This call sets" not in text
+    assert str(every) not in text
+    assert seen == []

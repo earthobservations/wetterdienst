@@ -219,7 +219,7 @@ sends one of the 12 as `null`, or at a value that changes nothing, is answered a
 is a tool error that says what the server does and that the REST API takes the option
 (`/api/v1/values?plausibility_step=hard`), as do the command line and Python, which are unchanged. What changes nothing is the
 server's own value (`WD_TS_*`), for the mode of a check the mode it has without the option (the call's `plausibility`
-where it gives one, since that sets every check, else the server's), and for `limits` an empty value or bounds the
+where it gives one, since that sets every check, else the server's), and for `limits` an empty value (`""`, `{}`, `[]`, `null`) or bounds the
 server has already (as an object or its JSON text). So `plausibility=hard` with `plausibility_step=hard` is let go, and
 with `plausibility_step=soft` refused.
 

@@ -1539,11 +1539,11 @@ def _unused_state(name: str, server: dict[str, Any], every: Any = None) -> str: 
 def _limits_change_nothing(given: Any, server: dict[str, Any]) -> bool:  # noqa: ANN401
     """Tell whether the `limits` of a call add nothing to the bounds the server has.
 
-    The route reads an empty value (`""`, `{}`) as none given, and lays any other over the server's bounds, an entry of
-    the call winning (`overlay_options`): so an object whose every entry is the server's own, an empty object included,
-    changes nothing. The JSON text of one is read as the route reads it. A text that is no JSON object, or an entry the
-    server does not have (or has with other bounds), is a change, and so is an object whose names are written another
-    way than the server's, which is not worked out here.
+    The route reads an empty value (`""`, `{}`, `[]`) as none given, and so is the JSON text `null`; it lays any other
+    over the server's bounds, an entry of the call winning (`overlay_options`): so an object whose every entry is the
+    server's own, an empty object included, changes nothing. The JSON text of one is read as the route reads it. Any
+    other text, a value that is no object, or an entry the server does not have (or has with other bounds), is a
+    change, and so is an object whose names are written another way than the server's, which is not worked out here.
     """
     if isinstance(given, str):
         if not given:
@@ -1552,6 +1552,8 @@ def _limits_change_nothing(given: Any, server: dict[str, Any]) -> bool:  # noqa:
             given = json.loads(given)
         except (ValueError, RecursionError):
             return False
+    if given is None or given == []:
+        return True
     if not isinstance(given, dict):
         return False
     return all(
@@ -1574,14 +1576,16 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
     if not names:
         return []
     server = _server_options()
+    # a `plausibility` that is no text is the route's to refuse; it is not read here as a mode
     every = arguments.get("plausibility")
+    every = every if isinstance(every, str) else None
 
     def is_let_go(name: str) -> bool:
         given = arguments[name]
         if name == "limits":
             return _limits_change_nothing(given, server["limits"])
         if name.startswith("plausibility_") and every is not None:
-            return isinstance(every, str) and given == every
+            return given == every
         return _equals_server(given, server[name])
 
     return [
