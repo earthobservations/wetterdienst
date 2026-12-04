@@ -103,6 +103,10 @@ Types of changes:
   over the values there are", 9 being the most an incomplete group with values lacks (a group that
   lacks more than 10,000 keeps none, and the text says so). Match the code `incomplete-groups`, not
   its text, which is not frozen (GH-4611, GH-4613)
+- The `incomplete-groups` warning of `statistics` now names only the `count`, `min`, `max`,
+  `earliest` and `latest` that `aggregate` asked for, and where a counted group has no value at all
+  it says that such a group has none of the aggregates asked for, whatever `max_missing` is
+  (GH-4614)
 - **Breaking**: the Docker image no longer contains curl; its `HEALTHCHECK` is now
   `python -P -m wetterdienst.ui.healthcheck`, which finds the port the server listens on itself, and
   `python -P -m wetterdienst.ui.healthcheck <URL>` asks one `http(s)` URL (exit 0 on 2xx, else 1;

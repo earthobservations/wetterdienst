@@ -154,6 +154,7 @@ def incomplete_groups_message(
     gap: int | None = None,
     *,
     over_limit: bool = False,
+    empty: bool = False,
 ) -> str:
     """Write the warning about groups with fewer values than expected, for `total` of them, `shown` in the answer.
 
@@ -165,6 +166,11 @@ def incomplete_groups_message(
     the `max_missing` that gives those groups their `mean` and `sum` (GH-4611), and that the others keep none. With
     only groups over the limit no `max_missing` helps and it says so, naming what does. With neither (the groups have
     no value at all) it names nothing to pass.
+
+    The rest names only those of `count`, `min`, `max`, `earliest` and `latest` that `aggregate` asked for (GH-4614),
+    then says that `complete` is false and where to read how many are lacking. `empty` is whether a group the warning
+    counts has no value at all: it has none of the aggregates asked for whatever `max_missing` is, which the text then
+    says, since the rest speaks of "the values there are" and the hint of what `max_missing` gives.
     """
     one = total == 1
     owner, they = ("its", "it") if one else ("their", "they")
@@ -190,10 +196,16 @@ def incomplete_groups_message(
             )
         clause += "; "
     beside = "beside it" if one else "beside them"
-    tail = (
-        f"{owner} `count`, `min`, `max`, `earliest` and `latest` are of the values there are, `complete` is false, and "
-        f"`searched` and `expected` {beside} say how many."
-    )
+    others = [f"`{name}`" for name in ("count", "min", "max", "earliest", "latest") if name in aggregate]
+    parts = []
+    if others:
+        listed = others[0] if len(others) == 1 else ", ".join(others[:-1]) + " and " + others[-1]
+        parts.append(f"{owner} {listed} {'is' if len(others) == 1 else 'are'} of the values there are")
+    parts += ["`complete` is false", f"`searched` and `expected` {beside} say how many"]
+    tail = ", ".join(parts[:-1]) + ", and " + parts[-1]
+    if empty:
+        tail += "; a group with no value has none of the aggregates asked for, whatever `max_missing` is"
+    tail += "."
     if one:
         head = "{count} group has fewer values than expected{where} (" + (
             "it is in this answer" if shown else "it is not in this answer"
@@ -1114,6 +1126,8 @@ class SeriesStatistics:
     groups: int = 0
     not_listed: int = 0
     incomplete: int = 0
+    #: how many of the incomplete groups have no value at all (GH-4614)
+    incomplete_empty: int = 0
     #: the most values an incomplete group with values lacks that `max_missing` can take (at most `MAX_MISSING`; `None`:
     #: none), and whether another lacks more than that (GH-4611)
     largest_gap: int | None = None
@@ -1309,6 +1323,7 @@ def reduce_series(  # noqa: C901
         groups=total,
         not_listed=not_listed,
         incomplete=int(base.get_column("_incomplete").sum()),
+        incomplete_empty=int(base.select((pl.col("_incomplete") & (pl.col("searched") == 0)).sum()).item()),
         largest_gap=largest_gap,
         gap_over_limit=gap_over_limit,
         matched=base.height,
@@ -1902,6 +1917,7 @@ class StatisticsResult:
             plan.aggregate,
             max(gaps) if gaps else None,
             over_limit=any(s.gap_over_limit for s in every),
+            empty=any(s.incomplete_empty for s in every),
         )
         for s in every:
             name = s.name
