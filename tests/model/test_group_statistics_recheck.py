@@ -18,6 +18,7 @@ from tests.model.statistics_stub import DAILY, at, daily, serve_custom
 from tests.model.test_group_statistics_review import PARAMETER, _gappy, _request, _rows, _serve
 from tests.ui.row_options_stub import GUST, TMIN, serve
 from wetterdienst.metadata.resolution import Resolution, count_readings
+from wetterdienst.model import group_statistics
 from wetterdienst.model.group_statistics import (
     MAX_MISSING,
     GroupsOverLimitError,
@@ -1011,6 +1012,7 @@ def test_the_hint_is_a_value_that_completes_the_group(monkeypatch: pytest.Monkey
     request = _gappy(monkeypatch)
     below = request.values().statistics("sum", by="year", max_missing=65)
     assert [row["sum"] is None for row in _rows(below)] == [False, True]
+    assert "because `max_missing` is 65; pass `max_missing=66` to have it over" in _codes()["incomplete-groups"]
     begin_response()
     at_hint = request.values().statistics("sum", by="year", max_missing=66)
     assert [row["sum"] is None for row in _rows(at_hint)] == [False, False]
@@ -1044,11 +1046,15 @@ def test_several_stations_say_the_largest_gap_of_all(monkeypatch: pytest.MonkeyP
 
 
 @pytest.mark.parametrize(
-    ("aggregate", "names"),
-    [("sum", "its `sum` has"), ("mean", "its `mean` has"), ("mean,sum", "its `mean` and `sum` have")],
+    ("aggregate", "names", "pronoun"),
+    [
+        ("sum", "its `sum` has", "it"),
+        ("mean", "its `mean` has", "it"),
+        ("mean,sum", "its `mean` and `sum` have", "them"),
+    ],
 )
 def test_the_warning_names_the_aggregates_that_were_asked(
-    monkeypatch: pytest.MonkeyPatch, aggregate: str, names: str
+    monkeypatch: pytest.MonkeyPatch, aggregate: str, names: str, pronoun: str
 ) -> None:
     """Only the `mean` and `sum` of `aggregate` are named, and the hint says how to get them."""
     request = _gappy(monkeypatch)
@@ -1058,7 +1064,7 @@ def test_the_warning_names_the_aggregates_that_were_asked(
     other = {"sum": "mean", "mean": "sum"}.get(aggregate)
     if other:
         assert f"`{other}`" not in message
-    assert "pass `max_missing=66` to have it over the values there are" in message
+    assert f"pass `max_missing=66` to have {pronoun} over the values there are" in message
 
 
 @pytest.mark.parametrize("aggregate", ["count", "count,max", "min,max,earliest"])
@@ -1089,11 +1095,69 @@ def test_a_group_with_no_value_at_all_names_no_max_missing(monkeypatch: pytest.M
     assert "max_missing" not in message
 
 
-def test_a_gap_larger_than_max_missing_takes_names_the_most_it_takes() -> None:
-    """The text of a gap over the limit, where no value completes the group: the limit and why."""
-    message = incomplete_groups_message(1, 1, 0, ("sum",), MAX_MISSING + 1)
-    assert (
-        f"the largest gap, {MAX_MISSING + 1:,} values, is more than the {MAX_MISSING:,} that `max_missing` takes"
-        in message
+def test_the_text_of_the_hamburg_case_is_the_one_that_was_benchmarked() -> None:
+    """One group, `aggregate=sum`, 9 lacking, `max_missing` 0: the text the targeted benchmark measured, to the byte."""
+    assert incomplete_groups_message(1, 1, 0, ("sum",), 9) == (
+        "{count} group has fewer values than expected{where} (it is in this answer): its `sum` has no value (null in "
+        "JSON, an empty cell in the compact text) because `max_missing` is 0; pass `max_missing=9` to have it over "
+        "the values there are; its `count`, `min`, `max`, `earliest` and `latest` are of the values there are, "
+        "`complete` is false, and `searched` and `expected` beside it say how many."
     )
-    assert f"pass `max_missing={MAX_MISSING}`" in message
+
+
+def test_one_group_with_mean_and_sum_says_them() -> None:
+    """The pronoun follows the aggregates named: one group with two of them is 'them'."""
+    message = incomplete_groups_message(1, 1, 0, ("mean", "sum"), 9)
+    assert "its `mean` and `sum` have no value" in message
+    assert "pass `max_missing=9` to have them over the values there are; its `count`" in message
+
+
+def _over_the_limit(monkeypatch: pytest.MonkeyPatch, *, only: str | None = None, **options: Any) -> Any:  # noqa: ANN401
+    """Read 2000 to 2039 of daily stations in one group each (no `by`): 00001 has 100 values, 00002 has 5,000."""
+    stations = {
+        "00001": daily(dt.date(2000, 1, 1), [1.0] * 100),
+        "00002": daily(dt.date(2000, 1, 1), [1.0] * 5000),
+    }
+    monkeypatch.setattr(group_statistics, "_now", lambda: dt.datetime(2100, 1, 1, tzinfo=UTC))
+    serve_custom(monkeypatch, {k: v for k, v in stations.items() if only in (None, k)}, parameter=PARAMETER)
+    begin_response()
+    request = _request(at(2000, 1, 1), dt.datetime(2039, 12, 31, 23, tzinfo=UTC))
+    return request.values().statistics("sum", **options)
+
+
+def test_one_group_over_the_limit_says_no_max_missing_helps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A group that lacks more than `MAX_MISSING` values: no value to pass, so the text asks for fewer values."""
+    result = _over_the_limit(monkeypatch, only="00001")
+    assert _rows(result)[0]["complete"] is False
+    message = _codes()["incomplete-groups"]
+    assert message == (
+        "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer): its `sum` has no "
+        "value (null in JSON, an empty cell in the compact text); it lacks more than 10,000 values, which no "
+        "`max_missing` allows, so ask for fewer values with a narrower `by` or a shorter window; its `count`, `min`, "
+        "`max`, `earliest` and `latest` are of the values there are, `complete` is false, and `searched` and "
+        "`expected` beside it say how many."
+    )
+    assert "pass `max_missing" not in message
+
+
+def test_max_missing_at_the_limit_with_gaps_over_it_says_no_max_missing_helps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`max_missing=10000` already, and the group lacks more: the text does not say to pass 10000."""
+    _over_the_limit(monkeypatch, only="00001", max_missing=MAX_MISSING)
+    message = _codes()["incomplete-groups"]
+    assert "pass `max_missing" not in message
+    assert "because `max_missing`" not in message
+    assert "it lacks more than 10,000 values, which no `max_missing` allows" in message
+
+
+def test_a_reachable_gap_and_one_over_the_limit_are_both_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    """00002 lacks fewer than 10,000 values (`max_missing` helps), 00001 more (it keeps no `sum`)."""
+    result = _over_the_limit(monkeypatch)
+    lacking = {s["station_id"]: s["groups"][0]["expected"] - s["groups"][0]["searched"] for s in result.series_dicts()}
+    assert lacking["00001"] > MAX_MISSING >= lacking["00002"]
+    message = _codes()["incomplete-groups"]
+    assert message.startswith("2 groups have fewer values than expected, at 00001 Station 00001 (1) and 00002 ")
+    assert (
+        "their `sum` has no value (null in JSON, an empty cell in the compact text) because `max_missing` is 0; pass "
+        f"`max_missing={lacking['00002']}` to have them over the values there are; groups that lack more than 10,000 "
+        "values keep none whatever `max_missing` is; their `count`" in message
+    )
