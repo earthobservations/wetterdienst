@@ -753,7 +753,11 @@ def test_a_group_with_no_value_at_all_is_not_one_that_is_ranked(monkeypatch: pyt
     _serve(monkeypatch, readings)
     request = _request(None, None)
     rows = _rows(request.values().statistics("mean", by="month", max_missing=400))
-    assert [(r["month"], r["searched"], r["mean"]) for r in rows] == [(1, 31, 1.0), (2, 0, None), (3, 31, 1.0)]
+    assert [(r["month"], r["searched"], r["mean"], r["complete"]) for r in rows] == [
+        (1, 31, 1.0, True),
+        (2, 0, None, False),
+        (3, 31, 1.0, True),
+    ]
     assert "gaps-allowed" not in _codes()
 
 
@@ -1325,6 +1329,54 @@ def test_a_group_with_no_value_and_a_gap_that_max_missing_allows_are_told_apart(
     ]
     assert _codes()["gaps-allowed"].startswith("1 group lacks 65 values")
     assert _codes()["incomplete-groups"].startswith("1 group has fewer values than expected")
+
+
+def test_an_empty_group_under_per_none_is_incomplete_and_ranked_by_its_year(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GH-4614: with `per=none` the empty 2020 of 00002 is `complete` false, though `max_missing=400` covers it."""
+    full = {**daily(dt.date(2019, 1, 1), [1.0] * 365), **daily(dt.date(2020, 1, 1), [1.0] * 366)}
+    monkeypatch.setattr(group_statistics, "_now", lambda: dt.datetime(2100, 1, 1, tzinfo=UTC))
+    serve_custom(monkeypatch, {"00001": full, "00002": _HOLE}, parameter=PARAMETER)
+    begin_response()
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    result = request.values().statistics("mean", by="year", per="none", first=9, sort="year", max_missing=400)
+    flags = {
+        (s["station_id"], g["year"]): (g["searched"], g["complete"]) for s in result.series_dicts() for g in s["groups"]
+    }
+    assert flags[("00002", 2020)] == (0, False)
+    assert flags[("00002", 2019)] == (365, True)
+    kept = request.values().statistics(
+        "mean", by="year", per="none", first=9, sort="year", max_missing=400, having="complete"
+    )
+    assert ("00002", 2020) not in {(s["station_id"], g["year"]) for s in kept.series_dicts() for g in s["groups"]}
+
+
+def test_an_empty_group_is_a_false_in_the_compact_text_and_a_null_mean(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GH-4614: the compact text writes `false` in the `complete` column of the empty 2020 and nothing in its `mean`."""
+    _serve(monkeypatch, _HOLE)
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    text = request.values().statistics("mean", by="year", max_missing=400).to_compact()
+    row = next(line for line in text.splitlines() if line.lstrip().startswith("2020"))
+    assert "false" in row
+    assert "true" not in row
+
+
+def test_empty_and_over_the_limit_together_name_the_groups_with_values_only() -> None:
+    """GH-4614: a group with no value lacks nothing a `max_missing` could give it, so only the others lack too much."""
+    message = incomplete_groups_message(2, 2, 400, ("sum",), None, over_limit=True, empty=1)
+    assert message == (
+        "{count} groups have fewer values than expected{where} (2 of them in this answer): their `sum` has no value "
+        "(null in JSON, an empty cell in the compact text); those with values lack more than 10,000 values, which no "
+        "`max_missing` allows, so ask for fewer values with a narrower `by` or a shorter window; `complete` is false, "
+        "and `searched` and `expected` beside them say how many; a group with no value has none of the aggregates "
+        "asked for, whatever `max_missing` is."
+    )
+
+
+def test_empty_and_a_reachable_gap_and_over_the_limit_say_each_what_is_true() -> None:
+    """With a gap to pass, the hint and the limit of the others stand, and the empty group is told last."""
+    message = incomplete_groups_message(3, 3, 0, ("sum",), 9, over_limit=True, empty=1)
+    assert "pass `max_missing=9` to have them over the values there are; groups that lack more than 10,000" in message
+    assert message.endswith("a group with no value has none of the aggregates asked for, whatever `max_missing` is.")
 
 
 def test_one_group_with_mean_and_sum_says_them() -> None:

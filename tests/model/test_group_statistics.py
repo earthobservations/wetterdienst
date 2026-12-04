@@ -142,6 +142,9 @@ def _compare(result: StatisticsResult, case: Case) -> None:
     seen = result.totals()
     assert seen["groups"] == sum(expected_series(readings[s], case)["total"] for s in STATIONS)
     assert seen["groups_not_listed"] == sum(expected_series(readings[s], case)["not_listed"] for s in STATIONS)
+    assert seen["groups_incomplete"] == sum(
+        sum(g["_incomplete"] for g in expected_series(readings[s], case)["groups"]) for s in STATIONS
+    )
 
 
 @pytest.mark.parametrize("case", _matrix(), ids=lambda c: f"{c.aggregate}|{'-'.join(c.by)}|{c.filter}|{c.year_start}")

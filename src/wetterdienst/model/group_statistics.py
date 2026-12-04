@@ -199,8 +199,10 @@ def incomplete_groups_message(
             if over_limit:
                 clause += f"; groups that lack more than {MAX_MISSING:,} values keep none whatever `max_missing` is"
         elif over_limit:
+            # a group with no value lacks nothing it could be given: with some in the count, only the others are meant
+            who = "those with values" if empty else they
             clause += (
-                f"; {they} {'lacks' if one else 'lack'} more than {MAX_MISSING:,} values, which no `max_missing` "
+                f"; {who} {'lacks' if one else 'lack'} more than {MAX_MISSING:,} values, which no `max_missing` "
                 "allows, so ask for fewer values with a narrower `by` or a shorter window"
             )
         clause += "; "
@@ -1284,7 +1286,7 @@ def reduce_series(  # noqa: C901
         elif name in ("mean", "sum"):
             none_matched = pl.when(pl.col("_matched") == 0).then(0.0 if name == "sum" else None).otherwise(pl.col(name))
             # rounded where it is made, so that two sums that differ in the last bit of a float tie
-            exprs.append(pl.when(no_value | incomplete).then(None).otherwise(none_matched).round(6).alias(name))
+            exprs.append(pl.when(incomplete).then(None).otherwise(none_matched).round(6).alias(name))
     base = base.with_columns([*exprs, incomplete.alias("_incomplete"), (~incomplete).cast(pl.Int8).alias("complete")])
 
     # ---- which groups are rows: not the periods before the first value or after the last -----------------------------
