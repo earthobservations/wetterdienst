@@ -1019,3 +1019,170 @@ def coverage(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         "rows": int(parsed.end.removeprefix("rows=")),
         "coverage": out,
     }
+
+
+# ---------------------------------------------------------------------------------------------------- statistics
+
+#: the keys of a group of the JSON that are whole numbers, and the one that is a bool; a key ending in `_at` is a date
+#: (a text), every other key is an aggregate, a number or null
+_STATISTICS_INTEGERS = frozenset({"rank", "year", "month", "day", "hour", "count", "searched", "expected"})
+_STATISTICS_OPTION_INTEGERS = frozenset({"first", "year_start", "max_missing", "max_rows"})
+_STATISTICS_OPTION_LISTS = frozenset({"aggregate", "by"})
+_STATISTICS_OPTION_KEYS = (
+    "aggregate",
+    "filter",
+    "by",
+    "per",
+    "having",
+    "sort",
+    "first",
+    "year_start",
+    "max_missing",
+    "max_rows",
+)
+_STATISTICS_TOTAL_KEYS = (
+    "stations_read",
+    "stations_with_values",
+    "series",
+    "searched",
+    "expected",
+    "gaps",
+    "groups",
+    "groups_not_listed",
+    "groups_incomplete",
+    "groups_matched",
+    "groups_returned",
+)
+
+
+def _group_value(key: str, text: str | None) -> Any:  # noqa: ANN401
+    """Read a cell of a table of groups as the JSON's field: an integer, a bool, a date as text, or a number."""
+    if text is None:
+        return None
+    if key == "complete":
+        return {"true": True, "false": False}[text]
+    if key.endswith("_at"):
+        return text
+    if key in _STATISTICS_INTEGERS:
+        return int(text)
+    return _number(text)
+
+
+def _statistics_words(line: str) -> dict[str, str]:
+    """Read `key=value key=value` (the options, the totals): words are told apart by a space."""
+    return dict(word.partition("=")[::2] for word in line.split(" ") if word)
+
+
+def _parameter_triple(text: str) -> tuple[str, str, str]:
+    """Read `<resolution>/<dataset>/<name>` of a cell or a heading: the first two words may be JSON strings."""
+    resolution, i = _slashed(text, 0)
+    dataset, i = _slashed(text, i)
+    return resolution, dataset, _word(text, i)[0] if text.startswith('"', i) else text[i:]
+
+
+def _units_of_series(text: str | None) -> dict[str, str]:
+    """Read `sum=°Cd; mean=K` into the JSON's `units`."""
+    return {} if not text else dict(part.partition("=")[::2] for part in text.split("; "))
+
+
+def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `statistics` back into what its JSON holds.
+
+    Gives `selection` (`filter` and `count`), `parameters` (the JSON's `request.parameters`), `search` (`options`,
+    `window` as the two texts of the header, `totals`: a key the line leaves out is None), `warnings`, `rows` (the end
+    line) and `series`: the JSON's list, in the order of the table `series`, each with its `unit`, `units`, the span and
+    counts searched, its `over_groups` and its `groups` (the rows of the tables `groups ...` that have its station and
+    parameter, in the order of the table, a column that the table lifted into an attribute put back, a key it has no
+    column for left out). A series of the answer that has no row of a table has none of that table's.
+    """
+    if parsed.tool != "statistics":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    selection = None
+    if (line := parsed.get("selection")) is not None:
+        words = line.split(" ")
+        selection = {"filter": words[0], "count": int(_statistics_words(" ".join(words[1:]))["count"])}
+    options: dict[str, Any] = dict.fromkeys(_STATISTICS_OPTION_KEYS)
+    options["by"] = []
+    for key, text in _statistics_words(parsed.get("search") or "").items():
+        if key in _STATISTICS_OPTION_LISTS:
+            options[key] = text.split(",")
+        elif key in _STATISTICS_OPTION_INTEGERS:
+            options[key] = int(text)
+        else:
+            options[key] = text
+    totals = dict.fromkeys(_STATISTICS_TOTAL_KEYS)
+    totals.update({key: int(text) for key, text in _statistics_words(parsed.get("search_totals") or "").items()})
+    window = parsed.get("search_window") or parsed.get("window") or "../.."
+    start, _, end = window.partition("/")
+    series: list[dict[str, Any]] = []
+    index: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    tables = [t for t in parsed.tables if t.heading == "series"]
+    if len(tables) > 1:
+        msg = "two tables of series"
+        raise FormatError(msg)
+    for table in tables:
+        lifted = dict(table.attributes)
+        for row in _records(table):
+            record = {**lifted, **{key: value for key, value in row.items() if value is not None}}
+            resolution, dataset, name = _parameter_triple(record["parameter"])
+            entry = {
+                "station_id": record["station_id"],
+                "name": record.get("name"),
+                "resolution": resolution,
+                "dataset": dataset,
+                "parameter": name,
+                "unit": record["unit"],
+            }
+            if record.get("units"):
+                entry["units"] = _units_of_series(record["units"])
+            entry.update(
+                {
+                    "first_timestamp": record.get("first"),
+                    "last_timestamp": record.get("last"),
+                    "searched": int(record["searched"]),
+                    "expected": int(record["expected"]) if record.get("expected") is not None else None,
+                    "gaps": int(record["gaps"]) if record.get("gaps") is not None else None,
+                    "over_groups": {},
+                    "groups": [],
+                }
+            )
+            series.append(entry)
+            if (key := (entry["station_id"], resolution, dataset, name)) in index:
+                msg = f"a series twice: {key}"
+                raise FormatError(msg)
+            index[key] = entry
+    over = [t for t in parsed.tables if t.heading == "over_groups"]
+    for table in over:
+        lifted = dict(table.attributes)
+        for row in _records(table):
+            record = {**lifted, **{key: value for key, value in row.items() if value is not None}}
+            resolution, dataset, name = _parameter_triple(record["parameter"])
+            index[(record["station_id"], resolution, dataset, name)]["over_groups"][record["aggregate"]] = {
+                key: _number(record[key]) if record.get(key) is not None else None
+                for key in ("groups", "usable", "min", "max", "mean")
+            }
+    for table in parsed.tables:
+        if not table.heading.startswith("groups "):
+            continue
+        resolution, dataset, name = _parameter_triple(table.heading.removeprefix("groups "))
+        lifted = dict(table.attributes)
+        for row in table.rows:
+            record: dict[str, str | None] = dict(lifted)
+            record.update(zip(table.columns, row, strict=True))
+            station = record["station_id"]
+            group = {
+                name_of(column): _group_value(name_of(column), text)
+                for column, text in record.items()
+                if column != "station_id"
+            }
+            index[(str(station), resolution, dataset, name)]["groups"].append(group)
+    return {
+        "tool": "statistics",
+        "selection": selection,
+        "parameters": request_parameters(parsed),
+        "search": {"options": options, "window": {"start": start, "end": end}, "totals": totals},
+        "warnings": parsed.warnings(),
+        "rows": int(parsed.end.removeprefix("rows=")),
+        "series": series,
+    }

@@ -292,8 +292,10 @@ def test_statistics_over_the_command_line_the_tool_and_python_name_the_group_too
 
     async def call() -> Any:  # noqa: ANN401
         async with Client(build_mcp_server(app)) as client:
+            # the tool answers the compact text where a call gives no `format` (GH-4513), which names the group too
+            # (`tests/ui/test_compact_statistics.py`); the JSON is asked for here
             return await client.call_tool(
-                "statistics", {**_BASE, "aggregate": "min", "by": "year"}, raise_on_error=False
+                "statistics", {**_BASE, "aggregate": "min", "by": "year", "format": "json"}, raise_on_error=False
             )
 
     tool = asyncio.run(call())

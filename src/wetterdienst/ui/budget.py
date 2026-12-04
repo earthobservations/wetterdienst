@@ -1025,6 +1025,11 @@ def _first_series(result: StatisticsResult, count: int) -> list[SeriesStatistics
     return [series for n, series in enumerate(held) if n in chosen]
 
 
+#: where the totals of a cut answer are, in the JSON and in the compact text (a line of its header)
+_TOTALS_IN_JSON = "`metadata.search.totals`"
+_TOTALS_IN_COMPACT = "the `search_totals` line"
+
+
 def _statistics_note(
     plan: StatisticsPlan,
     *,
@@ -1036,32 +1041,34 @@ def _statistics_note(
     many: bool,
     where: str,
     head: str,
+    fmt: str = "json",
 ) -> str:
-    """Say what a tool's answer left out: groups cut to the budget, series capped, or series with no group."""
+    """Say what a tool's answer left out: groups cut to the budget, series capped, or series with no group.
+
+    The totals are `metadata.search.totals` of the JSON and the `search_totals` line of the compact text (`fmt`).
+    """
+    totals = _TOTALS_IN_COMPACT if fmt == "compact" else _TOTALS_IN_JSON
     if shown < in_base:
         return (
             f"{head}the first {shown:,} of {total:,} groups{where} are returned, in the answer's "
-            "order; `metadata.search.totals` and `over_groups` cover all of them. "
+            f"order; {totals} and `over_groups` cover all of them. "
             "Narrow with `having`, `first` or `filter`."
         )
     if many and plan.per_station:
         return (
             f"The answer lists the first {series:,} of {listed:,} series that have a group, in the order the "
-            "stations were read; `per=none` ranks across the stations. `metadata.search.totals` covers all of "
+            f"stations were read; `per=none` ranks across the stations. {totals[0].upper()}{totals[1:]} covers all of "
             "them. Name fewer stations or parameters for the others."
         )
     if many:
         return (
             f"The answer lists {series:,} of {listed:,} series that have a group, the series with the best "
-            "groups; `metadata.search.totals` covers all of them. Name fewer stations or parameters for the others."
+            f"groups; {totals} covers all of them. Name fewer stations or parameters for the others."
         )
     if plan.having:
-        return (
-            "No group of the series left out met `having`; they are not listed, and `metadata.search.totals` "
-            "counts them."
-        )
+        return f"No group of the series left out met `having`; they are not listed, and {totals} counts them."
     return (
-        "The series with no group are left out of the answer; `metadata.search.totals` counts them. "
+        f"The series with no group are left out of the answer; {totals} counts them. "
         "Name fewer stations or parameters to see the others."
     )
 
@@ -1121,6 +1128,7 @@ def _statistics_have_room(
         many=False,
         where=where,
         head=_head(honest=False),
+        fmt=fmt,
     )
     if size + _note_room(note) <= ANSWER_BUDGET:
         return True
@@ -1181,6 +1189,7 @@ def fit_statistics(
             many=many,
             where=where,
             head=_head(honest=honest),
+            fmt=fmt,
         )
         warnings = _restated_warnings(result.plan, cut, metadata.warnings)
         search = metadata.search

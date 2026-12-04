@@ -82,7 +82,7 @@ the command line and Python are unchanged.
 | `storm_cells` | `/api/v1/storm-cells` | the thunderstorm cells of DWD, now or within the last 48 hours: all of Germany unless given a point and `distance` (km) or a box (`left`, `bottom`, `right`, `top`), so pass one; `track=false` and `geometry=centroid` keep a long list short. The answer is not cut |
 | `kostra` | `/api/v1/kostra` | the design rainfall of DWD (KOSTRA-DWD-2020: return periods of heavy rain) for a point in Germany: the depth, intensity and uncertainty of a rain by duration and return period. Pass a `duration` (minutes, one of 22) and a `return_period` (years) for the one value you need: without them it reads 22 files and answers 198 rows. A point outside Germany and its border is refused |
 | `station_ids` | `/api/v1/station-ids` | one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it, as a list with the provider, network, `station_id` and which id matched, see [Find a station by id](station_ids.md). It asks the station list of every network that declares id columns at once: about 9 s the first time, longer on a slow day (the tool's description says so), then about a second. A network that cannot be read, or needs a key the server does not hold, is left out and named in a warning; the answer is cut to the budget like `stations`'s |
-| `statistics` | `/api/v1/statistics` | how many, how much or the mean per year, month, day or hour (frost days a year, the coldest winter, the rainfall of each July), counted on the server: `aggregate` (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`), `by`, `filter`, `sort` and `first`, see [Statistics](restapi.md#statistics). Every group says how many values it has and should have (`searched`, `expected`), and `complete`: a group with a gap, a year that is not over or a year the window cuts has no `mean` or `sum` and is warned of. A tool lists 20 series at most. It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians, and says so instead of estimating them, unless the values of a short window fit in one `values` answer. The answer is cut to the budget like `values`'s, keeping the first groups; `over_groups` and `metadata.search.totals` cover all of them |
+| `statistics` | `/api/v1/statistics` | how many, how much or the mean per year, month, day or hour (frost days a year, the coldest winter, the rainfall of each July), counted on the server: `aggregate` (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`), `by`, `filter`, `sort` and `first`, see [Statistics](restapi.md#statistics). Every group says how many values it has and should have (`searched`, `expected`), and `complete`: a group with a gap, a year that is not over or a year the window cuts has no `mean` or `sum` and is warned of. A tool lists 20 series at most. It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians, and says so instead of estimating them, unless the values of a short window fit in one `values` answer. The answer is cut to the budget like `values`'s, keeping the first groups; `over_groups` and `metadata.search.totals` (in the compact text the `over_groups` table and the `search_totals` line) cover all of them |
 
 The routes of the precipitation radar (`/api/v1/radar/frames` and `/radar/frame`, map images for a page to draw) are no tools.
 
@@ -119,11 +119,11 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values`, `stations`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
+model the structured content alone. The default of `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
 `json`; REST, the command line and Python keep `json` for these too); `format=json` asks for the JSON, whose structured
 content is `{"result": {...}}`, and a long
 `csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
@@ -138,10 +138,13 @@ under the heading, [Stations](compact.md#stations)), so the 40,000 characters ho
 JSON (474 against 115 for every station of DWD observation); that of `providers` is
 12,266 characters against 20,727 for every provider, and `providers` is not cut (no budget applies to it); that of `coverage` is a half to two thirds (a table for each
 dataset, a row for each parameter, every name a call is written from, [Coverage](compact.md#coverage)), so more of a big network fits (noaa/ghcn, 58,551
-characters of JSON, is whole in 33,604 with every description).
-A client that parses the answer of `values`, `stations`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
+characters of JSON, is whole in 33,604 with every description); that of `statistics` is about half, and under a third for groups a day (1,268 groups in the 40,000 characters against 375
+of the JSON): the groups of a parameter are one table with the station in a column and the unit in the column line; the `series` and the `over_groups`
+are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit.
+A client that parses the answer of `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `interpolate` and
-`summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the object itself.
+`summarize`, and since GH-4513 for `providers`, `coverage` and `statistics` too, whose structured content was the object
+itself.
 
 ### What a tool does not take
 
@@ -239,7 +242,7 @@ before now, answers no row and says so. The REST API, the command line and Pytho
 
 An assistant reads the answer of a tool in its context, and Claude Code saves a result of more than 50,000 characters to
 a file instead of handing it over (it counts characters, not tokens). So the answer of `values`, `stations`,
-`interpolate`, `summarize`, `coverage` and `alerts` is held to **40,000 characters** of what the client receives, in
+`interpolate`, `summarize`, `statistics`, `coverage` and `alerts` is held to **40,000 characters** of what the client receives, in
 `json`, `geojson`, `csv`, `ndjson` and `compact`: for JSON the answer as the client gets it, `metadata` and `with_metadata`
 included, and for `csv` and `ndjson` the structured content as JSON: the sentence of the tool, which carries the
 licence and the note below, and the body, each newline and quote of it written as the escape it is there; for
@@ -287,7 +290,8 @@ An answer over the budget is cut, not refused, and says so:
   how many the `rank` asked for, how many are returned and how far the farthest of them is, and suggests a smaller
   `rank`. A `rank` that fits, with room for that note, is unchanged: an answer within about one station of the budget is
   cut too, so that the cut answer of the next `rank` keeps at least the stations of a whole one (the same holds for a
-  `timestamp` window one timestamp longer, and for the groups of `statistics` listed per station). Between two cut
+  `timestamp` window one timestamp longer, and for the groups of `statistics` listed per station, in the compact text
+  that it answers by default as in the JSON). Between two cut
   answers the digits of the note (999 is 1,000) can still cost a station; `statistics` with `per=none` and a longer list
   of `station_ids` (an id added can bring its provider's licence and credit line) are not promised.
 - **`coverage`** is not rows but resolutions, datasets and parameters with a description each, and noaa/ghcn (59,000

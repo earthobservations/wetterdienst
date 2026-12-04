@@ -160,6 +160,7 @@ from wetterdienst.ui.mcp import (
     ESTIMATE_TOOL_FORMAT,
     PROVIDERS_TOOL_FORMAT,
     STATIONS_TOOL_FORMAT,
+    STATISTICS_TOOL_FORMAT,
     VALUES_TOOL_FORMAT,
     is_tool_request,
 )
@@ -2726,12 +2727,27 @@ def _statistics(
     return result
 
 
+#: `/api/statistics` answers JSON, and with `format=compact` the compact text (GH-4513): one body, as the tool's
+_STATISTICS_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 statistics\n# provider: ...\n\n"
+                "## groups daily/kl/temperature_air_mean_2m\nstation_id,year,mean(\u00b0C),...\n",
+            },
+        }
+    }
+}
+
+
 # response models for the different formats are
 # - _StatisticsWithMetadataDict for json
-# - str for csv and ndjson
+# - str for csv, ndjson and compact
 @router.get(
     "/statistics",
     response_model=_StatisticsWithMetadataDict | str,
+    responses=_STATISTICS_RESPONSES,
     tags=[TAG_VALUES],
 )
 def statistics(
@@ -2748,7 +2764,15 @@ def statistics(
     five warmest years; `per=none` ranks across stations). `over_groups` is the min, max and mean over the complete
     groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible values out
     with `filter`.
+
+    With `format=compact` the same data is a text (see the compact format in the documentation): a header with the
+    provider, the options as read and the totals, a table of the groups for each parameter (`groups`, a row for each
+    group with its `station_id`), the `series` and the `over_groups` as tables, a fraction of the characters of the
+    JSON. A tool answers compact when a call gives no `format`.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4513)
+        request = request.model_copy(update={"format": STATISTICS_TOOL_FORMAT})
     begin_response()
     _refuse_repeated_row_options(http_request, _STATISTICS_OPTIONS)
 

@@ -99,10 +99,15 @@ STATIONS_TOOL_FORMAT = "compact"
 #: a half or less of the characters of the JSON, every name a call copies from it included
 COVERAGE_TOOL_FORMAT = "compact"
 
+#: the same for the `statistics` tool (GH-4513): the groups of each parameter are one table with the station in a
+#: column, which the compact text holds in about half of the characters of the JSON
+STATISTICS_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
     "stations": STATIONS_TOOL_FORMAT,
+    "statistics": STATISTICS_TOOL_FORMAT,
     "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
@@ -554,6 +559,14 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "d31b649be804",
         "`compact` is a text of tables. "
         f"Default of this tool: {PROVIDERS_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
+        "statistics",
+        "4a2232dfa3ed",
+        "`compact` is a text with a table of groups for each parameter, a fraction of the JSON. "
+        f"Default of this tool: {STATISTICS_TOOL_FORMAT}; pass json only when the JSON is needed. A `csv` carries no "
+        "unit.",
     ),
     _short(
         "format",
@@ -1171,16 +1184,21 @@ for `values` (`hourly/small/a`).""",
     ),
     _ToolDescription(
         "statistics",
-        "88ae31da8698",
+        "28e03f1359ba",
         """\
 Count, average, add up or find the extremes of each station's values per year, month, day or hour.
 
-Stations and `timestamp` as in `values`, plus `aggregate`; the groups are in `series[].groups`. `filter=value<0` \
-counts values below 0. A group says how many values it has (`searched`) and should have (`expected`) and is \
-`complete` or not: a gap, a year the window cuts or that is not over leaves `mean` and `sum` null unless \
-`max_missing` allows it. `having`, `sort` and `first` choose groups (`per=none` ranks across stations). \
-`over_groups` is the min, max and mean over the complete groups. For single readings use `values`. A `min` or \
-`max` can be a faulty reading: leave impossible values out with `filter`.
+Answers compact text by default (format=json for the JSON, where the groups are `series[].groups`): a table \
+`groups <resolution>/<dataset>/<parameter>`, a row per group with its `station_id`; then `series` (name, unit, \
+span searched) and `over_groups`. An empty cell is null; a `# column: value` line is what every row has, not a \
+filter.
+
+Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0. A group says \
+how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a year the \
+window cuts or that is not over leaves `mean` and `sum` null unless `max_missing` allows it. `having`, `sort` \
+and `first` choose groups (`per=none` ranks across stations). `over_groups` is the min, max and mean over the \
+complete groups. For single readings use `values`. A `min` or `max` can be a faulty reading: leave impossible \
+values out with `filter`.
 
 It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians: say \
 so, do not estimate them, unless the values of a short window fit in one `values` answer. An answer over 40,000 \

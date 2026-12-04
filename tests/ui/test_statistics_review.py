@@ -34,7 +34,9 @@ def _tool(arguments: dict[str, Any]) -> dict[str, Any]:
 
     async def call() -> Any:  # noqa: ANN401
         async with Client(build_mcp_server(app)) as client:
-            return await client.call_tool("statistics", {**_BASE, **arguments}, raise_on_error=False)
+            # the tool answers the compact text where a call gives no `format` (GH-4513): these tests read the JSON,
+            # the compact text is `tests/ui/test_compact_statistics.py`'s
+            return await client.call_tool("statistics", {"format": "json", **_BASE, **arguments}, raise_on_error=False)
 
     result = asyncio.run(call())
     assert not result.is_error, result.content

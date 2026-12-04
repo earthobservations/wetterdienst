@@ -806,7 +806,10 @@ read from the stations the subject itself got listed, not from a call of yours).
      null in every row: the text leaves it out, so its rows have no such key. The tool `coverage` answers compact too (GH-4513): a table
      `dataset <resolution>/<dataset>` for each dataset, a row for each parameter, with `name` (the last word of what
      `parameters` takes) in its first column. `bench.py` reads no `coverage` answer but for its cut note, which is the header
-     line `# warning answer-truncated: ...` as in the other tools (`TRUNCATED_COMPACT_RE`, `TRUNCATED_NOTE_RE`).
+     line `# warning answer-truncated: ...` as in the other tools (`TRUNCATED_COMPACT_RE`, `TRUNCATED_NOTE_RE`). The tool `statistics`
+     answers compact too (GH-4513): a table `groups <resolution>/<dataset>/<parameter>` with a row for each group and its `station_id`
+     in a column (the unit in the column line, a null an empty cell), then the tables `series` (name, unit, what was searched) and
+     `over_groups`; its warnings are header lines. `bench.py` reads no `statistics` answer but for the cut note.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

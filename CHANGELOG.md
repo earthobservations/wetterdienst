@@ -18,6 +18,15 @@ Types of changes:
 
 ### Added
 
+- `format=compact` of `statistics`: the groups in about half the characters of the JSON (the
+  frost days of three stations, 4,076 characters, are 2,335; mean, min and max per month of
+  three stations, 20,971, are 9,583). A header with the options as read and the totals, every
+  warning of the JSON a line of it (`extreme-flagged`, `gaps-allowed`, `ties-not-shown`, ...), a
+  table of the groups of each parameter with the station in a column and the unit in the column
+  line (a `mean` of a group that is not complete is an empty cell), and the series and the
+  statistics over their groups as tables. REST, the command line and
+  `StatisticsResult.to_compact()` have it, and keep `json` as their default. Not frozen, see
+  `docs/usage/compact.md` (GH-4513)
 - `format=compact` of `coverage`: the datasets of a network in a half to two thirds of the
   characters of its JSON (`dwd/observation` 89,184 characters, 59,313; `noaa/ghcn` 58,551, 33,604).
   A header (network, counts, how a name is written, extent) and a table `dataset
@@ -75,6 +84,10 @@ Types of changes:
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
+- **Breaking**: the MCP `statistics` tool answers `compact` (the groups of a parameter in one
+  table, about half the JSON; the 40,000 characters hold 1,268 daily groups where the JSON holds
+  375) when a call gives no `format`; its schema and description say so. A client that parses the answer as JSON passes
+  `format=json`, whose structured content is `{"result": {...}}` as before (GH-4513)
 - **Breaking**: the MCP `coverage` tool answers `compact` (a table for each dataset, a half to two
   thirds of the JSON; `noaa/ghcn` is whole with every description where the JSON was cut to 22 of
   its 232 parameters, `hourly/data` alone, and without descriptions) when a call gives no `format`; its schema and description say so, and the cut note of a

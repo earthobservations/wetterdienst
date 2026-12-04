@@ -81,14 +81,17 @@ summarize](compact.md#interpolate-and-summarize)). `wetterdienst stations --form
 and one table, a row for each station and dataset, in a half to a quarter of the characters of the JSON
 (the parameters the request resolved included; [Stations](compact.md#stations)). `wetterdienst coverage --format=compact`
 writes the datasets of a network as tables, a row for each parameter, in a half to two thirds of the characters of the JSON
-([Coverage](compact.md#coverage)); no other command has it yet.
+([Coverage](compact.md#coverage)). `wetterdienst statistics --format=compact` writes the groups of each parameter as one table with
+the station in a column, and the series and the statistics over their groups as two more, in about half the characters of the JSON
+([Statistics](compact.md#statistics)); no other command has it yet.
 
 `wetterdienst statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day
 or hour (`--aggregate`, `--by`, `--filter`, `--year-start`, `--max-missing`, `--having`, `--sort`, `--first`, `--per`,
 `--max-rows`), on the words of [Statistics](restapi.md#statistics), where the rules of the completeness are written: a
 group that is not over, or has a gap, has no mean or sum unless `--max-missing` allows it, and `searched` and `expected`
 say how many values each group has and should have. It selects the stations with `--all`, `--stations`, `--region`,
-`--name` or a point (`--latitude` and `--longitude` with `--rank` or `--distance`), and writes JSON, CSV or NDJSON.
+`--name` or a point (`--latitude` and `--longitude` with `--rank` or `--distance`), and writes JSON, CSV, NDJSON or the
+compact text (`--format=compact`).
 
 ```bash
 # the frost days of each year at Potsdam, 1961 to 1990, with their mean over the years under over_groups

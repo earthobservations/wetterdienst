@@ -601,6 +601,7 @@ def test_the_result_is_what_the_library_promises() -> None:
         "rows_of",
         "search",
         "series_dicts",
+        "to_compact",
         "to_csv",
         "to_dict",
         "to_json",

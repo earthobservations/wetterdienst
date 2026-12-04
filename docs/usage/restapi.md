@@ -1684,7 +1684,12 @@ defaults), the `window` and the `totals`: `stations_read`, `stations_with_values
 `format=csv` is one row per group with the identity of its series in front (`station_id`, `resolution`, `dataset`,
 `parameter`, the `rank`, the columns of `by`, the aggregates and their dates, `searched`, `expected`, `complete`), and
 the block in the headers; `format=ndjson` is the block, a line for each group, and an `end` line with the counts, the
-warnings and the series without their groups. Both are one body and are not streamed.
+warnings and the series without their groups. Both are one body and are not streamed. `format=compact` is
+[a text](compact.md#statistics) with the header of `values`, the options as read (`search`) and the totals
+(`search_totals`) in it, a table of the groups of each parameter with the station in a column and the unit of each
+aggregate in its column line (`groups <resolution>/<dataset>/<parameter>`), and the `series` and the `over_groups` as
+tables: about half the characters of the JSON, with every warning of it a line of the header; one body, and the MCP
+tool answers it where a call gives no `format`.
 
 | Warning | Meaning |
 | --- | --- |
@@ -1700,6 +1705,8 @@ warnings and the series without their groups. Both are one body and are not stre
 **The MCP tool** is `statistics`. Its answer is cut to 40,000 characters as `values` is, by dropping groups from the
 end in the answer's order (by rank with `per=none`), and says so: "the first 279 of 1,607 groups are returned, in the
 answer's order; `metadata.search.totals` and `over_groups` cover all of them. Narrow with `having`, `first` or `filter`."
+(in the compact text the note says "the `search_totals` line" for `metadata.search.totals`, and is the warning
+`answer-truncated` of its header)
 A tool lists at most 20 series that have a group, and says so in its own note, which is no cut to the budget: the first 20
 in the order the stations were read, or with `per=none` those with the best groups over all parameters. The totals count
 all, with `groups_returned` the groups shown, and the warning `incomplete-groups` says how many of its groups are in the
@@ -1984,7 +1991,9 @@ value in every row of two or more (`resolution`, `dataset`, often `region`) is a
 (`GET /api/coverage?provider=dwd&network=observation&format=compact`), with the cache headers of the JSON and an `ETag` of its own, revalidated as the JSON is: a
 header with the network, the counts, how a name is written and the extent, and one table `dataset <resolution>/<dataset>`
 for each dataset with a row for each parameter, a half to two thirds of the characters of the JSON
-([Coverage](compact.md#coverage)); a route is not cut, a tool is. No other route has it yet: they refuse it as an
+([Coverage](compact.md#coverage)); a route is not cut, a tool is. `statistics` answers `format=compact` too
+([Statistics](compact.md#statistics)): the header, a table of groups for each parameter, `series` and `over_groups`, about
+half the characters of the JSON, in one body of the same media type. No other route has it yet: they refuse it as an
 unknown `format`.
 
 ## Streaming

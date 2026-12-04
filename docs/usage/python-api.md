@@ -1131,7 +1131,10 @@ for the options, the twelve rules of the completeness and the answer. The reader
 its values arrive and lets its rows go, so that what is held is the groups; `ValuesResult.statistics(...)` does the same
 to a result you hold, by the same function. They return a `StatisticsResult`: `df` is one row per group with the identity
 of its series in front, `series` the report of each series with the statistics over its groups (`over_groups`), and
-`to_dict()`, `to_json()`, `to_csv()` and `to_ndjson()` write the answer as the REST API does, without its `metadata` block.
+`to_dict()`, `to_json()`, `to_csv()` and `to_ndjson()` write the answer as the REST API does, without its `metadata` block, and
+`to_compact()` writes it as [the compact text](compact.md#statistics) (the header with the provider, the licence, the options and
+the warnings recorded since the request began, a table of groups for each parameter, the series and `over_groups`; about half
+the characters of the JSON), for the stations of a request that the registry of `Wetterdienst` names.
 A text that cannot be read is a `RowSelectionError`, an option that cannot be applied to a series of the request (a sum of
 a pressure, `by="hour"` of daily values, the wide shape) a `RowSelectionRefusedError`; both are raised before a station is read.
 

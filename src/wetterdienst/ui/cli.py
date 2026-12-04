@@ -3783,11 +3783,12 @@ def kostra(
 @click.option(
     "--format",
     "fmt",
-    type=click.Choice(["json", "csv", "ndjson"], case_sensitive=False),
+    type=click.Choice(["json", "csv", "ndjson", "compact"], case_sensitive=False),
     default="json",
     help=(
-        "Output format: json (with the metadata block), csv (a row per group) or ndjson (a line per group, then the "
-        "end). Default: json"
+        "Output format: json (with the metadata block), csv (a row per group), ndjson (a line per group, then the "
+        "end) or compact (a header and a table of the groups for each parameter, a fraction of the characters of the "
+        "JSON). Default: json"
     ),
 )
 @pretty_opt
@@ -3878,7 +3879,8 @@ def statistics(
     if not result.series:
         log.warning(NO_DATA)
     output, _ = render_statistics(result, request)
-    _echo(output)
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    _echo(output, newline=request.format != "compact")
 
 
 if __name__ == "__main__":
