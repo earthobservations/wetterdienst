@@ -218,8 +218,9 @@ jobs:
   minimum-versions:
     name: Minimum dependency versions
     runs-on: ubuntu-latest
-    # the remote run took up to 53 minutes, the offline selection is a fraction of it
-    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 45 }}
+    # the remote run took up to 53 minutes; the offline selection took 42 on main and was cancelled at 45 on a slower
+    # runner (GH-4606)
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 90 }}
 
     continue-on-error: true
 

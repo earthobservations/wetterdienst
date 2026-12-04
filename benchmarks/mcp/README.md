@@ -16,8 +16,31 @@ label `233d2a0cb`, run on 2026-12-04, a secret gist,
 tiers). The `statistics` answers were about 30 % smaller for the same call (the median of 10 argument sets); the first
 request grew by about 167 tokens; in `statistics-incomplete-year-hamburg` [large] the models went on to the monthly
 dataset (5 steps in place of 3, passed 3/5), which the JSON answer did not make them do. Before it the reference was the
-comparison run of the compact `coverage` answer of #4603 (label `1b0458e7c`, 2026-12-03, reported on #4513), the base of
-that one. Before both, the reference was the comparison run of the shorter tool descriptions of #4594, the branch at
+comparison run of the compact `coverage` answer of #4603, the branch at label `1b0458e7c`, run on 2026-12-03,
+a secret gist, <https://gist.github.com/gutzbenj/06f3745c2c82f4481a06556a82e0306c>, file
+`mcpbench-results-change-feat-4513-compact-coverage-1b0458e7c-2026-12-03.json` (reported on #4603 and #4513; NO WORSE
+in both tiers: small 182 to 180 passed of 185, large 180 to 180). The `coverage` answers on identical arguments were
+about 26 % smaller, noaa/ghcn came whole at 33,604 characters where the JSON was cut, the calls whose answer was cut fell
+from 20 to 13 over all runs, and the first request grew by about 294 tokens. Before it the reference was the comparison
+run of the compact `stations` answer, with the parameters the request resolved, of #4601, the branch at label
+`28cf5a466`, run on 2026-12-03, a secret gist,
+<https://gist.github.com/gutzbenj/60390064122f2ec957d72f9db8d41c54>, file
+`mcpbench-results-change-feat-4601b-stations-compact-parameters-28cf5a466-2026-12-03.json` (reported on #4601 and
+#4513; NO WORSE in both tiers). All `stations` answers of a tier together were 41 to 42 % smaller; the `# parameters:`
+line of the text brought the wrong-name calls of the forecast cases back to the reference (an earlier run without it had 31
+more); the first request grew by about 176 tokens. Before it the reference was the comparison run of the compact
+`interpolate` and `summarize` answers of #4600, the branch at label `034d9ab0e`, run on 2026-12-03, a secret gist,
+<https://gist.github.com/gutzbenj/2d090398a09c87b81db084abd00037fd>, file
+`mcpbench-results-change-feat-4600-estimates-compact-034d9ab0e-2026-12-03.json` (reported on #4513; NO WORSE
+in both tiers). All `interpolate` answers of a tier together were 38 to 50 % smaller, and a point answer with stations went
+from 12,778 to 1,373 characters; no model called `summarize`, so it is unmeasured; the first request grew by about 257
+tokens. Before it the reference was the comparison run of the
+compact `providers` answer of #4599, the branch at label `fc0ce68a9`, run on 2026-12-02, a secret gist,
+<https://gist.github.com/gutzbenj/5475c76a50804fbd574ca0ebf35543a2>, file
+`mcpbench-results-change-feat-4599-providers-compact-fc0ce68a9-2026-12-02.json` (reported on #4513; NO WORSE
+in both tiers). The median `providers` answer went from 20,716 to 12,266 characters, and all `providers` answers of a
+tier together were 32 to 40 % smaller; the first request grew by about 118 tokens (the new `format` option). Before it the
+reference was the comparison run of the shorter tool descriptions of #4594, the branch at
 label `5a059c27d`, run on 2026-12-02, a secret gist,
 <https://gist.github.com/gutzbenj/aa7cb2ce5e0663ac38ddf1c4f0235f42>, file
 `mcpbench-results-change-feat-mcp-shorter-tool-descriptions-4594-5a059c27d-2026-12-02.json` (reported on #4319; NO WORSE

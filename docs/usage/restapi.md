@@ -1142,17 +1142,23 @@ newest run, `public, max-age=60`. The forecast of a run is served for the newest
 
 ### Kostra
 
-The heavy-rainfall statistics of the DWD (KOSTRA-DWD-2020) of the grid cell that holds a point: the depth in mm, the
+The heavy-rainfall statistics of the DWD (KOSTRA-DWD) of the grid cell that holds a point: the depth in mm, the
 intensity in l/(s ha) and the uncertainty in percent of a rain by duration and return period (see
 [KOSTRA heavy rainfall](../data/provider/dwd/kostra/index.md)):
 
 ```bash
 http localhost:7890/api/kostra latitude==52.52 longitude==13.40 duration==60 return_period==100
+http localhost:7890/api/kostra latitude==52.52 longitude==13.40 duration==60 version==2010R
 ```
 
-`latitude` and `longitude` are required. `duration` (minutes: 5 to 10080, 22 of them) reads one table of DWD; without
-it all 22 are read, 2 s the first time. The answer has the `edition`, the `cell` (`index_rc`, its `row` and `column`
-and the `latitude` and `longitude` of its centre) and the `values`, one for each duration and return period.
+`latitude` and `longitude` are required. `version` is `2020` (the current one and the default) or `2010R` (the
+previous one: a grid of 8.15 km by 8.20 km, durations up to 72 hours and DWD's depth alone, from which the intensity
+is derived, the uncertainty null); another is refused with a 422 that names these. `duration` (minutes: 5 to 10080 for 2020, 22 of
+them, 5 to 4320 for 2010R, 18) reads one table of DWD; without it all of the version's are read, 2 s the first time
+for 2020. The answer has the `version` and the `edition` (`KOSTRA-DWD-2020`), the `cell` (`index_rc`, its `row` and
+`column`, the `latitude` and `longitude` of its centre and its four `corners`) and the `values`, one for each duration
+and return period; the `metadata` block names the version too (`request.version`, `request.edition`, and the
+`provider.copyright` and the `processing_note` of the version).
 `format=csv` is the table alone. A point outside Germany and its border of about 10 km, or in a cell DWD gives no
 values for, is a 400 and no empty table; a table that does not download or read is a 502.
 
@@ -2059,7 +2065,7 @@ and where an answer cannot be reasoned about it stays out.
 | `ndjson` and `csv` of `stations` and `values` | none | no | no | Streamed station by station, before the answer is known: there is no body to tag when the headers go out. |
 | `alerts`, `storm-cells`, `auth`, `version`, `settings` | none | no | no | Alerts and storm cells are live, `auth` probes a provider, and the last two describe the instance. |
 | `station-ids` | none | no | no | The lists it reads are cached by the server, but the answer is a search over the networks that declare id columns and is not tagged. |
-| `kostra` | none | no | no | DWD's tables are static (December 2022) and the server keeps them in its own cache for a week, but the answer is not tagged: no route is cached by a client without a decision of its own. |
+| `kostra` | none | no | no | DWD's tables are static (December 2022 for 2020, March 2020 for 2010R) and the server keeps them in its own cache for a week, but the answer is not tagged: no route is cached by a client without a decision of its own. |
 | `/health`, `/ready` | `no-store` (`/ready`) | no | no | A probe is asked every time. |
 
 **The `ETag`** is a weak tag (`W/"..."`) of the body of the answer without the one thing that differs between two
