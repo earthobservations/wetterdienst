@@ -74,8 +74,8 @@ class Case:
 
 _VALUES = ("values",)
 _GEO = ("interpolate", "summarize")
-#: the plausibility checks of which the tools no longer take the mode (GH-4318)
-_UNUSED_CHECKS = ("consistency", "elevation", "floor", "relations", "source", "step", "stuck")
+#: the plausibility checks of which the tools no longer take the mode (GH-4318); `range` keeps its
+_UNUSED_CHECKS = ("consistency", "elevation", "floor", "limits", "relations", "source", "step", "stuck")
 
 CASES = [
     Case("humanize", False, "false", _VALUES, {"values": {"humanize": "false"}}, {"values": ["--humanize=false"]}),  # noqa: FBT003
@@ -368,16 +368,16 @@ def test_cli_environment_sets_the_option(monkeypatch: pytest.MonkeyPatch, case: 
 
 
 #: the query parameters of a route that its tool does not take, by tool: the three that leave a station out, which a
-#: model never used (GH-4471), and the thirteen that no model passed in the benchmark (GH-4318, `wigos_id` is not one).
-#: The tool lets them go at the server's value and refuses any other (`test_mcp_slim_schemas.py`); the server's
-#: `WD_TS_*` variable still sets them for a call that gives none, which `test_mcp_environment_sets_the_option` holds
+#: model never used (GH-4471), and the twelve that no plain request needs (GH-4318; `wigos_id`, `convert_units` and
+#: `num_additional_stations` stay). The tool lets them go at the server's value and refuses any other
+#: (`test_mcp_slim_schemas.py`); the server's `WD_TS_*` variable still sets them for a call that gives none, which
+#: `test_mcp_environment_sets_the_option` holds
 _NOT_MCP_ARGUMENTS = frozenset(
     {("skip_empty", "values"), ("skip_threshold", "values"), ("skip_criteria", "values")}
-    | {(name, "values") for name in ("convert_units", "limits", "station_window_end_buffer")}
+    | {(name, "values") for name in ("limits", "station_window_end_buffer")}
     | {(f"plausibility_{check}", "values") for check in _UNUSED_CHECKS}
     | {("station_window_end_buffer", "stations")}
-    | {("convert_units", tool) for tool in _GEO}
-    | {(name, tool) for name in ("min_gain_of_value_pairs", "num_additional_stations") for tool in _GEO}
+    | {("min_gain_of_value_pairs", tool) for tool in _GEO}
     | {("use_nearby_station_distance", "interpolate")}
 )
 

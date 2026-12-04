@@ -178,15 +178,15 @@ Types of changes:
   `glossary` and `auth`, the `lists` and `periods` notes) is left to them. The `values` tool's
   description now says what `quality_flags` holds. REST, the command line and Python are
   unchanged (GH-4319)
-- **Breaking**: the MCP tools no longer take 13 options that no model passed in 7,912 calls of
-  the benchmark: `station_window_end_buffer` (`stations`, `values`), `convert_units` (`values`,
-  `interpolate`, `summarize`), `limits` and `plausibility_consistency`, `_elevation`, `_floor`,
-  `_relations`, `_source`, `_step` and `_stuck` (`values`), `min_gain_of_value_pairs` and
-  `num_additional_stations` (`interpolate`, `summarize`), `use_nearby_station_distance`
-  (`interpolate`). A call that sends one as `null`, or as the value the server itself uses, is
-  answered as one without it; any other value is a tool error that says what the server does. To
-  set one, call the REST API (`/api/v1/values?convert_units=false`). The input schemas are 6,116 of
-  55,096 characters shorter. REST, the command line and Python are unchanged (GH-4318)
+- **Breaking**: the MCP tools no longer take 12 options that no plain request needs or a kept
+  option covers: `station_window_end_buffer` (`stations`, `values`), `limits` and the modes
+  `plausibility_limits`, `_consistency`, `_elevation`, `_floor`, `_relations`, `_source`, `_step`
+  and `_stuck` (`values`; `plausibility` and `plausibility_range` stay), `min_gain_of_value_pairs`
+  (`interpolate`, `summarize`) and `use_nearby_station_distance` (`interpolate`). A call that sends
+  one as `null`, or as the value the server itself uses, is answered as one without it; any other
+  value is a tool error that says what the server does. To set one, call the REST API
+  (`/api/v1/values?limits=...`). The input schemas are 5,348 of 55,096 characters shorter. REST,
+  the command line and Python are unchanged (GH-4318)
 
 ### Fixed
 
