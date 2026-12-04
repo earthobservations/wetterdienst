@@ -317,8 +317,11 @@ def test_the_bounds_are_in_the_schema_of_the_routes(client: TestClient) -> None:
                 assert bound["anyOf"][0]["maximum"] == MAX_STATION_DISTANCE, (route, name)
 
 
-def test_the_bounds_hold_for_the_mcp_tools() -> None:
-    """The MCP tools are the routes, and carry their bounds in their input schema."""
+def test_the_mcp_tools_take_neither_option_and_so_need_no_bound() -> None:
+    """The tools do not take the two options (GH-4318): any value but the server's is refused.
+
+    The bounds are the routes', held above; the tools carry none because they carry neither option.
+    """
     pytest.importorskip("fastmcp")
     import asyncio  # noqa: PLC0415
 
@@ -333,8 +336,8 @@ def test_the_bounds_hold_for_the_mcp_tools() -> None:
     tools = asyncio.run(_tools())
     for tool in ("interpolate", "summarize"):
         properties = tools[tool]["properties"]
-        assert properties["num_additional_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, tool
-        assert properties["min_gain_of_value_pairs"]["exclusiveMinimum"] == 0, tool
+        assert "num_additional_stations" not in properties, tool
+        assert "min_gain_of_value_pairs" not in properties, tool
 
 
 # --- the search for a group of stations -------------------------------------------------------------------------

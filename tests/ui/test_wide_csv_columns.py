@@ -165,7 +165,9 @@ def test_the_streamed_wide_csv_is_the_plain_one_but_for_the_empty_columns(option
 
     assert streamed.height == 9
     assert streamed.equals(_without_empty_columns(_cli_csv(**options)))
-    assert streamed.equals(_without_empty_columns(_tool_csv(**options)))
+    # the tool takes no `convert_units` (GH-4318): REST, the command line and the library are held to each other there
+    if "convert_units" not in options:
+        assert streamed.equals(_without_empty_columns(_tool_csv(**options)))
     if options == WIDE:
         assert streamed.equals(_without_empty_columns(_library_csv()))
 

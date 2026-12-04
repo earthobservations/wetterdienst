@@ -289,7 +289,7 @@ releases after a `/api/v2` exists is written down and not held by a test.
 The endpoint is `/mcp/v1`, and `/mcp` is its alias for the current version, as `/api` is for `/api/v1`. The tools
 are the REST routes, generated from them: a tool has the name given in the table of the [MCP page](mcp.md#the-tools),
 the arguments are the query parameters of its route with the same names but for those only REST needs (`pretty`, the
-size and scale of an image) and the skip options of `values`, which models did not use (see below), and the answer is
+size and scale of an image), the skip options of `values` and 13 more options, which models did not use (see below), and the answer is
 the REST answer, but for the `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` and `coverage` tools, whose `format` defaults
 to `compact` where the REST API's is `json` (see below).
 
@@ -302,7 +302,11 @@ to `compact` where the REST API's is `json` (see below).
   data answer. A `width`, `height` or `scale` with a value and a `format` the tool does not offer (a chart format
   among them, which the tools no longer offer) are refused, naming the formats the tool answers. The same holds for
   `skip_empty`, `skip_threshold` and `skip_criteria` of `values` (GH-4471), dropped because models did not use them:
-  `null` or the value the server itself uses is let go, any other value is refused with what the server does. The
+  `null` or the value the server itself uses is let go, any other value is refused with what the server does. So do
+  the 13 options of the same kind that no model passed in the benchmark (GH-4318): `station_window_end_buffer`,
+  `convert_units`, `limits`, `min_gain_of_value_pairs`, `num_additional_stations`, `use_nearby_station_distance` and the
+  modes of the checks `consistency`, `elevation`, `floor`, `relations`, `source`, `step` and `stuck`
+  (`plausibility_<check>`). The
   `values` tool answers `compact` where a call gives no `format` (GH-4445), and so do the `providers` tool and the
   `stations`, `statistics`, `interpolate`, `summarize` and `coverage` tools (GH-4513); `format=json` gives the JSON (of `stations`,
   `statistics`, `interpolate`, `summarize` and `coverage` as `{"result": {...}}`), and the REST API, the command line and Python keep `json`. Those changes are breaks of

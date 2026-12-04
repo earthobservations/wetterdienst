@@ -368,17 +368,35 @@ _EXCLUDE_PATTERNS = (
     r"^/api(/v1)?/radar/",
 )
 
+#: the options the tools no longer take because the benchmark never saw a model pass them (GH-4318, 7,912 tool calls),
+#: and what each did, to say what a refused one was. `wigos_id` is not among them: `station_ids` is the tool that takes
+#: it and its description says to pass it. The value a call may still send is the server's own (`_server_options`)
+_UNUSED_OPTIONS = {
+    "station_window_end_buffer": "set how many days after its published end a station still counted for the window",
+    "convert_units": "switched the conversion of values to the unit targets on or off",
+    "limits": "set bounds of your own per parameter for the plausibility check `limits`",
+    "min_gain_of_value_pairs": "set the relative gain in value pairs that another station had to bring to be added",
+    "num_additional_stations": "set how many stations were added after the gain was no longer reached",
+    "use_nearby_station_distance": "set the distance (km) within which a station's own values were used directly",
+    **{
+        f"plausibility_{check}": f"set the mode of the plausibility check `{check}` (hard nulls a value, soft flags it)"
+        for check in ("elevation", "stuck", "consistency", "source", "step", "relations")
+    },
+    "plausibility_floor": "set the mode of the plausibility check `floor` (hard sets a value to 0.0, soft flags it)",
+}
+
 #: the query parameters of the REST routes that no tool takes (GH-4318): the size and scale of a chart image, which a
-#: model that reads JSON has no use for, and `pretty`, which is whitespace; and the three options of `skip_empty`
-#: (GH-4471), which models did not use. A call that sends one is let go only
-#: where it means nothing (`pretty` at any value, the others as `null`, the default they had) and only by a tool whose
-#: route took it (`_Route.rest_only`); a `width`, `height` or `scale` with a value is refused, since it may mean
+#: model that reads JSON has no use for, and `pretty`, which is whitespace; the three options of `skip_empty`
+#: (GH-4471), which models did not use; and the thirteen of `_UNUSED_OPTIONS` (GH-4318), which no model passed in 7,912
+#: calls of the benchmark. A call that sends one is let go only
+#: where it means nothing (`pretty` at any value, the image options as `null`, the default they had) and only by a tool
+#: whose route took it (`_Route.rest_only`); a `width`, `height` or `scale` with a value is refused, since it may mean
 #: something else to the model (`height` for `elevation`), and a chart format is refused too (`_CHART_FORMATS`), and
-#: so is a skip option that is not what the server does. The set is only a list of names to look for: what a tool
-#: drops is what its route has of them, and `tests/ui/test_mcp_slim_schemas.py` holds the routes that have them, and
-#: what they mean, to a table.
+#: so is a skip option or an unused one that is not what the server does. The set is only a list of names to look for:
+#: what a tool drops is what its route has of them, and `tests/ui/test_mcp_slim_schemas.py` holds the routes that have
+#: them, and what they mean, to a table.
 _REST_ONLY_ARGUMENTS = frozenset(
-    {"pretty", "width", "height", "scale", "skip_empty", "skip_threshold", "skip_criteria"}
+    {"pretty", "width", "height", "scale", "skip_empty", "skip_threshold", "skip_criteria", *_UNUSED_OPTIONS}
 )
 
 #: what the three size options of a chart image are, to say what a refused one was
@@ -446,27 +464,11 @@ def _short(option: str, tools: str, of: str, text: str) -> _ShortDescription:
     return _ShortDescription(option, tuple(tools.split()), of, text)
 
 
-# what each plausibility check judges, as its REST description says (`model/plausibility_modes.py`, `ui/core.py`), and
-# the fingerprint of that description (`_ShortDescription.of`)
+# what each plausibility check that a tool takes the mode of judges, as its REST description says
+# (`model/plausibility_modes.py`, `ui/core.py`), and the fingerprint of that description (`_ShortDescription.of`)
 _PLAUSIBILITY_CHECKS = {
     "range": ("ef6fceab89b6", "a reading outside the physical range of its parameter"),
-    "elevation": ("9ab1bfe1a753", "a station pressure the barometric formula does not expect at its elevation"),
-    "stuck": ("bf9e0104efa5", "a sensor that held one value over a period it should not have"),
-    "consistency": ("657a42b7083b", "a reading that another parameter of the same file contradicts"),
-    "floor": ("786f89957ea2", "a model value a little below the floor of its quantity"),
     "limits": ("b70584a2cc97", "a reading outside the bounds `limits` sets"),
-    "source": ("52f29c8d2e91", "a value the source marks as erroneous or doubtful in its own quality flag"),
-    "step": (
-        "472a03acfb82",
-        "a change between consecutive readings beyond what the weather does, or a reading that jumps away and back",
-    ),
-    "relations": (
-        "0a5a4188d0bb",
-        (
-            "two readings of one file that contradict each other (a maximum below the mean, a dew point above the "
-            "air temperature), or a day of sunshine longer than the day"
-        ),
-    ),
 }
 
 
@@ -477,12 +479,7 @@ def _plausibility_description(check: str) -> str:
     network does with a mode is said once, by `plausibility`.
     """
     hard = hard_means(check).split(" and keeps the number")[0].replace(" the value", " it")
-    text = f"Mode of the check `{check}` ({_PLAUSIBILITY_CHECKS[check][1]}): `hard` {hard}, `soft` keeps and flags it."
-    if check == "source":
-        text += " Where a source has two levels, its suspect level stays flagged even with hard."
-    if check == "relations":
-        text += " Both readings of a pair are flagged."
-    return text
+    return f"Mode of the check `{check}` ({_PLAUSIBILITY_CHECKS[check][1]}): `hard` {hard}, `soft` keeps and flags it."
 
 
 #: the parameter descriptions of the tools' input schemas in place of the REST ones (GH-4318). Every token of a
@@ -498,7 +495,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     # `parameters` has one change, `_TEXT_OR_LIST`: its sentence is the REST one but for the list in place of
     # "comma-separated", and its type takes a text too (GH-4319). So has `stations`, whose example is a list (GH-4318)
     # The options that select stations by place, name and window (`periods`, `name`, `rank`, `region`, `latitude`,
-    # `longitude`, `distance`, `timestamp`, `station_window_end_buffer`, `with_metadata`) keep theirs too: with short
+    # `longitude`, `distance`, `timestamp`, `with_metadata`) keep theirs too: with short
     # ones Haiku did the same about twice as often, which their REST texts brought back to main's level (two runs of
     # 185, 2026-11-29 on #4318)
     _short(
@@ -507,12 +504,6 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "31a92d169612",
         "Unit per quantity (a parameter's `unit_type` in `glossary`), e.g. {'speed': 'knots', 'duration': 'minute'}; "
         "one left out keeps its default. A wrong unit's error lists its quantity's units.",
-    ),
-    _short(
-        "convert_units",
-        "interpolate summarize values",
-        "279cf9c19a1a",
-        "Convert values to the unit targets: the defaults, overridden per quantity by `unit_targets`.",
     ),
     _short(
         "humanize",
@@ -575,16 +566,6 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "`compact` is a table of the stations, half the JSON or less. "
         f"Default of this tool: {STATIONS_TOOL_FORMAT}; pass json only when the JSON is needed. One body in every "
         "format: a request estimated above the server's row limit (`rows`) is refused.",
-    ),
-    _short(
-        "limits",
-        "values",
-        "1c5514bde1e4",
-        "Bounds for the check `limits`, a JSON object `{name: [low, high]}`, e.g. "
-        '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}. A key is a canonical parameter '
-        "name (every dataset that serves it) or `resolution/dataset/parameter` (that dataset only, which wins). Bounds "
-        "are in the returned unit; either may be null, not both; `low` may not exceed `high`. A value outside follows "
-        "`plausibility_limits`.",
     ),
     _short(
         "plausibility",
@@ -667,24 +648,6 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "The same for a parameter that decorrelates faster, such as precipitation, at hourly resolution (times 0.75 at "
         "minute resolutions, 1.5 at 6-hourly and subdaily, 2 from daily upwards). Default 20 unless the server sets "
         "another.",
-    ),
-    _short(
-        "use_nearby_station_distance",
-        "interpolate",
-        "216747493788",
-        "Use a nearby station's values directly when it is within this distance (km) of the target.",
-    ),
-    _short(
-        "min_gain_of_value_pairs",
-        "interpolate summarize",
-        "27f6acfc0546",
-        "Minimum relative gain in value pairs required to add another interpolation station.",
-    ),
-    _short(
-        "num_additional_stations",
-        "interpolate summarize",
-        "3fd66f7519c0",
-        "Number of additional nearby stations to consider for interpolation.",
     ),
     _short(
         "aggregate",
@@ -1095,8 +1058,8 @@ dataset's `parameters`): a table `dataset <resolution>/<dataset>` per dataset, a
 `# extent:` where its stations are (one header line where all datasets share it) and `# column: value` that \
 column's value in every row. A column that is missing is null in every row.
 
-`unit` of a parameter is the unit its `values` come back in when the request gives no `unit_targets` or \
-`convert_units` (`degree_celsius`, never Kelvin; `percent` for a percentage); `unit_source` is the unit the \
+`unit` of a parameter is the unit its `values` come back in when the request gives no `unit_targets` \
+(`degree_celsius`, never Kelvin; `percent` for a percentage); `unit_source` is the unit the \
 provider publishes it in: an empty cell or no column means the same as `unit`. A `unit_targets` changes what \
 `values` return, not this answer.
 
@@ -1448,13 +1411,15 @@ def _equals_server(given: Any, server: Any) -> bool:  # noqa: ANN401
                 return server
             return spelled in _FALSE_SPELLINGS and not server
         return isinstance(given, bool) and given == server
-    if isinstance(server, float):
+    if isinstance(server, int | float):
         if isinstance(given, str):
             try:
                 return float(given) == server
             except ValueError:
                 return False
         return isinstance(given, int | float) and not isinstance(given, bool) and given == server
+    if isinstance(server, dict):
+        return isinstance(given, dict) and given == server
     return isinstance(given, str) and given == server
 
 
@@ -1490,6 +1455,83 @@ def _refused_skip_options(tool: str, arguments: dict[str, Any], route: _Route) -
     ]
 
 
+def _server_options() -> dict[str, Any]:
+    """Give what the server does with each option of `_UNUSED_OPTIONS` when a call gives none: `Options()`'s value.
+
+    Read for each call that sends one, as `_server_skip_options` is, and for the same reason. Where the settings cannot
+    be read (a malformed `WD_TS_*`, which the route refuses) the defaults of wetterdienst stand in.
+    """
+    from pydantic import ValidationError  # noqa: PLC0415
+    from pydantic_settings import SettingsError  # noqa: PLC0415
+
+    from wetterdienst import Options  # noqa: PLC0415
+
+    try:
+        options = Options()
+    except (ValidationError, SettingsError):
+        options = Options.model_construct()
+    server: dict[str, Any] = {
+        "station_window_end_buffer": options.station_window_end_buffer,
+        "convert_units": options.convert_units,
+        "limits": {name: list(bounds) for name, bounds in options.limits.items()},
+        "min_gain_of_value_pairs": options.geo_min_gain_of_value_pairs,
+        "num_additional_stations": options.geo_num_additional_stations,
+        "use_nearby_station_distance": options.geo_use_nearby_station_distance,
+    }
+    for name in _UNUSED_OPTIONS:
+        if name.startswith("plausibility_"):
+            server[name] = getattr(options.plausibility, name.removeprefix("plausibility_"))
+    return server
+
+
+def _unused_state(name: str, server: dict[str, Any]) -> str:
+    """Say what the server does with an option of `_UNUSED_OPTIONS`, which the tool cannot change."""
+    value = server[name]
+    if name == "station_window_end_buffer":
+        if value is None:
+            return "This server keeps a station by the rule of its resolution (2 days, 62 for monthly, 732 for annual)."
+        return f"This server keeps a station for {value} days after its published end."
+    if name == "convert_units":
+        return "This server converts values to the unit targets." if value else "This server does not convert values."
+    if name == "limits":
+        return "This server sets no bounds of its own." if not value else "This server sets bounds of its own."
+    if name == "use_nearby_station_distance":
+        return f"This server uses {value} km." if value is not None else "This server uses no such distance."
+    if name.startswith("plausibility_"):
+        return (
+            f"This server judges `{name.removeprefix('plausibility_')}` {value}, unless `plausibility` says otherwise."
+        )
+    return f"This server uses {value}."
+
+
+def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route) -> list[str]:
+    """Name each option of `_UNUSED_OPTIONS` that a call gives a value other than the server's (GH-4318).
+
+    `null` and the value the server itself uses mean nothing, so the call is answered as one without. Any other value
+    is refused: the call would be answered with what the server does, not with what it asked for. A mode of a
+    plausibility check at the server's value is also refused where the call sets another `plausibility` for every
+    check, since the check would then follow that one and not its own. The refusal says what the server does, and that
+    the REST API takes the option.
+    """
+    names = [name for name in sorted(route.rest_only & _UNUSED_OPTIONS.keys()) if arguments.get(name) is not None]
+    if not names:
+        return []
+    server = _server_options()
+    every = arguments.get("plausibility")
+
+    def is_let_go(name: str) -> bool:
+        if not _equals_server(arguments[name], server[name]):
+            return False
+        return not (name.startswith("plausibility_") and every is not None and every != server[name])
+
+    return [
+        f"{name} is not an argument of {tool}: it {_UNUSED_OPTIONS[name]}, and the tool no longer takes it. "
+        f"{_unused_state(name, server)} To get the result asked for, call the REST API: {route.path} takes {name}."
+        for name in names
+        if not is_let_go(name)
+    ]
+
+
 def _holds_object(value: Any) -> bool:  # noqa: ANN401
     """Tell whether a value of an argument is an object, or a list that holds one at any depth."""
     if isinstance(value, dict):
@@ -1517,7 +1559,8 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
     `html`, `png`, ..., with where the charts are, instead of the REST answer the call would otherwise get).
 
     GH-4471 took `skip_empty`, `skip_threshold` and `skip_criteria` out of `values` the same way: let go as `null` or
-    at the value the server uses, refused at any other, with what to do instead (`_refused_skip_options`).
+    at the value the server uses, refused at any other, with what to do instead (`_refused_skip_options`). So did
+    GH-4318 with thirteen options no model passed (`_UNUSED_OPTIONS`, `_refused_unused_options`).
 
     So is an object (or a list that holds one) for an argument that is no object (GH-4453): FastMCP sends it as one
     query parameter for each key, so `shape={"format": "png"}` asked the route for `format=png`, past the refusal of
@@ -1552,6 +1595,8 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
                 refused += _refused_image_options(tool.name, arguments, taken, route)
                 # and those of GH-4471, where they are what the server does
                 refused += _refused_skip_options(tool.name, arguments, route)
+                # and the thirteen options no model passed (GH-4318)
+                refused += _refused_unused_options(tool.name, arguments, route)
                 # `format` has its refusal; an argument that is an object is sent as its JSON (`_send_objects_as_json`)
                 objects = _object_arguments(tool.parameters)
                 refused += [

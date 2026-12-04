@@ -86,7 +86,7 @@ the command line and Python are unchanged.
 
 The routes of the precipitation radar (`/api/v1/radar/frames` and `/radar/frame`, map images for a page to draw) are no tools.
 
-An argument that is a mapping (`unit_targets`, `limits`, `interpolation_station_distance`,
+An argument that is a mapping (`unit_targets`, `interpolation_station_distance`,
 `summary_station_distance`) is advertised as an object, and an assistant gives it as one:
 `unit_targets={"temperature": "degree_fahrenheit"}`. The server sends the REST API its JSON text, which is what the
 query parameter takes (`?unit_targets={"temperature": "degree_fahrenheit"}`), so the object and the JSON text of it
@@ -149,7 +149,7 @@ object itself.
 ### What a tool does not take
 
 A tool is its REST route without the options that only the REST API needs, which a model reading JSON cannot use and
-which were part of the tool list of every session (the skip options of `values` are named below): `pretty`, the `width`,
+which were part of the tool list of every session (the skip options of `values` and 13 more options are named below): `pretty`, the `width`,
 `height` and `scale` of an image, and the formats of a chart (`html`, `png`, `jpg`, `svg`, `pdf`). Nothing else is
 dropped (the `left`, `right`, `top` and `bottom` of a station box are arguments of the tools as they were). Charts are
 gone from the tools: a client that needs a picture calls the REST API, which draws one at `/api/v1/stations`, `/values`,
@@ -174,7 +174,7 @@ keeps working where it can. Where the tool's route took the option:
   the provider.
 - an object (or a list that holds one) for an argument that takes none, such as `shape={"format": "png"}`, is a tool
   error that names the argument: an object is read as arguments of its own, which would go past the refusal of the
-  format. An empty object is refused too; `limits`, `unit_targets` and the station distances take objects. `pretty`
+  format. An empty object is refused too; `unit_targets` and the station distances take objects. `pretty`
   stays let go, whatever it is given.
 
 The option is an unknown argument, refused as above, for a tool whose route never took it (`pretty` for `glossary`).
@@ -205,6 +205,20 @@ The description of a tool is a text of its own as well (`_TOOL_DESCRIPTIONS` in 
 than the docstring of the REST route it is made from: it leaves out what the instructions and the options' descriptions
 say already, and keeps what only it says (how to read a `values` answer, what `coverage`, `auth` and `providers`
 return, what an empty or a cut answer means). The REST API and its OpenAPI document keep the docstring.
+
+Thirteen more options are not arguments of the tools, since no model passed one in 7,912 calls of the benchmark and they
+were part of the tool list of every session: `station_window_end_buffer` (`stations`, `values`), `convert_units`
+(`values`, `interpolate`, `summarize`), `limits` and the modes of the plausibility checks `plausibility_consistency`,
+`plausibility_elevation`, `plausibility_floor`, `plausibility_relations`, `plausibility_source`, `plausibility_step`
+and `plausibility_stuck` (`values`), `min_gain_of_value_pairs` and `num_additional_stations` (`interpolate`,
+`summarize`) and `use_nearby_station_distance` (`interpolate`). What a tool does with them is what the server does: its
+`WD_TS_*` settings, by default the buffer of the resolution, converted values, no bounds of your own and the modes of
+the checks as documented. `plausibility` (one mode for every check), `plausibility_range` and `plausibility_limits`,
+the station distances and `wigos_id` stay. A call that sends one of the 13 as `null`, or as the value the server itself
+uses, is answered as one without it; any other value is a tool error that says what the server does and that the REST
+API takes the option (`/api/v1/values?convert_units=false`), as do the command line and Python, which are unchanged. A
+mode of a check at the server's value is refused where the call sets another `plausibility`, since the check would
+then follow that one.
 
 ## A forecast starts at now
 

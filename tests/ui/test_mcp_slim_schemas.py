@@ -8,7 +8,8 @@ them. A call that still sends one is answered or refused as `ui.mcp._refuse_unkn
 value and `width`, `height` and `scale` as `null` (the default they had) are let go, by a tool whose route took them; a
 `width`, `height` or `scale` with a value, and a `format` the tool does not offer, are refused, with every other
 refusal of the call in the same error. `skip_empty`, `skip_threshold` and `skip_criteria` (`values`, GH-4471) are let
-go as `null` or as the value the server uses (its `WD_TS_SKIP_*`) and refused at any other.
+go as `null` or as the value the server uses (its `WD_TS_SKIP_*`) and refused at any other; so are the thirteen options
+no model passed in the benchmark (`_UNUSED_OPTIONS`, GH-4318).
 
 Offline: the REST app is stood in for by one that answers every route with a csv and records the request it got, so
 that what is held is what the tool sends.
@@ -36,6 +37,7 @@ from wetterdienst.ui.mcp import (
     _CHART_TOOLS,
     _REST_ONLY_ARGUMENTS,
     _TOOL_NAMES,
+    _UNUSED_OPTIONS,
     _routes_of_tools,
     build_mcp_server,
 )
@@ -159,15 +161,47 @@ def test_the_tools_that_the_refusal_points_to_rest_for_are_those_whose_route_dra
 
 # --- the options a call may still send -------------------------------------------------------------------------------
 
+#: the checks of which the tools no longer take the mode (GH-4318); `range` and `limits` keep theirs
+_UNUSED_CHECKS = ("consistency", "elevation", "floor", "relations", "source", "step", "stuck")
+
 #: the options of `_REST_ONLY_ARGUMENTS` each route has, as the tools were made before GH-4318 and as the REST API has
 #: them still. A route that later gets an option of one of these names does not have it dropped from its tool without
 #: a failing test: `test_the_names_are_dropped_where_the_table_says_and_mean_what_they_did` is it, until someone has
 #: read what the option means
 _OLD_OPTIONS_OF_TOOL: dict[str, set[str]] = {
-    "stations": {"pretty", "width", "height", "scale"},
-    "values": {"pretty", "width", "height", "scale", "skip_empty", "skip_threshold", "skip_criteria"},
-    "interpolate": {"pretty", "width", "height", "scale"},
-    "summarize": {"pretty", "width", "height", "scale"},
+    "stations": {"pretty", "width", "height", "scale", "station_window_end_buffer"},
+    "values": {
+        "pretty",
+        "width",
+        "height",
+        "scale",
+        "skip_empty",
+        "skip_threshold",
+        "skip_criteria",
+        "station_window_end_buffer",
+        "convert_units",
+        "limits",
+        *(f"plausibility_{check}" for check in _UNUSED_CHECKS),
+    },
+    "interpolate": {
+        "pretty",
+        "width",
+        "height",
+        "scale",
+        "convert_units",
+        "min_gain_of_value_pairs",
+        "num_additional_stations",
+        "use_nearby_station_distance",
+    },
+    "summarize": {
+        "pretty",
+        "width",
+        "height",
+        "scale",
+        "convert_units",
+        "min_gain_of_value_pairs",
+        "num_additional_stations",
+    },
     "coverage": {"pretty"},
     "providers": {"pretty"},
     "station_ids": {"pretty"},
@@ -199,6 +233,14 @@ _MEANING = {
         "Aggregation over the requested parameters' coverage: min, mean or max. "
         "Default: the server's WD_TS_SKIP_CRITERIA if set, else min."
     ),
+    # the options of GH-4318: the start of what the REST API says of each, which its description must begin with
+    "station_window_end_buffer": "How many days after the end its catalogue publishes a station is still kept",
+    "convert_units": "Convert values to the unit targets: the defaults, overridden per quantity by unit_targets.",
+    "limits": "Bounds you set per parameter, `{name: [low, high]}`, for the plausibility check `limits`.",
+    "min_gain_of_value_pairs": "Minimum relative gain in value pairs required to add another interpolation station",
+    "num_additional_stations": "Number of additional nearby stations to consider for interpolation.",
+    "use_nearby_station_distance": "Use a nearby station's values directly when it is within this distance (km)",
+    **{f"plausibility_{check}": f"What the check `{check}` does to " for check in _UNUSED_CHECKS},
 }
 
 
@@ -213,7 +255,7 @@ def test_the_names_are_dropped_where_the_table_says_and_mean_what_they_did() -> 
         route = _query_parameters(name)
         assert set(route) & _REST_ONLY_ARGUMENTS == expected, name
         for option in expected:
-            assert route[option]["description"] == _MEANING[option], (name, option)
+            assert route[option]["description"].startswith(_MEANING[option]), (name, option)
     routes = _routes_of_tools(restapi.app.openapi())
     assert {name: set(route.rest_only) for name, route in routes.items()} == _OLD_OPTIONS_OF_TOOL
     assert {name: route.path for name, route in routes.items()} == {
@@ -782,3 +824,320 @@ def test_the_values_tool_says_what_with_metadata_adds_in_one_clause() -> None:
     route = next(op for path, op in restapi.app.openapi()["paths"].items() if path.endswith("/values"))["get"]
     assert "metadata.parameters" in route["description"]
     assert "unit of every parameter" in tools["stations"].input_schema["properties"]["with_metadata"]["description"]
+
+
+# --- the options no model passed (GH-4318) ---------------------------------------------------------------------------
+
+#: the tools of each option and the value the server uses with no setting, which a call may still send
+_UNUSED_OF_TOOL = {
+    "stations": {"station_window_end_buffer"},
+    "values": {"station_window_end_buffer", "convert_units", "limits", *(f"plausibility_{c}" for c in _UNUSED_CHECKS)},
+    "interpolate": {
+        "convert_units",
+        "min_gain_of_value_pairs",
+        "num_additional_stations",
+        "use_nearby_station_distance",
+    },
+    "summarize": {"convert_units", "min_gain_of_value_pairs", "num_additional_stations"},
+}
+_UNUSED_DEFAULTS = {
+    "convert_units": True,
+    "limits": {},
+    "min_gain_of_value_pairs": 0.1,
+    "num_additional_stations": 3,
+    "use_nearby_station_distance": 1.0,
+    "plausibility_consistency": "hard",
+    "plausibility_elevation": "hard",
+    "plausibility_floor": "hard",
+    "plausibility_relations": "soft",
+    "plausibility_source": "soft",
+    "plausibility_step": "soft",
+    "plausibility_stuck": "soft",
+}
+
+
+def _call_of(tool: str) -> dict[str, Any]:
+    return _VALUES_CALL if tool == "values" else _required(tool)
+
+
+def test_the_table_of_unused_options_is_the_options_the_routes_have_of_it() -> None:
+    """Every option of the table is in a route that has it, and no route has an option it lacks (`wigos_id` stays)."""
+    held = {name for tool in _UNUSED_OF_TOOL for name in _UNUSED_OF_TOOL[tool]}
+    assert held == set(_UNUSED_OPTIONS)
+    for tool in _TOOL_NAMES.values():
+        assert set(_query_parameters(tool)) & set(_UNUSED_OPTIONS) == _UNUSED_OF_TOOL.get(tool, set()), tool
+
+
+def test_no_tool_schema_instruction_or_description_names_an_unused_option() -> None:
+    """The thirteen are in no input schema, and no text of a tool or of the instructions names one (but `limits`)."""
+    server = build_mcp_server(restapi.app)
+
+    for name, tool in _tools().items():
+        properties = tool.input_schema.get("properties", {})
+        assert not set(_UNUSED_OPTIONS) & set(properties), name
+        for option in set(_UNUSED_OPTIONS) - {"limits"}:
+            assert option not in (tool.description or ""), (name, option)
+            for parameter, schema in properties.items():
+                # the one reference that is left is the window of `stations` and `values`, which names its buffer
+                if parameter == "timestamp" and option == "station_window_end_buffer":
+                    continue
+                assert option not in json.dumps(schema), (name, parameter, option)
+    for option in set(_UNUSED_OPTIONS) - {"limits"}:
+        assert option not in (server.instructions or ""), option
+
+
+def test_wigos_id_stays_in_the_tools_that_took_it() -> None:
+    """`station_ids` is told to be passed `wigos_id`, and its text says so: the option is not among the dropped."""
+    assert "wigos_id" not in _UNUSED_OPTIONS
+    for tool in ("stations", "values", "station_ids"):
+        assert "wigos_id" in _tools()[tool].input_schema["properties"], tool
+    assert "wigos_id" in _tools()["station_ids"].description
+
+
+def test_the_unused_options_are_let_go_as_null_or_at_the_value_the_server_uses_and_are_not_sent() -> None:
+    """A client that fills in the old schema's defaults is not refused, and the route never sees one of them."""
+    for tool, names in _UNUSED_OF_TOOL.items():
+        app, seen = _stand_in()
+        base = _call_of(tool)
+        defaults = {name: _UNUSED_DEFAULTS[name] for name in names if name in _UNUSED_DEFAULTS}
+        calls = [
+            (tool, base),
+            (tool, {**base, **defaults}),
+            (tool, {**base, **dict.fromkeys(names)}),
+        ]
+
+        answers = _calls(app, calls)
+
+        for result, _ in answers:
+            assert not result.is_error, (tool, result.content)
+            assert result.content[0].text == answers[0][0].content[0].text
+        assert all(request == seen[0] for request in seen), tool
+        assert not set(_UNUSED_OPTIONS) & set(seen[0]), tool
+
+
+def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
+    """`"true"`, `"3"` and `"0.1"` are read as the route reads a query parameter: let go, as the numbers are."""
+    app, seen = _stand_in()
+    sent = {"convert_units": "true", "min_gain_of_value_pairs": "0.1", "num_additional_stations": "3"}
+
+    ((result, _),) = _calls(app, [("summarize", {**_required("summarize"), **sent})])
+
+    assert not result.is_error, result.content
+    assert not set(sent) & set(seen[0])
+
+
+@pytest.mark.parametrize(
+    ("tool", "option", "value", "was", "state"),
+    [
+        (
+            "stations",
+            "station_window_end_buffer",
+            5,
+            "set how many days after its published end a station still counted for the window",
+            "This server keeps a station by the rule of its resolution (2 days, 62 for monthly, 732 for annual).",
+        ),
+        (
+            "values",
+            "convert_units",
+            False,
+            "switched the conversion of values to the unit targets on or off",
+            "This server converts values to the unit targets.",
+        ),
+        (
+            "values",
+            "limits",
+            {"temperature_air_mean_2m": [-30, 45]},
+            "set bounds of your own per parameter for the plausibility check `limits`",
+            "This server sets no bounds of its own.",
+        ),
+        (
+            "interpolate",
+            "min_gain_of_value_pairs",
+            0.5,
+            "set the relative gain in value pairs that another station had to bring to be added",
+            "This server uses 0.1.",
+        ),
+        (
+            "summarize",
+            "num_additional_stations",
+            7,
+            "set how many stations were added after the gain was no longer reached",
+            "This server uses 3.",
+        ),
+        (
+            "interpolate",
+            "use_nearby_station_distance",
+            0,
+            "set the distance (km) within which a station's own values were used directly",
+            "This server uses 1.0 km.",
+        ),
+        (
+            "values",
+            "plausibility_step",
+            "hard",
+            "set the mode of the plausibility check `step` (hard nulls a value, soft flags it)",
+            "This server judges `step` soft, unless `plausibility` says otherwise.",
+        ),
+        (
+            "values",
+            "plausibility_floor",
+            "soft",
+            "set the mode of the plausibility check `floor` (hard sets a value to 0.0, soft flags it)",
+            "This server judges `floor` hard, unless `plausibility` says otherwise.",
+        ),
+    ],
+)
+def test_an_unused_option_with_another_value_is_refused_with_what_the_server_does_and_the_rest_route(
+    tool: str,
+    option: str,
+    value: Any,  # noqa: ANN401
+    was: str,
+    state: str,
+) -> None:
+    """The whole text: the option and what it did, what this server does, where the option is still taken."""
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [(tool, {**_call_of(tool), option: value})])
+
+    assert result.is_error
+    assert result.content[0].text == (
+        f"{option} is not an argument of {tool}: it {was}, and the tool no longer takes it. {state} "
+        f"To get the result asked for, call the REST API: /api/v1/{tool} takes {option}."
+    )
+    assert seen == []
+
+
+def test_a_mode_of_a_check_at_the_servers_value_is_refused_where_another_mode_is_given_for_every_check() -> None:
+    """`plausibility=hard` with `plausibility_step=soft` is not `plausibility_step` let go: step would turn hard."""
+    app, seen = _stand_in()
+    answered = [
+        {**_VALUES_CALL, "plausibility": "soft", "plausibility_step": "soft"},
+        {**_VALUES_CALL, "plausibility": None, "plausibility_step": "soft"},
+    ]
+    refused = {**_VALUES_CALL, "plausibility": "hard", "plausibility_step": "soft"}
+
+    answers = _calls(app, [("values", arguments) for arguments in (*answered, refused)])
+
+    assert [result.is_error for result, _ in answers] == [False, False, True]
+    assert answers[2][0].content[0].text.startswith("plausibility_step is not an argument of values: ")
+    assert len(seen) == 2
+    assert not {"plausibility_step"} & set(seen[0] | seen[1])
+
+
+def test_every_unused_option_with_a_value_is_told_in_one_error() -> None:
+    """The options are named together with the other refusals of the call, in the order of their names."""
+    app, seen = _stand_in()
+    arguments = {**_VALUES_CALL, "convert_units": False, "station_window_end_buffer": 3, "bogus": 1}
+
+    ((result, _),) = _calls(app, [("values", arguments)])
+
+    assert result.is_error
+    parts = result.content[0].text.split("; ")
+    assert [part.split(" ")[0] for part in parts[:2]] == ["convert_units", "station_window_end_buffer"]
+    assert parts[2].startswith("bogus is not an argument of values, which takes ")
+    assert seen == []
+
+
+def test_a_server_that_sets_these_options_has_its_values_let_go_and_any_other_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The server's `WD_TS_*` is what a call without the option gets, so it is the value that means nothing."""
+    monkeypatch.setenv("WD_TS_CONVERT_UNITS", "false")
+    monkeypatch.setenv("WD_TS_STATION_WINDOW_END_BUFFER", "5")
+    monkeypatch.setenv("WD_TS_PLAUSIBILITY__STEP", "hard")
+    app, seen = _stand_in()
+    let_go = {"convert_units": False, "station_window_end_buffer": 5, "plausibility_step": "hard"}
+
+    answers = _calls(
+        app,
+        [
+            ("values", {**_VALUES_CALL, **let_go}),
+            ("values", {**_VALUES_CALL, "convert_units": True}),
+            ("values", {**_VALUES_CALL, "station_window_end_buffer": None}),
+        ],
+    )
+
+    assert [result.is_error for result, _ in answers] == [False, True, False]
+    assert "This server does not convert values." in answers[1][0].content[0].text
+    assert not set(let_go) & set(seen[0])
+    assert len(seen) == 2
+
+
+def test_a_server_with_a_malformed_setting_still_refuses_with_the_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A setting that cannot be read does not turn the refusal into an error: wetterdienst's defaults stand in."""
+    monkeypatch.setenv("WD_TS_GEO_NUM_ADDITIONAL_STATIONS", "many")
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [("summarize", {**_required("summarize"), "num_additional_stations": 9})])
+
+    assert result.is_error
+    assert "This server uses 3." in result.content[0].text
+    assert seen == []
+
+
+@pytest.mark.parametrize("tool", ["glossary", "history", "coverage"])
+def test_a_tool_whose_route_never_took_an_unused_option_refuses_it_as_unknown(tool: str) -> None:
+    """`glossary` never had `convert_units`: it is an argument it does not take, as before."""
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [(tool, {**_required(tool), "convert_units": False})])
+
+    assert result.is_error
+    assert result.content[0].text.startswith(f"convert_units is not an argument of {tool}, which takes ")
+    assert seen == []
+
+
+def test_rest_still_takes_the_unused_options() -> None:
+    """The REST route reads them: `num_additional_stations=99` is its 422, which only a route that takes it says."""
+    from fastapi.testclient import TestClient  # noqa: PLC0415
+
+    response = TestClient(restapi.app).get(
+        "/api/v1/summarize",
+        params={
+            "provider": "dwd",
+            "network": "observation",
+            "parameters": "daily/climate_summary/temperature_air_mean_2m",
+            "latitude": 52.0,
+            "longitude": 13.0,
+            "timestamp": "2024-01-01",
+            "num_additional_stations": 99,
+        },
+    )
+
+    assert response.status_code == 422
+    assert "num_additional_stations" in response.text
+
+
+def test_the_command_line_still_takes_the_unused_options() -> None:
+    """`wetterdienst values --help` and `interpolate --help` list them."""
+    from click.testing import CliRunner  # noqa: PLC0415
+
+    from wetterdienst.ui.cli import cli  # noqa: PLC0415
+
+    values = CliRunner().invoke(cli, ["values", "--help"]).output
+    interpolate = CliRunner().invoke(cli, ["interpolate", "--help"]).output
+
+    for option in ("--station-window-end-buffer", "--convert-units", "--plausibility-step", "--plausibility-stuck"):
+        assert option in values, option
+    for option in ("--use-nearby-station-distance", "--min-gain-of-value-pairs", "--num-additional-stations"):
+        assert option in interpolate, option
+
+
+def test_python_still_takes_the_unused_options() -> None:
+    """`Options` holds them."""
+    from wetterdienst import Options  # noqa: PLC0415
+
+    options = Options(
+        convert_units=False,
+        station_window_end_buffer=3,
+        limits={"temperature_air_mean_2m": (-30, 45)},
+        geo_num_additional_stations=5,
+        plausibility={"step": "hard"},
+    )
+
+    assert (options.convert_units, options.station_window_end_buffer, options.geo_num_additional_stations) == (
+        False,
+        3,
+        5,
+    )
+    assert options.plausibility.step == "hard"
