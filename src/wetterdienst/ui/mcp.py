@@ -880,10 +880,29 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
                 if parameter.get("in") == "query" and parameter.get("name") == "with_metadata" and tool == "values":
                     _slim_with_metadata(parameter, operation)
                 if parameter.get("in") == "query":
-                    _shorten_description(parameter, tool)
+                    _describe_for_tool(parameter, tool)
                 kept.append(parameter)
             operation["parameters"] = kept
     return slim
+
+
+#: a clause of a REST description that names an option the tools no longer take, in parentheses after what it
+#: describes (`the buffer (`station_window_end_buffer`)` in the `timestamp` of `stations`): the tool's copy leaves the
+#: name out and keeps the meaning, since no text of a tool may point at an option the tool does not take (GH-4318)
+_DROPPED_NAME_IN_PARENTHESES = re.compile(r" \(`(?:" + "|".join(sorted(map(re.escape, _UNUSED_OPTIONS))) + r")`\)")
+
+
+def _without_dropped_names(text: str) -> str:
+    """Leave the name of an option the tools no longer take out of a REST description, as `(`name`)` after a noun."""
+    return _DROPPED_NAME_IN_PARENTHESES.sub("", text)
+
+
+def _describe_for_tool(parameter: dict[str, Any], tool: str | None) -> None:
+    """Give a query parameter the description of the tool: the short one if it has one, with no dropped option named."""
+    _shorten_description(parameter, tool)
+    for holder in (parameter.get("schema", {}), parameter):
+        if "description" in holder:
+            holder["description"] = _without_dropped_names(holder["description"])
 
 
 def _shorten_description(parameter: dict[str, Any], tool: str | None) -> None:
@@ -1493,8 +1512,11 @@ def _server_options() -> dict[str, Any]:
     return server
 
 
-def _unused_state(name: str, server: dict[str, Any]) -> str:
-    """Say what the server does with an option of `_UNUSED_OPTIONS`, which the tool cannot change."""
+def _unused_state(name: str, server: dict[str, Any], every: Any = None) -> str:  # noqa: ANN401
+    """Say what the server does with an option of `_UNUSED_OPTIONS`, which the tool cannot change.
+
+    The mode of a check is the call's `plausibility` where it gives one (it sets every check), else the server's.
+    """
     value = server[name]
     if name == "station_window_end_buffer":
         if value is None:
@@ -1505,20 +1527,48 @@ def _unused_state(name: str, server: dict[str, Any]) -> str:
     if name == "use_nearby_station_distance":
         return f"This server uses {value} km." if value is not None else "This server uses no such distance."
     if name.startswith("plausibility_"):
-        return (
-            f"This server judges `{name.removeprefix('plausibility_')}` {value}, unless `plausibility` says otherwise."
-        )
+        check = name.removeprefix("plausibility_")
+        if every is not None:
+            return (
+                f"This call sets `plausibility` to {every}, which is the mode of every check, so `{check}` is {every}."
+            )
+        return f"This server judges `{check}` {value}."
     return f"This server uses {value}."
 
 
-def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route) -> list[str]:
-    """Name each option of `_UNUSED_OPTIONS` that a call gives a value other than the server's (GH-4318).
+def _limits_change_nothing(given: Any, server: dict[str, Any]) -> bool:  # noqa: ANN401
+    """Tell whether the `limits` of a call add nothing to the bounds the server has.
 
-    `null` and the value the server itself uses mean nothing, so the call is answered as one without. Any other value
-    is refused: the call would be answered with what the server does, not with what it asked for. A mode of a
-    plausibility check at the server's value is also refused where the call sets another `plausibility` for every
-    check, since the check would then follow that one and not its own. The refusal says what the server does, and that
-    the REST API takes the option.
+    The route reads an empty value (`""`, `{}`) as none given, and lays any other over the server's bounds, an entry of
+    the call winning (`overlay_options`): so an object whose every entry is the server's own, an empty object included,
+    changes nothing. The JSON text of one is read as the route reads it. A text that is no JSON object, or an entry the
+    server does not have (or has with other bounds), is a change, and so is an object whose names are written another
+    way than the server's, which is not worked out here.
+    """
+    if isinstance(given, str):
+        if not given:
+            return True
+        try:
+            given = json.loads(given)
+        except (ValueError, RecursionError):
+            return False
+    if not isinstance(given, dict):
+        return False
+    return all(
+        name in server and isinstance(bounds, list | tuple) and list(bounds) == server[name]
+        for name, bounds in given.items()
+    )
+
+
+def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route) -> list[str]:
+    """Name each option of `_UNUSED_OPTIONS` that a call gives a value other than the one it would have (GH-4318).
+
+    `null` and a value that changes nothing mean nothing, so the call is answered as one without. Any other value is
+    refused: the call would be answered with what the server does, not with what it asked for. What changes nothing is
+    the server's own value (`Options()`, so its `WD_TS_*`), for the mode of a check the mode it has without the option,
+    which is the call's `plausibility` where it gives one (it sets every check), else the server's mode; and for
+    `limits` what `_limits_change_nothing` says. The refusal says what the server does, and that the REST API takes the
+    option.
     """
     names = [name for name in sorted(route.rest_only & _UNUSED_OPTIONS.keys()) if arguments.get(name) is not None]
     if not names:
@@ -1527,13 +1577,17 @@ def _refused_unused_options(tool: str, arguments: dict[str, Any], route: _Route)
     every = arguments.get("plausibility")
 
     def is_let_go(name: str) -> bool:
-        if not _equals_server(arguments[name], server[name]):
-            return False
-        return not (name.startswith("plausibility_") and every is not None and every != server[name])
+        given = arguments[name]
+        if name == "limits":
+            return _limits_change_nothing(given, server["limits"])
+        if name.startswith("plausibility_") and every is not None:
+            return isinstance(every, str) and given == every
+        return _equals_server(given, server[name])
 
     return [
         f"{name} is not an argument of {tool}: it {_UNUSED_OPTIONS[name]}, and the tool no longer takes it. "
-        f"{_unused_state(name, server)} To get the result asked for, call the REST API: {route.path} takes {name}."
+        f"{_unused_state(name, server, every)} "
+        f"To get the result asked for, call the REST API: {route.path} takes {name}."
         for name in names
         if not is_let_go(name)
     ]
@@ -1620,8 +1674,8 @@ def _refuse_unknown_arguments(provider: OpenAPIProvider, routes: dict[str, _Rout
                 # a removed name is told only by a tool whose route took it (`glossary` never took `sql`)
                 removed = [name for name in unknown if name in removed_parameter_names(tool.name)]
                 refused += [removed_parameter_message(name, tool.name) for name in removed]
-                hinted = [name for name in unknown if hinted_parameter_message(name, tool.name)]
-                refused += [hinted_parameter_message(name, tool.name) or "" for name in hinted]
+                hinted = [name for name in unknown if hinted_parameter_message(name, tool.name, tool=True)]
+                refused += [hinted_parameter_message(name, tool.name, tool=True) or "" for name in hinted]
                 if others := [name for name in unknown if name not in renamed and name not in removed + hinted]:
                     verb = "is not an argument" if len(others) == 1 else "are not arguments"
                     refused.append(

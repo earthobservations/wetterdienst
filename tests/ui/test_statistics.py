@@ -484,7 +484,7 @@ def test_the_tool_definition_is_short() -> None:
         assert name not in properties
     assert "values" in tool["description"]
     # half of `values`' schema until the tools dropped 12 options that no plain request needs (GH-4318), which took
-    # 5,348 characters out of the schemas of the tools, most of them `values`'s: four fifths of it now
+    # 5,378 characters out of the schemas of the tools, most of them `values`'s: four fifths of it now
     assert size < len(found["values"]["description"]) + len(json.dumps(found["values"]["input_schema"])) * 0.8
 
 

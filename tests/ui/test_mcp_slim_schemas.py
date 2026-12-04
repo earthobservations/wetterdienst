@@ -8,8 +8,9 @@ them. A call that still sends one is answered or refused as `ui.mcp._refuse_unkn
 value and `width`, `height` and `scale` as `null` (the default they had) are let go, by a tool whose route took them; a
 `width`, `height` or `scale` with a value, and a `format` the tool does not offer, are refused, with every other
 refusal of the call in the same error. `skip_empty`, `skip_threshold` and `skip_criteria` (`values`, GH-4471) are let
-go as `null` or as the value the server uses (its `WD_TS_SKIP_*`) and refused at any other; so are the thirteen options
-no model passed in the benchmark (`_UNUSED_OPTIONS`, GH-4318).
+go as `null` or as the value the server uses (its `WD_TS_SKIP_*`) and refused at any other; so are the twelve options
+that no plain request needs (`_UNUSED_OPTIONS`, GH-4318), where a value that changes nothing (the server's own, the mode
+the check has anyway, an empty `limits`) is let go and any other refused.
 
 Offline: the REST app is stood in for by one that answers every route with a csv and records the request it got, so
 that what is held is what the tool sends.
@@ -875,9 +876,17 @@ def test_the_options_that_stay_are_arguments_of_their_tools() -> None:
 def test_no_tool_text_points_at_an_option_the_tool_does_not_take() -> None:
     """No input schema has an unused option, and no text of a tool or of the instructions names one as to be passed.
 
-    What may stay is a check named as a check (`limits` in the list of checks), and the window of `stations` and
-    `values`, which names the buffer it describes.
+    What may stay is a check named as a check (`limits` in the list of checks). The words a tool answers with where a
+    call gives a name it does not know (the hints, the removed parameters) are held too.
     """
+    from wetterdienst.ui.core import (  # noqa: PLC0415
+        HINTED_ON_VALUES,
+        REMOVED_ON_ROUTES,
+        REMOVED_REQUEST_PARAMETERS,
+        hinted_parameter_message,
+        removed_parameter_text,
+    )
+
     server = build_mcp_server(restapi.app)
     names = set(_UNUSED_OPTIONS) - {"limits"}
 
@@ -887,13 +896,17 @@ def test_no_tool_text_points_at_an_option_the_tool_does_not_take() -> None:
         for option in names:
             assert option not in (tool.description or ""), (name, option)
             for parameter, schema in properties.items():
-                if parameter == "timestamp" and option == "station_window_end_buffer":
-                    continue
                 assert option not in json.dumps(schema), (name, parameter, option)
         # the one mode that can still be given is named, and no `plausibility_<check>` as if any could
         assert "plausibility_<check>" not in json.dumps(properties), name
     for option in names:
         assert option not in (server.instructions or ""), option
+    # what a tool says of a name it does not take, for every name that has a text
+    for name in (*HINTED_ON_VALUES, *REMOVED_ON_ROUTES, *REMOVED_REQUEST_PARAMETERS):
+        for tool in _TOOL_NAMES.values():
+            for text in (hinted_parameter_message(name, tool, tool=True), removed_parameter_text(name, tool)):
+                for option in set(_UNUSED_OPTIONS):
+                    assert not text or f"`{option}`" not in text, (name, tool, option)
     plausibility = _tools()["values"].input_schema["properties"]["plausibility"]["description"]
     assert "A `plausibility_range` beside it wins for that check." in plausibility
 
@@ -952,7 +965,7 @@ def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
             "plausibility_limits",
             "soft",
             "set the mode of the plausibility check `limits` (hard nulls a value, soft flags it)",
-            "This server judges `limits` hard, unless `plausibility` says otherwise.",
+            "This server judges `limits` hard.",
         ),
         (
             "interpolate",
@@ -980,14 +993,14 @@ def test_a_value_of_the_texts_the_route_reads_is_the_server_value_too() -> None:
             "plausibility_step",
             "hard",
             "set the mode of the plausibility check `step` (hard nulls a value, soft flags it)",
-            "This server judges `step` soft, unless `plausibility` says otherwise.",
+            "This server judges `step` soft.",
         ),
         (
             "values",
             "plausibility_floor",
             "soft",
             "set the mode of the plausibility check `floor` (hard sets a value to 0.0, soft flags it)",
-            "This server judges `floor` hard, unless `plausibility` says otherwise.",
+            "This server judges `floor` hard.",
         ),
     ],
 )
@@ -1150,3 +1163,178 @@ def test_python_still_takes_the_unused_options() -> None:
 
     assert (options.station_window_end_buffer, options.geo_min_gain_of_value_pairs) == (3, 0.5)
     assert (options.plausibility.step, options.plausibility.limits) == ("hard", "soft")
+
+
+def test_the_hint_for_limit_names_no_option_the_tool_does_not_take() -> None:
+    """`limit` is told what to write instead: the rows are `max_rows`, and `limits` (no argument of a tool) is left out.
+
+    REST keeps its text, which says what `limits` is.
+    """
+    from wetterdienst.ui.core import hinted_parameter_message  # noqa: PLC0415
+
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "limit": 5})])
+
+    assert result.is_error
+    assert result.content[0].text == (
+        "limit is not a parameter of values: the most rows of an answer are `max_rows`, and `first` keeps the first "
+        "rows of each group"
+    )
+    assert seen == []
+    assert "`limits` bounds values for the plausibility check" in (hinted_parameter_message("limit", "values") or "")
+    assert "limits" not in (hinted_parameter_message("limit", "values", tool=True) or "")
+    # `offset` has one text for both
+    assert hinted_parameter_message("offset", "values", tool=True) == hinted_parameter_message("offset", "values")
+
+
+@pytest.mark.parametrize(
+    ("every", "option", "value"),
+    [
+        ("hard", "plausibility_step", "hard"),
+        ("soft", "plausibility_floor", "soft"),
+        ("hard", "plausibility_limits", "hard"),
+        ("soft", "plausibility_stuck", "soft"),
+    ],
+)
+def test_a_mode_equal_to_the_one_plausibility_sets_for_every_check_is_let_go(
+    every: str, option: str, value: str
+) -> None:
+    """`plausibility=hard` with `plausibility_step=hard` is no different from `plausibility=hard`: nothing is sent.
+
+    The check would have the mode of `plausibility` without the option, whatever the server sets for it.
+    """
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "plausibility": every, option: value})])
+
+    assert not result.is_error, result.content
+    assert option not in seen[0]
+    assert seen[0]["plausibility"] == every
+
+
+@pytest.mark.parametrize(
+    ("every", "option", "value"),
+    [
+        ("hard", "plausibility_step", "soft"),
+        ("soft", "plausibility_floor", "hard"),
+        ("hard", "plausibility_limits", "soft"),
+    ],
+)
+def test_a_mode_other_than_the_one_plausibility_sets_for_every_check_is_refused_saying_what_it_sets(
+    every: str, option: str, value: str
+) -> None:
+    """The opposite direction: `plausibility=hard` with `plausibility_step=soft` would be hard, not what was asked."""
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "plausibility": every, option: value})])
+
+    check = option.removeprefix("plausibility_")
+    assert result.is_error
+    assert f"This call sets `plausibility` to {every}, which is the mode of every check, so `{check}` is {every}." in (
+        result.content[0].text
+    )
+    assert "This server judges" not in result.content[0].text
+    assert seen == []
+
+
+def test_a_mode_with_no_plausibility_beside_it_is_judged_against_the_servers() -> None:
+    """Without `plausibility` the check has the server's mode: `soft` for `step` on a default server is let go."""
+    app, _ = _stand_in()
+
+    answers = _calls(
+        app,
+        [
+            ("values", {**_VALUES_CALL, "plausibility_step": "soft"}),
+            ("values", {**_VALUES_CALL, "plausibility_step": "hard"}),
+        ],
+    )
+
+    assert [result.is_error for result, _ in answers] == [False, True]
+    assert "This server judges `step` soft." in answers[1][0].content[0].text
+
+
+@pytest.mark.parametrize("empty", [{}, "", "{}", "  {}  "])
+def test_an_empty_limits_is_let_go_on_any_server(empty: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: ANN401
+    """The route reads an empty `limits` as none given and the server's bounds apply: nothing is sent.
+
+    The same on a server that sets `WD_TS_LIMITS`.
+    """
+    app, seen = _stand_in()
+    calls = [("values", {**_VALUES_CALL, "limits": empty})]
+    ((result, _),) = _calls(app, calls)
+    assert not result.is_error, result.content
+    assert "limits" not in seen[0]
+
+    monkeypatch.setenv("WD_TS_LIMITS", '{"temperature_air_mean_2m": [-30, 45]}')
+    app, seen = _stand_in()
+    ((result, _),) = _calls(app, calls)
+    assert not result.is_error, result.content
+    assert "limits" not in seen[0]
+
+
+def test_an_empty_limits_means_the_route_applies_the_servers_bounds_alone() -> None:
+    """What is let go above is what REST does with an empty `limits`: it is read as none given."""
+    from wetterdienst.ui.core import ValuesRequest  # noqa: PLC0415
+
+    for empty in ("", "{}"):
+        request = ValuesRequest(
+            provider="dwd",
+            network="observation",
+            parameters="daily/climate_summary/temperature_air_mean_2m",
+            stations="01048",
+            limits=empty,
+        )
+        assert not request.limits
+
+
+def test_the_servers_own_bounds_are_let_go_as_an_object_or_as_its_json_text_and_any_other_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The route lays the bounds of a call over the server's: an entry that is the server's changes nothing."""
+    monkeypatch.setenv("WD_TS_LIMITS", '{"temperature_air_mean_2m": [-30, 45], "precipitation_amount": [null, 200]}')
+    app, seen = _stand_in()
+    own = {"temperature_air_mean_2m": [-30, 45]}
+    both = {**own, "precipitation_amount": [None, 200]}
+    answers = _calls(
+        app,
+        [
+            ("values", {**_VALUES_CALL, "limits": own}),
+            ("values", {**_VALUES_CALL, "limits": both}),
+            ("values", {**_VALUES_CALL, "limits": json.dumps(both)}),
+            ("values", {**_VALUES_CALL, "limits": {"temperature_air_mean_2m": [-30, 50]}}),
+            ("values", {**_VALUES_CALL, "limits": {"humidity_relative": [0, 100]}}),
+            ("values", {**_VALUES_CALL, "limits": "not json"}),
+            ("values", {**_VALUES_CALL, "limits": " "}),
+            ("values", {**_VALUES_CALL, "limits": "[1, 2]"}),
+        ],
+    )
+
+    assert [result.is_error for result, _ in answers] == [False, False, False, True, True, True, True, True]
+    assert all("limits" not in request for request in seen)
+    assert len(seen) == 3
+    assert "This server sets bounds of its own." in answers[3][0].content[0].text
+
+
+def test_limits_on_a_server_with_none_is_refused_for_any_bound() -> None:
+    """With no bounds of its own the server has nothing a call's bound could equal."""
+    app, seen = _stand_in()
+
+    ((result, _),) = _calls(app, [("values", {**_VALUES_CALL, "limits": {"temperature_air_mean_2m": [-30, 45]}})])
+
+    assert result.is_error
+    assert "This server sets no bounds of its own." in result.content[0].text
+    assert seen == []
+
+
+def test_the_timestamp_of_a_tool_names_no_option_the_tool_does_not_take() -> None:
+    """The REST text says the buffer with its option's name; the tool's copy keeps the meaning and leaves the name."""
+    tools = _tools()
+
+    for name in ("stations", "values"):
+        text = tools[name].input_schema["properties"]["timestamp"]["description"]
+        assert "station_window_end_buffer" not in text, name
+    stations = tools["stations"].input_schema["properties"]["timestamp"]["description"]
+    assert "ended before it by more than the buffer, as the end a source publishes lags" in stations
+    rest = _query_parameters("stations")["timestamp"]["description"]
+    assert "(`station_window_end_buffer`)" in rest

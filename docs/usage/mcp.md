@@ -215,10 +215,13 @@ request needs it or a kept option covers it, since each is in the tool list of e
 server does: its `WD_TS_*` settings, by default the buffer of the resolution, no bounds of your own and the modes of
 the checks as documented. `plausibility` (one mode for every check) and `plausibility_range` stay, as do
 `convert_units`, `num_additional_stations`, the station distances and `wigos_id` (`station_ids` takes it). A call that
-sends one of the 12 as `null`, or as the value the server itself uses, is answered as one without it; any other value
+sends one of the 12 as `null`, or at a value that changes nothing, is answered as one without it; any other value
 is a tool error that says what the server does and that the REST API takes the option
-(`/api/v1/values?plausibility_step=hard`), as do the command line and Python, which are unchanged. A mode of a check at
-the server's value is refused where the call sets another `plausibility`, since the check would then follow that one.
+(`/api/v1/values?plausibility_step=hard`), as do the command line and Python, which are unchanged. What changes nothing is the
+server's own value (`WD_TS_*`), for the mode of a check the mode it has without the option (the call's `plausibility`
+where it gives one, since that sets every check, else the server's), and for `limits` an empty value or bounds the
+server has already (as an object or its JSON text). So `plausibility=hard` with `plausibility_step=hard` is let go, and
+with `plausibility_step=soft` refused.
 
 ## A forecast starts at now
 

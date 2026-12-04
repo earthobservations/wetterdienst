@@ -31,6 +31,7 @@ from wetterdienst.ui.mcp import (
     _SHORT_DESCRIPTIONS,
     _TEXT_OR_LIST_OF,
     _TOOL_NAMES,
+    _without_dropped_names,
     build_mcp_server,
 )
 
@@ -104,7 +105,8 @@ def test_the_input_schemas_carry_the_short_texts_and_the_rest_the_route_text() -
             and (tool, option) not in _TEXT_OR_LIST_OF
             and option not in {"format", "with_metadata"}
         ):
-            assert text == _rest_description(tool, option), (tool, option)
+            # the name of an option the tool does not take, in parentheses, is left out of the tool's copy (GH-4318)
+            assert text == _without_dropped_names(_rest_description(tool, option)), (tool, option)
 
 
 def test_every_short_text_is_a_sentence_without_the_servers_environment() -> None:

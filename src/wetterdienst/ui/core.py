@@ -930,10 +930,21 @@ HINTED_ON_VALUES: dict[str, str] = {
 }
 
 
-def hinted_parameter_message(name: str, route: str = "") -> str | None:
-    """Say what to write instead of a name that is no parameter of the route, None where there is no such hint."""
+#: what a tool says instead of `HINTED_ON_VALUES` where the hint names an option the tool no longer takes (GH-4318): the
+#: MCP tools take no `limits`, so the hint for `limit` leaves it out and keeps the rest
+HINTED_ON_VALUES_OF_TOOL: dict[str, str] = {
+    "limit": "the most rows of an answer are `max_rows`, and `first` keeps the first rows of each group",
+}
+
+
+def hinted_parameter_message(name: str, route: str = "", *, tool: bool = False) -> str | None:
+    """Say what to write instead of a name that is no parameter of the route, None where there is no such hint.
+
+    A `tool` (an MCP tool) has `HINTED_ON_VALUES_OF_TOOL` where it has an entry, since it takes no `limits`.
+    """
     if route == "values" and name in HINTED_ON_VALUES:
-        return f"{name} is not a parameter of values: {HINTED_ON_VALUES[name]}"
+        hint = HINTED_ON_VALUES_OF_TOOL.get(name, HINTED_ON_VALUES[name]) if tool else HINTED_ON_VALUES[name]
+        return f"{name} is not a parameter of values: {hint}"
     return None
 
 

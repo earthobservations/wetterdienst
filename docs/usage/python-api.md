@@ -505,10 +505,10 @@ reading on the start the index gives, at daily, hourly and monthly resolution), 
 after the window has nothing in it and no buffer is taken on that side. The option `station_window_end_buffer`
 of the [options](settings.md#options) sets the buffer, in days and the same for every resolution: `0`
 compares the end exactly, `7` keeps a station that ended up to a week before the window, and left out
-(`None`, the default) it is the buffer by resolution. The command line (`--station-window-end-buffer`), the
-REST API and MCP (`station_window_end_buffer`) take it for `stations` and for `values` with a `name`, and
-`WD_TS_STATION_WINDOW_END_BUFFER` sets it for a host. One rule serves Python and the three of them
-(`limit_to_window`), so the same name and window give the same stations.
+(`None`, the default) it is the buffer by resolution. The command line (`--station-window-end-buffer`) and the
+REST API (`station_window_end_buffer`) take it for `stations` and for `values` with a `name`, and
+`WD_TS_STATION_WINDOW_END_BUFFER` sets it for a host; the MCP tools take no buffer of their own and use the host's.
+One rule serves Python, the command line, the REST API and the MCP tools (`limit_to_window`), so the same name and window give the same stations.
 
 ```python
 request = DwdObservationRequest(
