@@ -14,11 +14,17 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 import pytest
 
-from tests.model.statistics_stub import DAILY, at, daily
+from tests.model.statistics_stub import DAILY, at, daily, serve_custom
 from tests.model.test_group_statistics_review import PARAMETER, _gappy, _request, _rows, _serve
 from tests.ui.row_options_stub import GUST, TMIN, serve
 from wetterdienst.metadata.resolution import Resolution, count_readings
-from wetterdienst.model.group_statistics import GroupsOverLimitError, parse_statistics
+from wetterdienst.model import group_statistics
+from wetterdienst.model.group_statistics import (
+    MAX_MISSING,
+    GroupsOverLimitError,
+    incomplete_groups_message,
+    parse_statistics,
+)
 from wetterdienst.model.series_report import searched_of
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
@@ -284,7 +290,9 @@ def test_the_incomplete_warning_says_how_many_are_in_the_answer(monkeypatch: pyt
     message = _codes()["incomplete-groups"]
     assert message.startswith("2 groups have fewer values than expected")
     assert "(0 of them in this answer)" in message
-    assert "their `mean` and `sum`" in message
+    # `count` alone: no `mean` or `sum` to name (GH-4613)
+    assert "`mean`" not in message
+    assert "their `count`, `min`, `max`, `earliest` and `latest`" in message
 
 
 def test_the_incomplete_warning_counts_the_groups_that_are_in_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -301,7 +309,7 @@ def test_one_incomplete_group_is_a_group_that_has(monkeypatch: pytest.MonkeyPatc
     message = _codes()["incomplete-groups"]
     assert message.startswith("1 group has fewer values than expected")
     assert "(it is not in this answer)" in message
-    assert "its `mean` and `sum` are null" in message
+    assert "its `count`, `min`, `max`, `earliest` and `latest`" in message
     assert "groups" not in message.split(":")[0]
 
 
@@ -976,3 +984,180 @@ def test_groups_returned_is_what_the_series_hold_in_every_shape(
     assert returned == result.df.height == sum(len(s["groups"]) for s in result.series_dicts())
     assert result.totals()["groups_matched"] >= returned
     assert result.totals()["series"] == 4
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# what the warning of incomplete groups says to pass (GH-4611) and which aggregates it names (GH-4613)
+# ----------------------------------------------------------------------------------------------------------------
+
+_NO_VALUE = "have no value (null in JSON, an empty cell in the compact text)"
+
+
+def test_one_incomplete_group_says_the_max_missing_that_gives_its_sum(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2020 has 300 of its 366 days: 66 lack, so `max_missing=66` gives the `sum`; only the `sum` is named."""
+    request = _gappy(monkeypatch)
+    result = request.values().statistics("sum", by="year")
+    assert [row["complete"] for row in _rows(result)] == [True, False]
+    message = _codes()["incomplete-groups"]
+    assert message == (
+        "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer): its `sum` has no "
+        "value (null in JSON, an empty cell in the compact text) because `max_missing` is 0; pass `max_missing=66` to "
+        "have it over the values there are; its `count`, `min`, `max`, `earliest` and `latest` are of the values "
+        "there are, `complete` is false, and `searched` and `expected` beside it say how many."
+    )
+
+
+def test_the_hint_is_a_value_that_completes_the_group(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One less than the hint leaves the group incomplete, the hint itself gives it its `sum` (and `complete`)."""
+    request = _gappy(monkeypatch)
+    below = request.values().statistics("sum", by="year", max_missing=65)
+    assert [row["sum"] is None for row in _rows(below)] == [False, True]
+    assert "because `max_missing` is 65; pass `max_missing=66` to have it over" in _codes()["incomplete-groups"]
+    begin_response()
+    at_hint = request.values().statistics("sum", by="year", max_missing=66)
+    assert [row["sum"] is None for row in _rows(at_hint)] == [False, False]
+    assert "incomplete-groups" not in _codes()
+
+
+def test_several_incomplete_groups_say_the_largest_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """2019 lacks 165 days and 2020 lacks 166: the hint is the larger, which completes both."""
+    request = _two_short_years(monkeypatch)
+    request.values().statistics("mean,sum", by="year")
+    message = _codes()["incomplete-groups"]
+    assert (
+        f"their `mean` and `sum` {_NO_VALUE} because `max_missing` is 0; pass `max_missing=166` to have them" in message
+    )
+    assert "over the values there are; their `count`" in message
+
+
+def test_several_stations_say_the_largest_gap_of_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The gap is that of the station that lacks most, also where its group is left out of the answer."""
+    short = {**daily(dt.date(2019, 1, 1), [1.0] * 365), **daily(dt.date(2020, 1, 1), [2.0] * 300)}
+    shorter = {**daily(dt.date(2019, 1, 1), [1.0] * 100), **daily(dt.date(2020, 1, 1), [2.0] * 366)}
+    serve_custom(monkeypatch, {"00001": short, "00002": shorter}, parameter=PARAMETER)
+    begin_response()
+    request = _request(at(2019, 1, 1), dt.datetime(2020, 12, 31, 23, tzinfo=UTC))
+    # both incomplete years (66 and 265 lack) are cut by `having=complete`: the warning counts them and their gaps
+    request.values().statistics("sum", by="year", having="complete")
+    message = _codes()["incomplete-groups"]
+    assert message.startswith("2 groups have fewer values than expected, at 00001 Station 00001 (1) and 00002 ")
+    assert "(0 of them in this answer)" in message
+    assert "pass `max_missing=265` to have them over" in message
+
+
+@pytest.mark.parametrize(
+    ("aggregate", "names", "pronoun"),
+    [
+        ("sum", "its `sum` has", "it"),
+        ("mean", "its `mean` has", "it"),
+        ("mean,sum", "its `mean` and `sum` have", "them"),
+    ],
+)
+def test_the_warning_names_the_aggregates_that_were_asked(
+    monkeypatch: pytest.MonkeyPatch, aggregate: str, names: str, pronoun: str
+) -> None:
+    """Only the `mean` and `sum` of `aggregate` are named, and the hint says how to get them."""
+    request = _gappy(monkeypatch)
+    request.values().statistics(f"{aggregate},count", by="year")
+    message = _codes()["incomplete-groups"]
+    assert f"{names} " in message
+    other = {"sum": "mean", "mean": "sum"}.get(aggregate)
+    if other:
+        assert f"`{other}`" not in message
+    assert f"pass `max_missing=66` to have {pronoun} over the values there are" in message
+
+
+@pytest.mark.parametrize("aggregate", ["count", "count,max", "min,max,earliest"])
+def test_no_mean_and_no_sum_asked_leaves_out_the_clause_and_the_hint(
+    monkeypatch: pytest.MonkeyPatch, aggregate: str
+) -> None:
+    """The answer has no `mean` or `sum` column: the warning does not name them and passes nothing."""
+    request = _gappy(monkeypatch)
+    request.values().statistics(aggregate, by="year")
+    message = _codes()["incomplete-groups"]
+    assert "`mean`" not in message
+    assert "`sum`" not in message
+    assert "max_missing" not in message
+    assert message.startswith(
+        "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer): its `count`"
+    )
+
+
+def test_a_group_with_no_value_at_all_names_no_max_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A group with no value has no `sum` whatever `max_missing` is: it is told, but passing a value does not help."""
+    readings = {**daily(dt.date(2019, 1, 1), [1.0] * 365), **daily(dt.date(2021, 1, 1), [1.0] * 365)}
+    _serve(monkeypatch, readings)
+    request = _request(at(2019, 1, 1), dt.datetime(2021, 12, 31, 23, tzinfo=UTC))
+    result = request.values().statistics("sum", by="year", max_missing=0)
+    assert [row["searched"] for row in _rows(result)] == [365, 0, 365]
+    message = _codes()["incomplete-groups"]
+    assert "its `sum` has no value (null in JSON, an empty cell in the compact text); its `count`" in message
+    assert "max_missing" not in message
+
+
+def test_the_text_of_the_hamburg_case_is_the_one_that_was_benchmarked() -> None:
+    """One group, `aggregate=sum`, 9 lacking, `max_missing` 0: the text the targeted benchmark measured, to the byte."""
+    assert incomplete_groups_message(1, 1, 0, ("sum",), 9) == (
+        "{count} group has fewer values than expected{where} (it is in this answer): its `sum` has no value (null in "
+        "JSON, an empty cell in the compact text) because `max_missing` is 0; pass `max_missing=9` to have it over "
+        "the values there are; its `count`, `min`, `max`, `earliest` and `latest` are of the values there are, "
+        "`complete` is false, and `searched` and `expected` beside it say how many."
+    )
+
+
+def test_one_group_with_mean_and_sum_says_them() -> None:
+    """The pronoun follows the aggregates named: one group with two of them is 'them'."""
+    message = incomplete_groups_message(1, 1, 0, ("mean", "sum"), 9)
+    assert "its `mean` and `sum` have no value" in message
+    assert "pass `max_missing=9` to have them over the values there are; its `count`" in message
+
+
+def _over_the_limit(monkeypatch: pytest.MonkeyPatch, *, only: str | None = None, **options: Any) -> Any:  # noqa: ANN401
+    """Read 2000 to 2039 of daily stations in one group each (no `by`): 00001 has 100 values, 00002 has 5,000."""
+    stations = {
+        "00001": daily(dt.date(2000, 1, 1), [1.0] * 100),
+        "00002": daily(dt.date(2000, 1, 1), [1.0] * 5000),
+    }
+    monkeypatch.setattr(group_statistics, "_now", lambda: dt.datetime(2100, 1, 1, tzinfo=UTC))
+    serve_custom(monkeypatch, {k: v for k, v in stations.items() if only in (None, k)}, parameter=PARAMETER)
+    begin_response()
+    request = _request(at(2000, 1, 1), dt.datetime(2039, 12, 31, 23, tzinfo=UTC))
+    return request.values().statistics("sum", **options)
+
+
+def test_one_group_over_the_limit_says_no_max_missing_helps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A group that lacks more than `MAX_MISSING` values: no value to pass, so the text asks for fewer values."""
+    result = _over_the_limit(monkeypatch, only="00001")
+    assert _rows(result)[0]["complete"] is False
+    message = _codes()["incomplete-groups"]
+    assert message == (
+        "1 group has fewer values than expected, at 00001 Station 00001 (1) (it is in this answer): its `sum` has no "
+        "value (null in JSON, an empty cell in the compact text); it lacks more than 10,000 values, which no "
+        "`max_missing` allows, so ask for fewer values with a narrower `by` or a shorter window; its `count`, `min`, "
+        "`max`, `earliest` and `latest` are of the values there are, `complete` is false, and `searched` and "
+        "`expected` beside it say how many."
+    )
+    assert "pass `max_missing" not in message
+
+
+def test_max_missing_at_the_limit_with_gaps_over_it_says_no_max_missing_helps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`max_missing=10000` already, and the group lacks more: the text does not say to pass 10000."""
+    _over_the_limit(monkeypatch, only="00001", max_missing=MAX_MISSING)
+    message = _codes()["incomplete-groups"]
+    assert "pass `max_missing" not in message
+    assert "because `max_missing`" not in message
+    assert "it lacks more than 10,000 values, which no `max_missing` allows" in message
+
+
+def test_a_reachable_gap_and_one_over_the_limit_are_both_told(monkeypatch: pytest.MonkeyPatch) -> None:
+    """00002 lacks fewer than 10,000 values (`max_missing` helps), 00001 more (it keeps no `sum`)."""
+    result = _over_the_limit(monkeypatch)
+    lacking = {s["station_id"]: s["groups"][0]["expected"] - s["groups"][0]["searched"] for s in result.series_dicts()}
+    assert lacking["00001"] > MAX_MISSING >= lacking["00002"]
+    message = _codes()["incomplete-groups"]
+    assert message.startswith("2 groups have fewer values than expected, at 00001 Station 00001 (1) and 00002 ")
+    assert (
+        "their `sum` has no value (null in JSON, an empty cell in the compact text) because `max_missing` is 0; pass "
+        f"`max_missing={lacking['00002']}` to have them over the values there are; groups that lack more than 10,000 "
+        "values keep none whatever `max_missing` is; their `count`" in message
+    )

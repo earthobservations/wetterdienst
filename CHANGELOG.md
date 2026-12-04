@@ -97,6 +97,12 @@ Types of changes:
 
 ### Changed
 
+- The `incomplete-groups` warning of `statistics` now names only the `mean` and `sum` that
+  `aggregate` asked for (none: no such clause) and says what to pass: "have no value (null in JSON,
+  an empty cell in the compact text) because `max_missing` is 0; pass `max_missing=9` to have it
+  over the values there are", 9 being the most an incomplete group with values lacks (a group that
+  lacks more than 10,000 keeps none, and the text says so). Match the code `incomplete-groups`, not
+  its text, which is not frozen (GH-4611, GH-4613)
 - **Breaking**: the Docker image no longer contains curl; its `HEALTHCHECK` is now
   `python -P -m wetterdienst.ui.healthcheck`, which finds the port the server listens on itself, and
   `python -P -m wetterdienst.ui.healthcheck <URL>` asks one `http(s)` URL (exit 0 on 2xx, else 1;

@@ -146,25 +146,61 @@ INCOMPLETE_GROUPS = "incomplete-groups"
 GAPS_ALLOWED = "gaps-allowed"
 
 
-def incomplete_groups_message(total: int, shown: int, maximum: int) -> str:
+def incomplete_groups_message(
+    total: int,
+    shown: int,
+    maximum: int,
+    aggregate: Sequence[str] = ("mean", "sum"),
+    gap: int | None = None,
+    *,
+    over_limit: bool = False,
+) -> str:
     """Write the warning about groups with fewer values than expected, for `total` of them, `shown` in the answer.
 
-    `{count}` and `{where}` are left for the sum over the series and the stations that have one.
+    `{count}` and `{where}` are left for the sum over the series and the stations that have one. Of `mean` and `sum`
+    only those of `aggregate` are named (GH-4613), with the same words for every format: a null of the JSON is an empty
+    cell of the compact text. With neither, there is no such clause. `gap` is the most values an incomplete group with
+    values lacks among those `max_missing` can take (at most `MAX_MISSING`; always more than `maximum`, or the group
+    would be complete), `over_limit` whether another lacks more than that. With a `gap` the clause says what to pass:
+    the `max_missing` that gives those groups their `mean` and `sum` (GH-4611), and that the others keep none. With
+    only groups over the limit no `max_missing` helps and it says so, naming what does. With neither (the groups have
+    no value at all) it names nothing to pass.
     """
-    if total == 1:
-        return (
-            "{count} group has fewer values than expected{where} ("
-            + ("it is in this answer" if shown else "it is not in this answer")
-            + f"): its `mean` and `sum` are null (`max_missing` is {maximum}); its `count`, `min`, `max`, "
-            "`earliest` and `latest` are of the values there are, `complete` is false, and `searched` and `expected` "
-            "beside it say how many."
+    one = total == 1
+    owner, they = ("its", "it") if one else ("their", "they")
+    asked = [name for name in ("mean", "sum") if name in aggregate]
+    clause = ""
+    if asked:
+        names = " and ".join(f"`{name}`" for name in asked)
+        clause = (
+            f"{owner} {names} {'have' if len(asked) > 1 else 'has'} no value (null in JSON, an empty cell in the "
+            "compact text)"
         )
-    return (
-        "{count} groups have fewer values than expected{where} "
-        f"({shown:,} of them in this answer): their `mean` and `sum` are null (`max_missing` is {maximum}); their "
-        "`count`, `min`, `max`, `earliest` and `latest` are of the values there are, `complete` is false, and "
-        "`searched` and `expected` beside them say how many."
+        if gap is not None:
+            # "it" for one group and one aggregate, "them" for more
+            them = "it" if one and len(asked) == 1 else "them"
+            clause += f" because `max_missing` is {maximum}; pass `max_missing={gap}` to have {them} over the values "
+            clause += "there are"
+            if over_limit:
+                clause += f"; groups that lack more than {MAX_MISSING:,} values keep none whatever `max_missing` is"
+        elif over_limit:
+            clause += (
+                f"; {they} {'lacks' if one else 'lack'} more than {MAX_MISSING:,} values, which no `max_missing` "
+                "allows, so ask for fewer values with a narrower `by` or a shorter window"
+            )
+        clause += "; "
+    beside = "beside it" if one else "beside them"
+    tail = (
+        f"{owner} `count`, `min`, `max`, `earliest` and `latest` are of the values there are, `complete` is false, and "
+        f"`searched` and `expected` {beside} say how many."
     )
+    if one:
+        head = "{count} group has fewer values than expected{where} (" + (
+            "it is in this answer" if shown else "it is not in this answer"
+        )
+    else:
+        head = f"{{count}} groups have fewer values than expected{{where}} ({shown:,} of them in this answer"
+    return f"{head}): {clause}{tail}"
 
 
 def _values_text(count: int) -> str:
@@ -1078,6 +1114,10 @@ class SeriesStatistics:
     groups: int = 0
     not_listed: int = 0
     incomplete: int = 0
+    #: the most values an incomplete group with values lacks that `max_missing` can take (at most `MAX_MISSING`; `None`:
+    #: none), and whether another lacks more than that (GH-4611)
+    largest_gap: int | None = None
+    gap_over_limit: bool = False
     #: the groups left after `having`, before `sort` and `first` chose among them
     matched: int = 0
     #: how many groups tie with the last one shown, and are not shown (`first` is exactly N)
@@ -1250,6 +1290,7 @@ def reduce_series(  # noqa: C901
     selected = [*plan.by, *_aggregate_columns(plan), "searched", "expected", "complete", "_incomplete"]
     selected += _hidden_columns(plan)
     base = base.select(selected)
+    largest_gap, gap_over_limit = _largest_gap(base)
     return SeriesStatistics(
         station_id=series.station_id,
         name=row["name"],
@@ -1268,9 +1309,28 @@ def reduce_series(  # noqa: C901
         groups=total,
         not_listed=not_listed,
         incomplete=int(base.get_column("_incomplete").sum()),
+        largest_gap=largest_gap,
+        gap_over_limit=gap_over_limit,
         matched=base.height,
         unknown_completeness=bool(base.filter(pl.col("expected").is_null() & (pl.col("searched") > 0)).height),
     )
+
+
+def _largest_gap(base: pl.DataFrame) -> tuple[int | None, bool]:
+    """Give the most values an incomplete group with values lacks that `max_missing` takes, and whether one lacks more.
+
+    The first is `None` where there is none. A group with no value at all has no `mean` and no `sum` whatever
+    `max_missing` is, so it is not asked about; an incomplete group has a known `expected` (a group whose `expected` is
+    not known counts as complete). A gap over `MAX_MISSING` is no gap a `max_missing` allows.
+    """
+    import polars as pl  # noqa: PLC0415
+
+    gaps = base.filter(pl.col("_incomplete") & (pl.col("searched") > 0)).select(
+        (pl.col("expected") - pl.col("searched")).alias("gap")
+    )
+    reachable = gaps.filter(pl.col("gap") <= MAX_MISSING)
+    most = int(reachable.select(pl.col("gap").max()).item()) if reachable.height else None
+    return most, reachable.height < gaps.height
 
 
 def _flags_of(aggregate: str) -> str:
@@ -1834,7 +1894,15 @@ class StatisticsResult:
             )
         every = [*self.series, *self.left_out]
         in_answer = sum(int(s.frame.get_column("_incomplete").sum()) for s in self.series)
-        message = incomplete_groups_message(sum(s.incomplete for s in every), in_answer, plan.max_missing)
+        gaps = [s.largest_gap for s in every if s.largest_gap is not None]
+        message = incomplete_groups_message(
+            sum(s.incomplete for s in every),
+            in_answer,
+            plan.max_missing,
+            plan.aggregate,
+            max(gaps) if gaps else None,
+            over_limit=any(s.gap_over_limit for s in every),
+        )
         for s in every:
             name = s.name
             if s.incomplete:
