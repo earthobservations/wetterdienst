@@ -9,7 +9,7 @@ import type { PrivacyPolicy } from './de'
 
 export const privacy: PrivacyPolicy = {
   title: 'Privacy policy',
-  updated: 'Last updated: 22 November 2026',
+  updated: 'Last updated: 4 December 2026',
   binding: 'This is a translation. The German version (Datenschutzerklärung) is the legally binding one.',
   intro: 'This policy describes which personal data is processed when you visit wetterdienst.eobs.org and when you use the REST API and the MCP server of Wetterdienst. There are no user accounts, no registration, no analytics or tracking services and no advertising.',
   controller: {
@@ -46,14 +46,15 @@ export const privacy: PrivacyPolicy = {
       title: 'Cookie and local storage in the browser',
       paragraphs: [
         'The web app sets one functional cookie and keeps settings in your browser\'s local storage (localStorage). There are no tracking or advertising cookies. The web app does not pass cookies on to the backend.',
-        'The cookie and local storage are necessary for the web app to work (the language, colour scheme and display you choose) and are set without your consent (Section 25(2) no. 2 TDDDG). Where personal data is processed in the process, the legal basis is Art. 6(1)(f) GDPR. The entry localStorage wd-location is the exception: it is set only if you tick "Remember my position in this browser" next to "Use my location", and it is based on your consent (Section 25(1) TDDDG; see "Location").',
+        'The cookie and local storage are necessary for the web app to work (the language, colour scheme and display you choose, and the places you save) and are set without your consent (Section 25(2) no. 2 TDDDG). Where personal data is processed in the process, the legal basis is Art. 6(1)(f) GDPR. The entry localStorage wd-location is the exception: it is set only if you tick "Remember my position in this browser" next to "Use my location", and it is based on your consent (Section 25(1) TDDDG; see "Location").',
       ],
       items: [
         'Cookie wd_lang: stores the language of the interface. Lifetime 365 days, path /, SameSite=Lax.',
         'localStorage wd_settings: your display settings (parameter names, units, the display of the climate stripes and which tools are in the tab bar of the phone layout).',
         'localStorage meteogram.view: whether the meteogram is shown as a chart, in its compact view or as a table. A value stored earlier under meteogram.compact is taken over once and deleted.',
         'localStorage wd-station-picker: whether the station picker in the explorer, the history, the forecast and the climate stripes shows the list or the map (for each tool separately).',
-        'localStorage wd-place: the weather station of "Ask the weather" (its number, name, position and region), or a town found by its name (its name, position and region, with the number, name, position and distance of the station nearest to it), chosen on the home page or named by a link you opened. The entry itself stays in your browser. The number and position of the station, or the position of the town, are in the requests for the answers (see "Log data"), and the number of the station (place=) or the position and name of the town (lat, lon, placeName, placeRegion) are in the address of the page once chosen.',
+        'localStorage wd-place: the weather station that "Ask the weather" takes as its place from your position (its number, name, position and region), only if you tick "Remember my position in this browser" (see "Location"); the entry is deleted together with the position. An entry wd-place that an earlier version of the web app kept for the place you had chosen is taken over into the list wd-places (see below) the first time that list is read, and wd-place is then removed. The entry itself stays in your browser.',
+        'localStorage wd-places: your saved places, at most ten, which you add yourself with "Save" in the station picker (forecast, explorer, climate stripes, station history) and in "Ask the weather", or which are taken over from wd-place: for each a weather station (its provider, network, number, name, position and region) or a town found by its name (its name, position and region, with the number, name, position and distance of the station nearest to it), the station only where it was known when the town was saved, the name you gave it, their order and which of them is the default. The entry itself stays in your browser; the list is in no address and is not sent anywhere. Your own position is not part of it (see "Location"). When you choose a saved place, the number of the station, or the position of the town or station, is in the requests for the answers (see "Log data"), as for any place you choose, and in "Ask the weather" and the forecast the number of the station (place=) or the position and name of the place (lat, lon, placeName, placeRegion) are in the address of the page once chosen.',
         'localStorage wd-location: only if you tick "Remember my position in this browser" next to "Use my location": your position, rounded to about 1 km (latitude and longitude). Unlike the other entries it is set only with your consent (see "Location"); the entry itself stays in your browser.',
         'localStorage nuxt-color-mode: the colour scheme you chose (light, dark or system).',
       ],

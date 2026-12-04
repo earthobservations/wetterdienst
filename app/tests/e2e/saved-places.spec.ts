@@ -1,0 +1,179 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { askHandlers } from './accessibility/ask-backend'
+import { mockBackend } from './accessibility/mock-backend'
+import { rankedStations } from './accessibility/place-backend'
+
+// The saved places (GH-4618) through the running app, with the backend answered in the browser (the accessibility
+// spec's mock, the stations ranked by a position as the REST API ranks them): two places saved in the forecast and
+// switched between, a place of another network used by its position with the nearest station told (and none taken where
+// it is too far), the place `wd-place` kept taken over on the home page, and the dropdown used by the keyboard alone.
+
+test.use({ locale: 'en-US', viewport: { width: 1280, height: 900 } })
+
+async function backend(page: Page, baseURL: string) {
+  return mockBackend(page, baseURL, rankedStations(askHandlers([])))
+}
+
+/** The places the browser keeps, as the app wrote them */
+const keptPlaces = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('wd-places') ?? '{"places":[]}').places as Array<{ name: string, kind: string }>)
+
+/** Puts a list into the browser before the app reads it, once (a reload must not put it back) */
+async function withSaved(page: Page, places: unknown[]) {
+  await page.addInitScript((list) => {
+    try {
+      if (!localStorage.getItem('wd-places') && !sessionStorage.getItem('saved-places-seeded')) {
+        localStorage.setItem('wd-places', JSON.stringify({ v: 1, default: null, places: list }))
+        sessionStorage.setItem('saved-places-seeded', '1')
+      }
+    }
+    catch {}
+  }, places)
+}
+
+const hamburgObservation = { id: 'p1', kind: 'station', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.6332, longitude: 9.9881, station: { provider: 'dwd', network: 'observation', id: '01975' } }
+const tuttlingen = { id: 'p2', kind: 'town', name: 'Tuttlingen', region: 'Baden-Württemberg, Germany', latitude: 47.9847, longitude: 8.8186 }
+const badToelz = { id: 'p3', kind: 'town', name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 }
+const kiel = { id: 'p4', kind: 'town', name: 'Kiel', region: 'Schleswig-Holstein, Germany', latitude: 54.3233, longitude: 10.1228 }
+
+async function openMenu(page: Page) {
+  await page.getByTestId('saved-places-button').click()
+  await expect(page.getByRole('menu')).toBeVisible()
+}
+
+test.describe('the forecast', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ forecast: 'list' })))
+  })
+
+  async function pickStation(page: Page, text: string, option: RegExp) {
+    const picker = page.getByTestId('station-picker')
+    await picker.locator('button[aria-haspopup="listbox"]').first().click()
+    await page.keyboard.type(text, { delay: 20 })
+    await page.getByRole('listbox').getByRole('option', { name: option }).first().click()
+  }
+
+  test('saves two stations and switches between them', async ({ page, baseURL }) => {
+    await backend(page, baseURL!)
+    await page.goto('/meteogram')
+    await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (0)')
+
+    // the first station: picked in the search, then saved from the dropdown
+    await pickStation(page, 'hamburg', /HAMBURG-FUHLSBUETTEL/)
+    await expect(page).toHaveURL(/station=10147/)
+    await openMenu(page)
+    await expect(page.getByRole('menuitem', { name: 'No places saved yet' })).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Save HAMBURG-FUHLSBUETTEL' }).click()
+    await expect(page.getByTestId('saved-places-status')).toHaveText('Saved: HAMBURG-FUHLSBUETTEL.')
+
+    // the second
+    await pickStation(page, 'berlin', /BERLIN-TEMPELHOF/)
+    await expect(page).toHaveURL(/station=10384/)
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: 'Save BERLIN-TEMPELHOF' }).click()
+    await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (2)')
+    expect((await keptPlaces(page)).map(place => place.name)).toEqual(['HAMBURG-FUHLSBUETTEL', 'BERLIN-TEMPELHOF'])
+
+    // switching: each entry is a station of the forecast's own network, picked as it is
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: /^HAMBURG-FUHLSBUETTEL/ }).click()
+    await expect(page).toHaveURL(/station=10147/)
+    await expect(page.getByTestId('saved-places-result')).toHaveText('Picked HAMBURG-FUHLSBUETTEL.')
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: /^BERLIN-TEMPELHOF/ }).click()
+    await expect(page).toHaveURL(/station=10384/)
+    await expect(page.getByTestId('saved-places-result')).toHaveText('Picked BERLIN-TEMPELHOF.')
+    // the list is in no address
+    expect(page.url()).not.toMatch(/saved|places|wd-/)
+  })
+
+  test('uses the position of a station of another network and of a town: the closest forecast station is shown, how far it is, and none where none is within 50 km', async ({ page, baseURL }) => {
+    await withSaved(page, [hamburgObservation, kiel])
+    await backend(page, baseURL!)
+    await page.goto('/meteogram')
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: /^Hamburg-Fuhlsbüttel/ }).click()
+    const summary = page.getByTestId('place-summary')
+    await expect(summary).toContainText('Showing HAMBURG-FUHLSBUETTEL (10147), the closest forecast station to Hamburg-Fuhlsbüttel,')
+    await expect(summary).toContainText(/\d+(\.\d+)? (m|km) away\./)
+    await expect(page).toHaveURL(/station=10147/)
+
+    // a town whose nearest forecast station is farther than 50 km: said, and no forecast shown as its own
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: /^Kiel/ }).click()
+    await expect(summary).toContainText('No forecast station is within 50 km of Kiel.')
+    await expect(summary).toContainText('so its forecast is not the forecast of Kiel and none is shown.')
+  })
+})
+
+test.describe('the climate stripes', () => {
+  test('use the position of a town for the nearest station of their own list, and say which it is and how far; none is taken where it is too far', async ({ page, baseURL }) => {
+    await withSaved(page, [tuttlingen, badToelz])
+    await backend(page, baseURL!)
+    await page.goto('/stripes')
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: /^Tuttlingen/ }).click()
+    await expect(page.getByTestId('saved-places-result')).toContainText(/^Nearest station to Tuttlingen: Donaueschingen \(Landeplatz\) \(00011\), \d+(\.\d)? km away\.$/)
+    await expect(page.getByTestId('saved-places-problem')).toHaveCount(0)
+
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: /^Bad Tölz/ }).click()
+    await expect(page.getByTestId('saved-places-problem')).toContainText('No station is within 50 km of Bad Tölz. The nearest,')
+    await expect(page.getByTestId('saved-places-problem')).toContainText('so it is not picked.')
+  })
+})
+
+test.describe('Ask the weather', () => {
+  test('takes the place `wd-place` kept over into the list, once, and removes it', async ({ page, baseURL }) => {
+    await page.addInitScript(() => {
+      try {
+        if (!localStorage.getItem('wd-places'))
+          localStorage.setItem('wd-place', JSON.stringify({ id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.6332, longitude: 9.9881, region: 'Hamburg' }))
+      }
+      catch {}
+    })
+    await backend(page, baseURL!)
+    await page.goto('/')
+    await expect(page.getByTestId('place-button')).toContainText('Hamburg-Fuhlsbüttel')
+    await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (1)')
+    expect(await page.evaluate(() => localStorage.getItem('wd-place'))).toBeNull()
+    expect((await keptPlaces(page)).map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel'])
+    // and it stays there after a reload
+    await page.reload()
+    await expect(page.getByTestId('place-button')).toContainText('Hamburg-Fuhlsbüttel')
+    expect(await keptPlaces(page)).toHaveLength(1)
+  })
+
+  test('is used by the keyboard alone: the dropdown opens on Enter, an entry is chosen with the arrows and Enter, the panel manages the list', async ({ page, baseURL }) => {
+    await withSaved(page, [hamburgObservation, tuttlingen])
+    await backend(page, baseURL!)
+    await page.goto('/')
+    await expect(page.getByTestId('place-button')).toContainText('Hamburg-Fuhlsbüttel')
+
+    await page.getByTestId('saved-places-button').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menu')).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('place-button')).toContainText('Tuttlingen')
+    await expect(page.getByTestId('place-station-line')).toContainText(/\d+(\.\d+)? (m|km) away\./)
+
+    // the panel: a disclosure after the button in the tab order; a rename and a removal by the keyboard, with the focus kept
+    await page.getByTestId('saved-places-manage').focus()
+    await page.keyboard.press('Enter')
+    const panel = page.getByTestId('saved-places-panel')
+    await expect(panel).toBeVisible()
+    await panel.getByRole('button', { name: 'Rename Tuttlingen' }).focus()
+    await page.keyboard.press('Enter')
+    const field = panel.getByRole('textbox', { name: 'New name for Tuttlingen' })
+    await expect(field).toBeFocused()
+    await page.keyboard.type('Work')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('saved-places-status')).toHaveText('Renamed to Work.')
+    await expect(panel.getByRole('button', { name: 'Rename Work' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(page.getByTestId('saved-places-manage')).toBeFocused()
+    expect((await keptPlaces(page)).map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Work'])
+  })
+})

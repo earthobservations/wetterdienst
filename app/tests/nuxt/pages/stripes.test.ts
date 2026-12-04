@@ -552,7 +552,7 @@ describe('stripes Page chart that could not be drawn', { timeout: 15_000 }, () =
   // the chart area's Retry button, and the alert beside it, not a toast's
   const retry = () => [...document.body.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Retry')
   const note = () => retry()?.parentElement?.querySelector('[role="alert"]')?.textContent?.trim()
-  const downloadMenu = () => document.body.querySelector('button[aria-haspopup="menu"]')
+  const downloadMenu = () => document.body.querySelector('button[aria-haspopup="menu"]:not([data-testid="saved-places-button"])')
   const toasts = () => [...document.body.querySelectorAll('[data-slot="title"]')].map(title => title.textContent?.trim())
 
   let wrapper: Awaited<ReturnType<typeof mountSuspended>> | undefined
@@ -942,7 +942,7 @@ describe('stripes Page values that could not be fetched', () => {
 
   // the chart area's note of the failed fetch
   const note = () => [...document.body.querySelectorAll('[role="alert"] > span')].map(line => line.textContent?.trim()).join(' / ') || undefined
-  const downloadMenu = () => document.body.querySelector('button[aria-haspopup="menu"]')
+  const downloadMenu = () => document.body.querySelector('button[aria-haspopup="menu"]:not([data-testid="saved-places-button"])')
 
   // an answer held until the test lets it go
   function held<T>(answer: () => T) {

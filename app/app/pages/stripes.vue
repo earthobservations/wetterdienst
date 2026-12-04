@@ -526,6 +526,7 @@ watch([
                 :selected="pickedStations"
                 :loading="stationsPending"
                 locate="list"
+                :network="source === 'ghcn' ? GHCN_NETWORK : { provider: 'dwd', network: 'observation' }"
                 @update:selected="onPick"
               />
 

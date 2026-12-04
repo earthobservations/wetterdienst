@@ -1,0 +1,201 @@
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearNuxtData, clearNuxtState } from '#app'
+import AskTheWeather from '~/components/AskTheWeather.vue'
+import { DEFAULT_PLACE, PLACE_STORAGE_KEY } from '~/composables/usePlace'
+import { SAVED_PLACES_STORAGE_KEY } from '~/utils/saved-places'
+import { dayValues, rainValues, summerValues } from '../../e2e/accessibility/ask-backend'
+import { providersAnswer } from '../fixtures/providers'
+
+// "Ask the weather" with the saved places (GH-4618): the place it starts at is the default entry of the list, the
+// place that `wd-place` kept is taken over once, the dropdown chooses an entry (a station as it is, a town or another
+// network's station by its position, with the station nearest to it), and a link names one place and writes no list.
+
+const requests: Array<{ path: string, query: URLSearchParams }> = []
+function record(event: { path: string }, path: string) {
+  const query = new URL(event.path, 'http://localhost').searchParams
+  requests.push({ path, query })
+  return query
+}
+const asked = (path: string) => requests.filter(request => request.path === path)
+
+const ANDECHS = { station_id: '00125', name: 'Andechs-Rothenfeld', region: 'Bayern', latitude: 47.9794, longitude: 11.1888, elevation: 680, start_timestamp: null, end_timestamp: null }
+const HAMBURG = { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, elevation: 11, start_timestamp: null, end_timestamp: null }
+/** Where the ranked request finds its nearest stations */
+let nearest: Array<typeof ANDECHS> = [ANDECHS]
+
+registerEndpoint('/api/stations', (event) => {
+  const query = record(event, 'stations')
+  if (query.get('network') === 'mosmix')
+    return { stations: [] }
+  return { stations: nearest }
+})
+registerEndpoint('/api/providers', () => providersAnswer())
+registerEndpoint('/api/values', (event) => {
+  const query = record(event, 'values')
+  const station = query.get('stations') ?? ''
+  if (query.get('network') === 'mosmix')
+    return { values: rainValues(station) }
+  const parameters = query.get('parameters') ?? ''
+  return { values: parameters.startsWith('monthly/') ? summerValues(station) : dayValues(station, query.get('timestamp')) }
+})
+
+const hamburgEntry = { kind: 'station' as const, name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, station: { provider: 'dwd', network: 'observation', id: '01975' } }
+const toelzEntry = { kind: 'town' as const, name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 }
+const toelzWithStation = { ...toelzEntry, nearest: { id: '00125', name: 'Andechs-Rothenfeld', latitude: 47.9794, longitude: 11.1888, distanceKm: 37.2 } }
+const mosmixEntry = { kind: 'station' as const, name: 'Bad Tölz forecast point', region: null, latitude: 47.77, longitude: 11.55, station: { provider: 'dwd', network: 'mosmix', id: 'M0814' } }
+
+const mounted: Array<{ unmount: () => void }> = []
+async function mountAsk(route = '/', saved: Array<Record<string, unknown>> = []) {
+  const list = useSavedPlaces()
+  for (const place of saved)
+    list.save(place as never)
+  const wrapper = await mountSuspended(AskTheWeather, { attachTo: document.body, route })
+  mounted.push(wrapper)
+  return { wrapper, list }
+}
+const placeButton = (wrapper: { find: (selector: string) => { text: () => string } }) => wrapper.find('[data-testid="place-button"]')
+const items = () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+
+async function choose(wrapper: Awaited<ReturnType<typeof mountAsk>>['wrapper'], name: string) {
+  await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
+  await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
+  items().find(entry => entry.textContent?.includes(name))!.click()
+  await vi.waitFor(() => expect(items()).toHaveLength(0))
+}
+
+beforeEach(() => {
+  nearest = [ANDECHS]
+  clearNuxtState('saved-places')
+  clearNuxtState('place')
+  usePlace().place.value = DEFAULT_PLACE
+})
+afterEach(() => {
+  mounted.splice(0).forEach(wrapper => wrapper.unmount())
+  clearNuxtData()
+  requests.length = 0
+})
+
+describe('the place it starts at', () => {
+  it('is Kiel where nothing is saved, and the dropdown is there with none in it', async () => {
+    const { wrapper } = await mountAsk()
+    expect(placeButton(wrapper).text()).toContain('Kiel-Holtenau')
+    expect(wrapper.find('[data-testid="saved-places-button"]').text()).toBe('Saved places (0)')
+  })
+
+  it('is the default entry, a station of DWD\'s observations as it is, with nothing asked of the backend', async () => {
+    clearNuxtState('place')
+    useSavedPlaces().save(hamburgEntry)
+    const { wrapper } = await mountAsk()
+    expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel')
+    expect(asked('stations')).toEqual([])
+  })
+
+  it('is the first entry where the reader chose no default, the chosen one where they did', async () => {
+    const list = useSavedPlaces()
+    list.save(hamburgEntry)
+    list.save(toelzWithStation)
+    list.setDefault(list.places.value[1]!.id)
+    clearNuxtState('place')
+    const { wrapper } = await mountAsk()
+    expect(placeButton(wrapper).text()).toContain('Bad Tölz')
+    expect(usePlace().place.value).toMatchObject({ id: '00125', town: { station: { id: '00125' } } })
+    expect(asked('stations')).toEqual([])
+  })
+
+  it('looks up the station of a default town that has none, as a link\'s town does, and asks no question about the place before while it does', async () => {
+    useSavedPlaces().save(toelzEntry)
+    clearNuxtState('place')
+    const { wrapper } = await mountAsk('/?ask=season')
+    expect(placeButton(wrapper).text()).toContain('Bad Tölz')
+    expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz', id: '00125', town: { station: { name: 'Andechs-Rothenfeld' } } }))
+    expect(Object.fromEntries(asked('stations')[0]!.query)).toMatchObject({ network: 'observation', latitude: '47.761', longitude: '11.5596', rank: '20' })
+    // the link is not touched by the start
+    expect(useRoute().fullPath).toBe('/?ask=season')
+  })
+
+  it('is the place of the link where the link names one: the list is not asked, and not written', async () => {
+    useSavedPlaces().save(hamburgEntry)
+    clearNuxtState('place')
+    nearest = [ANDECHS]
+    const { wrapper } = await mountAsk('/?lat=47.7610&lon=11.5596&placeName=Bad%20T%C3%B6lz&placeRegion=Bayern%2C%20Germany')
+    await vi.waitFor(() => expect(usePlace().place.value.name).toBe('Bad Tölz'))
+    expect(placeButton(wrapper).text()).toContain('Bad Tölz')
+    expect(useSavedPlaces().places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel'])
+    expect(JSON.parse(localStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? '{"places":[]}').places).toHaveLength(1)
+  })
+})
+
+describe('the place `wd-place` kept', () => {
+  it('is taken over into the list as its first entry, and removed, the first time the list is read', async () => {
+    localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify({ id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.63, longitude: 10, region: 'Hamburg' }))
+    clearNuxtState('saved-places')
+    clearNuxtState('place')
+    const { wrapper, list } = await mountAsk()
+    expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel')
+    expect(list.places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel'])
+    expect(localStorage.getItem(PLACE_STORAGE_KEY)).toBeNull()
+    expect(JSON.parse(localStorage.getItem(SAVED_PLACES_STORAGE_KEY)!).places).toHaveLength(1)
+  })
+})
+
+describe('choosing an entry', () => {
+  it('takes a station of DWD\'s observations as it is, names it in the link, and makes it the default', async () => {
+    const { wrapper, list } = await mountAsk('/', [toelzWithStation, hamburgEntry])
+    await choose(wrapper, 'Hamburg-Fuhlsbüttel')
+    await vi.waitFor(() => expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel'))
+    expect(list.defaultPlace.value?.name).toBe('Hamburg-Fuhlsbüttel')
+    await vi.waitFor(() => expect(useRoute().fullPath).toContain('place=01975'))
+    // nothing of the list is in the address
+    expect(useRoute().fullPath).not.toMatch(/Tölz|T%C3%B6lz|saved/)
+    expect(asked('stations')).toEqual([])
+  })
+
+  it('looks up the station nearest to a town that has none, says which it is and how far, and names the town in the link', async () => {
+    nearest = [ANDECHS]
+    const { wrapper } = await mountAsk('/', [hamburgEntry, toelzEntry])
+    await choose(wrapper, 'Bad Tölz')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz', id: '00125' }))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-station-line"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="place-station-line"]').text()).toMatch(/^Read at Andechs-Rothenfeld \(00125\), the weather station nearest to Bad Tölz, [\d.,]+ km away\.$/)
+    await vi.waitFor(() => expect(useRoute().fullPath).toContain('placeName=Bad'))
+    expect(useRoute().fullPath).not.toContain('place=0')
+  })
+
+  it('uses the position of a station of another network like a town\'s', async () => {
+    nearest = [ANDECHS]
+    const { wrapper } = await mountAsk('/', [mosmixEntry])
+    await choose(wrapper, 'Bad Tölz forecast point')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz forecast point', id: '00125' }))
+    expect(Object.fromEntries(asked('stations')[0]!.query)).toMatchObject({ network: 'observation', latitude: '47.77', longitude: '11.55' })
+  })
+
+  it('says that no station is near enough where the nearest is farther than 50 km, and gives no answer for it', async () => {
+    nearest = [{ ...ANDECHS, station_id: '00011', name: 'Donaueschingen', latitude: 47.97, longitude: 8.52 }]
+    const { wrapper } = await mountAsk('/?ask=season', [toelzEntry])
+    await choose(wrapper, 'Bad Tölz')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-station-line"]').exists()).toBe(true))
+    expect(wrapper.find('[data-testid="place-station-line"]').text()).toMatch(/^There is no weather station within 50 km of Bad Tölz\. The nearest, Donaueschingen \(00011\), is [\d.,]+ km away/)
+    expect(wrapper.find('[data-testid="answer-verdict"]').exists()).toBe(false)
+  })
+})
+
+describe('saving the place of the questions', () => {
+  it('offers the place that is shown and not in the list, and saves it as an entry the dropdown then has', async () => {
+    const { wrapper, list } = await mountAsk()
+    await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
+    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
+    items().find(entry => entry.textContent?.includes('Save Kiel-Holtenau'))!.click()
+    await vi.waitFor(() => expect(list.places.value.map(place => place.name)).toEqual(['Kiel-Holtenau']))
+    expect(list.places.value[0]).toMatchObject({ kind: 'station', station: { provider: 'dwd', network: 'observation', id: '02564' } })
+  })
+
+  it('offers nothing of the station that the reader\'s own position made: the position is no entry', async () => {
+    usePlace().place.value = { ...HAMBURG, id: '01975', latitude: 53.63, longitude: 10, region: 'Hamburg', name: 'Hamburg-Fuhlsbüttel', fromPosition: true }
+    const { wrapper } = await mountAsk()
+    await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
+    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
+    expect(items().some(entry => entry.textContent?.startsWith('Save '))).toBe(false)
+  })
+})

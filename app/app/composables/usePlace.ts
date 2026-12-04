@@ -1,4 +1,5 @@
 import type { Station } from '#shared/types/api'
+import type { SavedPlace, SavedPlaceDraft } from '~/utils/saved-places'
 import { nearestReporting, PLACE_REACH_KM } from '~/utils/place-stations'
 
 /**
@@ -6,8 +7,10 @@ import { nearestReporting, PLACE_REACH_KM } from '~/utils/place-stations'
  * daily climate summary. A station rather than a town: the answers are its readings, and a town has none. The
  * forecast question takes the MOSMIX station nearest to it.
  *
- * Kept for the visitor in local storage, a convenience: where it cannot be read (a private window, blocked storage),
- * the place is Kiel, which the questions name, and a link that names a place (`/?place=02564`) takes that one.
+ * Where it starts (GH-4618): the station that the reader's own position made, if the browser keeps one (`wd-place`, only for that:
+ * the position is no entry of the list), else the default entry of the reader's saved places (`useSavedPlaces`), else Kiel,
+ * which the questions name. A link that names a place (`/?place=02564`) takes that one for the visit; the list is not written
+ * by it. The place the reader chose before the list was is taken over into it, once (`readSavedPlaces`).
  */
 export interface Place {
   id: string
@@ -40,6 +43,7 @@ export const DEFAULT_PLACE: Place = { id: '02564', name: 'Kiel-Holtenau', latitu
 /** The network whose stations are places: DWD's measurements, by their daily climate summary */
 export const PLACE_NETWORK = { provider: 'dwd', network: 'observation', parameters: 'daily/climate_summary' } as const
 
+/** The entry of the browser that keeps the station the reader's position made (the other places are in the list, `wd-places`) */
 export const PLACE_STORAGE_KEY = 'wd-place'
 
 function stored(): Place | null {
@@ -55,6 +59,30 @@ function stored(): Place | null {
   }
   catch {}
   return null
+}
+
+/**
+ * A saved place as the place of the questions, where that needs no request: a station of DWD's observations, or a town that has the station
+ * nearest to it with it. Null otherwise (a town saved in another tool, a station of another network): the page looks up its own station.
+ */
+export function placeOfEntry(entry: SavedPlace): Place | null {
+  if (entry.kind === 'station') {
+    return entry.station?.provider === PLACE_NETWORK.provider && entry.station.network === PLACE_NETWORK.network
+      ? { id: entry.station.id, name: entry.name, latitude: entry.latitude, longitude: entry.longitude, region: entry.region }
+      : null
+  }
+  return entry.nearest
+    ? { id: entry.nearest.id, name: entry.name, region: entry.region, latitude: entry.latitude, longitude: entry.longitude, town: { station: entry.nearest } }
+    : null
+}
+
+/** A place as it is saved: null for the station of the reader's own position, which is no entry (GH-4618) */
+export function draftOfPlace(place: Place): SavedPlaceDraft | null {
+  if (place.fromPosition)
+    return null
+  if (place.town)
+    return { kind: 'town', name: place.name, region: place.region, latitude: place.latitude, longitude: place.longitude, nearest: place.town.station }
+  return { kind: 'station', name: place.name, region: place.region, latitude: place.latitude, longitude: place.longitude, station: { provider: PLACE_NETWORK.provider, network: PLACE_NETWORK.network, id: place.id } }
 }
 
 /** A station as a place, or null where it has no name or no position to ask about */
@@ -91,18 +119,27 @@ export function townTooFar(place: Pick<Place, 'town'>): boolean {
 }
 
 export function usePlace() {
-  const place = useState<Place>('place', () => stored() ?? DEFAULT_PLACE)
+  // the list is read first: it takes over the place `wd-place` held, which `stored()` then no longer finds
+  const { defaultPlace } = useSavedPlaces()
+  /** The place the browser keeps for the reader: the station of the position, else the default entry (where it needs no request), else Kiel */
+  const kept = () => stored() ?? (defaultPlace.value ? placeOfEntry(defaultPlace.value) : null) ?? DEFAULT_PLACE
+  const place = useState<Place>('place', () => kept())
 
   /**
-   * Makes `next` the place. It is kept in the browser unless `keep` is false: the station nearest to the reader's own
-   * position (GH-3651) is a place for this visit only, as the position is, unless the reader ticked "remember".
+   * Makes `next` the place, for this visit. Only the station nearest to the reader's own position (GH-3651) is kept in the
+   * browser (`wd-place`), and only where `keep` is true: the reader ticked "remember". Any other place is the visit's;
+   * the reader keeps it by saving it to the list (GH-4618). A place that replaces the position's station takes its entry
+   * out, as before.
    */
   function setPlace(next: Place, keep = true) {
     place.value = next
     if (!keep)
       return
     try {
-      localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(next))
+      if (next.fromPosition)
+        localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(next))
+      else if (stored()?.fromPosition)
+        localStorage.removeItem(PLACE_STORAGE_KEY)
     }
     catch {}
   }
@@ -127,7 +164,7 @@ export function usePlace() {
   function dropPositionPlace() {
     forgetStoredPositionPlace()
     if (place.value.fromPosition)
-      place.value = stored() ?? DEFAULT_PLACE
+      place.value = kept()
   }
 
   /**
@@ -138,9 +175,9 @@ export function usePlace() {
   function followStoredPlace() {
     if (!place.value.fromPosition)
       return
-    const kept = stored()
-    if (!kept?.fromPosition || kept.id !== place.value.id)
-      place.value = kept ?? DEFAULT_PLACE
+    const stillKept = stored()
+    if (!stillKept?.fromPosition || stillKept.id !== place.value.id)
+      place.value = kept()
   }
 
   return { place, setPlace, dropPositionPlace, forgetStoredPositionPlace, followStoredPlace }

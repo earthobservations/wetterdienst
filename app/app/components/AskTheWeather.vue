@@ -2,17 +2,22 @@
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
+import type { SavedPlace } from '~/utils/saved-places'
 import { DateTime } from 'luxon'
+import SavedPlaces from '~/components/SavedPlaces.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
-import { PLACE_NETWORK, placeOf, townPlace } from '~/composables/usePlace'
+import { DEFAULT_PLACE, draftOfPlace, PLACE_NETWORK, placeOf, placeOfEntry, townPlace, townTooFar } from '~/composables/usePlace'
 import { queryOfChoice, queryOfPress, queryWith, readChoices, readExplicit } from '~/utils/ask/chip'
 import { chipIdOf, chipOf, CHIPS } from '~/utils/ask/registry'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_QUERY_KEYS, placeOfQuery, queryOfPlace } from '~/utils/place-link'
+import { PLACE_REACH_KM } from '~/utils/place-stations'
+import { pinnedPosition } from '~/utils/saved-places'
 
 // Ask the weather (GH-3518): the questions people bring to a weather service, as suggestions on the home page, each
 // answered here from live data (components/AnswerPanel.vue) and leading into the tool that holds that data, filled in.
-// All about one place, a DWD station, which the reader can change (the place button opens a search of stations).
+// All about one place, a DWD station, which the reader can change (the place button opens a search of stations), or choose from
+// the places they saved (GH-4618, `SavedPlaces`: the default one is where the page starts, where the link names none).
 // Each question is one definition (utils/ask/chip.ts, the registry in utils/ask/registry.ts): nothing here is about one
 // of them.
 //
@@ -25,6 +30,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { place, setPlace } = usePlace()
+const saved = useSavedPlaces()
 const { questionText } = useQuestions()
 
 const question = computed(() => chipIdOf(route.query.ask))
@@ -204,22 +210,93 @@ function onPlace(chosen: { id: string }) {
   void router.replace({ query: queryWithChanges({ place: chosen.id, ...NO_TOWN }) }).catch(() => {})
 }
 
-/** A town found by its name (OpenStreetMap's search, GH-3791) is chosen: it becomes the place of the questions, with the station nearest to it, and is in the link */
-async function onTown(match: PlaceMatch) {
+/** A town (found by its name, OpenStreetMap's search, GH-3791, or a saved one) is chosen: it becomes the place of the questions, with the station nearest to it, and is in the link */
+async function chooseTown(town: PlaceInLink) {
   placeOpen.value = false
   placeFailed.value = false
   townProblem.value = false
-  const town: PlaceInLink = { name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) }
   townProblemName.value = town.name
+  townPending.value = true
   try {
     townProblem.value = !(await resolveTown(town))
   }
   catch {
     townProblem.value = true
   }
+  finally {
+    townPending.value = false
+  }
   if (!townProblem.value)
     void router.replace({ query: queryWithChanges({ place: null, ...queryOfPlace(town) }) }).catch(() => {})
 }
+function onTown(match: PlaceMatch) {
+  return chooseTown({ name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) })
+}
+
+// ---- the saved places (GH-4618) ----------------------------------------------------------------------------------
+
+/** What of the place of the questions can be saved: not the station of the reader's own position, which is no entry */
+const saveCandidates = computed(() => {
+  const draft = draftOfPlace(place.value)
+  return draft ? [draft] : []
+})
+
+/** The name of the default entry that the page starts at while its station is looked up: the button names it, not the place before */
+const startingName = ref('')
+
+/**
+ * An entry of the saved places is chosen: a station of DWD's observations is the place as it is; a town, or a station of another network,
+ * has its position used for the station of DWD's observations nearest to it (the answers name it and how far it is, and say so where none
+ * is within reach), looked up as a link's town is. The link names that one place and nothing of the list. Choosing it makes it the default
+ * (`writeLink` false: the start of the page, which asks for it where the link has no place of its own).
+ */
+async function applyEntry(entry: SavedPlace, writeLink = true) {
+  const direct = placeOfEntry(entry)
+  if (direct) {
+    placeFailed.value = false
+    townProblem.value = false
+    setPlace(direct)
+    if (writeLink)
+      void router.replace({ query: queryWithChanges(direct.town ? { place: null, ...queryOfPlace(direct) } : { place: direct.id, ...NO_TOWN }) }).catch(() => {})
+    return
+  }
+  const town: PlaceInLink = { name: entry.name, region: entry.region, ...pinnedPosition(entry.latitude, entry.longitude) }
+  if (writeLink) {
+    await chooseTown(town)
+    return
+  }
+  townProblemName.value = town.name
+  startingName.value = town.name
+  townPending.value = true
+  try {
+    townProblem.value = !(await resolveTown(town))
+  }
+  catch {
+    townProblem.value = true
+  }
+  finally {
+    townPending.value = false
+    startingName.value = ''
+  }
+}
+function onSavedChoose(entry: SavedPlace) {
+  saved.setDefault(entry.id)
+  return applyEntry(entry)
+}
+
+// The page starts at the default entry where the link names no place and nothing else has been chosen in the visit: an entry that
+// needs a look-up of its station (a town saved in another tool) holds the questions back, as a link's town does
+if (import.meta.client && toRaw(place.value) === DEFAULT_PLACE && saved.defaultPlace.value && !placeOfEntry(saved.defaultPlace.value) && !route.query.place && !placeOfQuery(route.query))
+  void applyEntry(saved.defaultPlace.value, false)
+
+/** Where the place of the questions is a town: the station it is read at and how far it is, in a line (the answers say it too), and that none is near where none is */
+const stationLine = computed(() => {
+  const near = place.value.town?.station
+  if (!near)
+    return ''
+  const args = { place: place.value.name, station: `${near.name} (${near.id})`, distance: formatDistance(near.distanceKm, locale.value), reach: PLACE_REACH_KM }
+  return townTooFar(place.value) ? t('ask.far', args) : t('ask.stationUsed', args)
+})
 </script>
 
 <template>
@@ -244,7 +321,7 @@ async function onTown(match: PlaceMatch) {
         @click="placeOpen = true"
       >
         <UIcon name="i-ph-map-pin" class="size-4 shrink-0" aria-hidden="true" />
-        <span class="truncate">{{ place.name }}</span>
+        <span class="truncate">{{ startingName || place.name }}</span>
         <span class="sr-only">– {{ t('ask.placeChange') }}</span>
         <UIcon name="i-ph-caret-down" class="size-4 shrink-0 text-muted" aria-hidden="true" />
       </button>
@@ -252,6 +329,12 @@ async function onTown(match: PlaceMatch) {
       <span v-if="placeFailed" class="text-sm text-error" role="status">{{ t('ask.placeNotFound') }}</span>
       <span v-if="townProblem" class="text-sm text-error" role="status" data-testid="town-problem">{{ t('ask.townNoStation', { place: townProblemName }) }}</span>
     </div>
+
+    <p v-if="stationLine && !townPending" class="mt-2 text-sm text-muted" data-testid="place-station-line">
+      {{ stationLine }}
+    </p>
+
+    <SavedPlaces class="mt-3" :candidates="saveCandidates" @choose="onSavedChoose" />
 
     <UseMyLocation class="mt-3" :resolving="locating" :status="locatedText" :problem="locateProblem" @position="onPosition" />
 
