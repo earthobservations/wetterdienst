@@ -155,15 +155,15 @@ def incomplete_groups_message(total: int, shown: int, maximum: int) -> str:
         return (
             "{count} group has fewer values than expected{where} ("
             + ("it is in this answer" if shown else "it is not in this answer")
-            + f"): its `mean` and `sum` are null (`max_missing` is {maximum}); its `count`, `min`, `max`, "
-            "`earliest` and `latest` are of the values there are, `complete` is false, and `searched` and `expected` "
-            "beside it say how many."
+            + "): its `mean` and `sum` have no value (null in JSON, an empty cell in the compact text) while "
+            f"`max_missing` is {maximum}; its `count`, `min`, `max`, `earliest` and `latest` are of the values there "
+            "are, `complete` is false, and `searched` and `expected` beside it say how many."
         )
     return (
         "{count} groups have fewer values than expected{where} "
-        f"({shown:,} of them in this answer): their `mean` and `sum` are null (`max_missing` is {maximum}); their "
-        "`count`, `min`, `max`, `earliest` and `latest` are of the values there are, `complete` is false, and "
-        "`searched` and `expected` beside them say how many."
+        f"({shown:,} of them in this answer): their `mean` and `sum` have no value (null in JSON, an empty cell in "
+        f"the compact text) while `max_missing` is {maximum}; their `count`, `min`, `max`, `earliest` and `latest` are "
+        "of the values there are, `complete` is false, and `searched` and `expected` beside them say how many."
     )
 
 

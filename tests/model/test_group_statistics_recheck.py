@@ -284,7 +284,7 @@ def test_the_incomplete_warning_says_how_many_are_in_the_answer(monkeypatch: pyt
     message = _codes()["incomplete-groups"]
     assert message.startswith("2 groups have fewer values than expected")
     assert "(0 of them in this answer)" in message
-    assert "their `mean` and `sum`" in message
+    assert "their `mean` and `sum` have no value (null in JSON, an empty cell in the compact text)" in message
 
 
 def test_the_incomplete_warning_counts_the_groups_that_are_in_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -301,7 +301,7 @@ def test_one_incomplete_group_is_a_group_that_has(monkeypatch: pytest.MonkeyPatc
     message = _codes()["incomplete-groups"]
     assert message.startswith("1 group has fewer values than expected")
     assert "(it is not in this answer)" in message
-    assert "its `mean` and `sum` are null" in message
+    assert "its `mean` and `sum` have no value (null in JSON, an empty cell in the compact text)" in message
     assert "groups" not in message.split(":")[0]
 
 

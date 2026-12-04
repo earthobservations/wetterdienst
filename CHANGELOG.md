@@ -97,6 +97,10 @@ Types of changes:
 
 ### Changed
 
+- The `incomplete-groups` warning of `statistics` says that an incomplete group's `mean` and `sum`
+  "have no value (null in JSON, an empty cell in the compact text)" where it said "are null", so a
+  reader of the compact text connects the empty cell to the warning. One text for every format;
+  a client that matches the old wording must match the new one (GH-4611)
 - **Breaking**: the Docker image no longer contains curl; its `HEALTHCHECK` is now
   `python -P -m wetterdienst.ui.healthcheck`, which finds the port the server listens on itself, and
   `python -P -m wetterdienst.ui.healthcheck <URL>` asks one `http(s)` URL (exit 0 on 2xx, else 1;

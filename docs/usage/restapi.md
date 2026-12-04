@@ -1699,7 +1699,7 @@ tool answers it where a call gives no `format`.
 
 | Warning | Meaning |
 | --- | --- |
-| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and their `mean` and `sum` are null |
+| `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and their `mean` and `sum` have no value (null in JSON, an empty cell in the compact text) |
 | `no-values-in-groups` | how many groups lie before the first or after the last value and are not listed |
 | `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` allows it, the most one lacks and what all lack; not told where there is none |
 | `completeness-unknown` | for how many series how many values a group should have is not known |
