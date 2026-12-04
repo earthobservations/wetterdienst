@@ -579,7 +579,9 @@ class StatisticsTotals(BaseModel):
         description="The groups wholly before the first or after the last value of their series that have none: "
         "counted, no rows. A hole inside the record is a row.",
     )
-    groups_incomplete: int = Field(description="The rows that lack more values than `max_missing` allows.")
+    groups_incomplete: int = Field(
+        description="The rows that are not complete: they lack more values than `max_missing` allows, or have none.",
+    )
     groups_matched: int = Field(description="The rows left after `having`, before `sort`, `first` and `max_rows`.")
     groups_returned: int = Field(description="The groups of the answer, as `counts.rows` has them.")
 

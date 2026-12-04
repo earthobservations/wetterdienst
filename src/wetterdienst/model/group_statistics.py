@@ -13,7 +13,8 @@ Options (the grammar is that of `values`, `model/option_grammar.py`):
 - `by`: the groups besides the series, any of `year month day hour`, each once; none is one group per series
 - `filter`: `year month day hour` say which values are looked at, `value` which of them count
 - `year_start`: the month a `year` begins (1 to 12); the year is named by the year it ends in (winter 2023/24 is 2024)
-- `max_missing`: how many missing values a group may have and still be complete (and get a `mean` and a `sum`)
+- `max_missing`: how many missing values a group may have and still be complete (and get a `mean` and a `sum`); a
+  group with no value at all is never complete
 - `having`: conditions on the results (the aggregates asked for, `searched`, `expected`, `complete`)
 - `sort`: the order of the groups (the aggregates, the columns of `by`, `station_id`, `searched`, `expected`)
 - `first`: the first N groups of the `sort` order, exactly N: how many more tie is a warning
@@ -25,7 +26,7 @@ completeness, `having`, `sort`, `first`, `max_rows`. A group that is not over ye
 are null unless `max_missing` allows the gap, and its `count`, `min`, `max`, `earliest` and `latest` are of the values
 there are, with `complete` false and a warning. Time conditions say which values are looked at, value conditions
 which of them count: a group with values and no match has a `count` of 0 and a `sum` of 0, a group with no value at all
-has nothing (null). Series are never merged.
+has nothing (null) and is incomplete, whatever `max_missing` is. Series are never merged.
 
 `parse_statistics` reads and checks the options before a station is read; `StatisticsRun` is what the walk of
 `TimeseriesValues` feeds one station at a time (the frames of a station are let go as its groups are made), and
@@ -1271,8 +1272,11 @@ def reduce_series(  # noqa: C901
     base = base.with_columns(pl.col("_matched").fill_null(0))
 
     # ---- completeness: an incomplete group has no mean and no sum --------------------------------------------------
-    incomplete = ((pl.col("expected") - pl.col("searched")) > plan.max_missing).fill_null(value=False)
+    # a group with no value at all is never complete, whatever `max_missing` is (rule 5, GH-4614): nothing was looked
+    # at. Otherwise a group whose `expected` is null counts as complete; none of them has no value (a group of an
+    # unknown `expected` is made of values), so the two rules do not meet
     no_value = pl.col("searched") == 0
+    incomplete = (no_value | ((pl.col("expected") - pl.col("searched")) > plan.max_missing)).fill_null(value=False)
     exprs = []
     for name in plan.aggregate:
         if name == "count":
@@ -1344,7 +1348,7 @@ def _largest_gap(base: pl.DataFrame) -> tuple[int | None, bool]:
 
     The first is `None` where there is none. A group with no value at all has no `mean` and no `sum` whatever
     `max_missing` is, so it is not asked about; an incomplete group has a known `expected` (a group whose `expected` is
-    not known counts as complete). A gap over `MAX_MISSING` is no gap a `max_missing` allows.
+    not known counts as complete, and has a value). A gap over `MAX_MISSING` is no gap a `max_missing` allows.
     """
     import polars as pl  # noqa: PLC0415
 

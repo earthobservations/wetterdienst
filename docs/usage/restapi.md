@@ -1550,7 +1550,7 @@ groups, never the readings of a hundred stations. The shape is always long, and 
 | `by` | the groups, besides the series: any of `year`, `month`, `day`, `hour` (UTC), each once; none is one group per series | `year`, `year,month`, `month` |
 | `filter` | the grammar of [`values`](#the-grammar): `year`, `month`, `day`, `hour` say which values are looked at, `value` which of them count | `value<0`, `month=12\|1\|2,value>=25` |
 | `year_start` | the month a `year` begins (1 to 12, default 1); the year is named by the year it ends in | `12` |
-| `max_missing` | how many values a group may lack and still be `complete`, with a `mean` and a `sum` (0 to 10,000, default 0); with any aggregate | `40` |
+| `max_missing` | how many values a group may lack and still be `complete`, with a `mean` and a `sum` (0 to 10,000, default 0; a group with no value at all is never complete); with any aggregate | `40` |
 | `having` | keep the groups that meet conditions on the results: the aggregates asked for, `searched`, `expected`, `complete` (1 or 0, or `true`, `yes`, `false`, `no`; the word `complete` alone is `complete=1`) | `count>=100`, `searched<360`, `complete` |
 | `sort` | the order of the groups: the aggregates asked for, the columns of `by`, `station_id`, `searched`, `expected`, `complete`; `-` for descending | `-mean`, `count,year`, `-complete,-mean` |
 | `first` | the first N groups of the `sort` order, exactly N; needs `sort` | `5` |
@@ -1593,14 +1593,18 @@ follow these twelve rules, each held by a test that works the case out by hand (
    here.
 4. **Searched.** `searched` is the number of present values among the cells (after the time conditions, before the value
    conditions). More values than cells (a source finer than its resolution) makes `expected` null for that group.
-5. **Incomplete.** A group is incomplete if `expected - searched` is more than `max_missing` (default 0). Where `expected`
-   is null (a forecast, a resolution with no fixed step, a series whose step is coarser than its resolution) completeness
-   is not known: the group counts as complete and `completeness-unknown` says so once per series.
+5. **Incomplete.** A group with no present value (`searched` 0) is always incomplete, whatever `max_missing` is: nothing
+   was looked at, so it is not "complete but for what `max_missing` allows". Any other group is incomplete if
+   `expected - searched` is more than `max_missing` (default 0). Where `expected` is null (a forecast, a resolution with
+   no fixed step, a series whose step is coarser than its resolution) completeness is not known: the group counts as
+   complete and `completeness-unknown` says so once per series. Such a group is made of values, so it is never one with
+   none.
 6. **What an incomplete group gets.** Its `mean` and `sum` are null. Its `count`, `min`, `max`, `earliest` and `latest`
    are those of the values there are (a count is a lower bound, an extreme can have been missed; a group with no value
    has none, rule 7), with `searched` and
    `expected` beside them, `complete` false, and always the warning `incomplete-groups`, whatever is asked. An
-   incomplete group may compete in `sort` and `first` (`having=complete` keeps the complete ones).
+   incomplete group may compete in `sort` and `first` (`having=complete` keeps the complete ones, so it drops a group
+   with no value).
 7. **No value, and no match.** A group with no present value has `searched` 0 and every aggregate null, `count` too:
    nothing was looked at, it is not 0 frost days. A group with values and none that meets the value conditions has a
    `count` of 0 and a `sum` of 0 (a sum of nothing: the Hellmann number of a winter without frost is 0), and a null
@@ -1618,7 +1622,9 @@ follow these twelve rules, each held by a test that works the case out by hand (
     or a year that is not over, is `complete: true` (the flag says that no more than `max_missing` values lack, not
     that none does) and competes in `sort` and `first` with its `mean` of the values there are; the warning
     `gaps-allowed` counts such groups of the answer and what they lack, and is not told where none is in it. A model
-    that sets `max_missing=400` out of habit ranks half-years with whole ones: read `searched` and `expected`. For `count`,
+    that sets `max_missing=400` out of habit ranks half-years with whole ones: read `searched` and `expected`. A group
+    with no value is not among them: it is incomplete whatever `max_missing` is (rule 5), so `max_missing=400` does not
+    make a year without a reading complete. For `count`,
     `min`, `max`, `earliest` and `latest`, `max_missing` changes only `complete`: to rank only groups that have every value
     use `having=complete` with `max_missing` 0.
 11. **`year_start` and `year`.** `year` means the year a season ends in, in `by`, `filter` and `sort`: with
@@ -1702,7 +1708,7 @@ tool answers it where a call gives no `format`.
 | --- | --- |
 | `incomplete-groups` | how many groups have fewer values than expected, by station, whatever is asked, and how many of them are in the answer: `complete` is false, and the `mean` and `sum` that were asked for have no value (null in JSON, an empty cell in the compact text); the text names the `max_missing` that gives them one, the most an incomplete group with values lacks ("pass `max_missing=9` to have it over the values there are"); a group that lacks more than 10,000 values keeps none whatever `max_missing` is, which the text says, with a narrower `by` or a shorter window as the way out; where `aggregate` has no `mean` or `sum` it names neither them nor any of this; of `count`, `min`, `max`, `earliest` and `latest` (those of the values there are) it names only those asked for; a group with no value at all has none of the aggregates asked for whatever `max_missing` is, which the text says where one is counted (where every counted group has no value it says only that, in place of the `mean` and `sum` clause and of what is "of the values there are") |
 | `no-values-in-groups` | how many groups lie before the first or after the last value and are not listed |
-| `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` allows it, the most one lacks and what all lack; not told where there is none |
+| `gaps-allowed` | how many groups of the answer lack values and are `complete` only because `max_missing` allows it, the most one lacks and what all lack; a group with no value at all is never one (it is incomplete, and `incomplete-groups` counts it); not told where there is none |
 | `completeness-unknown` | for how many series how many values a group should have is not known |
 | `ties-not-shown` | how many more groups tie with the last one `first` shows |
 | `rows-capped` | `max_rows` cut the answer: how many of how many groups are returned |

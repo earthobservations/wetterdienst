@@ -9932,7 +9932,7 @@
           "groups_incomplete": {
             "type": "integer",
             "title": "Groups Incomplete",
-            "description": "The rows that lack more values than `max_missing` allows."
+            "description": "The rows that are not complete: they lack more values than `max_missing` allows, or have none."
           },
           "groups_matched": {
             "type": "integer",
