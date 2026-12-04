@@ -9,10 +9,18 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the shorter tool descriptions of #4594, the branch at
+Part 8 unless you are given another): **the comparison run of the compact `statistics` answer of #4610, the branch at
+label `233d2a0cb`, run on 2026-12-04, a secret gist,
+<https://gist.github.com/gutzbenj/c11a4b349140d0340a758df539cd8f6f>, file
+`mcpbench-results-change-feat-4513-compact-statistics-233d2a0cb-2026-12-04.json`** (reported on #4513; NO WORSE in both
+tiers). The `statistics` answers were about 30 % smaller for the same call (the median of 10 argument sets); the first
+request grew by about 167 tokens; in `statistics-incomplete-year-hamburg` [large] the models went on to the monthly
+dataset (5 steps in place of 3, passed 3/5), which the JSON answer did not make them do. Before it the reference was the
+comparison run of the compact `coverage` answer of #4603 (label `1b0458e7c`, 2026-12-03, reported on #4513), the base of
+that one. Before both, the reference was the comparison run of the shorter tool descriptions of #4594, the branch at
 label `5a059c27d`, run on 2026-12-02, a secret gist,
 <https://gist.github.com/gutzbenj/aa7cb2ce5e0663ac38ddf1c4f0235f42>, file
-`mcpbench-results-change-feat-mcp-shorter-tool-descriptions-4594-5a059c27d-2026-12-02.json`** (reported on #4319; NO WORSE
+`mcpbench-results-change-feat-mcp-shorter-tool-descriptions-4594-5a059c27d-2026-12-02.json` (reported on #4319; NO WORSE
 in both tiers). The 15 tool descriptions went from 19,230 to 14,172 characters, and the context of the first request fell
 by about 2,180 tokens. Before it the reference was the comparison run of the server instructions under 4,000 characters of #4591, the branch at
 label `e9d409f0c`, run on 2026-12-02, a secret gist,

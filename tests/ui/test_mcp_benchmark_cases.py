@@ -284,7 +284,7 @@ FIXTURES = (
     "(040) 1234567",
     # the ids of the gists of results the README links (the old cases' last reference, the baseline of 2026-11-27, the
     # compact comparison of #4483, the baseline of 2026-11-28, the comparisons of #4534, #4538, #4542, #4587,
-    # #4591 and #4594, and the baseline of 2026-12-02): no credential, 32-digit hex numbers
+    # #4591, #4594 and #4610, and the baseline of 2026-12-02): no credential, 32-digit hex numbers
     "c1e6f5f10d6716da4355230204a0cae3",
     "d0180a9e8d2d483c0a7ef69a8888b8ea",
     "17d7c5874f26b799a998d37d2d1a582d",
@@ -296,6 +296,7 @@ FIXTURES = (
     "7d276b391ed755345adc089b4941666f",
     "de17574479151fdd3703cbc210751a7d",
     "aa7cb2ce5e0663ac38ddf1c4f0235f42",
+    "c11a4b349140d0340a758df539cd8f6f",
 )
 PERSONAL_TESTS = (
     (["+49 40 1234567", "(040) 1234567", "someone@example.org"], ["105 106 107 4115", "02564 02961", "53.9 N, 10.7 E"]),
