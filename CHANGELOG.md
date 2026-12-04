@@ -226,6 +226,16 @@ Types of changes:
   `glossary` and `auth`, the `lists` and `periods` notes) is left to them. The `values` tool's
   description now says what `quality_flags` holds. REST, the command line and Python are
   unchanged (GH-4319)
+- **Breaking**: the MCP tools no longer take 12 options that no plain request needs or a kept
+  option covers: `station_window_end_buffer` (`stations`, `values`), `limits` and the modes
+  `plausibility_limits`, `_consistency`, `_elevation`, `_floor`, `_relations`, `_source`, `_step`
+  and `_stuck` (`values`; `plausibility` and `plausibility_range` stay), `min_gain_of_value_pairs`
+  (`interpolate`, `summarize`) and `use_nearby_station_distance` (`interpolate`). A call that sends
+  one as `null`, or at a value that changes nothing (the server's own, the mode the check has
+  anyway, an empty `limits`), is answered as one without it; any other value is a tool error that
+  says what the server does. To set one, call the REST API (`/api/v1/values?limits=...`). The
+  input schemas are 5,378 of 55,096 characters shorter. REST, the command line and Python are
+  unchanged (GH-4318)
 
 ### Fixed
 

@@ -345,7 +345,9 @@ def test_python_and_every_surface_keep_the_same_stations(
     assert _python(parameters, buffer) == expected
     assert _rest(parameters, buffer, {"name": _NAME}) == expected
     assert _cli(parameters, buffer, [f"--name={_NAME}"]) == expected
-    assert _mcp(parameters, buffer, {"name": _NAME}) == expected
+    # the tool takes no buffer of its own (GH-4318): its answer is the server's, which `buffer=None` leaves
+    if buffer is None:
+        assert _mcp(parameters, buffer, {"name": _NAME}) == expected
 
 
 @pytest.mark.parametrize(("resolution", "days", "buffer", "kept"), _CASES)
@@ -379,6 +381,34 @@ def test_the_environment_sets_the_buffer_of_python_and_the_surfaces(monkeypatch:
     assert _python(parameters, 0) == []
     assert _rest(parameters, 0, {"name": _NAME}) == []
     assert _cli(parameters, 0, [f"--name={_NAME}"]) == []
+
+
+def test_the_mcp_tool_takes_no_buffer_and_names_the_rest_api_for_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A buffer other than the server's is refused by the tool (GH-4318); the server's own, or `null`, is let go."""
+    pytest.importorskip("fastmcp")
+    from fastmcp import Client  # noqa: PLC0415
+
+    from wetterdienst.ui.mcp import build_mcp_server  # noqa: PLC0415
+
+    parameters = _serve(monkeypatch, "daily", _WINDOW - 10 * _DAY)
+    monkeypatch.setenv("WD_TS_STATION_WINDOW_END_BUFFER", "10")
+
+    async def call(buffer: int | None) -> tuple[bool, str]:
+        arguments = {**_selection(parameters), "name": _NAME, "timestamp": "2026-10-16", "format": "json"}
+        arguments["station_window_end_buffer"] = buffer
+        async with Client(build_mcp_server(app)) as client:
+            result = await client.call_tool("stations", arguments, raise_on_error=False)
+            return result.is_error, result.content[0].text
+
+    assert asyncio.run(call(10))[0] is False
+    assert asyncio.run(call(None))[0] is False
+    refused, text = asyncio.run(call(0))
+    assert refused
+    assert "station_window_end_buffer is not an argument of stations" in text
+    assert "This server keeps a station for 10 days after its published end." in text
+    assert "/api/v1/stations takes station_window_end_buffer" in text
+    # the REST API takes it
+    assert _rest(parameters, 0, {"name": _NAME}) == []
 
 
 def _mcp_or_skip(parameters: list[str], buffer: int | None) -> list[str]:

@@ -318,7 +318,10 @@ def test_the_bounds_are_in_the_schema_of_the_routes(client: TestClient) -> None:
 
 
 def test_the_bounds_hold_for_the_mcp_tools() -> None:
-    """The MCP tools are the routes, and carry their bounds in their input schema."""
+    """The MCP tools are the routes, and carry their bounds in their input schema, as far as they take the option.
+
+    `min_gain_of_value_pairs` is not an argument of a tool (GH-4318): a value other than the server's is refused.
+    """
     pytest.importorskip("fastmcp")
     import asyncio  # noqa: PLC0415
 
@@ -334,7 +337,7 @@ def test_the_bounds_hold_for_the_mcp_tools() -> None:
     for tool in ("interpolate", "summarize"):
         properties = tools[tool]["properties"]
         assert properties["num_additional_stations"]["maximum"] == MAX_ADDITIONAL_STATIONS, tool
-        assert properties["min_gain_of_value_pairs"]["exclusiveMinimum"] == 0, tool
+        assert "min_gain_of_value_pairs" not in properties, tool
 
 
 # --- the search for a group of stations -------------------------------------------------------------------------

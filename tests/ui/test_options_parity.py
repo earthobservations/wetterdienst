@@ -74,6 +74,8 @@ class Case:
 
 _VALUES = ("values",)
 _GEO = ("interpolate", "summarize")
+#: the plausibility checks of which the tools no longer take the mode (GH-4318); `range` keeps its
+_UNUSED_CHECKS = ("consistency", "elevation", "floor", "limits", "relations", "source", "step", "stuck")
 
 CASES = [
     Case("humanize", False, "false", _VALUES, {"values": {"humanize": "false"}}, {"values": ["--humanize=false"]}),  # noqa: FBT003
@@ -365,15 +367,29 @@ def test_cli_environment_sets_the_option(monkeypatch: pytest.MonkeyPatch, case: 
     assert _is_set(options, case)
 
 
-#: the options of a route that its tool does not take (GH-4471): the three that leave a station out, which a model never
-#: used. The tool lets them go at their default and refuses any other value (`test_mcp_slim_schemas.py`); the server's
-#: `WD_TS_*` variable still sets them for a call that gives none, which `test_mcp_environment_sets_the_option` holds
-_NOT_MCP_ARGUMENTS = frozenset({("skip_empty", "values"), ("skip_threshold", "values"), ("skip_criteria", "values")})
+#: the query parameters of a route that its tool does not take, by tool: the three that leave a station out, which a
+#: model never used (GH-4471), and the twelve that no plain request needs (GH-4318; `wigos_id`, `convert_units` and
+#: `num_additional_stations` stay). The tool lets them go at the server's value and refuses any other
+#: (`test_mcp_slim_schemas.py`); the server's `WD_TS_*` variable still sets them for a call that gives none, which
+#: `test_mcp_environment_sets_the_option` holds
+_NOT_MCP_ARGUMENTS = frozenset(
+    {("skip_empty", "values"), ("skip_threshold", "values"), ("skip_criteria", "values")}
+    | {(name, "values") for name in ("limits", "station_window_end_buffer")}
+    | {(f"plausibility_{check}", "values") for check in _UNUSED_CHECKS}
+    | {("station_window_end_buffer", "stations")}
+    | {("min_gain_of_value_pairs", tool) for tool in _GEO}
+    | {("use_nearby_station_distance", "interpolate")}
+)
+
+
+def _takes_only_what_the_tool_takes(param: Any) -> bool:  # noqa: ANN401
+    """Tell whether the REST parameters a case sends to an endpoint are all arguments of its tool."""
+    case, endpoint = param.values
+    return not any((name, endpoint) in _NOT_MCP_ARGUMENTS for name in case.rest[endpoint])
 
 
 @pytest.mark.parametrize(
-    ("case", "endpoint"),
-    [param for param in _rest_cases() if (param.values[0].option, param.values[1]) not in _NOT_MCP_ARGUMENTS],
+    ("case", "endpoint"), [param for param in _rest_cases() if _takes_only_what_the_tool_takes(param)]
 )
 def test_mcp_tool_argument_sets_the_option(
     monkeypatch: pytest.MonkeyPatch, mcp_server: object, case: Case, endpoint: str
@@ -445,6 +461,8 @@ def _object_cases() -> list[Any]:
         for case in CASES
         for endpoint in case.rest
         if all(text.startswith("{") for text in case.rest[endpoint].values())
+        # not an argument of the tool, which `limits` was (GH-4318)
+        and not any((name, endpoint) in _NOT_MCP_ARGUMENTS for name in case.rest[endpoint])
     ]
 
 

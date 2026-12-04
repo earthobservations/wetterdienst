@@ -7,7 +7,7 @@ arguments that are objects into their JSON text for that reason). Given for an a
 `values(shape={"format": "png"})` was requested as `...&format=png`, which the refusal of a chart format (it reads the
 argument `format`) never saw: the tool answered an image past the refusal and past the budget. Any key of the object
 was a query parameter that the tool does not declare. Such an object is refused, naming the argument; `format` has its
-own refusal, and the arguments that are objects (`limits`, `unit_targets`, the station distances) are as they were.
+own refusal, and the arguments that are objects (`unit_targets`, the station distances) are as they were.
 
 And the transport of the tools carries the answers that are data only: a 2xx that is not csv, ndjson or JSON is an
 error of the tool, as it reaches no client (defence in depth, where the refusal of the arguments is the guard).
@@ -145,8 +145,8 @@ def test_an_object_is_refused_in_the_list_of_the_refusals_of_the_call() -> None:
 
 
 def test_the_arguments_that_are_objects_are_sent_as_their_json_and_are_not_refused() -> None:
-    """`limits` takes an object, as it did: the route gets one query parameter, the JSON text, and no key of it."""
-    arguments = {**_VALUES, "format": "csv", "limits": {"temperature_air_mean_2m": [-50, 50]}}
+    """`unit_targets` takes an object, as it did: the route gets one query parameter, the JSON text, and no key."""
+    arguments = {**_VALUES, "format": "csv", "unit_targets": {"temperature": "degree_fahrenheit"}}
     app, seen = _stand_in()
 
     async def call() -> Any:  # noqa: ANN401
@@ -156,8 +156,8 @@ def test_the_arguments_that_are_objects_are_sent_as_their_json_and_are_not_refus
     result = asyncio.run(call())
 
     assert not result.is_error, result.content
-    assert json.loads(seen[0]["limits"]) == {"temperature_air_mean_2m": [-50, 50]}
-    assert "temperature_air_mean_2m" not in seen[0]
+    assert json.loads(seen[0]["unit_targets"]) == {"temperature": "degree_fahrenheit"}
+    assert "temperature" not in seen[0]
 
 
 def test_a_value_that_is_no_object_is_let_through_as_it_was() -> None:

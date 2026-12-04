@@ -41,6 +41,31 @@ ACCEPTED_BREAKS: dict[str, str] = {
         "JSON passes `format=json`, which the tool still offers; the REST API, the command line and Python keep `json`"
     )
     for tool in ("interpolate", "stations", "statistics", "summarize")
+} | {
+    f"tool {tool}: argument {name} was removed": (
+        "the MCP tool took out an option that no plain request needs (GH-4318): a call that "
+        "sends it as `null` or as the value the server itself uses is let go and answered as one without, any other "
+        "value is refused with what the server does and where the REST API takes it; the REST API, the command line "
+        "and Python keep it"
+    )
+    for tool, names in {
+        "stations": ("station_window_end_buffer",),
+        "values": (
+            "limits",
+            "plausibility_consistency",
+            "plausibility_elevation",
+            "plausibility_floor",
+            "plausibility_limits",
+            "plausibility_relations",
+            "plausibility_source",
+            "plausibility_step",
+            "plausibility_stuck",
+            "station_window_end_buffer",
+        ),
+        "interpolate": ("min_gain_of_value_pairs", "use_nearby_station_distance"),
+        "summarize": ("min_gain_of_value_pairs",),
+    }.items()
+    for name in names
 }
 
 #: the keys of a schema that describe it for a reader and promise nothing

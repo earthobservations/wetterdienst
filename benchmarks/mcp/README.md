@@ -9,13 +9,17 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the compact `statistics` answer of #4610, the branch at
-label `233d2a0cb`, run on 2026-12-04, a secret gist,
+Part 8 unless you are given another): **the comparison run of #4617 (the MCP tools drop 12 options), the branch at
+label `e54406765`, run on 2026-12-04, a secret gist,
+<https://gist.github.com/gutzbenj/492433510cd07912d007fd46ca6856b8>, file
+`mcpbench-results-change-feat-4318-drop-unused-mcp-options-e54406765-2026-12-04.json`** (reported on #4318; NO WORSE in
+both tiers: small 179 to 178 passed of 185, large 178 to 180). The first request is about 2,064 tokens smaller (the
+median, both tiers); the input schemas are 55,096 to 49,718 characters. Before it the reference was the comparison run
+of the compact `statistics` answer of #4610, the branch at label `233d2a0cb`, run on 2026-12-04, a secret gist,
 <https://gist.github.com/gutzbenj/c11a4b349140d0340a758df539cd8f6f>, file
-`mcpbench-results-change-feat-4513-compact-statistics-233d2a0cb-2026-12-04.json`** (reported on #4513; NO WORSE in both
-tiers). The `statistics` answers were about 30 % smaller for the same call (the median of 10 argument sets); the first
-request grew by about 167 tokens; in `statistics-incomplete-year-hamburg` [large] the models went on to the monthly
-dataset (5 steps in place of 3, passed 3/5), which the JSON answer did not make them do. Before it the reference was the
+`mcpbench-results-change-feat-4513-compact-statistics-233d2a0cb-2026-12-04.json` (reported on #4513; NO WORSE in both
+tiers; the `statistics` answers were about 30 % smaller for the same call, the first request grew by about 167 tokens).
+Before it the reference was the
 comparison run of the compact `coverage` answer of #4603, the branch at label `1b0458e7c`, run on 2026-12-03,
 a secret gist, <https://gist.github.com/gutzbenj/06f3745c2c82f4481a06556a82e0306c>, file
 `mcpbench-results-change-feat-4513-compact-coverage-1b0458e7c-2026-12-03.json` (reported on #4603 and #4513; NO WORSE

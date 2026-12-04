@@ -31,6 +31,7 @@ from wetterdienst.ui.mcp import (
     _SHORT_DESCRIPTIONS,
     _TEXT_OR_LIST_OF,
     _TOOL_NAMES,
+    _without_dropped_names,
     build_mcp_server,
 )
 
@@ -47,8 +48,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: and `summarize`, whose default is the compact text too, and what their `with_stations` says of the stations in the
 #: JSON and in the compact text: 420 more for the two, GH-4513, and 29,616 with the `format` of `stations`, whose
 #: default is the compact text too: 117 more, and 29,725 with the one of `coverage`: 109 more, GH-4513, and 29,784 with
-#: the one of `statistics`: 59 more, GH-4513). Raise it only for a text a model needs
-CEILING = 29_784
+#: the one of `statistics`: 59 more, GH-4513; 26,601 once the tools dropped 12 options, GH-4318). Raise it only for a
+#: text a model needs
+CEILING = 26_700
 
 
 def _rest_description(tool: str, option: str) -> str:
@@ -106,7 +108,8 @@ def test_the_input_schemas_carry_the_short_texts_and_the_rest_the_route_text() -
             and (tool, option) not in _TEXT_OR_LIST_OF
             and option not in {"format", "with_metadata"}
         ):
-            assert text == _rest_description(tool, option), (tool, option)
+            # the name of an option the tool does not take, in parentheses, is left out of the tool's copy (GH-4318)
+            assert text == _without_dropped_names(_rest_description(tool, option)), (tool, option)
 
 
 def test_every_short_text_is_a_sentence_without_the_servers_environment() -> None:
