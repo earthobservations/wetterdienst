@@ -26,6 +26,12 @@ Types of changes:
   line and `DwdWeatherAlertResult.to_compact()` have it, and keep `json` as their default;
   `DwdWeatherAlertResult` now carries the `timestamp`, `latitude`, `longitude` and `name` asked.
   Not frozen, see `docs/usage/compact.md` (GH-4622)
+- `format=compact` of `glossary`: the parameters as one table (a row for each, `name`,
+  `unit_type`, `unit`, `unit_symbol`, `aggregation`, `description`) under a header of the
+  warnings, a fifth to two fifths smaller than the JSON for a dozen entries or more
+  (`unit_type=speed`, 4,764 characters as a tool has them, are 3,062), larger for a single
+  entry. REST, the command line and `wetterdienst.ui.core.get_glossary_compact()` have it, and
+  keep `json` as their default. Not frozen, see `docs/usage/compact.md` (GH-4622)
 - `format=compact` of `station-ids`: the stations found in about half the characters of the JSON
   (`icao_id=EDDH`, 5,736 characters as a tool has them, are 2,909; the 18 networks that were asked
   are most of the JSON). A header with what was asked, the counts and every warning, a `stations`
@@ -138,6 +144,13 @@ Types of changes:
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
+- **Breaking**: the MCP `kostra` tool answers `compact` (a header with the terms, the version and
+  the cell, and one table with a row for each duration and return period, the unit in each column
+  name; the whole table of 198 rows, 25,032 characters of JSON, is 5,477, a single value 2,045
+  against 1,488) when a call gives no `format`; its schema and description say so. A client that
+  parses the answer as JSON passes `format=json`, whose structured content is `{"result": {...}}`
+  as before. `format=compact` is also new on the REST route, the command line and
+  `DwdKostraResult.to_compact()`, which keep `json` as their default (GH-4622)
 - **Breaking**: the MCP `station_ids` tool answers `compact` (the stations, the providers and the
   networks asked as tables, about half the JSON; 400 stations cut to the budget leave 384
   where the JSON left 87) when a call gives no `format`; its schema and description say so. A
@@ -148,6 +161,15 @@ Types of changes:
   the JSON holds 33) when a call gives no `format`; its schema and description say so. A client
   that parses the answer as JSON passes `format=json`, whose structured content is
   `{"result": {...}}` as before (GH-4622)
+- **Breaking**: the MCP `glossary` tool answers `compact` (a table of the parameters;
+  `parameter=temperature_air_mean_2m&limit=3` is 628 characters of JSON and 523 of text, a
+  single entry 11 to 36 % more) when a call gives no `format`, and cuts its answer to the
+  40,000-character budget after whole entries in both formats (the whole table, 97,392
+  characters as text, keeps its first 256 entries; as JSON, 149,838, its first 171). The note is
+  the `answer-truncated` warning, a header line of the text and the start of the first
+  `description` of the JSON, and says how to narrow with `parameter` or `unit_type`. A client that
+  parses the answer as JSON passes `format=json`, whose structured content is `{"result": [...]}`
+  as before (GH-4622)
 - **Breaking**: the MCP `statistics` tool answers `compact` (the groups of a parameter in one
   table, about half the JSON; the 40,000 characters hold 1,268 daily groups where the JSON holds
   375) when a call gives no `format`; its schema and description say so. A client that parses

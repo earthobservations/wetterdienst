@@ -43,6 +43,7 @@ ACCEPTED_BREAKS: dict[str, str] = {
     for tool, issue in (
         ("alerts", "GH-4622"),
         ("interpolate", "GH-4513"),
+        ("kostra", "GH-4622"),
         ("station_ids", "GH-4622"),
         ("stations", "GH-4513"),
         ("statistics", "GH-4513"),

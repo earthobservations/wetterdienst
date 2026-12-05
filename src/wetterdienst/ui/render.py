@@ -628,15 +628,29 @@ def render_storm_cells(result: DwdStormCellsResult, fmt: str, *, pretty: bool = 
     return dumps_json(answer, indent=4 if pretty else None, ensure_ascii=False), metadata
 
 
+def compact_kostra(result: DwdKostraResult, block: Mapping[str, Any]) -> str:
+    """Write the KOSTRA table of a cell as compact text, with the `metadata` block as its JSON has it (GH-4622).
+
+    The grammar of `values`: the header says whose the data is, which version and cell, what was done and the warnings,
+    the table `values` is a row for each duration and return period (`kostra_document`).
+    """
+    from wetterdienst.io.compact import kostra_text  # noqa: PLC0415
+
+    return kostra_text(block, result.to_dict())
+
+
 def render_kostra(result: DwdKostraResult, fmt: str, *, pretty: bool = False) -> tuple[str, ResponseMetadata]:
     """Write the KOSTRA table of a cell in the format asked for, JSON with the `metadata` block.
 
-    JSON is `{"metadata": ..., "version": ..., "edition": ..., "cell": {...}, "values": [...]}`; CSV is the table alone,
+    JSON is `{"metadata": ..., "version": ..., "edition": ..., "cell": {...}, "values": [...]}`; compact is the text of
+    `io.compact` (the block, the version and the cell as its header, the table of values); CSV is the table alone,
     with no place for the cell or the block, so a CSV answer carries the block in the headers (`response_headers`).
     """
     metadata = kostra_metadata(result)
     if fmt == "csv":
         return result.to_csv(), metadata
+    if fmt == "compact":
+        return compact_kostra(result, metadata_to_dict(metadata)), metadata
     answer = {"metadata": metadata_to_dict(metadata), **result.to_dict()}
     return dumps_json(answer, indent=4 if pretty else None, ensure_ascii=False), metadata
 

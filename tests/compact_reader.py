@@ -8,7 +8,7 @@ line, the header, the tables, the end line), `values` reads the tables of values
 `{(station, resolution, dataset, parameter, timestamp): (value, flags)}`, `providers` the answer of that tool back into
 its JSON, `estimate` the answer of `interpolate` and `summarize` (GH-4513): the point, the stations it was made
 from, and each reading with its distance and stations, and `stations` the answer of that tool (GH-4513): the rows of
-its JSON, a column left out or lifted into an attribute put back.
+its JSON, a column left out or lifted into an attribute put back, and `glossary` the answer of that tool (GH-4622).
 """
 
 from __future__ import annotations
@@ -1563,6 +1563,189 @@ def history(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         "rows": int(parsed.end.removeprefix("rows=")),
         "histories": histories,
     }
+
+
+# --------------------------------------------------------------------------------------------------------- kostra
+
+_KOSTRA_VALUE_KEYS = ("duration_minutes", "return_period_years", "depth_mm", "intensity_l_s_ha", "uncertainty_percent")
+_KOSTRA_CORNERS = ("nw", "ne", "se", "sw")
+
+
+def keyed_words(text: str) -> dict[str, str]:
+    """Read a line of `key=word key=word` (`request` and `cell` of `kostra`): a word is bare or a JSON string."""
+    out: dict[str, str] = {}
+    i = 0
+    while i < len(text):
+        j = text.index("=", i)
+        key = text[i:j]
+        if key in out:
+            msg = f"a key twice in {text!r}"
+            raise FormatError(msg)
+        out[key], i = _word(text, j + 1)
+        if i < len(text):
+            if text[i] != " ":
+                msg = f"a word that is not followed by a space: {text!r}"
+                raise FormatError(msg)
+            i += 1
+    return out
+
+
+def _corners(text: str) -> list[list[float]]:
+    """Read `nw=lat,lon ne=lat,lon se=lat,lon sw=lat,lon (latitude,longitude)` into `[[lat, lon], ...]`."""
+    suffix = " (latitude,longitude)"
+    if not text.endswith(suffix):
+        msg = f"the corners do not say their order: {text!r}"
+        raise FormatError(msg)
+    words = keyed_words(text.removesuffix(suffix))
+    if tuple(words) != _KOSTRA_CORNERS:
+        msg = f"the corners are not {_KOSTRA_CORNERS}: {sorted(words)}"
+        raise FormatError(msg)
+    return [[float(part) for part in words[name].split(",")] for name in _KOSTRA_CORNERS]
+
+
+def kostra(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `kostra` back into the JSON it stands for, but for what the header words more shortly.
+
+    Gives `request` (the `version` and `edition` of the JSON's `metadata.request`), `cell` (the JSON's, `index_rc` a
+    text, with the `corners` as `[latitude, longitude]`), the terms as the header words them (`provider`, `license`
+    as the text `<identifier> <url>`, `attribution`, `copyright`, `source`), `counts`, `processing`, `retrieved` (to
+    the minute, with the date of the source where there is one), the `producer`, `api_version`, `schema_version`, the
+    `warnings` as `(code, text)`, the `values` (each of the five keys of the JSON, a column that is left out null) and
+    `rows`, the end line.
+    """
+    if parsed.tool != "kostra":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    if parsed.get("time") is not None:
+        msg = "a time line in an answer that has no time column"
+        raise FormatError(msg)
+    request = keyed_words(parsed.get("request") or "")
+    if set(request) != {"version", "edition"}:
+        msg = f"the request line holds {sorted(request)}"
+        raise FormatError(msg)
+    cell_words = keyed_words(parsed.get("cell") or "")
+    if set(cell_words) != {"index_rc", "row", "column", "latitude", "longitude"}:
+        msg = f"the cell line holds {sorted(cell_words)}"
+        raise FormatError(msg)
+    cell = {
+        "index_rc": cell_words["index_rc"],
+        "row": int(cell_words["row"]),
+        "column": int(cell_words["column"]),
+        "latitude": float(cell_words["latitude"]),
+        "longitude": float(cell_words["longitude"]),
+        "corners": _corners(parsed.get("corners") or ""),
+    }
+    producer = re.fullmatch(r"(\S+) (\S+), doi (\S+)", parsed.get("producer") or "")
+    if producer is None:
+        msg = "the producer line is not '<name> <version>, doi <doi>'"
+        raise FormatError(msg)
+    tables = [t for t in parsed.tables if t.heading == "values"]
+    if len(tables) != len(parsed.tables) or len(tables) > 1:
+        msg = f"the tables are {[t.heading for t in parsed.tables]}, not one `values`"
+        raise FormatError(msg)
+    values: list[dict[str, Any]] = []
+    if tables:
+        unknown = set(tables[0].columns) - set(_KOSTRA_VALUE_KEYS)
+        if unknown:
+            msg = f"a column that the JSON does not have: {sorted(unknown)}"
+            raise FormatError(msg)
+        if tables[0].attributes:
+            msg = "an attribute of the table: nothing is lifted"
+            raise FormatError(msg)
+        for record in _records(tables[0]):
+            values.append(
+                {key: None if record.get(key) is None else _number(record[key]) for key in _KOSTRA_VALUE_KEYS}
+            )
+    return {
+        "request": request,
+        "cell": cell,
+        "provider": parsed.get("provider"),
+        "license": parsed.get("license"),
+        "attribution": parsed.get("attribution"),
+        "copyright": parsed.get("copyright"),
+        "source": parsed.get("source"),
+        "counts": _counts_of(parsed.get("counts")),
+        "processing": parsed.get("processing"),
+        "retrieved": parsed.get("retrieved"),
+        "api_version": parsed.get("api_version"),
+        "schema_version": parsed.get("schema_version"),
+        "producer": {"name": producer.group(1), "version": producer.group(2), "doi": producer.group(3)},
+        "warnings": [] if parsed.get("warnings") == "none" else parsed.warnings(),
+        "values": values,
+        "rows": int(parsed.end.removeprefix("rows=")),
+    }
+
+
+# ------------------------------------------------------------------------------------------------------ glossary
+
+#: the keys of an entry of the glossary's JSON, all text but `aggregation`, which is null for a plain name
+_GLOSSARY_KEYS = ("name", "unit_type", "unit", "unit_symbol", "description", "aggregation")
+
+
+def _reads_as_a_number(text: str) -> bool:
+    """Tell whether a bare cell would be read as a number or a bool, which no cell of the glossary may be (all text)."""
+    if text in ("true", "false"):
+        return True
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _glossary_warnings(parsed: Parsed) -> list[tuple[str, str]]:
+    """Read the warnings of a glossary answer: the lines, or `warnings: none`, never both and never neither."""
+    warnings = parsed.warnings()
+    if bool(warnings) == (parsed.get("warnings") is not None):
+        msg = "`warnings: none` or the warning lines, never both and never neither"
+        raise FormatError(msg)
+    if parsed.get("warnings") not in (None, "none"):
+        msg = "the warnings line says something other than none"
+        raise FormatError(msg)
+    return warnings
+
+
+def _refuse_bare_numbers(table: Table) -> None:
+    """Refuse a bare cell or attribute of the table that reads as a number or a bool: every key is text."""
+    for key, raw in table.raw_attributes:
+        if not raw.startswith('"') and _reads_as_a_number(raw):
+            msg = f"a bare attribute that reads as a number: {key}: {raw}"
+            raise FormatError(msg)
+    for line in table.raw_rows:
+        for text, quoted in raw_cells(line):
+            if text is not None and not quoted and _reads_as_a_number(text):
+                msg = f"a bare cell that reads as a number: {line!r}"
+                raise FormatError(msg)
+
+
+def glossary(parsed: Parsed) -> dict[str, Any]:
+    """Read the answer of `glossary` back into the JSON of `/api/glossary`, and what the header says besides.
+
+    Gives `warnings` as `(code, text)` (none where the line says `warnings: none`), `rows` (the end line) and `entries`:
+    for each row of the table `parameters` the keys of the JSON, a key that is an attribute of the table being the same
+    in every row and one that is neither a column nor an attribute null in every row. Every key is text: a bare cell
+    that reads as a number or a bool is a text that was written wrong.
+    """
+    if parsed.tool != "glossary":
+        msg = f"not an answer of glossary: {parsed.tool!r}"
+        raise FormatError(msg)
+    warnings = _glossary_warnings(parsed)
+    tables = [t for t in parsed.tables if t.heading == "parameters"]
+    if len(tables) != len(parsed.tables) or len(tables) > 1:
+        msg = "an answer of glossary has one table, `parameters`, or none"
+        raise FormatError(msg)
+    entries: list[dict[str, Any]] = []
+    for table in tables:
+        attributes = dict(table.attributes)
+        if set(attributes) & set(table.columns):
+            msg = "a column that is also an attribute"
+            raise FormatError(msg)
+        _refuse_bare_numbers(table)
+        entries = [
+            {key: record[key] if key in record else attributes.get(key) for key in _GLOSSARY_KEYS}
+            for record in _records(table)
+        ]
+    return {"warnings": warnings, "rows": int(parsed.end.removeprefix("rows=")), "entries": entries}
 
 
 # --------------------------------------------------------------------------------------------------------- alerts

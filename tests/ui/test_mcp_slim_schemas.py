@@ -523,13 +523,13 @@ def test_an_argument_that_is_unknown_is_refused_with_the_dropped_ones_let_go() -
 
 
 def test_a_tool_that_never_took_a_format_still_refuses_it() -> None:
-    """`glossary` has no `format`: `format=png` is an argument it does not take, as it was."""
+    """`issues` has no `format`: `format=png` is an argument it does not take, as it was (`glossary` has one now)."""
     app, seen = _stand_in()
 
-    ((result, _),) = _calls(app, [("glossary", {"parameter": "temperature_air_mean_2m", "format": "png"})])
+    ((result, _),) = _calls(app, [("issues", {"provider": "dwd", "network": "mosmix", "format": "png"})])
 
     assert result.is_error
-    assert result.content[0].text.startswith("format is not an argument of glossary, which takes ")
+    assert result.content[0].text.startswith("format is not an argument of issues, which takes ")
     assert seen == []
 
 

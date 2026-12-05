@@ -212,6 +212,14 @@ def _producer_line(block: Mapping[str, Any]) -> tuple[str, str]:
     return "producer", text_value(f"{producer['name']} {producer['version']}, doi {producer['doi']}")
 
 
+def _retrieved_line(block: Mapping[str, Any]) -> tuple[str, str]:
+    """Write when an answer was retrieved (to the minute) and, where the block has it, when the source was updated."""
+    retrieved = stamp(_parse(block["retrieved_at"]), coarse=True)
+    if block.get("data_updated_at"):
+        retrieved += f" (source updated {stamp(_parse(block['data_updated_at']), coarse=True)})"
+    return "retrieved", retrieved
+
+
 def _warning_lines(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     """Write the warnings of a block, one line each (`warning <code>`), or the one line `warnings: none`."""
     warnings = block.get("warnings") or []
@@ -239,10 +247,7 @@ def header_of(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     if request.get("start") is not None or request.get("end") is not None:
         lines.append(("window", f"{_window_bound(request.get('start'))}/{_window_bound(request.get('end'))}"))
     lines.append(("time", "UTC"))
-    retrieved = stamp(_parse(block["retrieved_at"]), coarse=True)
-    if block.get("data_updated_at"):
-        retrieved += f" (source updated {stamp(_parse(block['data_updated_at']), coarse=True)})"
-    lines.append(("retrieved", retrieved))
+    lines.append(_retrieved_line(block))
     lines.append(_producer_line(block))
     lines += _warning_lines(block)
     return lines
@@ -2054,6 +2059,157 @@ def history_text(
 ) -> str:
     """Write the answer of the `history` tool as compact text (`history_document`, `render`)."""
     return render(history_document(block, histories, stations))
+
+
+# ---------------------------------------------------------------------------------------------------------- kostra
+
+#: the columns of the table of the design rain, in this order: the keys of a row of the JSON, each with its unit in its
+#: name (`depth_mm`, `intensity_l_s_ha`), so that no column line needs a second spelling of it
+_KOSTRA_COLUMNS = (
+    "duration_minutes",
+    "return_period_years",
+    "depth_mm",
+    "intensity_l_s_ha",
+    "uncertainty_percent",
+)
+#: the corners of a cell in the order of the JSON, which lists them north-west, north-east, south-east, south-west
+_KOSTRA_CORNERS = ("nw", "ne", "se", "sw")
+
+
+def _words(pairs: Iterable[tuple[str, str]]) -> str:
+    """Write `key=word key=word`: a word with a space or a quote (text of the provider) is a JSON string."""
+    return " ".join(f"{key}={token(word)}" for key, word in pairs)
+
+
+def _kostra_header(block: Mapping[str, Any], answer: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Write the header of the answer of `kostra`: the terms, the version, the cell, what was done, the warnings.
+
+    The terms are those of `values` (`header_of`), with the notice of the version (`copyright`) that the JSON's
+    `provider` block has; the version and its edition are what `metadata.request` resolves, the cell is the JSON's
+    `cell` with its corners (`latitude,longitude`, WGS 84 degrees). There is no `time` line: the table has no time
+    column.
+    """
+    provider = block["provider"]
+    request = block["request"]
+    cell_ = answer["cell"]
+    corners = " ".join(
+        f"{name}={number(lat)},{number(lon)}"
+        for name, (lat, lon) in zip(_KOSTRA_CORNERS, cell_["corners"], strict=True)
+    )
+    return [
+        ("provider", text_value(f"{provider['name_english']} ({request['provider']}/{request['network']})")),
+        ("license", text_value(_license_text(provider))),
+        ("attribution", text_value(provider.get("attribution") or "none stated")),
+        ("copyright", text_value(provider["copyright"])),
+        ("source", text_value(provider["url"])),
+        ("request", text_value(_words([("version", request["version"]), ("edition", request["edition"])]))),
+        (
+            "cell",
+            text_value(
+                _words(
+                    [
+                        ("index_rc", cell_["index_rc"]),
+                        ("row", number(cell_["row"])),
+                        ("column", number(cell_["column"])),
+                        ("latitude", number(cell_["latitude"])),
+                        ("longitude", number(cell_["longitude"])),
+                    ]
+                )
+            ),
+        ),
+        ("corners", text_value(f"{corners} (latitude,longitude)")),
+        ("counts", text_value(" ".join(f"{key}={value}" for key, value in block["counts"].items()))),
+        ("processing", text_value(block["processing_note"])),
+        _retrieved_line(block),
+        _producer_line(block),
+        ("api_version", text_value(str(block["api_version"]))),
+        ("schema_version", text_value(str(block["schema_version"]))),
+        *_warning_lines(block),
+    ]
+
+
+def kostra_document(block: Mapping[str, Any], answer: Mapping[str, Any]) -> Document:
+    """Build the answer of the `kostra` tool: the header and the table of the design rain of one cell.
+
+    The table `values` has a row for each duration and return period, in the order of the JSON, and the keys of the JSON
+    as its columns (`duration_minutes`, `return_period_years`, `depth_mm`, `intensity_l_s_ha`, `uncertainty_percent`),
+    each with its unit in its name. Nothing is lifted into an attribute (a model reads the value of a duration and a
+    return period off one row, with both in it, even where every row has the same duration), and a column that is null
+    in every row is left out (the uncertainty of 2010R). A null of another row is an empty cell.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`KostraMetadata.model_dump(mode="json")`).
+        answer: The answer as its JSON has it, without the block: `DwdKostraResult.to_dict()`.
+
+    """
+    rows = answer["values"]
+    columns = [key for key in _KOSTRA_COLUMNS if any(row.get(key) is not None for row in rows)]
+    tables = [Table("values", columns, [[cell(row.get(key)) for key in columns] for row in rows])] if rows else []
+    return Document("kostra", _kostra_header(block, answer), tables, len(rows))
+
+
+def kostra_text(block: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
+    """Write the answer of the `kostra` tool as compact text (`kostra_document`, `render`)."""
+    return render(kostra_document(block, answer))
+
+
+# -------------------------------------------------------------------------------------------------------- glossary
+
+#: the keys of an entry of the glossary, in the order of the table: the name a call copies first, the long text last
+_GLOSSARY_COLUMNS = ("name", "unit_type", "unit", "unit_symbol", "aggregation", "description")
+#: the columns that stay in every row, never lifted into an attribute of the table (a table of one row has no attribute
+#: at all): the name, which says which parameter a row is, and the quantity with its unit, which a caller copies out of
+#: a row (`unit_type` and the unit's name are what `unit_targets` takes), as the ids of `station_ids` are
+_GLOSSARY_IDENTITY = frozenset({"name", "unit_type", "unit", "unit_symbol"})
+
+
+def _glossary_cell(value: object) -> str:
+    """Write one cell of the glossary: nothing for a null (`aggregation` of a plain name), else the text.
+
+    Every key of an entry is text, so a text that reads as a number or a bool is a JSON string, as in the provider's own
+    columns of `stations`: a cell that is a number is a number, and none here is.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, str) and _reads_as_number(value):
+        return quote(value)
+    return cell(value)
+
+
+def glossary_document(entries: Sequence[Mapping[str, Any]], warnings: Sequence[Mapping[str, Any]] = ()) -> Document:
+    """Build the answer of the `glossary` tool: the header and one table, `parameters`, a row for each entry (GH-4622).
+
+    Args:
+        entries: The JSON of `/api/glossary` as a list of dicts (`get_glossary()`): `name`, `unit_type`, `unit`,
+            `unit_symbol`, `description` and `aggregation` (null for a plain name).
+        warnings: The warnings of the request (`recorded_warnings()`): an old name of a renamed parameter, searched by
+            its new name, is told as `deprecated-parameter`. The JSON carries it in a header the tool does not pass on.
+
+    Everything the JSON holds is here, in the grammar of `stations` and `coverage`: a key that is null in every row is
+    no column (a row lacks it: null), and a key with one value in every row of two or more, but for the `name` and the
+    quantity with its unit (`unit_type`, `unit`, `unit_symbol`: each row keeps them, as a call copies them), is an
+    attribute `# <column>: <value>` under the heading, which is that column's value in every row (`aggregation` of
+    a search by `unit_type` that holds only means). The header tells every warning, one line each, or `warnings: none`;
+    the last line (`# end rows=N`) counts the entries. An answer with no entry has no table.
+
+    """
+    cells = {key: [_glossary_cell(entry.get(key)) for entry in entries] for key in _GLOSSARY_COLUMNS}
+    present = [key for key in _GLOSSARY_COLUMNS if any(cells[key])]
+    lifted = [
+        key for key in present if len(entries) > 1 and key not in _GLOSSARY_IDENTITY and len(set(cells[key])) == 1
+    ]
+    shown = [key for key in present if key not in lifted]
+    header = _warning_lines({"warnings": warnings})
+    tables = []
+    if entries:
+        rows = [[cells[key][i] for key in shown] for i in range(len(entries))]
+        tables.append(Table("parameters", shown, rows, [(key, cells[key][0]) for key in lifted]))
+    return Document("glossary", header, tables, len(entries))
+
+
+def glossary_text(entries: Sequence[Mapping[str, Any]], warnings: Sequence[Mapping[str, Any]] = ()) -> str:
+    """Write the answer of the `glossary` tool as compact text (`glossary_document`, `render`)."""
+    return render(glossary_document(entries, warnings))
 
 
 # -------------------------------------------------------------------------------------------------------- alerts
