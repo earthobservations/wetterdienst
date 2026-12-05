@@ -18,6 +18,13 @@ Types of changes:
 
 ### Added
 
+- `[Places]` Up to ten saved places, which every station picker (forecast, explorer, station history,
+  climate stripes) and "Ask the weather" offer as a dropdown: save the station or town shown, rename,
+  reorder, choose the default and remove entries. A saved station of the tool's own network is picked
+  as it is; any other entry has its position used for the tool's nearest station, which is named with
+  its distance, and none is taken beyond 50 km. The list stays in this browser (`wd-places`) and in no
+  link, which carries a town's own name and never the name given to it; the place `wd-place` kept is
+  taken over and removed. The privacy policy names the new entry (GH-4618)
 - `[Heavy rainfall]` A switch for the version of KOSTRA-DWD: 2020, the current one, or the older
   2010R, which has 18 durations (to 72 hours), the depth and an intensity derived from it, and no
   uncertainty, which the page leaves out and says so. The version is kept in the link
@@ -68,6 +75,12 @@ Types of changes:
 
 ### Changed
 
+- `[Ask the weather]` The place chosen on the home page (in its place search or the command palette),
+  or named by a link, is no longer kept in the browser by itself: the place the page starts at is the
+  default of the saved places, and a place that is to stay is saved to the list with the dropdown.
+  What `wd-place` held is taken over into the list, so a reader loses nothing. A place chosen there
+  also takes the station of a remembered position out of the browser, so the next visit starts at the
+  default; the position itself stays and "Use my location" still asks nothing again (GH-4618)
 - `[Explorer]` The SQL panel is as shut and as quick as the Query page. DuckDB starts with no
   extension, no file or address it can read, and its settings locked, so a function that lives in an
   extension (JSON, time zones) now says so: under the error DuckDB gives, which advises installing

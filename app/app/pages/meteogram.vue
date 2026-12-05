@@ -535,6 +535,8 @@ watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([
               :loading="stationsLoading"
               :error="stationsFailed"
               :locate="locateNearest"
+              :network="{ provider: MOSMIX.provider, network: MOSMIX.network }"
+              :place="place"
               places
               @update:selected="onPick"
               @update:place="onPlace"

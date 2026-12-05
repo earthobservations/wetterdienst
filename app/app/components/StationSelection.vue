@@ -162,6 +162,9 @@ const locateQuery = computed(() => props.parameterSelection.parameters?.length
     }
   : undefined)
 
+// the network the stations are of: a saved station of it is picked as it is (GH-4618)
+const stationNetwork = computed(() => props.parameterSelection.provider && props.parameterSelection.network ? { provider: props.parameterSelection.provider, network: props.parameterSelection.network } : undefined)
+
 // A pick, from the search, the map or the chips
 function onPick(val: Station[]) {
   selectedStations.value = val
@@ -180,6 +183,7 @@ function onPick(val: Station[]) {
     :error="!!stationsError"
     :empty="stationsLoaded && !allStations.length"
     :locate="locateQuery"
+    :network="stationNetwork"
     @update:selected="onPick"
     @update:open="selectOpen = $event"
     @update:mode="mode = $event"
