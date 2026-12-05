@@ -6963,7 +6963,9 @@ def test_mcp_known_arguments_reach_the_endpoint() -> None:
 
     async def _call() -> list[dict[str, object]]:
         async with Client(mcp) as client:
-            result = await client.call_tool("glossary", {"parameter": "temperature_air_mean_2m", "limit": 1})
+            result = await client.call_tool(
+                "glossary", {"parameter": "temperature_air_mean_2m", "limit": 1, "format": "json"}
+            )
         return result.structured_content["result"]
 
     (entry,) = asyncio.run(_call())

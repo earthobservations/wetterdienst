@@ -317,18 +317,16 @@ def test_the_cli_refuses_nothing_it_lists_and_lists_the_text_for_the_values_comm
 
 
 def test_the_openapi_document_offers_the_text_where_it_is_answered() -> None:
-    """`values`, `stations`, `interpolate` and `summarize` list `compact` and declare its media type; no other does."""
+    """`values`, `stations`, `interpolate`, `summarize` and `alerts` list `compact` and declare its media type."""
     paths = app.openapi()["paths"]
 
     def formats(route: str) -> set[str]:
         parameters = {p["name"]: p for p in paths[route]["get"]["parameters"]}
         return set(parameters["format"]["schema"]["enum"])
 
-    for route in ("/api/v1/values", "/api/v1/stations", "/api/v1/interpolate", "/api/v1/summarize"):
+    for route in ("/api/v1/values", "/api/v1/stations", "/api/v1/interpolate", "/api/v1/summarize", "/api/v1/alerts"):
         assert "compact" in formats(route), route
         assert COMPACT_MEDIA_TYPE in paths[route]["get"]["responses"]["200"]["content"], route
-    for route in ("/api/v1/alerts",):
-        assert "compact" not in formats(route), route
 
 
 # --- MCP ----------------------------------------------------------------------------------------------------------

@@ -178,13 +178,19 @@ result.to_dict()                    # {"snapshot": ..., "alerts": [...]} with ne
 result.to_ogc_feature_collection()  # GeoJSON FeatureCollection (geometry = MultiPolygon, + snapshot)
 result.to_geojson()                 # GeoJSON string
 result.to_csv()                     # CSV (list columns comma-joined, nested fields JSON-encoded)
-result.to_format("GeoJSON", indent=2, with_metadata=True)  # "json", "geojson" or "csv", in any case
+result.to_compact()                 # a text of a header and tables, see below
+result.to_format("GeoJSON", indent=2, with_metadata=True)  # "json", "geojson", "csv" or "compact", in any case
 ```
 
 `to_json` and `to_geojson` take `indent` (a number of spaces, `True` for 4, `False` or `None` for one line, which is
 the default here) and `with_metadata`, which puts the `metadata` block (provider, licence, credit line and the date of
 the data) first, as the other results do; CSV has no place for it. The result is outside the
 [frozen results](../../../../usage/compatibility.md#python-api) of the Python API.
+
+`to_compact()` (`wetterdienst alerts --format=compact`, `format=compact` of the REST route) is [a text of a header and tables](../../../../usage/compact.md#alerts):
+the header says what was asked (`granularity`, `language`, the point and the name), the snapshot and every warning of the answer, the table
+`alerts` has a row for each warning (event, severity, urgency, certainty, times, headline, description, instruction), and the areas,
+`parameters`, `translations` and polygon of each warning are tables of their own. An MCP tool answers it where a call gives no `format`.
 
 ## To a file
 

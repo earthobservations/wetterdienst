@@ -356,6 +356,14 @@ _CoverageFormatField = Annotated[
         "parameter), a fraction of the characters of the JSON."
     ),
 ]
+# of the glossary request, whose answer has two formats: the JSON and the compact text (GH-4622)
+_GlossaryFormatField = Annotated[
+    Literal["json", "compact"],
+    Field(
+        description="Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): "
+        "a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one."
+    ),
+]
 # of the history request, whose answer has two formats: the JSON and the compact text (GH-4622)
 _HistoryFormatField = Annotated[
     Literal["json", "compact"],
@@ -2290,6 +2298,7 @@ class GlossaryRequest(_RefusesRenamedParameters):
         Field(description="Only the parameters of this quantity, e.g. 'temperature'. Combines with parameter."),
     ] = None
     limit: Annotated[int | None, Field(ge=1, description="Return at most this many entries.")] = None
+    format: _GlossaryFormatField = "json"
 
 
 class AlertsRequest(_RefusesRenamedParameters):
@@ -2343,8 +2352,11 @@ class AlertsRequest(_RefusesRenamedParameters):
         ),
     ] = None
     format: Annotated[
-        Literal["json", "geojson", "csv"],
-        Field(description="Output format: json, geojson (a feature collection) or csv."),
+        Literal["json", "geojson", "csv", "compact"],
+        Field(
+            description="Output format: json, geojson (a feature collection), csv or compact (a text with a header "
+            "and a table of the warnings, a fraction of the JSON)."
+        ),
     ] = "json"
     pretty: _PrettyField = False
 
@@ -2457,8 +2469,11 @@ class StormCellsRequest(_RefusesRenamedParameters):
         ),
     ] = "outline"
     format: Annotated[
-        Literal["json", "geojson", "csv"],
-        Field(description="Output format: json, geojson (a feature collection) or csv."),
+        Literal["json", "geojson", "csv", "compact"],
+        Field(
+            description="Output format: json, geojson (a feature collection), csv or compact (a text with a header "
+            "and a table of the cells and one of their tracks, a fraction of the JSON)."
+        ),
     ] = "json"
     pretty: _PrettyField = False
 
@@ -2633,8 +2648,11 @@ class KostraRequest(_RefusesRenamedParameters):
         ),
     ] = None
     format: Annotated[
-        Literal["json", "csv"],
-        Field(description="Output format: json (with the cell and the metadata block) or csv (the table alone)."),
+        Literal["json", "csv", "compact"],
+        Field(
+            description="Output format: json (with the cell and the metadata block), csv (the table alone) or compact "
+            "(a text with a header and a table of the values, a fraction of the JSON)."
+        ),
     ] = "json"
     pretty: _PrettyField = False
 
@@ -3024,6 +3042,38 @@ def get_glossary(
         if limit is not None and len(entries) >= limit:
             break
     return entries
+
+
+def compact_glossary(entries: Sequence[GlossaryEntry], warnings: Sequence[Mapping[str, Any]] = ()) -> str:
+    """Write entries as the compact text of the `glossary` tool, the request's `warnings` as header lines (GH-4622).
+
+    The warnings are an argument, never taken from the ambient record of whatever was served last: a name that was
+    renamed, searched by its new name, is told as `deprecated-parameter`, which a tool's answer has nowhere else (the
+    JSON has it in a header). The REST route and the command line pass `recorded_warnings()` of their own response;
+    `get_glossary_compact` is the call of a Python caller that wants the text of a request.
+    """
+    from wetterdienst.io.compact import glossary_text  # noqa: PLC0415
+
+    return glossary_text(entries, warnings)
+
+
+def get_glossary_compact(
+    parameter: str | None = None,
+    unit_type: UnitType | None = None,
+    limit: int | None = None,
+    options: Options | None = None,
+) -> str:
+    """Look up the canonical parameters as the compact text of the `glossary` tool, as the route writes it (GH-4622).
+
+    It takes the arguments of `get_glossary` and begins a response of its own (`begin_response`, which forgets the
+    warnings recorded for an earlier one), so that the text tells what this call did: an old name of a renamed
+    parameter is the warning `deprecated-parameter` of its header.
+    """
+    from wetterdienst.util.response_warnings import begin_response, recorded_warnings  # noqa: PLC0415
+
+    begin_response()
+    entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit, options=options)
+    return compact_glossary(entries, recorded_warnings())
 
 
 #: The products `issues` lists for DWD MOSMIX, the datasets of the network; the other values of `IssuesRequest.dataset`

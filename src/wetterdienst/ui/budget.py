@@ -5,8 +5,10 @@
 The answers it holds are those of `values`, `stations`, `interpolate`, `summarize`,
 `station_ids` (`fit_station_ids`: the stations that fit, with a note), `coverage` (which is no rows but nested:
 `fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513), `history` (`fit_history`,
-GH-4622: a station's history is sections of records, of which the last go first, in either format) and `alerts`
-(`fit_alerts`, GH-4338: a warning is mostly polygon and areas, which go first, then the least severe warnings).
+GH-4622: a station's history is sections of records, of which the last go first, in either format), `glossary`
+(`fit_glossary`, GH-4622: the first entries that fit, in either format), `storm_cells` (`fit_storm_cells`, GH-4622: the
+most severe cells whole, with their tracks) and `alerts` (`fit_alerts`, GH-4338: a warning is mostly polygon and areas,
+which go first, then the least severe warnings).
 
 An assistant reads a tool's answer in its context, and a client saves one of more than 50,000 characters to a file
 instead of handing it over (Claude Code does, whatever its tokens). Two calls spilled in the transcripts: a forecast
@@ -77,6 +79,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.group_statistics import SeriesStatistics, StatisticsPlan, StatisticsResult
     from wetterdienst.model.result import InterpolatedValuesResult, SummarizedValuesResult, ValuesResult
     from wetterdienst.provider.dwd.alerts.api import DwdWeatherAlertResult
+    from wetterdienst.provider.dwd.storm_cells.api import DwdStormCellsResult
     from wetterdienst.ui.core import InterpolationRequest, StationsRequest, SummaryRequest, ValuesRequest
     from wetterdienst.ui.response_metadata import ResponseMetadata, StationIdsMetadata, StatisticsMetadata
 
@@ -1421,6 +1424,174 @@ def _stations_of(
     return [row for row in listed if str(row["station_id"]) in kept]
 
 
+# --- storm cells --------------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class StormCellsAsked:
+    """What a `storm_cells` request already took, which a note of a cut answer describes and does not advise again.
+
+    `track` and `geometry` (`outline` or `centroid`) are what each returned cell holds, `min_severity` the severity the
+    request asked for and above, and `placed` whether it gave a place (a point or a box).
+    """
+
+    track: bool = True
+    geometry: str = "outline"
+    min_severity: int | None = None
+    placed: bool = False
+
+
+#: the highest severity of a cell (0 weak to 3 extreme): a `min_severity` of it cannot be raised
+_HIGHEST_CELL_SEVERITY = 3
+
+
+def _cell_holds(asked: StormCellsAsked) -> str:
+    """Say what a returned cell holds beyond its fields, as the request had it: `outline and track`, one or none."""
+    parts = [*(["outline"] if asked.geometry == "outline" else []), *(["track"] if asked.track else [])]
+    return " and ".join(parts)
+
+
+def _fewer_cells(asked: StormCellsAsked) -> list[str]:
+    """List what would return fewer cells and the request has not taken: a place or a smaller one, a higher severity."""
+    place = (
+        "a smaller place"
+        if asked.placed
+        else "a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`)"
+    )
+    if asked.min_severity is None:
+        return [place, "`min_severity`"]
+    if asked.min_severity < _HIGHEST_CELL_SEVERITY:
+        return [place, "a higher `min_severity`"]
+    return [place]
+
+
+def _smaller_cells(asked: StormCellsAsked) -> list[str]:
+    """List what would make a cell smaller and the request has not taken: the centre for the outline, no track."""
+    return [
+        *(["`geometry=centroid`"] if asked.geometry == "outline" else []),
+        *(["`track=false`"] if asked.track else []),
+    ]
+
+
+def _join_or(options: list[str]) -> str:
+    """Join options with commas and `or`."""
+    return options[0] if len(options) == 1 else f"{', '.join(options[:-1])} or {options[-1]}"
+
+
+def _cells_advice(asked: StormCellsAsked, fmt: str, *, only: bool) -> str:
+    """Write how to ask for less, of what the request has not taken. `only` is for one cell: fewer cells do not help."""
+    groups = [] if only else [f"{_join_or(_fewer_cells(asked))} for fewer cells"]
+    if smaller := _smaller_cells(asked):
+        groups.append(f"{_join_or(smaller)} for smaller ones" if groups else _join_or(smaller))
+    text = f"ask for {', '.join(groups)}" if groups else "no request through this tool can make it smaller"
+    return text + ("" if fmt == "compact" else "; `format=compact` is smaller")
+
+
+def _severity_left_out(left_out: pl.DataFrame) -> str:
+    """Say how severe the cells left out are: ` of severity 0 to 1, and 2 of no stated severity`."""
+    severities = left_out["severity"].drop_nulls()
+    if severities.is_empty():
+        return " of no stated severity"
+    low, high = severities.min(), severities.max()
+    text = f" of severity {low}" if low == high else f" of severity {low} to {high}"
+    unstated = left_out.height - severities.len()
+    return text + (f", and {unstated:,} of no stated severity" if unstated else "")
+
+
+def _storm_cells_note(
+    *, shown: int, left_out: pl.DataFrame, fmt: str, asked: StormCellsAsked, honest: bool = False
+) -> str:
+    """Write the note of a cut `storm_cells` answer: how many cells are returned and what each holds, what is left out.
+
+    `left_out` are the rows of the cells that are not returned: their severity says what is lost. `asked` is what the
+    request took already: the note says what a returned cell holds as the request had it, and advises only the options
+    that would narrow the answer further (`_cells_advice`).
+    """
+    total = shown + left_out.height
+    head = _head(honest=honest)
+    holds = _cell_holds(asked)
+    if left_out.is_empty():
+        cell = f"the only cell, with its {holds}," if holds else "the only cell"
+        return f"{head}{cell} is more than that. To make it smaller, {_cells_advice(asked, fmt, only=True)}."
+    which = "the most severe of" if shown == 1 else f"the {shown:,} most severe of"
+    text = f"{head}{which} {total:,} cells {'is' if shown == 1 else 'are'} returned"
+    if holds:
+        text += f", each with its {holds}"
+    text += ", and it alone with this note is more than that" if honest else ", in the order of the answer"
+    left = left_out.height
+    return (
+        f"{text}. The {left:,} left out {'is' if left == 1 else 'are'}{_severity_left_out(left_out)}. "
+        f"To see them, {_cells_advice(asked, fmt, only=False)}."
+    )
+
+
+def _most_severe_first(df: pl.DataFrame) -> list[int]:
+    """Give the positions of the rows of `df`: the most severe cell first, one of no severity last, ties as they are."""
+    ranked = (
+        df.select("severity")
+        .with_row_index("position")
+        .sort(["severity", "position"], descending=[True, False], nulls_last=True)
+    )
+    return ranked["position"].to_list()
+
+
+def fit_storm_cells(
+    result: DwdStormCellsResult,
+    fmt: str,
+    content: str | bytes,
+    metadata: ResponseMetadata,
+    render: Callable[[DwdStormCellsResult, ResponseMetadata], str],
+    asked: StormCellsAsked = StormCellsAsked(),  # noqa: B008
+) -> tuple[str | bytes, ResponseMetadata]:
+    """Cut a `storm_cells` tool answer to the budget by whole cells, the most severe first, in any format (GH-4622).
+
+    A cell is a row of its own, its outline and its forecast track, which go with it: a real cell is 1,900 characters of
+    compact text and 3,900 of JSON, so about 20 and 10 of them fit, and a day of storms has hundreds. The answer is
+    unchanged where it fits, with no room kept for a note. Otherwise the most cells that fit are kept, the most severe
+    first (cells of one severity in the order of the answer), and returned in the order of the answer: the longest run
+    of the most severe cells that fits, so that "the N most severe" is true of what is returned. The `answer-truncated`
+    warning of the block (a line of the compact header, a warning of the JSON's `metadata`) says how many of how many
+    cells are returned, the severity of those left out and how to ask for less, leaving out what `asked` (the request's
+    `track`, `geometry`, `min_severity` and place) took already. Where not even the most severe cell fits, it is kept
+    and the note says that the answer is still over the budget. `render` writes the answer of a cut result with the
+    block it is given.
+    """
+    if _size_in(content, fmt, metadata) <= ANSWER_BUDGET or result.df.is_empty():
+        return content, metadata
+    df = result.df
+    order = _most_severe_first(df)
+    total = len(order)
+    tried: dict[int, tuple[str, ResponseMetadata, int]] = {}
+
+    def attempt(count: int, *, honest: bool = False) -> bool:
+        kept = sorted(order[:count])
+        left_out = df[sorted(order[count:])]
+        note = _storm_cells_note(shown=count, left_out=left_out, fmt=fmt, asked=asked, honest=honest)
+        block = metadata.model_copy(
+            update={
+                "counts": metadata.counts.model_copy(update={"rows": count}),
+                "warnings": [*metadata.warnings, ResponseWarning(code=ANSWER_TRUNCATED, message=note)],
+            }
+        )
+        cut = type(result)(df[kept], result.reference_time, result.data_updated_at)
+        body = render(cut, block)
+        tried[count] = (body, block, _size_in(body, fmt, block))
+        return tried[count][2] <= ANSWER_BUDGET
+
+    best = None
+    if total > 1:
+        # from the size of the whole answer, which the cells are cut from
+        guess = max(1, total * ANSWER_BUDGET // _size_in(content, fmt, metadata))
+        best = _largest(1, total - 1, attempt, guess)
+    if best is None:
+        # not even the most severe cell fits: it is kept, and the note says the answer is still over the budget
+        attempt(1, honest=True)
+        best = 1
+    body, block, _ = tried[best]
+    log.info(f"Cut a storm cells answer of {total} cells to {best} to stay within the budget.")
+    return body, block
+
+
 # --- coverage -----------------------------------------------------------------------------------------------------
 
 
@@ -1634,6 +1805,110 @@ def fit_coverage(
     return partial[kept]
 
 
+# --- glossary -----------------------------------------------------------------------------------------------------
+
+
+def _glossary_note(
+    *, shown: int, total: int, honest: bool = False, compact_fits: bool = False, unit_type_given: bool = False
+) -> str:
+    """Say what a cut `glossary` answer leaves out and how to ask for it, in the order of what is best to do.
+
+    `compact_fits` (a JSON answer whose request is whole as the compact text, which is smaller) says to ask for
+    `format=compact`. Otherwise the rest can only be had by narrowing, as the route has no offset: `parameter` (a text
+    of the name) and, where the request has no `unit_type` yet, `unit_type` (a quantity). `limit` keeps a head.
+    """
+    counted = f"{shown:,} of {total:,} entries returned, {total - shown:,} left out"
+    if compact_fits:
+        advice = f"the same request is whole with `format=compact`, which is smaller ({total:,} entries)"
+    elif unit_type_given:
+        advice = (
+            "narrow the request with `parameter` (a text the name holds, e.g. radiation), "
+            "as `limit` only keeps the first entries"
+        )
+    else:
+        advice = (
+            "narrow the request with `parameter` (a text the name holds, e.g. radiation) or `unit_type` (one "
+            "quantity), as `limit` only keeps the first entries"
+        )
+    if honest:
+        return f"{_head(honest=True)}the first entry with this note is more than that ({counted}); {advice}."
+    which = f"the first {shown:,} of {total:,} entries are" if shown > 1 else f"the first of {total:,} entries is"
+    return (
+        f"{_head(honest=False)}{which} returned, in the order of the glossary ({total - shown:,} left out); {advice}."
+    )
+
+
+def _noted_glossary(entries: Sequence[Any], note: str) -> list[Any]:
+    """Put the note in the `description` of the first entry, the one place the bare list of the JSON has for text.
+
+    The JSON answer is a list of entries with no `metadata` block (the compact text has the note as a warning of its
+    header), so, as for `coverage`, the note is the start of the first `description`, and is in what is counted.
+    """
+    first, *rest = entries
+    original = first["description"]
+    return [{**first, "description": f"{note}\n\n{original}" if original else note}, *map(dict, rest)]
+
+
+def fit_glossary(
+    entries: Sequence[Any], fmt: str, warnings: Sequence[Mapping[str, Any]] = (), *, unit_type: str | None = None
+) -> tuple[list[Any], list[Mapping[str, Any]]]:
+    """Cut the answer of a `glossary` tool call to the budget after whole entries, with a note (GH-4622).
+
+    The entries are the table in its own order, and the answer is unchanged where it fits. Otherwise the first entries
+    that fit with the note are kept, the most there are: the answer is whole where it fits, with no room kept for the
+    note of a cut of it (a longer list is a larger request, which a longer cut answers; nothing is promised between
+    the two). The note is the `answer-truncated` warning of the compact text's header; the JSON is a bare list with no
+    `metadata` block, so there it is the start of the first entry's `description`. It says how many of how many entries
+    are returned and how to get the rest: for a JSON answer whose request is whole as the compact text,
+    `format=compact`; else narrowing with `parameter`, or `unit_type` where the request (`unit_type`) has none. Where
+    not even the first entry fits with its note it is kept and the note says the answer is still over the budget, with
+    the counts.
+
+    The measure is what a client receives: `{"result": [...]}` for the JSON as the structured content has it, or
+    `{"result": text}` for the compact text, the note in it (`_size_in`, `structured_size`). `warnings` are those of the
+    request (`recorded_warnings()`), which the text carries as header lines.
+
+    Returns the entries and the warnings to write: the compact text writes both, the JSON the entries alone.
+    """
+    from wetterdienst.io.compact import glossary_text  # noqa: PLC0415
+
+    total = len(entries)
+    noted_warnings: list[Mapping[str, Any]] = list(warnings)
+
+    def measured(cut: Sequence[Any], extra: Sequence[Mapping[str, Any]]) -> int:
+        if fmt == "compact":
+            return structured_size(COMPACT_MEDIA_TYPE, glossary_text(cut, [*warnings, *extra]), {})
+        return len(json.dumps(list(cut), separators=(",", ":"), ensure_ascii=False)) + _RESULT_WRAPPER
+
+    size = measured(entries, [])
+    if size <= ANSWER_BUDGET or not entries:
+        return list(entries), noted_warnings
+    compact_fits = fmt == "json" and (
+        structured_size(COMPACT_MEDIA_TYPE, glossary_text(entries, warnings), {}) <= ANSWER_BUDGET
+    )
+    made: dict[int, tuple[list[Any], list[Mapping[str, Any]], int]] = {}
+
+    def attempt(count: int, *, honest: bool = False) -> tuple[list[Any], list[Mapping[str, Any]], int]:
+        note = _glossary_note(
+            shown=count, total=total, honest=honest, compact_fits=compact_fits, unit_type_given=unit_type is not None
+        )
+        extra = [ResponseWarning(code=ANSWER_TRUNCATED, message=note)]
+        kept = list(entries[:count]) if fmt == "compact" else _noted_glossary(entries[:count], note)
+        made[count] = (kept, [*warnings, *extra] if fmt == "compact" else noted_warnings, measured(kept, extra))
+        return made[count]
+
+    def fits(count: int) -> bool:
+        return attempt(count)[2] <= ANSWER_BUDGET
+
+    best = _largest(1, total - 1, fits, max(1, total * ANSWER_BUDGET // size)) if total > 1 else None
+    if best is None:
+        kept, written, _ = attempt(1, honest=True)
+        return kept, written
+    log.info(f"Cut a glossary answer of {total} entries to {best} to stay within the budget.")
+    kept, written, _ = made[best]
+    return kept, written
+
+
 # --- alerts -------------------------------------------------------------------------------------------------------
 
 #: how bad a warning is, as CAP words it (`severity`), the worst first; a value that is none of them goes last
@@ -1712,6 +1987,11 @@ def _cut_result(result: DwdWeatherAlertResult, df: pl.DataFrame) -> DwdWeatherAl
         snapshot=result.snapshot,
         snapshot_updated_at=result.data_updated_at,
         name_matched=result.name_matched,
+        latitude=result.latitude,
+        longitude=result.longitude,
+        name=result.name,
+        timestamp=result.timestamp,
+        no_alerts_for_place=result.no_alerts_for_place,
     )
 
 
@@ -1742,12 +2022,14 @@ def _alerts_note(
     capped: str = "",
     cap: int | None = None,
     honest: bool = False,
+    compact: bool = False,
 ) -> str:
     """Write the note of an `alerts` answer cut to the budget: what is left of a warning, which are, how to ask.
 
     `shown` is the number of warnings returned and `left_out` the rows of the others, `name` the name of the request
     and `point` whether it has a point. `cap` is the number of matching areas kept for each warning where they were
-    capped, and `capped` the warnings that have more.
+    capped, and `capped` the warnings that have more. `compact` names what is left out as the compact text has it (the
+    tables `geometry` and `areas`) and not as the JSON does (`geometry`, `area_names`, `warncell_ids`).
     """
     if cap is not None:
         areas = f"the first {cap:,} of the areas that match the name are kept for each warning, and {capped} have more"
@@ -1759,8 +2041,13 @@ def _alerts_note(
         areas = (
             "no area is listed: these are the warnings in force somewhere in Germany, and the answer does not say where"
         )
+    left = (
+        "the polygon (the table `geometry`) and the areas (the tables `area_names` and `warncell_ids`)"
+        if compact
+        else "the polygon (`geometry`) and the lists of areas (`area_names`, `warncell_ids`)"
+    )
     text = (
-        f"{_head(honest=honest)}the polygon (`geometry`) and the lists of areas (`area_names`, `warncell_ids`) of each "
+        f"{_head(honest=honest)}{left} of each "
         f"warning are left out ({areas}); they are not available through this tool, the REST API, the command line and "
         "Python give them. "
     )
@@ -1809,6 +2096,11 @@ def fit_alerts(
     warning fits the worst is kept and the note says that the answer is still over the budget. `render` writes the
     answer of a cut result with the block it is given; `name` is the name of the request and `point` whether it has a
     point.
+
+    The steps are the same in the compact text (GH-4622), measured on it: the text of a warning without its `geometry`
+    and area tables, the areas that match the name kept in `area_names` or `warncell_ids`, the cap, the least severe
+    warnings dropped; the note, a header warning, names those tables. As for `coverage`, whose answer changes form when
+    it is cut, an answer within the budget is not held to room for the note of a cut of it (GH-4525).
     """
     if _size_in(content, fmt, metadata) <= ANSWER_BUDGET or result.df.is_empty():
         return content, metadata
@@ -1831,6 +2123,7 @@ def fit_alerts(
             capped=_capped_warnings(ordered, areas, cap) if cap is not None else "",
             cap=cap,
             honest=honest,
+            compact=fmt == "compact",
         )
         block = metadata.model_copy(
             update={

@@ -854,7 +854,25 @@ read from the stations the subject itself got listed, not from a call of yours).
      answers compact too (GH-4622): a table `stations` with `provider`, `network`, `station_id` and the ids in every row (a value every
      row has is a `# column: value` line, but for those), the tables `providers`, `licenses` and `searched`, and `request`,
      `also_searched`, `counts` and the warnings in the header; the `pick` of a `ground_truth_text` of `station-ids-eddh` works from the
-     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note.
+     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note. The tool `kostra` answers compact too
+     (GH-4622): a table `values` with a row for each duration and return period, whose columns are the keys of the JSON with the unit in
+     the name (`duration_minutes`, `return_period_years`, `depth_mm`, `intensity_l_s_ha`, `uncertainty_percent`; nothing is lifted into a
+     `# column: value` line), and the `cell`, its `corners`, the terms and the warnings in the header; the `pick` of a `ground_truth_value`
+     of `kostra-hamburg-100-year-hour` (the `depth_mm` and `intensity_l_s_ha` of the row for 60 minutes and 100 years) works from that row.
+     `bench.py` reads no `kostra` answer. The judge's own call of the case is the CLI with `--format csv`, which is unchanged.
+     The tool `glossary` answers compact too (GH-4622): a table `parameters` with `name`, `unit_type`, `unit` and `unit_symbol` in every row
+     (`aggregation` and `description` are a `# column: value` line where every row has one value), the warnings in the header; the
+     `ground_truth` of `glossary-temperature-air-mean-2m` is read from the command line (JSON), so it is not affected. `bench.py` reads no
+     `glossary` answer. The tool `alerts` answers compact too
+     (GH-4622): a table `alerts` with a row for each warning (`event`, `severity`, the times, the texts), the areas of warning n in a table
+     `area_names alert=<n>` (`area_name`) and `warncell_ids alert=<n>` (`warncell_id`), two lists the parser does not pair, `request` (the point or name asked), `snapshot` and the warnings in the header; the
+     `pick` of `alerts-kiel` ("every warning whose area_names contain Kiel") reads the `area_name` column of those tables, and the
+     `data_updated_at` of `$subject_snapshot` is the `source updated` of the `retrieved` line. `bench.py` reads no `alerts` answer but for the cut note.
+     The tool `storm_cells`
+     answers compact too (GH-4622): the header has the `reference_time` of the scan and `retrieved: <minute> (source updated <minute>)`
+     (the `$subject_snapshot` of `storm-cells-munich` is that minute: a scan is 4 to 10 minutes older than it, so it names the same scan), the
+     warnings are header lines, and the tables are `cells` (a row for each cell, the unit the end of the column name, `outline_lat_lon`) and
+     `track`; a tool's answer is cut to the budget by whole cells, the most severe first (`answer-truncated` warning), and `bench.py` reads no `storm_cells` answer.
      The tool `issues` answers compact too (GH-4622): one table `issues` with a row for each run, the instant in UTC to the minute
      (`2026-11-25T21:00Z`; `time: UTC` in the header), the `station` and `counts` in the header; the `pick` of a `ground_truth_text` and
      of a `ground_truth_value` of `issues-mosmix-hamburg` (the latest run, the number of runs) works from the rows of `issues`, in

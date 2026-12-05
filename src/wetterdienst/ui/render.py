@@ -573,6 +573,32 @@ def render_issues(issues: list[str], metadata: ResponseMetadata, *, fmt: str = "
     return dumps_json(answer, indent=4 if pretty else None)
 
 
+def compact_alerts(result: DwdWeatherAlertResult, block: Mapping[str, Any]) -> str:
+    """Write the warnings as compact text, with the `metadata` block as its JSON has it (GH-4622).
+
+    The header says what was asked (the result knows its granularity, language, point and name), which snapshot it is
+    of and what the block says; the table `alerts` is a row for each warning, and the areas, parameters, translations
+    and polygon of each warning that has any are tables keyed by its row (`alerts_document`).
+    """
+    from wetterdienst.io.compact import alerts_text  # noqa: PLC0415
+
+    asked = {
+        "granularity": result.granularity.value,
+        "language": result.language.value,
+        "latitude": result.latitude,
+        "longitude": result.longitude,
+        "name": result.name,
+        "timestamp": result.timestamp.isoformat() if result.timestamp is not None else None,
+    }
+    if result.no_alerts_for_place and not any(w["code"] == "no-alerts-for-place" for w in block["warnings"]):
+        # told to the response by the REST API and the command line, which the library has none of: the result says it
+        block = {
+            **block,
+            "warnings": [*block["warnings"], {"code": "no-alerts-for-place", "message": result.no_alerts_for_place}],
+        }
+    return alerts_text(block, result.to_dict(), asked)
+
+
 def render_alerts(
     result: DwdWeatherAlertResult,
     fmt: str,
@@ -585,47 +611,83 @@ def render_alerts(
     `metadata` is the block, where the caller has built it (a tool's answer cut to the budget carries its note).
 
     A GeoJSON `FeatureCollection` holds the block as a foreign member (RFC 7946 6.1) next to its `snapshot`; CSV has no
-    place for it, so a CSV answer carries it in the headers alone (`response_headers`).
+    place for it, so a CSV answer carries it in the headers alone (`response_headers`). The compact text is that of
+    `io.compact` (the block as its header, the warnings as a table).
     """
     from wetterdienst.provider.dwd.alerts import DwdWeatherAlertRequest  # noqa: PLC0415
 
     metadata = metadata or alerts_metadata(DwdWeatherAlertRequest, result.df.height, result.data_updated_at)
     if fmt == "csv":
         return result.to_csv(), metadata
+    if fmt == "compact":
+        return compact_alerts(result, metadata_to_dict(metadata)), metadata
     data = result.to_dict() if fmt == "json" else result.to_ogc_feature_collection()
     head = {"type": data.pop("type")} if fmt == "geojson" else {}
     answer = {**head, "metadata": metadata_to_dict(metadata), **data}
     return dumps_json(answer, indent=4 if pretty else None, ensure_ascii=False), metadata
 
 
-def render_storm_cells(result: DwdStormCellsResult, fmt: str, *, pretty: bool = False) -> tuple[str, ResponseMetadata]:
+def compact_storm_cells(result: DwdStormCellsResult, block: ResponseMetadata) -> str:
+    """Write the thunderstorm cells as compact text, with the block as its JSON has it (GH-4622).
+
+    The grammar of `values` and `stations`: the header says what the block says and the scan the cells are of, the
+    cells are the table `cells` and their forecast positions the table `track` (`storm_cells_document`).
+    """
+    from wetterdienst.io.compact import storm_cells_text  # noqa: PLC0415
+
+    return storm_cells_text(metadata_to_dict(block), result.to_dict())
+
+
+def render_storm_cells(
+    result: DwdStormCellsResult,
+    fmt: str,
+    *,
+    pretty: bool = False,
+    metadata: ResponseMetadata | None = None,
+) -> tuple[str, ResponseMetadata]:
     """Write the thunderstorm cells in the format asked for, the JSON formats with the `metadata` block.
 
     A GeoJSON `FeatureCollection` holds the block as a foreign member (RFC 7946 6.1) next to its `reference_time`; CSV
-    has no place for it, so a CSV answer carries it in the headers alone (`response_headers`). The answer is never cut
-    to the budget of an MCP tool (`ui.budget`): its description asks for a place, and `track` and `geometry` make a
-    long list small.
+    has no place for it, so a CSV answer carries it in the headers alone (`response_headers`); compact is the text of
+    `io.compact` (the cells and their tracks as two tables, the block as its header). `metadata` is the block, where the
+    caller has built it (a tool's answer cut to the budget carries its note, `ui.budget.fit_storm_cells`).
     """
     from wetterdienst.provider.dwd.storm_cells import DwdStormCellsRequest  # noqa: PLC0415
 
-    metadata = storm_cells_metadata(DwdStormCellsRequest, result.df.height, result.data_updated_at)
+    metadata = metadata or storm_cells_metadata(DwdStormCellsRequest, result.df.height, result.data_updated_at)
     if fmt == "csv":
         return result.to_csv(), metadata
+    if fmt == "compact":
+        return compact_storm_cells(result, metadata), metadata
     data = result.to_dict() if fmt == "json" else result.to_ogc_feature_collection()
     head = {"type": data.pop("type")} if fmt == "geojson" else {}
     answer = {**head, "metadata": metadata_to_dict(metadata), **data}
     return dumps_json(answer, indent=4 if pretty else None, ensure_ascii=False), metadata
+
+
+def compact_kostra(result: DwdKostraResult, block: Mapping[str, Any]) -> str:
+    """Write the KOSTRA table of a cell as compact text, with the `metadata` block as its JSON has it (GH-4622).
+
+    The grammar of `values`: the header says whose the data is, which version and cell, what was done and the warnings,
+    the table `values` is a row for each duration and return period (`kostra_document`).
+    """
+    from wetterdienst.io.compact import kostra_text  # noqa: PLC0415
+
+    return kostra_text(block, result.to_dict())
 
 
 def render_kostra(result: DwdKostraResult, fmt: str, *, pretty: bool = False) -> tuple[str, ResponseMetadata]:
     """Write the KOSTRA table of a cell in the format asked for, JSON with the `metadata` block.
 
-    JSON is `{"metadata": ..., "version": ..., "edition": ..., "cell": {...}, "values": [...]}`; CSV is the table alone,
+    JSON is `{"metadata": ..., "version": ..., "edition": ..., "cell": {...}, "values": [...]}`; compact is the text of
+    `io.compact` (the block, the version and the cell as its header, the table of values); CSV is the table alone,
     with no place for the cell or the block, so a CSV answer carries the block in the headers (`response_headers`).
     """
     metadata = kostra_metadata(result)
     if fmt == "csv":
         return result.to_csv(), metadata
+    if fmt == "compact":
+        return compact_kostra(result, metadata_to_dict(metadata)), metadata
     answer = {"metadata": metadata_to_dict(metadata), **result.to_dict()}
     return dumps_json(answer, indent=4 if pretty else None, ensure_ascii=False), metadata
 

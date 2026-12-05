@@ -30,7 +30,9 @@ from tests.provider.dwd.alerts.stubs import (
     CAP_COMMUNITY_SEA,
     serve_snapshot,
 )
-from tests.ui.test_mcp_budget import _client_sees, _compact, _received, _rest_client, _tool_client
+from tests.ui.test_mcp_budget import _client_sees as _client_sees_by_default
+from tests.ui.test_mcp_budget import _compact, _received, _rest_client
+from tests.ui.test_mcp_budget import _tool_client as _tool_client_by_default
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst.ui import budget, restapi
 from wetterdienst.ui.budget import ANSWER_BUDGET, AREA_CAP
@@ -38,6 +40,26 @@ from wetterdienst.ui.budget import ANSWER_BUDGET, AREA_CAP
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
 _KIEL = {"latitude": 54.3233, "longitude": 10.1228}
+
+
+class _JsonByDefault(TestClient):
+    """A client of a tool's request that asks for JSON where it gives no `format`: the tool answers compact text."""
+
+    def get(self, url: str, *, params: Any = None, **kwargs: Any) -> Any:  # noqa: ANN401
+        """Send a GET with `format=json` added where the query has none (compact text is another test's)."""
+        return super().get(url, params={"format": "json", **(params or {})}, **kwargs)
+
+
+def _tool_client() -> TestClient:
+    """Make a client of the REST app as an MCP tool's request reaches it, asking for JSON by default."""
+    return _JsonByDefault(_tool_client_by_default().app, raise_server_exceptions=False)
+
+
+def _client_sees(tool: str, arguments: dict[str, Any]) -> Any:  # noqa: ANN401
+    """Call a tool of the real server in process, asking for JSON by default (the tool's default is compact text)."""
+    return _client_sees_by_default(tool, {"format": "json", **arguments})
+
+
 _SEVERITIES = ("Extreme", "Severe", "Moderate", "Minor")
 _BASES = (CAP_COMMUNITY_KIEL, CAP_COMMUNITY_NORDERNEY, CAP_COMMUNITY_SEA)
 

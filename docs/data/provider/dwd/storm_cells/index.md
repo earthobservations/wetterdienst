@@ -170,7 +170,8 @@ result.to_dict()                    # {"reference_time": ..., "cells": [...]}, t
 result.to_ogc_feature_collection()  # GeoJSON FeatureCollection, geometry = the outline, + reference_time
 result.to_geojson()                 # GeoJSON string
 result.to_csv()                     # CSV, a row per cell, the geometry and the track as JSON text
-result.to_format("GeoJSON", indent=2, with_metadata=True)  # "json", "geojson" or "csv", in any case
+result.to_compact()                 # a text of a header, a table of the cells and one of their tracks (docs/usage/compact.md)
+result.to_format("GeoJSON", indent=2, with_metadata=True)  # "json", "geojson", "csv" or "compact", in any case
 ```
 
 `to_json` and `to_geojson` take `indent` and `with_metadata`, which puts the `metadata` block (provider, licence, credit
@@ -211,15 +212,19 @@ http localhost:7890/api/storm-cells latitude==52.52 longitude==13.40 distance==2
 http localhost:7890/api/storm-cells left==8 bottom==47.5 right==13.8 top==50.6 min_severity==2 geometry==centroid format==geojson
 ```
 
+`format=compact` answers [a text](../../../../usage/compact.md#storm-cells) of the scan's header, a table of the cells and one of their
+forecast positions, 35 to 73 % smaller than the JSON; the MCP tool answers it where a call gives no `format`.
+
 `latitude` without `longitude`, a `distance` without a point, half a box or a point with a box is a 422; a `timestamp` before
 the window a 400; a feed that cannot be read a 502 and one that cannot be reached a 503.
 
 ## MCP
 
-The tool `storm_cells` is the route. Its answer is **not cut** to the 40,000 characters of an MCP answer
-([the size of an answer](../../../../usage/mcp.md#the-size-of-an-answer)): ask for a place, a point with `distance` or a box,
-and for a long list `track=false` (1.6 KB a cell) and `geometry=centroid` (a point, not an outline of a few hundred to two
-thousand characters), which make 30 cells fit.
+The tool `storm_cells` is the route, and its answer is cut to the 40,000 characters of an MCP answer
+([the size of an answer](../../../../usage/mcp.md#the-size-of-an-answer)) by whole cells, the most severe first, each with its track,
+with an `answer-truncated` warning that says how many are returned. Ask for a place, a point with `distance` or a box, and for a long
+list `track=false` (1.6 KB a cell) and `geometry=centroid` (a point, not an outline of a few hundred to two thousand characters). The
+route, the command line and Python answer every cell.
 
 ## License
 
