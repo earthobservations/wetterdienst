@@ -119,11 +119,11 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `station_ids`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `station_ids`, `history`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values`, `stations`, `statistics`, `station_ids`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
+model the structured content alone. The default of `values`, `stations`, `statistics`, `station_ids`, `history`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
 `json`; REST, the command line and Python keep `json` for these too); `format=json` asks for the JSON, whose structured
 content is `{"result": {...}}`, and a long
 `csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
@@ -142,14 +142,13 @@ characters of JSON, is whole in 33,604 with every description); that of `statist
 of the JSON): the groups of a parameter are one table with the station in a column and the unit in the column line; the `series` and the `over_groups`
 are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit; that of `station_ids` is about half (the stations are one
 table with `provider`, `network`, `station_id` and the ids in every row, the providers and their licences and the networks that were asked are tables, every
-warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87;
-that of `storm_cells` is 35 to 73 % smaller (a scan with no cell 886 characters against 1,514, two real cells (`real_cells_scan(2)`) 5,062 against 9,367, 20 cells 38,038
+warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87; that of `history` is a quarter to two fifths where a history has many records (every section of a station with 400 missing periods is 114,860 characters of JSON and 27,061 of the text): a table for each section, a row for each record, an empty cell a null (an empty `valid_to` is a record that still holds), [History](compact.md#history); that of `storm_cells` is 35 to 73 % smaller (a scan with no cell 886 characters against 1,514, two real cells (`real_cells_scan(2)`) 5,062 against 9,367, 20 cells 38,038
 against 80,065): the cells are one table with their id, severity and measures in every row and the outline as `outline_lat_lon`, the forecast positions another,
 every warning is a line of the header, [Storm cells](compact.md#storm-cells). A cell of DWD's real scans is about 1,900 characters of text and 3,900 of JSON, so
 of 100 of them the 40,000 characters keep the 20 most severe as text and 9 as JSON ([below](#the-size-of-an-answer)).
-A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `storm_cells`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
+A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `history`, `storm_cells`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
-`station_ids`, `storm_cells`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the
+`station_ids`, `storm_cells`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, and since GH-4622 for `history`, whose structured content was the
 object itself.
 
 ### What a tool does not take
@@ -265,7 +264,7 @@ before now, answers no row and says so. The REST API, the command line and Pytho
 
 An assistant reads the answer of a tool in its context, and Claude Code saves a result of more than 50,000 characters to
 a file instead of handing it over (it counts characters, not tokens). So the answer of `values`, `stations`,
-`interpolate`, `summarize`, `statistics`, `station_ids`, `storm_cells`, `coverage` and `alerts` is held to **40,000 characters** of what the client receives, in
+`interpolate`, `summarize`, `statistics`, `station_ids`, `storm_cells`, `coverage`, `alerts` and `history` is held to **40,000 characters** of what the client receives, in
 `json`, `geojson`, `csv`, `ndjson` and `compact`: for JSON the answer as the client gets it, `metadata` and `with_metadata`
 included, and for `csv` and `ndjson` the structured content as JSON: the sentence of the tool, which carries the
 licence and the note below, and the body, each newline and quote of it written as the escape it is there; for
@@ -340,6 +339,18 @@ An answer over the budget is cut, not refused, and says so:
   no header carries it; the compact text has the note as the warning `answer-truncated` of its header, where the other
   tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together.
 
+- **`history`**, in the compact text it answers by default and in `format=json`, is cut a section at a time (GH-4622): a
+  station with 400 missing periods is 27,000 characters of text and 115,000 of JSON, and three of them 80,000 and
+  350,000. Where the whole answer is over the budget, the
+  sections that come last (`missing_data`, then `parameter`, then `device`, then `geography`; `name` is kept longest)
+  are left out of every history until it fits, and the `answer-truncated` warning of the header names them and says to
+  ask for them with `sections`, a station at a time; where the first section alone is over it, the first histories that
+  fit are kept, and the note says how many of how many. The note is the header warning `answer-truncated` of the text
+  and a warning of the `metadata` block of the JSON. An answer that fits is whole (no room is kept for the note, as the other tools keep it: a section is taken from every history, so a station added takes
+  sections from those already returned, and nothing is promised between two requests; `name` and `geography` are kept wherever they fit). Where one station's
+  section is itself more than the budget (the missing data of Kiel: 83,000 characters of JSON) the note says so, and that `format=compact` is smaller for the JSON.
+  With `with_stations` the table of the stations lists those of the histories returned. The two formats are cut by one rule in one order, and the JSON, being larger, keeps fewer sections (every section of
+  that station: the JSON loses `missing_data` and is 34,680 characters, the text is whole at 27,061).
 - **`alerts`** is mostly polygons and lists of areas: a warning for a coast is 80,000 characters, and the answer for
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can
   be kept whole and fit. An answer over the budget is cut in steps, each only where the one before is still over; an

@@ -47,10 +47,12 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: sentence of `statistics` that says its default is the compact text, where its groups, series and `over_groups`
 #: are, what a `# column: value` line is and that a column `mean(°C)` is the aggregate `mean`: 374 more, GH-4513, and
 #: 16,073 with the sentence of `station_ids` that says its default is the compact text, what its header and its tables
-#: are and what a `# column: value` line is: 376 more, GH-4622, and 16,154 with the sentence of `storm_cells` that says
-#: its default is the compact text and which its tables are: 81 more, GH-4622).
+#: are and what a `# column: value` line is: 376 more, GH-4622, and 16,491 with the sentence of `history` that says its
+#: default is the compact text, where its sections are, that an empty `valid_to` is a record that still holds and what
+#: a cut leaves out: 418 more, GH-4622, and 16,572 with the sentence of `storm_cells` that says its default is the
+#: compact text and which its tables are: 81 more, GH-4622).
 #: Raise it only for a rule a model needs
-CEILING = 16_154
+CEILING = 16_572
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096

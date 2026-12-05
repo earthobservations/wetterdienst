@@ -270,9 +270,11 @@ Options:
   --sections TEXT          History sections to include, comma-separated: name, parameter, device,
                            geography, missing_data. Default: all. Each history gives its station_id,
                            resolution and dataset, whichever are included
-  --format [json]          Output format. Default: json
-  --target TEXT            Write the output to this .json file instead of stdout. Example:
-                           file://history.json
+  --format [json|compact]  Output format: json, or compact (a header and a table for each section of
+                           the history with a row for each record, a fraction of the characters of
+                           the JSON). Default: json
+  --target TEXT            Write the output to this .json file (a .txt file with --format=compact)
+                           instead of stdout. Example: file://history.json
   --pretty BOOLEAN         Pretty-print JSON with 4-space indentation, as REST's pretty=true.
                            Default: false
   --with-metadata BOOLEAN  Add the units, the aggregation and timestamp position of the parameters

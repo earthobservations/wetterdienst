@@ -2049,3 +2049,187 @@ def storm_cells_document(block: Mapping[str, Any], answer: Mapping[str, Any]) ->
 def storm_cells_text(block: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
     """Write the answer of the `storm_cells` tool as compact text (`storm_cells_document`, `render`)."""
     return render(storm_cells_document(block, answer))
+
+
+# --------------------------------------------------------------------------------------------------------- history
+
+#: the sections of a station's history in the order the JSON has them, each by the path of its records and with the
+#: keys of a record in the order the table writes them (the model's fields, the record's own `station_id` aside: a
+#: record has that of its history); the `valid_from` and `valid_to` of a record come first, as the one thing every
+#: record of a history says
+_HISTORY_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("name.station", ("valid_from", "valid_to", "station_name")),
+    ("name.operator", ("valid_from", "valid_to", "operator_name")),
+    (
+        "parameter",
+        (
+            "valid_from",
+            "valid_to",
+            "station_name",
+            "parameter",
+            "description",
+            "unit",
+            "data_source",
+            "extra_info",
+            "special",
+            "literature",
+        ),
+    ),
+    (
+        "device",
+        (
+            "valid_from",
+            "valid_to",
+            "station_name",
+            "device_type",
+            "method",
+            "device_height",
+            "station_elevation",
+            "latitude",
+            "longitude",
+        ),
+    ),
+    ("geography", ("valid_from", "valid_to", "station_name", "station_elevation", "latitude", "longitude")),
+    (
+        "missing_data.summary",
+        ("valid_from", "valid_to", "station_name", "parameter", "missing_count", "description"),
+    ),
+    (
+        "missing_data.periods",
+        ("valid_from", "valid_to", "station_name", "parameter", "missing_count", "description"),
+    ),
+)
+#: the keys that say which history a row of a table belongs to; a table of one history for its station has none
+_HISTORY_IDENTITY = ("station_id", "resolution", "dataset")
+#: the column of a record whose own `station_id` is not that of its history (empty where it is the same)
+HISTORY_RECORD_STATION = "record_station_id"
+#: the keys of a record that are timestamps
+_HISTORY_STAMPS = frozenset({"valid_from", "valid_to"})
+#: the heading of the table of the identities of the histories, which is also what names the one history of an answer
+HISTORIES_HEADING = "histories"
+
+
+def _history_cell(key: str, value: object) -> str:
+    """Write a cell of a record of a history: nothing for a null, a date for midnight UTC, else as `cell` does."""
+    if not _finite(value):
+        return ""
+    if key in _HISTORY_STAMPS:
+        return _listing_stamp(str(value))
+    return cell(value)
+
+
+def _history_records(history: Mapping[str, Any], path: str) -> list[Mapping[str, Any]] | None:
+    """Give the records of a section (`name.station`, `parameter`, ...) of a history, None if it has no such section."""
+    node: Any = history
+    for step in path.split("."):
+        if not isinstance(node, dict) or step not in node:
+            return None
+        node = node[step]
+    return node
+
+
+def _history_table(
+    path: str, columns: Sequence[str], histories: Sequence[Mapping[str, Any]], *, identity: bool
+) -> Table:
+    """Write one section of the histories as a table: a row for each record, the history of each row in front.
+
+    The heading is `history <path>`. Where the answer holds several histories each row says its own (`station_id`,
+    `resolution`, `dataset`); where it holds one, that is the one `histories` names and the rows leave it out. A
+    column that is empty in every row is left out (a null in every record), and one that has the same cell in every
+    row of two or more (the `station_name`, a `special` of `""`) is an attribute `# <column>: <value>` under the
+    heading. A table of no rows keeps every column: the section is there and has no records.
+    """
+    rows = [(history, record) for history in histories for record in _history_records(history, path) or []]
+    keys = [*(_HISTORY_IDENTITY if identity else ()), *columns]
+    cells: dict[str, list[str]] = {
+        key: [
+            _history_cell(key, history.get(key) if key in _HISTORY_IDENTITY else record.get(key))
+            for history, record in rows
+        ]
+        for key in keys
+    }
+    # the record's own station id, written only where it is not its history's: `station_id` is that of the history
+    own = [str(record["station_id"]) if record.get("station_id") is not None else "" for _, record in rows]
+    differs = [mine != str(history["station_id"]) for mine, (history, _) in zip(own, rows, strict=True)]
+    if any(differs):
+        keys.append(HISTORY_RECORD_STATION)
+        cells[HISTORY_RECORD_STATION] = [cell(mine) if diff else "" for mine, diff in zip(own, differs, strict=True)]
+    if rows:
+        keys = [key for key in keys if any(cells[key])]
+    lifted = [key for key in keys if len(rows) > 1 and len(set(cells[key])) == 1 and cells[key][0] != ""]
+    shown = [key for key in keys if key not in lifted]
+    return Table(
+        f"history {path}",
+        shown,
+        [[cells[key][i] for key in shown] for i in range(len(rows))],
+        [(key, cells[key][0]) for key in lifted],
+    )
+
+
+def _histories_table(histories: Sequence[Mapping[str, Any]]) -> Table:
+    """Write which histories the answer holds, a row for each: the station, and the resolution and dataset it is of."""
+    columns = [
+        key for key in _HISTORY_IDENTITY if key == "station_id" or any(h.get(key) is not None for h in histories)
+    ]
+    return Table(HISTORIES_HEADING, columns, [[cell(history.get(key)) for key in columns] for history in histories])
+
+
+def history_document(
+    block: Mapping[str, Any],
+    histories: Sequence[Mapping[str, Any]],
+    stations: Sequence[Mapping[str, Any]] | None = None,
+) -> Document:
+    """Build the answer of the `history` tool: the header, the stations, which histories it holds, each section.
+
+    The grammar is that of `values`: the same header (the provider, the licence and the credit line, what wetterdienst
+    did, the warnings), with `selection` (how the stations were chosen and how many) and `parameters` (what the
+    request resolved, whole: `parameters_lines`) as `statistics` has them. The tables:
+
+    - `stations`, the stations of the request (`with_stations`), as in the `stations` tool;
+    - `histories`, a row for each history: its `station_id` and the `resolution` and `dataset` it was read for (a
+      history of a provider that has it for the station as a whole has neither);
+    - `history <section>` for each section the histories hold (`name.station`, `name.operator`, `parameter`, `device`,
+      `geography`, `missing_data.summary`, `missing_data.periods`; a request's `sections` leaves the others out, as
+      the JSON does), a row for each record, with its `station_id`, `resolution` and `dataset` in front where the
+      answer holds more than one history. A section with no records is a table with its columns and no rows.
+
+    Every field of the JSON is there; what is left out is told by a column that is not there (a null in every record),
+    an attribute (the same in every row), the one history (its identity is in `histories` alone) or a record's own
+    `station_id` that is its history's.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`).
+        histories: The histories of the answer as its JSON has them (`TimeseriesHistory.to_dict()["histories"]`), the
+            timestamps as text.
+        stations: The stations of the request as the JSON's `stations` has them, where `with_stations` asked for them.
+
+    """
+    tables: list[Table] = []
+    if stations and (listing := stations_listing(stations)) is not None:
+        tables.append(listing)
+    if histories:
+        tables.append(_histories_table(histories))
+        identity = len(histories) > 1
+        tables += [
+            _history_table(path, columns, histories, identity=identity)
+            for path, columns in _HISTORY_SECTIONS
+            if any(_history_records(history, path) is not None for history in histories)
+        ]
+    tables += [t for t in _metadata_tables(block, pl.DataFrame()) if t.heading == "parameters"]
+    header = header_of(block)
+    selected = block["request"].get("stations")
+    at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))
+    lines = parameters_lines(block["request"].get("parameters") or [])
+    if selected is not None:
+        lines.insert(0, ("selection", f"{selected['filter']} count={selected['count']}"))
+    header[at:at] = lines
+    return Document("history", header, tables, len(histories))
+
+
+def history_text(
+    block: Mapping[str, Any],
+    histories: Sequence[Mapping[str, Any]],
+    stations: Sequence[Mapping[str, Any]] | None = None,
+) -> str:
+    """Write the answer of the `history` tool as compact text (`history_document`, `render`)."""
+    return render(history_document(block, histories, stations))
