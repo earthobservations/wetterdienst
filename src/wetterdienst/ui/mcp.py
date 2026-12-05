@@ -108,12 +108,17 @@ STATISTICS_TOOL_FORMAT = "compact"
 #: from it included
 HISTORY_TOOL_FORMAT = "compact"
 
+#: the same for the `station_ids` tool (GH-4622): a table of the stations found, the providers and the networks asked,
+#: which the compact text holds in under half of the characters of the JSON, every id and name a call copies included
+STATION_IDS_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
     "stations": STATIONS_TOOL_FORMAT,
     "statistics": STATISTICS_TOOL_FORMAT,
     "history": HISTORY_TOOL_FORMAT,
+    "station_ids": STATION_IDS_TOOL_FORMAT,
     "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
@@ -579,6 +584,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "format",
+        "station_ids",
+        "f9a51a2425b4",
+        "`compact` is a text of tables, under half the JSON. "
+        f"Default of this tool: {STATION_IDS_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
         "stations",
         "2c68fbf47907",
         "`compact` is a table of the stations, half the JSON or less. "
@@ -841,8 +853,8 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     """Leave a tool's `format` its data formats, and give the tools of `_TOOL_FORMAT_DEFAULTS` the default of their own.
 
     The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
-    `stations`, `coverage`, `providers`, `statistics`, `history`, `interpolate` and `summarize` the constant of each
-    (GH-4513, GH-4622), which their
+    `stations`, `station_ids`, `coverage`, `providers`, `statistics`, `history`, `interpolate` and `summarize` the
+    constant of each (GH-4513, GH-4622), which their
     routes answer for a tool's request that gives no `format`; the schema and the description say so for the model.
     """
     schema = parameter.get("schema", {})
@@ -1072,7 +1084,7 @@ of the array. `metadata.search` is, in compact text, the `search` header lines a
     ),
     _ToolDescription(
         "station_ids",
-        "55033848dd9c",
+        "2378cb67817a",
         """\
 Find one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it.
 
@@ -1083,6 +1095,11 @@ station that carries one of them, at every network that publishes the id with it
 stations), the three ids, and `matched_by` with `match`. A WMO number can sit on several stations of one provider \
 (NOAA GHCN: up to four). `provider` and `network` are optional filters of whose rows are answered; one with no \
 such ids is a 404.
+
+Answers compact text by default (format=json for the JSON, `metadata` and `stations`): a header (`request`, \
+`also_searched`, `counts`, every warning), a table `stations` with a row per station and network, `providers` \
+with their licences, and `searched`, a row per network asked. A `# column: value` line is what every row has; a \
+column that is missing is null in every row.
 
 The ids are equivalent: `icao_id=EDDH` finds Hamburg's DWD station `01975` and NOAA GHCN `GM000010147`, which list \
 no ICAO code. `matched_by` says which id of the station matched (`wmo_id`, `wigos_id` or `icao_id`), and `match` \

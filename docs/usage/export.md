@@ -208,9 +208,10 @@ take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([
 of a values result (`ValuesResult`), of an interpolated or a summarized one and of a history result (`HistoryResult`, and
 `TimeseriesHistory` for the histories of every station), and by `to_format("compact")` of the results; the history route,
 command and tool offer it too (`format=compact`, `--format compact`: see [Compact format](compact.md#history)), and so do
-`providers`, `coverage` and `statistics`, whose answers
-(`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()` and `StatisticsResult.to_compact()`: none is a
-result of this page, and the statistics result has no `to_format`) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
+`providers`, `coverage`, `statistics` and `station-ids`, whose answers
+(`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`, `StatisticsResult.to_compact()` and
+`StationIdSearchResult.to_compact()`: none is a
+result of this page, and the statistics and station-ids results have no `to_format`) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
 
 The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a
 small `typing.Protocol` of `to_dict`, `to_json` and `to_format`, so that one function can write them all (the radar

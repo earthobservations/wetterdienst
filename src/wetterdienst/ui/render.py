@@ -651,16 +651,31 @@ def render_statistics(
     return dumps_json(answer, indent=4 if request.pretty else None, ensure_ascii=False), metadata
 
 
+def compact_station_ids(result: StationIdSearchResult, block: StationIdsMetadata) -> str:
+    """Write the stations a search for an id found as compact text, with the block as its JSON has it (GH-4622).
+
+    The grammar of `stations` and of `providers`: the stations are the `stations` table, the providers that have one and
+    their licences two more, the networks that were asked a fourth (`searched`), the header what was asked, what was
+    done and the warnings (`station_ids_document`).
+    """
+    from wetterdienst.io.compact import station_ids_text  # noqa: PLC0415
+
+    return station_ids_text(block.model_dump(mode="json"), result.to_dict())
+
+
 def render_station_ids(
     result: StationIdSearchResult, fmt: str, *, pretty: bool = False
 ) -> tuple[str, StationIdsMetadata]:
     """Write the stations a search for a WMO, WIGOS or ICAO id found in the format asked for, JSON with the block.
 
-    JSON is `{"metadata": ..., "stations": [...]}`, one entry for each row; CSV is the table alone, with no place for
-    the block, so a CSV answer carries it in the headers (`station_ids_headers`).
+    JSON is `{"metadata": ..., "stations": [...]}`, one entry for each row; compact is the text of `io.compact` (the
+    stations and the networks asked as tables, the block as its header); CSV is the table alone, with no place for the
+    block, so a CSV answer carries it in the headers (`station_ids_headers`).
     """
     metadata = station_ids_metadata(result)
     if fmt == "csv":
         return result.df.write_csv(), metadata
+    if fmt == "compact":
+        return compact_station_ids(result, metadata), metadata
     answer = {"metadata": metadata.model_dump(mode="json"), "stations": result.to_dict()}
     return dumps_json(answer, indent=4 if pretty else None, ensure_ascii=False), metadata

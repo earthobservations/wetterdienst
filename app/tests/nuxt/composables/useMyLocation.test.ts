@@ -66,6 +66,8 @@ async function mountPage() {
 }
 
 beforeEach(() => {
+  // the saved places of a test are no part of the next one's
+  clearNuxtState('saved-places')
   clearNuxtState(LOCATION_STATE)
 })
 afterEach(() => {
@@ -277,28 +279,39 @@ describe('what was kept for the position', () => {
     expect(usePlace().place.value).toEqual(DEFAULT_PLACE)
   })
 
-  it('leaves a place the reader chose themselves', async () => {
+  it('leaves a place the reader chose themselves: it is in the list of saved places, which forgetting the position does not touch (GH-4618)', async () => {
     const chosen = { id: '00183', name: 'Arkona', latitude: 54.68, longitude: 13.43, region: 'Mecklenburg-Vorpommern' }
     localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify({ latitude: 53.6, longitude: 10.05 }))
-    localStorage.setItem('wd-place', JSON.stringify(chosen))
     const wrapper = await mountSuspended(Harness)
     mounted.push(wrapper)
+    useSavedPlaces().save({ kind: 'station', name: 'Arkona', region: 'Mecklenburg-Vorpommern', latitude: 54.68, longitude: 13.43, station: { provider: 'dwd', network: 'observation', id: '00183' } })
     usePlace().place.value = chosen
     wrapper.vm.forget()
-    expect(JSON.parse(localStorage.getItem('wd-place')!).id).toBe('00183')
+    expect(useSavedPlaces().places.value.map(entry => entry.name)).toEqual(['Arkona'])
     expect(usePlace().place.value).toEqual(chosen)
   })
 
-  it('gives the page back the place the reader chose, where the derived one was kept for the visit only', async () => {
-    const chosen = { id: '00183', name: 'Arkona', latitude: 54.68, longitude: 13.43, region: 'Mecklenburg-Vorpommern' }
+  it('gives the page back the default of the saved places, where the derived one was kept for the visit only (GH-4618)', async () => {
+    const chosen = { kind: 'station' as const, name: 'Arkona', region: 'Mecklenburg-Vorpommern', latitude: 54.68, longitude: 13.43, station: { provider: 'dwd', network: 'observation', id: '00183' } }
     localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify({ latitude: 53.6, longitude: 10.05 }))
-    localStorage.setItem('wd-place', JSON.stringify(chosen))
     const wrapper = await mountSuspended(Harness)
     mounted.push(wrapper)
+    useSavedPlaces().save(chosen)
+    usePlace().place.value = placeFromPosition
+    wrapper.vm.forget()
+    expect(usePlace().place.value).toMatchObject({ id: '00183', name: 'Arkona' })
+  })
+
+  it('never takes a leftover wd-place that is not the position\'s as the place: the default is the list\'s, and the leftover stays', async () => {
+    const leftover = { id: '00183', name: 'Arkona', latitude: 54.68, longitude: 13.43, region: 'Mecklenburg-Vorpommern' }
+    localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify({ latitude: 53.6, longitude: 10.05 }))
+    const wrapper = await mountSuspended(Harness)
+    mounted.push(wrapper)
+    localStorage.setItem('wd-place', JSON.stringify(leftover))
     usePlace().place.value = placeFromPosition
     wrapper.vm.forget()
     expect(JSON.parse(localStorage.getItem('wd-place')!).id).toBe('00183')
-    expect(usePlace().place.value).toEqual(chosen)
+    expect(usePlace().place.value).toEqual(DEFAULT_PLACE)
   })
 })
 
@@ -986,8 +999,9 @@ describe('another tab', () => {
     const location = await mountHarness()
     const chosen = { id: '00183', name: 'Alfhausen', latitude: 52.4, longitude: 7.9, region: 'Niedersachsen', fromPosition: false }
 
+    // another tab's wd-place that is not the position's is a leftover (GH-4618): the place gives way to the page's own default, never to it
     otherTab('wd-place', JSON.stringify(chosen))
-    expect(place.value).toMatchObject({ id: '00183', name: 'Alfhausen' })
+    expect(place.value).toEqual(DEFAULT_PLACE)
     expect(location.position).toEqual(STORED)
   })
 
@@ -1198,15 +1212,16 @@ describe('a station made from the position, and the position\'s entry', () => {
     expect(place.value).toEqual(DEFAULT_PLACE)
   })
 
-  it('does not take the place that another tab chose meanwhile: an orphan is deleted, a chosen place stays and is the place', async () => {
+  it('does not take the place that another tab wrote meanwhile: an orphan is deleted, a leftover that is not the position\'s stays and is no place', async () => {
     const chosen = { id: '00183', name: 'Alfhausen', latitude: 52.4, longitude: 7.9, region: 'Niedersachsen' }
-    localStorage.setItem('wd-place', JSON.stringify(chosen))
+    // this tab started before the other wrote its entry
     const { place } = usePlace()
+    localStorage.setItem('wd-place', JSON.stringify(chosen))
     // this tab read the station of the position, which another tab has replaced since
     place.value = STORED_PLACE
     await mountHarness()
     expect(JSON.parse(localStorage.getItem('wd-place')!)).toMatchObject({ id: '00183' })
-    expect(place.value).toMatchObject({ id: '00183' })
+    expect(place.value).toEqual(DEFAULT_PLACE)
   })
 
   it('is kept at load where the position is stored', async () => {

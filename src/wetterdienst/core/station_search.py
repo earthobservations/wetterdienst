@@ -179,6 +179,26 @@ class StationIdSearchResult:
         """Give the stations as a list of dictionaries, one for each row of `df`."""
         return self.df.to_dicts()
 
+    def to_compact(self) -> str:
+        """Write the answer as compact text: a header, the stations, their providers and the networks asked (GH-4622).
+
+        The header says what was asked (the ids and filters as read, the ids searched besides), the counts, what
+        wetterdienst did to the data and the warnings; the tables are the stations (a row for each station and network,
+        with `provider` and `network` first), the providers that have one with their licences and credit lines, and
+        `searched`, every network that was asked and what came of it. It holds every field of `to_dict()` and of the
+        `metadata` block of the REST answer, but for `retrieved_at` (to the minute) and the producer's `repository`
+        and `documentation`, which the header words more shortly. The grammar is in `docs/usage/compact.md`. Warnings
+        are those of the search and those recorded since the request began, as for the REST answer.
+
+        Returns:
+            The text, UTF-8, ending with a line `# end rows=N`, N the stations.
+
+        """
+        from wetterdienst.ui.render import compact_station_ids  # noqa: PLC0415
+        from wetterdienst.ui.response_metadata import station_ids_metadata  # noqa: PLC0415
+
+        return compact_station_ids(self, station_ids_metadata(self))
+
 
 def _declared_lists() -> tuple[list[tuple[str, str, StationIdList]], list[SearchedNetwork]]:
     """Give the networks that declare a list for the search (provider, network, the list) and those that cannot be read.

@@ -222,7 +222,7 @@ describe('the station picker\'s keys', () => {
 
   it('tells a screen reader what the mode it was changed to does, and nothing before it is changed', async () => {
     const wrapper = await mountPicker({ multiple: true })
-    const status = () => wrapper.find('[role="status"]').text()
+    const status = () => wrapper.find('[data-testid="station-picker-announcement"]').text()
     expect(status()).toBe('')
 
     await radio(wrapper, 'Map').trigger('click')

@@ -206,6 +206,20 @@ def warning_text(warning: Mapping[str, Any]) -> str:
     return message + (f" [{'; '.join(extra)}]" if extra else "")
 
 
+def _producer_line(block: Mapping[str, Any]) -> tuple[str, str]:
+    """Write the producer of an answer: `wetterdienst <version>, doi <doi>`."""
+    producer = block["producer"]
+    return "producer", text_value(f"{producer['name']} {producer['version']}, doi {producer['doi']}")
+
+
+def _warning_lines(block: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Write the warnings of a block, one line each (`warning <code>`), or the one line `warnings: none`."""
+    warnings = block.get("warnings") or []
+    if not warnings:
+        return [("warnings", "none")]
+    return [(f"warning {_code(w['code'])}", text_value(warning_text(w))) for w in warnings]
+
+
 def header_of(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     """Write the header lines of the `metadata` block of an answer: whose it is, the terms, what was done, the warnings.
 
@@ -229,12 +243,8 @@ def header_of(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     if block.get("data_updated_at"):
         retrieved += f" (source updated {stamp(_parse(block['data_updated_at']), coarse=True)})"
     lines.append(("retrieved", retrieved))
-    producer = block["producer"]
-    lines.append(("producer", text_value(f"{producer['name']} {producer['version']}, doi {producer['doi']}")))
-    warnings = block.get("warnings") or []
-    if not warnings:
-        lines.append(("warnings", "none"))
-    lines += [(f"warning {_code(w['code'])}", text_value(warning_text(w))) for w in warnings]
+    lines.append(_producer_line(block))
+    lines += _warning_lines(block)
     return lines
 
 
@@ -1007,6 +1017,8 @@ def estimate_text(
 #: the columns of a station row of the JSON that the listing writes first, in this order; the provider's own columns
 #: (`river`, `climate_id`, `gauge_zero`, ...) follow, and `distance` of a search by place last
 _LISTING_COLUMNS = (
+    "provider",
+    "network",
     "station_id",
     "name",
     "latitude",
@@ -1020,20 +1032,36 @@ _LISTING_COLUMNS = (
     "icao_id",
     "resolution",
     "dataset",
+    "matched_by",
+    "match",
 )
 #: the key of the JSON that a column of the listing is named by with its unit (`elevation_m`, `distance_km`); every
 #: other column has the name of its key
 _LISTING_UNITS = {"elevation": "elevation_m", "distance": "distance_km"}
 #: the columns that say which station a row is, never lifted into an attribute of the table: a reader looks a station
 #: up by them, and two rows of one station listed for two datasets share them
-_LISTING_IDENTITY = frozenset({"station_id", "name", "latitude", "longitude"})
+_LISTING_IDENTITY = frozenset({"provider", "network", "station_id", "name", "latitude", "longitude"})
 #: the keys of a station row whose text is a timestamp
 _LISTING_STAMPS = frozenset({"start_timestamp", "end_timestamp"})
 #: the columns that are text whatever they hold (a station's id `00011`, a WMO number `10147`): a text that reads as a
 #: number is bare there. Every other column is the provider's own, whose type the text alone does not say: there a text
 #: that reads as a number (`climate_id` 1012040) is a JSON string, so that a number is a number and a text is a text
 _LISTING_TEXT = frozenset(
-    {"station_id", "name", "region", "wmo_id", "wigos_id", "icao_id", "resolution", "dataset"} | _LISTING_STAMPS
+    {
+        "provider",
+        "network",
+        "station_id",
+        "name",
+        "region",
+        "wmo_id",
+        "wigos_id",
+        "icao_id",
+        "resolution",
+        "dataset",
+        "matched_by",
+        "match",
+    }
+    | _LISTING_STAMPS
 )
 
 
@@ -1079,7 +1107,7 @@ def _listing_cell(key: str, value: object) -> str:
     return cell(str(value))
 
 
-def stations_listing(rows: Sequence[Mapping[str, Any]]) -> Table | None:
+def stations_listing(rows: Sequence[Mapping[str, Any]], *, per_row: frozenset[str] = frozenset()) -> Table | None:
     """Write the stations of a listing as a table, a row for each row of the JSON; None where there are none.
 
     A row of the JSON is a station of one dataset (`resolution`, `dataset`), so a station of two datasets has two. The
@@ -1091,7 +1119,8 @@ def stations_listing(rows: Sequence[Mapping[str, Any]]) -> Table | None:
       heading, which is that column's value in every row.
 
     A start and an end are a date where they are midnight UTC, else the minute. A column that is no standard column of
-    a station (the provider's own) keeps a text that reads as a number a JSON string.
+    a station (the provider's own) keeps a text that reads as a number a JSON string. `per_row` names columns that are
+    kept in every row, as the identity of a station is, where a caller copies out of the row (the ids of `station_ids`).
     """
     if not rows:
         return None
@@ -1101,7 +1130,8 @@ def stations_listing(rows: Sequence[Mapping[str, Any]]) -> Table | None:
     ordered += [key for key in present if key not in _LISTING_COLUMNS and key != "distance"]
     ordered += [key for key in ("distance",) if key in present]
     cells = {key: [_listing_cell(key, row.get(key)) for row in rows] for key in ordered}
-    lifted = [key for key in ordered if len(rows) > 1 and key not in _LISTING_IDENTITY and len(set(cells[key])) == 1]
+    never_lifted = _LISTING_IDENTITY | per_row
+    lifted = [key for key in ordered if len(rows) > 1 and key not in never_lifted and len(set(cells[key])) == 1]
     shown = [key for key in ordered if key not in lifted]
     return Table(
         "stations",
@@ -1308,19 +1338,14 @@ def catalogue_header(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     The producer, when the answer was made (to the minute), the versions of the API and its schema, what the answer
     counts, and the warnings, one line each. The terms of the data are the providers', in the tables.
     """
-    producer = block["producer"]
     lines: list[tuple[str, str]] = [
-        ("producer", text_value(f"{producer['name']} {producer['version']}, doi {producer['doi']}")),
+        _producer_line(block),
         ("retrieved", retrieved_text(block["retrieved_at"])),
         ("api_version", text_value(str(block["api_version"]))),
         ("schema_version", text_value(str(block["schema_version"]))),
         ("counts", text_value(" ".join(f"{key}={value}" for key, value in block["counts"].items()))),
     ]
-    warnings = block.get("warnings") or []
-    if not warnings:
-        lines.append(("warnings", "none"))
-    lines += [(f"warning {_code(w['code'])}", text_value(warning_text(w))) for w in warnings]
-    return lines
+    return lines + _warning_lines(block)
 
 
 def providers_document(answer: Mapping[str, Any]) -> Document:
@@ -1703,6 +1728,148 @@ def _by_parameter(series: Sequence[Mapping[str, Any]]) -> list[list[Mapping[str,
 def statistics_text(block: Mapping[str, Any], series: Sequence[Mapping[str, Any]]) -> str:
     """Write the answer of the `statistics` tool as compact text (`statistics_document`, `render`)."""
     return render(statistics_document(block, series))
+
+
+# ------------------------------------------------------------------------------------------------------ station ids
+
+#: the columns of a provider of the answer of `station_ids` that its table writes, in this order, `license` by key
+_ID_PROVIDER_COLUMNS = (
+    "provider",
+    "name_english",
+    "name_local",
+    "country",
+    "copyright",
+    "url",
+    "license",
+    "attribution",
+)
+#: the columns of a network the search asked that its table writes, in this order
+_SEARCHED_COLUMNS = ("provider", "network", "resolution", "dataset", "ids", "status", "stations_with_ids", "message")
+#: the columns that say which network a row of `searched` is, never lifted into an attribute of the table
+_SEARCHED_IDENTITY = frozenset({"provider", "network"})
+#: the ids a request gives, in the order its line writes them
+_ID_KEYS = ("wmo_id", "wigos_id", "icao_id")
+
+
+def _id_item(text: str) -> str:
+    """Write one id of a list on a header line: bare, or a JSON string where a space, comma or quote would end it."""
+    return quote(text) if token(text) != text or "," in text else text
+
+
+def _id_words(pairs: Iterable[tuple[str, Iterable[str] | str | None]]) -> str:
+    """Write `key=a,b key=c` for the keys that have an id or a filter: a list is comma-separated, as a call gives it."""
+    words = []
+    for key, value in pairs:
+        if value is None or value in ([], ""):
+            continue
+        items = [value] if isinstance(value, str) else list(value)
+        words.append(f"{key}=" + ",".join(_id_item(item) for item in items))
+    return " ".join(words)
+
+
+def _searched_table(searched: Sequence[Mapping[str, Any]]) -> Table | None:
+    """Write the networks a search for an id asked as a table, a row each, in the order they were asked.
+
+    As for the stations, a column that is null in every row is left out and one with the same value in every row of a
+    table of two or more (`status`, mostly) is an attribute `# <column>: <value>`, but for the provider and the network,
+    which say which row it is. `ids` is the id columns the network's list fills, joined by `|`.
+    """
+    if not searched:
+        return None
+    cells = {
+        key: [
+            _list_cell(row[key]) if key == "ids" else cell(row.get(key)) if row.get(key) is not None else ""
+            for row in searched
+        ]
+        for key in _SEARCHED_COLUMNS
+    }
+    present = [key for key in _SEARCHED_COLUMNS if any(cells[key])]
+    lifted = [
+        key for key in present if len(searched) > 1 and key not in _SEARCHED_IDENTITY and len(set(cells[key])) == 1
+    ]
+    shown = [key for key in present if key not in lifted]
+    return Table(
+        "searched",
+        shown,
+        [[cells[key][i] for key in shown] for i in range(len(searched))],
+        [(key, cells[key][0]) for key in lifted],
+    )
+
+
+def _id_providers_tables(providers: Sequence[Mapping[str, Any]]) -> list[Table]:
+    """Write the providers that have a station in the answer, with their terms: `providers` and `licenses`.
+
+    The grammar of the `providers` tool: a licence is a key into the table of licences, written once however many
+    providers publish under it (`_licenses_table`).
+    """
+    if not providers:
+        return []
+    licenses, keys = _licenses_table(providers)
+    rows = [
+        [
+            cell(provider["provider"]),
+            cell(provider["name_english"]),
+            cell(provider["name_local"]),
+            cell(provider["country"]),
+            cell(provider["copyright"]),
+            cell(provider["url"]),
+            cell(key),
+            cell(provider["attribution"]),
+        ]
+        for provider, key in zip(providers, keys, strict=True)
+    ]
+    tables = [Table("providers", list(_ID_PROVIDER_COLUMNS), rows)]
+    return tables + ([licenses] if licenses is not None else [])
+
+
+def station_ids_document(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> Document:
+    """Build the answer of the `station_ids` tool: the header, the stations, their providers and the networks asked.
+
+    The grammar is that of `stations` (the same `stations` table, `stations_listing`: a row for each station and network
+    with `provider` and `network` first, then `station_id`, the name, the position, the three ids, the `resolution` and
+    `dataset` of the list it comes from, and `matched_by` with `match`; what every row has is an attribute, but for the
+    ids, which stay in every row, and a column that is null in every row is left out) and of `providers` (the
+    `providers` and `licenses` tables, for the providers that have a station). The header says what was asked
+    (`request`: the ids and the filters as read, `also_searched`: the ids searched besides, by an equivalence), the
+    counts, what wetterdienst did, and every warning, the note of a cut
+    answer one of them. The table `searched` lists every network that was asked, with what came of it.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`StationIdsMetadata.model_dump(mode="json")`).
+        rows: The stations of the answer as its JSON has them: `StationIdSearchResult.to_dict()`.
+
+    """
+    request = block["request"]
+    also = request["also_searched"]
+    asked = [
+        *((key, request[key]) for key in _ID_KEYS),
+        ("provider", request["provider"]),
+        ("network", request["network"]),
+    ]
+    header: list[tuple[str, str]] = [("request", text_value(_id_words(asked)))]
+    if also["wmo_id"] or also["wigos_id"]:
+        searched_too = [("wmo_id", also["wmo_id"]), ("wigos_id", also["wigos_id"])]
+        header.append(("also_searched", text_value(_id_words(searched_too))))
+    header.append(("counts", text_value(" ".join(f"{key}={value}" for key, value in block["counts"].items()))))
+    header += [
+        ("processing", text_value(block["processing_note"])),
+        _producer_line(block),
+        ("retrieved", retrieved_text(block["retrieved_at"])),
+        ("api_version", text_value(str(block["api_version"]))),
+        ("schema_version", text_value(str(block["schema_version"]))),
+        *_warning_lines(block),
+    ]
+    listing = stations_listing(rows, per_row=frozenset(_ID_KEYS))
+    tables = [] if listing is None else [listing]
+    tables += _id_providers_tables(block["providers"])
+    searched = _searched_table(block["searched"])
+    tables += [] if searched is None else [searched]
+    return Document("station_ids", header, tables, len(rows))
+
+
+def station_ids_text(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> str:
+    """Write the answer of the `station_ids` tool as compact text (`station_ids_document`, `render`)."""
+    return render(station_ids_document(block, rows))
 
 
 # --------------------------------------------------------------------------------------------------------- history

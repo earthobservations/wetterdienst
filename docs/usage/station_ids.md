@@ -180,11 +180,20 @@ since they cannot resolve the code and an empty list would read as no station ha
 An MCP tool's answer is cut to 40,000 characters, as that of `stations` is, keeping the first rows, with an
 `answer-truncated` warning that tells to ask for fewer ids; `counts.stations_matched` still says how many were found.
 
+## The compact text
+
+`format=compact` (`--format=compact` on the command line, `StationIdSearchResult.to_compact()` in Python) answers [a text of
+tables](compact.md#station-ids) that holds the same in about half the characters (the networks that found nothing are
+most of the JSON): a header with the request, the counts, the processing note and every warning, the `stations` table
+(a row for each station and network, `provider`, `network`, `station_id` and the ids in every row), the `providers` and
+`licenses` tables and `searched`. The MCP tool answers it where a call gives no `format`; `format=json` gives the JSON. The REST API,
+the command line and Python keep `json` as their default.
+
 ## Python
 
 `find_stations_by_id` takes `wmo_id`, `wigos_id` and `icao_id` (one id or several, at least one of the three), the
 filters `provider` and `network`, and the `settings` of the host, and returns a `StationIdSearchResult`: `df` (the rows above), `request`, `also_searched`,
-`searched` (a `SearchedNetwork` for each network asked) and `warnings`.
+`searched` (a `SearchedNetwork` for each network asked) and `warnings`. `to_compact()` writes the answer as [the compact text](compact.md#station-ids).
 
 ```{autodoc2-object} wetterdienst.core.station_search.find_stations_by_id
 render_plugin = "myst"

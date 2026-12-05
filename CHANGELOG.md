@@ -18,6 +18,13 @@ Types of changes:
 
 ### Added
 
+- `format=compact` of `station-ids`: the stations found in about half the characters of the JSON
+  (`icao_id=EDDH`, 5,736 characters as a tool has them, are 2,909; the 18 networks that were asked
+  are most of the JSON). A header with what was asked, the counts and every warning, a `stations`
+  table (a row for each station and network, `provider`, `network`, `station_id` and the ids in
+  every row), the providers with their licences and credit lines, and `searched`. REST, the
+  command line and `StationIdSearchResult.to_compact()` have it, and keep `json` as their default.
+  Not frozen, see `docs/usage/compact.md` (GH-4622)
 - `format=compact` of `statistics`: the groups in about half the characters of the JSON (the
   frost days of three stations, 4,076 characters, are 2,335; mean, min and max per month of
   three stations, 20,971, are 9,583). A header with the options as read and the totals, every
@@ -123,6 +130,11 @@ Types of changes:
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
+- **Breaking**: the MCP `station_ids` tool answers `compact` (the stations, the providers and the
+  networks asked as tables, about half the JSON; 400 stations cut to the budget leave 384
+  where the JSON left 87) when a call gives no `format`; its schema and description say so. A
+  client that parses the answer as JSON passes `format=json`, whose structured content is
+  `{"result": {...}}` as before (GH-4622)
 - **Breaking**: the MCP `statistics` tool answers `compact` (the groups of a parameter in one
   table, about half the JSON; the 40,000 characters hold 1,268 daily groups where the JSON holds
   375) when a call gives no `format`; its schema and description say so. A client that parses

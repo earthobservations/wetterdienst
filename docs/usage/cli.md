@@ -83,7 +83,8 @@ and one table, a row for each station and dataset, in a half to a quarter of the
 writes the datasets of a network as tables, a row for each parameter, in a half to two thirds of the characters of the JSON
 ([Coverage](compact.md#coverage)). `wetterdienst statistics --format=compact` writes the groups of each parameter as one table with
 the station in a column, and the series and the statistics over their groups as two more, in about half the characters of the JSON
-([Statistics](compact.md#statistics)). `wetterdienst history --format=compact` writes the histories as a header, a table of
+([Statistics](compact.md#statistics)). `wetterdienst station-ids --format=compact` writes the stations found, the providers with their licences
+and the networks that were asked as tables, in about half the characters of the JSON ([Station ids](compact.md#station-ids)). `wetterdienst history --format=compact` writes the histories as a header, a table of
 which histories there are and a table for each section with a row for each record, in a quarter to two thirds of the characters of the JSON
 ([History](compact.md#history)); its `--target` is a `.txt` file where the JSON's is a `.json` one. No other command has it yet.
 
