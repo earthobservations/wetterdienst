@@ -2460,8 +2460,11 @@ class StormCellsRequest(_RefusesRenamedParameters):
         ),
     ] = "outline"
     format: Annotated[
-        Literal["json", "geojson", "csv"],
-        Field(description="Output format: json, geojson (a feature collection) or csv."),
+        Literal["json", "geojson", "csv", "compact"],
+        Field(
+            description="Output format: json, geojson (a feature collection), csv or compact (a text with a header "
+            "and a table of the cells and one of their tracks, a fraction of the JSON)."
+        ),
     ] = "json"
     pretty: _PrettyField = False
 

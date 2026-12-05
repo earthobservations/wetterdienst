@@ -256,19 +256,44 @@ class DwdStormCellsResult:
             df = df.with_columns(pl.Series("track", tracks, dtype=pl.String))
         return df.write_csv()
 
+    def to_compact(self) -> str:
+        """Write the cells as compact text: a header, a table of the cells and a table of their forecast positions.
+
+        The header says what the REST answer's ``metadata`` block says (the provider, the licence and the credit line,
+        what wetterdienst did, the warnings, recorded since the request began) and the ``reference_time`` of the scan;
+        ``cells`` is a row for each cell (the outline as ``outline_lat_lon``) and ``track`` a row for each forecast
+        position. It holds every field of ``to_dict()`` and of the block but what the header words more shortly or
+        leaves out: ``retrieved_at`` (to the minute), the producer's ``repository`` and ``documentation``, the
+        provider's ``name_local``, ``country`` and ``copyright`` (and a licence's name where it has an identifier),
+        ``counts.stations``, the ``crs`` and the ``request`` block. A cell's outline is the column
+        ``outline_lat_lon``, latitude then longitude (GeoJSON has longitude, latitude), and ``geometry="centroid"``
+        writes no point (it is the two centre columns). The grammar and the full list are in
+        ``docs/usage/compact.md`` ("Not carried the way the JSON has it").
+
+        Returns:
+            The text, UTF-8, ending with a line ``# end rows=N``, N the cells.
+
+        """
+        from wetterdienst.ui.render import compact_storm_cells  # noqa: PLC0415
+        from wetterdienst.ui.response_metadata import storm_cells_metadata  # noqa: PLC0415
+
+        return compact_storm_cells(
+            self, storm_cells_metadata(DwdStormCellsRequest, self.df.height, self.data_updated_at)
+        )
+
     def to_format(self, fmt: str, **kwargs: Any) -> str:  # noqa: ANN401
-        """Render the result in the requested format (``json``, ``geojson`` or ``csv``), in any case.
+        """Render the result in the requested format (``json``, ``geojson``, ``csv`` or ``compact``), in any case.
 
         Like ``to_format`` of the other results, it takes the one set of arguments a caller builds for every format and
         gives each format those it takes: ``with_metadata`` and ``indent`` to JSON and GeoJSON, none to CSV (it has no
-        place for the ``metadata`` block).
+        place for the ``metadata`` block) and none to compact (its header is the block).
 
         Raises:
-            UnknownFormatError: ``fmt`` is none of the three. It is a ``ValueError`` and a ``KeyError``.
+            UnknownFormatError: ``fmt`` is none of the four. It is a ``ValueError`` and a ``KeyError``.
             TypeError: an argument that no format takes.
 
         """
-        return render_data_format(self, fmt, kwargs, only=("json", "geojson", "csv"))
+        return render_data_format(self, fmt, kwargs, only=("json", "geojson", "csv", "compact"))
 
     def to_target(
         self,

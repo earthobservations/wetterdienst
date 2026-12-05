@@ -1402,6 +1402,167 @@ def station_ids(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
     }
 
 
+# ------------------------------------------------------------------------------------------------- storm cells
+
+#: the columns of the table `cells` by what they hold, from `docs/usage/compact.md` (a column that is not here is
+#: a float): a text is a text whatever it looks like, so `1` is the cell `"1"`
+_CELL_TEXTS = frozenset({"cell_id", "code", "predecessor_code", "severity_label"})
+_CELL_BOOLS = frozenset({"split_event", "merge_event"})
+_CELL_INTS = frozenset({"number_detections", "severity", "hail_flag", "heavy_rain_flag", "gust_flag"})
+_CELL_TIMES = frozenset({"reference_time", "first_detection"})
+#: every key a cell of the JSON has but `geometry` and `track`, which the other tables and columns give back
+CELL_KEYS = (
+    "reference_time",
+    "cell_id",
+    "code",
+    "predecessor_code",
+    "split_event",
+    "merge_event",
+    "first_detection",
+    "number_detections",
+    "severity",
+    "severity_label",
+    "severity_decimal",
+    "hail_flag",
+    "heavy_rain_flag",
+    "gust_flag",
+    "centroid_latitude",
+    "centroid_longitude",
+    "cell_speed_kmh",
+    "direction_degrees",
+    "covered_area_km2",
+    "echo_top_msl_m",
+    "max_reflectivity_dbz",
+    "vil_kg_m2",
+    "max_estimated_gust_kmh",
+    "heavy_rain_potential_mm",
+)
+TRACK_KEYS = (
+    "time",
+    "latitude",
+    "longitude",
+    "uncertainty_major_km",
+    "uncertainty_minor_km",
+    "uncertainty_angle_degrees",
+)
+
+
+def _cell_value(key: str, text: str | None) -> Any:  # noqa: ANN401
+    """Read one cell of the table `cells` or `track` by the column it is in."""
+    if text is None:
+        return None
+    if key in _CELL_TEXTS:
+        return text
+    if key in _CELL_BOOLS:
+        if text not in ("true", "false"):
+            msg = f"a flag that is neither true nor false: {text!r}"
+            raise FormatError(msg)
+        return text == "true"
+    if key in _CELL_INTS:
+        return int(text)
+    if key in _CELL_TIMES or key == "time":
+        return stamp(text)
+    return float(text)
+
+
+def _outline_of(text: str | None) -> dict[str, Any] | None:
+    """Read `lat lon;lat lon|lat lon;...` into the GeoJSON of the JSON: one ring a `Polygon`, more a `MultiPolygon`."""
+    if text is None:
+        return None
+    rings = [
+        [[float(lon), float(lat)] for lat, lon in (pair.split(" ") for pair in ring.split(";"))]
+        for ring in text.split("|")
+    ]
+    if len(rings) == 1:
+        return {"type": "Polygon", "coordinates": rings}
+    return {"type": "MultiPolygon", "coordinates": [[ring] for ring in rings]}
+
+
+def storm_cells(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `storm_cells` back into the JSON it stands for, but for what the header words more shortly.
+
+    Gives `reference_time` (a datetime or None), `geometry` (`outline`, `centroid` or None), `api_version`,
+    `schema_version`, the header's `provider`, `license`, `attribution`, `source`, `processing`, `retrieved` and
+    `producer` as the text of the lines, the `warnings` as `(code, text)`, the `cells` (every key of `CELL_KEYS`, the
+    `geometry` as GeoJSON and the `track` as a list of positions, the times as datetimes) and `rows`, the end line.
+    """
+    if parsed.tool != "storm_cells":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    scan_text = parsed.get("reference_time")
+    scan = None if scan_text is None else stamp(scan_text)
+    geometry = parsed.get("geometry")
+    if geometry not in (None, "outline", "centroid"):
+        msg = f"a geometry that is neither outline nor centroid: {geometry!r}"
+        raise FormatError(msg)
+    cells_tables = [t for t in parsed.tables if t.heading == "cells"]
+    track_tables = [t for t in parsed.tables if t.heading == "track"]
+    if len(cells_tables) > 1 or len(track_tables) > 1:
+        msg = "two tables of cells or of tracks"
+        raise FormatError(msg)
+    cells: list[dict[str, Any]] = []
+    if cells_tables:
+        table = cells_tables[0]
+        lifted = {key: text_of(raw) for key, raw in table.raw_attributes}
+        unknown = set(lifted) - _CELL_BOOLS
+        if unknown or set(lifted) & set(table.columns):
+            msg = f"an attribute of the cells that is none of the flags, or is also a column: {sorted(lifted)}"
+            raise FormatError(msg)
+        extra = set(table.columns) - set(CELL_KEYS) - {"outline_lat_lon"}
+        if extra:
+            msg = f"a column of the cells that the JSON does not have: {sorted(extra)}"
+            raise FormatError(msg)
+        for row in table.rows:
+            record = dict(zip(table.columns, row, strict=True))
+            cell: dict[str, Any] = {key: _cell_value(key, record.get(key, lifted.get(key))) for key in CELL_KEYS}
+            if "reference_time" not in table.columns:
+                cell["reference_time"] = scan
+            if geometry == "outline":
+                cell["geometry"] = _outline_of(record.get("outline_lat_lon"))
+            elif geometry == "centroid":
+                point = (cell["centroid_longitude"], cell["centroid_latitude"])
+                cell["geometry"] = None if None in point else {"type": "Point", "coordinates": list(point)}
+            else:
+                cell["geometry"] = None
+            cell["track"] = []
+            cells.append(cell)
+    if track_tables:
+        table = track_tables[0]
+        wanted = ["cell_id", *(["reference_time"] if "reference_time" in table.columns else []), *TRACK_KEYS]
+        if table.columns != wanted:
+            msg = f"the columns of the track are {table.columns}, not {wanted}"
+            raise FormatError(msg)
+        tracks: dict[tuple[str | None, Any], list[dict[str, Any]]] = {}
+        for row in table.rows:
+            record = dict(zip(table.columns, row, strict=True))
+            when = _cell_value("reference_time", record["reference_time"]) if "reference_time" in record else scan
+            tracks.setdefault((record["cell_id"], when), []).append(
+                {key: _cell_value(key, record[key]) for key in TRACK_KEYS}
+            )
+        for cell in cells:
+            cell["track"] = tracks.pop((cell["cell_id"], cell["reference_time"]), [])
+        if tracks:
+            msg = f"positions of cells that are not in the table of cells: {sorted(tracks)}"
+            raise FormatError(msg)
+    return {
+        "reference_time": scan,
+        "geometry": geometry,
+        "api_version": parsed.get("api_version"),
+        "schema_version": parsed.get("schema_version"),
+        "provider": parsed.get("provider"),
+        "license": parsed.get("license"),
+        "attribution": parsed.get("attribution"),
+        "source": parsed.get("source"),
+        "processing": parsed.get("processing"),
+        "time": parsed.get("time"),
+        "retrieved": parsed.get("retrieved"),
+        "producer": parsed.get("producer"),
+        "warnings": [] if parsed.get("warnings") == "none" else parsed.warnings(),
+        "cells": cells,
+        "rows": int(parsed.end.removeprefix("rows=")),
+    }
+
+
 # ------------------------------------------------------------------------------------------------------- history
 
 #: the sections of a history of the JSON and the keys of a record of each, in the JSON's order, and what its cells are

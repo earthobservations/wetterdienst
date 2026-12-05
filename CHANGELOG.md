@@ -156,6 +156,14 @@ Types of changes:
   where the JSON left 87) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is
   `{"result": {...}}` as before (GH-4622)
+- **Breaking**: the MCP `storm_cells` tool answers `compact` (a table of the cells and one of their
+  forecast positions under the header of the scan, 41 to 53 % smaller than the JSON for real
+  cells) when a call gives no `format`; its schema and description say so. The tool's answer is
+  now cut to 40,000 characters in every format, by whole cells, the most severe first (of 100 real
+  cells: 20 as text, 9 as JSON), with an `answer-truncated` note. A client that parses the answer
+  as JSON passes `format=json`, whose structured content is `{"result": {...}}` as before. REST
+  (`format=compact`), the command line and `DwdStormCellsResult.to_compact()` have it, keep `json`
+  as their default and are not cut (GH-4622)
 - **Breaking**: the MCP `alerts` tool answers `compact` (the warnings as a table, their areas as
   tables, 7 % less whole and 29 % less cut: of 80 warnings the budget holds 61 where
   the JSON holds 33) when a call gives no `format`; its schema and description say so. A client

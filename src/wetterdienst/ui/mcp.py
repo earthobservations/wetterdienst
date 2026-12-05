@@ -125,6 +125,10 @@ KOSTRA_TOOL_FORMAT = "compact"
 #: more), every name and unit a call copies included
 GLOSSARY_TOOL_FORMAT = "compact"
 
+#: the same for the `storm_cells` tool (GH-4622): a table of the cells and one of their tracks, which the compact text
+#: holds in a fraction of the characters of the JSON
+STORM_CELLS_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
@@ -135,6 +139,7 @@ _TOOL_FORMAT_DEFAULTS = {
     "alerts": ALERTS_TOOL_FORMAT,
     "glossary": GLOSSARY_TOOL_FORMAT,
     "kostra": KOSTRA_TOOL_FORMAT,
+    "storm_cells": STORM_CELLS_TOOL_FORMAT,
     "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
@@ -607,6 +612,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "format",
+        "storm_cells",
+        "4fd1992a3745",
+        "`compact` is a text of tables. "
+        f"Default of this tool: {STORM_CELLS_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
         "alerts",
         "abf67dcd49ce",
         f"Default of this tool: {ALERTS_TOOL_FORMAT}; pass json only when the JSON is needed.",
@@ -888,10 +900,9 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     """Leave a tool's `format` its data formats, and give the tools of `_TOOL_FORMAT_DEFAULTS` the default of their own.
 
     The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
-    `stations`, `station_ids`, `alerts`, `glossary`, `kostra`, `coverage`, `providers`, `statistics`, `history`,
-    `interpolate` and
-    `summarize` the constant of each (GH-4513, GH-4622), which their routes answer for a tool's request that gives no
-    `format`; the schema and the description say so for the model.
+    `stations`, `station_ids`, `storm_cells`, `alerts`, `glossary`, `kostra`, `coverage`, `providers`, `statistics`,
+    `history`, `interpolate` and `summarize` the constant of each (GH-4513, GH-4622), which their routes answer for a
+    tool's request that gives no `format`; the schema and the description say so for the model.
     """
     schema = parameter.get("schema", {})
     if "enum" in schema:
@@ -1352,7 +1363,7 @@ warning n's areas.""",
     ),
     _ToolDescription(
         "storm_cells",
-        "2b58b4faeaea",
+        "05e366bedcd8",
         """\
 Provide DWD's thunderstorm cells (KONRAD3D): the cells of the newest radar scan, or of the newest at or before \
 `timestamp`, one entry per cell (severity 0 weak to 3 extreme, warning flags, size, speed, `direction_degrees`, \
@@ -1364,7 +1375,9 @@ within the distance, or `left`, `bottom`, `right` and `top` for a box, and `min_
 `geometry=centroid` make a long list small. Most scans hold no cell: an empty `cells` is an answer, not an error, \
 and `reference_time` says which scan it is of. A filter that leaves no cell of a scan that has some carries a \
 `no-storm-cells-for-place` warning in `metadata`, and a scan more than 20 minutes older than the time asked for a \
-`scan-stale` warning: an empty answer is then no all-clear.""",
+`scan-stale` warning: an empty answer is then no all-clear.
+
+Compact text by default (format=json for the JSON): tables `cells` and `track`.""",
     ),
     _ToolDescription(
         "kostra",

@@ -389,7 +389,7 @@ def test_the_mcp_tool_answers_as_the_route_does(monkeypatch: pytest.MonkeyPatch)
     )
     serve(monkeypatch, THREE)
 
-    result = _tool_call({**IN_BERLIN, "distance": 5, "track": False, "geometry": "centroid"})
+    result = _tool_call({**IN_BERLIN, "distance": 5, "track": False, "geometry": "centroid", "format": "json"})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None
@@ -400,24 +400,27 @@ def test_the_mcp_tool_answers_as_the_route_does(monkeypatch: pytest.MonkeyPatch)
     assert data["metadata"]["provider"]["license"]["spdx_id"] == "CC-BY-4.0"
 
 
-def test_the_mcp_tool_is_not_cut_to_the_budget_of_an_answer(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The answer of a tool of rows is cut to 40,000 characters (`values`, `stations`); a long list of cells is not."""
+def test_the_mcp_tool_is_cut_to_the_budget_of_an_answer_and_the_route_is_not(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The answer of a tool of rows is cut to 40,000 characters (GH-4622); the route answers every cell."""
     from tests.provider.dwd.storm_cells.stubs import cell_xml, scan_xml  # noqa: PLC0415
 
-    cells = [cell_xml(str(n), latitude=50.0 + n * 0.01, longitude=10.0, polygons=None) for n in range(60)]
+    cells = [cell_xml(str(n), latitude=50.0 + n * 0.01, longitude=10.0, polygons=None) for n in range(200)]
     monkeypatch.setattr(
         "wetterdienst.provider.dwd.storm_cells.api._now", lambda: dt.datetime(2026, 7, 1, 12, 6, tzinfo=UTC)
     )
     serve(monkeypatch, {"KONRAD3D_20260701T120000.xml": scan_xml(("2026-07-01T12:00:00Z", cells))})
 
-    result = _tool_call({})
+    result = _tool_call({"format": "json"})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None
     data = result.structured_content["result"]
-    assert len(data["cells"]) == 60
-    assert len(json.dumps(data)) > 40_000
-    assert [warning["code"] for warning in data["metadata"]["warnings"]] == []
+    assert 0 < len(data["cells"]) < 200
+    assert [warning["code"] for warning in data["metadata"]["warnings"]] == ["answer-truncated"]
+    assert len(json.dumps(data, separators=(",", ":"), ensure_ascii=False)) + len('{"result":}') <= 40_000
+    whole = TestClient(restapi.app).get("/api/storm-cells").json()
+    assert len(whole["cells"]) == 200
+    assert whole["metadata"]["warnings"] == []
 
 
 # --- the command line ------------------------------------------------------------------------------------------------
