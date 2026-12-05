@@ -849,7 +849,11 @@ read from the stations the subject itself got listed, not from a call of yours).
      answers compact too (GH-4622): a table `stations` with `provider`, `network`, `station_id` and the ids in every row (a value every
      row has is a `# column: value` line, but for those), the tables `providers`, `licenses` and `searched`, and `request`,
      `also_searched`, `counts` and the warnings in the header; the `pick` of a `ground_truth_text` of `station-ids-eddh` works from the
-     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note.
+     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note. The tool `alerts` answers compact too
+     (GH-4622): a table `alerts` with a row for each warning (`event`, `severity`, the times, the texts), the areas of warning n in a table
+     `areas alert=<n>` (`warncell_id`, `area_name`), `request` (the point or name asked), `snapshot` and the warnings in the header; the
+     `pick` of `alerts-kiel` ("every warning whose area_names contain Kiel") reads the `area_name` column of those tables, and the
+     `data_updated_at` of `$subject_snapshot` is the `source updated` of the `retrieved` line. `bench.py` reads no `alerts` answer but for the cut note.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

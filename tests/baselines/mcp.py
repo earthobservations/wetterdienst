@@ -41,6 +41,7 @@ ACCEPTED_BREAKS: dict[str, str] = {
         "JSON passes `format=json`, which the tool still offers; the REST API, the command line and Python keep `json`"
     )
     for tool, issue in (
+        ("alerts", "GH-4622"),
         ("interpolate", "GH-4513"),
         ("station_ids", "GH-4622"),
         ("stations", "GH-4513"),

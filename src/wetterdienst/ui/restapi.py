@@ -156,6 +156,7 @@ from wetterdienst.ui.limits import (
     selected_station_count,
 )
 from wetterdienst.ui.mcp import (
+    ALERTS_TOOL_FORMAT,
     COVERAGE_TOOL_FORMAT,
     ESTIMATE_TOOL_FORMAT,
     PROVIDERS_TOOL_FORMAT,
@@ -3440,9 +3441,28 @@ def history(
     )
 
 
+#: `/api/alerts` answers JSON, and with `format=compact` the compact text (GH-4622): one body, as the tool's
+_ALERTS_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 alerts\n# request: granularity=community language=en\n\n"
+                "## alerts\nalert_id,event,severity,...\n",
+            },
+        }
+    }
+}
+
+
+# response models for the different formats are
+# - _AlertsWithMetadataDict for json
+# - _AlertsWithMetadataOgcFeatureCollection for geojson
+# - str for csv and compact
 @router.get(
     "/alerts",
     response_model=_AlertsWithMetadataDict | _AlertsWithMetadataOgcFeatureCollection | str,
+    responses=_ALERTS_RESPONSES,
     tags=[TAG_ALERTS],
 )
 def alerts(
@@ -3459,10 +3479,17 @@ def alerts(
     snapshot from DWD's rolling ~48-hour window; omit it for the latest snapshot. An empty result is an answer, not
     an error: no warning is active, or none is for the place, which a ``no-alerts-for-place`` warning in ``metadata``
     says in the words of what was asked.
+
+    With ``format=compact`` the same data is a text (see the compact format in the documentation): a header with what
+    was asked and the warnings, a table of the warnings and, for each that has any, its areas, a fraction of the
+    characters of the JSON. A tool answers compact when a call gives no ``format``.
     """
     from wetterdienst.provider.dwd.alerts import DwdWeatherAlertRequest  # noqa: PLC0415
     from wetterdienst.provider.dwd.alerts.api import NO_AREA_MATCHED, no_area_matched_message  # noqa: PLC0415
 
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
+        request = request.model_copy(update={"format": ALERTS_TOOL_FORMAT})
     begin_response()
 
     # outside the handlers below, as for `/api/stations`

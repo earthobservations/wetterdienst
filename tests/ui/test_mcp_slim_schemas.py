@@ -420,7 +420,10 @@ def test_a_chart_format_of_a_tool_whose_route_never_drew_one_is_refused_without_
     ((result, _),) = _calls(app, [("alerts", {"format": "png", "latitude": 54.3, "longitude": 10.1})])
 
     assert result.is_error
-    assert result.content[0].text == "format=png is not offered by the tool alerts, which answers json, geojson or csv."
+    assert (
+        result.content[0].text
+        == "format=png is not offered by the tool alerts, which answers json, geojson, csv or compact."
+    )
     assert seen == []
 
 

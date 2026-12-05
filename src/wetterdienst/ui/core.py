@@ -2325,8 +2325,11 @@ class AlertsRequest(_RefusesRenamedParameters):
         ),
     ] = None
     format: Annotated[
-        Literal["json", "geojson", "csv"],
-        Field(description="Output format: json, geojson (a feature collection) or csv."),
+        Literal["json", "geojson", "csv", "compact"],
+        Field(
+            description="Output format: json, geojson (a feature collection), csv or compact (a text with a header "
+            "and a table of the warnings, a fraction of the JSON)."
+        ),
     ] = "json"
     pretty: _PrettyField = False
 

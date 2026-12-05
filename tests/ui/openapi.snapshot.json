@@ -5702,7 +5702,7 @@
           "Alerts"
         ],
         "summary": "Alerts",
-        "description": "Provide DWD weather alerts (CAP warnings) via restapi.\n\nReturns the warnings active at the selected time, one entry per alert, with a GeoJSON MultiPolygon geometry.\nWithout a place that is every warning of Germany (over 100 KB, more than an assistant can read): pass\n``latitude`` and ``longitude`` for the warnings whose areas contain the point, the reliable way to ask about one\nplace, and/or ``name`` for an area of that name (DWD's German one, ``München`` and not ``Munich``, matched as words\nin every area that has it) or warn cell id. ``timestamp`` (ISO 8601, UTC if no offset) selects a historical\nsnapshot from DWD's rolling ~48-hour window; omit it for the latest snapshot. An empty result is an answer, not\nan error: no warning is active, or none is for the place, which a ``no-alerts-for-place`` warning in ``metadata``\nsays in the words of what was asked.",
+        "description": "Provide DWD weather alerts (CAP warnings) via restapi.\n\nReturns the warnings active at the selected time, one entry per alert, with a GeoJSON MultiPolygon geometry.\nWithout a place that is every warning of Germany (over 100 KB, more than an assistant can read): pass\n``latitude`` and ``longitude`` for the warnings whose areas contain the point, the reliable way to ask about one\nplace, and/or ``name`` for an area of that name (DWD's German one, ``München`` and not ``Munich``, matched as words\nin every area that has it) or warn cell id. ``timestamp`` (ISO 8601, UTC if no offset) selects a historical\nsnapshot from DWD's rolling ~48-hour window; omit it for the latest snapshot. An empty result is an answer, not\nan error: no warning is active, or none is for the place, which a ``no-alerts-for-place`` warning in ``metadata``\nsays in the words of what was asked.\n\nWith ``format=compact`` the same data is a text (see the compact format in the documentation): a header with what\nwas asked and the warnings, a table of the warnings and, for each that has any, its areas, a fraction of the\ncharacters of the JSON. A tool answers compact when a call gives no ``format``.",
         "operationId": "alerts_api_alerts_get",
         "parameters": [
           {
@@ -5824,14 +5824,15 @@
               "enum": [
                 "json",
                 "geojson",
-                "csv"
+                "csv",
+                "compact"
               ],
               "type": "string",
-              "description": "Output format: json, geojson (a feature collection) or csv.",
+              "description": "Output format: json, geojson (a feature collection), csv or compact (a text with a header and a table of the warnings, a fraction of the JSON).",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: json, geojson (a feature collection) or csv."
+            "description": "Output format: json, geojson (a feature collection), csv or compact (a text with a header and a table of the warnings, a fraction of the JSON)."
           },
           {
             "name": "pretty",
@@ -5865,6 +5866,12 @@
                   ],
                   "title": "Response Alerts Api Alerts Get"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 alerts\n# request: granularity=community language=en\n\n## alerts\nalert_id,event,severity,...\n"
               }
             }
           },

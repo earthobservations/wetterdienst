@@ -148,6 +148,9 @@ class DwdWeatherAlertResult:
         snapshot: dt.datetime | None = None,
         snapshot_updated_at: dt.datetime | None = None,
         name_matched: bool | None = None,  # noqa: FBT001
+        latitude: float | None = None,
+        longitude: float | None = None,
+        name: str | None = None,
     ) -> None:
         """Initialize the result.
 
@@ -162,10 +165,17 @@ class DwdWeatherAlertResult:
             name_matched: whether any warning of the whole snapshot has an area of the ``name`` asked for, which ``df``
                 (the warnings for the place) cannot tell; ``None`` (the default) for a request without a name, and for
                 a snapshot without a warning, where nothing could match.
+            latitude: the latitude of the point the request asked for, ``None`` for a request without one.
+            longitude: the longitude of that point.
+            name: the name the request asked for (as the request read it), ``None`` for a request without one. The
+                place is what the compact text says of what was asked (GH-4622); the JSON has none of the three.
 
         """
         self.snapshot_updated_at = snapshot_updated_at
         self.name_matched = name_matched
+        self.latitude = latitude
+        self.longitude = longitude
+        self.name = name
         self.df = df
         self.granularity = granularity
         self.language = language
@@ -272,6 +282,26 @@ class DwdWeatherAlertResult:
             ensure_ascii=False,
         )
 
+    def to_compact(self) -> str:
+        """Return the alerts as compact text: a header and a table of the warnings, with their areas (GH-4622).
+
+        The header says whose data it is (provider, licence, credit line, what wetterdienst did), what was asked
+        (``granularity``, ``language`` and the point or name of the request), which snapshot it is of, and every warning
+        of the answer; the table ``alerts`` is a row for each warning with its event, severity, urgency, certainty,
+        times, headline, description and instruction, and the tables ``areas``, ``parameters``, ``translations`` and
+        ``geometry`` are those of each warning that has any, keyed by the number of its row. It holds every field of
+        ``to_dict()`` and of the ``metadata`` block of the REST answer, but for ``retrieved_at`` (to the minute) and
+        the producer's ``repository`` and ``documentation``, which the header words more shortly. The grammar is in
+        ``docs/usage/compact.md``.
+
+        Returns:
+            The text, UTF-8, ending with a line ``# end rows=N``, N the warnings.
+
+        """
+        from wetterdienst.ui.render import render_alerts  # noqa: PLC0415
+
+        return render_alerts(self, "compact")[0]
+
     def to_csv(self) -> str:
         """Return the flat alert DataFrame as CSV.
 
@@ -282,7 +312,7 @@ class DwdWeatherAlertResult:
         return df.write_csv()
 
     def to_format(self, fmt: str, **kwargs: Any) -> str:  # noqa: ANN401
-        """Render the result in the requested format (``json``, ``geojson`` or ``csv``), in any case.
+        """Render the result in the requested format (``json``, ``geojson``, ``csv`` or ``compact``), in any case.
 
         Like ``to_format`` of the other results, it takes the one set of arguments a caller builds for every format and
         gives each format those it takes: ``with_metadata`` and ``indent`` to JSON and GeoJSON, none to CSV (it has no
@@ -293,11 +323,11 @@ class DwdWeatherAlertResult:
             **kwargs: ``with_metadata`` and ``indent``, as ``to_json`` takes them
 
         Raises:
-            UnknownFormatError: ``fmt`` is none of the three. It is a ``ValueError`` and a ``KeyError``.
+            UnknownFormatError: ``fmt`` is none of the four. It is a ``ValueError`` and a ``KeyError``.
             TypeError: an argument that no format takes.
 
         """
-        return render_data_format(self, fmt, kwargs, only=("json", "geojson", "csv"))
+        return render_data_format(self, fmt, kwargs, only=("json", "geojson", "csv", "compact"))
 
     def to_target(
         self,
@@ -654,6 +684,9 @@ class DwdWeatherAlertRequest:
             snapshot=snapshot,
             snapshot_updated_at=snapshot_updated_at,
             name_matched=name_matched,
+            latitude=self.latitude,
+            longitude=self.longitude,
+            name=self.name,
         )
 
     def _name_is_among(self, alerts: list[dict[str, Any]]) -> bool | None:

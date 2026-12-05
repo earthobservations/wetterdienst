@@ -3194,9 +3194,12 @@ def _check_alerts_place(latitude: float | None, longitude: float | None, name: s
 @click.option(
     "--format",
     "fmt",
-    type=click.Choice(["json", "geojson", "csv"], case_sensitive=False),
+    type=click.Choice(["json", "geojson", "csv", "compact"], case_sensitive=False),
     default="json",
-    help="Output format. Default: json",
+    help=(
+        "Output format: json, geojson, csv or compact (a header and a table of the warnings, a fraction of the "
+        "characters of the JSON). Default: json"
+    ),
 )
 @click.option(
     "--target",
@@ -3246,7 +3249,8 @@ def alerts(
     alert, with a GeoJSON MultiPolygon geometry: every warning of Germany, unless --latitude and --longitude or
     --name name a place. An empty result means no warning was active (for the place).
 
-    With --target the extension decides the format (.json, .geojson, .csv), as for the other commands.
+    With --target the extension decides the format (.json, .geojson, .csv), as for the other commands. With
+    --format=compact the same data is a text: a header and a table of the warnings, with the areas of each.
     """
     from wetterdienst import Settings
     from wetterdienst.provider.dwd.alerts import DwdWeatherAlertRequest
@@ -3305,7 +3309,8 @@ def alerts(
         return
 
     output, _ = render_alerts(result, fmt, pretty=pretty)
-    print(output)  # noqa: T201
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    _echo(output, newline=fmt != "compact")
 
 
 @cli.command("storm-cells", epilog=_examples(STORM_CELLS_EXAMPLES))

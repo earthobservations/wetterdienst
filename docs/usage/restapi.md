@@ -2011,6 +2011,8 @@ for each dataset with a row for each parameter, a half to two thirds of the char
 half the characters of the JSON, in one body of the same media type. `station-ids` answers `format=compact` too
 ([Station ids](compact.md#station-ids)): the header with what was asked, the counts and every warning, the `stations` table,
 the `providers` and `licenses` tables and `searched`, about half the characters of the JSON, in one body; the MCP tool
+answers it where a call gives no `format`. `alerts` answers `format=compact` too ([Alerts](compact.md#alerts)): the header with what was asked
+and every warning, a table of the warnings and, for each, its areas, parameters, translations and polygon as tables, in one body; the MCP tool
 answers it where a call gives no `format`. No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming
