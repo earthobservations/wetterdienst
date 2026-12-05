@@ -220,7 +220,10 @@ test.describe('the suggestions', () => {
   test('are worked with the keyboard, and the focus stays on the one pressed', async ({ page, baseURL }) => {
     await home(page, baseURL!)
     await page.getByTestId('place-button').focus()
-    // "Use my location" (GH-3651) follows the place: its button (the box and the note come after a press, GH-4011), then the suggestions
+    // the saved places (GH-4618) follow the place: their dropdown, which has no panel button while the list is empty
+    await page.keyboard.press('Tab')
+    await expect(page.getByTestId('saved-places-button')).toBeFocused()
+    // "Use my location" (GH-3651) follows: its button (the box and the note come after a press, GH-4011), then the suggestions
     await page.keyboard.press('Tab')
     await expect(page.getByTestId('use-my-location-button')).toBeFocused()
     await page.keyboard.press('Tab')

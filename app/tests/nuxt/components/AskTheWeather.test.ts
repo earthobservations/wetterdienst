@@ -179,6 +179,7 @@ beforeEach(() => {
   quietSky = false
   withoutHourly = []
   usePlace().place.value = DEFAULT_PLACE
+  useState('saved-places').value = { places: [], defaultId: null }
 })
 afterEach(() => {
   vi.useRealTimers()

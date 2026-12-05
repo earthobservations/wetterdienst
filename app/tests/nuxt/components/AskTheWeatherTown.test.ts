@@ -58,6 +58,7 @@ beforeEach(() => {
   candidates = null
   forecastPoint = { station_id: 'M0814', name: 'BAD TOELZ', region: null, latitude: 47.77, longitude: 11.55, elevation: 668, start_timestamp: null, end_timestamp: null, distance: 1.2 }
   usePlace().place.value = DEFAULT_PLACE
+  useState('saved-places').value = { places: [], defaultId: null }
   localStorage.removeItem(PLACE_STORAGE_KEY)
 })
 afterEach(() => {
@@ -130,15 +131,15 @@ describe('the town of a link', () => {
     expect(asked('values')[0]!.query.get('stations')).toBe('M0814')
   })
 
-  it('is not looked up again where the town is the place already, and is kept in the browser with its station', async () => {
+  it('is not looked up again where the town is the place already, and is no entry of the browser: a link never writes the list (GH-4618)', async () => {
     const wrapper = await mountAsk(TOWN)
     await vi.waitFor(() => expect(usePlace().place.value.town).toBeDefined())
     // another key of the link changes: the town is the same
     await navigateTo('/?ask=rain&lat=47.7610&lon=11.5596&placeName=Bad%20T%C3%B6lz&placeRegion=Bayern%2C%20Germany')
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(asked('stations').filter(request => request.query.get('network') === 'observation')).toHaveLength(1)
-    const kept = JSON.parse(localStorage.getItem(PLACE_STORAGE_KEY)!)
-    expect(kept).toMatchObject({ id: '00125', name: 'Bad Tölz', town: { station: { id: '00125', name: 'Andechs-Rothenfeld' } } })
+    expect(localStorage.getItem(PLACE_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem('wd-places')).toBeNull()
     expect(wrapper.find('[data-testid="place-button"]').text()).toContain('Bad Tölz')
   })
 

@@ -14,7 +14,9 @@ label `e54406765`, run on 2026-12-04, a secret gist,
 <https://gist.github.com/gutzbenj/492433510cd07912d007fd46ca6856b8>, file
 `mcpbench-results-change-feat-4318-drop-unused-mcp-options-e54406765-2026-12-04.json`** (reported on #4318; NO WORSE in
 both tiers: small 179 to 178 passed of 185, large 178 to 180). The first request is about 2,064 tokens smaller (the
-median, both tiers); the input schemas are 55,096 to 49,718 characters. Before it the reference was the comparison run
+median, both tiers); the input schemas are 55,096 to 49,718 characters. Its cases file predates GH-4621 (two
+checkpoints widened on 2026-12-05), so `compare` leaves `annual-potsdam` and `observation-vienna-yesterday` out until a new
+baseline is run. Before it the reference was the comparison run
 of the compact `statistics` answer of #4610, the branch at label `233d2a0cb`, run on 2026-12-04, a secret gist,
 <https://gist.github.com/gutzbenj/c11a4b349140d0340a758df539cd8f6f>, file
 `mcpbench-results-change-feat-4513-compact-statistics-233d2a0cb-2026-12-04.json` (reported on #4513; NO WORSE in both
@@ -79,7 +81,7 @@ rule, the judging of a forecast figure at the current hour changed, and a case w
 reference of the **old** cases is the strategy-4 comparison run of #4030, a secret gist,
 <https://gist.github.com/gutzbenj/c1e6f5f10d6716da4355230204a0cae3>, made with the server at label `11d3c1419` (it stays as the
 record of strategies 1 to 4, not as a baseline). **The cases and the prompt have not changed since the baseline
-of 2026-11-27; the current reference is the one for the next schema change (#4318), the descriptions (#4319) and the
+of 2026-11-27, but for two checkpoints (GH-4621, 2026-12-05); the current reference is the one for the next schema change (#4318), the descriptions (#4319) and the
 table format (#4445).** **Update this line when a strategy lands** (the new comparison becomes the reference). Nothing of the benchmark is in `.claude/`: it is no skill and no slash command, and a run
 writes nothing into the repository. The benchmark is on `main` (pull request #3544 was merged on 2026-11-19); Part 2.1 makes
 the copy you run.
@@ -646,34 +648,33 @@ runs it touched), and **do not edit the case**. The rules whose removal the main
 
 ## Pending case changes
 
-None decided and waiting. The cases and the prompt are frozen with the first baseline made on them; until then they may
+No candidate is pending. The cases and the prompt are frozen with the first baseline made on them; until then they may
 change, and after it **a change to a case or to the prompt is a new baseline** (a changed case leaves every comparison).
-What was decided before is applied (checked against `cases.json` on 2026-11-25): `observation-paris-last-week` has no
+What was decided before is applied (checked against `cases.json` on 2026-12-05): `observation-paris-last-week` has no
 `wide-long-window` (the other cases keep theirs), a forecast figure stamped at the current hour of the call counts as
-valid (`LOGIC_VERSION` 18), and `interpolate-year-of-daily-values` makes `interpolate` grow.
-
-Not decided (candidates, no change before the maintainer decides): **`observation-vienna-yesterday`**, whose `find-station`
-checkpoint accepts only `stations` calls, and **`annual-potsdam`**, whose first checkpoint accepts only `values` (see "Known
-false failures").
+valid (`LOGIC_VERSION` 18), `interpolate-year-of-daily-values` makes `interpolate` grow, and, applied on 2026-12-05
+(GH-4621), the two checkpoints that failed right answers: `observation-vienna-yesterday` (`find-station` also accepts a
+`values` call that finds the station by name or by point, as `observation-paris-last-week` does) and `annual-potsdam`
+(`reads-annual-values` also accepts a `statistics` call for the yearly mean, by id 03987 or by name, `by=year`, an
+`aggregate` that includes `mean`, over the daily or the annual climate summary).
 
 ## Known false failures of the reference baseline
 
-The first reference baseline (the clean run of 2026-11-12, `main` at `d18a37368`, cases file hash `6b5b33ac5cef`; later references
-are runs of the same cases and carry the same failure) holds one failure
-that is the case's and not the model's, and the baselines since the `statistics` tool hold a second. Both stay in the
-numbers because the cases and the prompt are frozen with them:
+None are open. The references made before 2026-12-05 hold two failures that were the case's and not the model's, both
+fixed in `cases.json` by GH-4621:
 
-- **`observation-vienna-yesterday`**: the first checkpoint `find-station` accepts only `stations` calls (by name or by point).
-  A model that finds the station with `values` by name (`name=Wien`) reads the right Vienna station and answers right, and never
-  meets it, so the headline fails although the facts hold. It happened in 3 of 135 runs of the `small` tier and in 1 of 135 of
-  the `large` tier. Judge such a run as you would any other (`--is-answer yes`, the facts as they are): `passed` is computed
-  from the counting and stays `false`; say in the `--note` that it is this one. Do not change `cases.json` for it: the same
-  failure is in the baseline a later run is compared with. (`observation-paris-last-week` accepts `values` by name; this case
-  does not.)
-- **`annual-potsdam`** (since the `statistics` tool): the first checkpoint wants a `values` call on the annual series, and
-  the models read the annual means with `statistics` over the daily values instead. It failed the headline in all 10 runs
-  of the baseline of 2026-11-28 and in every run since, with the figures within the case's tolerance. Judge it as above and
-  name it in the `--note`. A change of the case is a new baseline and waits for the maintainer.
+- **`observation-vienna-yesterday`**: the first checkpoint `find-station` accepted only `stations` calls. A model that found
+  the station with `values` by name (`name=Wien`) read the right Vienna station and answered right, and never met it
+  (3 of 135 runs of the `small` tier and 1 of 135 of the `large` tier of the first baseline).
+- **`annual-potsdam`** (since the `statistics` tool): the first checkpoint wanted a `values` call on the annual series, and
+  the models read the yearly means with `statistics` over the daily values instead. It failed the headline in all 10 runs
+  of the baseline of 2026-11-28 and in every run since, with the figures within the case's tolerance.
+
+The references made before carry the old cases, so `compare` leaves these two cases out (their hash changed) until a new
+baseline is run. That baseline is made with the next strategy: its comparison starts with a fresh baseline of `main`. Until
+then a run of these two cases has no counterpart in the reference: judge it as any other (a run that reads the yearly means
+with `statistics`, or finds the station with `values`, meets its checkpoint now). If a checkpoint is still never met by a run
+that plainly did it right, **do not change `cases.json`**: report the case, the run and why, and ask.
 
 ## The tested model: what `run_subject.sh` runs, and what remains in its context
 

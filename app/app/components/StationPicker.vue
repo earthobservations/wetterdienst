@@ -25,14 +25,25 @@
 // the stations this picker lists), or `'list'` where the picker holds the whole list already (the stripes' stations
 // have no ranking by position, and the list is at hand: nothing is sent). A station found is picked as a pick from the
 // search would be (added for several, in place of the one before for one), and its distance is told.
+//
+// Saved places (GH-4618): a dropdown of the reader's saved towns and stations (components/SavedPlaces.vue), in the picker
+// of every tool, with the means to save what is shown here: the stations picked, and the town the page shows (`place`).
+// With the picker's `network` an entry that is a station of it is picked as it is. Any other entry (a town, a station of
+// another network) has its position used: the page's own nearest station is picked, and the answer says which it took and
+// how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one. A page that finds the
+// stations near a place itself (`places`, the forecast) is handed the entry as a place instead (`update:place`).
 import type { PlaceMatch } from '#shared/utils/places'
 import type { Point } from '~/utils/map-tool'
+import type { SavedPlace, SavedPlaceDraft } from '~/utils/saved-places'
 import type { StationPickerStation } from '~/utils/station'
 import type { StationPickerMode, StationPickerTool } from '~/utils/station-picker-mode'
 import { isPlaceQuery } from '#shared/utils/places'
+import SavedPlaces from '~/components/SavedPlaces.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
+import { PLACE_REACH_KM } from '~/utils/place-stations'
+import { isStationOf, pinnedPosition } from '~/utils/saved-places'
 import { readStationPickerMode, writeStationPickerMode } from '~/utils/station-picker-mode'
 
 const props = defineProps<{
@@ -55,6 +66,10 @@ const props = defineProps<{
   locate?: Record<string, string | undefined> | 'list'
   /** The search also finds places by name (GH-3791), which are handed over by `update:place` */
   places?: boolean
+  /** The network whose stations these are: a saved station of it is picked as it is, and a station picked here is saved as one of it (GH-4618) */
+  network?: { provider: string, network: string }
+  /** The town the page shows (the forecast's place, GH-3791), which can be saved */
+  place?: { name: string, region: string | null, latitude: number, longitude: number } | null
 }>()
 
 const emit = defineEmits<{
@@ -94,6 +109,9 @@ const modeOptions = computed(() => [
   { value: 'list' as const, label: t('stationSelection.modeList'), icon: 'i-ph-list-magnifying-glass' },
   { value: 'map' as const, label: t('stationSelection.modeMap'), icon: 'i-ph-map-trifold' },
 ])
+
+// where the list is the page's own (the stripes, `locate` is `'list'`) it is reloaded by changing what it is of, or by reloading the page: the text of the picker that opens and closes does not fit
+const loadErrorText = computed(() => props.locate === 'list' ? t('stationSelection.loadErrorList') : t('stationSelection.loadError'))
 
 const mapHint = computed(() => props.multiple ? t('stationSelection.mapHintMultiple') : t('stationSelection.mapHint'))
 
@@ -264,6 +282,11 @@ const resolving = ref(false)
 const found = ref('')
 const lookupProblem = ref('')
 let lookup = 0
+// what choosing a saved place came to (GH-4618): its own lookup. The reader's position drops it, as it drops the position's, so that only the
+// latest of the two lands
+const savedStatus = ref('')
+const savedProblem = ref('')
+let savedLookup = 0
 
 async function nearestTo(point: Point): Promise<S | null> {
   if (props.locate === 'list') {
@@ -288,9 +311,12 @@ async function nearestTo(point: Point): Promise<S | null> {
 // not a station of this one. It is dropped, with what was told of it.
 watch(() => JSON.stringify(props.locate), () => {
   lookup++
+  savedLookup++
   resolving.value = false
   found.value = ''
   lookupProblem.value = ''
+  savedStatus.value = ''
+  savedProblem.value = ''
 })
 
 // "Forget my position" (GH-4014): a lookup still on its way is dropped, with what was told of it, so that its late answer
@@ -307,10 +333,19 @@ watch(position, (now) => {
   lookupProblem.value = ''
 }, { flush: 'sync' })
 
+// several: the station is added, and a selection that has it already is left as it is; one: it replaces the pick
+function addPick(station: S) {
+  const picked = props.selected.some(one => one.station_id === station.station_id)
+  pick(props.multiple ? (picked ? props.selected : [...props.selected, station]) : [station])
+}
+
 // The position was handed over by the button: the station nearest to it is picked, and its distance told. An answer
 // that arrives after a later press is not the reader's latest and is dropped.
 async function onPosition(point: Point) {
   const mine = ++lookup
+  savedLookup++
+  savedStatus.value = ''
+  savedProblem.value = ''
   resolving.value = true
   found.value = ''
   lookupProblem.value = ''
@@ -322,9 +357,7 @@ async function onPosition(point: Point) {
       lookupProblem.value = t('location.noneNear')
       return
     }
-    // several: the station is added, and a selection that has it already is left as it is; one: it replaces the pick
-    const picked = props.selected.some(one => one.station_id === station.station_id)
-    pick(props.multiple ? (picked ? props.selected : [...props.selected, station]) : [station])
+    addPick(station)
     found.value = t('location.nearest', { name: stationShortLabel(station), distance: formatDistance(distanceKm(point, station as Point), locale.value) })
   }
   catch {
@@ -333,6 +366,121 @@ async function onPosition(point: Point) {
   }
   finally {
     if (mine === lookup)
+      resolving.value = false
+  }
+}
+
+// ---- the saved places (GH-4618) ----------------------------------------------------------------------------
+
+/** What can be saved of what is shown: the town of the page, and the stations picked (a station without a position cannot be asked about by another network, and is left out) */
+const saveCandidates = computed<SavedPlaceDraft[]>(() => {
+  const drafts: SavedPlaceDraft[] = []
+  if (props.place)
+    drafts.push({ kind: 'town', name: props.place.name, origin: props.place.name, region: props.place.region, ...pinnedPosition(props.place.latitude, props.place.longitude) })
+  const network = props.network
+  if (network) {
+    for (const station of props.selected) {
+      if (station.latitude == null || station.longitude == null)
+        continue
+      drafts.push({
+        kind: 'station',
+        name: station.name ?? station.station_id,
+        origin: station.name ?? station.station_id,
+        region: station.region ?? null,
+        ...pinnedPosition(station.latitude, station.longitude),
+        station: { provider: network.provider, network: network.network, id: station.station_id },
+      })
+    }
+  }
+  return drafts
+})
+
+/** A station of this network by its id: from the list where it is in, else asked for by its id (the list of the explorer is fetched when the search is opened, not before) */
+async function stationById(id: string): Promise<S | null> {
+  const known = props.stations.find(station => station.station_id === id)
+  if (known)
+    return known
+  if (!props.locate || props.locate === 'list')
+    return null
+  const answer = await $fetch<{ stations: S[] }>('/api/stations', { query: { ...props.locate, stations: id }, ...API_FETCH })
+  return answer.stations?.find(station => station.station_id === id) ?? null
+}
+
+/** The entry chosen while the list the picker holds (`locate` is `'list'`) is on its way: it is applied once the list is in, never told as having no station near */
+let waitingForList: { entry: SavedPlace, ticket: number } | null = null
+watch(() => props.loading, (now) => {
+  const waiting = waitingForList
+  if (now || !waiting || waiting.ticket !== savedLookup)
+    return
+  waitingForList = null
+  void onChoose(waiting.entry)
+})
+
+async function onChoose(entry: SavedPlace) {
+  const mine = ++savedLookup
+  lookup++
+  resolving.value = false
+  found.value = ''
+  lookupProblem.value = ''
+  savedStatus.value = ''
+  savedProblem.value = ''
+  waitingForList = null
+  // the list is the picker's own and is on its way (first load, or fetched again as the source or the kind changed): what it will hold is not known yet
+  if (props.locate === 'list' && props.loading) {
+    waitingForList = { entry, ticket: mine }
+    savedStatus.value = t('stationSelection.loading')
+    return
+  }
+  if (props.locate === 'list' && props.error) {
+    savedProblem.value = loadErrorText.value
+    return
+  }
+  try {
+    // a station of this network is this picker's own: picked as it is
+    if (isStationOf(entry, props.network)) {
+      const station = await stationById(entry.station.id)
+      if (mine !== savedLookup)
+        return
+      if (station) {
+        addPick(station)
+        savedStatus.value = t('savedPlaces.picked', { name: entry.name })
+        return
+      }
+    }
+    // a town, or a station of another network (or one this list does not have): its position, for the nearest station of this one.
+    // A page that finds the stations near a place itself is handed the place
+    if (props.places) {
+      emit('update:place', { id: `saved:${entry.id}`, name: entry.origin ?? entry.name, kind: 'town', region: entry.region, latitude: entry.latitude, longitude: entry.longitude })
+      return
+    }
+    if (!props.locate) {
+      savedProblem.value = t('savedPlaces.noLookup')
+      return
+    }
+    resolving.value = true
+    const point = { latitude: entry.latitude, longitude: entry.longitude }
+    const station = await nearestTo(point)
+    if (mine !== savedLookup)
+      return
+    if (!station) {
+      savedProblem.value = t('savedPlaces.noneNear', { place: entry.name })
+      return
+    }
+    const away = formatDistance(distanceKm(point, station as Point), locale.value)
+    // never a far station as the place's: it is told, and not picked
+    if (distanceKm(point, station as Point) > PLACE_REACH_KM) {
+      savedProblem.value = t('savedPlaces.tooFar', { place: entry.name, reach: PLACE_REACH_KM, station: stationShortLabel(station), distance: away })
+      return
+    }
+    addPick(station)
+    savedStatus.value = t('savedPlaces.nearest', { place: entry.name, station: stationShortLabel(station), distance: away })
+  }
+  catch {
+    if (mine === savedLookup)
+      savedProblem.value = t('location.lookupFailed')
+  }
+  finally {
+    if (mine === savedLookup)
       resolving.value = false
   }
 }
@@ -381,6 +529,15 @@ async function clearAll() {
       />
       <slot name="actions" />
     </div>
+
+    <SavedPlaces :candidates="saveCandidates" @choose="onChoose" />
+    <!-- which station an entry took and how far it is, or that none is near enough; in the tree from the start, so that the text is announced -->
+    <p class="text-sm text-toned empty:sr-only" role="status" aria-live="polite" data-testid="saved-places-result">
+      {{ savedStatus }}
+    </p>
+    <p v-if="savedProblem" class="text-sm text-error" role="alert" data-testid="saved-places-problem">
+      {{ savedProblem }}
+    </p>
 
     <UseMyLocation v-if="locate" :resolving="resolving" :status="found" :problem="lookupProblem" @position="onPosition" />
 
@@ -432,7 +589,7 @@ async function clearAll() {
     </div>
 
     <p v-if="error && !loading" class="text-sm text-error text-center">
-      {{ t('stationSelection.loadError') }}
+      {{ loadErrorText }}
     </p>
     <p v-else-if="empty && !loading" class="text-sm text-gray-500 dark:text-gray-400 text-center">
       {{ t('stationSelection.noneFound') }}
@@ -476,7 +633,7 @@ async function clearAll() {
     </p>
 
     <!-- what a change of mode says to a screen reader -->
-    <p class="sr-only" role="status" aria-live="polite">
+    <p class="sr-only" role="status" aria-live="polite" data-testid="station-picker-announcement">
       {{ announcement }}
     </p>
     <!-- how many results the text of the search has, with the places (GH-3791) -->
