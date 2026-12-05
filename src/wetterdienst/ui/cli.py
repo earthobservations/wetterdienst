@@ -37,7 +37,12 @@ from wetterdienst.metadata.unit_type import UnitType
 from wetterdienst.model.plausibility_modes import CHECKS, default_mode, forecast_note, hard_means
 from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
-from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, begin_response, log_counted_warnings
+from wetterdienst.util.response_warnings import (
+    RESPONSE_WARNING_RECORD,
+    begin_response,
+    log_counted_warnings,
+    recorded_warnings,
+)
 from wetterdienst.util.ui import read_list
 from wetterdienst.util.url import ConnectionString, file_target_path, redact_password
 
@@ -96,6 +101,7 @@ def _deferred(module: str, name: str) -> Callable[..., Any]:
 if TYPE_CHECKING:
     # the real functions to a type checker, which holds a call to their signatures, a misspelled keyword included
     from wetterdienst.ui.core import (
+        compact_glossary,
         get_auth,
         get_glossary,
         get_interpolate,
@@ -106,6 +112,7 @@ if TYPE_CHECKING:
         set_logging_level,
     )
 else:
+    compact_glossary = _deferred("wetterdienst.ui.core", "compact_glossary")
     get_auth = _deferred("wetterdienst.ui.core", "get_auth")
     get_glossary = _deferred("wetterdienst.ui.core", "get_glossary")
     get_interpolate = _deferred("wetterdienst.ui.core", "get_interpolate")
@@ -700,6 +707,15 @@ coverage_format_opt = click.option(
     default="json",
     help="Output format: json, or compact (a header and a table for each dataset with a row for each parameter, "
     "a fraction of the characters of the JSON). Default: json",
+)
+# of `glossary`, whose answer is JSON or the compact text (GH-4622)
+glossary_format_opt = click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["json", "compact"], case_sensitive=False),
+    default="json",
+    help="Output format: json, or compact (a header and a table of the parameters with a row for each: a fifth to "
+    "two fifths smaller than the JSON for a dozen entries or more, larger for a single one). Default: json",
 )
 # the size of a chart, for --format of html, png, jpg, svg or pdf
 width_opt = click.option("--width", type=click.IntRange(min=1), help="Width of a rendered chart in pixels.")
@@ -2047,11 +2063,13 @@ def auth(
     type=click.IntRange(min=1),
     help="Return at most this many entries; the full vocabulary runs to several hundred parameters.",
 )
+@glossary_format_opt
 @debug_opt
 def glossary(
     parameter: str | None,
     unit_type: UnitType | None,
     limit: int | None,
+    fmt: str,
     debug: bool,  # noqa: FBT001
 ) -> None:
     """Look up what a parameter measures and which unit it is returned in.
@@ -2059,10 +2077,13 @@ def glossary(
     The unit shown is the one a values request would return, including any WD_TS_UNIT_TARGETS
     override. `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...),
     null for a plain name; `coverage` has the one of each parameter of a network.
+
+    With --format=compact the same data is a text: a header and a table of the parameters, a row for each.
     """
     from wetterdienst import Settings
 
     _apply_log_level(debug=debug)
+    begin_response()
 
     # a malformed server setting is refused by its variable, as it is for the other commands
     Settings()
@@ -2071,6 +2092,11 @@ def glossary(
     if not entries:
         # an empty list is an answer, as `/api/glossary`'s 200 is, and no failure (GH-2635)
         log.warning("No parameter matches the given filters.")
+
+    if fmt.lower() == "compact":
+        # the text ends with its own newline: the bytes are those the REST API sends
+        _echo(compact_glossary(entries, recorded_warnings()), newline=False)
+        return
 
     # ensure_ascii=False so unit symbols print as °C and J/cm² rather than escapes; this command
     # exists to show them
@@ -3199,9 +3225,12 @@ def _check_alerts_place(latitude: float | None, longitude: float | None, name: s
 @click.option(
     "--format",
     "fmt",
-    type=click.Choice(["json", "geojson", "csv"], case_sensitive=False),
+    type=click.Choice(["json", "geojson", "csv", "compact"], case_sensitive=False),
     default="json",
-    help="Output format. Default: json",
+    help=(
+        "Output format: json, geojson, csv or compact (a header and a table of the warnings, a fraction of the "
+        "characters of the JSON). Default: json"
+    ),
 )
 @click.option(
     "--target",
@@ -3251,7 +3280,8 @@ def alerts(
     alert, with a GeoJSON MultiPolygon geometry: every warning of Germany, unless --latitude and --longitude or
     --name name a place. An empty result means no warning was active (for the place).
 
-    With --target the extension decides the format (.json, .geojson, .csv), as for the other commands.
+    With --target the extension decides the format (.json, .geojson, .csv), as for the other commands. With
+    --format=compact the same data is a text: a header and a table of the warnings, with the areas of each.
     """
     from wetterdienst import Settings
     from wetterdienst.provider.dwd.alerts import DwdWeatherAlertRequest
@@ -3310,7 +3340,8 @@ def alerts(
         return
 
     output, _ = render_alerts(result, fmt, pretty=pretty)
-    print(output)  # noqa: T201
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    _echo(output, newline=fmt != "compact")
 
 
 @cli.command("storm-cells", epilog=_examples(STORM_CELLS_EXAMPLES))
@@ -3681,9 +3712,12 @@ def station_ids(
 @click.option(
     "--format",
     "fmt",
-    type=click.Choice(["json", "csv"], case_sensitive=False),
+    type=click.Choice(["json", "csv", "compact"], case_sensitive=False),
     default="json",
-    help="Output format: json (with the cell and the metadata block) or csv (the table alone). Default: json",
+    help=(
+        "Output format: json (with the cell and the metadata block), csv (the table alone) or compact (a header and "
+        "the table of values, a fraction of the characters of the JSON). Default: json"
+    ),
 )
 @pretty_opt
 @debug_opt
@@ -3705,6 +3739,9 @@ def kostra(
     (2010R: the depth, and the intensity derived from it), with the cell's INDEX_RC and the position of its centre.
     Pass --duration, and --return-period, for the one value you need: a duration reads one table of DWD, without it
     all of the version's are read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
+
+    With --format=compact the same data is a text: a header (the terms, the version, the cell, the warnings) and a
+    table with a row for each duration and return period.
     """
     from wetterdienst import Settings
     from wetterdienst.provider.dwd.kostra import DwdKostraRequest
@@ -3746,8 +3783,9 @@ def kostra(
         log.exception("Failed to acquire KOSTRA statistics")
         raise click.ClickException(str(e)) from e
 
-    output, _ = render_kostra(result, fmt, pretty=pretty)
-    print(output)  # noqa: T201
+    output, _ = render_kostra(result, fmt.lower(), pretty=pretty)
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    _echo(output, newline=fmt.lower() != "compact")
 
 
 @cli.command("statistics", epilog=_examples(STATISTICS_EXAMPLES))

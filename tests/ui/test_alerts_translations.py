@@ -101,7 +101,7 @@ def test_mcp_alerts_tool_has_the_translations(client: TestClient) -> None:  # no
     async def call() -> object:
         async with Client(build_mcp_server(restapi.app)) as mcp:
             tool = next(tool for tool in await mcp.list_tools() if tool.name == "alerts")
-            result = await mcp.call_tool("alerts", {"language": "mul"})
+            result = await mcp.call_tool("alerts", {"language": "mul", "format": "json"})
             return tool, result
 
     tool, result = asyncio.run(call())

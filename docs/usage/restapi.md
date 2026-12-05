@@ -987,7 +987,10 @@ lists what the network has.
 Coverage says which parameters a provider offers; the glossary says what any of them means and
 which unit it comes back in. Each entry has the `aggregation` its name states (`mean`, `max`, `sum`, ...), `null` for a
 plain name; it is the canonical value, and `coverage` has the one of each provider and the `timestamp_position`, which
-the glossary does not know.
+the glossary does not know. `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
+the parameters, a row for each, a fifth to two fifths smaller than the JSON for a dozen entries or more (larger for one),
+with the cache headers of the JSON and an `ETag` of its own; the MCP tool answers it where a call gives no `format` and
+cuts its answer to the budget after whole entries in both formats, a route is never cut.
 
 ```bash
 # Look up every canonical parameter.
@@ -1167,7 +1170,8 @@ for 2020. The answer has the `version` and the `edition` (`KOSTRA-DWD-2020`), th
 `column`, the `latitude` and `longitude` of its centre and its four `corners`) and the `values`, one for each duration
 and return period; the `metadata` block names the version too (`request.version`, `request.edition`, and the
 `provider.copyright` and the `processing_note` of the version).
-`format=csv` is the table alone. A point outside Germany and its border of about 10 km, or in a cell DWD gives no
+`format=csv` is the table alone, and `format=compact` [a text](compact.md#kostra) of a header (the terms, the version, the cell with its corners, the
+warnings) and one table with a row for each duration and return period, the unit in the column name, a fifth to three quarters of the characters of the JSON; the MCP tool answers it where a call gives no `format`. A point outside Germany and its border of about 10 km, or in a cell DWD gives no
 values for, is a 400 and no empty table; a table that does not download or read is a 502.
 
 ### Values
@@ -2017,7 +2021,9 @@ for each dataset with a row for each parameter, a half to two thirds of the char
 half the characters of the JSON, in one body of the same media type. `station-ids` answers `format=compact` too
 ([Station ids](compact.md#station-ids)): the header with what was asked, the counts and every warning, the `stations` table,
 the `providers` and `licenses` tables and `searched`, about half the characters of the JSON, in one body; the MCP tool
-answers it where a call gives no `format`. `history` answers it too ([History](compact.md#history)): a table for each section of a station's history, a row for each record. `storm-cells` answers `format=compact` too ([Storm cells](compact.md#storm-cells)):
+answers it where a call gives no `format`. `alerts` answers `format=compact` too ([Alerts](compact.md#alerts)): the header with what was asked
+and every warning, a table of the warnings and, for each, its areas, parameters, translations and polygon as tables, in one body; the MCP tool
+answers it where a call gives no `format`. `history` answers it too ([History](compact.md#history)): a table for each section of a station's history, a row for each record. `kostra` answers `format=compact` too ([Kostra](compact.md#kostra)): the header and the table `values`, in one body. `glossary` answers `format=compact` too ([Glossary](compact.md#glossary)). `storm-cells` answers `format=compact` too ([Storm cells](compact.md#storm-cells)):
 the header with the `reference_time` of the scan and every warning, a table of the cells (the outline as `outline_lat_lon`) and
 one of their forecast positions, 35 to 73 % smaller than the JSON, in one body, not cut (a tool's answer is, by whole cells); the MCP tool answers it where a call
 gives no `format`. No other route has it yet: they refuse it as an unknown `format`.

@@ -8,7 +8,7 @@ line, the header, the tables, the end line), `values` reads the tables of values
 `{(station, resolution, dataset, parameter, timestamp): (value, flags)}`, `providers` the answer of that tool back into
 its JSON, `estimate` the answer of `interpolate` and `summarize` (GH-4513): the point, the stations it was made
 from, and each reading with its distance and stations, and `stations` the answer of that tool (GH-4513): the rows of
-its JSON, a column left out or lifted into an attribute put back.
+its JSON, a column left out or lifted into an attribute put back, and `glossary` the answer of that tool (GH-4622).
 """
 
 from __future__ import annotations
@@ -1723,4 +1723,340 @@ def history(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         "warnings": parsed.warnings(),
         "rows": int(parsed.end.removeprefix("rows=")),
         "histories": histories,
+    }
+
+
+# --------------------------------------------------------------------------------------------------------- kostra
+
+_KOSTRA_VALUE_KEYS = ("duration_minutes", "return_period_years", "depth_mm", "intensity_l_s_ha", "uncertainty_percent")
+_KOSTRA_CORNERS = ("nw", "ne", "se", "sw")
+
+
+def keyed_words(text: str) -> dict[str, str]:
+    """Read a line of `key=word key=word` (`request` and `cell` of `kostra`): a word is bare or a JSON string."""
+    out: dict[str, str] = {}
+    i = 0
+    while i < len(text):
+        j = text.index("=", i)
+        key = text[i:j]
+        if key in out:
+            msg = f"a key twice in {text!r}"
+            raise FormatError(msg)
+        out[key], i = _word(text, j + 1)
+        if i < len(text):
+            if text[i] != " ":
+                msg = f"a word that is not followed by a space: {text!r}"
+                raise FormatError(msg)
+            i += 1
+    return out
+
+
+def _corners(text: str) -> list[list[float]]:
+    """Read `nw=lat,lon ne=lat,lon se=lat,lon sw=lat,lon (latitude,longitude)` into `[[lat, lon], ...]`."""
+    suffix = " (latitude,longitude)"
+    if not text.endswith(suffix):
+        msg = f"the corners do not say their order: {text!r}"
+        raise FormatError(msg)
+    words = keyed_words(text.removesuffix(suffix))
+    if tuple(words) != _KOSTRA_CORNERS:
+        msg = f"the corners are not {_KOSTRA_CORNERS}: {sorted(words)}"
+        raise FormatError(msg)
+    return [[float(part) for part in words[name].split(",")] for name in _KOSTRA_CORNERS]
+
+
+def kostra(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `kostra` back into the JSON it stands for, but for what the header words more shortly.
+
+    Gives `request` (the `version` and `edition` of the JSON's `metadata.request`), `cell` (the JSON's, `index_rc` a
+    text, with the `corners` as `[latitude, longitude]`), the terms as the header words them (`provider`, `license`
+    as the text `<identifier> <url>`, `attribution`, `copyright`, `source`), `counts`, `processing`, `retrieved` (to
+    the minute, with the date of the source where there is one), the `producer`, `api_version`, `schema_version`, the
+    `warnings` as `(code, text)`, the `values` (each of the five keys of the JSON, a column that is left out null) and
+    `rows`, the end line.
+    """
+    if parsed.tool != "kostra":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    if parsed.get("time") is not None:
+        msg = "a time line in an answer that has no time column"
+        raise FormatError(msg)
+    request = keyed_words(parsed.get("request") or "")
+    if set(request) != {"version", "edition"}:
+        msg = f"the request line holds {sorted(request)}"
+        raise FormatError(msg)
+    cell_words = keyed_words(parsed.get("cell") or "")
+    if set(cell_words) != {"index_rc", "row", "column", "latitude", "longitude"}:
+        msg = f"the cell line holds {sorted(cell_words)}"
+        raise FormatError(msg)
+    cell = {
+        "index_rc": cell_words["index_rc"],
+        "row": int(cell_words["row"]),
+        "column": int(cell_words["column"]),
+        "latitude": float(cell_words["latitude"]),
+        "longitude": float(cell_words["longitude"]),
+        "corners": _corners(parsed.get("corners") or ""),
+    }
+    producer = re.fullmatch(r"(\S+) (\S+), doi (\S+)", parsed.get("producer") or "")
+    if producer is None:
+        msg = "the producer line is not '<name> <version>, doi <doi>'"
+        raise FormatError(msg)
+    tables = [t for t in parsed.tables if t.heading == "values"]
+    if len(tables) != len(parsed.tables) or len(tables) > 1:
+        msg = f"the tables are {[t.heading for t in parsed.tables]}, not one `values`"
+        raise FormatError(msg)
+    values: list[dict[str, Any]] = []
+    if tables:
+        unknown = set(tables[0].columns) - set(_KOSTRA_VALUE_KEYS)
+        if unknown:
+            msg = f"a column that the JSON does not have: {sorted(unknown)}"
+            raise FormatError(msg)
+        if tables[0].attributes:
+            msg = "an attribute of the table: nothing is lifted"
+            raise FormatError(msg)
+        for record in _records(tables[0]):
+            values.append(
+                {key: None if record.get(key) is None else _number(record[key]) for key in _KOSTRA_VALUE_KEYS}
+            )
+    return {
+        "request": request,
+        "cell": cell,
+        "provider": parsed.get("provider"),
+        "license": parsed.get("license"),
+        "attribution": parsed.get("attribution"),
+        "copyright": parsed.get("copyright"),
+        "source": parsed.get("source"),
+        "counts": _counts_of(parsed.get("counts")),
+        "processing": parsed.get("processing"),
+        "retrieved": parsed.get("retrieved"),
+        "api_version": parsed.get("api_version"),
+        "schema_version": parsed.get("schema_version"),
+        "producer": {"name": producer.group(1), "version": producer.group(2), "doi": producer.group(3)},
+        "warnings": [] if parsed.get("warnings") == "none" else parsed.warnings(),
+        "values": values,
+        "rows": int(parsed.end.removeprefix("rows=")),
+    }
+
+
+# ------------------------------------------------------------------------------------------------------ glossary
+
+#: the keys of an entry of the glossary's JSON, all text but `aggregation`, which is null for a plain name
+_GLOSSARY_KEYS = ("name", "unit_type", "unit", "unit_symbol", "description", "aggregation")
+
+
+def _reads_as_a_number(text: str) -> bool:
+    """Tell whether a bare cell would be read as a number or a bool, which no cell of the glossary may be (all text)."""
+    if text in ("true", "false"):
+        return True
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _glossary_warnings(parsed: Parsed) -> list[tuple[str, str]]:
+    """Read the warnings of a glossary answer: the lines, or `warnings: none`, never both and never neither."""
+    warnings = parsed.warnings()
+    if bool(warnings) == (parsed.get("warnings") is not None):
+        msg = "`warnings: none` or the warning lines, never both and never neither"
+        raise FormatError(msg)
+    if parsed.get("warnings") not in (None, "none"):
+        msg = "the warnings line says something other than none"
+        raise FormatError(msg)
+    return warnings
+
+
+def _refuse_bare_numbers(table: Table) -> None:
+    """Refuse a bare cell or attribute of the table that reads as a number or a bool: every key is text."""
+    for key, raw in table.raw_attributes:
+        if not raw.startswith('"') and _reads_as_a_number(raw):
+            msg = f"a bare attribute that reads as a number: {key}: {raw}"
+            raise FormatError(msg)
+    for line in table.raw_rows:
+        for text, quoted in raw_cells(line):
+            if text is not None and not quoted and _reads_as_a_number(text):
+                msg = f"a bare cell that reads as a number: {line!r}"
+                raise FormatError(msg)
+
+
+def glossary(parsed: Parsed) -> dict[str, Any]:
+    """Read the answer of `glossary` back into the JSON of `/api/glossary`, and what the header says besides.
+
+    Gives `warnings` as `(code, text)` (none where the line says `warnings: none`), `rows` (the end line) and `entries`:
+    for each row of the table `parameters` the keys of the JSON, a key that is an attribute of the table being the same
+    in every row and one that is neither a column nor an attribute null in every row. Every key is text: a bare cell
+    that reads as a number or a bool is a text that was written wrong.
+    """
+    if parsed.tool != "glossary":
+        msg = f"not an answer of glossary: {parsed.tool!r}"
+        raise FormatError(msg)
+    warnings = _glossary_warnings(parsed)
+    tables = [t for t in parsed.tables if t.heading == "parameters"]
+    if len(tables) != len(parsed.tables) or len(tables) > 1:
+        msg = "an answer of glossary has one table, `parameters`, or none"
+        raise FormatError(msg)
+    entries: list[dict[str, Any]] = []
+    for table in tables:
+        attributes = dict(table.attributes)
+        if set(attributes) & set(table.columns):
+            msg = "a column that is also an attribute"
+            raise FormatError(msg)
+        _refuse_bare_numbers(table)
+        entries = [
+            {key: record[key] if key in record else attributes.get(key) for key in _GLOSSARY_KEYS}
+            for record in _records(table)
+        ]
+    return {"warnings": warnings, "rows": int(parsed.end.removeprefix("rows=")), "entries": entries}
+
+
+# --------------------------------------------------------------------------------------------------------- alerts
+
+#: the columns of the table `alerts` that hold a time (UTC, to the minute and the seconds where there are some)
+_ALERT_TIMES = ("effective", "onset", "expires", "sent")
+#: the keys of a warning of the JSON: a column the table left out is null in every row (`groups`: an empty list)
+ALERT_KEYS = (
+    "alert_id",
+    "status",
+    "msg_type",
+    "category",
+    "event",
+    "event_code",
+    "groups",
+    "response_type",
+    "urgency",
+    "severity",
+    "certainty",
+    "effective",
+    "onset",
+    "expires",
+    "sent",
+    "headline",
+    "description",
+    "instruction",
+    "sender_name",
+    "web",
+    "contact",
+    "area_color",
+    "references",
+    "language",
+)
+#: the four texts a translation of the JSON may differ in; its table writes each whole
+_TRANSLATED_TEXTS = ("event", "headline", "description", "instruction")
+
+
+def _alert_value(key: str, text: str | None) -> Any:  # noqa: ANN401
+    """Read a cell of the table `alerts`: a UTC time, the words of `groups` joined by `|`, any other column text."""
+    if key in _ALERT_TIMES:
+        return None if text is None else stamp(text)
+    if key == "groups":
+        return _words(text)
+    return text
+
+
+def _number_of_alert(heading: str, kind: str) -> int:
+    """Read the number of the warning in `<kind> alert=<n>`."""
+    prefix = f"{kind} alert="
+    if not heading.startswith(prefix):
+        msg = f"not a table of {kind}: {heading!r}"
+        raise FormatError(msg)
+    return int(heading.removeprefix(prefix))
+
+
+def _alert_tables(parsed: Parsed, kind: str) -> dict[int, Table]:
+    """Find the tables `<kind> alert=<n>` of an answer by the number of the warning, each at most once."""
+    found: dict[int, Table] = {}
+    for table in parsed.tables:
+        if table.heading.startswith(f"{kind} alert="):
+            number = _number_of_alert(table.heading, kind)
+            if number in found:
+                msg = f"two tables of {kind} for the warning {number}"
+                raise FormatError(msg)
+            found[number] = table
+    return found
+
+
+def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `alerts` back into the JSON it stands for, but for what the header words more shortly.
+
+    Gives `asked` (`granularity` and `language` as text, `timestamp` as a UTC datetime, `latitude` and `longitude` as
+    floats and `name` as text, None for what the request did not ask), `snapshot` (a UTC datetime, None for `latest`),
+    `processing`, `retrieved` and `source_updated` (the minute of each, the second None where the source states no
+    date), `api_version`, `schema_version`, the `producer`, the `warnings` as `(code, text)`, the `alerts` (every key of
+    `ALERT_KEYS` and `warncell_ids`, `area_names`, `parameters`, `translations`, `geometry`; a column the table left
+    out, null in every row, is None, and `groups` an empty list) and `rows`, the end line.
+    """
+    if parsed.tool != "alerts":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    words = id_words(parsed.get("request") or "")
+    asked: dict[str, Any] = {key: words.pop(key, [None])[0] for key in ("granularity", "language", "name")}
+    for key in ("latitude", "longitude"):
+        found = words.pop(key, [None])[0]
+        asked[key] = None if found is None else float(found)
+    moment = words.pop("timestamp", [None])[0]
+    asked["timestamp"] = None if moment is None else stamp(moment)
+    if words:
+        msg = f"a word of the request that is no option of the tool: {sorted(words)}"
+        raise FormatError(msg)
+    snapshot_text = parsed.get("snapshot")
+    producer = re.fullmatch(r"(\S+) (\S+), doi (\S+)", parsed.get("producer") or "")
+    if producer is None:
+        msg = "the producer line is not '<name> <version>, doi <doi>'"
+        raise FormatError(msg)
+    table = _find(parsed, "alerts")
+    records: list[dict[str, Any]] = []
+    if table is not None:
+        lifted = {key: text_of(raw) for key, raw in table.raw_attributes}
+        if set(lifted) & set(table.columns):
+            msg = "a column of `alerts` that is also an attribute"
+            raise FormatError(msg)
+        for row in _records(table):
+            merged = {**lifted, **row}
+            records.append({key: _alert_value(key, merged.get(key)) for key in ALERT_KEYS})
+    area_names = _alert_tables(parsed, "area_names")
+    warncell_ids = _alert_tables(parsed, "warncell_ids")
+    parameters = _alert_tables(parsed, "parameters")
+    translations = _alert_tables(parsed, "translations")
+    geometries = _alert_tables(parsed, "geometry")
+    for found in (area_names, warncell_ids, parameters, translations, geometries):
+        if not set(found) <= set(range(1, len(records) + 1)):
+            msg = "a table of a warning that is not in the table `alerts`"
+            raise FormatError(msg)
+    for number, record in enumerate(records, 1):
+        record["warncell_ids"] = [row["warncell_id"] for row in _records(warncell_ids.get(number))]
+        record["area_names"] = [row["area_name"] for row in _records(area_names.get(number))]
+        record["parameters"] = [
+            {"name": row["name"], "value": row["value"]} for row in _records(parameters.get(number))
+        ]
+        record["translations"] = []
+        for row in _records(translations.get(number)):
+            translation: dict[str, Any] = {"language": row["language"]}
+            for key, text in row.items():
+                if key == "language":
+                    continue
+                # a text that the translation has as the warning has it is the first block's, which the JSON leaves out
+                if key in _TRANSLATED_TEXTS:
+                    if text != record[key]:
+                        translation[key] = text
+                elif text is not None:
+                    translation[key] = text
+            record["translations"].append(translation)
+        (geometry_row,) = _records(geometries.get(number)) or [{"geometry": None}]
+        record["geometry"] = None if geometry_row["geometry"] is None else json.loads(geometry_row["geometry"])
+    retrieved = re.fullmatch(r"(\S+)(?: \(source updated (\S+)\))?", parsed.get("retrieved") or "")
+    if retrieved is None:
+        msg = "the retrieved line is not '<time>' or '<time> (source updated <time>)'"
+        raise FormatError(msg)
+    return {
+        "asked": asked,
+        "snapshot": None if snapshot_text == "latest" else stamp(snapshot_text or ""),
+        "processing": parsed.get("processing"),
+        "retrieved": retrieved.group(1),
+        "source_updated": retrieved.group(2),
+        "api_version": parsed.get("api_version"),
+        "schema_version": parsed.get("schema_version"),
+        "producer": {"name": producer.group(1), "version": producer.group(2), "doi": producer.group(3)},
+        "warnings": [] if parsed.get("warnings") == "none" else parsed.warnings(),
+        "alerts": records,
+        "rows": int(parsed.end.removeprefix("rows=")),
     }

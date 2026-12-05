@@ -208,17 +208,17 @@ take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([
 of a values result (`ValuesResult`), of an interpolated or a summarized one and of a history result (`HistoryResult`, and
 `TimeseriesHistory` for the histories of every station), and by `to_format("compact")` of the results; the history route,
 command and tool offer it too (`format=compact`, `--format compact`: see [Compact format](compact.md#history)), and so do
-`providers`, `coverage`, `statistics`, `station-ids` and `storm-cells`, whose answers
+`providers`, `coverage`, `statistics`, `station-ids`, `kostra`, `glossary`, `alerts` and `storm-cells`, whose answers
 (`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`, `StatisticsResult.to_compact()`,
-`StationIdSearchResult.to_compact()` and `DwdStormCellsResult.to_compact()`: none is a
-result of this page, and the statistics and station-ids results have no `to_format`, the storm cells result has) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
+`StationIdSearchResult.to_compact()`, `DwdKostraResult.to_compact()`, `wetterdienst.io.compact.glossary_text()`, `DwdWeatherAlertResult.to_compact()` and `DwdStormCellsResult.to_compact()`: none is a
+result of this page, and the statistics and station-ids results have no `to_format`, that of `kostra` renders `json`, `csv` and `compact`, nor has the glossary a result) are not results of this page (the alerts and storm cells results have one: each renders `json`, `geojson`, `csv` and `compact`). It is not a file: a `to_target` file is chosen by its extension, and none writes it.
 
 The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a
 small `typing.Protocol` of `to_dict`, `to_json` and `to_format`, so that one function can write them all (the radar
 result is a set of arrays, not a table, and does not). The history result has JSON and the compact text
 and no other format: `to_format("json")`, in any case, is its `to_json`, `to_format("compact")` its `to_compact`, and
-`to_format("csv")` is an `UnknownFormatError` naming `json` and `compact` as the ones supported. The alerts result of `dwd/alerts` has `json`, `geojson`
-and `csv`, in any case, and takes the `indent` and the `with_metadata` of the others. Its `to_target` writes files
+`to_format("csv")` is an `UnknownFormatError` naming `json` and `compact` as the ones supported. The alerts result of `dwd/alerts` has `json`, `geojson`,
+`csv` and `compact`, in any case, and takes the `indent` and the `with_metadata` of the others. Its `to_target` writes files
 only, `.json`, `.geojson` and `.csv` (the table above lists them, but those are the files of the other results; the
 alerts have writers of their own, which read the extension before the file is looked for): an
 alert is nested, so a database target and every other file type is an `ExportRefusedError` naming the three. What a

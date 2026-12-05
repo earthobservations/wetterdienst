@@ -291,7 +291,8 @@ def test_glossary_is_the_same_on_rest_the_command_line_and_mcp(client: TestClien
     run = CliRunner().invoke(cli, ["glossary", "--parameter=wind_direction_gust"])
     assert run.exit_code == 0, run.output
     assert json.loads(run.output) == rest
-    assert _mcp("glossary", {"parameter": "wind_direction_gust"}) == {"result": rest}
+    # the tool's default is the compact text (GH-4622), held in `tests/ui/test_compact_glossary.py`: json is asked for
+    assert _mcp("glossary", {"parameter": "wind_direction_gust", "format": "json"}) == {"result": rest}
     assert {entry["aggregation"] for entry in rest} >= {"at_max"}
 
 

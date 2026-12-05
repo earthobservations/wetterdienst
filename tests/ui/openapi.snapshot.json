@@ -1200,7 +1200,7 @@
           "Catalogue"
         ],
         "summary": "Glossary",
-        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request would actually return,\nincluding any `unit_targets` option override.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.",
+        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request would actually return,\nincluding any `unit_targets` option override.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nwarnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`\nin every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,\nand a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and\ncuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:\na header line of the text, the start of the first `description` of the JSON); this route is never cut.",
         "operationId": "glossary_api_glossary_get",
         "parameters": [
           {
@@ -1287,6 +1287,22 @@
               "title": "Limit"
             },
             "description": "Return at most this many entries."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "compact"
+              ],
+              "type": "string",
+              "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one.",
+              "default": "json",
+              "title": "Format"
+            },
+            "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one."
           }
         ],
         "responses": {
@@ -1301,6 +1317,12 @@
                   },
                   "title": "Response Glossary Api Glossary Get"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 glossary\n# warnings: none\n\n## parameters\nname,unit_type,unit,unit_symbol,aggregation,description\n"
               }
             },
             "headers": {
@@ -5724,7 +5746,7 @@
           "Alerts"
         ],
         "summary": "Alerts",
-        "description": "Provide DWD weather alerts (CAP warnings) via restapi.\n\nReturns the warnings active at the selected time, one entry per alert, with a GeoJSON MultiPolygon geometry.\nWithout a place that is every warning of Germany (over 100 KB, more than an assistant can read): pass\n``latitude`` and ``longitude`` for the warnings whose areas contain the point, the reliable way to ask about one\nplace, and/or ``name`` for an area of that name (DWD's German one, ``München`` and not ``Munich``, matched as words\nin every area that has it) or warn cell id. ``timestamp`` (ISO 8601, UTC if no offset) selects a historical\nsnapshot from DWD's rolling ~48-hour window; omit it for the latest snapshot. An empty result is an answer, not\nan error: no warning is active, or none is for the place, which a ``no-alerts-for-place`` warning in ``metadata``\nsays in the words of what was asked.",
+        "description": "Provide DWD weather alerts (CAP warnings) via restapi.\n\nReturns the warnings active at the selected time, one entry per alert, with a GeoJSON MultiPolygon geometry.\nWithout a place that is every warning of Germany (over 100 KB, more than an assistant can read): pass\n``latitude`` and ``longitude`` for the warnings whose areas contain the point, the reliable way to ask about one\nplace, and/or ``name`` for an area of that name (DWD's German one, ``München`` and not ``Munich``, matched as words\nin every area that has it) or warn cell id. ``timestamp`` (ISO 8601, UTC if no offset) selects a historical\nsnapshot from DWD's rolling ~48-hour window; omit it for the latest snapshot. An empty result is an answer, not\nan error: no warning is active, or none is for the place, which a ``no-alerts-for-place`` warning in ``metadata``\nsays in the words of what was asked.\n\nWith ``format=compact`` the same data is a text (see the compact format in the documentation): a header with what\nwas asked and the warnings, a table of the warnings and, for each that has any, its areas, a fraction of the\ncharacters of the JSON. A tool answers compact when a call gives no ``format``.",
         "operationId": "alerts_api_alerts_get",
         "parameters": [
           {
@@ -5846,14 +5868,15 @@
               "enum": [
                 "json",
                 "geojson",
-                "csv"
+                "csv",
+                "compact"
               ],
               "type": "string",
-              "description": "Output format: json, geojson (a feature collection) or csv.",
+              "description": "Output format: json, geojson (a feature collection), csv or compact (a text with a header and a table of the warnings, a fraction of the JSON).",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: json, geojson (a feature collection) or csv."
+            "description": "Output format: json, geojson (a feature collection), csv or compact (a text with a header and a table of the warnings, a fraction of the JSON)."
           },
           {
             "name": "pretty",
@@ -5887,6 +5910,12 @@
                   ],
                   "title": "Response Alerts Api Alerts Get"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 alerts\n# request: granularity=community language=en\n\n## alerts\nalert_id,event,severity,...\n"
               }
             }
           },
@@ -6237,7 +6266,7 @@
           "Heavy rainfall"
         ],
         "summary": "Kostra",
-        "description": "Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.\n\nReturns the table of the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to\n7 days) and each return period (1 to 100 years) its depth in mm (``depth_mm``), its intensity in l/(s ha)\n(``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),\nwith the cell's ``index_rc``, the position of its centre and its corners. ``version`` chooses the version of\nKOSTRA-DWD: ``2020`` (default, the current one, 5 km cells) or the previous ``2010R`` (cells of 8.15 km by 8.20 km,\ndurations up to 72 hours, DWD's depth alone: the intensity is derived from it and the uncertainty is null); the\nanswer names it.\nEngineers size drains and retention basins with these values. Pass ``duration`` (and ``return_period``) for the\none value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first\ntime, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point\noutside Germany and a border of about 10 km, or in the sea, is refused.",
+        "description": "Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.\n\nReturns the table of the cell of DWD's grid that holds the point: for each duration of a rain (5 minutes to\n7 days) and each return period (1 to 100 years) its depth in mm (``depth_mm``), its intensity in l/(s ha)\n(``intensity_l_s_ha``) and DWD's uncertainty in plus-minus percent (``uncertainty_percent``, a tolerance of both),\nwith the cell's ``index_rc``, the position of its centre and its corners. ``version`` chooses the version of\nKOSTRA-DWD: ``2020`` (default, the current one, 5 km cells) or the previous ``2010R`` (cells of 8.15 km by 8.20 km,\ndurations up to 72 hours, DWD's depth alone: the intensity is derived from it and the uncertainty is null); the\nanswer names it.\nEngineers size drains and retention basins with these values. Pass ``duration`` (and ``return_period``) for the\none value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first\ntime, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point\noutside Germany and a border of about 10 km, or in the sea, is refused.\n\nWith ``format=compact`` the same data is a text (see the compact format in the documentation): a header with the\nterms, the version, the cell with its corners, what wetterdienst did and the warnings, and a table with a row for\neach duration and return period, a fraction of the characters of the JSON. A tool answers compact when a call gives\nno ``format``.",
         "operationId": "kostra_api_kostra_get",
         "parameters": [
           {
@@ -6360,14 +6389,15 @@
             "schema": {
               "enum": [
                 "json",
-                "csv"
+                "csv",
+                "compact"
               ],
               "type": "string",
-              "description": "Output format: json (with the cell and the metadata block) or csv (the table alone).",
+              "description": "Output format: json (with the cell and the metadata block), csv (the table alone) or compact (a text with a header and a table of the values, a fraction of the JSON).",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: json (with the cell and the metadata block) or csv (the table alone)."
+            "description": "Output format: json (with the cell and the metadata block), csv (the table alone) or compact (a text with a header and a table of the values, a fraction of the JSON)."
           },
           {
             "name": "pretty",
@@ -6398,6 +6428,12 @@
                   ],
                   "title": "Response Kostra Api Kostra Get"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 kostra\n# request: version=2020 edition=KOSTRA-DWD-2020\n\n## values\nduration_minutes,return_period_years,depth_mm,intensity_l_s_ha,uncertainty_percent\n"
               }
             }
           },

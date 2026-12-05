@@ -76,11 +76,11 @@ the command line and Python are unchanged.
 | `issues` | `/api/v1/issues` | the model runs of a forecast network |
 | `providers` | `/api/v1/providers` | which provider has which network, and what a provider is: country, licence, credit line to cite, the networks with their `kind`, `extent` and whether they are `configured` |
 | `coverage` | `/api/v1/coverage` | the resolutions, datasets and parameters of one network (`provider` and `network` are required) |
-| `glossary` | `/api/v1/glossary` | what a parameter means and the unit it comes back in |
+| `glossary` | `/api/v1/glossary` | what a parameter means and the unit it comes back in; it answers `compact` where a call gives no `format` (a table of the parameters, `name`, `unit_type`, `unit`, `unit_symbol`, `aggregation` and `description` of each), `format=json` gives the JSON. Cut to the budget after whole entries in both formats: narrow with `parameter` or `unit_type` |
 | `auth` | `/api/v1/auth` | whether the credentials the server holds are accepted by one provider |
 | `alerts` | `/api/v1/alerts` | the weather warnings of DWD: all of Germany unless given a place (`latitude` and `longitude`, or `name`), so pass it |
 | `storm_cells` | `/api/v1/storm-cells` | the thunderstorm cells of DWD, now or within the last 48 hours: all of Germany unless given a point and `distance` (km) or a box (`left`, `bottom`, `right`, `top`), so pass one; `track=false` and `geometry=centroid` keep a long list short. The answer is cut to the budget by whole cells, the most severe first. It answers `compact` where a call gives no `format` (a table of the cells and one of their forecast positions, every warning a header line); `format=json` gives the JSON |
-| `kostra` | `/api/v1/kostra` | the design rainfall of DWD (KOSTRA-DWD: return periods of heavy rain) for a point in Germany: the depth, intensity and uncertainty of a rain by duration and return period, from the `version` 2020 (the default) or 2010R (the previous one: DWD's depth, intensity derived from it). Pass a `duration` (minutes, one of 22) and a `return_period` (years) for the one value you need: without them it reads 22 files and answers 198 rows. A point outside Germany and its border is refused |
+| `kostra` | `/api/v1/kostra` | the design rainfall of DWD (KOSTRA-DWD: return periods of heavy rain) for a point in Germany: the depth, intensity and uncertainty of a rain by duration and return period, from the `version` 2020 (the default) or 2010R (the previous one: DWD's depth, intensity derived from it). Pass a `duration` (minutes, one of 22) and a `return_period` (years) for the one value you need: without them it reads 22 files and answers 198 rows. A point outside Germany and its border is refused. It answers `compact` where a call gives no `format` (a header with the terms, the version, the `cell` and its `corners`, and one table `values` with a row for each duration and return period, the unit in the column name); `format=json` gives the JSON; the answer is never cut, since the whole table fits the budget as it is |
 | `station_ids` | `/api/v1/station-ids` | one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it, as a list with the provider, network, `station_id` and which id matched, see [Find a station by id](station_ids.md). It asks the station list of every network that declares id columns at once (`provider` and `network` are optional filters that ask fewer): about 9 s the first time, longer on a slow day (the tool's description says so), then about a second. A network that cannot be read, or needs a key the server does not hold, is left out and named in a warning; the answer is cut to the budget like `stations`'s. It answers `compact` where a call gives no `format` (the stations, the providers with their licences and the networks that were asked as tables, every warning a header line); `format=json` gives the JSON |
 | `statistics` | `/api/v1/statistics` | how many, how much or the mean per year, month, day or hour (frost days a year, the coldest winter, the rainfall of each July), counted on the server: `aggregate` (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`), `by`, `filter`, `sort` and `first`, see [Statistics](restapi.md#statistics). Every group says how many values it has and should have (`searched`, `expected`), and `complete`: a group with a gap, a year that is not over or a year the window cuts has no `mean` or `sum` and is warned of. A tool lists 20 series at most. It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians, and says so instead of estimating them, unless the values of a short window fit in one `values` answer. The answer is cut to the budget like `values`'s, keeping the first groups; `over_groups` and `metadata.search.totals` (in the compact text the `over_groups` table and the `search_totals` line) cover all of them |
 
@@ -119,11 +119,11 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `station_ids`, `history`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `station_ids`, `kostra`, `alerts`, `history`, `glossary`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values`, `stations`, `statistics`, `station_ids`, `history`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
+model the structured content alone. The default of `values`, `stations`, `statistics`, `station_ids`, `kostra`, `alerts`, `history`, `glossary`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
 `json`; REST, the command line and Python keep `json` for these too); `format=json` asks for the JSON, whose structured
 content is `{"result": {...}}`, and a long
 `csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
@@ -142,14 +142,14 @@ characters of JSON, is whole in 33,604 with every description); that of `statist
 of the JSON): the groups of a parameter are one table with the station in a column and the unit in the column line; the `series` and the `over_groups`
 are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit; that of `station_ids` is about half (the stations are one
 table with `provider`, `network`, `station_id` and the ids in every row, the providers and their licences and the networks that were asked are tables, every
-warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87; that of `history` is a quarter to two fifths where a history has many records (every section of a station with 400 missing periods is 114,860 characters of JSON and 27,061 of the text): a table for each section, a row for each record, an empty cell a null (an empty `valid_to` is a record that still holds), [History](compact.md#history); that of `storm_cells` is 35 to 73 % smaller (a scan with no cell 886 characters against 1,514, two real cells (`real_cells_scan(2)`) 5,062 against 9,367, 20 cells 38,038
+warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87; that of `kostra` is three quarters for a single value, where the header is most of it, and a fifth for the whole table (one table with a row for each duration and return period and the unit in the column name, the cell and its corners and the terms in the header: the whole table of 198 rows, 25,032 characters of JSON, is 5,477 in the text, a single value 2,045 against 1,488, [Kostra](compact.md#kostra)), and it is whole in either format; that of `alerts` is 7 % less whole (the polygon is most of a warning and is written alike) and 29 % less cut, where the rows of the warnings share their columns: of 80 warnings the budget holds 61 in the text and 33 in the JSON ([Alerts](compact.md#alerts)); that of `history` is a quarter to two fifths where a history has many records (every section of a station with 400 missing periods is 114,860 characters of JSON and 27,061 of the text): a table for each section, a row for each record, an empty cell a null (an empty `valid_to` is a record that still holds), [History](compact.md#history); that of `storm_cells` is 35 to 73 % smaller (a scan with no cell 886 characters against 1,514, two real cells (`real_cells_scan(2)`) 5,062 against 9,367, 20 cells 38,038
 against 80,065): the cells are one table with their id, severity and measures in every row and the outline as `outline_lat_lon`, the forecast positions another,
 every warning is a line of the header, [Storm cells](compact.md#storm-cells). A cell of DWD's real scans is about 1,900 characters of text and 3,900 of JSON, so
 of 100 of them the 40,000 characters keep the 20 most severe as text and 9 as JSON ([below](#the-size-of-an-answer)).
-A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `history`, `storm_cells`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
+A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `kostra`, `alerts`, `history`, `glossary`, `storm_cells`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
-`station_ids`, `storm_cells`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, and since GH-4622 for `history`, whose structured content was the
-object itself.
+`station_ids`, `kostra`, `alerts`, `storm_cells`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, and since GH-4622 for `history`, whose structured content was the
+object itself; `glossary` gives `{"result": [...]}`, the list of entries it always gave.
 
 ### What a tool does not take
 
@@ -264,7 +264,7 @@ before now, answers no row and says so. The REST API, the command line and Pytho
 
 An assistant reads the answer of a tool in its context, and Claude Code saves a result of more than 50,000 characters to
 a file instead of handing it over (it counts characters, not tokens). So the answer of `values`, `stations`,
-`interpolate`, `summarize`, `statistics`, `station_ids`, `storm_cells`, `coverage`, `alerts` and `history` is held to **40,000 characters** of what the client receives, in
+`interpolate`, `summarize`, `statistics`, `station_ids`, `storm_cells`, `coverage`, `alerts`, `history` and `glossary` is held to **40,000 characters** of what the client receives, in
 `json`, `geojson`, `csv`, `ndjson` and `compact`: for JSON the answer as the client gets it, `metadata` and `with_metadata`
 included, and for `csv` and `ndjson` the structured content as JSON: the sentence of the tool, which carries the
 licence and the note below, and the body, each newline and quote of it written as the escape it is there; for
@@ -337,7 +337,7 @@ An answer over the budget is cut, not refused, and says so:
   means. The answer keeps its shape. The JSON has no `metadata` block and takes no key beside the resolutions, so its
   note is the start of the `description` of the first resolution, a JSON answer reaching a client as its body alone, so
   no header carries it; the compact text has the note as the warning `answer-truncated` of its header, where the other
-  tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together.
+  tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together. **`glossary`** is cut after whole entries, in the compact text and in the JSON: the whole table of 656 parameters is 149,838 characters of JSON or 97,392 of compact text, so a call without a filter returns the first 171 of them as JSON or the first 256 as text; `parameter=temperature` (209 parameters) is 45,552 or 28,803, so it is cut as JSON (181 entries) and whole as text. A whole answer keeps no room for the note. The note is the warning `answer-truncated` (a header line of the text; the JSON is a bare list, so it is the start of the first entry's `description`): how many of how many entries are returned, in the order of the glossary, and how to get the rest: for a JSON answer whose request is whole as text (`unit_type=temperature`, `parameter=temperature`), to ask for `format=compact`; otherwise to narrow with `parameter` (a text the name holds) and, where the request has none, `unit_type` (one quantity), since `limit` keeps only the first entries.
 
 - **`history`**, in the compact text it answers by default and in `format=json`, is cut a section at a time (GH-4622): a
   station with 400 missing periods is 27,000 characters of text and 115,000 of JSON, and three of them 80,000 and
@@ -355,7 +355,8 @@ An answer over the budget is cut, not refused, and says so:
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can
   be kept whole and fit. An answer over the budget is cut in steps, each only where the one before is still over; an
   answer within it is not changed. (1) Every warning without its polygon (`geometry` null) and its lists of areas
-  (`area_names` and `warncell_ids` empty, but for a `name`, where the areas that match it are kept), the rest of each
+  (`area_names` and `warncell_ids` empty, but for a `name`, where the areas that match it are kept; in the compact text,
+  the default, the tables `geometry`, `area_names` and `warncell_ids` of each warning are left out, and the note says so in those words), the rest of each
   warning as it is (1,000 to 1,600 characters each: the 34 of Germany are 38,000 and the three for Kiel 4,800). (2) For
   a `name` that matches many areas (1,644 in one warning for a coast), only the first 25 for each warning, which are
   about 1,000 characters; the note names the warnings that have more. (3) As many warnings as fit, the most severe
@@ -366,7 +367,8 @@ An answer over the budget is cut, not refused, and says so:
   no area of any warning in force is told in a `no-area-matched` warning beside `no-alerts-for-place`: it is no
   all-clear for the place (a place without a warning is in no list, and a name that is not DWD's German one is in none
   either), so ask by point, or, for a request that has a point, ask without the name. The REST API, the command line
-  and Python do not add it.
+  and Python do not add it. The compact text of `alerts` has the note as the warning `answer-truncated` of its header, as the other tools, and
+  is not held to room for it (it changes form when cut, as `coverage`'s does).
 
 The note (but for `coverage`, above) is a warning, `answer-truncated`, in `metadata.warnings`. A JSON answer reaches a
 client as its body alone, so no header carries it (a `csv` answer has no block; for `csv` and `ndjson` the headers are in
