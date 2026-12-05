@@ -49,7 +49,8 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: 16,073 with the sentence of `station_ids` that says its default is the compact text, what its header and its tables
 #: are and what a `# column: value` line is: 376 more, GH-4622, and 16,491 with the sentence of `history` that says its
 #: default is the compact text, where its sections are, that an empty `valid_to` is a record that still holds and what
-#: a cut leaves out: 418 more, GH-4622).
+#: a cut leaves out: 418 more, GH-4622, and 16,570 with the sentence of `issues` that says its default is the compact
+#: text: 79 more, GH-4622).
 #: Raise it only for a rule a model needs
 CEILING = 16_570
 

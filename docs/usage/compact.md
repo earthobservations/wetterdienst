@@ -674,7 +674,7 @@ a unit) come back as they went in.
 | `aggregate=mean&by=year,month&sort=-mean&first=5` (6 stations) | 7,079 | 3,355 | -53 % |
 | `aggregate=max,count&by=year&sort=-max&first=10&per=none` (20 stations) | 8,956 | 4,220 | -53 % |
 
-(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`. About half: the groups'
+(characters, as a tool's structured content has them: `{"result": <the JSON>}` and `{"result": <text>}`. About half: the groups'
 numbers are what is left, and the header, with the licence, the processing note and the warnings in full, is a few
 hundred characters of it. The smaller the group, the more is saved, as a group of the JSON repeats every key: a tool's
 40,000 characters hold 1,268 daily groups (`aggregate=count,mean&by=year,month,day`, six stations) in the text and 375 in
@@ -907,7 +907,7 @@ they went in. The columns of each table are held to the fields of the models of 
 | every section of Kiel and of Hamburg | 117,103 | 37,983 | -68 % |
 | every section of Hamburg (7 records) | 4,143 | 2,419 | -42 % |
 
-(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`. The header is most of a
+(characters, as a tool's structured content has them: `{"result": <the JSON>}` and `{"result": <text>}`. The header is most of a
 small answer and none of a large one.)
 
 A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) a section at a time, in the compact text and in the
@@ -954,7 +954,8 @@ issue
 # end rows=8
 ```
 
-(cut at the dots; the stub of `MOSMIX_L` runs of station `10147` that `tests/ui/test_compact_issues.py` serves.)
+(cut at the dots; the stub of 8 `MOSMIX_L` runs of station `10147`, every 6 hours up to 2026-11-25T21:00Z, that
+`tests/ui/test_compact_issues.py` serves for the sizes below and holds to this text, its header and its first and last rows.)
 
 **The header** is that of `values` (the provider, the licence and the credit line, the source, what wetterdienst did,
 `time: UTC` because the table holds instants, when it was retrieved, the producer), with the `station` the runs were asked
@@ -969,32 +970,35 @@ column and no row, and `# end rows=0`. The end line counts the runs, which is `m
 
 **Not carried the way the JSON has it:** `retrieved_at` is the minute (the JSON has the microseconds), the producer's
 `repository` and `documentation` and the `crs` of the block are not written (the same for every answer of the library),
-the provider's `name_local` and `country` are not (the English name is) and nor is the licence's `name` (the header has its SPDX
+the provider's `name_local`, `country` and `copyright` are not (the English name is) and nor is the licence's `name` (the header has its SPDX
 identifier and the URL of its terms, as in `values`; the name only where there is no identifier), `metadata.request` is the
 `provider` line (`dwd/mosmix`) and the `station` line (its `stations.filter` is always `by_station_id`, its `count` 1, its
 `parameters`, `periods`, `start` and `end` always empty and so not written), and a warning that names `stations` its message
 does not say has them after the message, as in every tool. The rest is in the text. The JSON does not say which product the
 runs are of (`dataset` and `lead_time` of the request are not in its block), nor does the text.
 
-A tool's answer is not cut: DWD lists a few days of runs for a station (8 for MOSMIX-L in the benchmark case), a run is 19
-characters in the text and 35 in the JSON, so the 40,000 characters of [the budget](mcp.md#the-size-of-an-answer) hold 2,070
-runs of the text against 1,107 of the JSON (six weeks of hourly runs are 1,000), and a test holds 1,000 runs under it in both
-formats, so that a listing that grows past it makes the cut a decision (after whole runs, as the rows of `values` are).
+A tool's answer is not cut: DWD lists at most about 48 runs of a station today (MOSMIX-S, MOSMIX-SNOW and SWSMOS; 8 for
+MOSMIX-L and DMO icon), a run is 19 characters in the text and 35 in the JSON, so the 40,000 characters of
+[the budget](mcp.md#the-size-of-an-answer) hold 2,070 runs of the text against 1,107 of the JSON (six weeks of hourly runs
+are 1,000). A test holds 1,000 runs under the budget in both formats; that guards the size of a run and of the header (a
+longer header, a longer stamp), **not** the length of DWD's listing, which no test knows: a listing that grows past the
+budget makes the cut a decision (after whole runs, as the rows of `values` are).
 `tests/test_compact_issues.py` and `tests/ui/test_compact_issues.py` read the text back with a reader that shares no code with
-the writer and get the JSON field by field (every run, the station, the counts, the terms, the warnings); random answers with
-hostile text in every free field (a station id, a licence, a credit line, the processing note, a message) come back as they
-went in, and the route, the command line and `get_issues_compact` write the same bytes, the warnings of the call included.
+the writer and get the JSON field by field (every run, the station, the provider line, the counts, the terms, the warnings);
+random answers with hostile text in every free field (a station id, a provider's name, a licence, a credit line, the
+processing note, a message) come back as they went in, and the route, the command line and `get_issues_compact` write the
+same bytes, the warnings of the call included.
 
 | Call (a stub of the listing of DWD, every 6 hours) | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| no run | 1,243 | 656 | -47 % |
-| 8 runs (the case `issues-mosmix-hamburg` of the benchmark) | 1,522 | 808 | -47 % |
-| 24 runs | 2,083 | 1,114 | -47 % |
-| 100 runs | 4,744 | 2,560 | -46 % |
-| 1,000 runs | 36,245 | 19,662 | -46 % |
+| no run | 1,254 | 656 | -48 % |
+| 8 runs (the case `issues-mosmix-hamburg` of the benchmark) | 1,533 | 808 | -47 % |
+| 24 runs | 2,094 | 1,114 | -47 % |
+| 100 runs | 4,755 | 2,560 | -46 % |
+| 1,000 runs | 36,256 | 19,662 | -46 % |
 
-(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`. The header is most of a
-short answer: with no run the JSON, which is its `metadata` block, is 1,243 characters and the text 656.)
+(characters, as a tool's structured content has them: `{"result": <the JSON>}` and `{"result": <text>}`. The header is most of a
+short answer: with no run the JSON, which is its `metadata` block, is 1,254 characters and the text 656.)
 
 ## Reading it
 

@@ -12,6 +12,7 @@ What the real core makes of its stub listings is held in `tests/ui/test_compact_
 from __future__ import annotations
 
 import datetime as dt
+import json
 import random
 from typing import Any
 
@@ -95,6 +96,9 @@ def _holds(block: dict[str, Any], runs: list[str], read: dict[str, Any]) -> None
     license_ = provider["license"]
     assert read["issues"] == runs
     assert read["rows"] == len(runs)
+    # the provider's English name and its network, as the JSON's block has them
+    request = block["request"]
+    assert read["provider"] == f"{provider['name_english']} ({request['provider']}/{request['network']})"
     assert read["station"] == ",".join(block["request"]["stations"]["ids"])
     assert read["counts"] == block["counts"]
     assert read["processing"] == block["processing_note"]
@@ -269,8 +273,8 @@ def test_the_end_line_counts_the_runs_and_the_text_ends_with_one_newline() -> No
     assert parse(text).end == "rows=4"
 
 
-def test_a_long_list_is_a_row_each_and_a_fifth_of_the_json() -> None:
-    """The list is the table: 24 runs of one station are 24 rows, in the order they were given."""
+def test_a_long_list_is_a_row_each_and_about_half_the_json_list() -> None:
+    """The list is the table: 24 runs of one station are 24 rows, in the order they were given, at half the JSON's."""
     start = dt.datetime(2026, 12, 4, 10, tzinfo=dt.UTC)
     runs = [format_timestamp(start + dt.timedelta(hours=hour)) for hour in range(24)]
 
@@ -278,8 +282,11 @@ def test_a_long_list_is_a_row_each_and_a_fifth_of_the_json() -> None:
 
     assert read["issues"] == runs
     assert len(parse(text).tables[0].rows) == 24
-    # a run is 17 characters and a newline in the text, and 34 in the JSON with its quotes, comma and space
-    assert len(text.split("## issues\n")[1]) < 24 * 19 + 40
+    # a run is 17 characters and a newline in the text, and 34 in the JSON with its quotes and a comma
+    rows = text.split("## issues\nissue\n")[1].split("\n\n")[0]
+    in_json = json.dumps(runs, separators=(",", ":"))
+    assert len(rows) == 24 * 18 - 1
+    assert len(rows) < 0.55 * len(in_json)
 
 
 # --- hostile text -----------------------------------------------------------------------------------------------------
@@ -354,6 +361,8 @@ def test_no_text_of_an_answer_forges_a_line_of_it(hostile: str) -> None:
     text, read = _round_trip(block, RUNS)
 
     assert read["station"] == word
+    # the provider's name is a free text of the provider's, whatever it holds
+    assert read["provider"] == f"{hostile} (dwd/mosmix)"
     assert read["processing"] == hostile
     assert read["attribution"] == (hostile or "none stated")
     assert read["warnings"] == [("some-warning", hostile)]
