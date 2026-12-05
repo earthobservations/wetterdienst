@@ -76,7 +76,7 @@ the command line and Python are unchanged.
 | `issues` | `/api/v1/issues` | the model runs of a forecast network |
 | `providers` | `/api/v1/providers` | which provider has which network, and what a provider is: country, licence, credit line to cite, the networks with their `kind`, `extent` and whether they are `configured` |
 | `coverage` | `/api/v1/coverage` | the resolutions, datasets and parameters of one network (`provider` and `network` are required) |
-| `glossary` | `/api/v1/glossary` | what a parameter means and the unit it comes back in |
+| `glossary` | `/api/v1/glossary` | what a parameter means and the unit it comes back in; it answers `compact` where a call gives no `format` (a table of the parameters, `name`, `unit_type`, `unit`, `unit_symbol`, `aggregation` and `description` of each), `format=json` gives the JSON. Not cut: ask with `parameter`, `unit_type` or `limit` |
 | `auth` | `/api/v1/auth` | whether the credentials the server holds are accepted by one provider |
 | `alerts` | `/api/v1/alerts` | the weather warnings of DWD: all of Germany unless given a place (`latitude` and `longitude`, or `name`), so pass it |
 | `storm_cells` | `/api/v1/storm-cells` | the thunderstorm cells of DWD, now or within the last 48 hours: all of Germany unless given a point and `distance` (km) or a box (`left`, `bottom`, `right`, `top`), so pass one; `track=false` and `geometry=centroid` keep a long list short. The answer is not cut |
@@ -119,11 +119,11 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `station_ids`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `station_ids`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values`, `stations`, `statistics`, `station_ids`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
+model the structured content alone. The default of `values`, `stations`, `statistics`, `station_ids`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
 `json`; REST, the command line and Python keep `json` for these too); `format=json` asks for the JSON, whose structured
 content is `{"result": {...}}`, and a long
 `csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
@@ -142,11 +142,11 @@ characters of JSON, is whole in 33,604 with every description); that of `statist
 of the JSON): the groups of a parameter are one table with the station in a column and the unit in the column line; the `series` and the `over_groups`
 are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit; that of `station_ids` is about half (the stations are one
 table with `provider`, `network`, `station_id` and the ids in every row, the providers and their licences and the networks that were asked are tables, every
-warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87.
-A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
+warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87; that of `glossary` is a fifth to a third less (a table of the parameters with `name`, `unit_type`, `unit` and `unit_symbol` in every row, [Glossary](compact.md#glossary)): the benchmark's `parameter=temperature_air_mean_2m&limit=3` is 628 characters of JSON and 523 of text, a call for one parameter a little more.
+A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `glossary`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
 `station_ids`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the
-object itself.
+object itself; `glossary` gives `{"result": [...]}`, the list of entries it always gave.
 
 ### What a tool does not take
 
@@ -326,7 +326,7 @@ An answer over the budget is cut, not refused, and says so:
   means. The answer keeps its shape. The JSON has no `metadata` block and takes no key beside the resolutions, so its
   note is the start of the `description` of the first resolution, a JSON answer reaching a client as its body alone, so
   no header carries it; the compact text has the note as the warning `answer-truncated` of its header, where the other
-  tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together.
+  tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together. **`glossary`** is not cut either: the whole table of 656 parameters is 149,838 characters of JSON or 97,392 of compact text, and `parameter=temperature` (209 parameters) 45,552 or 28,803; a call with `parameter`, `unit_type` or `limit` keeps it short.
 
 - **`alerts`** is mostly polygons and lists of areas: a warning for a coast is 80,000 characters, and the answer for
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can

@@ -105,7 +105,7 @@ def test_cli_answers_the_union() -> None:
 
 
 def test_mcp_answers_the_union() -> None:
-    """The MCP tool `glossary` lists the same names."""
+    """The MCP tool `glossary` lists the same names (as JSON: its default is the compact text, GH-4622)."""
     pytest.importorskip("fastmcp")
     from fastmcp import Client  # noqa: PLC0415
 
@@ -113,7 +113,7 @@ def test_mcp_answers_the_union() -> None:
 
     async def _call() -> object:
         async with Client(build_mcp_server(restapi.app)) as mcp:
-            return (await mcp.call_tool("glossary", {})).structured_content
+            return (await mcp.call_tool("glossary", {"format": "json"})).structured_content
 
     answer = asyncio.run(_call())
     entries = answer["result"] if isinstance(answer, dict) and "result" in answer else answer

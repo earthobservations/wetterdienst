@@ -987,7 +987,9 @@ lists what the network has.
 Coverage says which parameters a provider offers; the glossary says what any of them means and
 which unit it comes back in. Each entry has the `aggregation` its name states (`mean`, `max`, `sum`, ...), `null` for a
 plain name; it is the canonical value, and `coverage` has the one of each provider and the `timestamp_position`, which
-the glossary does not know.
+the glossary does not know. `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
+the parameters, a row for each, in a third to a fifth less than the JSON, with the cache headers of the JSON and an `ETag` of
+its own; the MCP tool answers it where a call gives no `format`.
 
 ```bash
 # Look up every canonical parameter.
@@ -2011,7 +2013,7 @@ for each dataset with a row for each parameter, a half to two thirds of the char
 half the characters of the JSON, in one body of the same media type. `station-ids` answers `format=compact` too
 ([Station ids](compact.md#station-ids)): the header with what was asked, the counts and every warning, the `stations` table,
 the `providers` and `licenses` tables and `searched`, about half the characters of the JSON, in one body; the MCP tool
-answers it where a call gives no `format`. No other route has it yet: they refuse it as an unknown `format`.
+answers it where a call gives no `format`. `glossary` answers `format=compact` too ([Glossary](compact.md#glossary)). No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming
 

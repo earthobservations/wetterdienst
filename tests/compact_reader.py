@@ -8,7 +8,7 @@ line, the header, the tables, the end line), `values` reads the tables of values
 `{(station, resolution, dataset, parameter, timestamp): (value, flags)}`, `providers` the answer of that tool back into
 its JSON, `estimate` the answer of `interpolate` and `summarize` (GH-4513): the point, the stations it was made
 from, and each reading with its distance and stations, and `stations` the answer of that tool (GH-4513): the rows of
-its JSON, a column left out or lifted into an attribute put back.
+its JSON, a column left out or lifted into an attribute put back, and `glossary` the answer of that tool (GH-4622).
 """
 
 from __future__ import annotations
@@ -1400,3 +1400,75 @@ def station_ids(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         "searched": searched,
         "rows": int(parsed.end.removeprefix("rows=")),
     }
+
+
+# ------------------------------------------------------------------------------------------------------ glossary
+
+#: the keys of an entry of the glossary's JSON, all text but `aggregation`, which is null for a plain name
+_GLOSSARY_KEYS = ("name", "unit_type", "unit", "unit_symbol", "description", "aggregation")
+
+
+def _reads_as_a_number(text: str) -> bool:
+    """Tell whether a bare cell would be read as a number or a bool, which no cell of the glossary may be (all text)."""
+    if text in ("true", "false"):
+        return True
+    try:
+        float(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _glossary_warnings(parsed: Parsed) -> list[tuple[str, str]]:
+    """Read the warnings of a glossary answer: the lines, or `warnings: none`, never both and never neither."""
+    warnings = parsed.warnings()
+    if bool(warnings) == (parsed.get("warnings") is not None):
+        msg = "`warnings: none` or the warning lines, never both and never neither"
+        raise FormatError(msg)
+    if parsed.get("warnings") not in (None, "none"):
+        msg = "the warnings line says something other than none"
+        raise FormatError(msg)
+    return warnings
+
+
+def _refuse_bare_numbers(table: Table) -> None:
+    """Refuse a bare cell or attribute of the table that reads as a number or a bool: every key is text."""
+    for key, raw in table.raw_attributes:
+        if not raw.startswith('"') and _reads_as_a_number(raw):
+            msg = f"a bare attribute that reads as a number: {key}: {raw}"
+            raise FormatError(msg)
+    for line in table.raw_rows:
+        for text, quoted in raw_cells(line):
+            if text is not None and not quoted and _reads_as_a_number(text):
+                msg = f"a bare cell that reads as a number: {line!r}"
+                raise FormatError(msg)
+
+
+def glossary(parsed: Parsed) -> dict[str, Any]:
+    """Read the answer of `glossary` back into the JSON of `/api/glossary`, and what the header says besides.
+
+    Gives `warnings` as `(code, text)` (none where the line says `warnings: none`), `rows` (the end line) and `entries`:
+    for each row of the table `parameters` the keys of the JSON, a key that is an attribute of the table being the same
+    in every row and one that is neither a column nor an attribute null in every row. Every key is text: a bare cell
+    that reads as a number or a bool is a text that was written wrong.
+    """
+    if parsed.tool != "glossary":
+        msg = f"not an answer of glossary: {parsed.tool!r}"
+        raise FormatError(msg)
+    warnings = _glossary_warnings(parsed)
+    tables = [t for t in parsed.tables if t.heading == "parameters"]
+    if len(tables) != len(parsed.tables) or len(tables) > 1:
+        msg = "an answer of glossary has one table, `parameters`, or none"
+        raise FormatError(msg)
+    entries: list[dict[str, Any]] = []
+    for table in tables:
+        attributes = dict(table.attributes)
+        if set(attributes) & set(table.columns):
+            msg = "a column that is also an attribute"
+            raise FormatError(msg)
+        _refuse_bare_numbers(table)
+        entries = [
+            {key: record[key] if key in record else attributes.get(key) for key in _GLOSSARY_KEYS}
+            for record in _records(table)
+        ]
+    return {"warnings": warnings, "rows": int(parsed.end.removeprefix("rows=")), "entries": entries}

@@ -1200,7 +1200,7 @@
           "Catalogue"
         ],
         "summary": "Glossary",
-        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request would actually return,\nincluding any `unit_targets` option override.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.",
+        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request would actually return,\nincluding any `unit_targets` option override.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nwarnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`\nin every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,\nand a column that is null in every row is left out. A tool answers compact when a call gives no `format`.",
         "operationId": "glossary_api_glossary_get",
         "parameters": [
           {
@@ -1287,6 +1287,22 @@
               "title": "Limit"
             },
             "description": "Return at most this many entries."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "compact"
+              ],
+              "type": "string",
+              "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each), a fraction of the characters of the JSON.",
+              "default": "json",
+              "title": "Format"
+            },
+            "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each), a fraction of the characters of the JSON."
           }
         ],
         "responses": {
@@ -1301,6 +1317,12 @@
                   },
                   "title": "Response Glossary Api Glossary Get"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 glossary\n# warnings: none\n\n## parameters\nname,unit_type,unit,unit_symbol,aggregation,description\n"
               }
             },
             "headers": {

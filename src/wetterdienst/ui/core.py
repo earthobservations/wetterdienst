@@ -356,6 +356,14 @@ _CoverageFormatField = Annotated[
         "parameter), a fraction of the characters of the JSON."
     ),
 ]
+# of the glossary request, whose answer has two formats: the JSON and the compact text (GH-4622)
+_GlossaryFormatField = Annotated[
+    Literal["json", "compact"],
+    Field(
+        description="Output format: `json`, or `compact`, a text with a table of the parameters (a row for each), "
+        "a fraction of the characters of the JSON."
+    ),
+]
 _PrettyField = Annotated[bool, Field(description="Pretty-print JSON/GeoJSON output.")]
 _WidthField = Annotated[int | None, Field(gt=0, description="Width of the rendered chart image in pixels.")]
 _HeightField = Annotated[int | None, Field(gt=0, description="Height of the rendered chart image in pixels.")]
@@ -2272,6 +2280,7 @@ class GlossaryRequest(_RefusesRenamedParameters):
         Field(description="Only the parameters of this quantity, e.g. 'temperature'. Combines with parameter."),
     ] = None
     limit: Annotated[int | None, Field(ge=1, description="Return at most this many entries.")] = None
+    format: _GlossaryFormatField = "json"
 
 
 class AlertsRequest(_RefusesRenamedParameters):
@@ -3006,6 +3015,20 @@ def get_glossary(
         if limit is not None and len(entries) >= limit:
             break
     return entries
+
+
+def compact_glossary(entries: Sequence[GlossaryEntry]) -> str:
+    """Write the entries of `get_glossary` as the compact text of the `glossary` tool (GH-4622).
+
+    The warnings of the request being served (`begin_response`) are the header's: a name that was renamed, searched by
+    its new name, is told there, since a tool's answer carries no header of the HTTP response that says so. The REST
+    route and the command line write the text this way, so their bytes are the same; Python calls
+    `begin_response()` before `get_glossary()` for the same text.
+    """
+    from wetterdienst.io.compact import glossary_text  # noqa: PLC0415
+    from wetterdienst.util.response_warnings import recorded_warnings  # noqa: PLC0415
+
+    return glossary_text(entries, recorded_warnings())
 
 
 #: The products `issues` lists for DWD MOSMIX, the datasets of the network; the other values of `IssuesRequest.dataset`

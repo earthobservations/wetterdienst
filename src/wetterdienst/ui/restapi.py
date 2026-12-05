@@ -123,6 +123,7 @@ from wetterdienst.ui.core import (
     ValuesRequest,
     _caller_refusal_status,
     check_timeseries_api,
+    compact_glossary,
     coverage_needs_a_network,
     failure_status,
     get_auth,
@@ -158,6 +159,7 @@ from wetterdienst.ui.limits import (
 from wetterdienst.ui.mcp import (
     COVERAGE_TOOL_FORMAT,
     ESTIMATE_TOOL_FORMAT,
+    GLOSSARY_TOOL_FORMAT,
     PROVIDERS_TOOL_FORMAT,
     STATION_IDS_TOOL_FORMAT,
     STATIONS_TOOL_FORMAT,
@@ -2019,11 +2021,27 @@ def providers(
     )
 
 
+#: `/api/glossary` answers JSON, and with `format=compact` the compact text (GH-4622)
+_GLOSSARY_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **_revalidatable(last_modified=True),
+    200: {
+        **_revalidatable(last_modified=True)[200],
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 glossary\n# warnings: none\n\n## parameters\n"
+                "name,unit_type,unit,unit_symbol,aggregation,description\n",
+            },
+        },
+    },
+}
+
+
 @router.get(
     "/glossary",
     response_model=list[GlossaryEntry],
     tags=[TAG_CATALOGUE],
-    responses=_revalidatable(last_modified=True),
+    responses=_GLOSSARY_RESPONSES,
 )
 def glossary(
     request: Annotated[GlossaryRequest, Query()],
@@ -2049,11 +2067,28 @@ def glossary(
     `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,
     ...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each
     provider and the `timestamp_position`, which the glossary does not know.
+
+    With `format=compact` the same data is a text (see the compact format in the documentation): a header with the
+    warnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`
+    in every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,
+    and a column that is null in every row is left out. A tool answers compact when a call gives no `format`.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
+        request = request.model_copy(update={"format": GLOSSARY_TOOL_FORMAT})
+    begin_response()
     # a malformed server setting is the app's unhandled 500, as for the data endpoints
     Settings()
 
     entries = get_glossary(parameter=request.parameter, unit_type=request.unit_type, limit=request.limit)
+    if request.format == "compact":
+        return cached_json(
+            http_request,
+            compact_glossary(entries),
+            cache_control=CATALOGUE_CACHE_CONTROL,
+            last_modified=settings_changed_at(),
+            media_type=COMPACT_MEDIA_TYPE,
+        )
     checked = validators(
         http_request,
         json.dumps(jsonable_encoder(entries)),
