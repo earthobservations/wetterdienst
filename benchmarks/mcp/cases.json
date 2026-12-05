@@ -947,7 +947,7 @@
       "checkpoints": [
         {
           "id": "find-station",
-          "description": "finds a Vienna station on the Austrian network, by name or by point",
+          "description": "finds a Vienna station on the Austrian network, by name or by point: with `stations`, or with `values` itself (which takes a name or a point)",
           "match": [
             {
               "tool": "stations",
@@ -955,6 +955,19 @@
             },
             {
               "tool": "stations",
+              "args": {
+                "provider": "geosphere",
+                "network": "observation",
+                "latitude": {"between": [48, 48.5]},
+                "longitude": {"between": [16, 16.7]}
+              }
+            },
+            {
+              "tool": "values",
+              "args": {"provider": "geosphere", "network": "observation", "name": {"regex": "(?i)(wien|vienna)"}}
+            },
+            {
+              "tool": "values",
               "args": {
                 "provider": "geosphere",
                 "network": "observation",
@@ -1629,7 +1642,7 @@
       "checkpoints": [
         {
           "id": "reads-annual-values",
-          "description": "reads the annual temperature series of Potsdam (the annual DWD observation series), for a span covering both years or one call per year",
+          "description": "reads the yearly mean temperature of Potsdam: the annual DWD observation series with `values`, for a span covering both years or one call per year, or the yearly means of the daily or annual series with `statistics` (by=year, aggregate with mean)",
           "match": [
             {
               "tool": "values",
@@ -1651,6 +1664,42 @@
                   "any_of": ["annual/climate_summary/temperature_air_mean_2m", "annual/climate_summary", "annual/kl"]
                 },
                 "name": {"regex": "(?i)potsdam"}
+              }
+            },
+            {
+              "tool": "statistics",
+              "args": {
+                "provider": "dwd",
+                "network": "observation",
+                "parameters": {"any_of": [
+                    "daily/climate_summary/temperature_air_mean_2m",
+                    "daily/climate_summary",
+                    "daily/kl",
+                    "annual/climate_summary/temperature_air_mean_2m",
+                    "annual/climate_summary",
+                    "annual/kl"
+                  ]},
+                "stations": {"any_of": ["03987"]},
+                "by": "year",
+                "aggregate": {"any_of": ["mean"]}
+              }
+            },
+            {
+              "tool": "statistics",
+              "args": {
+                "provider": "dwd",
+                "network": "observation",
+                "parameters": {"any_of": [
+                    "daily/climate_summary/temperature_air_mean_2m",
+                    "daily/climate_summary",
+                    "daily/kl",
+                    "annual/climate_summary/temperature_air_mean_2m",
+                    "annual/climate_summary",
+                    "annual/kl"
+                  ]},
+                "name": {"regex": "(?i)potsdam"},
+                "by": "year",
+                "aggregate": {"any_of": ["mean"]}
               }
             }
           ]
@@ -1712,7 +1761,7 @@
       ],
       "tiers": ["small", "large"],
       "needs_key": false,
-      "notes": "The annual DWD observation series (`annual/climate_summary/temperature_air_mean_2m`, period historical) holds both numbers: a `timestamp` window keeps the answer to a row or two, without one it is the whole record (130 years). A `values` call of another series, a daily one, does not match the checkpoint. This was the case of the climate stripes' tools until they left the backend (GH-4258); the question and its numbers are the same."
+      "notes": "The annual DWD observation series (`annual/climate_summary/temperature_air_mean_2m`, period historical) holds both numbers: a `timestamp` window keeps the answer to a row or two, without one it is the whole record (130 years). A `statistics` call over the daily or the annual series (`by=year`, `aggregate` with `mean`, Potsdam by id 03987 or by name) also meets it: since the `statistics` tool the models read the yearly means that way (the daily series averaged per year: 1991 8.99, 2024 11.78, within the tolerance of the facts), and the checkpoint failed that right answer in all 10 runs of every comparison from 2026-11-28 on (widened by GH-4621 on 2026-12-05; the question and the facts are the same). A `values` call of another series, a daily one, does not match; a `statistics` call without `by=year` or without `mean` does not either. This was the case of the climate stripes' tools until they left the backend (GH-4258); the question and its numbers are the same."
     },
     {
       "id": "history-kiel-holtenau",
