@@ -298,7 +298,7 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     assert "chart" not in schema["description"].lower()
     description = " ".join((tool.description or "").split())
     assert "Answers compact text by default (format=json for the JSON)" in description
-    assert "`depth_mm`, `intensity_l_s_ha`" in description
+    assert "a table `values`, a row per duration and return period" in description
     assert len(tool.description) < 4096
     rest = {p["name"]: p for p in app.openapi()["paths"]["/api/v1/kostra"]["get"]["parameters"]}
     assert rest["format"]["schema"]["default"] == "json"

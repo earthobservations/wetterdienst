@@ -108,7 +108,7 @@ STATISTICS_TOOL_FORMAT = "compact"
 STATION_IDS_TOOL_FORMAT = "compact"
 
 #: the same for the `kostra` tool (GH-4622): a header and one table of the durations and return periods of a cell, which
-#: the compact text holds in about a third of the characters of the JSON, every depth and intensity with its unit
+#: the compact text holds in a fifth to three quarters of the characters of the JSON, with every depth and its unit
 KOSTRA_TOOL_FORMAT = "compact"
 
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
@@ -585,7 +585,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "format",
         "kostra",
         "695e1d39153a",
-        "`compact` is a text with a header and one table of the values, a third of the JSON. "
+        "`compact` is a text of a header and one table, a fifth to three quarters of the JSON. "
         f"Default of this tool: {KOSTRA_TOOL_FORMAT}; pass json only when the JSON is needed.",
     ),
     _short(
@@ -1333,8 +1333,7 @@ duration all its tables are read. The values are DWD's estimates for the cell, n
 the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.
 
 Answers compact text by default (format=json for the JSON): a header (`cell`, `corners`, the version, the \
-terms, every warning) and a table `values`, a row per duration and return period; the unit is in the column \
-name (`depth_mm`, `intensity_l_s_ha`, `uncertainty_percent`).""",
+terms, every warning) and a table `values`, a row per duration and return period.""",
     ),
 )
 

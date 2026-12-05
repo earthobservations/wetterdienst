@@ -185,9 +185,10 @@ class DwdKostraResult:
         which version of KOSTRA-DWD it is and which cell (``index_rc``, row, column, the position of its centre and its
         corners), what wetterdienst did to the data and the warnings; the table ``values`` has a row for each
         duration and return period with ``depth_mm``, ``intensity_l_s_ha`` and ``uncertainty_percent`` (left out where
-        the version has none). It holds every field of the REST answer but for ``retrieved_at`` (to the minute), the
-        producer's ``repository`` and ``documentation``, the ``crs`` and the provider's ``name_local`` and
-        ``country``. The grammar is in ``docs/usage/compact.md``.
+        the version has none). It leaves out of the REST answer ``retrieved_at``'s seconds, the producer's
+        ``repository`` and ``documentation``, the ``crs``, the provider's ``name_local`` and ``country`` and the
+        licence's ``name`` (the header has its SPDX identifier and the URL of its terms, as for ``values``); the rest
+        is in the text. The grammar is in ``docs/usage/compact.md``.
 
         Returns:
             The text, UTF-8, ending with a line ``# end rows=N``, N the rows of the table.

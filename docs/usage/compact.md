@@ -868,10 +868,11 @@ notice, a note, a warning, a version, a cell id) come back as they went in.
 **Not carried the way the JSON has it:** `retrieved_at` is the minute (the JSON has the microseconds), the producer's
 `repository` and `documentation` and the `crs` of the block are not written (the same for every answer of the library;
 the positions are WGS 84 degrees, latitude first, as the lines say), the provider's `name_local` and `country` are not
-(the English name and the licence are), `metadata.request`'s `provider` and `network` are the `(dwd/kostra)` of the
+(the English name is) and nor is the licence's `name` (the header has its SPDX identifier and the URL of its terms, as in
+`values`; the name only where there is no identifier), `metadata.request`'s `provider` and `network` are the `(dwd/kostra)` of the
 `provider` line and its empty `parameters`, `periods`, `start`, `end` and `stations` are not written; a column that
 is null in every row is left out; a warning that names a `parameter` its message does not say has it after the message,
-as in every tool. Everything else is in the text.
+as in every tool. The rest is in the text.
 
 | Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
