@@ -760,7 +760,6 @@ _CLI_ONLY_OF = {
     ("values",): {"sql": _NO_SQL_ON_A_SERVER, "sql_values": _NO_SQL_ON_A_SERVER},
     ("interpolate",): {"sql_values": _NO_SQL_ON_A_SERVER},
     ("summarize",): {"sql_values": _NO_SQL_ON_A_SERVER},
-    ("history",): {"format": "history writes JSON only, as REST does without a `format`"},
     ("alerts",): {
         "with_metadata": "writes <file>.metadata.json beside the --target file; a REST answer carries the block always"
     },

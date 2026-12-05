@@ -895,9 +895,10 @@ What a request answers is a result, and the results are what a caller reads:
 - **A values result does not hold the reader** that produced it, so one you keep for a long job keeps
   the stations, their request and the frame alive, but not the reader. `df_stations` names the stations that have values.
 - Every result but the history one has `to_dict`, `to_json`, `to_ogc_feature_collection`, `to_geojson`,
-  `to_csv`, `to_ndjson`, `to_format`, `to_target`, `to_plot` and `to_image`; the history one has `to_dict`, `to_json`
-  and `to_format`, which has JSON and no other format. `StationsResult`, `ValuesResult`, `InterpolatedValuesResult` and
-  `SummarizedValuesResult` have `to_compact` besides, the [compact format](compact.md). They are documented below.
+  `to_csv`, `to_ndjson`, `to_format`, `to_target`, `to_plot` and `to_image`; the history one has `to_dict`, `to_json`,
+  `to_compact` and `to_format`, which has JSON and the compact text and no other format. `StationsResult`, `ValuesResult`,
+  `InterpolatedValuesResult` and `SummarizedValuesResult` have `to_compact` besides, the [compact format](compact.md).
+  They are documented below.
 - **`FormattableResult` is what all of them can do**: a `typing.Protocol` of `to_dict`, `to_json` and `to_format`,
   importable from `wetterdienst.model.result`. The five results satisfy it, and so does the alerts result of
   `dwd/alerts`, without inheriting from it, so a function that writes whatever a request answered annotates its
@@ -950,15 +951,16 @@ format takes is a `TypeError` too, and the formats by surface are in the table o
 | `to_ndjson` | none | none | none |
 | `to_image` | `**kwargs`: `fmt`, `width`, `height`, `scale`, `max_side`, `max_points` | the same | none |
 | `to_plot` | none | none | none |
-| `to_format` | `fmt`, `**kwargs` | the same | `fmt`, `**kwargs`: JSON only |
+| `to_format` | `fmt`, `**kwargs` | the same | `fmt`, `**kwargs`: JSON or compact only |
 
 `indent` defaults to 4 (`True` is 4, `False` or `None` writes the JSON on one line); `with_metadata` and `with_stations` default to `False`.
 `StationsResult`, `ValuesResult`, `InterpolatedValuesResult` and `SummarizedValuesResult` have
 `to_compact(with_metadata=False)` and `to_format("compact")`, [the compact format](compact.md) (an estimate's text is [its
 own tables](compact.md#interpolate-and-summarize): the point, the stations with their distance, the readings and what each
 was made from; that of a stations result is [one table](compact.md#stations), a row for each row of `to_dict()["stations"]`,
-with `with_metadata` adding the parameters): the history result refuses `compact` from `to_format` as an unknown format,
-listing the ones it has. The answer of
+with `with_metadata` adding the parameters). `HistoryResult` and `TimeseriesHistory` (`stations.history()`) have
+`to_compact(with_metadata=False, with_stations=False, sections=None)` as well, and `HistoryResult.to_format("compact")`: a
+table for each section of the history, a row for each record ([History](compact.md#history)). The answer of
 `wetterdienst.ui.providers.get_providers()` is no result, and has `to_compact()` of its own (the [providers
 tables](compact.md#providers)). `Request.discover()`, which is `coverage`, returns a dict and no result: its text is
 `wetterdienst.io.compact.coverage_text(cov, network="dwd/observation")` ([Coverage](compact.md#coverage)).

@@ -506,17 +506,47 @@ def render_compact_estimate(
     return compact_estimate(result, metadata_to_dict(metadata), settings=settings)
 
 
+def compact_history(block: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
+    """Write the histories of an answer as compact text, with the `metadata` block as its JSON has it (GH-4622).
+
+    The same grammar as `compact_values`: which histories the answer holds, and a table for each section of them with
+    a row for each record; the stations of the request where `with_stations` asked for them; the header what the block
+    says (`history_document`). `answer` is what `TimeseriesHistory.to_dict()` gives.
+    """
+    from wetterdienst.io.compact import history_text  # noqa: PLC0415
+
+    return history_text(block, answer["histories"], answer.get("stations"))
+
+
 def render_history(
     stations: StationsResult,
     history: TimeseriesHistory,
     request: HistoryRequest,
     *,
     metadata: ResponseMetadata | None = None,
+    budgeted: bool = False,
 ) -> tuple[str, ResponseMetadata]:
-    """Collect the history of the stations and write it as JSON with the `metadata` block, which is given back too."""
+    """Collect the history of the stations and write it in the format asked for, with the `metadata` block.
+
+    JSON is `{"metadata": ..., "histories": [...]}`; compact is the text of `io.compact` (a table for each section, the
+    block as its header). The block is given back too. A tool's answer, in either format, is `budgeted`: cut to the
+    budget by whole sections, then whole histories, with a note in its block (`ui.budget.fit_history`, GH-4622); the
+    answers of REST, the command line and Python are not.
+    """
     answer = history.to_dict(with_metadata=False, with_stations=request.with_stations, sections=request.sections)
     metadata = metadata or response_metadata(stations, request, rows=len(answer["histories"]))
-    return _json_answer(dict(answer), request, metadata), metadata
+
+    def write(cut: Mapping[str, Any], block: ResponseMetadata) -> str:
+        if request.format == "compact":
+            return compact_history(metadata_to_dict(block), cut)
+        return _json_answer(dict(cut), request, block)
+
+    content = write(answer, metadata)
+    if budgeted:
+        from wetterdienst.ui.budget import fit_history  # noqa: PLC0415
+
+        return fit_history(answer, request.format, content, metadata, write)
+    return content, metadata
 
 
 def render_issues(issues: list[str], metadata: ResponseMetadata, *, pretty: bool = False) -> str:

@@ -88,7 +88,9 @@ def _arguments(tool: str, parameters: Any, **more: Any) -> dict[str, Any]:  # no
         else:
             arguments[name] = _tools()[tool].input_schema["properties"][name].get("enum", ["x"])[0]
     if "format" in schema["properties"]:
-        arguments["format"] = "csv"
+        # the stand-in answers a csv whatever the format; `history` has no csv (json and compact only)
+        formats = schema["properties"]["format"].get("enum", ["csv"])
+        arguments["format"] = "csv" if "csv" in formats else formats[0]
     return {**arguments, **more}
 
 

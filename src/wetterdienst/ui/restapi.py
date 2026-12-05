@@ -158,6 +158,7 @@ from wetterdienst.ui.limits import (
 from wetterdienst.ui.mcp import (
     COVERAGE_TOOL_FORMAT,
     ESTIMATE_TOOL_FORMAT,
+    HISTORY_TOOL_FORMAT,
     KOSTRA_TOOL_FORMAT,
     PROVIDERS_TOOL_FORMAT,
     STATION_IDS_TOOL_FORMAT,
@@ -3378,11 +3379,27 @@ def summarize(
     return _answer(content, request.format, metadata)
 
 
+#: `/api/history` answers JSON, and with `format=compact` the compact text (GH-4622): one body, as the tool's
+_HISTORY_RESPONSES: dict[int | str, dict[str, Any]] = {
+    **_revalidatable(last_modified=False),
+    200: {
+        **_revalidatable(last_modified=False)[200],
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 history\n# provider: ...\n\n## histories\nstation_id,resolution,"
+                "dataset\n02564,daily,climate_summary\n\n## history geography\nvalid_from,valid_to,...\n",
+            },
+        },
+    },
+}
+
+
 @router.get(
     "/history",
     response_model=_HistoryWithMetadataDict,
     tags=[TAG_STATIONS],
-    responses=_revalidatable(last_modified=False),
+    responses=_HISTORY_RESPONSES,
 )
 def history(
     request: Annotated[HistoryRequest, Query()],
@@ -3394,7 +3411,15 @@ def history(
     its lifetime, for auditing station changes. This is NOT weather or measurement history: for past
     measurements use the stations -> values workflow with a `timestamp` or interval. Requires provider,
     network, parameters and either `stations` ids or all=true.
+
+    With `format=compact` the same data is a text (see the compact format in the documentation): a header with the
+    provider, the licence and the warnings, `histories` (which station and dataset each history is of) and a table for
+    each section (`history geography`, `history parameter`, ...) with a row for each record, a fraction of the
+    characters of the JSON. A tool answers compact when a call gives no `format`.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
+        request = request.model_copy(update={"format": HISTORY_TOOL_FORMAT})
     begin_response()
 
     api = _get_timeseries_api(request.provider, request.network, history=True)
@@ -3424,20 +3449,29 @@ def history(
         raise _logged_server_error(e, "acquire history provider") from e
 
     try:
-        content, metadata = render_history(stations_, history_provider, request)
+        content, metadata = render_history(
+            stations_, history_provider, request, budgeted=is_tool_request(http_request.scope)
+        )
     except Exception as e:
         raise _logged_server_error(e, "collect station history") from e
     if not metadata.counts.rows or metadata.warnings:
         # an empty history, or one that came with warnings, may be a source that answered nothing for the moment, or
         # ids left out: the next request can give another, so it is not kept (a listing that came back empty is a
         # `file-skipped` warning, a station with no file in a listing that is there is the source's answer)
-        return _answer(content, "json", metadata)
+        return _answer(content, request.format, metadata)
+    retrieved = metadata.retrieved_at
+    if request.format == "compact":
+        from wetterdienst.io.compact import retrieved_text  # noqa: PLC0415
+
+        # the text of the header, to the minute, which the entity tag leaves out as it leaves out the JSON's
+        retrieved = retrieved_text(retrieved)
     return cached_json(
         http_request,
         content,
         cache_control=HISTORY_CACHE_CONTROL,
-        ignoring=[metadata.retrieved_at],
+        ignoring=[retrieved],
         headers=response_headers(metadata),
+        media_type=_MEDIA_TYPES.get(request.format, "application/json"),
     )
 
 

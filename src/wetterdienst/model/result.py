@@ -1640,6 +1640,41 @@ def history_to_json(
     return dumps_json(data, indent=json_indent(indent))
 
 
+def history_to_compact(
+    stations: StationsResult,
+    histories: Iterable[History],
+    *,
+    with_metadata: bool = False,
+    with_stations: bool = False,
+    sections: AbstractSet[str] | None = None,
+) -> str:
+    """Format station histories as compact text, from the dictionary `history_to_dict` has (GH-4622).
+
+    Raises:
+        ExportRefusedError: The stations are those of a request that the registry of Wetterdienst does not name, so
+            there is no provider to describe in the header.
+
+    """
+    from wetterdienst.api import Wetterdienst  # noqa: PLC0415
+    from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
+    from wetterdienst.ui.render import compact_history  # noqa: PLC0415
+    from wetterdienst.ui.response_metadata import metadata_to_dict, result_metadata  # noqa: PLC0415
+
+    provider, _, network = Wetterdienst._network_of(type(stations.request)).partition("/")  # noqa: SLF001
+    if not network:
+        msg = (
+            "A history has no provider to describe, which the compact format carries in its header; "
+            "it needs the result of a request that the registry of Wetterdienst names"
+        )
+        raise ExportRefusedError(msg)
+    answer = history_to_dict(stations, histories, with_stations=with_stations, sections=sections)
+    # built once the histories are read, so that the warnings of the read are in it
+    block = result_metadata(
+        stations, provider=provider, network=network, heavy=with_metadata, rows=len(answer["histories"])
+    )
+    return compact_history(metadata_to_dict(block), answer)
+
+
 @dataclass(frozen=True, kw_only=True, eq=False)
 class HistoryResult(_EqualByFields):
     """Result class for history data: how one station and dataset changed over time."""
@@ -1692,26 +1727,60 @@ class HistoryResult(_EqualByFields):
             indent=indent,
         )
 
-    def to_format(self, fmt: str, **kwargs: Any) -> str:  # noqa: ANN401
-        """Format the history in the format asked for, which is JSON: the only format a history has.
+    def to_compact(
+        self,
+        *,
+        with_metadata: bool = False,
+        with_stations: bool = False,
+        sections: AbstractSet[str] | None = None,
+    ) -> str:
+        """Format the history as compact text, with the one history in its tables (GH-4622).
 
-        Like `to_format` of the other results, it takes the one set of arguments a caller builds for every format and
-        gives `to_json` those it takes (`with_metadata`, `with_stations`, `sections`, `indent`).
+        The header says the provider, the licence, the credit line, what wetterdienst did to the data and the
+        warnings; the tables hold every field of `to_dict()`: which history it is, and a row for each record of each
+        section. The grammar is in `docs/usage/compact.md`.
 
         Args:
-            fmt: The format, `json` in any case
-            **kwargs: Arguments for `to_json`, of which it is given those it takes
+            with_metadata: Add the parameters with what they are relative to, as a table.
+            with_stations: Add the stations of the request as a table.
+            sections: The sections of the history to keep (name, parameter, device, geography, missing_data), all of
+                them when not given.
 
         Returns:
-            The history as JSON, as `to_json` has it.
+            The text, UTF-8, ending with a line `# end rows=N`, N the histories.
 
         Raises:
-            UnknownFormatError: `fmt` is not `json`; a history is no table, so there is no CSV. It is a `KeyError` and
+            ExportRefusedError: The result has no provider to describe (a request the registry does not name).
+
+        """
+        return history_to_compact(
+            self.stations,
+            [self.history],
+            with_metadata=with_metadata,
+            with_stations=with_stations,
+            sections=sections,
+        )
+
+    def to_format(self, fmt: str, **kwargs: Any) -> str:  # noqa: ANN401
+        """Format the history in the format asked for, which is JSON or the compact text: the two a history has.
+
+        Like `to_format` of the other results, it takes the one set of arguments a caller builds for every format and
+        gives `to_json` or `to_compact` those it takes (`with_metadata`, `with_stations`, `sections`, `indent`).
+
+        Args:
+            fmt: The format, `json` or `compact` in any case
+            **kwargs: Arguments for `to_json` or `to_compact`, of which it is given those it takes
+
+        Returns:
+            The history as JSON, as `to_json` has it, or as compact text, as `to_compact` has it.
+
+        Raises:
+            UnknownFormatError: `fmt` is neither; a history is no table, so there is no CSV. It is a `KeyError` and
                 a `ValueError`.
             TypeError: An argument that is the name of none of the arguments any format takes, and not `sections`.
 
         """
-        return render_data_format(self, fmt, kwargs, only=("json",), also=("sections",))
+        return render_data_format(self, fmt, kwargs, only=("json", "compact"), also=("sections",))
 
 
 def _estimate_to_compact(result: InterpolatedValuesResult | SummarizedValuesResult, *, with_metadata: bool) -> str:

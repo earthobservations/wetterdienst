@@ -356,6 +356,14 @@ _CoverageFormatField = Annotated[
         "parameter), a fraction of the characters of the JSON."
     ),
 ]
+# of the history request, whose answer has two formats: the JSON and the compact text (GH-4622)
+_HistoryFormatField = Annotated[
+    Literal["json", "compact"],
+    Field(
+        description="Output format: `json`, or `compact`, a text with a table for each section of the history (a row "
+        "for each record), a fraction of the characters of the JSON."
+    ),
+]
 _PrettyField = Annotated[bool, Field(description="Pretty-print JSON/GeoJSON output.")]
 _WidthField = Annotated[int | None, Field(gt=0, description="Width of the rendered chart image in pixels.")]
 _HeightField = Annotated[int | None, Field(gt=0, description="Height of the rendered chart image in pixels.")]
@@ -1378,6 +1386,7 @@ class HistoryRequest(_RefusesRenamedParameters):
     with_metadata: _WithMetadataField = False
     with_stations: _WithStationsField = False
 
+    format: _HistoryFormatField = "json"
     pretty: _PrettyField = False
 
     @model_validator(mode="after")
