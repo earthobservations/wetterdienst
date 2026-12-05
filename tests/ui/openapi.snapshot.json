@@ -5446,7 +5446,7 @@
           "Stations"
         ],
         "summary": "History",
-        "description": "Return a station's metadata history -- how the station itself changed over time (not weather).\n\nProvides the record of a station's name, position, sensors/devices and data-gap sections across\nits lifetime, for auditing station changes. This is NOT weather or measurement history: for past\nmeasurements use the stations -> values workflow with a `timestamp` or interval. Requires provider,\nnetwork, parameters and either `stations` ids or all=true.",
+        "description": "Return a station's metadata history -- how the station itself changed over time (not weather).\n\nProvides the record of a station's name, position, sensors/devices and data-gap sections across\nits lifetime, for auditing station changes. This is NOT weather or measurement history: for past\nmeasurements use the stations -> values workflow with a `timestamp` or interval. Requires provider,\nnetwork, parameters and either `stations` ids or all=true.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the licence and the warnings, `histories` (which station and dataset each history is of) and a table for\neach section (`history geography`, `history parameter`, ...) with a row for each record, a fraction of the\ncharacters of the JSON. A tool answers compact when a call gives no `format`.",
         "operationId": "history_api_history_get",
         "parameters": [
           {
@@ -5598,6 +5598,22 @@
             "description": "Include the queried stations' metadata block in the output."
           },
           {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "compact"
+              ],
+              "type": "string",
+              "description": "Output format: `json`, or `compact`, a text with a table for each section of the history (a row for each record), a fraction of the characters of the JSON.",
+              "default": "json",
+              "title": "Format"
+            },
+            "description": "Output format: `json`, or `compact`, a text with a table for each section of the history (a row for each record), a fraction of the characters of the JSON."
+          },
+          {
             "name": "pretty",
             "in": "query",
             "required": false,
@@ -5618,6 +5634,12 @@
                 "schema": {
                   "$ref": "#/components/schemas/_HistoryWithMetadataDict"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 history\n# provider: ...\n\n## histories\nstation_id,resolution,dataset\n02564,daily,climate_summary\n\n## history geography\nvalid_from,valid_to,...\n"
               }
             },
             "headers": {
