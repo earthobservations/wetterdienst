@@ -432,45 +432,38 @@ def test_a_tool_request_without_a_format_is_the_text_and_one_that_asks_for_json_
     assert _rest(None).headers["content-type"].startswith("application/json")
 
 
-# --- no cut ----------------------------------------------------------------------------------------------------------
+# --- the sizes --------------------------------------------------------------------------------------------------
 
 
-def test_a_long_answer_is_not_cut_in_either_format(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The route and the tool never cut the cells: 60 cells are 60 rows, and no `answer-truncated` is told."""
-    serve(monkeypatch, {"KONRAD3D_20261117T221500.xml": real_cells_scan(60)})
+def _json_size(**params: Any) -> int:  # noqa: ANN401
+    """Count the JSON of the route as a tool's structured content has it: `{"result": <JSON>}`, compact."""
+    body = _rest("json", **params).json()
+    return len(json.dumps({"result": body}, ensure_ascii=False, separators=(",", ":")))
 
-    text = _tool_call({}).structured_content["result"]
-    as_json = _tool_call({"format": "json"}).structured_content["result"]
 
-    parsed = parse(text)
-    assert parsed.end == "rows=60"
-    assert len(parsed.table("cells").rows) == len(as_json["cells"]) == 60
-    assert parsed.get("warnings") == "none"
-    assert "answer-truncated" not in text
-    assert len(text) > 40_000
+def _compact_size(**params: Any) -> int:  # noqa: ANN401
+    """Count the compact text of the tool as its structured content has it: `{"result": <text>}`."""
+    return len(json.dumps(_tool_call(params).structured_content, ensure_ascii=False, separators=(",", ":")))
 
 
 def test_the_text_is_much_smaller_than_the_json_of_the_same_scan(monkeypatch: pytest.MonkeyPatch) -> None:
     """Measured as a tool's structured content has it: the text as `{"result": <text>}`, the JSON as FastMCP has it.
 
     The numbers of `docs/usage/compact.md`: a scan with no cell (the real file of 2026-11-15), and the cells of the real
-    scan of 2026-11-17, each with an outline of dozens of vertices and a track of 12 positions, 1, 2 and 20 of them.
+    scan of 2026-11-17, each with an outline of dozens of vertices and a track of 12 positions, 1, 2 and 20 of them. The
+    JSON is that of the route, which is not cut (a tool's is, and is smaller than 40,000 characters then).
     """
-
-    def size(arguments: dict[str, Any]) -> int:
-        return len(json.dumps(_tool_call(arguments).structured_content, ensure_ascii=False, separators=(",", ":")))
-
     monkeypatch.setattr(
         "wetterdienst.provider.dwd.storm_cells.api._now", lambda: dt.datetime(2026, 11, 15, 22, 25, tzinfo=UTC)
     )
     serve(monkeypatch, {"KONRAD3D_20261115T222000.xml": EMPTY_SCAN})
     # the JSON has `retrieved_at` to the microsecond, which the clock of this module (`_NOW`) has not: 7 characters
-    assert (size({"format": "json"}) + 7, size({})) == (1514, 886)
+    assert (_json_size() + 7, _compact_size()) == (1514, 886)
     monkeypatch.setattr(
         "wetterdienst.provider.dwd.storm_cells.api._now", lambda: dt.datetime(2026, 11, 17, 22, 19, tzinfo=UTC)
     )
     for count, sizes in ((2, (9367, 5062)), (20, (80065, 38038))):
         serve(monkeypatch, {"KONRAD3D_20261117T221500.xml": real_cells_scan(count)})
-        assert (size({"format": "json"}) + 7, size({})) == sizes, count
+        assert (_json_size() + 7, _compact_size()) == sizes, count
     serve(monkeypatch, {"KONRAD3D_20261117T221500.xml": real_cells_scan(20)})
-    assert size({"track": False, "geometry": "centroid"}) < 0.3 * size({"format": "json"})
+    assert _compact_size(track=False, geometry="centroid") < 0.3 * _json_size()

@@ -220,10 +220,11 @@ the window a 400; a feed that cannot be read a 502 and one that cannot be reache
 
 ## MCP
 
-The tool `storm_cells` is the route. Its answer is **not cut** to the 40,000 characters of an MCP answer
-([the size of an answer](../../../../usage/mcp.md#the-size-of-an-answer)): ask for a place, a point with `distance` or a box,
-and for a long list `track=false` (1.6 KB a cell) and `geometry=centroid` (a point, not an outline of a few hundred to two
-thousand characters), which make 30 cells fit.
+The tool `storm_cells` is the route, and its answer is cut to the 40,000 characters of an MCP answer
+([the size of an answer](../../../../usage/mcp.md#the-size-of-an-answer)) by whole cells, the most severe first, each with its track,
+with an `answer-truncated` warning that says how many are returned. Ask for a place, a point with `distance` or a box, and for a long
+list `track=false` (1.6 KB a cell) and `geometry=centroid` (a point, not an outline of a few hundred to two thousand characters). The
+route, the command line and Python answer every cell.
 
 ## License
 

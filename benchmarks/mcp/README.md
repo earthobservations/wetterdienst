@@ -853,7 +853,7 @@ read from the stations the subject itself got listed, not from a call of yours).
      answers compact too (GH-4622): the header has the `reference_time` of the scan and `retrieved: <minute> (source updated <minute>)`
      (the `$subject_snapshot` of `storm-cells-munich` is that minute: a scan is 4 to 10 minutes older than it, so it names the same scan), the
      warnings are header lines, and the tables are `cells` (a row for each cell, the unit the end of the column name, `outline_lat_lon`) and
-     `track`; the tool is never cut, and `bench.py` reads no `storm_cells` answer.
+     `track`; a tool's answer is cut to the budget by whole cells, the most severe first (`answer-truncated` warning), and `bench.py` reads no `storm_cells` answer.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

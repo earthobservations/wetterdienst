@@ -561,18 +561,23 @@ def compact_storm_cells(result: DwdStormCellsResult, block: ResponseMetadata) ->
     return storm_cells_text(metadata_to_dict(block), result.to_dict())
 
 
-def render_storm_cells(result: DwdStormCellsResult, fmt: str, *, pretty: bool = False) -> tuple[str, ResponseMetadata]:
+def render_storm_cells(
+    result: DwdStormCellsResult,
+    fmt: str,
+    *,
+    pretty: bool = False,
+    metadata: ResponseMetadata | None = None,
+) -> tuple[str, ResponseMetadata]:
     """Write the thunderstorm cells in the format asked for, the JSON formats with the `metadata` block.
 
     A GeoJSON `FeatureCollection` holds the block as a foreign member (RFC 7946 6.1) next to its `reference_time`; CSV
     has no place for it, so a CSV answer carries it in the headers alone (`response_headers`); compact is the text of
-    `io.compact` (the cells and their tracks as two tables, the block as its header). The answer is never cut to the
-    budget of an MCP tool (`ui.budget`): its description asks for a place, and `track` and `geometry` make a long list
-    small.
+    `io.compact` (the cells and their tracks as two tables, the block as its header). `metadata` is the block, where the
+    caller has built it (a tool's answer cut to the budget carries its note, `ui.budget.fit_storm_cells`).
     """
     from wetterdienst.provider.dwd.storm_cells import DwdStormCellsRequest  # noqa: PLC0415
 
-    metadata = storm_cells_metadata(DwdStormCellsRequest, result.df.height, result.data_updated_at)
+    metadata = metadata or storm_cells_metadata(DwdStormCellsRequest, result.df.height, result.data_updated_at)
     if fmt == "csv":
         return result.to_csv(), metadata
     if fmt == "compact":

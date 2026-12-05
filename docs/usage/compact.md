@@ -926,11 +926,20 @@ outline of dozens of vertices and the 12 positions of a real one. The JSON of a 
 characters more than a test's fixed clock. The cells are most of both: a scan with no cell is the header alone, and the outline and
 the 12 positions are three quarters of a cell, which is why `track=false` and `geometry=centroid` shrink a long list the most.)
 
-**A tool's answer is not cut**, as its JSON is not (`storm_cells` is not among the tools of the 40,000 characters,
-[the size of an answer](mcp.md#the-size-of-an-answer)): a cell of the real scans is about 1,900 characters of text and 3,900 of
-JSON, so about 20 cells fit the 40,000 characters of the budget in the text and 10 in the JSON, and a longer answer is the one a
-client may save to a file instead of handing it to the model. Without a place that is every cell of Germany; the tool's description
-asks for a point and a distance or a box, and for `track=false` or `geometry=centroid` for a long list.
+**A tool's answer is cut by whole cells** to [the budget](mcp.md#the-size-of-an-answer), in the text as in the JSON (the route, the
+command line and Python answer every cell): the cells that fit, the most severe first (cells of one severity in the order of the
+answer), returned in the order of the answer, each with its `track` rows (the rows of a cell that is left out go with it). A real cell
+is about 1,900 characters of text and 3,900 of JSON, so of 100 cells the 40,000 characters keep 20 as text and 9 as JSON. An answer that
+fits is whole, with no room kept for a note. The note is the warning `answer-truncated`, a line of the header (a warning of the JSON's
+`metadata`), and `# end rows=` counts the cells returned:
+
+```text
+# warning answer-truncated: The answer was cut to stay within 40,000 characters: the 20 most severe of 100 cells are returned, each with its track, in the order of the answer. The 80 left out are of severity 1. To see them, ask for a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`) or `min_severity` for fewer cells, `geometry=centroid` or `track=false` for smaller ones.
+```
+
+(the JSON's note adds `; format=compact is smaller`). Where even the most severe cell with the note is over the budget it is kept, and the
+note starts `The answer was cut as far as it goes and is still over 40,000 characters` and says so. Without a place that is every cell
+of Germany; the tool's description asks for a point and a distance or a box.
 
 ## Reading it
 

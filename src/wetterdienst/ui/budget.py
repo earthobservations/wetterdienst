@@ -4,8 +4,9 @@
 
 The answers it holds are those of `values`, `stations`, `interpolate`, `summarize`,
 `station_ids` (`fit_station_ids`: the stations that fit, with a note), `coverage` (which is no rows but nested:
-`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513) and `alerts` (`fit_alerts`,
-GH-4338: a warning is mostly polygon and areas, which go first, then the least severe warnings).
+`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513), `storm_cells`
+(`fit_storm_cells`, GH-4622: the most severe cells whole, with their tracks) and `alerts` (`fit_alerts`, GH-4338: a
+warning is mostly polygon and areas, which go first, then the least severe warnings).
 
 An assistant reads a tool's answer in its context, and a client saves one of more than 50,000 characters to a file
 instead of handing it over (Claude Code does, whatever its tokens). Two calls spilled in the transcripts: a forecast
@@ -76,6 +77,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.group_statistics import SeriesStatistics, StatisticsPlan, StatisticsResult
     from wetterdienst.model.result import InterpolatedValuesResult, SummarizedValuesResult, ValuesResult
     from wetterdienst.provider.dwd.alerts.api import DwdWeatherAlertResult
+    from wetterdienst.provider.dwd.storm_cells.api import DwdStormCellsResult
     from wetterdienst.ui.core import InterpolationRequest, StationsRequest, SummaryRequest, ValuesRequest
     from wetterdienst.ui.response_metadata import ResponseMetadata, StationIdsMetadata, StatisticsMetadata
 
@@ -1219,6 +1221,101 @@ def fit_statistics(
         best = 1
     body, block, _ = tried[best]
     log.info(f"Cut a statistics answer of {total} groups to {best} to stay within the budget.")
+    return body, block
+
+
+# --- storm cells --------------------------------------------------------------------------------------------------
+
+#: what a note advises where a cut answer of `storm_cells` is to be narrowed: the options of the route, a place first
+_NARROWER_CELLS = (
+    "a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`) or `min_severity` for "
+    "fewer cells, `geometry=centroid` or `track=false` for smaller ones"
+)
+
+
+def _most_severe_first(df: pl.DataFrame) -> list[int]:
+    """Give the positions of the rows of `df`: the most severe cell first, one of no severity last, ties as they are."""
+    ranked = (
+        df.select("severity")
+        .with_row_index("position")
+        .sort(["severity", "position"], descending=[True, False], nulls_last=True)
+    )
+    return ranked["position"].to_list()
+
+
+def _storm_cells_note(*, shown: int, left_out: pl.DataFrame, fmt: str, honest: bool = False) -> str:
+    """Write the note of a cut `storm_cells` answer: how many cells are returned, what is left out, how to ask for less.
+
+    `left_out` are the rows of the cells that are not returned: their severity says what is lost.
+    """
+    total = shown + left_out.height
+    head = _head(honest=honest)
+    advice = "ask for " + _NARROWER_CELLS + ("; `format=compact` is smaller" if fmt == "json" else "")
+    if left_out.is_empty():
+        return f"{head}the only cell, with its outline and track, is more than that. To make it smaller, {advice}."
+    which = "the most severe of" if shown == 1 else f"the {shown:,} most severe of"
+    text = f"{head}{which} {total:,} cells {'is' if shown == 1 else 'are'} returned, each with its track"
+    text += ", and it alone with this note is more than that" if honest else ", in the order of the answer"
+    severities = left_out["severity"].drop_nulls()
+    kind = ""
+    if not severities.is_empty():
+        low, high = severities.min(), severities.max()
+        kind = f" of severity {low}" if low == high else f" of severity {low} to {high}"
+    left = left_out.height
+    return f"{text}. The {left:,} left out {'is' if left == 1 else 'are'}{kind}. To see them, {advice}."
+
+
+def fit_storm_cells(
+    result: DwdStormCellsResult,
+    fmt: str,
+    content: str | bytes,
+    metadata: ResponseMetadata,
+    render: Callable[[DwdStormCellsResult, ResponseMetadata], str],
+) -> tuple[str | bytes, ResponseMetadata]:
+    """Cut a `storm_cells` tool answer to the budget by whole cells, the most severe first, in any format (GH-4622).
+
+    A cell is a row of its own, its outline and its forecast track, which go with it: a real cell is 1,900 characters of
+    compact text and 3,900 of JSON, so about 20 and 10 of them fit, and a day of storms has hundreds. The answer is
+    unchanged where it fits, with no room kept for a note. Otherwise the most cells that fit are kept, the most severe
+    first (cells of one severity in the order of the answer), and returned in the order of the answer. The
+    `answer-truncated` warning of the block (a line of the compact header, a warning of the JSON's `metadata`) says how
+    many of how many cells are returned, the severity of those left out and how to ask for fewer. Where not even the
+    most severe cell fits, it is kept and the note says that the answer is still over the budget. `render` writes the
+    answer of a cut result with the block it is given.
+    """
+    if _size_in(content, fmt, metadata) <= ANSWER_BUDGET or result.df.is_empty():
+        return content, metadata
+    df = result.df
+    order = _most_severe_first(df)
+    total = len(order)
+    tried: dict[int, tuple[str, ResponseMetadata, int]] = {}
+
+    def attempt(count: int, *, honest: bool = False) -> bool:
+        kept = sorted(order[:count])
+        left_out = df[sorted(order[count:])]
+        note = _storm_cells_note(shown=count, left_out=left_out, fmt=fmt, honest=honest)
+        block = metadata.model_copy(
+            update={
+                "counts": metadata.counts.model_copy(update={"rows": count}),
+                "warnings": [*metadata.warnings, ResponseWarning(code=ANSWER_TRUNCATED, message=note)],
+            }
+        )
+        cut = type(result)(df[kept], result.reference_time, result.data_updated_at)
+        body = render(cut, block)
+        tried[count] = (body, block, _size_in(body, fmt, block))
+        return tried[count][2] <= ANSWER_BUDGET
+
+    best = None
+    if total > 1:
+        # from the size of the whole answer, which the cells are cut from
+        guess = max(1, total * ANSWER_BUDGET // _size_in(content, fmt, metadata))
+        best = _largest(1, total - 1, attempt, guess)
+    if best is None:
+        # not even the most severe cell fits: it is kept, and the note says the answer is still over the budget
+        attempt(1, honest=True)
+        best = 1
+    body, block, _ = tried[best]
+    log.info(f"Cut a storm cells answer of {total} cells to {best} to stay within the budget.")
     return body, block
 
 

@@ -87,6 +87,7 @@ from wetterdienst.ui.budget import (
     fit_station_ids,
     fit_stations,
     fit_statistics,
+    fit_storm_cells,
     fit_values,
 )
 from wetterdienst.ui.caching import (
@@ -3584,6 +3585,15 @@ def storm_cells(
         raise _failure(e, request, "get storm cells") from e
 
     content, metadata = render_storm_cells(result, request.format, pretty=request.pretty)
+    if is_tool_request(http_request.scope):
+        # an assistant reads the answer in its context: cut to the budget by whole cells, with a note (GH-4622)
+        content, metadata = fit_storm_cells(
+            result,
+            request.format,
+            content,
+            metadata,
+            lambda cut, block: render_storm_cells(cut, request.format, pretty=request.pretty, metadata=block)[0],
+        )
     return _answer(content, request.format, metadata)
 
 

@@ -79,7 +79,7 @@ the command line and Python are unchanged.
 | `glossary` | `/api/v1/glossary` | what a parameter means and the unit it comes back in |
 | `auth` | `/api/v1/auth` | whether the credentials the server holds are accepted by one provider |
 | `alerts` | `/api/v1/alerts` | the weather warnings of DWD: all of Germany unless given a place (`latitude` and `longitude`, or `name`), so pass it |
-| `storm_cells` | `/api/v1/storm-cells` | the thunderstorm cells of DWD, now or within the last 48 hours: all of Germany unless given a point and `distance` (km) or a box (`left`, `bottom`, `right`, `top`), so pass one; `track=false` and `geometry=centroid` keep a long list short. The answer is not cut. It answers `compact` where a call gives no `format` (a table of the cells and one of their forecast positions, every warning a header line); `format=json` gives the JSON |
+| `storm_cells` | `/api/v1/storm-cells` | the thunderstorm cells of DWD, now or within the last 48 hours: all of Germany unless given a point and `distance` (km) or a box (`left`, `bottom`, `right`, `top`), so pass one; `track=false` and `geometry=centroid` keep a long list short. The answer is cut to the budget by whole cells, the most severe first. It answers `compact` where a call gives no `format` (a table of the cells and one of their forecast positions, every warning a header line); `format=json` gives the JSON |
 | `kostra` | `/api/v1/kostra` | the design rainfall of DWD (KOSTRA-DWD: return periods of heavy rain) for a point in Germany: the depth, intensity and uncertainty of a rain by duration and return period, from the `version` 2020 (the default) or 2010R (the previous one: DWD's depth, intensity derived from it). Pass a `duration` (minutes, one of 22) and a `return_period` (years) for the one value you need: without them it reads 22 files and answers 198 rows. A point outside Germany and its border is refused |
 | `station_ids` | `/api/v1/station-ids` | one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it, as a list with the provider, network, `station_id` and which id matched, see [Find a station by id](station_ids.md). It asks the station list of every network that declares id columns at once (`provider` and `network` are optional filters that ask fewer): about 9 s the first time, longer on a slow day (the tool's description says so), then about a second. A network that cannot be read, or needs a key the server does not hold, is left out and named in a warning; the answer is cut to the budget like `stations`'s. It answers `compact` where a call gives no `format` (the stations, the providers with their licences and the networks that were asked as tables, every warning a header line); `format=json` gives the JSON |
 | `statistics` | `/api/v1/statistics` | how many, how much or the mean per year, month, day or hour (frost days a year, the coldest winter, the rainfall of each July), counted on the server: `aggregate` (`count`, `mean`, `sum`, `min`, `max`, `earliest`, `latest`), `by`, `filter`, `sort` and `first`, see [Statistics](restapi.md#statistics). Every group says how many values it has and should have (`searched`, `expected`), and `complete`: a group with a gap, a year that is not over or a year the window cuts has no `mean` or `sum` and is warned of. A tool lists 20 series at most. It cannot find runs (the longest dry spell), moving windows (the wettest 3-day total), percentiles or medians, and says so instead of estimating them, unless the values of a short window fit in one `values` answer. The answer is cut to the budget like `values`'s, keeping the first groups; `over_groups` and `metadata.search.totals` (in the compact text the `over_groups` table and the `search_totals` line) cover all of them |
@@ -145,8 +145,8 @@ table with `provider`, `network`, `station_id` and the ids in every row, the pro
 warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87;
 that of `storm_cells` is 35 to 80 % smaller (a scan with no cell 886 characters against 1,514, two cells of DWD's real scan 5,062 against 9,367, 20 cells 38,038
 against 80,065): the cells are one table with their id, severity and measures in every row and the outline as `outline_lat_lon`, the forecast positions another,
-every warning is a line of the header, [Storm cells](compact.md#storm-cells). The answer is still not cut, so a long list (a cell of DWD's real scans is about 1,900 characters of text and 3,900 of JSON, so about 20 cells fit against 10) is
-over the 40,000 characters of the budget and a client may save it to a file: pass a place and `track=false` or `geometry=centroid`.
+every warning is a line of the header, [Storm cells](compact.md#storm-cells). A cell of DWD's real scans is about 1,900 characters of text and 3,900 of JSON, so
+of 100 of them the 40,000 characters keep the 20 most severe as text and 9 as JSON ([below](#the-size-of-an-answer)).
 A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `storm_cells`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
 `station_ids`, `storm_cells`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the
@@ -265,7 +265,7 @@ before now, answers no row and says so. The REST API, the command line and Pytho
 
 An assistant reads the answer of a tool in its context, and Claude Code saves a result of more than 50,000 characters to
 a file instead of handing it over (it counts characters, not tokens). So the answer of `values`, `stations`,
-`interpolate`, `summarize`, `statistics`, `station_ids`, `coverage` and `alerts` is held to **40,000 characters** of what the client receives, in
+`interpolate`, `summarize`, `statistics`, `station_ids`, `storm_cells`, `coverage` and `alerts` is held to **40,000 characters** of what the client receives, in
 `json`, `geojson`, `csv`, `ndjson` and `compact`: for JSON the answer as the client gets it, `metadata` and `with_metadata`
 included, and for `csv` and `ndjson` the structured content as JSON: the sentence of the tool, which carries the
 licence and the note below, and the body, each newline and quote of it written as the escape it is there; for
@@ -288,6 +288,13 @@ An answer over the budget is cut, not refused, and says so:
   rows, in the compact text as in the JSON: the table ends where the budget did, its end line counts the rows kept, the
   `selection` line of the header still says how many stations matched, and the `answer-truncated` warning is a header
   line. An answer is whole only if it would also fit with that note, so a larger `rank` never keeps fewer stations.
+- **`storm_cells`** keeps whole cells, the most severe first (cells of one severity in the order of the answer), and returns them in the
+  order of the answer: a cell's outline and its `track` go with it, in the JSON and in the compact text (the `track` rows of the cells left
+  out are gone). A cell of DWD's real scans is about 1,900 characters of text and 3,900 of JSON: 100 of them are cut to 20 as text and 9 as
+  JSON. The `answer-truncated` warning (a line of the compact header, a warning of `metadata`) says how many of how many cells are returned,
+  the severity of those left out and how to ask for fewer (a place, `min_severity`, `geometry=centroid`, `track=false`). A fitting answer is
+  whole, with no room kept for the note, and a cell that alone is more than the budget is kept, the note saying that the answer is still over
+  it. REST, the command line and Python answer every cell.
 - **`values`** with `filter`, `sort`, `first` or `by` (see [Choose the rows](restapi.md#choose-the-rows)) has the rows of
   its own order (`max_rows` has cut it already if it was given, and the `rows-capped` warning says so) and is cut in it: the first rows are kept, so with `sort=-value` the highest, and the
   `answer-truncated` note says how many of how many rows matched and how many values were searched. `metadata.search`
