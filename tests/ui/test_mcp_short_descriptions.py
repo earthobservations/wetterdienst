@@ -50,8 +50,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: default is the compact text too: 117 more, and 29,725 with the one of `coverage`: 109 more, GH-4513, and 29,784 with
 #: the one of `statistics`: 59 more, GH-4513; 26,601 once the tools dropped 12 options, GH-4318, and 26,652 with the one
 #: of `station_ids`: 51 more, GH-4622, and 26,776 with the `format` of `history`: 124 more, GH-4622, and 26,848 with the
-#: one of `kostra`: 72 more). Raise it only for a text a model needs
-CEILING = 26_848
+#: one of `kostra`: 72 more, and 26,918 with the `format` of `glossary`, which had none: 70 more, GH-4622). Raise it
+#: only for a text a model needs
+CEILING = 26_918
 
 
 def _rest_description(tool: str, option: str) -> str:

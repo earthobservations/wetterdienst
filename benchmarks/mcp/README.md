@@ -860,6 +860,10 @@ read from the stations the subject itself got listed, not from a call of yours).
      `# column: value` line), and the `cell`, its `corners`, the terms and the warnings in the header; the `pick` of a `ground_truth_value`
      of `kostra-hamburg-100-year-hour` (the `depth_mm` and `intensity_l_s_ha` of the row for 60 minutes and 100 years) works from that row.
      `bench.py` reads no `kostra` answer. The judge's own call of the case is the CLI with `--format csv`, which is unchanged.
+     The tool `glossary` answers compact too (GH-4622): a table `parameters` with `name`, `unit_type`, `unit` and `unit_symbol` in every row
+     (`aggregation` and `description` are a `# column: value` line where every row has one value), the warnings in the header; the
+     `ground_truth` of `glossary-temperature-air-mean-2m` is read from the command line (JSON), so it is not affected. `bench.py` reads no
+     `glossary` answer.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

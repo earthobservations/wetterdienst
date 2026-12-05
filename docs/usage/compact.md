@@ -4,15 +4,15 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513), `station_ids`, `kostra` and `history` (GH-4622); the other
+`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513), `station_ids`, `kostra`, `history` and `glossary` (GH-4622); the other
 tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact`, `GET /api/history?...&format=compact` and `GET /api/kostra?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids`, `history` and `kostra`: one body as their JSON is) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst history ... --format=compact`, `wetterdienst kostra ... --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `HistoryResult.to_compact()` of a history result and `stations.history().to_compact()` for the histories of every station; `DwdKostraResult.to_compact()` (or `to_format("compact")`) of `DwdKostraRequest(...).query()` |
-| MCP | the `values`, `stations`, `statistics`, `station_ids`, `kostra`, `history`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact`, `GET /api/history?...&format=compact`, `GET /api/kostra?...&format=compact` and `GET /api/glossary?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids`, `history`, `kostra` and `glossary`: one body as their JSON is) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst history ... --format=compact`, `wetterdienst kostra ... --format=compact`, `wetterdienst glossary ... --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `HistoryResult.to_compact()` of a history result and `stations.history().to_compact()` for the histories of every station; `DwdKostraResult.to_compact()` (or `to_format("compact")`) of `DwdKostraRequest(...).query()`; `wetterdienst.ui.core.get_glossary_compact(parameter=..., unit_type=..., limit=...)` for `glossary` (it has no result; it begins its own response, so a renamed name is told; `wetterdienst.io.compact.glossary_text(entries, warnings)` is the writer, the warnings an argument) |
+| MCP | the `values`, `stations`, `statistics`, `station_ids`, `kostra`, `history`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -1007,6 +1007,77 @@ notice of the version and the note of what wetterdienst did, about 1,300 charact
 of JSON for the 198 rows of 2020 (21,107 for the 162 of 2010R), so it fits [the budget](mcp.md#the-size-of-an-answer) of
 40,000 characters in either format as it is; `tests/ui/test_compact_kostra.py` holds that.
 
+## Glossary
+
+`glossary` says what a parameter means and which unit its values come back in. Its JSON is a bare list of entries with the
+same six keys each (`name`, `unit_type`, `unit`, `unit_symbol`, `description` and `aggregation`, null for a plain name), no
+`metadata` block, so the compact text is a header of the warnings and one table of the parameters.
+
+```text
+# wetterdienst-compact/1 glossary
+# warnings: none
+
+## parameters
+# aggregation: mean
+name,unit_type,unit,unit_symbol,description
+temperature_air_mean_2m,temperature,degree_celsius,°C,Mean air temperature at 2 m above ground.
+temperature_air_mean_2m_last_24h,temperature,degree_celsius,°C,Mean air temperature at 2 m above ground over the preceding 24 hours.
+temperature_air_mean_2m_yesterday,temperature,degree_celsius,°C,Mean air temperature at 2 m above ground on the previous day.
+
+# end rows=3
+```
+
+(`parameter=temperature_air_mean_2m&limit=3`, the case `glossary-temperature-air-mean-2m` of the benchmark.) **Everything a
+call copies out of the answer is a cell of a row**: the `name` (what ends `<resolution>/<dataset>/<name>` in `parameters`),
+and `unit_type` and `unit` (the quantity and the unit's name that `unit_targets` is written from) and `unit_symbol`, which
+are in every row and never an attribute, even where every row has the same (a filter by `unit_type` lists one quantity).
+As in `stations`, a column that is null in every row is left out (`aggregation` of a list of plain names, where a row has
+null there) and a value every row of two or more has is an attribute `# column: value` under the heading (`aggregation`
+of a list of means, as above), never a filter; a null is an empty cell. Every key of an entry is text, so a text that
+reads as a number or a bool (`1`, `true`, `1e3`) is a JSON string, as in the provider's own columns of `stations`, and so is
+one that holds a comma, a quote, a backslash or a line break, or starts with `#`.
+
+**The header** is the warnings only, one `warning <code>: <message>` line each or `warnings: none`, as for `values`. The
+JSON has no `metadata` block and nothing but the entries, so the text has no `counts`, `retrieved` or terms: the entries
+are counted by the end line, and what a glossary entry is (the library's own vocabulary) has no provider and no licence.
+A name that was renamed finds the entries of its new name, which the JSON tells in a `Deprecation` header that a tool's
+answer does not carry: the text has it as the warning `deprecated-parameter`. An answer with no entry (nothing matches)
+is the header and the end line `# end rows=0`, no table; `/api/glossary` answers 200 for it too.
+
+**Not carried the way the JSON has it:** nothing is left out. A key the JSON has is a column or an attribute of the table,
+or null in every row. The order of the entries is that
+of the JSON. `tests/test_compact_glossary.py` and `tests/ui/test_compact_glossary.py` read the text back with a reader
+that shares no code with the writer and get the JSON entry by entry (the whole table, a search by name, every `unit_type`,
+an empty answer, the warnings); random entries with hostile text in every field (a name, a unit, a description, a forged
+line, a number or a bool) come back as they went in.
+
+| Call | tool JSON | tool compact | |
+| --- | --- | --- | --- |
+| `parameter=temperature_air_mean_2m&limit=3` (the case `glossary-temperature-air-mean-2m` of the benchmark) | 628 | 523 | -17 % |
+| `parameter=temperature_air_mean_2m&limit=1` (one entry: the header and the column line are the most) | 195 | 258 | +32 % |
+| `parameter=radiation` (12 entries) | 3,878 | 3,093 | -20 % |
+| `unit_type=pressure` (14) | 3,492 | 2,527 | -28 % |
+| `unit_type=speed` (23) | 4,764 | 3,062 | -36 % |
+| `parameter=temperature` (209) | 45,552 | 28,803 | -37 % |
+| no filter (656) | 149,838 | 97,392 | -35 % |
+
+(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
+on, without the spaces the REST API writes. Measured over the table of canonical parameters of this version, which needs
+no network and no stub.) Over every run of a dozen entries of the table the text is 19 to 42 % smaller; one entry alone
+is 11 to 36 % larger (the header and the column line, about 90 characters, are more than the keys of one entry), two are
+1 to 11 % smaller.
+
+A tool's `glossary` answer is cut to [the budget](mcp.md#the-size-of-an-answer) in both formats, after whole entries (the
+first of the table, in its order), and is whole where it fits, with no room kept for the note of a cut of it. The whole
+table is over 40,000 characters in either format: a tool returns the first 256 of 656 entries as text and the first 171
+as JSON. The note is the warning `answer-truncated` of the header (`# warning answer-truncated: ...`); the JSON is a bare
+list with no `metadata` block, so there it is the start of the first entry's `description`, as for `coverage`. It says how
+many of how many entries are returned and how to get the rest: for a JSON answer whose request is whole as text
+(`unit_type=temperature`, `parameter=temperature`), to ask for `format=compact`; otherwise to narrow the request with
+`parameter`, and with `unit_type` where the request has none (`limit` keeps only the first entries). An entry that alone
+is over the budget is kept, and its note says how many entries are returned and left out. REST, the command line and
+Python are never cut.
+
 ## Reading it
 
 A reader needs the lines and the cells, and nothing else:
@@ -1020,7 +1091,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids`, `history` and `kostra`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids`, `history`, `kostra` and `glossary`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

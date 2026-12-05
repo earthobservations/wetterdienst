@@ -217,7 +217,7 @@ def test_the_502_of_every_tool_names_the_formats_of_that_tool() -> None:
     assert answers["interpolate"][0].endswith("interpolate answers json, geojson, csv or compact.")
     assert answers["summarize"][0].endswith("summarize answers json, geojson, csv or compact.")
     assert answers["values"][0].endswith("values answers json, geojson, csv, ndjson or compact.")
-    assert answers["glossary"][0].endswith("glossary answers json.")
+    assert answers["glossary"][0].endswith("glossary answers json or compact.")
     assert "ndjson" not in answers["interpolate"][0] + answers["summarize"][0] + answers["station_ids"][0]
 
 
@@ -289,7 +289,7 @@ def test_a_tool_refused_before_its_route_is_unframed_and_unchanged() -> None:
     """The refusals of the middleware are `ToolError`s of ours, which FastMCP passes on as they are."""
     assert (
         _tool_error("glossary", {"foo": 1})
-        == "foo is not an argument of glossary, which takes limit, parameter and unit_type"
+        == "foo is not an argument of glossary, which takes format, limit, parameter and unit_type"
     )
     assert _tool_error("no_such_tool", {}) == "Unknown tool: 'no_such_tool'"
     # the text of a refused chart format is held where charts are (`test_restapi_plotting.py`)

@@ -235,6 +235,9 @@ Usage: wetterdienst glossary [OPTIONS]
   override. `aggregation` is what the name says the value is relative to its interval (`mean`,
   `max`, `sum`, ...), null for a plain name; `coverage` has the one of each parameter of a network.
 
+  With --format=compact the same data is a text: a header and a table of the parameters, a row for
+  each.
+
 Options:
   --parameter TEXT                Match canonical parameter names containing this text, e.g.
                                   radiation.
@@ -242,6 +245,10 @@ Options:
                                   Restrict to one quantity, e.g. temperature.
   --limit INTEGER RANGE           Return at most this many entries; the full vocabulary runs to
                                   several hundred parameters.  [x>=1]
+  --format [json|compact]         Output format: json, or compact (a header and a table of the
+                                  parameters with a row for each: a fifth to two fifths smaller than
+                                  the JSON for a dozen entries or more, larger for a single one).
+                                  Default: json
   --debug BOOLEAN                 Log at debug level. Default: false
   --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
                                   with --debug. Default: false

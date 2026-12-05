@@ -116,6 +116,11 @@ STATION_IDS_TOOL_FORMAT = "compact"
 #: the compact text holds in a fifth to three quarters of the characters of the JSON, with every depth and its unit
 KOSTRA_TOOL_FORMAT = "compact"
 
+#: the same for the `glossary` tool (GH-4622): a table of parameters, a row each, which the compact text holds in a
+#: fifth to two fifths fewer characters than the JSON for a dozen entries or more (a single entry in more: 11 to 36 %
+#: more), every name and unit a call copies included
+GLOSSARY_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
@@ -123,6 +128,7 @@ _TOOL_FORMAT_DEFAULTS = {
     "statistics": STATISTICS_TOOL_FORMAT,
     "history": HISTORY_TOOL_FORMAT,
     "station_ids": STATION_IDS_TOOL_FORMAT,
+    "glossary": GLOSSARY_TOOL_FORMAT,
     "kostra": KOSTRA_TOOL_FORMAT,
     "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
@@ -596,6 +602,12 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "format",
+        "glossary",
+        "7a656dabcfab",
+        f"Default of this tool: {GLOSSARY_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
         "kostra",
         "695e1d39153a",
         "`compact` is a text of a header and one table, a fifth to three quarters of the JSON. "
@@ -865,7 +877,7 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     """Leave a tool's `format` its data formats, and give the tools of `_TOOL_FORMAT_DEFAULTS` the default of their own.
 
     The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
-    `stations`, `station_ids`, `kostra`, `coverage`, `providers`, `statistics`, `history`, `interpolate` and
+    `stations`, `station_ids`, `glossary`, `kostra`, `coverage`, `providers`, `statistics`, `history`, `interpolate` and
     `summarize` the constant of each (GH-4513, GH-4622), which their routes answer for a tool's request that gives no
     `format`; the schema and the description say so for the model.
     """
@@ -1174,7 +1186,7 @@ credentials.""",
     ),
     _ToolDescription(
         "glossary",
-        "34dd06bbfc23",
+        "815b3b5a7d21",
         """\
 Look up what a parameter measures and which unit it is returned in.
 
@@ -1188,7 +1200,10 @@ The quality marks of the sources (`quality`, `quality_wind`, ...) are not parame
 offers); the unit is the one a values request would return, including any `unit_targets` override. `aggregation` \
 is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`, ...), `null` \
 for a plain name that states none: it is the canonical value, `coverage` has each provider's and the \
-`timestamp_position`.""",
+`timestamp_position`.
+
+Answers compact text by default (format=json for the JSON): a table of the parameters. An answer over 40,000 \
+characters is cut.""",
     ),
     _ToolDescription(
         "auth",

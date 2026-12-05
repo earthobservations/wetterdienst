@@ -208,10 +208,10 @@ take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([
 of a values result (`ValuesResult`), of an interpolated or a summarized one and of a history result (`HistoryResult`, and
 `TimeseriesHistory` for the histories of every station), and by `to_format("compact")` of the results; the history route,
 command and tool offer it too (`format=compact`, `--format compact`: see [Compact format](compact.md#history)), and so do
-`providers`, `coverage`, `statistics`, `station-ids` and `kostra`, whose answers
+`providers`, `coverage`, `statistics`, `station-ids`, `kostra` and `glossary`, whose answers
 (`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`, `StatisticsResult.to_compact()`,
-`StationIdSearchResult.to_compact()` and `DwdKostraResult.to_compact()`: none is a
-result of this page, and the statistics and station-ids results have no `to_format`, that of `kostra` renders `json`, `csv` and `compact`) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
+`StationIdSearchResult.to_compact()`, `DwdKostraResult.to_compact()` and `wetterdienst.io.compact.glossary_text()`: none is a
+result of this page, and the statistics and station-ids results have no `to_format`, that of `kostra` renders `json`, `csv` and `compact`, nor has the glossary a result) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
 
 The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a
 small `typing.Protocol` of `to_dict`, `to_json` and `to_format`, so that one function can write them all (the radar

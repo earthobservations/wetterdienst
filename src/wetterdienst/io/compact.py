@@ -2151,3 +2151,62 @@ def kostra_document(block: Mapping[str, Any], answer: Mapping[str, Any]) -> Docu
 def kostra_text(block: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
     """Write the answer of the `kostra` tool as compact text (`kostra_document`, `render`)."""
     return render(kostra_document(block, answer))
+
+
+# -------------------------------------------------------------------------------------------------------- glossary
+
+#: the keys of an entry of the glossary, in the order of the table: the name a call copies first, the long text last
+_GLOSSARY_COLUMNS = ("name", "unit_type", "unit", "unit_symbol", "aggregation", "description")
+#: the columns that stay in every row, never lifted into an attribute of the table (a table of one row has no attribute
+#: at all): the name, which says which parameter a row is, and the quantity with its unit, which a caller copies out of
+#: a row (`unit_type` and the unit's name are what `unit_targets` takes), as the ids of `station_ids` are
+_GLOSSARY_IDENTITY = frozenset({"name", "unit_type", "unit", "unit_symbol"})
+
+
+def _glossary_cell(value: object) -> str:
+    """Write one cell of the glossary: nothing for a null (`aggregation` of a plain name), else the text.
+
+    Every key of an entry is text, so a text that reads as a number or a bool is a JSON string, as in the provider's own
+    columns of `stations`: a cell that is a number is a number, and none here is.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, str) and _reads_as_number(value):
+        return quote(value)
+    return cell(value)
+
+
+def glossary_document(entries: Sequence[Mapping[str, Any]], warnings: Sequence[Mapping[str, Any]] = ()) -> Document:
+    """Build the answer of the `glossary` tool: the header and one table, `parameters`, a row for each entry (GH-4622).
+
+    Args:
+        entries: The JSON of `/api/glossary` as a list of dicts (`get_glossary()`): `name`, `unit_type`, `unit`,
+            `unit_symbol`, `description` and `aggregation` (null for a plain name).
+        warnings: The warnings of the request (`recorded_warnings()`): an old name of a renamed parameter, searched by
+            its new name, is told as `deprecated-parameter`. The JSON carries it in a header the tool does not pass on.
+
+    Everything the JSON holds is here, in the grammar of `stations` and `coverage`: a key that is null in every row is
+    no column (a row lacks it: null), and a key with one value in every row of two or more, but for the `name` and the
+    quantity with its unit (`unit_type`, `unit`, `unit_symbol`: each row keeps them, as a call copies them), is an
+    attribute `# <column>: <value>` under the heading, which is that column's value in every row (`aggregation` of
+    a search by `unit_type` that holds only means). The header tells every warning, one line each, or `warnings: none`;
+    the last line (`# end rows=N`) counts the entries. An answer with no entry has no table.
+
+    """
+    cells = {key: [_glossary_cell(entry.get(key)) for entry in entries] for key in _GLOSSARY_COLUMNS}
+    present = [key for key in _GLOSSARY_COLUMNS if any(cells[key])]
+    lifted = [
+        key for key in present if len(entries) > 1 and key not in _GLOSSARY_IDENTITY and len(set(cells[key])) == 1
+    ]
+    shown = [key for key in present if key not in lifted]
+    header = _warning_lines({"warnings": warnings})
+    tables = []
+    if entries:
+        rows = [[cells[key][i] for key in shown] for i in range(len(entries))]
+        tables.append(Table("parameters", shown, rows, [(key, cells[key][0]) for key in lifted]))
+    return Document("glossary", header, tables, len(entries))
+
+
+def glossary_text(entries: Sequence[Mapping[str, Any]], warnings: Sequence[Mapping[str, Any]] = ()) -> str:
+    """Write the answer of the `glossary` tool as compact text (`glossary_document`, `render`)."""
+    return render(glossary_document(entries, warnings))

@@ -37,7 +37,12 @@ from wetterdienst.metadata.unit_type import UnitType
 from wetterdienst.model.plausibility_modes import CHECKS, default_mode, forecast_note, hard_means
 from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
-from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, begin_response, log_counted_warnings
+from wetterdienst.util.response_warnings import (
+    RESPONSE_WARNING_RECORD,
+    begin_response,
+    log_counted_warnings,
+    recorded_warnings,
+)
 from wetterdienst.util.ui import read_list
 from wetterdienst.util.url import ConnectionString, file_target_path, redact_password
 
@@ -96,6 +101,7 @@ def _deferred(module: str, name: str) -> Callable[..., Any]:
 if TYPE_CHECKING:
     # the real functions to a type checker, which holds a call to their signatures, a misspelled keyword included
     from wetterdienst.ui.core import (
+        compact_glossary,
         get_auth,
         get_glossary,
         get_interpolate,
@@ -106,6 +112,7 @@ if TYPE_CHECKING:
         set_logging_level,
     )
 else:
+    compact_glossary = _deferred("wetterdienst.ui.core", "compact_glossary")
     get_auth = _deferred("wetterdienst.ui.core", "get_auth")
     get_glossary = _deferred("wetterdienst.ui.core", "get_glossary")
     get_interpolate = _deferred("wetterdienst.ui.core", "get_interpolate")
@@ -700,6 +707,15 @@ coverage_format_opt = click.option(
     default="json",
     help="Output format: json, or compact (a header and a table for each dataset with a row for each parameter, "
     "a fraction of the characters of the JSON). Default: json",
+)
+# of `glossary`, whose answer is JSON or the compact text (GH-4622)
+glossary_format_opt = click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["json", "compact"], case_sensitive=False),
+    default="json",
+    help="Output format: json, or compact (a header and a table of the parameters with a row for each: a fifth to "
+    "two fifths smaller than the JSON for a dozen entries or more, larger for a single one). Default: json",
 )
 # the size of a chart, for --format of html, png, jpg, svg or pdf
 width_opt = click.option("--width", type=click.IntRange(min=1), help="Width of a rendered chart in pixels.")
@@ -2047,11 +2063,13 @@ def auth(
     type=click.IntRange(min=1),
     help="Return at most this many entries; the full vocabulary runs to several hundred parameters.",
 )
+@glossary_format_opt
 @debug_opt
 def glossary(
     parameter: str | None,
     unit_type: UnitType | None,
     limit: int | None,
+    fmt: str,
     debug: bool,  # noqa: FBT001
 ) -> None:
     """Look up what a parameter measures and which unit it is returned in.
@@ -2059,10 +2077,13 @@ def glossary(
     The unit shown is the one a values request would return, including any WD_TS_UNIT_TARGETS
     override. `aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...),
     null for a plain name; `coverage` has the one of each parameter of a network.
+
+    With --format=compact the same data is a text: a header and a table of the parameters, a row for each.
     """
     from wetterdienst import Settings
 
     _apply_log_level(debug=debug)
+    begin_response()
 
     # a malformed server setting is refused by its variable, as it is for the other commands
     Settings()
@@ -2071,6 +2092,11 @@ def glossary(
     if not entries:
         # an empty list is an answer, as `/api/glossary`'s 200 is, and no failure (GH-2635)
         log.warning("No parameter matches the given filters.")
+
+    if fmt.lower() == "compact":
+        # the text ends with its own newline: the bytes are those the REST API sends
+        _echo(compact_glossary(entries, recorded_warnings()), newline=False)
+        return
 
     # ensure_ascii=False so unit symbols print as °C and J/cm² rather than escapes; this command
     # exists to show them
