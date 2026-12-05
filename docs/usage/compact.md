@@ -861,7 +861,7 @@ line, a number or a bool) come back as they went in.
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the table of canonical parameters of this version, which needs
-no network and no stub.) Over every run of a dozen entries of the table the text is 19 to 43 % smaller; one entry alone
+no network and no stub.) Over every run of a dozen entries of the table the text is 19 to 42 % smaller; one entry alone
 is 11 to 36 % larger (the header and the column line, about 90 characters, are more than the keys of one entry), two are
 1 to 11 % smaller.
 

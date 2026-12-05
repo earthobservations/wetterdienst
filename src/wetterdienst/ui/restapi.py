@@ -2088,7 +2088,7 @@ def glossary(
     if is_tool_request(http_request.scope):
         # an assistant reads the answer in its context: cut to the budget after whole entries, the note a warning of
         # the text's header and, in the JSON, the start of the first `description` (GH-4622)
-        entries, warnings = fit_glossary(entries, request.format, warnings)
+        entries, warnings = fit_glossary(entries, request.format, warnings, unit_type=request.unit_type)
     if request.format == "compact":
         return cached_json(
             http_request,

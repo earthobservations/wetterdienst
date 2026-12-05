@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from typing import get_args
 
 import pytest
 from click.testing import CliRunner
@@ -20,6 +21,7 @@ from fastapi.testclient import TestClient
 
 from wetterdienst import Wetterdienst
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE
+from wetterdienst.metadata.unit_type import UnitType
 from wetterdienst.model.metadata import ParameterModel, is_quality_flag
 from wetterdienst.ui import restapi
 from wetterdienst.ui.cli import cli
@@ -105,23 +107,29 @@ def test_cli_answers_the_union() -> None:
 
 
 def test_mcp_answers_the_union() -> None:
-    """The MCP tool `glossary` lists the names of the union, the first that fit its budget (as JSON, GH-4622).
+    """The MCP tool `glossary`, asked for each quantity in turn, lists every name the networks offer (GH-4622).
 
-    The tool's default is the compact text, and its answer is cut to 40,000 characters after whole entries
-    (`tests/ui/test_mcp_budget_glossary.py`): the names it lists are the first of the union, in its order.
+    A call without a filter is cut to the budget after whole entries (`tests/ui/test_mcp_budget_glossary.py`), so the
+    union is the answers per `unit_type`, each read back from the compact text (which fits whole for every quantity).
     """
     pytest.importorskip("fastmcp")
     from fastmcp import Client  # noqa: PLC0415
 
+    from tests.compact_reader import glossary as read_glossary  # noqa: PLC0415
+    from tests.compact_reader import parse  # noqa: PLC0415
     from wetterdienst.ui.mcp import build_mcp_server  # noqa: PLC0415
 
-    async def _call() -> object:
+    async def _call() -> list[object]:
         async with Client(build_mcp_server(restapi.app)) as mcp:
-            return (await mcp.call_tool("glossary", {"format": "json"})).structured_content
+            return [
+                (await mcp.call_tool("glossary", {"unit_type": unit_type})).structured_content["result"]
+                for unit_type in get_args(UnitType)
+            ]
 
-    answer = asyncio.run(_call())
-    entries = answer["result"] if isinstance(answer, dict) and "result" in answer else answer
-    names = _names(entries)
-    assert names
-    assert names == _names(get_glossary())[: len(names)]
-    assert set(names) <= _offered()
+    names: list[str] = []
+    for unit_type, text in zip(get_args(UnitType), asyncio.run(_call()), strict=True):
+        parsed = parse(text)
+        assert parsed.get("warnings") == "none", unit_type
+        names += _names(read_glossary(parsed)["entries"])
+    assert len(names) == len(set(names))
+    assert set(names) == _offered()

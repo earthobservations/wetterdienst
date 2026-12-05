@@ -1178,7 +1178,7 @@ for a plain name that states none: it is the canonical value, `coverage` has eac
 `timestamp_position`.
 
 Answers compact text by default (format=json for the JSON): a table of the parameters. An answer over 40,000 \
-characters is cut (`answer-truncated`).""",
+characters is cut.""",
     ),
     _ToolDescription(
         "auth",
