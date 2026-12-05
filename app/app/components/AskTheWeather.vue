@@ -2,17 +2,22 @@
 import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
+import type { SavedPlace } from '~/utils/saved-places'
 import { DateTime } from 'luxon'
+import SavedPlaces from '~/components/SavedPlaces.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
-import { PLACE_NETWORK, placeOf, townPlace } from '~/composables/usePlace'
+import { DEFAULT_PLACE, draftOfPlace, PLACE_NETWORK, placeOf, placeOfEntry, townPlace, townTooFar } from '~/composables/usePlace'
 import { queryOfChoice, queryOfPress, queryWith, readChoices, readExplicit } from '~/utils/ask/chip'
 import { chipIdOf, chipOf, CHIPS } from '~/utils/ask/registry'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_QUERY_KEYS, placeOfQuery, queryOfPlace } from '~/utils/place-link'
+import { PLACE_REACH_KM } from '~/utils/place-stations'
+import { originOf, pinnedPosition } from '~/utils/saved-places'
 
 // Ask the weather (GH-3518): the questions people bring to a weather service, as suggestions on the home page, each
 // answered here from live data (components/AnswerPanel.vue) and leading into the tool that holds that data, filled in.
-// All about one place, a DWD station, which the reader can change (the place button opens a search of stations).
+// All about one place, a DWD station, which the reader can change (the place button opens a search of stations), or choose from
+// the places they saved (GH-4618, `SavedPlaces`: the default one is where the page starts, where the link names none).
 // Each question is one definition (utils/ask/chip.ts, the registry in utils/ask/registry.ts): nothing here is about one
 // of them.
 //
@@ -25,6 +30,7 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { place, setPlace } = usePlace()
+const saved = useSavedPlaces()
 const { questionText } = useQuestions()
 
 const question = computed(() => chipIdOf(route.query.ask))
@@ -65,15 +71,32 @@ watch(question, async (id) => {
   answer.value?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 })
 
-// A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and kept as the
-// reader's place
+// What puts a place on the page is one action at a time (GH-4618): a link, a choice in the search or the list, the page's start at the default
+// entry, "Use my location". Each takes the next ticket (`claim`) as it begins, and an answer whose ticket is no longer the latest is dropped
+// whole: it sets no place (so it takes nothing out of the browser either) and no status, and the button names the place chosen last.
+let latestPlace = 0
+/** The town of the link, or the default entry at the page's start, is being looked up: no question is asked about the place before it, which is not its */
+const townPending = ref(false)
+/** The name of the default entry that the page starts at while its station is looked up: the button names it, not the place before */
+const startingName = ref('')
+function claim(): number {
+  townPending.value = false
+  startingName.value = ''
+  return ++latestPlace
+}
+
+// A link that names a place (`?place=02564`) asks about that station: it is looked up once, by its id, and is the
+// place of the visit (it writes nothing)
 const placeFailed = ref(false)
 watch(() => route.query.place, async (id) => {
   if (typeof id !== 'string' || !/^\w+$/.test(id) || id === place.value.id)
     return
+  const ticket = claim()
   placeFailed.value = false
   try {
     const response = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, stations: id }, ...API_FETCH })
+    if (ticket !== latestPlace)
+      return
     const found = response.stations?.[0] ? placeOf(response.stations[0]) : null
     if (found)
       setPlace(found)
@@ -81,7 +104,8 @@ watch(() => route.query.place, async (id) => {
       placeFailed.value = true
   }
   catch {
-    placeFailed.value = true
+    if (ticket === latestPlace)
+      placeFailed.value = true
   }
 }, { immediate: true })
 
@@ -95,18 +119,22 @@ const townProblem = ref(false)
 const townProblemName = ref('')
 /** How many of the stations nearest to a town are asked for, to find the nearest one that still reports: twenty reach past a cluster of closed ones, and a town whose twenty nearest are all closed has none */
 const TOWN_CANDIDATES = 20
-/** The town of the link is being looked up: no question is asked about the place before it, which is not the town's */
-const townPending = ref(false)
-async function resolveTown(town: PlaceInLink): Promise<boolean> {
+/**
+ * Looks up the station nearest to a town and makes the town the place with it: true; false where there is none; null where the answer is
+ * stale (`ticket` is no longer the latest) and was dropped. `label` is the reader's name for it (a renamed entry), the town's own name is `town.name`.
+ */
+async function resolveTown(town: PlaceInLink, ticket: number, label?: string): Promise<boolean | null> {
   const response = await $fetch<{ stations: Station[] }>('/api/stations', {
     // the nearest stations, the nearest first: the nearest one may have stopped reporting, and the town's station is the nearest that still does
     query: { ...PLACE_NETWORK, latitude: town.latitude, longitude: town.longitude, rank: TOWN_CANDIDATES },
     ...API_FETCH,
   })
+  if (ticket !== latestPlace)
+    return null
   const found = townPlace(town, response.stations ?? [])
   if (!found)
     return false
-  setPlace(found)
+  setPlace(label && label !== town.name ? { ...found, name: label, origin: town.name } : found)
   return true
 }
 watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.query.placeRegion].join('\n'), async () => {
@@ -114,20 +142,25 @@ watch(() => [route.query.lat, route.query.lon, route.query.placeName, route.quer
   if (!named)
     return
   const current = place.value
-  // the town that is the place already is not looked up again
-  if (current.town && current.name === named.name && Math.abs(current.latitude - named.latitude) < 0.00006 && Math.abs(current.longitude - named.longitude) < 0.00006)
+  // the town that is the place already is not looked up again (a renamed entry's own name is the link's)
+  if (current.town && (current.origin ?? current.name) === named.name && Math.abs(current.latitude - named.latitude) < 0.00006 && Math.abs(current.longitude - named.longitude) < 0.00006)
     return
+  const ticket = claim()
   townProblem.value = false
   townProblemName.value = named.name
   townPending.value = true
   try {
-    townProblem.value = !(await resolveTown(named))
+    const found = await resolveTown(named, ticket)
+    if (found !== null)
+      townProblem.value = !found
   }
   catch {
-    townProblem.value = true
+    if (ticket === latestPlace)
+      townProblem.value = true
   }
   finally {
-    townPending.value = false
+    if (ticket === latestPlace)
+      townPending.value = false
   }
 }, { immediate: true })
 
@@ -160,6 +193,7 @@ watch(position, (now) => {
 }, { flush: 'sync' })
 async function onPosition(point: { latitude: number, longitude: number }) {
   const mine = ++locateRequest
+  const ticket = claim()
   locating.value = true
   locatedText.value = ''
   locateProblem.value = ''
@@ -168,7 +202,7 @@ async function onPosition(point: { latitude: number, longitude: number }) {
       query: { ...PLACE_NETWORK, latitude: point.latitude, longitude: point.longitude, rank: 1 },
       ...API_FETCH,
     })
-    if (mine !== locateRequest)
+    if (mine !== locateRequest || ticket !== latestPlace)
       return
     const found = response.stations?.[0] ? placeOf(response.stations[0]) : null
     if (!found) {
@@ -183,7 +217,7 @@ async function onPosition(point: { latitude: number, longitude: number }) {
       void router.replace({ query: queryWithChanges({ place: null, ...NO_TOWN }) }).catch(() => {})
   }
   catch {
-    if (mine === locateRequest)
+    if (mine === locateRequest && ticket === latestPlace)
       locateProblem.value = t('location.lookupFailed')
   }
   finally {
@@ -198,28 +232,115 @@ const placeOpen = ref(false)
 const placeHold = useModalDialogHold(placeOpen)
 const placeButton = ref<HTMLButtonElement | null>(null)
 function onPlace(chosen: { id: string }) {
+  claim()
   placeOpen.value = false
   placeFailed.value = false
   townProblem.value = false
   void router.replace({ query: queryWithChanges({ place: chosen.id, ...NO_TOWN }) }).catch(() => {})
 }
 
-/** A town found by its name (OpenStreetMap's search, GH-3791) is chosen: it becomes the place of the questions, with the station nearest to it, and is in the link */
-async function onTown(match: PlaceMatch) {
+/**
+ * A town (found by its name, OpenStreetMap's search, GH-3791, or a saved one) is chosen: it becomes the place of the questions, with the station nearest to it,
+ * and is in the link, by its own name (`town.name`; `label` is the reader's name for a saved one, which is shown and never put in a link). True where
+ * the town is the place now.
+ */
+async function chooseTown(town: PlaceInLink, label?: string): Promise<boolean> {
   placeOpen.value = false
+  const ticket = claim()
   placeFailed.value = false
   townProblem.value = false
-  const town: PlaceInLink = { name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) }
   townProblemName.value = town.name
+  townPending.value = true
+  let found: boolean | null
   try {
-    townProblem.value = !(await resolveTown(town))
+    found = await resolveTown(town, ticket, label)
   }
   catch {
-    townProblem.value = true
+    found = ticket === latestPlace ? false : null
   }
-  if (!townProblem.value)
+  if (found === null || ticket !== latestPlace)
+    return false
+  townPending.value = false
+  townProblem.value = !found
+  if (found)
     void router.replace({ query: queryWithChanges({ place: null, ...queryOfPlace(town) }) }).catch(() => {})
+  return found
 }
+function onTown(match: PlaceMatch) {
+  return chooseTown({ name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) })
+}
+
+// ---- the saved places (GH-4618) ----------------------------------------------------------------------------------
+
+/** What of the place of the questions can be saved: not the station of the reader's own position, which is no entry */
+const saveCandidates = computed(() => {
+  const draft = draftOfPlace(place.value)
+  return draft ? [draft] : []
+})
+
+/**
+ * An entry of the saved places is chosen: a station of DWD's observations is the place as it is; a town, or a station of another network,
+ * has its position used for the station of DWD's observations nearest to it (the answers name it and how far it is, and say so where none
+ * is within reach), looked up as a link's town is. The link names that one place by its own name, never the reader's rename, and nothing of the
+ * list. True where the entry is the place now (`writeLink` false: the start of the page, which writes no link).
+ */
+async function applyEntry(entry: SavedPlace, writeLink = true): Promise<boolean> {
+  const direct = placeOfEntry(entry)
+  if (direct) {
+    claim()
+    placeFailed.value = false
+    townProblem.value = false
+    setPlace(direct)
+    if (writeLink)
+      void router.replace({ query: queryWithChanges(direct.town ? { place: null, ...queryOfPlace({ ...direct, name: direct.origin ?? direct.name }) } : { place: direct.id, ...NO_TOWN }) }).catch(() => {})
+    return true
+  }
+  const town: PlaceInLink = { name: originOf(entry), region: entry.region, ...pinnedPosition(entry.latitude, entry.longitude) }
+  const label = entry.name === town.name ? undefined : entry.name
+  if (writeLink)
+    return chooseTown(town, label)
+  const ticket = claim()
+  townProblemName.value = town.name
+  startingName.value = entry.name
+  townPending.value = true
+  try {
+    const found = await resolveTown(town, ticket, label)
+    if (found === null)
+      return false
+    townProblem.value = !found
+    return found
+  }
+  catch {
+    if (ticket === latestPlace)
+      townProblem.value = true
+    return false
+  }
+  finally {
+    if (ticket === latestPlace) {
+      townPending.value = false
+      startingName.value = ''
+    }
+  }
+}
+/** An entry chosen in the dropdown: it is the default once it is the place, not before (a lookup that finds no station, or is overtaken, changes nothing of the list) */
+async function onSavedChoose(entry: SavedPlace) {
+  if (await applyEntry(entry))
+    saved.setDefault(entry.id)
+}
+
+// The page starts at the default entry where the link names no place and nothing else has been chosen in the visit: an entry that
+// needs a look-up of its station (a town saved in another tool) holds the questions back, as a link's town does
+if (import.meta.client && toRaw(place.value) === DEFAULT_PLACE && saved.defaultPlace.value && !placeOfEntry(saved.defaultPlace.value) && !route.query.place && !placeOfQuery(route.query))
+  void applyEntry(saved.defaultPlace.value, false)
+
+/** Where the place of the questions is a town: the station it is read at and how far it is, in a line (the answers say it too), and that none is near where none is */
+const stationLine = computed(() => {
+  const near = place.value.town?.station
+  if (!near)
+    return ''
+  const args = { place: place.value.name, station: `${near.name} (${near.id})`, distance: formatDistance(near.distanceKm, locale.value), reach: PLACE_REACH_KM }
+  return townTooFar(place.value) ? t('ask.far', args) : t('ask.stationUsed', args)
+})
 </script>
 
 <template>
@@ -244,7 +365,7 @@ async function onTown(match: PlaceMatch) {
         @click="placeOpen = true"
       >
         <UIcon name="i-ph-map-pin" class="size-4 shrink-0" aria-hidden="true" />
-        <span class="truncate">{{ place.name }}</span>
+        <span class="truncate">{{ startingName || place.name }}</span>
         <span class="sr-only">– {{ t('ask.placeChange') }}</span>
         <UIcon name="i-ph-caret-down" class="size-4 shrink-0 text-muted" aria-hidden="true" />
       </button>
@@ -252,6 +373,13 @@ async function onTown(match: PlaceMatch) {
       <span v-if="placeFailed" class="text-sm text-error" role="status">{{ t('ask.placeNotFound') }}</span>
       <span v-if="townProblem" class="text-sm text-error" role="status" data-testid="town-problem">{{ t('ask.townNoStation', { place: townProblemName }) }}</span>
     </div>
+
+    <!-- in the tree from the start, so that the station a town is read at, and how far it is, is announced when it is known -->
+    <p class="text-sm text-muted empty:sr-only" :class="stationLine && !townPending ? 'mt-2' : ''" role="status" aria-live="polite" data-testid="place-station-line">
+      {{ townPending ? '' : stationLine }}
+    </p>
+
+    <SavedPlaces class="mt-3" :candidates="saveCandidates" @choose="onSavedChoose" />
 
     <UseMyLocation class="mt-3" :resolving="locating" :status="locatedText" :problem="locateProblem" @position="onPosition" />
 
