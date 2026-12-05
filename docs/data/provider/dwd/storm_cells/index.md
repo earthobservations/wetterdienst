@@ -170,7 +170,8 @@ result.to_dict()                    # {"reference_time": ..., "cells": [...]}, t
 result.to_ogc_feature_collection()  # GeoJSON FeatureCollection, geometry = the outline, + reference_time
 result.to_geojson()                 # GeoJSON string
 result.to_csv()                     # CSV, a row per cell, the geometry and the track as JSON text
-result.to_format("GeoJSON", indent=2, with_metadata=True)  # "json", "geojson" or "csv", in any case
+result.to_compact()                 # a text of a header, a table of the cells and one of their tracks (docs/usage/compact.md)
+result.to_format("GeoJSON", indent=2, with_metadata=True)  # "json", "geojson", "csv" or "compact", in any case
 ```
 
 `to_json` and `to_geojson` take `indent` and `with_metadata`, which puts the `metadata` block (provider, licence, credit
@@ -210,6 +211,9 @@ wetterdienst storm-cells --target=file://cells.geojson
 http localhost:7890/api/storm-cells latitude==52.52 longitude==13.40 distance==25 track==false
 http localhost:7890/api/storm-cells left==8 bottom==47.5 right==13.8 top==50.6 min_severity==2 geometry==centroid format==geojson
 ```
+
+`format=compact` answers [a text](../../../../usage/compact.md#storm-cells) of the scan's header, a table of the cells and one of their
+forecast positions, 35 to 80 % smaller than the JSON; the MCP tool answers it where a call gives no `format`.
 
 `latitude` without `longitude`, a `distance` without a point, half a box or a point with a box is a 422; a `timestamp` before
 the window a 400; a feed that cannot be read a 502 and one that cannot be reached a 503.

@@ -849,7 +849,11 @@ read from the stations the subject itself got listed, not from a call of yours).
      answers compact too (GH-4622): a table `stations` with `provider`, `network`, `station_id` and the ids in every row (a value every
      row has is a `# column: value` line, but for those), the tables `providers`, `licenses` and `searched`, and `request`,
      `also_searched`, `counts` and the warnings in the header; the `pick` of a `ground_truth_text` of `station-ids-eddh` works from the
-     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note.
+     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note. The tool `storm_cells`
+     answers compact too (GH-4622): the header has the `reference_time` of the scan and `retrieved: <minute> (source updated <minute>)`
+     (the `$subject_snapshot` of `storm-cells-munich` is that minute: a scan is 4 to 10 minutes older than it, so it names the same scan), the
+     warnings are header lines, and the tables are `cells` (a row for each cell, the unit the end of the column name, `outline_lat_lon`) and
+     `track`; the tool is never cut, and `bench.py` reads no `storm_cells` answer.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

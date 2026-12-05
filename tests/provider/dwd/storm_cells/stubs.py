@@ -17,6 +17,7 @@ elements the parser reads.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -162,6 +163,22 @@ def three_cells_scan() -> bytes:
         cell_xml("3", latitude=MUNICH[0], longitude=MUNICH[1], severity="3"),
     ]
     return scan_xml(("2026-07-01T12:00:00Z", cells))
+
+
+def real_cells_scan(count: int) -> bytes:
+    """Write a scan of `count` cells: the two real cells of `TWO_CELLS_SCAN` in turn, with the ids 1 to `count`.
+
+    A real cell has an outline of dozens of vertices and a track of 12 positions, which `cell_xml` (a square, two
+    positions) has not: it is what the sizes of the compact text of a long answer are measured on.
+    """
+    text = TWO_CELLS_SCAN.decode()
+    features = re.findall(r"<feature .*?</feature>", text, flags=re.DOTALL)
+    made = [
+        re.sub(r'identifier="[^"]*"', f'identifier="{number}"', features[number % len(features)], count=1)
+        for number in range(1, count + 1)
+    ]
+    start, end = text.index(features[0]), text.rindex(features[-1]) + len(features[-1])
+    return (text[:start] + "\n".join(made) + text[end:]).encode()
 
 
 def listing(*times: str, other: Sequence[str] = ()) -> list[dict[str, str]]:

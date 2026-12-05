@@ -550,19 +550,33 @@ def render_alerts(
     return dumps_json(answer, indent=4 if pretty else None, ensure_ascii=False), metadata
 
 
+def compact_storm_cells(result: DwdStormCellsResult, block: ResponseMetadata) -> str:
+    """Write the thunderstorm cells as compact text, with the block as its JSON has it (GH-4622).
+
+    The grammar of `values` and `stations`: the header says what the block says and the scan the cells are of, the
+    cells are the table `cells` and their forecast positions the table `track` (`storm_cells_document`).
+    """
+    from wetterdienst.io.compact import storm_cells_text  # noqa: PLC0415
+
+    return storm_cells_text(metadata_to_dict(block), result.to_dict())
+
+
 def render_storm_cells(result: DwdStormCellsResult, fmt: str, *, pretty: bool = False) -> tuple[str, ResponseMetadata]:
     """Write the thunderstorm cells in the format asked for, the JSON formats with the `metadata` block.
 
     A GeoJSON `FeatureCollection` holds the block as a foreign member (RFC 7946 6.1) next to its `reference_time`; CSV
-    has no place for it, so a CSV answer carries it in the headers alone (`response_headers`). The answer is never cut
-    to the budget of an MCP tool (`ui.budget`): its description asks for a place, and `track` and `geometry` make a
-    long list small.
+    has no place for it, so a CSV answer carries it in the headers alone (`response_headers`); compact is the text of
+    `io.compact` (the cells and their tracks as two tables, the block as its header). The answer is never cut to the
+    budget of an MCP tool (`ui.budget`): its description asks for a place, and `track` and `geometry` make a long list
+    small.
     """
     from wetterdienst.provider.dwd.storm_cells import DwdStormCellsRequest  # noqa: PLC0415
 
     metadata = storm_cells_metadata(DwdStormCellsRequest, result.df.height, result.data_updated_at)
     if fmt == "csv":
         return result.to_csv(), metadata
+    if fmt == "compact":
+        return compact_storm_cells(result, metadata), metadata
     data = result.to_dict() if fmt == "json" else result.to_ogc_feature_collection()
     head = {"type": data.pop("type")} if fmt == "geojson" else {}
     answer = {**head, "metadata": metadata_to_dict(metadata), **data}

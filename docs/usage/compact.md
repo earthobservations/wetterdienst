@@ -4,15 +4,15 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513) and `station_ids` (GH-4622); the other
+`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513), `station_ids` and `storm_cells` (GH-4622); the other
 tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact` and `GET /api/station-ids?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics` and `station-ids`: one body as their JSON is) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)` |
-| MCP | the `values`, `stations`, `statistics`, `station_ids`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact` and `GET /api/storm-cells?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids` and `storm-cells`: one body as their JSON is) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst storm-cells ... --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `DwdStormCellsResult.to_compact()` of `DwdStormCellsRequest(...).query()`, or `to_format("compact")` |
+| MCP | the `values`, `stations`, `statistics`, `station_ids`, `storm_cells`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -805,6 +805,133 @@ found. The answer is whole only if it would also fit with the note of a cut of i
 141,450 characters of JSON on the route and 40,474 of compact text; a tool keeps the first 87 of them in the JSON and the
 first 384 in the text.
 
+## Storm cells
+
+`storm_cells` answers the thunderstorm cells of DWD's newest radar scan (KONRAD3D), or of the newest at or before a time. Its
+JSON is the `metadata` block, the `reference_time` of the scan and the `cells`, each an object of 26 keys with the outline
+as nested GeoJSON and the forecast track as a nested list of 12 positions, so most of its characters are brackets, the names
+of the keys, which every cell repeats, and the coordinates. The compact text is a header, one table of the cells and one
+of their forecast positions.
+
+```text
+# wetterdienst-compact/1 storm_cells
+# provider: German Weather Service (dwd/storm_cells)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+# source: https://opendata.dwd.de/weather/radar/konrad3d
+# processing: Processed by wetterdienst: ... `direction_degrees` is calculated from its first two positions.
+# time: UTC
+# retrieved: 2026-12-05T14:08Z (source updated 2026-11-17T22:19Z)
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# reference_time: 2026-11-17T22:15Z
+# geometry: outline
+# api_version: 1
+# schema_version: 1
+# warnings: none
+
+## cells
+# split_event: false
+# merge_event: false
+cell_id,code,predecessor_code,first_detection,number_detections,severity,severity_label,severity_decimal,hail_flag,heavy_rain_flag,gust_flag,centroid_latitude,centroid_longitude,cell_speed_kmh,direction_degrees,covered_area_km2,echo_top_msl_m,max_reflectivity_dbz,vil_kg_m2,max_estimated_gust_kmh,heavy_rain_potential_mm,outline_lat_lon
+5,2026111722150000000000,,2026-11-17T22:15Z,1,1,moderate,0.5,0,0,1,49.05082,6.90482,97.493,71.4,58.1875,4368,52.23,6.468,79.01,4.59,49.09952 6.95307;49.09729 6.95003;...;49.09952 6.95307
+53,2026111721300000000000,2026111721300000000000,2026-11-17T21:30Z,10,1,moderate,0.5,0,0,1,51.14682,9.14615,87.944,73.3,25.5625,2310,52.36,2.923,69.47,4.69,51.17637 9.1809;51.17202 9.17418;...;51.17637 9.1809
+
+## track
+cell_id,time,latitude,longitude,uncertainty_major_km,uncertainty_minor_km,uncertainty_angle_degrees
+5,2026-11-17T22:20Z,49.07276,7.00394,2.071,1.169,56.05
+5,2026-11-17T22:25Z,49.09459,7.10318,4,3.619,56
+...
+53,2026-11-17T23:15Z,51.35772,10.29954,74.483,67.054,359.67
+
+# end rows=2
+```
+
+(cut at the dots; the real scan `KONRAD3D_20261117T221500.xml` of `tests/provider/dwd/storm_cells/files/`, a cell of it a row of
+about 1,300 characters with its outline and 12 rows of `track`. The `processing` text is cut. DWD's missing value is null, so
+a column that no cell has a value for is left out.) **What a call reads off the answer is a cell of a row**: the
+`cell_id`, `code`, `severity` with its `severity_label` (0 weak to 3 extreme), the three warning flags, the position of the
+centre, the speed and the direction of the motion, the size, the echo top, the reflectivity, the VIL, the gust and the heavy
+rain potential, each in its own column in every row, never lifted into an attribute.
+
+**The header** is that of `values` (`provider`, `license`, `attribution`, `source`, `processing`, `time`, `retrieved`,
+`producer`, the warnings, one `warning <code>: <message>` line each or `warnings: none`), with these lines before the
+warnings: `reference_time` (the scan the cells are of, which a scan with no cell has too: it is what says when "no cell"
+was true; a null one is a line that is not there), `geometry` (`outline` where the cells have their outline, `centroid`
+with `geometry=centroid`; no line where no cell has a geometry) and `api_version` with `schema_version`, as for
+`providers`. The warnings are what tells an empty answer from a quiet sky: `no-storm-cells-for-place` (a place or a
+`min_severity` left no cell of a scan that has some) and `scan-stale` (the newest scan is more than 20 minutes older than
+the time asked for). There is no `window` line: the request has none. The terms of the data are DWD's, in the header.
+
+**`cells`** has a row for each cell, in the order of the JSON, and a column for each key of its fields, in this order: `cell_id`, `code`,
+`predecessor_code`, `split_event`, `merge_event`, `first_detection`, `number_detections`, `severity`, `severity_label`,
+`severity_decimal`, `hail_flag`, `heavy_rain_flag`, `gust_flag`, `centroid_latitude`, `centroid_longitude`, `cell_speed_kmh`,
+`direction_degrees`, `covered_area_km2`, `echo_top_msl_m`, `max_reflectivity_dbz`, `vil_kg_m2`, `max_estimated_gust_kmh`,
+`heavy_rain_potential_mm`, and `outline_lat_lon`. **The unit is the end of the name of the column**, as the JSON writes
+it (`cell_speed_kmh` is km/h, `echo_top_msl_m` metres above mean sea level, `vil_kg_m2` kg/m2, `max_reflectivity_dbz` dBZ,
+`direction_degrees` degrees). `cell_id`, `code`, `predecessor_code` and `severity_label` are **text**, whatever they look like
+(`1` and `007` are ids, not numbers); `split_event` and `merge_event` are `true` or `false`; `number_detections`, `severity`
+and the three flags are integers; `first_detection` and `reference_time` are times; every other column is a number. As in the other
+tables, a column that is null in every cell is left out (a column that is missing is null in every row; `cell_id` and `code` are
+always there, so that a row is never an empty line), and an empty cell is a null. `split_event` and `merge_event`, which are
+false for most cells, are an attribute `# split_event: false` of a table of two or more cells that all have the same value;
+nothing else is lifted. `reference_time` is a column only where a cell is of another time than the scan (a scan holds
+several times in principle; none of DWD's has), and then it is a column of `track` too.
+
+**`outline_lat_lon`** is the outline of a cell as the vertices of its rings, each a `latitude longitude` pair separated by a
+space, the pairs by `;` and the rings by `|`: one ring is a GeoJSON `Polygon`, several a `MultiPolygon` of one ring each.
+A ring is closed as the JSON's is (the last vertex is the first). **Every position of the text is latitude, then
+longitude**, which is not the order of GeoJSON; the name of the column says so. A cell with no outline has an empty cell, and
+`geometry=centroid` has no such column: the point of the cell's centre is `centroid_latitude` and `centroid_longitude`.
+
+**`track`** has a row for each position of the forecast of each cell (DWD's forecast of the centre of the cell, 5 to 60 minutes
+ahead, not an observation): `cell_id` first, then `time`, `latitude`, `longitude` and DWD's uncertainty ellipse
+(`uncertainty_major_km`, `uncertainty_minor_km`, `uncertainty_angle_degrees`). A request with `track=false` has no such table,
+and neither has a scan whose cells have no position.
+
+**Times** are UTC, `2026-11-17T22:15Z`: the minute, with seconds (and a fraction) only where they are not zero, as everywhere in
+the format; a time is never a date, since the cells are of a time of day. The JSON has `2026-11-17T22:15:00.000000+00:00`.
+
+**Not carried the way the JSON has it:** `retrieved_at` is the minute (the JSON has the microseconds) and the producer's
+`repository` and `documentation` are not written; of the `provider` block only the English name, the licence (its identifier
+or its name, and the URL of its terms), the credit line and the URL are written (not `name_local`, `country`, `copyright` or the
+name of a licence that has an identifier); `counts` is the end line (`# end rows=<cells>`; `counts.stations` is 0 for this
+tool and is not written); the `crs` and the `request` block (the provider and the network, which the `provider` line says; the
+other keys are empty for this tool) are not written: every position is WGS 84 in degrees; the coordinates of an outline are
+`latitude longitude` where the JSON's GeoJSON has `[longitude, latitude]`; the `geometry` of a cell is the column
+`outline_lat_lon`, and for `geometry=centroid` the point is not written at all (`geometry: centroid` and the two centre
+columns say it); the `track` of a cell is its rows of `track`, so a cell with an empty `track` and one with none (`track=false`)
+are the same; times have the form above; a column that is null in every cell is not written, and `split_event` and
+`merge_event` of every cell may be one line. The text does not carry the place that was asked for (the JSON's block does not either):
+a place that left no cell is told by the warning `no-storm-cells-for-place`, which says the point or the box and the number of
+cells of the scan. Everything else is in the text, which `tests/test_compact_storm_cells.py` and
+`tests/ui/test_compact_storm_cells.py` show by reading it back with a reader that shares no code with the writer, field by field
+(the scan, the header, every cell with its nulls, its outline and its track, the warnings); random answers with hostile text in
+every free field (an id, a code, a label, a licence, a warning) come back as they went in.
+
+| Call | tool JSON | tool compact | |
+| --- | --- | --- | --- |
+| a scan with no cell (`KONRAD3D_20261115T222000.xml`) | 1,514 | 886 | -41 % |
+| 1 cell of the real scan (`KONRAD3D_20261117T221500.xml`, the first) | 5,351 | 3,155 | -41 % |
+| 2 cells (the whole of that scan) | 9,367 | 5,062 | -46 % |
+| 20 cells (`real_cells_scan(20)`) | 80,065 | 38,038 | -52 % |
+| 100 cells | 394,307 | 185,012 | -53 % |
+| 20 cells with `track=false` | 37,395 | 24,163 | -35 % |
+| 20 cells with `track=false` and `geometry=centroid` | 15,315 | 4,188 | -73 % |
+| a place that has no cell (`no-storm-cells-for-place`) | 1,723 | 1,067 | -38 % |
+
+(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
+on, without the spaces the REST API writes. Measured over the stubs of `tests/provider/dwd/storm_cells/stubs.py` served in place
+of the download: the two real files, and `real_cells_scan(n)`, which is `n` cells made of the two real cells in turn, each with the
+outline of dozens of vertices and the 12 positions of a real one. The JSON of a call has `retrieved_at` to the microsecond, 7
+characters more than a test's fixed clock. The cells are most of both: a scan with no cell is the header alone, and the outline and
+the 12 positions are three quarters of a cell, which is why `track=false` and `geometry=centroid` shrink a long list the most.)
+
+**A tool's answer is not cut**, as its JSON is not (`storm_cells` is not among the tools of the 40,000 characters,
+[the size of an answer](mcp.md#the-size-of-an-answer)): a cell of the real scans is about 1,900 characters of text and 3,900 of
+JSON, so about 20 cells fit the 40,000 characters of the budget in the text and 10 in the JSON, and a longer answer is the one a
+client may save to a file instead of handing it to the model. Without a place that is every cell of Germany; the tool's description
+asks for a point and a distance or a box, and for `track=false` or `geometry=centroid` for a long list.
+
 ## Reading it
 
 A reader needs the lines and the cells, and nothing else:
@@ -818,7 +945,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics` and `station_ids`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids` and `storm_cells`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

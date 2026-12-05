@@ -1870,3 +1870,182 @@ def station_ids_document(block: Mapping[str, Any], rows: Sequence[Mapping[str, A
 def station_ids_text(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> str:
     """Write the answer of the `station_ids` tool as compact text (`station_ids_document`, `render`)."""
     return render(station_ids_document(block, rows))
+
+
+# --------------------------------------------------------------------------------------------------- storm cells
+
+#: the columns of the table `cells`, in this order: the keys of a cell of the JSON, as they are there (the unit is the
+#: end of the name: `cell_speed_kmh`), but for `geometry`, which is `outline_lat_lon`. `reference_time` is a column
+#: only where some cell is of another time than the scan
+_CELL_COLUMNS = (
+    "reference_time",
+    "cell_id",
+    "code",
+    "predecessor_code",
+    "split_event",
+    "merge_event",
+    "first_detection",
+    "number_detections",
+    "severity",
+    "severity_label",
+    "severity_decimal",
+    "hail_flag",
+    "heavy_rain_flag",
+    "gust_flag",
+    "centroid_latitude",
+    "centroid_longitude",
+    "cell_speed_kmh",
+    "direction_degrees",
+    "covered_area_km2",
+    "echo_top_msl_m",
+    "max_reflectivity_dbz",
+    "vil_kg_m2",
+    "max_estimated_gust_kmh",
+    "heavy_rain_potential_mm",
+)
+#: the name of the column of the outline: its vertices as `latitude longitude` pairs, rings apart
+OUTLINE_COLUMN = "outline_lat_lon"
+#: the columns that are times (`stamp`), of the cells and of the track
+_CELL_TIMES = frozenset({"reference_time", "first_detection", "time"})
+#: the columns of the cells that are lifted into an attribute where every cell of a table of two or more has one value:
+#: the two flags of the tracking, which are false for most. Every measure and every id stays in every row, so that a
+#: model reads a cell's severity, speed and position off its row
+_CELL_LIFTABLE = frozenset({"split_event", "merge_event"})
+#: the columns of the table `track`: the keys of a position of the forecast, as the JSON has them, after the cell's
+_TRACK_COLUMNS = (
+    "time",
+    "latitude",
+    "longitude",
+    "uncertainty_major_km",
+    "uncertainty_minor_km",
+    "uncertainty_angle_degrees",
+)
+#: the geometry a cell has in the JSON: its outline, or the point of its centre (`geometry=centroid`)
+GEOMETRY_OUTLINE = "outline"
+GEOMETRY_CENTROID = "centroid"
+
+
+def _ring_text(ring: Sequence[Sequence[float]]) -> str:
+    """Write a ring of GeoJSON (`[longitude, latitude]`, closed) as `latitude longitude` pairs joined by `;`."""
+    return ";".join(f"{number(lat)} {number(lon)}" for lon, lat in ring)
+
+
+def _outline_text(geometry: Mapping[str, Any] | None) -> str:
+    """Write the outline of a cell: its rings apart by `|`, each as `_ring_text`; nothing for a point or no outline.
+
+    A `Polygon` of the JSON is one ring and a `MultiPolygon` one polygon of one ring each (the outline of
+    `dwd/storm_cells` has no hole), so the number of rings is what tells them apart.
+    """
+    if geometry is None or geometry["type"] not in ("Polygon", "MultiPolygon"):
+        return ""
+    polygons = [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
+    return "|".join(_ring_text(ring) for polygon in polygons for ring in polygon)
+
+
+def _cell_text(key: str, value: object) -> str:
+    """Write one value of a cell: nothing for a null (a NaN or an infinity too, as in the JSON); a time `stamp`."""
+    if not _finite(value):
+        return ""
+    if key in _CELL_TIMES:
+        return stamp(_parse(str(value)))
+    return cell(value)
+
+
+def _cells_table(cells: Sequence[Mapping[str, Any]], scan_time: str | None) -> Table | None:
+    """Write the cells as a table `cells`, a row each in the order of the JSON; None where there are none.
+
+    The columns are the keys of the JSON, in the order of `_CELL_COLUMNS`, and `outline_lat_lon` last. As in the other
+    tables, a column that is null in every cell is left out (a column that is missing is null in every row, but
+    `cell_id` and `code` are always there), and `split_event` or `merge_event` that has one value in every cell of a
+    table of two or more is an attribute `# <column>: <value>`; every other column stays in every row
+    (`_CELL_LIFTABLE`). `reference_time` is a column only where a cell is of another time than the scan.
+    """
+    if not cells:
+        return None
+    scan = None if scan_time is None else stamp(_parse(scan_time))
+    columns = {key: [_cell_text(key, c.get(key)) for c in cells] for key in _CELL_COLUMNS if key != "reference_time"}
+    columns[OUTLINE_COLUMN] = [_outline_text(c.get("geometry")) for c in cells]
+    times = [_cell_text("reference_time", c.get("reference_time")) for c in cells]
+    if any(text != scan for text in times):
+        columns = {"reference_time": times, **columns}
+    # `cell_id` and `code` are always columns, so that a row of empty cells is a line of commas and never a blank line
+    present = [key for key, texts in columns.items() if key in ("cell_id", "code") or any(texts)]
+    lifted = [key for key in present if len(cells) > 1 and key in _CELL_LIFTABLE and len(set(columns[key])) == 1]
+    shown = [key for key in present if key not in lifted]
+    attributes = [(key, columns[key][0]) for key in lifted]
+    return Table(
+        "cells",
+        shown,
+        [[columns[key][i] for key in shown] for i in range(len(cells))],
+        attributes,
+    )
+
+
+def _track_table(cells: Sequence[Mapping[str, Any]], *, with_time: bool) -> Table | None:
+    """Write the forecast positions of the cells as one table `track`: a row for each position, `cell_id` first.
+
+    `reference_time` follows `cell_id` where the table of the cells has it (`with_time`), so that a row says which cell
+    it is of. No row, no table: a request without `track`, and a cell whose track is empty, have none.
+    """
+    rows: list[list[str]] = []
+    for c in cells:
+        key = [cell(c.get("cell_id"))]
+        if with_time:
+            key.append(_cell_text("reference_time", c.get("reference_time")))
+        rows.extend(
+            [*key, *(_cell_text(name, position.get(name)) for name in _TRACK_COLUMNS)]
+            for position in c.get("track") or []
+        )
+    if not rows:
+        return None
+    return Table("track", ["cell_id", *(["reference_time"] if with_time else []), *_TRACK_COLUMNS], rows)
+
+
+def _geometry_kind(cells: Iterable[Mapping[str, Any]]) -> str | None:
+    """Tell whether the cells have their outline or the point of their centre; None where none has a geometry."""
+    for c in cells:
+        geometry = c.get("geometry")
+        if geometry is not None:
+            return GEOMETRY_CENTROID if geometry["type"] == "Point" else GEOMETRY_OUTLINE
+    return None
+
+
+def storm_cells_document(block: Mapping[str, Any], answer: Mapping[str, Any]) -> Document:
+    """Build the answer of the `storm_cells` tool: the header of the scan, the table of its cells and their tracks.
+
+    The header is that of `values` (the provider, the licence and the credit line, what wetterdienst did, the clock, the
+    producer, the warnings) with three more lines before the warnings: `reference_time` (the scan the cells are of,
+    which an empty scan has too, so that no cell says when it was true), `geometry` (`outline` or `centroid`, where some
+    cell has one) and `api_version` with `schema_version`. The tables are `cells` (a row for each cell: the fields of
+    the JSON, the outline as a column) and `track` (a row for each forecast position of each cell, with the id of the
+    cell). The end line counts the cells.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`).
+        answer: The cells as `DwdStormCellsResult.to_dict()` has them: `reference_time` and `cells`, the times as text.
+
+    """
+    cells: Sequence[Mapping[str, Any]] = answer["cells"]
+    scan = answer.get("reference_time")
+    header = header_of(block)
+    at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))
+    extra: list[tuple[str, str]] = []
+    if scan is not None:
+        extra.append(("reference_time", stamp(_parse(scan))))
+    if (kind := _geometry_kind(cells)) is not None:
+        extra.append(("geometry", kind))
+    extra += [
+        ("api_version", text_value(str(block["api_version"]))),
+        ("schema_version", text_value(str(block["schema_version"]))),
+    ]
+    header[at:at] = extra
+    table = _cells_table(cells, scan)
+    tables = [] if table is None else [table]
+    track = _track_table(cells, with_time="reference_time" in (table.columns if table else ()))
+    tables += [] if track is None else [track]
+    return Document("storm_cells", header, tables, len(cells))
+
+
+def storm_cells_text(block: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
+    """Write the answer of the `storm_cells` tool as compact text (`storm_cells_document`, `render`)."""
+    return render(storm_cells_document(block, answer))

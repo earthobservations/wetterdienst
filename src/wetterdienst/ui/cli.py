@@ -3365,9 +3365,12 @@ def alerts(
 @click.option(
     "--format",
     "fmt",
-    type=click.Choice(["json", "geojson", "csv"], case_sensitive=False),
+    type=click.Choice(["json", "geojson", "csv", "compact"], case_sensitive=False),
     default="json",
-    help="Output format. Default: json",
+    help=(
+        "Output format: json, geojson, csv or compact (a header and a table of the cells and one of their tracks, a "
+        "fraction of the characters of the JSON). Default: json"
+    ),
 )
 @click.option(
     "--target",
@@ -3424,7 +3427,8 @@ def storm_cells(
     --bottom, --right and --top name a place. An empty result is an answer: no cell was there (most scans hold
     none), or none is in the place; its warnings say which, and that the scan is old.
 
-    With --target the extension decides the format (.json, .geojson, .csv), as for the other commands.
+    With --target the extension decides the format (.json, .geojson, .csv), as for the other commands. With
+    --format=compact the same data is a text: a header and the tables of the cells and of their tracks.
     """
     from wetterdienst import Settings
     from wetterdienst.io.sinks import STORM_CELLS_FILE_FORMATS
@@ -3507,7 +3511,8 @@ def storm_cells(
         return
 
     output, _ = render_storm_cells(result, fmt, pretty=pretty)
-    print(output)  # noqa: T201
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    print(output, end="" if fmt == "compact" else "\n")  # noqa: T201
 
 
 @cli.command("station-ids", epilog=_examples(STATION_IDS_EXAMPLES))

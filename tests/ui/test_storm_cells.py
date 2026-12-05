@@ -389,7 +389,7 @@ def test_the_mcp_tool_answers_as_the_route_does(monkeypatch: pytest.MonkeyPatch)
     )
     serve(monkeypatch, THREE)
 
-    result = _tool_call({**IN_BERLIN, "distance": 5, "track": False, "geometry": "centroid"})
+    result = _tool_call({**IN_BERLIN, "distance": 5, "track": False, "geometry": "centroid", "format": "json"})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None
@@ -410,7 +410,7 @@ def test_the_mcp_tool_is_not_cut_to_the_budget_of_an_answer(monkeypatch: pytest.
     )
     serve(monkeypatch, {"KONRAD3D_20260701T120000.xml": scan_xml(("2026-07-01T12:00:00Z", cells))})
 
-    result = _tool_call({})
+    result = _tool_call({"format": "json"})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None

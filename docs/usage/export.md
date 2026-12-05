@@ -207,10 +207,10 @@ take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([
 `compact` is [a text of a header and tables](compact.md), written by `to_compact` of a stations result (`StationsResult`),
 of a values result (`ValuesResult`) and of an interpolated or a summarized one, and by `to_format("compact")` of them; the
 history result does not have it, so `to_format("compact")` of it is an `UnknownFormatError` listing the formats it has, and
-no other command, route or tool offers it but `providers`, `coverage`, `statistics` and `station-ids`, whose answers
-(`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`, `StatisticsResult.to_compact()` and
-`StationIdSearchResult.to_compact()`: none is a
-result of this page, and the statistics and station-ids results have no `to_format`) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
+no other command, route or tool offers it but `providers`, `coverage`, `statistics`, `station-ids` and `storm-cells`, whose answers
+(`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`, `StatisticsResult.to_compact()`,
+`StationIdSearchResult.to_compact()` and `DwdStormCellsResult.to_compact()`: none is a
+result of this page, and the statistics and station-ids results have no `to_format`, the storm cells result has) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
 
 The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a
 small `typing.Protocol` of `to_dict`, `to_json` and `to_format`, so that one function can write them all (the radar
@@ -222,7 +222,7 @@ only, `.json`, `.geojson` and `.csv` (the table above lists them, but those are 
 alerts have writers of their own, which read the extension before the file is looked for): an
 alert is nested, so a database target and every other file type is an `ExportRefusedError` naming the three. What a
 row of its CSV is, and what the files hold, is on the [alerts page](../data/provider/dwd/alerts/index.md#to-a-file).
-The storm cells result of `dwd/storm_cells` is the same: `json`, `geojson` and `csv`, files only, with its `to_target`
+The storm cells result of `dwd/storm_cells` is the same: `json`, `geojson` and `csv`, files only (`compact` is a text, not a file), with its `to_target`
 and `wetterdienst storm-cells --target` as the alerts have them, a scan with no cell written as it is
 ([storm cells page](../data/provider/dwd/storm_cells/index.md#to-a-file)).
 

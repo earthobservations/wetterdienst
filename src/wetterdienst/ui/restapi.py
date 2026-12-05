@@ -162,6 +162,7 @@ from wetterdienst.ui.mcp import (
     STATION_IDS_TOOL_FORMAT,
     STATIONS_TOOL_FORMAT,
     STATISTICS_TOOL_FORMAT,
+    STORM_CELLS_TOOL_FORMAT,
     VALUES_TOOL_FORMAT,
     is_tool_request,
 )
@@ -3504,13 +3505,33 @@ def alerts(
     return _answer(content, request.format, metadata)
 
 
+#: `/api/storm-cells` answers JSON, GeoJSON and CSV, and with `format=compact` the compact text (GH-4622): one body
+_STORM_CELLS_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 storm_cells\n# reference_time: 2026-07-01T12:00Z\n\n## cells\n"
+                "cell_id,code,severity,...\n",
+            },
+        }
+    }
+}
+
+
+# response models for the different formats are
+# - _StormCellsWithMetadataDict for json
+# - _StormCellsWithMetadataOgcFeatureCollection for geojson
+# - str for csv and compact
 @router.get(
     "/storm-cells",
     response_model=_StormCellsWithMetadataDict | _StormCellsWithMetadataOgcFeatureCollection | str,
+    responses=_STORM_CELLS_RESPONSES,
     tags=[TAG_STORM_CELLS],
 )
 def storm_cells(
     request: Annotated[StormCellsRequest, Query()],
+    http_request: Request,
 ) -> Response:
     """Provide DWD's thunderstorm cells (KONRAD3D) via restapi.
 
@@ -3526,9 +3547,17 @@ def storm_cells(
     in ``metadata``, and a scan that is more than 20 minutes older than the time asked for a ``scan-stale`` warning:
     an empty answer is then no all-clear. Scans come every 5 minutes and the newest is 5 to 10 minutes old when it
     appears.
+
+    With ``format=compact`` the same data is a text (see the compact format in the documentation): a header with what
+    wetterdienst did, the ``reference_time`` of the scan and the warnings, a table of the cells (the outline as
+    ``outline_lat_lon``) and one of their forecast positions, a fraction of the characters of the JSON. A tool answers
+    compact when a call gives no ``format``.
     """
     from wetterdienst.provider.dwd.storm_cells import DwdStormCellsRequest  # noqa: PLC0415
 
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
+        request = request.model_copy(update={"format": STORM_CELLS_TOOL_FORMAT})
     begin_response()
 
     # outside the handlers below, as for `/api/stations`

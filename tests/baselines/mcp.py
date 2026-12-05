@@ -45,6 +45,7 @@ ACCEPTED_BREAKS: dict[str, str] = {
         ("station_ids", "GH-4622"),
         ("stations", "GH-4513"),
         ("statistics", "GH-4513"),
+        ("storm_cells", "GH-4622"),
         ("summarize", "GH-4513"),
     )
 } | {
