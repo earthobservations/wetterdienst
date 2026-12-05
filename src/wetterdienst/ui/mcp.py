@@ -107,12 +107,17 @@ STATISTICS_TOOL_FORMAT = "compact"
 #: which the compact text holds in under half of the characters of the JSON, every id and name a call copies included
 STATION_IDS_TOOL_FORMAT = "compact"
 
+#: the same for the `kostra` tool (GH-4622): a header and one table of the durations and return periods of a cell, which
+#: the compact text holds in about a third of the characters of the JSON, every depth and intensity with its unit
+KOSTRA_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
     "stations": STATIONS_TOOL_FORMAT,
     "statistics": STATISTICS_TOOL_FORMAT,
     "station_ids": STATION_IDS_TOOL_FORMAT,
+    "kostra": KOSTRA_TOOL_FORMAT,
     "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
@@ -578,6 +583,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "format",
+        "kostra",
+        "695e1d39153a",
+        "`compact` is a text with a header and one table of the values, a third of the JSON. "
+        f"Default of this tool: {KOSTRA_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
         "stations",
         "2c68fbf47907",
         "`compact` is a table of the stations, half the JSON or less. "
@@ -840,9 +852,9 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     """Leave a tool's `format` its data formats, and give the tools of `_TOOL_FORMAT_DEFAULTS` the default of their own.
 
     The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
-    `stations`, `station_ids`, `coverage`, `providers`, `interpolate` and `summarize` the constant of each (GH-4513,
-    GH-4622), which their
-    routes answer for a tool's request that gives no `format`; the schema and the description say so for the model.
+    `stations`, `station_ids`, `kostra`, `coverage`, `providers`, `interpolate` and `summarize` the constant of each
+    (GH-4513, GH-4622), which their routes answer for a tool's request that gives no `format`; the schema and the
+    description say so for the model.
     """
     schema = parameter.get("schema", {})
     if "enum" in schema:
@@ -1308,7 +1320,7 @@ and `reference_time` says which scan it is of. A filter that leaves no cell of a
     ),
     _ToolDescription(
         "kostra",
-        "b2c2083f3b04",
+        "a7f59dea7762",
         """\
 Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.
 
@@ -1318,7 +1330,11 @@ uncertainty in plus-minus percent (`uncertainty_percent`), with the cell's `inde
 centre. `version` is `2020` (default) or the previous `2010R` (to 72 hours; intensity derived, no \
 uncertainty); the answer names it. Pass `duration` (and `return_period`) for the one value you need: without a \
 duration all its tables are read. The values are DWD's estimates for the cell, not measurements at \
-the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.""",
+the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.
+
+Answers compact text by default (format=json for the JSON): a header (`cell`, `corners`, the version, the \
+terms, every warning) and a table `values`, a row per duration and return period; the unit is in the column \
+name (`depth_mm`, `intensity_l_s_ha`, `uncertainty_percent`).""",
     ),
 )
 

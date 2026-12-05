@@ -1161,7 +1161,8 @@ for 2020. The answer has the `version` and the `edition` (`KOSTRA-DWD-2020`), th
 `column`, the `latitude` and `longitude` of its centre and its four `corners`) and the `values`, one for each duration
 and return period; the `metadata` block names the version too (`request.version`, `request.edition`, and the
 `provider.copyright` and the `processing_note` of the version).
-`format=csv` is the table alone. A point outside Germany and its border of about 10 km, or in a cell DWD gives no
+`format=csv` is the table alone, and `format=compact` [a text](compact.md#kostra) of a header (the terms, the version, the cell with its corners, the
+warnings) and one table with a row for each duration and return period, the unit in the column name, a fifth to three quarters of the characters of the JSON; the MCP tool answers it where a call gives no `format`. A point outside Germany and its border of about 10 km, or in a cell DWD gives no
 values for, is a 400 and no empty table; a table that does not download or read is a 502.
 
 ### Values
@@ -2011,7 +2012,7 @@ for each dataset with a row for each parameter, a half to two thirds of the char
 half the characters of the JSON, in one body of the same media type. `station-ids` answers `format=compact` too
 ([Station ids](compact.md#station-ids)): the header with what was asked, the counts and every warning, the `stations` table,
 the `providers` and `licenses` tables and `searched`, about half the characters of the JSON, in one body; the MCP tool
-answers it where a call gives no `format`. No other route has it yet: they refuse it as an unknown `format`.
+answers it where a call gives no `format`. `kostra` answers `format=compact` too ([Kostra](compact.md#kostra)): the header and the table `values`, in one body. No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming
 

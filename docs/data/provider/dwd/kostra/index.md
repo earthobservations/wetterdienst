@@ -98,6 +98,7 @@ print(old.cell.index_rc, old.version, old.edition)   # "35062" 2010R KOSTRA-DWD-
 ```bash
 wetterdienst kostra --latitude=52.52 --longitude=13.40 --duration=60 --return-period=100
 wetterdienst kostra --latitude=48.14 --longitude=11.58 --duration=120 --format=csv
+wetterdienst kostra --latitude=52.52 --longitude=13.40 --duration=60 --format=compact
 wetterdienst kostra --latitude=52.52 --longitude=13.40 --duration=60 --version=2010R
 ```
 
@@ -111,7 +112,10 @@ table for in the version (5760 minutes and more are 2020's), or a `return_period
 names the ones there are. A point **outside the area** of the values, off the grid or in a cell without values (the sea, most of
 Poland), is a `LocationOutOfRangeError`: a 400 over REST and a usage error (exit 2) on the command line, with the reason.
 `format=csv` gives the table alone, and the licence and the credit line in the headers (`X-Wetterdienst-License`,
-`X-Wetterdienst-Attribution`).
+`X-Wetterdienst-Attribution`). `format=compact` gives [a text](../../../../usage/compact.md#kostra) of a header (the terms, the
+version, the cell with its corners, the warnings) and one table with a row for each duration and return period, the unit in
+the column name, in a fifth to three quarters of the characters of the JSON; the MCP tool answers it where a call gives no
+`format`, and `DwdKostraResult.to_compact()` writes it in Python.
 
 ## How much is read
 

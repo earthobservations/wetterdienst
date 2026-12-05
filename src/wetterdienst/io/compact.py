@@ -212,6 +212,14 @@ def _producer_line(block: Mapping[str, Any]) -> tuple[str, str]:
     return "producer", text_value(f"{producer['name']} {producer['version']}, doi {producer['doi']}")
 
 
+def _retrieved_line(block: Mapping[str, Any]) -> tuple[str, str]:
+    """Write when an answer was retrieved (to the minute) and, where the block has it, when the source was updated."""
+    retrieved = stamp(_parse(block["retrieved_at"]), coarse=True)
+    if block.get("data_updated_at"):
+        retrieved += f" (source updated {stamp(_parse(block['data_updated_at']), coarse=True)})"
+    return "retrieved", retrieved
+
+
 def _warning_lines(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     """Write the warnings of a block, one line each (`warning <code>`), or the one line `warnings: none`."""
     warnings = block.get("warnings") or []
@@ -239,10 +247,7 @@ def header_of(block: Mapping[str, Any]) -> list[tuple[str, str]]:
     if request.get("start") is not None or request.get("end") is not None:
         lines.append(("window", f"{_window_bound(request.get('start'))}/{_window_bound(request.get('end'))}"))
     lines.append(("time", "UTC"))
-    retrieved = stamp(_parse(block["retrieved_at"]), coarse=True)
-    if block.get("data_updated_at"):
-        retrieved += f" (source updated {stamp(_parse(block['data_updated_at']), coarse=True)})"
-    lines.append(("retrieved", retrieved))
+    lines.append(_retrieved_line(block))
     lines.append(_producer_line(block))
     lines += _warning_lines(block)
     return lines
@@ -1870,3 +1875,95 @@ def station_ids_document(block: Mapping[str, Any], rows: Sequence[Mapping[str, A
 def station_ids_text(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -> str:
     """Write the answer of the `station_ids` tool as compact text (`station_ids_document`, `render`)."""
     return render(station_ids_document(block, rows))
+
+
+# ---------------------------------------------------------------------------------------------------------- kostra
+
+#: the columns of the table of the design rain, in this order: the keys of a row of the JSON, each with its unit in its
+#: name (`depth_mm`, `intensity_l_s_ha`), so that no column line needs a second spelling of it
+_KOSTRA_COLUMNS = (
+    "duration_minutes",
+    "return_period_years",
+    "depth_mm",
+    "intensity_l_s_ha",
+    "uncertainty_percent",
+)
+#: the corners of a cell in the order of the JSON, which lists them north-west, north-east, south-east, south-west
+_KOSTRA_CORNERS = ("nw", "ne", "se", "sw")
+
+
+def _words(pairs: Iterable[tuple[str, str]]) -> str:
+    """Write `key=word key=word`: a word with a space or a quote (text of the provider) is a JSON string."""
+    return " ".join(f"{key}={token(word)}" for key, word in pairs)
+
+
+def _kostra_header(block: Mapping[str, Any], answer: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """Write the header of the answer of `kostra`: the terms, the version, the cell, what was done, the warnings.
+
+    The terms are those of `values` (`header_of`), with the notice of the version (`copyright`) that the JSON's
+    `provider` block has; the version and its edition are what `metadata.request` resolves, the cell is the JSON's
+    `cell` with its corners (`latitude,longitude`, WGS 84 degrees). There is no `time` line: the table has no time
+    column.
+    """
+    provider = block["provider"]
+    request = block["request"]
+    cell_ = answer["cell"]
+    corners = " ".join(
+        f"{name}={number(lat)},{number(lon)}"
+        for name, (lat, lon) in zip(_KOSTRA_CORNERS, cell_["corners"], strict=True)
+    )
+    return [
+        ("provider", text_value(f"{provider['name_english']} ({request['provider']}/{request['network']})")),
+        ("license", text_value(_license_text(provider))),
+        ("attribution", text_value(provider.get("attribution") or "none stated")),
+        ("copyright", text_value(provider["copyright"])),
+        ("source", text_value(provider["url"])),
+        ("request", text_value(_words([("version", request["version"]), ("edition", request["edition"])]))),
+        (
+            "cell",
+            text_value(
+                _words(
+                    [
+                        ("index_rc", cell_["index_rc"]),
+                        ("row", number(cell_["row"])),
+                        ("column", number(cell_["column"])),
+                        ("latitude", number(cell_["latitude"])),
+                        ("longitude", number(cell_["longitude"])),
+                    ]
+                )
+            ),
+        ),
+        ("corners", text_value(f"{corners} (latitude,longitude)")),
+        ("counts", text_value(" ".join(f"{key}={value}" for key, value in block["counts"].items()))),
+        ("processing", text_value(block["processing_note"])),
+        _retrieved_line(block),
+        _producer_line(block),
+        ("api_version", text_value(str(block["api_version"]))),
+        ("schema_version", text_value(str(block["schema_version"]))),
+        *_warning_lines(block),
+    ]
+
+
+def kostra_document(block: Mapping[str, Any], answer: Mapping[str, Any]) -> Document:
+    """Build the answer of the `kostra` tool: the header and the table of the design rain of one cell.
+
+    The table `values` has a row for each duration and return period, in the order of the JSON, and the keys of the JSON
+    as its columns (`duration_minutes`, `return_period_years`, `depth_mm`, `intensity_l_s_ha`, `uncertainty_percent`),
+    each with its unit in its name. Nothing is lifted into an attribute (a model reads the value of a duration and a
+    return period off one row, with both in it, even where every row has the same duration), and a column that is null
+    in every row is left out (the uncertainty of 2010R). A null of another row is an empty cell.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`KostraMetadata.model_dump(mode="json")`).
+        answer: The answer as its JSON has it, without the block: `DwdKostraResult.to_dict()`.
+
+    """
+    rows = answer["values"]
+    columns = [key for key in _KOSTRA_COLUMNS if any(row.get(key) is not None for row in rows)]
+    tables = [Table("values", columns, [[cell(row.get(key)) for key in columns] for row in rows])] if rows else []
+    return Document("kostra", _kostra_header(block, answer), tables, len(rows))
+
+
+def kostra_text(block: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
+    """Write the answer of the `kostra` tool as compact text (`kostra_document`, `render`)."""
+    return render(kostra_document(block, answer))

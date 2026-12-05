@@ -178,15 +178,35 @@ class DwdKostraResult:
         """Return the table as CSV, a row each; it holds neither the cell nor the metadata, which JSON does."""
         return self.df.write_csv()
 
+    def to_compact(self) -> str:
+        """Return the answer as compact text: a header and the table of the cell (GH-4622).
+
+        The header says whose the data is (the provider, the licence, the credit line and the notice of the version),
+        which version of KOSTRA-DWD it is and which cell (``index_rc``, row, column, the position of its centre and its
+        corners), what wetterdienst did to the data and the warnings; the table ``values`` has a row for each
+        duration and return period with ``depth_mm``, ``intensity_l_s_ha`` and ``uncertainty_percent`` (left out where
+        the version has none). It holds every field of the REST answer but for ``retrieved_at`` (to the minute), the
+        producer's ``repository`` and ``documentation``, the ``crs`` and the provider's ``name_local`` and
+        ``country``. The grammar is in ``docs/usage/compact.md``.
+
+        Returns:
+            The text, UTF-8, ending with a line ``# end rows=N``, N the rows of the table.
+
+        """
+        from wetterdienst.ui.render import compact_kostra  # noqa: PLC0415
+        from wetterdienst.ui.response_metadata import kostra_metadata, metadata_to_dict  # noqa: PLC0415
+
+        return compact_kostra(self, metadata_to_dict(kostra_metadata(self)))
+
     def to_format(self, fmt: str, **kwargs: Any) -> str:  # noqa: ANN401
-        """Render the result in the requested format (``json`` or ``csv``), in any case.
+        """Render the result in the requested format (``json``, ``csv`` or ``compact``), in any case.
 
         Raises:
             UnknownFormatError: ``fmt`` is neither. It is a ``ValueError`` and a ``KeyError``.
             TypeError: an argument that no format takes.
 
         """
-        return render_data_format(self, fmt, kwargs, only=("json", "csv"))
+        return render_data_format(self, fmt, kwargs, only=("json", "csv", "compact"))
 
 
 class DwdKostraRequest:

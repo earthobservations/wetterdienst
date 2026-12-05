@@ -356,10 +356,10 @@ def test_the_instructions_of_the_server_send_design_rainfall_to_the_tool() -> No
 
 
 def test_the_mcp_tool_answers_as_the_route_does(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The value of a point, the cell, and the block with the licence."""
+    """The value of a point, the cell, and the block with the licence (json asked: the tool's default is compact)."""
     serve(monkeypatch)
 
-    result = _tool_call({**_point(), "duration": 60, "return_period": 100})
+    result = _tool_call({**_point(), "duration": 60, "return_period": 100, "format": "json"})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None
@@ -373,7 +373,7 @@ def test_the_mcp_tool_answers_for_the_version_it_is_asked(monkeypatch: pytest.Mo
     """`version` is the tool's argument, and the answer and its block name the version."""
     serve(monkeypatch)
 
-    result = _tool_call({**_point(), "duration": 60, "return_period": 100, "version": "2010R"})
+    result = _tool_call({**_point(), "duration": 60, "return_period": 100, "version": "2010R", "format": "json"})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None

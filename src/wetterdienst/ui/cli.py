@@ -3671,9 +3671,12 @@ def station_ids(
 @click.option(
     "--format",
     "fmt",
-    type=click.Choice(["json", "csv"], case_sensitive=False),
+    type=click.Choice(["json", "csv", "compact"], case_sensitive=False),
     default="json",
-    help="Output format: json (with the cell and the metadata block) or csv (the table alone). Default: json",
+    help=(
+        "Output format: json (with the cell and the metadata block), csv (the table alone) or compact (a header and "
+        "the table of values, a fraction of the characters of the JSON). Default: json"
+    ),
 )
 @pretty_opt
 @debug_opt
@@ -3695,6 +3698,9 @@ def kostra(
     (2010R: the depth, and the intensity derived from it), with the cell's INDEX_RC and the position of its centre.
     Pass --duration, and --return-period, for the one value you need: a duration reads one table of DWD, without it
     all of the version's are read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
+
+    With --format=compact the same data is a text: a header (the terms, the version, the cell, the warnings) and a
+    table with a row for each duration and return period.
     """
     from wetterdienst import Settings
     from wetterdienst.provider.dwd.kostra import DwdKostraRequest
@@ -3736,8 +3742,9 @@ def kostra(
         log.exception("Failed to acquire KOSTRA statistics")
         raise click.ClickException(str(e)) from e
 
-    output, _ = render_kostra(result, fmt, pretty=pretty)
-    print(output)  # noqa: T201
+    output, _ = render_kostra(result, fmt.lower(), pretty=pretty)
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    _echo(output, newline=fmt.lower() != "compact")
 
 
 @cli.command("statistics", epilog=_examples(STATISTICS_EXAMPLES))
