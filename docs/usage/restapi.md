@@ -1069,6 +1069,9 @@ the networks that were asked, with the warnings in its header.
 # List available MOSMIX-L run datetimes for a station.
 http localhost:7890/api/issues provider==dwd network==mosmix station==10147
 
+# The same as a text: a header and a table of the runs, about half the characters of the JSON.
+http localhost:7890/api/issues provider==dwd network==mosmix station==10147 format==compact
+
 # List available MOSMIX-S or MOSMIX-SNOW run datetimes; one run holds every station, so any station lists them.
 http localhost:7890/api/issues provider==dwd network==mosmix station==10147 dataset==small
 http localhost:7890/api/issues provider==dwd network==mosmix station==Z914 dataset==snow
@@ -2017,7 +2020,7 @@ for each dataset with a row for each parameter, a half to two thirds of the char
 half the characters of the JSON, in one body of the same media type. `station-ids` answers `format=compact` too
 ([Station ids](compact.md#station-ids)): the header with what was asked, the counts and every warning, the `stations` table,
 the `providers` and `licenses` tables and `searched`, about half the characters of the JSON, in one body; the MCP tool
-answers it where a call gives no `format`. `history` answers it too ([History](compact.md#history)): a table for each section of a station's history, a row for each record. No other route has it yet: they refuse it as an unknown `format`.
+answers it where a call gives no `format`. `history` answers it too ([History](compact.md#history)): a table for each section of a station's history, a row for each record. So does `issues` ([Issues](compact.md#issues)): the header and one table `issues`, a row for each run, about half the characters of the JSON, in one body. No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming
 

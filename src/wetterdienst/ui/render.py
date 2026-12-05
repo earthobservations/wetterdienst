@@ -549,9 +549,27 @@ def render_history(
     return content, metadata
 
 
-def render_issues(issues: list[str], metadata: ResponseMetadata, *, pretty: bool = False) -> str:
-    """Write the issue times of a forecast network as JSON: `{"metadata": ..., "issues": [...]}`."""
-    answer = {"metadata": metadata_to_dict(metadata), "issues": issues}
+def compact_issues(issues: Sequence[str], block: Mapping[str, Any]) -> str:
+    """Write the runs of a forecast network as compact text, with the `metadata` block as its JSON has it (GH-4622).
+
+    The grammar of `values`: the header says whose the data is, which station the runs were asked for, what was done
+    and the warnings, the table `issues` is a row for each run (`issues_document`).
+    """
+    from wetterdienst.io.compact import issues_text  # noqa: PLC0415
+
+    return issues_text(block, issues)
+
+
+def render_issues(issues: list[str], metadata: ResponseMetadata, *, fmt: str = "json", pretty: bool = False) -> str:
+    """Write the issue times of a forecast network in the format asked for.
+
+    JSON is `{"metadata": ..., "issues": [...]}`; compact is the text of `io.compact` (the block as its header, the runs
+    as a table). The two carry the same block, and neither is cut: no answer of `issues` comes near a tool's budget.
+    """
+    block = metadata_to_dict(metadata)
+    if fmt == "compact":
+        return compact_issues(issues, block)
+    answer = {"metadata": block, "issues": issues}
     return dumps_json(answer, indent=4 if pretty else None)
 
 

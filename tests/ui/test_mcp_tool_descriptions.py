@@ -51,7 +51,7 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: default is the compact text, where its sections are, that an empty `valid_to` is a record that still holds and what
 #: a cut leaves out: 418 more, GH-4622).
 #: Raise it only for a rule a model needs
-CEILING = 16_491
+CEILING = 16_570
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096

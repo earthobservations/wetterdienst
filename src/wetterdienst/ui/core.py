@@ -364,6 +364,14 @@ _HistoryFormatField = Annotated[
         "for each record), a fraction of the characters of the JSON."
     ),
 ]
+# of the issues request, whose answer has two formats: the JSON and the compact text (GH-4622)
+_IssuesFormatField = Annotated[
+    Literal["json", "compact"],
+    Field(
+        description="Output format: `json`, or `compact`, a text with a header and a table of the runs, a fraction of "
+        "the characters of the JSON."
+    ),
+]
 _PrettyField = Annotated[bool, Field(description="Pretty-print JSON/GeoJSON output.")]
 _WidthField = Annotated[int | None, Field(gt=0, description="Width of the rendered chart image in pixels.")]
 _HeightField = Annotated[int | None, Field(gt=0, description="Height of the rendered chart image in pixels.")]
@@ -2169,6 +2177,7 @@ class IssuesRequest(_RefusesRenamedParameters):
             "('icon_eu' has none: refused).",
         ),
     ] = None
+    format: _IssuesFormatField = "json"
 
     @field_validator("station")
     @classmethod
@@ -3078,6 +3087,29 @@ def get_issues(
         raise NotImplementedError(msg)
 
     return [format_timestamp(issue) for issue in issues]
+
+
+def get_issues_compact(api: type, request: IssuesRequest, settings: Settings) -> str:
+    """Return the runs `get_issues` lists as compact text (GH-4622), with the warnings of this call alone.
+
+    The same text as `GET /api/issues?format=compact` and `wetterdienst issues --format=compact`: a header (the terms of
+    the provider, the station, the counts, what wetterdienst did and the warnings that came up while the runs were
+    listed) and the table `issues`. A warning recorded for an earlier answer of the process is not in it, as the
+    response is begun here (`begin_response`), as `find_stations_by_id` does. The grammar is in
+    `docs/usage/compact.md`.
+
+    Raises:
+        What `get_issues` raises: `InvalidEnumerationError` for an option the network does not take,
+            `NotImplementedError` for a network without an issue listing.
+
+    """
+    from wetterdienst.ui.render import render_issues  # noqa: PLC0415
+    from wetterdienst.ui.response_metadata import issues_metadata  # noqa: PLC0415
+    from wetterdienst.util.response_warnings import begin_response  # noqa: PLC0415
+
+    begin_response()
+    issues = get_issues(api=api, request=request, settings=settings)
+    return render_issues(issues, issues_metadata(api, request, issues), fmt="compact")
 
 
 def resolve_network(provider: str, network: str) -> type[TimeseriesRequest] | StandaloneRequest:

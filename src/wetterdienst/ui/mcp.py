@@ -112,6 +112,10 @@ HISTORY_TOOL_FORMAT = "compact"
 #: which the compact text holds in under half of the characters of the JSON, every id and name a call copies included
 STATION_IDS_TOOL_FORMAT = "compact"
 
+#: the same for the `issues` tool (GH-4622): a header and one table of the runs of a forecast network, which the
+#: compact text holds in about half of the characters of the JSON, every run a call copies included
+ISSUES_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
@@ -119,6 +123,7 @@ _TOOL_FORMAT_DEFAULTS = {
     "statistics": STATISTICS_TOOL_FORMAT,
     "history": HISTORY_TOOL_FORMAT,
     "station_ids": STATION_IDS_TOOL_FORMAT,
+    "issues": ISSUES_TOOL_FORMAT,
     "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
@@ -562,6 +567,12 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "format",
+        "issues",
+        "27163cc7d77f",
+        f"Default of this tool: {ISSUES_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
         "history",
         "c692935c31e3",
         "`compact` is a table for each section of the history. "
@@ -853,8 +864,8 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     """Leave a tool's `format` its data formats, and give the tools of `_TOOL_FORMAT_DEFAULTS` the default of their own.
 
     The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
-    `stations`, `station_ids`, `coverage`, `providers`, `statistics`, `history`, `interpolate` and `summarize` the
-    constant of each (GH-4513, GH-4622), which their
+    `stations`, `station_ids`, `issues`, `coverage`, `providers`, `statistics`, `history`, `interpolate` and
+    `summarize` the constant of each (GH-4513, GH-4622), which their
     routes answer for a tool's request that gives no `format`; the schema and the description say so for the model.
     """
     schema = parameter.get("schema", {})
@@ -1285,12 +1296,14 @@ null (an empty `valid_to` is a record that still holds); a `# column: value` lin
     ),
     _ToolDescription(
         "issues",
-        "4c4bdb259093",
+        "75a371b30c76",
         """\
 Return available issue datetimes (forecast runs) for a provider/network/station combination.
 
 Currently supported: provider=dwd, network=mosmix|dmo|swsmos. `dataset` names the product whose runs are listed \
-(MOSMIX large when absent).""",
+(MOSMIX large when absent).
+
+Answers compact text (a table `issues`) by default; format=json for the JSON.""",
     ),
     _ToolDescription(
         "alerts",

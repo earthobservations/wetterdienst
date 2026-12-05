@@ -4,15 +4,15 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513), `station_ids` and `history` (GH-4622); the other
+`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513), `station_ids`, `history` and `issues` (GH-4622); the other
 tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact` and `GET /api/history?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids` and `history`: one body as their JSON is) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst history ... --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `HistoryResult.to_compact()` of a history result and `stations.history().to_compact()` for the histories of every station |
-| MCP | the `values`, `stations`, `statistics`, `station_ids`, `history`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact`, `GET /api/history?...&format=compact` and `GET /api/issues?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids`, `history` and `issues`: one body as their JSON is) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst history ... --format=compact`, `wetterdienst issues ... --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `HistoryResult.to_compact()` of a history result and `stations.history().to_compact()` for the histories of every station; `wetterdienst.ui.core.get_issues_compact(api, request, settings)` for `issues` (it lists runs and has no result; a call has the warnings of its own) |
+| MCP | the `values`, `stations`, `statistics`, `station_ids`, `history`, `issues`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -921,6 +921,81 @@ every history, so a longer list of stations takes sections from those already re
 are kept wherever they fit). With `with_stations` the table of the stations lists those of the histories returned, and the note says how many it leaves out.
 The JSON of a tool's `history` is cut the same way, its note a warning of `metadata`; no answer of REST, the command line or Python is cut.
 
+## Issues
+
+`issues` lists the runs of a forecast network that DWD has published for a station (MOSMIX, DMO, SWSMOS: when each
+model run was issued), so that a call for the forecast of one of them names it. Its JSON is the `metadata` block and a
+list of times, each `2026-11-25T21:00:00.000000+00:00`. The compact text is the header, which holds the block, and one
+table of one column.
+
+```text
+# wetterdienst-compact/1 issues
+# provider: German Weather Service (dwd/mosmix)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+# source: https://opendata.dwd.de/climate_environment/CDC/
+# processing: Processed by wetterdienst: the provider's data was reshaped into a uniform table, and its units converted where they differ.
+# time: UTC
+# retrieved: 2026-12-05T09:44Z
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# station: 10147
+# counts: stations=1 rows=8
+# api_version: 1
+# schema_version: 1
+# warnings: none
+
+## issues
+issue
+2026-11-24T03:00Z
+2026-11-24T09:00Z
+...
+2026-11-25T21:00Z
+
+# end rows=8
+```
+
+(cut at the dots; the stub of `MOSMIX_L` runs of station `10147` that `tests/ui/test_compact_issues.py` serves.)
+
+**The header** is that of `values` (the provider, the licence and the credit line, the source, what wetterdienst did,
+`time: UTC` because the table holds instants, when it was retrieved, the producer), with the `station` the runs were asked
+for, the `counts` (`stations`, and `rows`, the runs) and the `api_version` and `schema_version`, as `station_ids` has
+them, before the warnings. **Every warning of the JSON is a line of the header with its whole text**: a station that
+the product does not cover is an empty table and the line `warning unknown-station`, as the JSON has it.
+
+**`issues`** has a row for each run, in the order of the JSON (the oldest first), with one column, `issue`: the instant
+the run was issued, in UTC, to the minute, with the seconds (and a fraction) only where they are not zero, which no run of
+DWD has. The JSON's `.000000+00:00` is the `Z` and the `time: UTC` line. An answer with no run has the table with its
+column and no row, and `# end rows=0`. The end line counts the runs, which is `metadata.counts.rows` of the JSON.
+
+**Not carried the way the JSON has it:** `retrieved_at` is the minute (the JSON has the microseconds), the producer's
+`repository` and `documentation` and the `crs` of the block are not written (the same for every answer of the library),
+the provider's `name_local` and `country` are not (the English name is) and nor is the licence's `name` (the header has its SPDX
+identifier and the URL of its terms, as in `values`; the name only where there is no identifier), `metadata.request` is the
+`provider` line (`dwd/mosmix`) and the `station` line (its `stations.filter` is always `by_station_id`, its `count` 1, its
+`parameters`, `periods`, `start` and `end` always empty and so not written), and a warning that names `stations` its message
+does not say has them after the message, as in every tool. The rest is in the text. The JSON does not say which product the
+runs are of (`dataset` and `lead_time` of the request are not in its block), nor does the text.
+
+A tool's answer is not cut: DWD lists a few days of runs for a station (8 for MOSMIX-L in the benchmark case), a run is 19
+characters in the text and 35 in the JSON, so the 40,000 characters of [the budget](mcp.md#the-size-of-an-answer) hold 2,070
+runs of the text against 1,107 of the JSON (six weeks of hourly runs are 1,000), and a test holds 1,000 runs under it in both
+formats, so that a listing that grows past it makes the cut a decision (after whole runs, as the rows of `values` are).
+`tests/test_compact_issues.py` and `tests/ui/test_compact_issues.py` read the text back with a reader that shares no code with
+the writer and get the JSON field by field (every run, the station, the counts, the terms, the warnings); random answers with
+hostile text in every free field (a station id, a licence, a credit line, the processing note, a message) come back as they
+went in, and the route, the command line and `get_issues_compact` write the same bytes, the warnings of the call included.
+
+| Call (a stub of the listing of DWD, every 6 hours) | tool JSON | tool compact | |
+| --- | --- | --- | --- |
+| no run | 1,243 | 656 | -47 % |
+| 8 runs (the case `issues-mosmix-hamburg` of the benchmark) | 1,522 | 808 | -47 % |
+| 24 runs | 2,083 | 1,114 | -47 % |
+| 100 runs | 4,744 | 2,560 | -46 % |
+| 1,000 runs | 36,245 | 19,662 | -46 % |
+
+(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`. The header is most of a
+short answer: with no run the JSON, which is its `metadata` block, is 1,243 characters and the text 656.)
+
 ## Reading it
 
 A reader needs the lines and the cells, and nothing else:
@@ -934,7 +1009,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids` and `history`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids`, `history` and `issues`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

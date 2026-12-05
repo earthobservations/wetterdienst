@@ -86,7 +86,8 @@ the station in a column, and the series and the statistics over their groups as 
 ([Statistics](compact.md#statistics)). `wetterdienst station-ids --format=compact` writes the stations found, the providers with their licences
 and the networks that were asked as tables, in about half the characters of the JSON ([Station ids](compact.md#station-ids)). `wetterdienst history --format=compact` writes the histories as a header, a table of
 which histories there are and a table for each section with a row for each record, in a quarter to two thirds of the characters of the JSON
-([History](compact.md#history)); its `--target` is a `.txt` file where the JSON's is a `.json` one. No other command has it yet.
+([History](compact.md#history)); its `--target` is a `.txt` file where the JSON's is a `.json` one. `wetterdienst issues --format=compact` writes the
+runs of a forecast network as a header and one table, about half the characters of the JSON ([Issues](compact.md#issues)). No other command has it yet.
 
 `wetterdienst statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day
 or hour (`--aggregate`, `--by`, `--filter`, `--year-start`, `--max-missing`, `--having`, `--sort`, `--first`, `--per`,

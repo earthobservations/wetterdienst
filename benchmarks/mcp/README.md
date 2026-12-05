@@ -855,6 +855,11 @@ read from the stations the subject itself got listed, not from a call of yours).
      row has is a `# column: value` line, but for those), the tables `providers`, `licenses` and `searched`, and `request`,
      `also_searched`, `counts` and the warnings in the header; the `pick` of a `ground_truth_text` of `station-ids-eddh` works from the
      row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note.
+     The tool `issues` answers compact too (GH-4622): one table `issues` with a row for each run, the instant in UTC to the minute
+     (`2026-11-25T21:00Z`; `time: UTC` in the header), the `station` and `counts` in the header; the `pick` of a `ground_truth_text` and
+     of a `ground_truth_value` of `issues-mosmix-hamburg` (the latest run, the number of runs) works from the rows of `issues`, in
+     ascending order, and the `retrieved_at` its `newest-run` fact is judged against is the header line `retrieved` (to the minute).
+     `bench.py` reads no `issues` answer, and none is cut.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

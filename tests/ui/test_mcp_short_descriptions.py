@@ -51,7 +51,7 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: the one of `statistics`: 59 more, GH-4513; 26,601 once the tools dropped 12 options, GH-4318, and 26,652 with the one
 #: of `station_ids`: 51 more, GH-4622, and 26,776 with the `format` of `history`: 124 more, GH-4622). Raise it only
 #: for a text a model needs
-CEILING = 26_776
+CEILING = 26_846
 
 
 def _rest_description(tool: str, option: str) -> str:

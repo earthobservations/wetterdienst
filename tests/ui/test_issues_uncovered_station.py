@@ -296,9 +296,10 @@ def test_mcp_issues_tool_carries_the_warning(monkeypatch: pytest.MonkeyPatch) ->
 
     async def _call() -> str:
         async with Client(mcp) as mcp_client:
-            result = await mcp_client.call_tool("issues", {**_DMO, "station": "99999"})
+            result = await mcp_client.call_tool("issues", {**_DMO, "station": "99999", "format": "json"})
             return result.content[0].text  # ty: ignore[unresolved-attribute]
 
-    body = json.loads(asyncio.run(_call()))
+    # the structured content of a tool that offers the compact text is `{"result": ...}` (GH-4622)
+    body = json.loads(asyncio.run(_call()))["result"]
     assert body["issues"] == []
     assert [warning["code"] for warning in body["metadata"]["warnings"]] == ["unknown-station"]

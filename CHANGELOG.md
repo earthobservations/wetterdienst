@@ -163,6 +163,12 @@ Types of changes:
   that names what was left out and the `sections` that ask for it; it was never cut. REST
   (`format=compact`), the command line (`--format compact`) and `to_compact()` of the history
   results have the text too; they keep `json` as their default and are not cut (GH-4622)
+- **Breaking**: the MCP `issues` tool answers `compact` (a header and one table `issues`, a row for
+  each run; 8 runs of MOSMIX-L are 808 characters where the JSON is 1,522) when a call gives no
+  `format`; its schema and description say so. A client that parses the answer as JSON passes
+  `format=json`, whose structured content is now `{"result": {...}}`, and was the object itself.
+  REST (`format=compact`), the command line (`--format compact`) and `get_issues_compact()` have the
+  text too; they keep `json` as their default. No answer is cut: 1,000 runs fit (GH-4622)
 - The MCP tools' descriptions are shorter: 14,172 characters in all where they were 19,230. They
   leave out what the server's instructions and the options' descriptions say already (the example
   calls, the format of `parameters`, the JSON of a wide or GeoJSON answer of
