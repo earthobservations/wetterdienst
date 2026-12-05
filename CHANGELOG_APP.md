@@ -78,7 +78,9 @@ Types of changes:
 - `[Ask the weather]` The place chosen on the home page (in its place search or the command palette),
   or named by a link, is no longer kept in the browser by itself: the place the page starts at is the
   default of the saved places, and a place that is to stay is saved to the list with the dropdown.
-  What `wd-place` held is taken over into the list, so a reader loses nothing (GH-4618)
+  What `wd-place` held is taken over into the list, so a reader loses nothing. A place chosen there
+  also takes the station of a remembered position out of the browser, so the next visit starts at the
+  default; the position itself stays and "Use my location" still asks nothing again (GH-4618)
 - `[Explorer]` The SQL panel is as shut and as quick as the Query page. DuckDB starts with no
   extension, no file or address it can read, and its settings locked, so a function that lives in an
   extension (JSON, time zones) now says so: under the error DuckDB gives, which advises installing

@@ -1178,6 +1178,7 @@
     "loading": "Indlæser stationer …",
     "noneFound": "Ingen stationer fundet for de valgte parametre",
     "loadError": "Kunne ikke indlæse stationer. Prøv at åbne vælgeren igen.",
+    "loadErrorList": "Kunne ikke indlæse stationer. Skift datakilde eller vejrelement, eller genindlæs siden.",
     "selectStations": "Vælg stationer",
     "selectStation": "Vælg en station",
     "selectedStations": "Valgte stationer:",

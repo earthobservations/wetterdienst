@@ -350,7 +350,7 @@ describe('the list of the picker that is on its way (the stripes)', () => {
   it('says the list could not be loaded where it failed, and not that no station is near', async () => {
     const { wrapper, picked } = await mountPage({ locate: 'list', stations: [], error: true }, [babelsberg])
     await choose(wrapper, 'Babelsberg')
-    await vi.waitFor(() => expect(problem(wrapper).text()).toBe('Failed to load stations. Try reopening the picker.'))
+    await vi.waitFor(() => expect(problem(wrapper).text()).toBe('The stations could not be loaded. Change the data source or the weather element, or reload the page.'))
     expect(picked.value).toEqual([])
   })
 })

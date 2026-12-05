@@ -232,14 +232,23 @@ function oldPlace(): SavedPlaceDraft | null {
 export function readSavedPlaces(takeOver = true): SavedPlaceList {
   const hadList = readList()
   const list = hadList ?? { places: [], defaultId: null }
-  const old = takeOver ? oldPlace() : null
+  return takeOver ? takeOverInto(list) : list
+}
+
+/**
+ * Takes the place `wd-place` kept before the list was over into `list` (appended: a list that is empty has it as its first entry), and removes
+ * `wd-place` where the list was kept; the list unchanged where there is nothing to take over or no room. Also tried before the station of the
+ * reader's position is written to `wd-place`, which a leftover would else be replaced by.
+ */
+export function takeOverInto(list: SavedPlaceList): SavedPlaceList {
+  const old = oldPlace()
   if (!old)
     return list
   const known = list.places.some(entry => placeKey(entry) === placeKey(old))
   if (!known && list.places.length >= SAVED_PLACES_MAX)
     return list
   const entry: SavedPlace = { id: newPlaceId(), origin: old.name, ...old }
-  const next: SavedPlaceList = known ? list : { ...list, places: hadList ? [...list.places, entry] : [entry] }
+  const next: SavedPlaceList = known ? list : { ...list, places: [...list.places, entry] }
   if (writeSavedPlaces(next)) {
     try {
       localStorage.removeItem(OLD_PLACE_STORAGE_KEY)

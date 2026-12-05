@@ -1,6 +1,6 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
 import AskTheWeather from '~/components/AskTheWeather.vue'
 import { DEFAULT_PLACE, PLACE_STORAGE_KEY } from '~/composables/usePlace'
@@ -38,7 +38,8 @@ function hold(matches: Held['matches']): Held {
   return entry
 }
 /** The stations by their id, as the ranked request does not ask for them */
-const byId: Record<string, unknown> = { '01975': HAMBURG }
+const POTSDAM = { station_id: '03987', name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06, elevation: 81, start_timestamp: null, end_timestamp: null }
+const byId: Record<string, unknown> = { '01975': HAMBURG, '03987': POTSDAM }
 
 registerEndpoint('/api/stations', async (event) => {
   const query = record(event, 'stations')
@@ -410,5 +411,80 @@ describe('a town that has no station', () => {
     await choose(wrapper, 'Bad Tölz')
     await vi.waitFor(() => expect(wrapper.find('[data-testid="town-problem"]').exists()).toBe(true))
     expect(list.defaultPlace.value?.name).toBe('Hamburg-Fuhlsbüttel')
+  })
+})
+
+describe('the choice of the reader and a remembered position', () => {
+  const made = { id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.63, longitude: 10, region: 'Hamburg', fromPosition: true }
+  const potsdamEntry = { kind: 'station' as const, name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06, station: { provider: 'dwd', network: 'observation', id: '03987' } }
+  const clearLocationState = () => clearNuxtState(['wd-location-position', 'wd-location-failure', 'wd-location-busy', 'wd-location-remember', 'wd-location-not-kept', 'wd-location-not-kept-count', 'wd-location-withdrawn', 'wd-location-checking', 'wd-location-loaded'])
+  beforeEach(() => {
+    localStorage.setItem('wd-location', JSON.stringify({ latitude: 53.6, longitude: 10.05 }))
+    localStorage.setItem('wd-place', JSON.stringify(made))
+    clearLocationState()
+    clearNuxtState('place')
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: vi.fn(async () => ({ state: 'granted' })) } })
+  })
+  afterEach(() => {
+    delete (navigator as any).permissions
+    clearLocationState()
+  })
+
+  it('wins over it: a saved entry chosen takes the position\'s station out of the browser, the next visit starts at the default, and the position stays', async () => {
+    const { wrapper, list } = await mountAsk('/', [potsdamEntry])
+    // the visit starts at the station of the remembered position
+    await vi.waitFor(() => expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel'))
+    expect(localStorage.getItem('wd-place')).not.toBeNull()
+
+    await choose(wrapper, 'Potsdam')
+    await vi.waitFor(() => expect(placeButton(wrapper).text()).toContain('Potsdam'))
+    expect(localStorage.getItem('wd-place')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('wd-location')!)).toEqual({ latitude: 53.6, longitude: 10.05 })
+    expect(list.defaultPlace.value?.name).toBe('Potsdam')
+
+    // a reload: a new page, the state of the first one gone, the browser as the first left it
+    wrapper.unmount()
+    mounted.pop()
+    clearNuxtState('place')
+    clearNuxtState('saved-places')
+    clearLocationState()
+    const next = await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/' })
+    mounted.push(next)
+    expect(placeButton(next).text()).toContain('Potsdam')
+    expect(usePlace().place.value.fromPosition).toBeUndefined()
+    expect(localStorage.getItem('wd-location')).not.toBeNull()
+  })
+
+  it('wins over it where the place comes from a link (`?place=`)', async () => {
+    const { wrapper } = await mountAsk('/?place=03987', [potsdamEntry])
+    await vi.waitFor(() => expect(usePlace().place.value.id).toBe('03987'))
+    expect(localStorage.getItem('wd-place')).toBeNull()
+    expect(localStorage.getItem('wd-location')).not.toBeNull()
+    expect(placeButton(wrapper).text()).toContain('Potsdam')
+  })
+
+  it('is not undone by a stale answer: the late answer of the position takes nothing out and writes nothing', async () => {
+    const getCurrentPosition = vi.fn((success: (position: unknown) => void) => success({ coords: { latitude: 53.6012, longitude: 10.0499 } }))
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+    onTestFinished(() => {
+      delete (navigator as any).geolocation
+    })
+    localStorage.removeItem('wd-place')
+    clearNuxtState('place')
+    const { wrapper } = await mountAsk('/', [potsdamEntry])
+    // the position is remembered but has made no station here: its late answer is asked for by position
+    const position = hold(query => query.get('rank') === '1')
+    await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+    await vi.waitFor(() => expect(asked('stations').some(request => request.query.get('rank') === '1')).toBe(true))
+    await choose(wrapper, 'Potsdam')
+    await vi.waitFor(() => expect(usePlace().place.value.id).toBe('03987'))
+    expect(localStorage.getItem('wd-place')).toBeNull()
+
+    position.release()
+    await vi.waitFor(() => expect(position.answered).toBe(true))
+    await flushPromises()
+    await flushPromises()
+    expect(usePlace().place.value.id).toBe('03987')
+    expect(localStorage.getItem('wd-place')).toBeNull()
   })
 })

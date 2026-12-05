@@ -1178,6 +1178,7 @@
     "loading": "Načítání stanic …",
     "noneFound": "Pro vybrané parametry nebyly nalezeny žádné stanice",
     "loadError": "Načtení stanic se nezdařilo. Zkus výběr znovu otevřít.",
+    "loadErrorList": "Načtení stanic se nezdařilo. Změň zdroj dat nebo meteorologický prvek, nebo stránku načti znovu.",
     "selectStations": "Vybrat stanice",
     "selectStation": "Vyber stanici",
     "selectedStations": "Vybrané stanice:",

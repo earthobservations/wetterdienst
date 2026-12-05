@@ -110,6 +110,9 @@ const modeOptions = computed(() => [
   { value: 'map' as const, label: t('stationSelection.modeMap'), icon: 'i-ph-map-trifold' },
 ])
 
+// where the list is the page's own (the stripes, `locate` is `'list'`) it is reloaded by changing what it is of, or by reloading the page: the text of the picker that opens and closes does not fit
+const loadErrorText = computed(() => props.locate === 'list' ? t('stationSelection.loadErrorList') : t('stationSelection.loadError'))
+
 const mapHint = computed(() => props.multiple ? t('stationSelection.mapHintMultiple') : t('stationSelection.mapHint'))
 
 // What a screen reader is told about a change of mode that the reader made (the radio says which it is): what the
@@ -429,7 +432,7 @@ async function onChoose(entry: SavedPlace) {
     return
   }
   if (props.locate === 'list' && props.error) {
-    savedProblem.value = t('stationSelection.loadError')
+    savedProblem.value = loadErrorText.value
     return
   }
   try {
@@ -586,7 +589,7 @@ async function clearAll() {
     </div>
 
     <p v-if="error && !loading" class="text-sm text-error text-center">
-      {{ t('stationSelection.loadError') }}
+      {{ loadErrorText }}
     </p>
     <p v-else-if="empty && !loading" class="text-sm text-gray-500 dark:text-gray-400 text-center">
       {{ t('stationSelection.noneFound') }}

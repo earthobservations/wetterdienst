@@ -61,7 +61,7 @@ const showSource = ref(settings.value.stripes.showSource)
 
 // The stations the stripes are made for (GH-4258): DWD's from the generic API, GHCN's from the app's own server, each as a read of
 // the source and kind chosen, which the key says so that a change of either is a new list and not the one before
-const { data: stationsData, pending: stationsPending } = useAsyncData(
+const { data: stationsData, pending: stationsPending, error: stationsError } = useAsyncData(
   computed(() => `stripes-stations-${source.value}-${kind.value}`),
   () => fetchStripesStations(stripesFetch, source.value, kind.value),
 )
@@ -525,6 +525,7 @@ watch([
                 :stations="stations"
                 :selected="pickedStations"
                 :loading="stationsPending"
+                :error="!!stationsError"
                 locate="list"
                 :network="source === 'ghcn' ? GHCN_NETWORK : { provider: 'dwd', network: 'observation' }"
                 @update:selected="onPick"

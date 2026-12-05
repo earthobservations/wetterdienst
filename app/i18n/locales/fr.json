@@ -1178,6 +1178,7 @@
     "loading": "Chargement des stations …",
     "noneFound": "Aucune station trouvée pour les paramètres sélectionnés",
     "loadError": "Impossible de charger les stations. Réessaie en rouvrant le sélecteur.",
+    "loadErrorList": "Impossible de charger les stations. Change la source des données ou l'élément météorologique, ou recharge la page.",
     "selectStations": "Sélectionner les stations",
     "selectStation": "Sélectionner une station",
     "selectedStations": "Stations sélectionnées :",

@@ -1178,6 +1178,7 @@
     "loading": "Ładowanie stacji …",
     "noneFound": "Nie znaleziono stacji dla wybranych parametrów",
     "loadError": "Nie udało się załadować stacji. Spróbuj ponownie otworzyć selektor.",
+    "loadErrorList": "Nie udało się załadować stacji. Zmień źródło danych lub element pogodowy albo odśwież stronę.",
     "selectStations": "Wybierz stacje",
     "selectStation": "Wybierz stację",
     "selectedStations": "Wybrane stacje:",

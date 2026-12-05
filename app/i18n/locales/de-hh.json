@@ -1178,6 +1178,7 @@
     "loading": "Stationen warrt laadt …",
     "noneFound": "Keen Stationen för de utsöchten Parameter funnen",
     "loadError": "De Stationen leten sik nich laden. Maak de Utwahl noch eenmal apen.",
+    "loadErrorList": "De Stationen leten sik nich laden. Ännere de Datenquell oder dat Wedderelement oder laad de Siet nieg.",
     "selectStations": "Stationen utsöken",
     "selectStation": "Station utsöken",
     "selectedStations": "Utsöchte Stationen:",

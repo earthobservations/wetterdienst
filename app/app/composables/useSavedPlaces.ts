@@ -6,6 +6,7 @@ import {
   samePlace,
   SAVED_PLACES_MAX,
   SAVED_PLACES_STORAGE_KEY,
+  takeOverInto,
   writeSavedPlaces,
 } from '~/utils/saved-places'
 
@@ -87,6 +88,11 @@ export function useSavedPlaces() {
     commit({ ...list.value, defaultId: id })
   }
 
+  /** Takes a `wd-place` that an older tab left over into the list, where the list has room (before the position's station is written over it) */
+  function takeOverLeftover() {
+    list.value = takeOverInto(list.value)
+  }
+
   /** Another tab changed the list: this one follows what the browser keeps (a `wd-place` that appears meanwhile is not taken over before the next page starts) */
   function onStorage(event: StorageEvent) {
     if (event.key !== null && event.key !== SAVED_PLACES_STORAGE_KEY)
@@ -98,5 +104,5 @@ export function useSavedPlaces() {
     onScopeDispose(() => window.removeEventListener('storage', onStorage))
   }
 
-  return { places, full, defaultPlace, defaultId: computed(() => defaultPlace.value?.id ?? null), find, save, rename, remove, move, setDefault }
+  return { places, full, defaultPlace, defaultId: computed(() => defaultPlace.value?.id ?? null), find, save, rename, remove, move, setDefault, takeOverLeftover }
 }

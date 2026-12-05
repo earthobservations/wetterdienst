@@ -1178,6 +1178,7 @@
     "loading": "Statioune ginn gelueden …",
     "noneFound": "Keng Statioune fonnt fir déi ausgewielte Parameteren",
     "loadError": "Konnt d'Statioune net lueden. Probéier d'Auswiel nach eng Kéier opzemaachen.",
+    "loadErrorList": "Konnt d'Statioune net lueden. Ännere d'Datequell oder d'Wiederelement, oder lued d'Säit nei.",
     "selectStations": "Statiounen auswielen",
     "selectStation": "Wiel eng Statioun",
     "selectedStations": "Ausgewielte Statiounen:",

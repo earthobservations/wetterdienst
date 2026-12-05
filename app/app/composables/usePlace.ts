@@ -9,9 +9,9 @@ import { nearestReporting, PLACE_REACH_KM } from '~/utils/place-stations'
  *
  * Where it starts (GH-4618): the station that the reader's own position made, if the browser keeps one (`wd-place`, only for that:
  * the position is no entry of the list), else the default entry of the reader's saved places (`useSavedPlaces`), else Kiel,
- * which the questions name. A link that names a place (`/?place=02564`) takes that one for the visit; it writes nothing, neither the list nor
- * the browser's entry of the position's station. The place the reader chose before the list was is taken over into it (`readSavedPlaces`); a
- * leftover `wd-place` that is not the position's is never used as the place.
+ * which the questions name. A link that names a place (`/?place=02564`) takes that one for the visit; it writes no list, and, like any place the
+ * reader chooses, it takes the position's station out of `wd-place`. The place the reader chose before the list was is taken over into it
+ * (`readSavedPlaces`); a leftover `wd-place` that is not the position's is never used as the place.
  */
 export interface Place {
   id: string
@@ -130,23 +130,31 @@ export function townTooFar(place: Pick<Place, 'town'>): boolean {
 
 export function usePlace() {
   // the list is read first: it takes over the place `wd-place` held, which is then removed
-  const { defaultPlace } = useSavedPlaces()
+  const { defaultPlace, takeOverLeftover } = useSavedPlaces()
   /** The place the browser keeps for the reader: the station of the position, else the default entry (where it needs no request), else Kiel */
   const kept = () => positionStation() ?? (defaultPlace.value ? placeOfEntry(defaultPlace.value) : null) ?? DEFAULT_PLACE
   const place = useState<Place>('place', () => kept())
 
   /**
-   * Makes `next` the place, for this visit. Only the station nearest to the reader's own position (GH-3651) is kept in the
-   * browser (`wd-place`), and only where `keep` is true: the reader ticked "remember". Any other place, from a link, the search or the
-   * list, writes nothing (the reader keeps it by saving it to the list, GH-4618), and takes nothing out: the position's station
-   * stays kept until the position is forgotten.
+   * Makes `next` the place, for this visit. The station nearest to the reader's own position (GH-3651) is kept in the browser
+   * (`wd-place`) where `keep` is true: the reader ticked "remember"; a leftover `wd-place` of an older version is taken over into the list first,
+   * and is replaced only where the list has no room for it. Any other place, from the list, the search, the palette or a link, is the reader's
+   * latest choice: it takes the position's station out of `wd-place` (the position itself, `wd-location`, stays, so "Use my location" works without
+   * asking the browser again), so that the next visit starts at the default of the list. It writes nothing else (the reader keeps a place by saving
+   * it to the list, GH-4618). An answer that was overtaken never gets here: its caller drops it first.
    */
   function setPlace(next: Place, keep = true) {
     place.value = next
-    if (!keep || !next.fromPosition)
-      return
     try {
-      localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(next))
+      if (next.fromPosition) {
+        if (!keep)
+          return
+        takeOverLeftover()
+        localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(next))
+      }
+      else if (stored()?.fromPosition) {
+        localStorage.removeItem(PLACE_STORAGE_KEY)
+      }
     }
     catch {}
   }
