@@ -4,15 +4,15 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513); the other tools get it one at a
-time.
+`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513) and `station_ids` (GH-4622); the other
+tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact` and `GET /api/statistics?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`: one body as its JSON is) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)` |
-| MCP | the `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact` and `GET /api/station-ids?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics` and `station-ids`: one body as their JSON is) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)` |
+| MCP | the `values`, `stations`, `statistics`, `station_ids`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -687,6 +687,111 @@ count them), up to 20 series (the first 20 with a group; `per=none` the 20 with 
 `over_groups` table cover all of them; the answer is whole only if it would also fit with the note of a cut of it (GH-4525),
 so a larger request never returns fewer groups than a smaller one that was whole.
 
+## Station ids
+
+`station_ids` finds one WMO number, WIGOS identifier or ICAO code at every provider that lists stations with it. Its JSON
+is the `metadata` block (the request, the counts, the licence and the credit line of each provider, and one object for
+each of the 18 networks that were asked) and the stations, each an object with the same 14 keys, so the networks that
+found nothing are most of it. The compact text is the stations as the `stations` table, the providers as the tables of
+`providers`, and the networks asked as a table of their own.
+
+```text
+# wetterdienst-compact/1 station_ids
+# request: icao_id=EDDH
+# also_searched: wmo_id=10147 wigos_id=0-20000-0-10147
+# counts: stations=3 stations_matched=3 providers=2 networks_searched=18 networks_answered=18
+# processing: Processed by wetterdienst: ... no station's data was changed.
+# time: UTC
+# retrieved: 2026-12-05T08:34Z
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# warnings: none
+
+## stations
+# elevation_m: 11
+provider,network,station_id,name,latitude,longitude,wmo_id,icao_id,resolution,dataset,matched_by,match
+dwd,mosmix,10147,HAMBURG-FU.,53.63,9.99,10147,EDDH,hourly,small,icao_id,direct
+dwd,observation,01975,Hamburg-Fuhlsbüttel,53.63,9.99,10147,,daily,climate_summary,wmo_id,equivalent
+noaa,ghcn,GM000010147,HAMBURG FUHLSBUETTEL,53.63,9.99,10147,,daily,data,wmo_id,equivalent
+
+## providers
+provider,name_english,name_local,country,copyright,url,license,attribution
+dwd,German Weather Service,Deutscher Wetterdienst,Germany,"© Deutscher Wetterdienst (DWD), Climate Data Center (CDC)",https://opendata.dwd.de/climate_environment/CDC/,CC-BY-4.0,Source: Deutscher Wetterdienst
+noaa,...
+
+## licenses
+license,name,url
+CC-BY-4.0,Creative Commons Attribution 4.0 International,https://creativecommons.org/licenses/by/4.0/
+CC0-1.0,Creative Commons Zero v1.0 Universal,https://creativecommons.org/publicdomain/zero/1.0/
+
+## searched
+# status: searched
+provider,network,resolution,dataset,ids,stations_with_ids
+aemet,observation,daily,data,wmo_id,0
+chmi,observation,daily,data,wmo_id|wigos_id,0
+...
+
+# end rows=3
+```
+
+(cut at the dots; the stub lists of `tests/core/station_search_stubs.py`.) **Everything a call copies out of the answer is
+a cell of a row**: `provider` and `network` first in every row (never an attribute, even where every row has the same),
+then `station_id` (what `values` takes), the name, the position, and `wmo_id`, `wigos_id` and `icao_id` (a column is
+there only where some station has the id, and the ids are never lifted into an attribute: a model that copies an id out of
+a row finds it there), the `resolution` and `dataset` of the list the row comes from, and `matched_by` with `match`. As in
+`stations`, a column that is null in every row is left out (a key the JSON has and the text does not is null in every
+row), and a value every row of a table of two or more has is an attribute `# column: value` under the heading
+(`elevation_m`, `resolution`, `dataset`, and `matched_by` and `match` of a search by WMO number, which every row matches
+directly), never a filter.
+
+**The header** has `request` (what was asked, as the call writes it: `wmo_id=10147,10381 icao_id=EDDH provider=dwd
+network=observation`, the ids comma-separated, those that were given and the two filters where there are any; an id or a
+filter with a space, a comma or a quote is a JSON string), `also_searched` (the ids that were searched besides, by an
+equivalence: the WMO numbers of a WIGOS identifier of WMO's issuer and of the stations an ICAO code found, and the WIGOS
+identifiers of every WMO number searched; only where there are any), `counts` (`stations`, `stations_matched`,
+`providers`, `networks_searched` and `networks_answered`: `stations_matched` is more than `stations` where a tool's
+answer was cut), `processing` (what wetterdienst did to the data), `time`, `retrieved`, `producer` and the warnings, one
+`warning <code>: <message>` line each or `warnings: none`, as for `values`: `network-failed`, `network-rate-limited`
+and `network-not-configured` name the networks that were left out and why, and the note of a cut answer is the warning
+`answer-truncated`. The terms of the data are the providers' and in the tables, as for `providers`, since the answer
+holds several.
+
+**The tables** carry every field of the JSON. `stations`: a row for each station and network, in the order of the JSON
+(provider, network, station id). `providers`: the providers that have a station in the answer, a row each: `provider`,
+`name_english`, `name_local`, `country`, `copyright`, `url`, `license` (the key of a row of `licenses`, empty where the
+provider states none) and `attribution` (empty where it states none). `licenses`: each licence once, with the keys of
+the table of `providers` (`#N` tells two licences of one identifier apart). `searched`: a row for each network that was
+asked, in the order it was asked: `provider`, `network`, `resolution` and `dataset` of the list it read (empty for a
+network that cannot be imported on this server), `ids` (the id columns the list fills, joined by `|`), `status`
+(`searched`, `failed`, `not-configured` or `rate-limited`; an attribute where every network has the same), `stations_with_ids`
+(how many stations of the list carry an id; empty for a list that was not read) and `message` (why a list was not read;
+a column only where some network has one). A table that has no row is left out: an answer with no station has the
+header and `searched`. The end line counts the stations. `tests/test_compact_station_ids.py` and
+`tests/ui/test_compact_station_ids.py` read the text back with a reader that shares no code with the writer and get the
+JSON field by field (the request and what was searched besides, the counts, every row with its nulls, the providers
+with their licences, the networks, the warnings); random answers with hostile text in every free field (an id, a name,
+a licence, a message) come back as they went in.
+
+| Call (the stub lists, 18 networks asked) | tool JSON | tool compact | |
+| --- | --- | --- | --- |
+| `icao_id=EDDH` (3 stations at 2 providers; the case `station-ids-eddh` of the benchmark) | 5,736 | 2,883 | -50 % |
+| `icao_id=EDDH&provider=dwd` (2 stations, 6 networks) | 2,914 | 1,804 | -38 % |
+| `wmo_id=10147,10381` (6 stations at 2 providers) | 6,549 | 3,074 | -53 % |
+| `wmo_id=10147&provider=dwd&network=observation` (1 station) | 1,835 | 1,495 | -19 % |
+| `wmo_id=10147`, dmi failed and the three keyed networks not configured | 6,125 | 3,377 | -45 % |
+| `wmo_id=10147`, no station has it | 3,876 | 1,510 | -61 % |
+
+(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands
+it on, without the spaces the REST API writes. The networks that found nothing are a row each in `searched`, and the
+header says what wetterdienst did and what was asked: a call for one station at one network is the least that is saved.)
+
+A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) after whole stations as the JSON's is, measured on the
+text: the first stations that fit, in the order of the answer, with the block that does not shrink (the header, the
+providers that remain and `searched`) in front. The note is the warning `answer-truncated` of the header, which says how
+many of how many stations are returned and to ask again with fewer ids; `stations_matched` of `counts` says how many were
+found. The answer is whole only if it would also fit with the note of a cut of it (GH-4525). 400 stations with a long name are
+141,450 characters of JSON on the route and 40,474 of compact text; a tool keeps the first 87 of them in the JSON and the
+first 384 in the text.
+
 ## Reading it
 
 A reader needs the lines and the cells, and nothing else:
@@ -700,7 +805,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`stations`, `interpolate`, `summarize`, `providers`, `coverage` and `statistics`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics` and `station_ids`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

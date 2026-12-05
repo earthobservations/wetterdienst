@@ -428,7 +428,7 @@ def test_the_mcp_tool_takes_a_provider_and_a_network_as_filters(
     """The call that 13 of 20 Haiku runs made (GH-4319) is answered, from the networks of the filter only."""
     asked = serve(monkeypatch, HAMBURG)
 
-    result = _tool_call({"wmo_id": "10147", **arguments})
+    result = _tool_call({"wmo_id": "10147", "format": "json", **arguments})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None
@@ -442,8 +442,8 @@ def test_the_mcp_tool_resolves_an_icao_code_whatever_the_filter(monkeypatch: pyt
     """The call of the benchmark's models: `icao_id=EDDH provider=dwd` finds Hamburg, and so does a network of it."""
     serve(monkeypatch, HAMBURG)
 
-    result = _tool_call({"icao_id": "EDDH", "provider": "dwd", "network": "observation"})
-    nowhere = _tool_call({"icao_id": "EDDB", "provider": "dwd"})
+    result = _tool_call({"icao_id": "EDDH", "provider": "dwd", "network": "observation", "format": "json"})
+    nowhere = _tool_call({"icao_id": "EDDB", "provider": "dwd", "format": "json"})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None
@@ -496,10 +496,10 @@ def test_the_instructions_of_the_server_send_an_id_to_the_tool() -> None:
 
 
 def test_the_mcp_tool_answers_as_the_route_does(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The rows and the block, as the route's JSON."""
+    """The rows and the block, as the route's JSON (json asked: the tool's default is the compact text, GH-4622)."""
     serve(monkeypatch, HAMBURG)
 
-    result = _tool_call({"icao_id": "EDDH"})
+    result = _tool_call({"icao_id": "EDDH", "format": "json"})
 
     assert not result.is_error, result.content
     assert result.structured_content is not None
@@ -867,7 +867,7 @@ def test_the_mcp_tool_cuts_a_long_answer_to_the_budget_with_a_note(monkeypatch: 
     """The first stations that fit, and an `answer-truncated` warning that says how many there are and what to do."""
     _many(monkeypatch)
 
-    result = _tool_call({"wmo_id": ",".join(MANY)})
+    result = _tool_call({"wmo_id": ",".join(MANY), "format": "json"})
 
     assert not result.is_error, result.content
     assert _client_size(result) <= 40_000
@@ -897,7 +897,7 @@ def test_the_mcp_tool_leaves_a_short_answer_as_it_is(monkeypatch: pytest.MonkeyP
     """Within the budget nothing is cut and nothing is told."""
     serve(monkeypatch, HAMBURG)
 
-    result = _tool_call({"wmo_id": "10147"})
+    result = _tool_call({"wmo_id": "10147", "format": "json"})
 
     assert result.structured_content is not None
     data = result.structured_content.get("result", result.structured_content)
@@ -934,7 +934,7 @@ def test_the_mcp_tool_says_how_many_stations_were_found_when_it_cuts_the_answer(
     """The first stations that fit are listed, and the counts say that all 400 were found."""
     _many(monkeypatch)
 
-    result = _tool_call({"wmo_id": ",".join(MANY)})
+    result = _tool_call({"wmo_id": ",".join(MANY), "format": "json"})
 
     assert result.structured_content is not None
     data = result.structured_content.get("result", result.structured_content)

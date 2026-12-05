@@ -2525,8 +2525,11 @@ class StationIdsRequest(_RefusesRenamedParameters):
         ),
     ] = None
     format: Annotated[
-        Literal["json", "csv"],
-        Field(description="Output format: json (with the metadata block) or csv (the table alone)."),
+        Literal["json", "csv", "compact"],
+        Field(
+            description="Output format: json (with the metadata block), csv (the table alone) or compact (a text with "
+            "a header and a table of the stations, the providers and the networks asked, a fraction of the JSON)."
+        ),
     ] = "json"
     pretty: _PrettyField = False
 

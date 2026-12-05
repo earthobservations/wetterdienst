@@ -37,10 +37,16 @@ SHAPED_BY = ("fastapi", "pydantic", "fastmcp")
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
 ACCEPTED_BREAKS: dict[str, str] = {
     f'tool {tool}: argument format: default changed from "json" to "compact"': (
-        f"the MCP `{tool}` tool answers the compact text when a call gives no `format` (GH-4513): a client that reads "
+        f"the MCP `{tool}` tool answers the compact text when a call gives no `format` ({issue}): a client that reads "
         "JSON passes `format=json`, which the tool still offers; the REST API, the command line and Python keep `json`"
     )
-    for tool in ("interpolate", "stations", "statistics", "summarize")
+    for tool, issue in (
+        ("interpolate", "GH-4513"),
+        ("station_ids", "GH-4622"),
+        ("stations", "GH-4513"),
+        ("statistics", "GH-4513"),
+        ("summarize", "GH-4513"),
+    )
 } | {
     f"tool {tool}: argument {name} was removed": (
         "the MCP tool took out an option that no plain request needs (GH-4318): a call that "

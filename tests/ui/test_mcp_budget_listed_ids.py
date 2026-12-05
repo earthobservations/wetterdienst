@@ -403,7 +403,7 @@ def test_a_longer_list_of_ids_has_room_for_its_note_but_is_not_held_to_keep_more
     asked = range(106, 118)
     kept = []
     for count in asked:
-        result = _tool_call({"wmo_id": ",".join(MANY[:count])})
+        result = _tool_call({"wmo_id": ",".join(MANY[:count]), "format": "json"})
         assert not result.is_error, result.content
         assert _client_size(result) <= ANSWER_BUDGET, count
         assert result.structured_content is not None

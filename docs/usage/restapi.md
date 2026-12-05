@@ -1059,7 +1059,9 @@ At least one of `wmo_id`, `wigos_id` and `icao_id` is required (each one id or s
 `{"metadata": ..., "stations": [...]}`, one entry for each station of each network that lists it, with `matched_by` (the
 id of the station that matched) and `match` (`direct` or `equivalent`). Its `metadata` block names the `searched`
 networks and the lists they were read from, and has the licence and credit line of each provider in `providers` instead of
-the one `provider` of the other answers; see [Find a station by id](station_ids.md).
+the one `provider` of the other answers; see [Find a station by id](station_ids.md). `format=csv` is the table alone with the
+block in the headers, and `format=compact` [a text](compact.md#station-ids) of the stations, the providers with their licences and
+the networks that were asked, with the warnings in its header.
 
 ### Issues (available model-run datetimes)
 
@@ -2006,8 +2008,10 @@ header with the network, the counts, how a name is written and the extent, and o
 for each dataset with a row for each parameter, a half to two thirds of the characters of the JSON
 ([Coverage](compact.md#coverage)); a route is not cut, a tool is. `statistics` answers `format=compact` too
 ([Statistics](compact.md#statistics)): the header, a table of groups for each parameter, `series` and `over_groups`, about
-half the characters of the JSON, in one body of the same media type. No other route has it yet: they refuse it as an
-unknown `format`.
+half the characters of the JSON, in one body of the same media type. `station-ids` answers `format=compact` too
+([Station ids](compact.md#station-ids)): the header with what was asked, the counts and every warning, the `stations` table,
+the `providers` and `licenses` tables and `searched`, about half the characters of the JSON, in one body; the MCP tool
+answers it where a call gives no `format`. No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming
 
