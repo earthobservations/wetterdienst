@@ -4,15 +4,15 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513) and `station_ids` and `alerts` (GH-4622); the other
+`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513), `station_ids`, `history` and `alerts` (GH-4622); the other
 tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact` and `GET /api/station-ids?...&format=compact` and `GET /api/alerts?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids` and `alerts`: one body as their JSON is) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst alerts ... --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `DwdWeatherAlertResult.to_compact()` of `DwdWeatherAlertRequest(...).query()`, or `to_format("compact")` |
-| MCP | the `values`, `stations`, `statistics`, `station_ids`, `alerts`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact`, `GET /api/history?...&format=compact` and `GET /api/alerts?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids`, `history` and `alerts`: one body as their JSON is) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst history ... --format=compact`, `wetterdienst alerts ... --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `HistoryResult.to_compact()` of a history result and `stations.history().to_compact()` for the histories of every station; `DwdWeatherAlertResult.to_compact()` of `DwdWeatherAlertRequest(...).query()`, or `to_format("compact")` |
+| MCP | the `values`, `stations`, `statistics`, `station_ids`, `history`, `alerts`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -805,6 +805,122 @@ found. The answer is whole only if it would also fit with the note of a cut of i
 141,450 characters of JSON on the route and 40,474 of compact text; a tool keeps the first 87 of them in the JSON and the
 first 384 in the text.
 
+## History
+
+`history` answers how a station itself changed over time: its name and operator, its position and elevation, its
+instruments, the parameters it measured and when, the periods with no reading (not weather: `values` is that). Its JSON
+is one object for each history (a station and a dataset), each with up to five sections of records, every record an
+object with the same keys and a station name that most repeat. The compact text turns that inside out as `statistics`
+does: a table for each section, a row for each record.
+
+```text
+# wetterdienst-compact/1 history
+# provider: German Weather Service (dwd/observation)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+# source: https://opendata.dwd.de/climate_environment/CDC/
+# processing: Processed by wetterdienst: the provider's data was reshaped into a uniform table, and its units converted where they differ.
+# time: UTC
+# retrieved: 2026-12-05T08:37Z
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# selection: by_station_id count=1
+# parameters: daily/climate_summary: wind_gust_max, wind_speed_mean, ...
+# warnings: none
+
+## histories
+station_id,resolution,dataset
+02564,daily,climate_summary
+
+## history name.station
+valid_from,station_name
+1927-02-01,Kiel-Holtenau
+
+## history name.operator
+valid_from,valid_to,operator_name
+1927-02-01,1951-01-16,Wetterdienst
+1951-01-17,2002-12-31,GeophysBdBw
+2003-01-01,2012-12-31,GeoInfoDBw
+2013-01-01,,DWD
+
+## history geography
+# station_name: Kiel-Holtenau
+valid_from,valid_to,station_elevation,latitude,longitude
+1927-02-01,1935-03-31,4,54.3767,10.1601
+1935-04-01,1951-01-16,4.3,54.3767,10.1601
+...
+2009-11-18,,28,54.3767,10.1601
+2013-01-01,,28.41,54.3767,10.1601
+
+# end rows=1
+```
+
+(cut at the dots; `sections=name,geography` of the history stub of Kiel-Holtenau, whose numbers are made up.)
+
+**The header** is that of `values` (the provider, the licence and the credit line, what wetterdienst did, the warnings),
+with `selection` (how the stations were chosen, `by_station_id`, `all`, ..., and how many: `count`) and `parameters`
+(what the request resolved, whole, `<resolution>/<dataset>: <name>, ...`, as in `stations`) before the warnings, as for
+`statistics`. **Every warning of the JSON is a line of the header with its whole text**, in a tool's answer
+`answer-truncated` too.
+
+**`stations`** is the table of the `stations` tool and is there only where `with_stations` asked for it; **`parameters`**
+(the unit and what each is relative to) only where `with_metadata` asked for it.
+
+**`histories`** has a row for each history, in the order of the answer: its `station_id`, and the `resolution` and
+`dataset` it was read for (a provider whose history is of the station as a whole has none, and the columns are left out).
+It is the one place that says which histories the answer holds, so that a station that has none is not in it.
+
+**`history <section>`** is a table for each section the answer holds: `name.station`, `name.operator`, `parameter`,
+`device`, `geography`, `missing_data.summary` and `missing_data.periods`, the JSON's `name.station`, `name.operator`
+and so on. `sections` of the request leaves the other sections out, as the JSON does (`name` is both `name.*` tables,
+`missing_data` both `missing_data.*` ones). A row is a record, with every field of its model: `valid_from` and `valid_to`
+first (an instant in UTC: a date where the time is midnight, else the time to the minute, with seconds and a fraction only where there are some), then the rest as the record has it (`station_name`,
+`parameter` the provider's own code, `description`, `unit`, `device_type`, `station_elevation`, `latitude`, `longitude`,
+`missing_count`, ...). Where the answer holds one history its rows do not repeat who it is (`histories` says); where it
+holds several each row begins with its `station_id`, `resolution` and `dataset`.
+
+- **An empty cell is a null, and an empty `valid_to` is a record that still holds**: the present name, the present
+  position, the instrument that is still in use. A text that is empty is `""` (the `special` and `literature` of a
+  parameter record are `""`, not null).
+- **A column that is not there is null in every row**; a table with no row says that the section is there and has no
+  records (`[]` in the JSON).
+- **A value that is the same in every row of a table of two or more is said once** as an attribute `# column: value`
+  under the heading (the `station_name` of the 8 geography records), which is that column's value in every row, never
+  a filter.
+- **Which columns are text**: every column but `valid_from`, `valid_to`, the numbers (`station_elevation`, `latitude`, `longitude`,
+  `device_height`, `missing_count`) is text whatever it looks like, so `02564`, a `unit` of `12`, `true` and `null` are bare, as the standard
+  columns of a station are in [Stations](#stations); a reader knows by the column which a cell is, and a text that holds a comma, a quote or a line
+  break is a JSON string as everywhere.
+- A record whose own `station_id` is not its history's (it never is in what DWD serves) has a column
+  `record_station_id`, empty in the rows where they are the same.
+
+The end line counts the histories. `tests/test_compact_history.py` and `tests/ui/test_compact_history.py` read the
+histories of the stubs back with a reader that shares no code with the writer and get the JSON field by field (every
+record, the nulls, the empty texts, the sections asked for and those left empty, the warnings and the parameters);
+random histories with hostile text in every free field (a station's id and name, a description, a device) come back as
+they went in. The columns of each table are held to the fields of the models of `wetterdienst.model.history`.
+
+| Call (stub of Kiel-Holtenau and Hamburg-Fuhlsbüttel) | tool JSON | tool compact | |
+| --- | --- | --- | --- |
+| `sections=geography` (8 records), as the benchmark asks | 3,611 | 1,419 | -61 % |
+| `sections=name,geography` | 4,313 | 1,682 | -61 % |
+| every section of Kiel (4 operators, 30 parameter records, 49 devices, 8 positions, 400 missing periods) | 114,860 | 27,061 | -76 % |
+| every section of Kiel and of Hamburg | 117,103 | 37,983 | -68 % |
+| every section of Hamburg (7 records) | 4,143 | 2,419 | -42 % |
+
+(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`. The header is most of a
+small answer and none of a large one.)
+
+A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) a section at a time, in the compact text and in the
+JSON by one rule: where the whole text is over it, the sections that come last (`missing_data`, then `parameter`, then `device`, then `geography`; `name` is kept
+longest) are left out of every history until it fits, and the warning `answer-truncated` of the header names them and the
+`sections` that ask for them; where the first section alone is over it, the first histories that fit, with the note's
+count. Where one station's section alone is over the budget (the missing data of Kiel: 83,000 characters of JSON), the note says so,
+and what helps (`format=compact` for the JSON, which is smaller; nothing for the text: a request for one station and one dataset cannot be made smaller).
+An answer that fits the budget is whole: no room is kept for the note, as the other tools keep it (GH-4525), because a section is taken from
+every history, so a longer list of stations takes sections from those already returned and the room would buy no promise (`name` and `geography`
+are kept wherever they fit). With `with_stations` the table of the stations lists those of the histories returned, and the note says how many it leaves out.
+The JSON of a tool's `history` is cut the same way, its note a warning of `metadata`; no answer of REST, the command line or Python is cut.
+
 ## Alerts
 
 `alerts` answers the weather warnings of DWD (CAP messages), one entry for each. A warning is mostly its polygon and the
@@ -938,6 +1054,7 @@ or for a place a smaller one). Where not even one warning fits, the worst is kep
 `no-area-matched`, a header line beside `no-alerts-for-place`. Unlike the tools' lists of rows, it is not held to room for the note of a cut of it (GH-4525): it
 changes form when it is cut, as `coverage`'s does. The route, the command and Python are never cut.
 
+
 ## Reading it
 
 A reader needs the lines and the cells, and nothing else:
@@ -951,7 +1068,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids` and `alerts`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids`, `history` and `alerts`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

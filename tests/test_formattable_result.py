@@ -2,9 +2,9 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """What every result can do, `FormattableResult`, and the formats of the history and the alerts result (GH-3449).
 
-The history has `to_format` for JSON alone, and the alerts result takes the format in any case, `indent` as a number
-or a flag, and `with_metadata`, as the other results do. Whether each of them satisfies the protocol is held here, at
-run time; `tests/typed_caller.py` holds it for a type checker.
+The history has `to_format` for JSON and the compact text, and the alerts result takes the format in any case, `indent`
+as a number or a flag, and `with_metadata`, as the other results do. Whether each of them satisfies the protocol is held
+here, at run time; `tests/typed_caller.py` holds it for a type checker.
 """
 
 from __future__ import annotations
@@ -121,14 +121,14 @@ def test_a_history_is_given_the_arguments_of_to_json_it_takes() -> None:
 
 
 @pytest.mark.parametrize("fmt", ["csv", "geojson", "ndjson", "png", "xml"])
-def test_a_history_has_no_other_format_and_names_json_as_the_only_one(fmt: str) -> None:
+def test_a_history_has_no_other_format_and_names_json_and_compact_as_the_only_ones(fmt: str) -> None:
     """CSV is refused, as is every format the registry has: a history is no table, and has no features or chart."""
     result = _results()["history"]
     with pytest.raises(UnknownFormatError) as error:
         result.to_format(fmt)
     assert error.value.fmt == fmt
-    assert error.value.supported == ("json",)
-    assert str(error.value) == f"Unknown output format {fmt!r}: use one of json"
+    assert error.value.supported == ("json", "compact")
+    assert str(error.value) == f"Unknown output format {fmt!r}: use one of json, compact"
     assert isinstance(error.value, RequestError)
     for kind in (KeyError, ValueError):
         with pytest.raises(kind):

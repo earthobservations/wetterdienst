@@ -1088,6 +1088,12 @@ The changes of a station (DWD observation only, see [Station history](station_hi
 http localhost:7890/api/history provider==dwd network==observation parameters==daily/kl stations==1048 sections==name,geography
 ```
 
+`format=compact` answers [a text](compact.md#history) in a quarter to two thirds of the characters of the JSON, as one body of
+`text/vnd.wetterdienst.compact`, with the cache headers of the JSON and an `ETag` of its own (the minute of `# retrieved:`
+is not part of the tag): the header, `histories` (which station and dataset each history is of) and a table
+`history <section>` for each section, a row for each record, an empty cell a null (an empty `valid_to` is a record that
+still holds). The MCP tool answers it when a call gives no `format`, and cuts it to the budget a section at a time.
+
 ### Alerts
 
 The weather warnings of DWD that are active now, or at a time of the last 48 hours (see
@@ -2013,7 +2019,7 @@ half the characters of the JSON, in one body of the same media type. `station-id
 the `providers` and `licenses` tables and `searched`, about half the characters of the JSON, in one body; the MCP tool
 answers it where a call gives no `format`. `alerts` answers `format=compact` too ([Alerts](compact.md#alerts)): the header with what was asked
 and every warning, a table of the warnings and, for each, its areas, parameters, translations and polygon as tables, in one body; the MCP tool
-answers it where a call gives no `format`. No other route has it yet: they refuse it as an unknown `format`.
+answers it where a call gives no `format`. `history` answers it too ([History](compact.md#history)): a table for each section of a station's history, a row for each record. No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming
 

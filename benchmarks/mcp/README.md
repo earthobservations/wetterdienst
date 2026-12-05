@@ -842,7 +842,12 @@ read from the stations the subject itself got listed, not from a call of yours).
      null in every row: the text leaves it out, so its rows have no such key. The tool `coverage` answers compact too (GH-4513): a table
      `dataset <resolution>/<dataset>` for each dataset, a row for each parameter, with `name` (the last word of what
      `parameters` takes) in its first column. `bench.py` reads no `coverage` answer but for its cut note, which is the header
-     line `# warning answer-truncated: ...` as in the other tools (`TRUNCATED_COMPACT_RE`, `TRUNCATED_NOTE_RE`). The tool `statistics`
+     line `# warning answer-truncated: ...` as in the other tools (`TRUNCATED_COMPACT_RE`, `TRUNCATED_NOTE_RE`). The tool `history`
+     answers compact too (GH-4622): a table `history <section>` for each section with a row for each record
+     (`docs/usage/compact.md`), where a `pick` of `station_elevation of the entry valid in 1950` or `of the entry with
+     valid_to null` is read from the rows of `history geography` (`valid_from`, `valid_to`, `station_elevation`; an empty
+     `valid_to` is null, and a `station_name` the same in every row is a line under the heading); `bench.py` reads no
+     `history` answer but for its cut note, the header line `# warning answer-truncated: ...`. The tool `statistics`
      answers compact too (GH-4513): a table `groups <resolution>/<dataset>/<parameter>` with a row for each group and its `station_id`
      in a column (the unit in the column line, a null an empty cell), then the tables `series` (name, unit, what was searched) and
      `over_groups`; its warnings are header lines. `bench.py` reads no `statistics` answer but for the cut note. The tool `station_ids`
