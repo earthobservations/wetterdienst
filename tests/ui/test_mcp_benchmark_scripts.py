@@ -4405,6 +4405,14 @@ POTSDAM_ANNUAL = {
     "network": "observation",
     "parameters": "annual/climate_summary/temperature_air_mean_2m",
 }
+POTSDAM_YEARLY_MEAN = {
+    "provider": "dwd",
+    "network": "observation",
+    "parameters": "daily/climate_summary/temperature_air_mean_2m",
+    "name": "Potsdam",
+    "by": "year",
+    "aggregate": "mean",
+}
 NEAREST_DAILY = {
     "provider": "dwd",
     "network": "observation",
@@ -4446,6 +4454,33 @@ NEAREST_DAILY = {
             False,
         ),
         ("annual-potsdam", [("values", {**POTSDAM_ANNUAL, "stations": "01975"}, True)], False),
+        # GH-4621: the yearly means of the daily or the annual series with `statistics`, by id or by name
+        ("annual-potsdam", [("statistics", POTSDAM_YEARLY_MEAN, True)], True),
+        ("annual-potsdam", [("statistics", {**POTSDAM_YEARLY_MEAN, "aggregate": "mean,count"}, True)], True),
+        (
+            "annual-potsdam",
+            [
+                (
+                    "statistics",
+                    {**POTSDAM_YEARLY_MEAN, "name": None, "stations": "03987", "parameters": "daily/kl"},
+                    True,
+                )
+            ],
+            True,
+        ),
+        (
+            "annual-potsdam",
+            [("statistics", {**POTSDAM_YEARLY_MEAN, "parameters": "annual/climate_summary"}, True)],
+            True,
+        ),
+        ("annual-potsdam", [("statistics", {**POTSDAM_YEARLY_MEAN, "by": "month"}, True)], False),
+        ("annual-potsdam", [("statistics", {**POTSDAM_YEARLY_MEAN, "aggregate": "sum"}, True)], False),
+        ("annual-potsdam", [("statistics", {**POTSDAM_YEARLY_MEAN, "name": "Berlin"}, True)], False),
+        (
+            "annual-potsdam",
+            [("statistics", {**POTSDAM_YEARLY_MEAN, "parameters": "hourly/air_temperature"}, True)],
+            False,
+        ),
         # the nearest station that has data: `values` of the stations a point search found, on the date
         ("summarize-nearest-station", [("values", {**NEAREST_DAILY, "stations": ["03086", "02564"]}, True)], True),
         (
@@ -4795,6 +4830,23 @@ def test_vienna_accepts_a_station_the_server_lists_not_only_four() -> None:
         "observation-vienna-yesterday", by_point, _call("values", {**values, "stations": ["5925"], "timestamp": None})
     )
     assert no_window["checkpoints"]["k"] == 1
+
+
+def test_vienna_accepts_a_values_call_that_finds_the_station_by_name_or_point() -> None:
+    """GH-4621: `values` takes a name or a point, so a model that skips `stations` has found the station."""
+    values = {
+        "provider": "geosphere",
+        "network": "observation",
+        "parameters": ["daily/data"],
+        "timestamp": "2026-11-11",
+    }
+    for found in ({"name": "Wien"}, {"latitude": 48.2085, "longitude": 16.3725}):
+        verdict = _evaluate_calls("observation-vienna-yesterday", _call("values", {**values, **found}))
+        assert "find-station" in verdict["checkpoints"]["met"], found
+    # another city, another provider or another place does not find the Vienna station
+    for refused in ({"name": "Graz"}, {"provider": "dwd", "name": "Wien"}, {"latitude": 52.5, "longitude": 13.4}):
+        verdict = _evaluate_calls("observation-vienna-yesterday", _call("values", {**values, **refused}))
+        assert "find-station" not in verdict["checkpoints"]["met"], refused
 
 
 def test_the_berlin_case_flags_the_records_a_model_names_from_memory() -> None:
