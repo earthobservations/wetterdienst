@@ -483,28 +483,34 @@ Usage: wetterdienst kostra [OPTIONS]
   the one value you need: a duration reads one table of DWD, without it all of the version's are
   read. A point outside Germany and a border of about 10 km, or in the sea, is refused.
 
+  With --format=compact the same data is a text: a header (the terms, the version, the cell, the
+  warnings) and a table with a row for each duration and return period.
+
 Options:
-  --latitude FLOAT RANGE   Latitude of the point. DWD's grid covers Germany and a border of about 10
-                           km.  [-90<=x<=90; required]
-  --longitude FLOAT RANGE  Longitude of the point.  [-180<=x<=180; required]
-  --duration INTEGER       Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45, 60,
-                           90, 120, 180, 240, 360, 540, 720, 1080, 1440, 2880, 4320, 5760, 7200,
-                           8640 or 10080 (7 days; the version 2010R stops at 4320). Without it all
-                           of the version's are read: a file of DWD each (22 of 2020), which takes 2
-                           s the first time and is then served from the cache.
-  --version [2020|2010R]   The version of KOSTRA-DWD: 2020 (the current one, 5 km cells) or 2010R
-                           (the previous one: cells of 8.15 km by 8.20 km, durations up to 72 hours,
-                           DWD's depth alone, the intensity derived from it). Default: 2020
-  --return-period INTEGER  Only this return period, in years: 1, 2, 3, 5, 10, 20, 30, 50 or 100.
-                           Default: all nine.
-  --format [json|csv]      Output format: json (with the cell and the metadata block) or csv (the
-                           table alone). Default: json
-  --pretty BOOLEAN         Pretty-print JSON with 4-space indentation, as REST's pretty=true.
-                           Default: false
-  --debug BOOLEAN          Log at debug level. Default: false
-  --quiet BOOLEAN          Log errors and warnings about the answer only: no progress. Not with
-                           --debug. Default: false
-  --help                   Show this message and exit.
+  --latitude FLOAT RANGE       Latitude of the point. DWD's grid covers Germany and a border of
+                               about 10 km.  [-90<=x<=90; required]
+  --longitude FLOAT RANGE      Longitude of the point.  [-180<=x<=180; required]
+  --duration INTEGER           Only this duration of the rain, in minutes: 5, 10, 15, 20, 30, 45,
+                               60, 90, 120, 180, 240, 360, 540, 720, 1080, 1440, 2880, 4320, 5760,
+                               7200, 8640 or 10080 (7 days; the version 2010R stops at 4320).
+                               Without it all of the version's are read: a file of DWD each (22 of
+                               2020), which takes 2 s the first time and is then served from the
+                               cache.
+  --version [2020|2010R]       The version of KOSTRA-DWD: 2020 (the current one, 5 km cells) or
+                               2010R (the previous one: cells of 8.15 km by 8.20 km, durations up to
+                               72 hours, DWD's depth alone, the intensity derived from it). Default:
+                               2020
+  --return-period INTEGER      Only this return period, in years: 1, 2, 3, 5, 10, 20, 30, 50 or 100.
+                               Default: all nine.
+  --format [json|csv|compact]  Output format: json (with the cell and the metadata block), csv (the
+                               table alone) or compact (a header and the table of values, a fraction
+                               of the characters of the JSON). Default: json
+  --pretty BOOLEAN             Pretty-print JSON with 4-space indentation, as REST's pretty=true.
+                               Default: false
+  --debug BOOLEAN              Log at debug level. Default: false
+  --quiet BOOLEAN              Log errors and warnings about the answer only: no progress. Not with
+                               --debug. Default: false
+  --help                       Show this message and exit.
 
   Examples:
 

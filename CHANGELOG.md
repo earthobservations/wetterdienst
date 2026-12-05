@@ -136,6 +136,13 @@ Types of changes:
   20,727 for every provider) when a call gives no `format`; its schema and description say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is now
   `{"result": {...}}`, as that of `values` is, and was the object itself (GH-4513)
+- **Breaking**: the MCP `kostra` tool answers `compact` (a header with the terms, the version and
+  the cell, and one table with a row for each duration and return period, the unit in each column
+  name; the whole table of 198 rows, 25,032 characters of JSON, is 5,477, a single value 2,045
+  against 1,488) when a call gives no `format`; its schema and description say so. A client that
+  parses the answer as JSON passes `format=json`, whose structured content is `{"result": {...}}`
+  as before. `format=compact` is also new on the REST route, the command line and
+  `DwdKostraResult.to_compact()`, which keep `json` as their default (GH-4622)
 - **Breaking**: the MCP `station_ids` tool answers `compact` (the stations, the providers and the
   networks asked as tables, about half the JSON; 400 stations cut to the budget leave 384
   where the JSON left 87) when a call gives no `format`; its schema and description say so. A

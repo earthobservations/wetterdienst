@@ -162,6 +162,7 @@ from wetterdienst.ui.mcp import (
     ESTIMATE_TOOL_FORMAT,
     GLOSSARY_TOOL_FORMAT,
     HISTORY_TOOL_FORMAT,
+    KOSTRA_TOOL_FORMAT,
     PROVIDERS_TOOL_FORMAT,
     STATION_IDS_TOOL_FORMAT,
     STATIONS_TOOL_FORMAT,
@@ -3635,13 +3636,32 @@ def storm_cells(
     return _answer(content, request.format, metadata)
 
 
+#: `/api/kostra` answers JSON, and with `format=compact` the compact text (GH-4622): one body, as the tool's
+_KOSTRA_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 kostra\n# request: version=2020 edition=KOSTRA-DWD-2020\n\n"
+                "## values\nduration_minutes,return_period_years,depth_mm,intensity_l_s_ha,uncertainty_percent\n",
+            },
+        }
+    }
+}
+
+
+# response models for the different formats are
+# - _KostraWithMetadataDict for json
+# - str for csv and compact
 @router.get(
     "/kostra",
     response_model=_KostraWithMetadataDict | str,
+    responses=_KOSTRA_RESPONSES,
     tags=[TAG_KOSTRA],
 )
 def kostra(
     request: Annotated[KostraRequest, Query()],
+    http_request: Request,
 ) -> Response:
     """Provide DWD's design rainfall (KOSTRA-DWD: the rain of a duration that returns every N years) of a point.
 
@@ -3656,9 +3676,17 @@ def kostra(
     one value you need: a duration reads one table of DWD, without it all of the version's are read (2 s the first
     time, then from the cache). The values are DWD's estimates for the cell, not measurements at the point. A point
     outside Germany and a border of about 10 km, or in the sea, is refused.
+
+    With ``format=compact`` the same data is a text (see the compact format in the documentation): a header with the
+    terms, the version, the cell with its corners, what wetterdienst did and the warnings, and a table with a row for
+    each duration and return period, a fraction of the characters of the JSON. A tool answers compact when a call gives
+    no ``format``.
     """
     from wetterdienst.provider.dwd.kostra import DwdKostraRequest  # noqa: PLC0415
 
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
+        request = request.model_copy(update={"format": KOSTRA_TOOL_FORMAT})
     begin_response()
 
     # outside the handlers below, as for `/api/stations`
