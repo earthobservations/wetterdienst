@@ -755,7 +755,7 @@ It is the one place that says which histories the answer holds, so that a statio
 `device`, `geography`, `missing_data.summary` and `missing_data.periods`, the JSON's `name.station`, `name.operator`
 and so on. `sections` of the request leaves the other sections out, as the JSON does (`name` is both `name.*` tables,
 `missing_data` both `missing_data.*` ones). A row is a record, with every field of its model: `valid_from` and `valid_to`
-first (a date where the time is midnight UTC, else the minute), then the rest as the record has it (`station_name`,
+first (an instant in UTC: a date where the time is midnight, else the time to the minute, with seconds and a fraction only where there are some), then the rest as the record has it (`station_name`,
 `parameter` the provider's own code, `description`, `unit`, `device_type`, `station_elevation`, `latitude`, `longitude`,
 `missing_count`, ...). Where the answer holds one history its rows do not repeat who it is (`histories` says); where it
 holds several each row begins with its `station_id`, `resolution` and `dataset`.
@@ -768,6 +768,10 @@ holds several each row begins with its `station_id`, `resolution` and `dataset`.
 - **A value that is the same in every row of a table of two or more is said once** as an attribute `# column: value`
   under the heading (the `station_name` of the 8 geography records), which is that column's value in every row, never
   a filter.
+- **Which columns are text**: every column but `valid_from`, `valid_to`, the numbers (`station_elevation`, `latitude`, `longitude`,
+  `device_height`, `missing_count`) is text whatever it looks like, so `02564`, a `unit` of `12`, `true` and `null` are bare, as the standard
+  columns of a station are in [Stations](#stations); a reader knows by the column which a cell is, and a text that holds a comma, a quote or a line
+  break is a JSON string as everywhere.
 - A record whose own `station_id` is not its history's (it never is in what DWD serves) has a column
   `record_station_id`, empty in the rows where they are the same.
 
@@ -792,8 +796,12 @@ A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) a section a
 JSON by one rule: where the whole text is over it, the sections that come last (`missing_data`, then `parameter`, then `device`, then `geography`; `name` is kept
 longest) are left out of every history until it fits, and the warning `answer-truncated` of the header names them and the
 `sections` that ask for them; where the first section alone is over it, the first histories that fit, with the note's
-count. The answer is whole only if it would also fit with the note of a cut of it (GH-4525). The JSON of a tool's
-`history` is cut the same way, its note a warning of `metadata`; no answer of REST, the command line or Python is cut.
+count. Where one station's section alone is over the budget (the missing data of Kiel: 83,000 characters of JSON), the note says so,
+and what helps (`format=compact` for the JSON, which is smaller; nothing for the text: a request for one station and one dataset cannot be made smaller).
+An answer that fits the budget is whole: no room is kept for the note, as the other tools keep it (GH-4525), because a section is taken from
+every history, so a longer list of stations takes sections from those already returned and the room would buy no promise (`name` and `geography`
+are kept wherever they fit). With `with_stations` the table of the stations lists those of the histories returned, and the note says how many it leaves out.
+The JSON of a tool's `history` is cut the same way, its note a warning of `metadata`; no answer of REST, the command line or Python is cut.
 
 ## Reading it
 

@@ -333,8 +333,10 @@ An answer over the budget is cut, not refused, and says so:
   are left out of every history until it fits, and the `answer-truncated` warning of the header names them and says to
   ask for them with `sections`, a station at a time; where the first section alone is over it, the first histories that
   fit are kept, and the note says how many of how many. The note is the header warning `answer-truncated` of the text
-  and a warning of the `metadata` block of the JSON. An answer is whole only if it would also fit with that note.
-  The two formats are cut by one rule in one order, and the JSON, being larger, keeps fewer sections (every section of
+  and a warning of the `metadata` block of the JSON. An answer that fits is whole (no room is kept for the note, as the other tools keep it: a section is taken from every history, so a station added takes
+  sections from those already returned, and nothing is promised between two requests; `name` and `geography` are kept wherever they fit). Where one station's
+  section is itself more than the budget (the missing data of Kiel: 83,000 characters of JSON) the note says so, and that `format=compact` is smaller for the JSON.
+  With `with_stations` the table of the stations lists those of the histories returned. The two formats are cut by one rule in one order, and the JSON, being larger, keeps fewer sections (every section of
   that station: the JSON loses `missing_data` and is 34,680 characters, the text is whole at 27,061).
 - **`alerts`** is mostly polygons and lists of areas: a warning for a coast is 80,000 characters, and the answer for
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can

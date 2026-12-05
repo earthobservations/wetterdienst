@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -57,7 +58,7 @@ def _rest(fmt: str | None = "compact", **params: Any) -> Any:  # noqa: ANN401
 def _tool_rest(**params: Any) -> Any:  # noqa: ANN401
     """Make the request of a tool, as the REST app gets it: the scope that says so, no more."""
     return TestClient(_mark_tool_requests(app), raise_server_exceptions=False).get(
-        "/api/v1/history", params={**_BASE, **params}
+        "/api/v1/history", params={k: v for k, v in {**_BASE, **params}.items() if v is not None}
     )
 
 
@@ -298,8 +299,7 @@ def test_the_tool_answers_the_text_where_a_call_gives_no_format_and_the_json_whe
     document = _rest("json", sections="geography").json()
     assert history(parse(text))["histories"] == document["histories"]
     as_json = _tool({"sections": "geography", "format": "json"})
-    answer = as_json.structured_content
-    assert (answer.get("result", answer))["histories"] == document["histories"]
+    assert as_json.structured_content["result"]["histories"] == document["histories"]
 
 
 def test_the_tool_schema_says_the_default_and_the_description_says_how_to_read_it() -> None:
@@ -404,29 +404,74 @@ def test_an_answer_is_over_the_budget_even_with_one_history_and_the_note_says_it
 
     [(_, note)] = parse(text).warnings()
     assert note.startswith("The answer was cut as far as it goes and is still over 3,000 characters: ")
+    assert note.endswith(
+        "the `missing_data` of the first history alone is more than that, and no request through this tool returns it "
+        "whole: a request for one station and one dataset cannot be made smaller."
+    )
     assert len(history(parse(text))["histories"]) == 1
 
 
-@pytest.mark.parametrize("slack", [0, 40, 200, 4_000])
-def test_an_answer_is_whole_only_with_room_for_the_note_of_a_cut_of_it(
-    monkeypatch: pytest.MonkeyPatch, slack: int
+def test_one_station_with_a_section_over_the_budget_says_why_and_what_helps_in_the_text(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The room of the other tools, read in the text: the note is said, or the whole answer fits with room to spare."""
+    """The case the cut's own advice leads to: no `sections` and no format makes it whole; the note says so."""
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 6_000)
+
+    text = _tool_rest(stations="02564").text
+
+    [(_, note)] = parse(text).warnings()
+    assert (
+        "ask for them with `sections` (`sections=device,parameter,missing_data`), a station at a time "
+        "(`device`, `parameter`, `missing_data` alone is more than 6,000 characters for one station, so no request "
+        "through this tool returns it whole: a request for one station and one dataset cannot be made smaller)"
+    ) in note
+    assert not note.endswith(": .")
+
+
+def test_a_cut_advises_no_section_that_is_more_than_the_budget_alone_without_saying_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Whatever the budget and the format, each section a note advises fits for one station, or the note says it not."""
+    for budget in (3_000, 6_000, 12_000, 20_000, 30_000):
+        monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", budget)
+        for fmt in ("compact", "json"):
+            response = _tool_rest(stations="02564", format=fmt)
+            note = (
+                dict(parse(response.text).warnings()).get("answer-truncated")
+                if fmt == "compact"
+                else _note_of(response)
+            )
+            advised = re.findall(r"`sections=([a-z_,]+)`", note or "")
+            warned = (note or "").partition(" alone is more than ")[0].rpartition("(")[2]
+            for name in advised[0].split(",") if advised else []:
+                alone = _tool_rest(stations="02564", sections=name, format=fmt)
+                size = _json_size(alone) if fmt == "json" else _size(alone.text)
+                assert size <= budget or f"`{name}`" in warned, (budget, fmt, name, note)
+
+
+def test_an_answer_that_fits_the_budget_to_the_character_is_whole_and_one_character_less_is_cut(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No room is kept for the note (a section is taken from every history, so none would buy a promise)."""
     monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 100_000_000)
     whole = _tool_rest().text
-    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", _size(whole) + slack)
+    size = _size(whole)
 
-    text = _tool_rest().text
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", size)
+    at_the_edge = _tool_rest().text
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", size - 1)
+    over = _tool_rest().text
 
-    note = dict(parse(text).warnings()).get("answer-truncated")
-    assert (note is not None) == (slack < 4_000)
-    if note is not None:
-        assert "`missing_data`" in note
-        assert "history missing_data" not in text
+    assert "answer-truncated" not in at_the_edge
+    assert history(parse(at_the_edge))["histories"] == history(parse(whole))["histories"]
+    assert "history missing_data" not in over
+    assert dict(parse(over).warnings())["answer-truncated"].startswith("The answer was cut to stay within ")
 
 
-def test_a_longer_answer_that_is_cut_keeps_what_a_shorter_whole_one_returns(monkeypatch: pytest.MonkeyPatch) -> None:
-    """One station whole in a budget, two in the same budget: the names and positions of each stay."""
+def test_a_longer_answer_is_cut_by_sections_and_keeps_the_names_and_positions_that_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One station whole in a budget, two in the same budget: nothing is promised, `name` and `geography` stay."""
     monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 100_000_000)
     one = _tool_rest(stations="02564").text
     monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", _size(one) + 5_000)
@@ -465,7 +510,7 @@ def _note_of(response: Any) -> str | None:  # noqa: ANN401
 
 
 def test_the_json_of_an_answer_that_fits_is_whole() -> None:
-    """Kiel with every section is 115,000 characters of JSON: cut, as the text of 27,000 is whole."""
+    """Kiel's geography alone is 3,600 characters of JSON: whole, with no note."""
     one = _tool_rest(stations="02564", sections="geography", format="json")
 
     assert _json_size(one) < ANSWER_BUDGET
@@ -486,7 +531,9 @@ def test_the_json_of_a_station_over_the_budget_loses_the_last_sections_and_says_
     note = _note_of(cut)
     assert note == (
         f"The answer was cut to stay within {ANSWER_BUDGET:,} characters: the section `missing_data` of every history "
-        "is left out; ask for it with `sections` (`sections=missing_data`), a station at a time."
+        "is left out; ask for it with `sections` (`sections=missing_data`), a station at a time (`missing_data` alone "
+        f"is more than {ANSWER_BUDGET:,} characters for one station: ask for it with `format=compact`, which is "
+        "smaller)."
     )
     assert cut.json()["metadata"]["counts"]["rows"] == 1
 
@@ -532,33 +579,47 @@ def test_the_json_over_the_budget_even_with_one_history_says_it_is_still_over(mo
     assert len(cut.json()["histories"]) == 1
 
 
-@pytest.mark.parametrize("slack", [0, 40, 200, 4_000])
-def test_the_json_is_whole_only_with_room_for_the_note_of_a_cut_of_it(
-    monkeypatch: pytest.MonkeyPatch, slack: int
+def test_the_json_that_fits_the_budget_to_the_character_is_whole_and_one_character_less_is_cut(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The edge of the note's room (GH-4525), in the JSON: the note is said, or the answer fits with room to spare.
-
-    Kiel with its geography and devices is 12,000 characters of JSON, cut in a budget just above it.
-    """
+    """The edge of the budget in the JSON: no room is kept for the note, so an answer that fits is whole."""
     options = {"stations": "02564", "sections": "geography,device,name", "format": "json"}
     monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 100_000_000)
     whole = _tool_rest(**options)
-    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", _json_size(whole) + slack)
+    size = _json_size(whole)
 
-    cut = _tool_rest(**options)
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", size)
+    at_the_edge = _tool_rest(**options)
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", size - 1)
+    over = _tool_rest(**options)
 
-    note = _note_of(cut)
-    assert (note is None) == (slack >= 4_000)
-    if note is not None:
-        assert "`device`" in note
-        assert "device" not in cut.json()["histories"][0]
-        assert _json_size(cut) <= _json_size(whole) + slack
-    else:
-        assert cut.json()["histories"] == whole.json()["histories"]
+    assert _note_of(at_the_edge) is None
+    assert at_the_edge.json()["histories"] == whole.json()["histories"]
+    assert "device" not in over.json()["histories"][0]
+    assert "`device`" in _note_of(over)
+    assert _json_size(over) <= size - 1
 
 
-def test_a_longer_json_that_is_cut_keeps_what_a_shorter_whole_one_returns(monkeypatch: pytest.MonkeyPatch) -> None:
-    """One station whole in a budget, two in the same budget: the names and positions of each stay."""
+def test_one_station_with_a_section_over_the_budget_says_why_and_what_helps_in_the_json() -> None:
+    """The reviewer's case: `sections=missing_data` for Kiel is 83,000 characters of JSON, and the note says why."""
+    cut = _tool_rest(sections="missing_data", format="json")
+
+    assert _json_size(cut) > ANSWER_BUDGET
+    assert _note_of(cut) == (
+        f"The answer was cut as far as it goes and is still over {ANSWER_BUDGET:,} characters: the `missing_data` of "
+        "the first history alone is more than that; `format=compact` is smaller."
+    )
+    assert len(cut.json()["histories"]) == 1
+    # and what it advises fits: the text of the same request is whole
+    as_text = _tool_rest(sections="missing_data")
+    assert _size(as_text.text) <= ANSWER_BUDGET
+    assert "answer-truncated" not in as_text.text
+
+
+def test_a_longer_json_is_cut_by_sections_and_keeps_the_names_and_positions_that_fit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One station whole in a budget, two in the same budget: nothing is promised, `name` and `geography` stay."""
     options = {"sections": "name,geography,device", "format": "json"}
     monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 100_000_000)
     one = _tool_rest(stations="02564", **options)
@@ -571,13 +632,42 @@ def test_a_longer_json_that_is_cut_keeps_what_a_shorter_whole_one_returns(monkey
     assert all({"name", "geography"} <= set(h) for h in kept)
 
 
+@pytest.mark.parametrize(("fmt", "budget"), [("json", ANSWER_BUDGET), ("compact", 9_000)])
+def test_the_table_of_the_stations_is_cut_with_the_histories_and_the_note_says_so(
+    monkeypatch: pytest.MonkeyPatch, fmt: str, budget: int
+) -> None:
+    """`with_stations` lists the stations of the histories that are returned, and says how many it leaves out."""
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", budget)
+    options = {"stations": None, "all": "true", "sections": "device", "with_stations": "true"}
+    whole = _rest("json", **options).json()
+    assert len(whole["stations"]) == len(whole["histories"]) == 5
+
+    cut = _tool_rest(**options, format=fmt)
+
+    if fmt == "json":
+        kept = [h["station_id"] for h in cut.json()["histories"]]
+        listed = [s["station_id"] for s in cut.json()["stations"]]
+        note = _note_of(cut)
+    else:
+        read = history(parse(cut.text))
+        kept = [h["station_id"] for h in read["histories"]]
+        listed = [s["station_id"] for s in read["stations"]]
+        note = dict(parse(cut.text).warnings())["answer-truncated"]
+    assert 0 < len(kept) < 5
+    assert kept == [h["station_id"] for h in whole["histories"]][: len(kept)]
+    assert sorted(listed) == sorted(kept)
+    assert (
+        f"the table of the stations lists those of the histories returned ({len(kept)} of 5; {5 - len(kept)} left out)"
+    ) in note
+
+
 def test_the_tool_cuts_the_json_it_returns_and_its_structured_content_is_within_the_budget() -> None:
     """Over MCP, `format=json`: the structured content of three stations is within the budget and says the cut."""
     result = _tool({"stations": _BIG, "format": "json"})
 
     assert not result.is_error, result.content
     assert len(json.dumps(result.structured_content, separators=(",", ":"), ensure_ascii=False)) <= ANSWER_BUDGET
-    answer = result.structured_content.get("result", result.structured_content)
+    answer = result.structured_content["result"]
     assert [w["code"] for w in answer["metadata"]["warnings"]] == ["answer-truncated"]
 
 
