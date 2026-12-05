@@ -540,7 +540,14 @@ def compact_alerts(result: DwdWeatherAlertResult, block: Mapping[str, Any]) -> s
         "latitude": result.latitude,
         "longitude": result.longitude,
         "name": result.name,
+        "timestamp": result.timestamp.isoformat() if result.timestamp is not None else None,
     }
+    if result.no_alerts_for_place and not any(w["code"] == "no-alerts-for-place" for w in block["warnings"]):
+        # told to the response by the REST API and the command line, which the library has none of: the result says it
+        block = {
+            **block,
+            "warnings": [*block["warnings"], {"code": "no-alerts-for-place", "message": result.no_alerts_for_place}],
+        }
     return alerts_text(block, result.to_dict(), asked)
 
 

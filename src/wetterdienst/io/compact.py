@@ -1875,8 +1875,8 @@ def station_ids_text(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]
 # -------------------------------------------------------------------------------------------------------- alerts
 
 #: the columns of a warning of the JSON that the table `alerts` writes, in this order: the short ones first, so that a
-#: row reads as a line, and the long free texts last. What the JSON has besides is a table of its own (`areas`,
-#: `parameters`, `translations`, `geometry`)
+#: row reads as a line, and the long free texts last. What the JSON has besides is a table of its own (`area_names`,
+#: `warncell_ids`, `parameters`, `translations`, `geometry`)
 _ALERT_COLUMNS = (
     "alert_id",
     "event",
@@ -1972,22 +1972,27 @@ def _alerts_table(alerts: Sequence[Mapping[str, Any]]) -> Table | None:
     )
 
 
-def _areas_table(number: int, alert: Mapping[str, Any]) -> Table | None:
-    """Write the areas of a warning: its warn cell ids and its area names, side by side by position, None if neither.
+def _list_table(kind: str, column: str, number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write a list of areas of a warning (`kind`, its key in the JSON) as a table of its own; None where it is empty.
 
-    The two lists are those of the JSON and as long as the warning has areas that have a warn cell; a cut answer has
-    the ones that match the `name` (names for a name, cells for an id), so the shorter list's cells are empty.
+    The JSON has the area names and the warn cell ids as two lists, and the parser does not pair them (an area with two
+    warn cells, or one with no name, shifts the later positions), so neither does the text: each list is a table, in the
+    order of the JSON. A cut answer has the ones that match the `name` (names for a name, cells for an id).
     """
-    cells = alert.get("warncell_ids") or []
-    names = alert.get("area_names") or []
-    rows = max(len(cells), len(names))
-    if not rows:
+    items = alert.get(kind) or []
+    if not items:
         return None
-    return Table(
-        f"areas alert={number}",
-        ["warncell_id", "area_name"],
-        [[cell(cells[i]) if i < len(cells) else "", cell(names[i]) if i < len(names) else ""] for i in range(rows)],
-    )
+    return Table(f"{kind} alert={number}", [column], [[cell(item)] for item in items])
+
+
+def _area_names_table(number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write the `area_names` of a warning as the table `area_names alert=<n>`, one name a row."""
+    return _list_table("area_names", "area_name", number, alert)
+
+
+def _warncell_ids_table(number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write the `warncell_ids` of a warning as the table `warncell_ids alert=<n>`, one id a row; None if none."""
+    return _list_table("warncell_ids", "warncell_id", number, alert)
 
 
 def _parameters_table(number: int, alert: Mapping[str, Any]) -> Table | None:
@@ -2044,9 +2049,12 @@ def _geometry_table(number: int, alert: Mapping[str, Any]) -> Table | None:
 def _asked_line(asked: Mapping[str, Any]) -> str:
     """Write what the request asked as the call writes it: `granularity=community language=en latitude=54.3 name=Kiel`.
 
-    The point and the name only where there are any; a name with a space, a comma or a quote is a JSON string.
+    The `timestamp`, the point and the name only where there are any; a name with a space, a comma or a quote is a JSON
+    string.
     """
     words = [f"granularity={asked['granularity']}", f"language={asked['language']}"]
+    if asked.get("timestamp") is not None:
+        words.append(f"timestamp={stamp(_parse(str(asked['timestamp'])))}")
     if asked.get("latitude") is not None and asked.get("longitude") is not None:
         words += [f"latitude={number(asked['latitude'])}", f"longitude={number(asked['longitude'])}"]
     if asked.get("name") is not None:
@@ -2058,18 +2066,18 @@ def alerts_document(block: Mapping[str, Any], answer: Mapping[str, Any], asked: 
     """Build the answer of the `alerts` tool: the header, the warnings and the tables of what each has.
 
     The header is that of `values` (`header_of`: the provider, the licence, the credit line, the processing note, the
-    clock, the producer; `time: UTC` only where there is a warning, as only then is there a time column) with the
-    versions of the API and its schema, `request` (what was asked: `granularity`, `language`, the point and the name
-    where the request had them: the JSON has none of it), `snapshot` (the time DWD produced the snapshot, or `latest`),
-    and every warning of the answer, a cut to the budget (`answer-truncated`) and `no-area-matched` included. The table
-    `alerts` is a row for each warning of the JSON, in its order; `areas`, `parameters`, `translations` and `geometry`
-    follow, each with `alert=<n>` in its heading, the number of the warning's row, for the warnings that have any. The
-    last line counts the warnings.
+    clock, the producer; `time: UTC` always, for the `snapshot` and `timestamp` are times too) with the
+    versions of the API and its schema, `request` (what was asked: `granularity`, `language`, the `timestamp`, the point
+    and the name where the request had them: the JSON has none of it), `snapshot` (the time DWD produced the snapshot,
+    or `latest`), and every warning of the answer, a cut to the budget (`answer-truncated`) and `no-area-matched`
+    included. The table `alerts` is a row for each warning of the JSON, in its order; `area_names`, `warncell_ids`,
+    `parameters`, `translations` and `geometry` follow, each with `alert=<n>` in its heading, the number of the
+    warning's row, for the warnings that have any. The last line counts the warnings.
 
     Args:
         block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`).
         answer: The warnings as their JSON has them: `DwdWeatherAlertResult.to_dict()`, `snapshot` and `alerts`.
-        asked: `granularity`, `language`, `latitude`, `longitude` and `name` of the request.
+        asked: `granularity`, `language`, `timestamp`, `latitude`, `longitude` and `name` of the request.
 
     """
     alerts: Sequence[Mapping[str, Any]] = answer["alerts"]
@@ -2077,9 +2085,6 @@ def alerts_document(block: Mapping[str, Any], answer: Mapping[str, Any], asked: 
     header = header_of(block)
     warnings = header[len(header) - len(_warning_lines(block)) :]
     header = header[: len(header) - len(warnings)]
-    if not alerts:
-        # the zone of the times of a table: an answer with no warning has no time column
-        header = [line for line in header if line[0] != "time"]
     header += [
         ("api_version", text_value(str(block["api_version"]))),
         ("schema_version", text_value(str(block["schema_version"]))),
@@ -2088,7 +2093,7 @@ def alerts_document(block: Mapping[str, Any], answer: Mapping[str, Any], asked: 
         *warnings,
     ]
     tables = [] if not alerts else [_alerts_table(alerts)]
-    for builder in (_areas_table, _parameters_table, _translations_table, _geometry_table):
+    for builder in (_area_names_table, _warncell_ids_table, _parameters_table, _translations_table, _geometry_table):
         tables += [table for n, alert in enumerate(alerts, 1) if (table := builder(n, alert)) is not None]
     return Document("alerts", header, [table for table in tables if table is not None], len(alerts))
 

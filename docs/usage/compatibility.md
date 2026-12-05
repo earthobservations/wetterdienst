@@ -309,7 +309,7 @@ to `compact` where the REST API's is `json` (see below).
   `plausibility_range` stay). The
   `values` tool answers `compact` where a call gives no `format` (GH-4445), and so do the `providers` tool and the
   `stations`, `statistics`, `interpolate`, `summarize` and `coverage` tools (GH-4513) and the `station_ids` and `alerts` tools (GH-4622); `format=json` gives the JSON (of `stations`,
-  `statistics`, `station_ids`, `interpolate`, `summarize` and `coverage` as `{"result": {...}}`), and the REST API, the command line and Python keep `json`. Those changes are breaks of
+  `statistics`, `station_ids`, `alerts`, `interpolate`, `summarize` and `coverage` as `{"result": {...}}`), and the REST API, the command line and Python keep `json`. Those changes are breaks of
   `/mcp/v1` made before 1.0.0, **Breaking** in the changelog; after 1.0.0 they would be `/mcp/v2`. The baseline of
   `tests/baselines/mcp.py` records the input schemas of the tools and not their answers, so a default format is named in
   its `ACCEPTED_BREAKS` only until the baseline is the release that has it (`stations`, `statistics`, `interpolate` and `summarize` since GH-4513, `station_ids` and `alerts` since GH-4622,

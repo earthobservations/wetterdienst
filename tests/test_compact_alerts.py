@@ -146,7 +146,8 @@ def _time(text: str | None) -> dt.datetime | None:
 def _holds(block: dict[str, Any], answer: dict[str, Any], asked: dict[str, Any], read: dict[str, Any]) -> None:
     """Hold the text read back to the JSON field by field: the block, the request, the warnings and what each has."""
     assert read["asked"] == {
-        key: asked.get(key) for key in ("granularity", "language", "latitude", "longitude", "name")
+        **{key: asked.get(key) for key in ("granularity", "language", "latitude", "longitude", "name")},
+        "timestamp": _time(asked.get("timestamp")),
     }
     assert read["snapshot"] == _time(answer["snapshot"])
     assert read["processing"] == block["processing_note"]
@@ -178,7 +179,13 @@ def test_the_answer_is_the_first_line_a_header_the_warnings_and_the_tables_of_wh
     lines = text.split("\n")
     assert lines[0] == "# wetterdienst-compact/1 alerts"
     headings = [line for line in lines if line.startswith("## ")]
-    assert headings == ["## alerts", "## areas alert=1", "## parameters alert=1", "## geometry alert=1"]
+    assert headings == [
+        "## alerts",
+        "## area_names alert=1",
+        "## warncell_ids alert=1",
+        "## parameters alert=1",
+        "## geometry alert=1",
+    ]
     assert lines[-2] == "# end rows=1"
     assert text.endswith("\n")
     parsed = parse(text)
@@ -282,24 +289,42 @@ def test_the_polygon_is_one_cell_of_geojson_text_with_its_crs_in_the_table() -> 
     assert json.loads(table.rows[0][0] or "") == POLYGON
 
 
-def test_the_areas_are_a_table_of_the_warn_cell_and_the_name_side_by_side() -> None:
+def test_the_names_and_the_warn_cells_of_the_areas_are_two_tables_of_their_own() -> None:
     """A cut answer has the areas that match: names alone for a name, cells alone for an id."""
     by_name = _alert(warncell_ids=[], area_names=["Stadt Kiel"], geometry=None)
     by_cell = _alert(2, warncell_ids=["801002000"], area_names=[], geometry=None)
     block, answer = _block(rows=2), _answer(by_name, by_cell)
     text, read = _round_trip(block, answer)
 
-    assert parse(text).table("areas alert=1").rows == [[None, "Stadt Kiel"]]
-    assert parse(text).table("areas alert=2").rows == [["801002000", None]]
+    assert parse(text).table("area_names alert=1").rows == [["Stadt Kiel"]]
+    assert parse(text).table("warncell_ids alert=2").rows == [["801002000"]]
+    assert "warncell_ids alert=1" not in text
+    assert "area_names alert=2" not in text
     _holds(block, answer, ASKED, read)
 
 
-def test_a_warning_with_no_area_has_no_areas_table() -> None:
-    """A warning with no area has no `areas` table and reads back with two empty lists."""
+def test_lists_of_areas_of_unequal_length_are_not_paired() -> None:
+    """The parser does not pair them (an area with two warn cells, or one with no name): no row holds a pair."""
+    alert = _alert(warncell_ids=["1", "2", "3", "4"], area_names=["Zwei Zellen", "Stadt B"], geometry=None)
+    block, answer = _block(), _answer(alert)
+    text, read = _round_trip(block, answer)
+
+    assert parse(text).table("warncell_ids alert=1").columns == ["warncell_id"]
+    assert parse(text).table("area_names alert=1").columns == ["area_name"]
+    assert len(parse(text).table("warncell_ids alert=1").rows) == 4
+    assert len(parse(text).table("area_names alert=1").rows) == 2
+    assert read["alerts"][0]["warncell_ids"] == ["1", "2", "3", "4"]
+    assert read["alerts"][0]["area_names"] == ["Zwei Zellen", "Stadt B"]
+    _holds(block, answer, ASKED, read)
+
+
+def test_a_warning_with_no_area_has_no_area_tables() -> None:
+    """A warning with no area has no area table and reads back with two empty lists."""
     block, answer = _block(), _answer(_alert(warncell_ids=[], area_names=[]))
     text, read = _round_trip(block, answer)
 
-    assert "## areas" not in text
+    assert "## area_names" not in text
+    assert "## warncell_ids" not in text
     assert read["alerts"][0]["warncell_ids"] == [] == read["alerts"][0]["area_names"]
     _holds(block, answer, ASKED, read)
 
@@ -365,6 +390,19 @@ def test_the_request_says_a_point_and_a_name_as_the_call_gives_them() -> None:
     assert parse(text).get("request") == "granularity=district language=mul"
 
 
+def test_the_request_says_the_timestamp_the_call_gave() -> None:
+    """A `timestamp` is a word of the request line, in UTC, and reads back."""
+    block, answer = _block(), _answer(_alert(), snapshot="2026-11-12T08:40:00+00:00")
+    asked = {**ASKED, "timestamp": "2026-11-12T09:41:30+01:00"}
+
+    text, read = _round_trip(block, answer, asked)
+
+    assert parse(text).get("request") == (
+        "granularity=community language=en timestamp=2026-11-12T08:41:30Z latitude=54.3233 longitude=10.1228"
+    )
+    _holds(block, answer, asked, read)
+
+
 def test_the_snapshot_is_the_time_dwd_produced_it_or_latest() -> None:
     """The snapshot line is the production time of the snapshot, or `latest` for the newest."""
     block = _block()
@@ -402,8 +440,8 @@ def test_an_answer_with_no_warning_is_the_header_and_the_end_line() -> None:
     text, read = _round_trip(block, answer)
 
     assert "## " not in text
-    # no time column, so no `time: UTC` line
-    assert parse(text).get("time") is None
+    # the `retrieved` and `snapshot` times have their zone, whatever the table holds
+    assert parse(text).get("time") == "UTC"
     assert text.endswith("\n# end rows=0\n")
     assert read["warnings"] == [("no-alerts-for-place", warning["message"])]
     _holds(block, answer, ASKED, read)
@@ -438,7 +476,7 @@ def test_the_reader_refuses_what_a_writer_must_never_make() -> None:
     with pytest.raises(FormatError):
         alerts(parse(text.replace("alerts\n", "stations\n", 1)))
     with pytest.raises(FormatError):
-        alerts(parse(text.replace("## areas alert=1", "## areas alert=7", 1)))
+        alerts(parse(text.replace("## area_names alert=1", "## area_names alert=7", 1)))
     with pytest.raises(FormatError):
         alerts(parse(text.replace("language=en", "language=en color=red", 1)))
     with pytest.raises(FormatError):
@@ -520,6 +558,7 @@ def _random_answer(seed: int) -> tuple[dict[str, Any], dict[str, Any], dict[str,
         "latitude": maybe(54.3233),
         "longitude": 10.1228,
         "name": maybe(text() or "x"),
+        "timestamp": maybe("2026-11-12T09:41:30+01:00"),
     }
     if asked["latitude"] is None:
         asked["longitude"] = None
@@ -573,7 +612,8 @@ def test_no_text_of_an_answer_forges_a_line_of_it(hostile: str) -> None:
     headings = [line for line in structural(text) if line.startswith("## ")]
     assert headings == [
         "## alerts",
-        "## areas alert=1",
+        "## area_names alert=1",
+        "## warncell_ids alert=1",
         "## parameters alert=1",
         "## translations alert=1",
         "## geometry alert=1",

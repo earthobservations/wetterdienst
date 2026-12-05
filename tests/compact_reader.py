@@ -1471,12 +1471,12 @@ def _alert_tables(parsed: Parsed, kind: str) -> dict[int, Table]:
 def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
     """Read the answer of `alerts` back into the JSON it stands for, but for what the header words more shortly.
 
-    Gives `asked` (`granularity` and `language` as text, `latitude` and `longitude` as floats and `name` as text, None
-    for what the request did not ask), `snapshot` (a UTC datetime, None for `latest`), `processing`, `retrieved` and
-    `source_updated` (the minute of each, the second None where the source states no date), `api_version`,
-    `schema_version`, the `producer`, the `warnings` as `(code, text)`, the `alerts` (every key of `ALERT_KEYS` and
-    `warncell_ids`, `area_names`, `parameters`, `translations`, `geometry`; a column the table left out, null in every
-    row, is None, and `groups` an empty list) and `rows`, the end line.
+    Gives `asked` (`granularity` and `language` as text, `timestamp` as a UTC datetime, `latitude` and `longitude` as
+    floats and `name` as text, None for what the request did not ask), `snapshot` (a UTC datetime, None for `latest`),
+    `processing`, `retrieved` and `source_updated` (the minute of each, the second None where the source states no
+    date), `api_version`, `schema_version`, the `producer`, the `warnings` as `(code, text)`, the `alerts` (every key of
+    `ALERT_KEYS` and `warncell_ids`, `area_names`, `parameters`, `translations`, `geometry`; a column the table left
+    out, null in every row, is None, and `groups` an empty list) and `rows`, the end line.
     """
     if parsed.tool != "alerts":
         msg = f"the answer is of the tool {parsed.tool!r}"
@@ -1486,6 +1486,8 @@ def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
     for key in ("latitude", "longitude"):
         found = words.pop(key, [None])[0]
         asked[key] = None if found is None else float(found)
+    moment = words.pop("timestamp", [None])[0]
+    asked["timestamp"] = None if moment is None else stamp(moment)
     if words:
         msg = f"a word of the request that is no option of the tool: {sorted(words)}"
         raise FormatError(msg)
@@ -1504,18 +1506,18 @@ def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         for row in _records(table):
             merged = {**lifted, **row}
             records.append({key: _alert_value(key, merged.get(key)) for key in ALERT_KEYS})
-    areas = _alert_tables(parsed, "areas")
+    area_names = _alert_tables(parsed, "area_names")
+    warncell_ids = _alert_tables(parsed, "warncell_ids")
     parameters = _alert_tables(parsed, "parameters")
     translations = _alert_tables(parsed, "translations")
     geometries = _alert_tables(parsed, "geometry")
-    for found in (areas, parameters, translations, geometries):
+    for found in (area_names, warncell_ids, parameters, translations, geometries):
         if not set(found) <= set(range(1, len(records) + 1)):
             msg = "a table of a warning that is not in the table `alerts`"
             raise FormatError(msg)
     for number, record in enumerate(records, 1):
-        area_rows = _records(areas.get(number))
-        record["warncell_ids"] = [row["warncell_id"] for row in area_rows if row["warncell_id"] is not None]
-        record["area_names"] = [row["area_name"] for row in area_rows if row["area_name"] is not None]
+        record["warncell_ids"] = [row["warncell_id"] for row in _records(warncell_ids.get(number))]
+        record["area_names"] = [row["area_name"] for row in _records(area_names.get(number))]
         record["parameters"] = [
             {"name": row["name"], "value": row["value"]} for row in _records(parameters.get(number))
         ]

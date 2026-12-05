@@ -142,7 +142,7 @@ characters of JSON, is whole in 33,604 with every description); that of `statist
 of the JSON): the groups of a parameter are one table with the station in a column and the unit in the column line; the `series` and the `over_groups`
 are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit; that of `station_ids` is about half (the stations are one
 table with `provider`, `network`, `station_id` and the ids in every row, the providers and their licences and the networks that were asked are tables, every
-warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87; that of `alerts` is about a tenth less whole (the polygon is most of a warning and is written alike) and a third less cut, where the rows of the warnings share their columns: of 80 warnings the budget holds 61 in the text and 33 in the JSON ([Alerts](compact.md#alerts)).
+warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87; that of `alerts` is 7 % less whole (the polygon is most of a warning and is written alike) and 29 % less cut, where the rows of the warnings share their columns: of 80 warnings the budget holds 61 in the text and 33 in the JSON ([Alerts](compact.md#alerts)).
 A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `alerts`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
 `station_ids`, `alerts`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the
@@ -333,7 +333,7 @@ An answer over the budget is cut, not refused, and says so:
   be kept whole and fit. An answer over the budget is cut in steps, each only where the one before is still over; an
   answer within it is not changed. (1) Every warning without its polygon (`geometry` null) and its lists of areas
   (`area_names` and `warncell_ids` empty, but for a `name`, where the areas that match it are kept; in the compact text,
-  the default, the tables `geometry` and `areas` of each warning are left out, and the note says so in those words), the rest of each
+  the default, the tables `geometry`, `area_names` and `warncell_ids` of each warning are left out, and the note says so in those words), the rest of each
   warning as it is (1,000 to 1,600 characters each: the 34 of Germany are 38,000 and the three for Kiel 4,800). (2) For
   a `name` that matches many areas (1,644 in one warning for a coast), only the first 25 for each warning, which are
   about 1,000 characters; the note names the warnings that have more. (3) As many warnings as fit, the most severe

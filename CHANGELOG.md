@@ -18,13 +18,14 @@ Types of changes:
 
 ### Added
 
-- `format=compact` of `alerts`: the warnings as a text, a header with what was asked (the point or
-  the name too, which the JSON does not say), the snapshot and every warning of the answer, a
-  table with a row for each warning (event, severity, urgency, certainty, times, headline,
-  description, instruction) and a table of the areas, the parameters, the translations and the
-  polygon of each warning that has them. REST, the command line and
-  `DwdWeatherAlertResult.to_compact()` have it, and keep `json` as their default. Not frozen, see
-  `docs/usage/compact.md` (GH-4622)
+- `format=compact` of `alerts`: the warnings as a text, a header with what was asked (the
+  timestamp, point and name too, which the JSON does not say), the snapshot and every warning of
+  the answer, a table with a row for each warning (event, severity, urgency, certainty, times,
+  headline, description, instruction) and tables of the area names, the warn cells, the
+  parameters, the translations and the polygon of each warning that has them. REST, the command
+  line and `DwdWeatherAlertResult.to_compact()` have it, and keep `json` as their default;
+  `DwdWeatherAlertResult` now carries the `timestamp`, `latitude`, `longitude` and `name` asked.
+  Not frozen, see `docs/usage/compact.md` (GH-4622)
 - `format=compact` of `station-ids`: the stations found in about half the characters of the JSON
   (`icao_id=EDDH`, 5,736 characters as a tool has them, are 2,909; the 18 networks that were asked
   are most of the JSON). A header with what was asked, the counts and every warning, a `stations`
@@ -143,7 +144,7 @@ Types of changes:
   client that parses the answer as JSON passes `format=json`, whose structured content is
   `{"result": {...}}` as before (GH-4622)
 - **Breaking**: the MCP `alerts` tool answers `compact` (the warnings as a table, their areas as
-  tables, about a tenth less whole and a third less cut: of 80 warnings the budget holds 61 where
+  tables, 7 % less whole and 29 % less cut: of 80 warnings the budget holds 61 where
   the JSON holds 33) when a call gives no `format`; its schema and description say so. A client
   that parses the answer as JSON passes `format=json`, whose structured content is
   `{"result": {...}}` as before (GH-4622)

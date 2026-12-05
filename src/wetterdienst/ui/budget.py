@@ -1516,6 +1516,8 @@ def _cut_result(result: DwdWeatherAlertResult, df: pl.DataFrame) -> DwdWeatherAl
         latitude=result.latitude,
         longitude=result.longitude,
         name=result.name,
+        timestamp=result.timestamp,
+        no_alerts_for_place=result.no_alerts_for_place,
     )
 
 
@@ -1566,7 +1568,7 @@ def _alerts_note(
             "no area is listed: these are the warnings in force somewhere in Germany, and the answer does not say where"
         )
     left = (
-        "the polygon (the table `geometry`) and the areas (the table `areas`)"
+        "the polygon (the table `geometry`) and the areas (the tables `area_names` and `warncell_ids`)"
         if compact
         else "the polygon (`geometry`) and the lists of areas (`area_names`, `warncell_ids`)"
     )
@@ -1622,9 +1624,9 @@ def fit_alerts(
     point.
 
     The steps are the same in the compact text (GH-4622), measured on it: the text of a warning without its `geometry`
-    and `areas` tables, the areas that match the name kept in the `areas` table, the cap, the least severe warnings
-    dropped; the note, a header warning, names those tables. As for `coverage`, whose answer changes form when it is
-    cut, an answer within the budget is not held to room for the note of a cut of it (GH-4525).
+    and area tables, the areas that match the name kept in `area_names` or `warncell_ids`, the cap, the least severe
+    warnings dropped; the note, a header warning, names those tables. As for `coverage`, whose answer changes form when
+    it is cut, an answer within the budget is not held to room for the note of a cut of it (GH-4525).
     """
     if _size_in(content, fmt, metadata) <= ANSWER_BUDGET or result.df.is_empty():
         return content, metadata

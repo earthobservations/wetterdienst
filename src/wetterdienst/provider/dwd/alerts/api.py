@@ -151,6 +151,8 @@ class DwdWeatherAlertResult:
         latitude: float | None = None,
         longitude: float | None = None,
         name: str | None = None,
+        timestamp: dt.datetime | None = None,
+        no_alerts_for_place: str | None = None,
     ) -> None:
         """Initialize the result.
 
@@ -167,8 +169,12 @@ class DwdWeatherAlertResult:
                 a snapshot without a warning, where nothing could match.
             latitude: the latitude of the point the request asked for, ``None`` for a request without one.
             longitude: the longitude of that point.
-            name: the name the request asked for (as the request read it), ``None`` for a request without one. The
-                place is what the compact text says of what was asked (GH-4622); the JSON has none of the three.
+            name: the name the request asked for (as the request read it), ``None`` for a request without one.
+            timestamp: the instant the request asked a snapshot for, ``None`` for the latest. The place and the
+                instant are what the compact text says of what was asked (GH-4622); the JSON has none of the four.
+            no_alerts_for_place: the words of the ``no-alerts-for-place`` warning where no warning of the snapshot is
+                for the place asked for, ``None`` otherwise. The REST API and the command line record it for the
+                response; the library has no response, so the result carries it and ``to_compact`` writes it.
 
         """
         self.snapshot_updated_at = snapshot_updated_at
@@ -176,6 +182,8 @@ class DwdWeatherAlertResult:
         self.latitude = latitude
         self.longitude = longitude
         self.name = name
+        self.timestamp = timestamp
+        self.no_alerts_for_place = no_alerts_for_place
         self.df = df
         self.granularity = granularity
         self.language = language
@@ -666,7 +674,7 @@ class DwdWeatherAlertRequest:
             sent = [alert["sent"] for alert in alerts if alert.get("sent") is not None]
             snapshot_updated_at = max(sent) if sent else None
             name_matched = self._name_is_among(alerts)
-            alerts = self._keep_place(alerts)
+            alerts, no_alerts_for_place = self._keep_place(alerts)
             df = self._build_dataframe(alerts)
         except zipfile.BadZipFile as e:
             raise DownloadError(url, "the snapshot is not a valid zip archive") from e
@@ -687,6 +695,8 @@ class DwdWeatherAlertRequest:
             latitude=self.latitude,
             longitude=self.longitude,
             name=self.name,
+            timestamp=self.timestamp,
+            no_alerts_for_place=no_alerts_for_place,
         )
 
     def _name_is_among(self, alerts: list[dict[str, Any]]) -> bool | None:
@@ -702,15 +712,15 @@ class DwdWeatherAlertRequest:
             names_match(alert.get("area_names") or [], alert.get("warncell_ids") or [], name) for alert in alerts
         )
 
-    def _keep_place(self, alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Keep the warnings for the place asked for; all of them for a request that names none.
+    def _keep_place(self, alerts: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str | None]:
+        """Keep the warnings for the place asked for, with why there are none; all of them for a request with no place.
 
         No warning for a place is an answer: it is told by the `no-alerts-for-place` warning of the response, with how
         many warnings the snapshot holds for other places, so that it is not taken for a failure or a filter that
         matched nothing by mistake.
         """
         if not self._has_place:
-            return alerts
+            return alerts, None
         kept = [
             alert
             for alert in alerts
@@ -722,7 +732,8 @@ class DwdWeatherAlertRequest:
             # of the server's log; the answer keeps it
             log.info(_NO_ALERTS_FOR_PLACE_LOG, extra={RESPONSE_WARNING_RECORD: NO_ALERTS_FOR_PLACE})
             record_response_warning(NO_ALERTS_FOR_PLACE, message)
-        return kept
+            return kept, message
+        return kept, None
 
     @staticmethod
     def _parse_archive(content: BytesIO, url: str) -> list[dict[str, Any]]:

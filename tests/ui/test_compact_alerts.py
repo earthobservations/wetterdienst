@@ -85,6 +85,7 @@ def _asked(params: dict[str, Any]) -> dict[str, Any]:
         "latitude": params.get("latitude"),
         "longitude": params.get("longitude"),
         "name": params.get("name"),
+        "timestamp": params.get("timestamp"),
     }
 
 
@@ -162,10 +163,12 @@ def test_what_a_model_reads_of_a_warning_is_in_the_text() -> None:
         assert row[key] == alert[key], key
     for key in ("onset", "expires", "sent"):
         assert row[key] == dt.datetime.fromisoformat(alert[key]).strftime("%Y-%m-%dT%H:%MZ"), key
-    areas = parse(text).table("areas alert=1")
-    assert [name for _, name in areas.rows if name] == alert["area_names"]
-    assert "Stadt Norderney" in [name for _, name in areas.rows]
-    assert [cell for cell, name in areas.rows if name == "Stadt Norderney"] == ["803452020"]
+    names = [row[0] for row in parse(text).table("area_names alert=1").rows]
+    cells = [row[0] for row in parse(text).table("warncell_ids alert=1").rows]
+    assert names == alert["area_names"]
+    assert cells == alert["warncell_ids"]
+    assert "Stadt Norderney" in names
+    assert "803452020" in cells
     # what was asked, the terms of the data and what wetterdienst did
     assert parse(text).get("request") == "granularity=community language=en name=Norderney"
     assert document["metadata"]["provider"]["license"]["url"] in text
@@ -188,6 +191,8 @@ def test_no_warning_for_a_place_is_a_warning_line_and_an_end_line_of_none() -> N
 
     parsed = parse(response.text)
     assert parsed.tables == []
+    # the zone of the `snapshot` and the `retrieved` time, which the header has whatever the table holds
+    assert parsed.get("time") == "UTC"
     assert parsed.end == "rows=0"
     ((code, message),) = parsed.warnings()
     assert code == "no-alerts-for-place"
@@ -229,6 +234,10 @@ def _invoke(*args: str) -> Any:  # noqa: ANN401
         pytest.param(_KIEL, ["--latitude=54.3233", "--longitude=10.1228"], id="point"),
         pytest.param({"name": "Norderney"}, ["--name=Norderney"], id="name"),
         pytest.param({}, [], id="all"),
+        pytest.param(
+            {"latitude": 50.0, "longitude": 8.0}, ["--latitude=50.0", "--longitude=8.0"], id="no-warning-for-the-place"
+        ),
+        pytest.param({"name": "Munich"}, ["--name=Munich"], id="a-name-that-matches-nothing"),
     ],
 )
 def test_rest_cli_and_python_write_the_same_text(params: dict[str, Any], args: list[str]) -> None:
@@ -241,6 +250,35 @@ def test_rest_cli_and_python_write_the_same_text(params: dict[str, Any], args: l
     assert via_cli.stdout == rest == python
     assert rest.endswith("\n")
     assert not rest.endswith("\n\n")
+
+
+@pytest.mark.usefixtures("snapshot")
+def test_python_tells_a_place_without_a_warning_as_the_route_does() -> None:
+    """The library has no response to record the warning in, so its result carries it: the header has the line."""
+    python = DwdWeatherAlertRequest(latitude=50.0, longitude=8.0).query().to_compact()
+
+    ((code, message),) = parse(python).warnings()
+    assert code == "no-alerts-for-place"
+    assert "the point 50.0, 8.0" in message
+    # a request that has a warning for its place says none
+    assert parse(DwdWeatherAlertRequest(**_KIEL).query().to_compact()).get("warnings") == "none"
+
+
+@pytest.mark.usefixtures("snapshot")
+def test_a_timestamp_is_in_the_request_line_of_every_surface(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The instant the call gave, in UTC, beside the snapshot DWD produced for it."""
+    produced = dt.datetime(2026, 11, 12, 8, 40, tzinfo=dt.UTC)
+    monkeypatch.setattr(DwdWeatherAlertRequest, "_resolve_snapshot", lambda self: (self.url, produced))
+    params = {"timestamp": "2026-11-12T09:50:00+01:00", "name": "Norderney"}
+
+    rest = _rest(**params).text
+    via_cli = _invoke("--timestamp=2026-11-12T09:50:00+01:00", "--name=Norderney", "--format=compact")
+    python = DwdWeatherAlertRequest(**params).query().to_compact()
+
+    assert via_cli.stdout == rest == python
+    assert parse(rest).get("request") == "granularity=community language=en timestamp=2026-11-12T08:50Z name=Norderney"
+    assert parse(rest).get("snapshot") == "2026-11-12T08:40Z"
+    _held_to_json(rest, _rest("json", **params).json(), _asked(params))
 
 
 @pytest.mark.usefixtures("snapshot")
@@ -325,7 +363,10 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     assert "Default of this tool: compact" in schema["description"]
     assert "chart" not in schema["description"].lower()
     description = " ".join((tool.description or "").split())
-    assert "Answers compact text (format=json: JSON); `areas alert=<n>` lists the areas of warning n." in description
+    assert (
+        "Answers compact text (format=json: JSON); `area_names alert=<n>` and `warncell_ids alert=<n>`" in description
+    )
+    assert "list warning n's areas." in description
     assert len(tool.description) < 4096
     rest = {p["name"]: p for p in app.openapi()["paths"]["/api/v1/alerts"]["get"]["parameters"]}
     assert rest["format"]["schema"]["default"] == "json"
@@ -424,9 +465,10 @@ def test_a_warning_over_the_budget_leaves_out_the_polygon_and_the_areas_first() 
     # what the cut leaves out is the polygon and the areas: DWD's `parameters` of the warning stay
     assert [t.heading for t in parse(text).tables] == ["alerts", "parameters alert=1"]
     note = _note_of(text)
-    assert "the polygon (the table `geometry`) and the areas (the table `areas`)" in note
+    assert "the polygon (the table `geometry`) and the areas (the tables `area_names` and `warncell_ids`)" in note
     assert "The warning is returned." in note
-    assert "area_names" not in note
+    # not the JSON's words for what is left out
+    assert "lists of areas" not in note
     # the note is the only warning, and one of the header
     assert text.count("# warning ") == 1
     assert parse(text).end == "rows=1"
@@ -443,7 +485,8 @@ def test_the_areas_that_match_the_name_are_kept_and_the_note_says_so() -> None:
     assert alert["warncell_ids"] == []
     assert alert["geometry"] is None
     assert "the areas that match the name are kept" in _note_of(text)
-    assert parse(text).table("areas alert=1").rows == [[None, "Stadt Kiel"]]
+    assert parse(text).table("area_names alert=1").rows == [["Stadt Kiel"]]
+    assert "warncell_ids alert=1" not in text
 
     by_cell, _ = _tool_text({"name": "801002000"})
     (alert,) = alerts(parse(by_cell))["alerts"]
@@ -543,6 +586,7 @@ def test_a_cut_text_is_a_whole_document_that_reads_back() -> None:
         "latitude": None,
         "longitude": None,
         "name": None,
+        "timestamp": None,
     }
     assert text.endswith(f"# end rows={read['rows']}\n")
     assert size <= ANSWER_BUDGET

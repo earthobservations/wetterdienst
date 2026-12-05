@@ -809,8 +809,8 @@ first 384 in the text.
 
 `alerts` answers the weather warnings of DWD (CAP messages), one entry for each. A warning is mostly its polygon and the
 areas it is issued for (one for a coast lists 1,650 communes), and the rest is a few short fields and three texts. The
-compact text is a header, a table with a row for each warning and, for each warning that has any, one table of its
-areas, one of its `parameters`, one of its `translations` and one of its polygon, each keyed by the number of the
+compact text is a header, a table with a row for each warning and, for each warning that has any, a table of its
+area names, one of its warn cell ids, one of its `parameters`, one of its `translations` and one of its polygon, each keyed by the number of the
 warning's row.
 
 ```text
@@ -833,10 +833,16 @@ warning's row.
 alert_id,event,event_code,severity,urgency,certainty,response_type,status,msg_type,category,groups,effective,onset,expires,sent,language,area_color,sender_name,web,contact,headline,description,instruction
 2.49.0.0.276.0.DWD.PVW.1794416340000.28ee6d60-058d-47a2-bf2d-b143a88f00fc.ENG,wind gusts,51,Minor,Immediate,Likely,Prepare,Actual,Alert,Met,WIND,2026-11-11T16:59Z,2026-11-12T11:00Z,2026-11-12T17:00Z,2026-11-11T16:59Z,en,255 235 59,Deutscher Wetterdienst,https://dwd.de/warnungen,Deutscher Wetterdienst,Official WARNING of WIND GUSTS,"There is a risk of wind gusts (level 1 of 4).\nMax. gusts: < 55 km/h; ...","Hazard(s) to expect: light objects flying through the air. \nRecommendations for what to do: ..."
 
-## areas alert=1
-warncell_id,area_name
-801060028,Gemeinde Groß Kummerfeld
-801060026,Gemeinde Gönnebek
+## area_names alert=1
+area_name
+Gemeinde Groß Kummerfeld
+Gemeinde Gönnebek
+...
+
+## warncell_ids alert=1
+warncell_id
+801060028
+801060026
 ...
 
 ## parameters alert=1
@@ -869,14 +875,15 @@ long text is a JSON string on one line: a description's line break is `\n`, and 
 character a line cannot hold is quoted as in every table.
 
 **The header** has the keys of `values` (`provider`, `license`, `attribution`, `source`, `processing`, `time` (`UTC`,
-where the answer has a warning: only then has it a time column; an answer with none has no `time` line, as `station_ids` has none), `retrieved`
+always: the `retrieved`, `snapshot` and `timestamp` of the header are times too, whether or not a table holds one), `retrieved`
 with the date of DWD's newest warning as `source updated`, `producer`), `api_version` and `schema_version` (as for
 `providers`), `request`, `snapshot` and the warnings. `request` says what was asked as the call writes it:
-`granularity=community language=en`, and `latitude=` and `longitude=` and `name=` where the request had them (a name with a
+`granularity=community language=en`, and `timestamp=` (in UTC), `latitude=` and `longitude=` and `name=` where the request had them (a name with a
 space, a comma or a quote is a JSON string): the JSON has none of it, and the text of an answer with no warning says it. `snapshot` is the time DWD
 produced the snapshot (`timestamp` selects one of the last 48 hours), or `latest`, which is the `null` of the JSON. Every
 warning of the answer is a line of the header, `warning <code>: <message>`, or `warnings: none`: `no-alerts-for-place` (no
-warning of the snapshot is for the place, an answer and no error), for a tool `no-area-matched` (a `name` that is no area of any warning
+warning of the snapshot is for the place, an answer and no error; `DwdWeatherAlertResult.to_compact()` writes it too, from the
+result, which carries the words of it, where the library has no response to record it in), for a tool `no-area-matched` (a `name` that is no area of any warning
 in force: no all-clear) and the note of a cut answer, `answer-truncated`. There is no `window` line, since an answer of
 this tool reads no window.
 
@@ -885,14 +892,14 @@ where `n` is the number of the warning's row in `alerts` (1 for the first):
 
 | Heading | Table |
 | --- | --- |
-| `areas alert=<n>` | the areas the warning is issued for: `warncell_id` and `area_name`, the two lists of the JSON (`warncell_ids` and `area_names`) side by side by position. They are as long as the warning has areas with a warn cell; a cut answer has those that match the `name` (names for a name, cells for an id), so the cells of the shorter list are empty. A warning with no area has no table |
+| `area_names alert=<n>` and `warncell_ids alert=<n>` | the areas the warning is issued for, one table for each of the JSON's two lists (`area_names`, column `area_name`, and `warncell_ids`, column `warncell_id`), a row for each item in the order of the JSON. The two are **not paired**: the parser does not guarantee that the n-th name is the n-th cell (an area with two warn cells, or with no name, shifts the later positions), so the text does not write them side by side. A cut answer has those that match the `name` (names for a name, cells for an id), so one of the tables is missing. A list that is empty has no table |
 | `parameters alert=<n>` | DWD's own `name` and `value` pairs, in their order (a name may repeat: a wind direction may be given several times). A warning with none has no table |
 | `translations alert=<n>` | with `language=mul` the further languages of the message: `language` and the four texts that differ between them, `event`, `headline`, `description` and `instruction`, each written whole (where the JSON leaves one out, as it is the first block's, the text is that of the warning's row); a field of a translation besides the four (none in DWD's messages) is a column of its own, empty where it does not differ |
-| `geometry alert=<n>` | the polygon of the warning, one cell: the JSON text of its GeoJSON `MultiPolygon` (a quoted cell, `\"` for each quote, which are the four of its keys), under an attribute `# format:` that says its coordinates are WGS 84, longitude first. A warning for the sea has no polygon and no table |
+| `geometry alert=<n>` | the polygon of the warning, one cell: the JSON text of its GeoJSON `MultiPolygon` (a quoted cell, `\"` for each quote: the six of the three strings of the GeoJSON, `type`, `MultiPolygon` and `coordinates`), under an attribute `# format:` that says its coordinates are WGS 84, longitude first. A warning for the sea has no polygon and no table |
 
 `tests/test_compact_alerts.py` and `tests/ui/test_compact_alerts.py` read the text back with a reader that shares no code
 with the writer and get the JSON field by field (the request, the snapshot, every field of every warning with its nulls,
-its areas, parameters, translations and polygon, the warnings); random answers with hostile text in every free field (an
+its areas, parameters, translations and polygon, the warnings, lists of areas of unequal length included); random answers with hostile text in every free field (an
 event, a headline, a description with line breaks, an area name, a parameter, a warning, a name) come back as they went
 in.
 
@@ -907,13 +914,13 @@ two lists of areas are one table. Everything else is in the text.
 
 | Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| a point in Kiel, 1 warning of 150 areas and one polygon (the case `alerts-kiel` of the benchmark, on the stub message) | 12,336 | 11,229 | -9 % |
-| a point in Kiel, 3 warnings | 34,391 | 31,478 | -8 % |
-| `name=Norderney` (27 areas, 13 polygons, and a warning for the sea) | 8,822 | 8,144 | -8 % |
-| `name=Ostfriesische` (the warning for the sea: no polygon, one area) | 2,392 | 1,670 | -30 % |
-| a point in Kiel, 1 warning for a coast (1,650 areas, 30 polygons: 203,284 characters of JSON whole, 195,967 of text; cut) | 2,987 | 2,105 | -30 % |
-| `name=Gemeinde`, 3 warnings for a coast (the areas capped at 25, cut) | 7,406 | 5,355 | -28 % |
-| no place, 80 warnings (cut: the JSON keeps 33, the text 61) | 39,775 | 39,714 | 61 against 33 warnings |
+| a point in Kiel, 1 warning of 150 areas and one polygon (the case `alerts-kiel` of the benchmark, on the stub message) | 12,336 | 11,412 | -7 % |
+| a point in Kiel, 3 warnings | 34,391 | 32,027 | -7 % |
+| `name=Norderney` (27 areas, 13 polygons, and a warning for the sea) | 8,822 | 8,204 | -7 % |
+| `name=Ostfriesische` (the warning for the sea: no polygon, one area) | 2,392 | 1,704 | -29 % |
+| a point in Kiel, 1 warning for a coast (1,650 areas, 30 polygons: 203,284 characters of JSON whole, 195,997 of text; cut) | 2,987 | 2,130 | -29 % |
+| `name=Gemeinde`, 3 warnings for a coast (the areas capped at 25, cut) | 7,406 | 5,284 | -29 % |
+| no place, 80 warnings (cut: the JSON keeps 33, the text 61) | 39,775 | 39,739 | 61 against 33 warnings |
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the real messages of `tests/provider/dwd/alerts/stubs.py`, served in
@@ -922,10 +929,10 @@ polygon is most of a warning whole and is written alike in both, so what is save
 fields and the lists, and the header's lifting of what the rows share, which is where the cut answers gain.)
 
 A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) in the steps of the JSON's, measured on the text: 1. the
-answer as it is, where it fits; 2. every warning without its `geometry` and `areas` tables (for a `name`, the areas that match it are kept), the rest of the warning as it is; 3. for a `name` that
+answer as it is, where it fits; 2. every warning without its `geometry`, `area_names` and `warncell_ids` tables (for a `name`, the areas that match it are kept), the rest of the warning as it is; 3. for a `name` that
 matches many areas, only the first 25 of them for each warning; 4. as many of those warnings as fit, whole, the most
 severe first, then the most urgent, then the earliest onset. The note is the warning `answer-truncated` of the header: it says
-what is left out of each warning (the tables `geometry` and `areas`, in the words of the text), which warnings are returned and
+what is left out of each warning (the tables `geometry`, `area_names` and `warncell_ids`, in the words of the text), which warnings are returned and
 which are left out (the first eight by event and severity, then a count), and how to ask for a narrower answer (a place,
 or for a place a smaller one). Where not even one warning fits, the worst is kept and the note says so. A `name` that matches no area is
 `no-area-matched`, a header line beside `no-alerts-for-place`. Unlike the tools' lists of rows, it is not held to room for the note of a cut of it (GH-4525): it

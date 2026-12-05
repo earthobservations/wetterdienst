@@ -1301,7 +1301,8 @@ place, which a `no-alerts-for-place` warning in `metadata` says in the words of 
 An answer over 40,000 characters leaves the polygon and areas out of each warning (`answer-truncated`). A `name` \
 that matches no area is told by `no-area-matched`: that is no all-clear.
 
-Answers compact text (format=json: JSON); `areas alert=<n>` lists the areas of warning n.""",
+Answers compact text (format=json: JSON); `area_names alert=<n>` and `warncell_ids alert=<n>` list \
+warning n's areas.""",
     ),
     _ToolDescription(
         "storm_cells",
