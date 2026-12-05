@@ -387,7 +387,8 @@ def test_a_single_section_over_the_budget_keeps_the_first_histories_and_counts_t
     whole = _rest("json", stations=_BIG, sections="missing_data").json()["histories"]
     assert code == "answer-truncated"
     assert 0 < len(read["histories"]) < 3
-    assert f"the first {len(read['histories'])} of 3 histories are returned, in the order of the answer" in note
+    assert len(read["histories"]) == 1
+    assert "the first of 3 histories is returned, in the order of the answer" in note
     assert read["histories"] == whole[: len(read["histories"])]
     assert _size(text) <= ANSWER_BUDGET
     assert read["rows"] == len(read["histories"])
@@ -437,15 +438,147 @@ def test_a_longer_answer_that_is_cut_keeps_what_a_shorter_whole_one_returns(monk
     assert all({"name", "geography"} <= set(h) for h in kept)
 
 
-def test_the_json_of_a_tool_and_the_answers_of_the_other_surfaces_are_not_cut() -> None:
-    """Three Kiels are 350,000 characters of JSON: whole for a tool that asks for it, and for REST."""
-    tool_json = _tool_rest(stations=_BIG, format="json")
+def test_the_answers_of_rest_are_not_cut_in_either_format() -> None:
+    """Three Kiels are 350,000 characters of JSON and 80,000 of text: whole for REST, which has no budget."""
     rest_json = _rest("json", stations=_BIG)
+    rest_text = _rest("compact", stations=_BIG)
 
-    assert len(tool_json.json()["histories"]) == len(rest_json.json()["histories"]) == 3
-    assert "answer-truncated" not in tool_json.text
-    assert len(tool_json.text) > 100_000
-    assert tool_json.json()["histories"] == rest_json.json()["histories"]
+    assert len(rest_json.json()["histories"]) == 3
+    assert "answer-truncated" not in rest_json.text
+    assert "answer-truncated" not in rest_text.text
+    assert len(rest_json.text) > 100_000
+    assert _size(rest_text.text) > ANSWER_BUDGET
+
+
+# --- the JSON of the tool is cut the same way, measured as the other JSON cuts are ------------------------------
+
+
+def _json_size(response: Any) -> int:  # noqa: ANN401
+    """Count what a client receives of a JSON answer: its compact JSON as the `result` of the structured content."""
+    return len(json.dumps(response.json(), separators=(",", ":"), ensure_ascii=False)) + len('{"result":}')
+
+
+def _note_of(response: Any) -> str | None:  # noqa: ANN401
+    notes = [w["message"] for w in response.json()["metadata"]["warnings"] if w["code"] == "answer-truncated"]
+    assert len(notes) <= 1
+    return notes[0] if notes else None
+
+
+def test_the_json_of_an_answer_that_fits_is_whole() -> None:
+    """Kiel with every section is 115,000 characters of JSON: cut, as the text of 27,000 is whole."""
+    one = _tool_rest(stations="02564", sections="geography", format="json")
+
+    assert _json_size(one) < ANSWER_BUDGET
+    assert _note_of(one) is None
+    assert one.json()["histories"] == _rest("json", sections="geography").json()["histories"]
+
+
+def test_the_json_of_a_station_over_the_budget_loses_the_last_sections_and_says_which() -> None:
+    """Kiel's JSON is 114,860 characters: the missing data are most of it and go, a whole section."""
+    cut = _tool_rest(format="json")
+    whole = _rest("json").json()["histories"][0]
+
+    assert cut.status_code == 200, cut.text
+    assert _json_size(cut) <= ANSWER_BUDGET
+    (kept,) = cut.json()["histories"]
+    assert set(kept) == set(whole) - {"missing_data"}
+    assert {key: kept[key] for key in kept} == {key: whole[key] for key in kept}
+    note = _note_of(cut)
+    assert note == (
+        f"The answer was cut to stay within {ANSWER_BUDGET:,} characters: the section `missing_data` of every history "
+        "is left out; ask for it with `sections` (`sections=missing_data`), a station at a time."
+    )
+    assert cut.json()["metadata"]["counts"]["rows"] == 1
+
+
+def test_the_json_and_the_text_of_a_tool_are_cut_by_one_rule_in_one_order() -> None:
+    """The JSON is larger, so it keeps no more than the text; what it keeps is a prefix of the same order."""
+    order = ["name", "geography", "device", "parameter", "missing_data"]
+    for params in ({"stations": _BIG}, {"stations": "02564,00044"}, {"stations": _BIG, "sections": "name,device"}):
+        as_json = _tool_rest(format="json", **params)
+        as_text = _tool_rest(**params)
+
+        read = history(parse(as_text.text))["histories"]
+        assert _json_size(as_json) <= ANSWER_BUDGET
+        assert _size(as_text.text) <= ANSWER_BUDGET
+        for kept_json, kept_text in zip(as_json.json()["histories"], read, strict=False):
+            sections_json = [s for s in order if s in kept_json]
+            assert sections_json == [s for s in order if s in kept_text][: len(sections_json)], params
+        assert len(as_json.json()["histories"]) <= len(read), params
+
+
+def test_a_single_section_of_the_json_over_the_budget_keeps_the_first_histories() -> None:
+    """The devices of four stations are 50,000 characters of JSON: the first histories that fit."""
+    stations = f"{_BIG},02564"
+    cut = _tool_rest(stations=stations, sections="device", format="json")
+
+    histories = cut.json()["histories"]
+    whole = _rest("json", stations=stations, sections="device").json()["histories"]
+    assert 0 < len(histories) < 4
+    assert histories == whole[: len(histories)]
+    assert f"the first {len(histories)} of 4 histories are returned, in the order of the answer" in _note_of(cut)
+    assert _json_size(cut) <= ANSWER_BUDGET
+    assert cut.json()["metadata"]["counts"]["rows"] == len(histories)
+
+
+def test_the_json_over_the_budget_even_with_one_history_says_it_is_still_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Not even the first history with its first section fits: that is the answer, and the note says so."""
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 3_000)
+
+    cut = _tool_rest(stations=_BIG, sections="missing_data", format="json")
+
+    assert _note_of(cut).startswith("The answer was cut as far as it goes and is still over 3,000 characters: ")
+    assert "the first of 3 histories is returned" in _note_of(cut)
+    assert len(cut.json()["histories"]) == 1
+
+
+@pytest.mark.parametrize("slack", [0, 40, 200, 4_000])
+def test_the_json_is_whole_only_with_room_for_the_note_of_a_cut_of_it(
+    monkeypatch: pytest.MonkeyPatch, slack: int
+) -> None:
+    """The edge of the note's room (GH-4525), in the JSON: the note is said, or the answer fits with room to spare.
+
+    Kiel with its geography and devices is 12,000 characters of JSON, cut in a budget just above it.
+    """
+    options = {"stations": "02564", "sections": "geography,device,name", "format": "json"}
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 100_000_000)
+    whole = _tool_rest(**options)
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", _json_size(whole) + slack)
+
+    cut = _tool_rest(**options)
+
+    note = _note_of(cut)
+    assert (note is None) == (slack >= 4_000)
+    if note is not None:
+        assert "`device`" in note
+        assert "device" not in cut.json()["histories"][0]
+        assert _json_size(cut) <= _json_size(whole) + slack
+    else:
+        assert cut.json()["histories"] == whole.json()["histories"]
+
+
+def test_a_longer_json_that_is_cut_keeps_what_a_shorter_whole_one_returns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One station whole in a budget, two in the same budget: the names and positions of each stay."""
+    options = {"sections": "name,geography,device", "format": "json"}
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 100_000_000)
+    one = _tool_rest(stations="02564", **options)
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", _json_size(one) + 5_000)
+
+    two = _tool_rest(stations="02564,00044", **options)
+
+    kept = two.json()["histories"]
+    assert len(kept) == 2
+    assert all({"name", "geography"} <= set(h) for h in kept)
+
+
+def test_the_tool_cuts_the_json_it_returns_and_its_structured_content_is_within_the_budget() -> None:
+    """Over MCP, `format=json`: the structured content of three stations is within the budget and says the cut."""
+    result = _tool({"stations": _BIG, "format": "json"})
+
+    assert not result.is_error, result.content
+    assert len(json.dumps(result.structured_content, separators=(",", ":"), ensure_ascii=False)) <= ANSWER_BUDGET
+    answer = result.structured_content.get("result", result.structured_content)
+    assert [w["code"] for w in answer["metadata"]["warnings"]] == ["answer-truncated"]
 
 
 def test_the_tool_cuts_the_text_it_returns_and_its_structured_content_is_within_the_budget() -> None:

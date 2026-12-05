@@ -529,22 +529,24 @@ def render_history(
     """Collect the history of the stations and write it in the format asked for, with the `metadata` block.
 
     JSON is `{"metadata": ..., "histories": [...]}`; compact is the text of `io.compact` (a table for each section, the
-    block as its header). The block is given back too. A tool's compact answer is `budgeted`: cut to the budget by whole
-    sections, with a note in its header (`ui.budget.fit_history`, GH-4622); the JSON and the answers of REST, the
-    command line and Python are not.
+    block as its header). The block is given back too. A tool's answer, in either format, is `budgeted`: cut to the
+    budget by whole sections, then whole histories, with a note in its block (`ui.budget.fit_history`, GH-4622); the
+    answers of REST, the command line and Python are not.
     """
     answer = history.to_dict(with_metadata=False, with_stations=request.with_stations, sections=request.sections)
     metadata = metadata or response_metadata(stations, request, rows=len(answer["histories"]))
-    if request.format == "compact":
-        content = compact_history(metadata_to_dict(metadata), answer)
-        if budgeted:
-            from wetterdienst.ui.budget import fit_history  # noqa: PLC0415
 
-            return fit_history(
-                answer, content, metadata, lambda cut, block: compact_history(metadata_to_dict(block), cut)
-            )
-        return content, metadata
-    return _json_answer(dict(answer), request, metadata), metadata
+    def write(cut: Mapping[str, Any], block: ResponseMetadata) -> str:
+        if request.format == "compact":
+            return compact_history(metadata_to_dict(block), cut)
+        return _json_answer(dict(cut), request, block)
+
+    content = write(answer, metadata)
+    if budgeted:
+        from wetterdienst.ui.budget import fit_history  # noqa: PLC0415
+
+        return fit_history(answer, request.format, content, metadata, write)
+    return content, metadata
 
 
 def render_issues(issues: list[str], metadata: ResponseMetadata, *, pretty: bool = False) -> str:

@@ -788,12 +788,12 @@ they went in. The columns of each table are held to the fields of the models of 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`. The header is most of a
 small answer and none of a large one.)
 
-A tool's compact answer is cut to [the budget](mcp.md#the-size-of-an-answer) a section at a time: where the whole text is
-over it, the sections that come last (`missing_data`, then `parameter`, then `device`, then `geography`; `name` is kept
+A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) a section at a time, in the compact text and in the
+JSON by one rule: where the whole text is over it, the sections that come last (`missing_data`, then `parameter`, then `device`, then `geography`; `name` is kept
 longest) are left out of every history until it fits, and the warning `answer-truncated` of the header names them and the
 `sections` that ask for them; where the first section alone is over it, the first histories that fit, with the note's
 count. The answer is whole only if it would also fit with the note of a cut of it (GH-4525). The JSON of a tool's
-`history` is not cut, and neither is any answer of REST, the command line or Python.
+`history` is cut the same way, its note a warning of `metadata`; no answer of REST, the command line or Python is cut.
 
 ## Reading it
 

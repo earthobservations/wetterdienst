@@ -259,7 +259,7 @@ before now, answers no row and says so. The REST API, the command line and Pytho
 
 An assistant reads the answer of a tool in its context, and Claude Code saves a result of more than 50,000 characters to
 a file instead of handing it over (it counts characters, not tokens). So the answer of `values`, `stations`,
-`interpolate`, `summarize`, `statistics`, `coverage`, `alerts` and the compact answer of `history` is held to **40,000 characters** of what the client receives, in
+`interpolate`, `summarize`, `statistics`, `coverage`, `alerts` and `history` is held to **40,000 characters** of what the client receives, in
 `json`, `geojson`, `csv`, `ndjson` and `compact`: for JSON the answer as the client gets it, `metadata` and `with_metadata`
 included, and for `csv` and `ndjson` the structured content as JSON: the sentence of the tool, which carries the
 licence and the note below, and the body, each newline and quote of it written as the escape it is there; for
@@ -326,13 +326,16 @@ An answer over the budget is cut, not refused, and says so:
   no header carries it; the compact text has the note as the warning `answer-truncated` of its header, where the other
   tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together.
 
-- **`history`**, in the compact text it answers by default, is cut a section at a time (GH-4622): a station with 400
-  missing periods is 27,000 characters of text and three of them 80,000. Where the whole text is over the budget, the
+- **`history`**, in the compact text it answers by default and in `format=json`, is cut a section at a time (GH-4622): a
+  station with 400 missing periods is 27,000 characters of text and 115,000 of JSON, and three of them 80,000 and
+  350,000. Where the whole answer is over the budget, the
   sections that come last (`missing_data`, then `parameter`, then `device`, then `geography`; `name` is kept longest)
   are left out of every history until it fits, and the `answer-truncated` warning of the header names them and says to
   ask for them with `sections`, a station at a time; where the first section alone is over it, the first histories that
-  fit are kept, and the note says how many of how many. An answer is whole only if it would also fit with that note.
-  Its JSON (`format=json`) is not cut.
+  fit are kept, and the note says how many of how many. The note is the header warning `answer-truncated` of the text
+  and a warning of the `metadata` block of the JSON. An answer is whole only if it would also fit with that note.
+  The two formats are cut by one rule in one order, and the JSON, being larger, keeps fewer sections (every section of
+  that station: the JSON loses `missing_data` and is 34,680 characters, the text is whole at 27,061).
 - **`alerts`** is mostly polygons and lists of areas: a warning for a coast is 80,000 characters, and the answer for
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can
   be kept whole and fit. An answer over the budget is cut in steps, each only where the one before is still over; an

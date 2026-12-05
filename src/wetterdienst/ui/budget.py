@@ -4,8 +4,9 @@
 
 The answers it holds are those of `values`, `stations`, `interpolate`, `summarize`,
 `station_ids` (`fit_station_ids`: the stations that fit, with a note), `coverage` (which is no rows but nested:
-`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513) and `alerts` (`fit_alerts`,
-GH-4338: a warning is mostly polygon and areas, which go first, then the least severe warnings).
+`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513), `history` (`fit_history`,
+GH-4622: a station's history is sections of records, of which the last go first, in either format) and `alerts`
+(`fit_alerts`, GH-4338: a warning is mostly polygon and areas, which go first, then the least severe warnings).
 
 An assistant reads a tool's answer in its context, and a client saves one of more than 50,000 characters to a file
 instead of handing it over (Claude Code does, whatever its tokens). Two calls spilled in the transcripts: a forecast
@@ -1258,34 +1259,37 @@ def _history_note(*, shown: int, total: int, left_out: Sequence[str], honest: bo
             f"{'it' if one else 'them'} with `sections` (`sections={','.join(left_out)}`), a station at a time"
         )
     if shown < total:
-        parts.append(
-            f"the first {shown:,} of {total:,} histories are returned, in the order of the answer; ask for the others "
-            "with fewer `stations`"
+        first = (
+            f"the first {shown:,} of {total:,} histories are" if shown > 1 else f"the first of {total:,} histories is"
         )
+        parts.append(f"{first} returned, in the order of the answer; ask for the others with fewer `stations`")
     return f"{_head(honest=honest)}{'; '.join(parts)}."
 
 
 def fit_history(
     answer: Mapping[str, Any],
+    fmt: str,
     content: str,
     metadata: ResponseMetadata,
     render: Callable[[Mapping[str, Any], ResponseMetadata], str],
 ) -> tuple[str, ResponseMetadata]:
-    """Cut the compact answer of a `history` tool call to the budget, a section at a time, with a note (GH-4622).
+    """Cut the answer of a `history` tool call, in JSON or compact, to the budget a section at a time, with a note.
 
     A history is a few sections, each a list of records, of which the missing data is most of the answer (Kiel-Holtenau:
     400 records of 1,000 in 115,000 characters of JSON). The answer is unchanged where it fits, with room for its note
     (GH-4525). Otherwise the sections that come last in `_HISTORY_KEEP_ORDER` are left out of every history until it
-    fits, and the `answer-truncated` warning of its header names them and the `sections` that ask for them. Where the
-    first section alone is still over the budget the first histories that fit are kept, in the order of the answer, and
-    the note says how many of how many. Where not even one history fits the first is kept and the note says that the
-    answer is still over the budget. `render` writes the text of an answer and the block it is given.
+    fits, and the `answer-truncated` warning of its block (a line of the compact header, a warning of the JSON's
+    `metadata`) names them and the `sections` that ask for them. Where the first section alone is still over the budget
+    the first histories that fit are kept, in the order of the answer, and the note says how many of how many. Where
+    not even one history fits the first is kept and the note says that the answer is still over the budget. `render`
+    writes the answer in `fmt` for a cut answer and the block it is given.
 
-    Only the compact text is cut: the JSON of a tool's `history` is what it was (GH-4622). The measure is that of a
-    client's structured content, `{"result": text}`, with the note in it.
+    The measure is what a client receives (`_size_in`, as for the other cuts): the JSON as the structured content has
+    it, or `{"result": text}` for the compact text, with the note in it. The two formats keep the same sections and
+    the same histories. (GH-4622)
     """
     histories: Sequence[Mapping[str, Any]] = answer["histories"]
-    size = _size_in(content, "compact", metadata)
+    size = _size_in(content, fmt, metadata)
     sections = _sections_of(histories)
     total = len(histories)
 
@@ -1299,7 +1303,7 @@ def fit_history(
             }
         )
         body = render(cut, block)
-        return body, block, _size_in(body, "compact", block)
+        return body, block, _size_in(body, fmt, block)
 
     if size <= ANSWER_BUDGET:
         # a whole answer has room for the note of a cut of it: where it has not, the cut that follows is the answer,
