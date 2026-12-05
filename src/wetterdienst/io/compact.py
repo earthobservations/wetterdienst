@@ -2620,3 +2620,44 @@ def alerts_document(block: Mapping[str, Any], answer: Mapping[str, Any], asked: 
 def alerts_text(block: Mapping[str, Any], answer: Mapping[str, Any], asked: Mapping[str, Any]) -> str:
     """Write the answer of the `alerts` tool as compact text (`alerts_document`, `render`)."""
     return render(alerts_document(block, answer, asked))
+
+
+# --------------------------------------------------------------------------------------------------------- issues
+
+#: the heading of the table of the runs, and its one column
+ISSUES_HEADING = "issues"
+ISSUES_COLUMN = "issue"
+
+
+def issues_document(block: Mapping[str, Any], issues: Sequence[str]) -> Document:
+    """Build the answer of the `issues` tool: the header and the table of the runs a forecast network lists.
+
+    The header is that of `values` (`header_of`: the provider, the licence and the credit line, what wetterdienst did,
+    the clock and the warnings, one line each), with the `station` the runs were asked for, the `counts` and the
+    versions of the API and of its schema before the warnings, as for `station_ids`. The table `issues` has a row for
+    each run, in the order of the JSON, in one column: when it was issued, an instant in UTC (the time to the minute,
+    with seconds and a fraction only where there are some, as `time: UTC` says). An answer with no run has the table
+    with its column and no row.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`).
+        issues: The runs as the JSON's `issues` has them: ISO 8601 texts with an offset, `get_issues`' list.
+
+    """
+    header = header_of(block)
+    ids = (block["request"].get("stations") or {}).get("ids") or []
+    extra = [("station", text_value(",".join(ids)))] if ids else []
+    extra += [
+        ("counts", text_value(" ".join(f"{key}={value}" for key, value in block["counts"].items()))),
+        ("api_version", text_value(str(block["api_version"]))),
+        ("schema_version", text_value(str(block["schema_version"]))),
+    ]
+    at = next(i for i, (key, _) in enumerate(header) if key == "warnings" or key.startswith("warning "))
+    header[at:at] = extra
+    table = Table(ISSUES_HEADING, [ISSUES_COLUMN], [[stamp(_parse(issue))] for issue in issues])
+    return Document("issues", header, [table], len(issues))
+
+
+def issues_text(block: Mapping[str, Any], issues: Sequence[str]) -> str:
+    """Write the answer of the `issues` tool as compact text (`issues_document`, `render`)."""
+    return render(issues_document(block, issues))

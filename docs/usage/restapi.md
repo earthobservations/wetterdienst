@@ -1072,6 +1072,9 @@ the networks that were asked, with the warnings in its header.
 # List available MOSMIX-L run datetimes for a station.
 http localhost:7890/api/issues provider==dwd network==mosmix station==10147
 
+# The same as a text: a header and a table of the runs, about half the characters of the JSON.
+http localhost:7890/api/issues provider==dwd network==mosmix station==10147 format==compact
+
 # List available MOSMIX-S or MOSMIX-SNOW run datetimes; one run holds every station, so any station lists them.
 http localhost:7890/api/issues provider==dwd network==mosmix station==10147 dataset==small
 http localhost:7890/api/issues provider==dwd network==mosmix station==Z914 dataset==snow
@@ -2026,7 +2029,7 @@ and every warning, a table of the warnings and, for each, its areas, parameters,
 answers it where a call gives no `format`. `history` answers it too ([History](compact.md#history)): a table for each section of a station's history, a row for each record. `kostra` answers `format=compact` too ([Kostra](compact.md#kostra)): the header and the table `values`, in one body. `glossary` answers `format=compact` too ([Glossary](compact.md#glossary)). `storm-cells` answers `format=compact` too ([Storm cells](compact.md#storm-cells)):
 the header with the `reference_time` of the scan and every warning, a table of the cells (the outline as `outline_lat_lon`) and
 one of their forecast positions, 35 to 73 % smaller than the JSON, in one body, not cut (a tool's answer is, by whole cells); the MCP tool answers it where a call
-gives no `format`. No other route has it yet: they refuse it as an unknown `format`.
+gives no `format`. `issues` answers it too ([Issues](compact.md#issues)): the header and one table `issues`, a row for each run, about half the characters of the JSON, in one body. No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming
 

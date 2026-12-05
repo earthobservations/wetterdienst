@@ -165,6 +165,7 @@ from wetterdienst.ui.mcp import (
     ESTIMATE_TOOL_FORMAT,
     GLOSSARY_TOOL_FORMAT,
     HISTORY_TOOL_FORMAT,
+    ISSUES_TOOL_FORMAT,
     KOSTRA_TOOL_FORMAT,
     PROVIDERS_TOOL_FORMAT,
     STATION_IDS_TOOL_FORMAT,
@@ -2661,15 +2662,42 @@ def station_ids(
     )
 
 
-@router.get("/issues", response_model=_IssuesWithMetadataDict, tags=[TAG_STATIONS])
+#: `/api/issues` answers JSON, and with `format=compact` the compact text (GH-4622): one body, as the tool's
+_ISSUES_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 issues\n# provider: German Weather Service (dwd/mosmix)\n"
+                "# station: 10147\n\n## issues\nissue\n2026-12-05T03:00Z\n2026-12-05T09:00Z\n",
+            },
+        }
+    }
+}
+
+
+@router.get(
+    "/issues",
+    response_model=_IssuesWithMetadataDict,
+    responses=_ISSUES_RESPONSES,
+    tags=[TAG_STATIONS],
+)
 def issues(
     request: Annotated[IssuesRequest, Query()],
+    http_request: Request,
 ) -> Response:
     """Return available issue datetimes for a provider/network/station combination.
 
     Currently supported: provider=dwd, network=mosmix|dmo|swsmos. `dataset` names the product whose runs are
     listed: MOSMIX large (default), small or snow, DMO icon (default) or icon_eu.
+
+    With `format=compact` the same data is a text (see the compact format in the documentation): a header with the
+    provider, the licence, the station, the counts and the warnings, and a table `issues` with a row for each run, a
+    fraction of the characters of the JSON. A tool answers compact when a call gives no `format`.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
+        request = request.model_copy(update={"format": ISSUES_TOOL_FORMAT})
     begin_response()
 
     try:
@@ -2687,7 +2715,7 @@ def issues(
         raise _failure(e, request, "get issues") from e
 
     metadata = issues_metadata(api, request, issue_list)
-    return _answer(render_issues(issue_list, metadata), "json", metadata)
+    return _answer(render_issues(issue_list, metadata, fmt=request.format), request.format, metadata)
 
 
 # response models for the different formats are

@@ -308,12 +308,12 @@ to `compact` where the REST API's is `json` (see below).
   `elevation`, `floor`, `limits`, `relations`, `source`, `step` and `stuck` (`plausibility_<check>`; `plausibility` and
   `plausibility_range` stay). The
   `values` tool answers `compact` where a call gives no `format` (GH-4445), and so do the `providers` tool and the
-  `stations`, `statistics`, `interpolate`, `summarize` and `coverage` tools (GH-4513), the `station_ids`, `kostra`, `glossary`, `alerts` and `storm_cells` tools (GH-4622) and the `history` tool (GH-4622), whose answer is also cut to 40,000 characters now, in both formats, a section at a time (that of `glossary` too, after whole entries; that of `storm_cells` in every format, by whole cells, the most severe first); `format=json` gives the JSON (of `stations`,
-  `statistics`, `station_ids`, `kostra`, `alerts`, `storm_cells`, `history`, `interpolate`, `summarize` and `coverage` as `{"result": {...}}`, of `glossary` as `{"result": [...]}`), and the REST API, the command line and Python keep `json`. Those changes are breaks of
+  `stations`, `statistics`, `interpolate`, `summarize` and `coverage` tools (GH-4513), the `station_ids`, `kostra`, `glossary`, `alerts`, `storm_cells` and `issues` tools (GH-4622) and the `history` tool (GH-4622), whose answer is also cut to 40,000 characters now, in both formats, a section at a time (that of `glossary` too, after whole entries; that of `storm_cells` in every format, by whole cells, the most severe first); `format=json` gives the JSON (of `stations`,
+  `statistics`, `station_ids`, `kostra`, `alerts`, `storm_cells`, `history`, `issues`, `interpolate`, `summarize` and `coverage` as `{"result": {...}}`, of `glossary` as `{"result": [...]}`), and the REST API, the command line and Python keep `json`. Those changes are breaks of
   `/mcp/v1` made before 1.0.0, **Breaking** in the changelog; after 1.0.0 they would be `/mcp/v2`. The baseline of
   `tests/baselines/mcp.py` records the input schemas of the tools and not their answers, so a default format is named in
   its `ACCEPTED_BREAKS` only until the baseline is the release that has it (`stations`, `statistics`, `interpolate` and `summarize` since GH-4513, `station_ids`, `kostra`, `alerts` and `storm_cells` since GH-4622,
-  `values` since 0.201.0; `coverage`, `glossary` and `history` have no entry, their `format` argument being new, an addition): the format of an answer is documented as not frozen in [Compact format](compact.md).
+  `values` since 0.201.0; `coverage`, `glossary`, `history` and `issues` have no entry, their `format` argument being new, an addition): the format of an answer is documented as not frozen in [Compact format](compact.md).
 - The descriptions of the tools and the instructions the server gives are written for agents and are improved without
   a new version.
 - The endpoint is stateless: it keeps no session. `initialize` returns an `Mcp-Session-Id` that is neither stored nor

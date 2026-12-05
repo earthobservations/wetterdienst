@@ -2377,7 +2377,7 @@
           "Stations"
         ],
         "summary": "Issues",
-        "description": "Return available issue datetimes for a provider/network/station combination.\n\nCurrently supported: provider=dwd, network=mosmix|dmo|swsmos. `dataset` names the product whose runs are\nlisted: MOSMIX large (default), small or snow, DMO icon (default) or icon_eu.",
+        "description": "Return available issue datetimes for a provider/network/station combination.\n\nCurrently supported: provider=dwd, network=mosmix|dmo|swsmos. `dataset` names the product whose runs are\nlisted: MOSMIX large (default), small or snow, DMO icon (default) or icon_eu.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nprovider, the licence, the station, the counts and the warnings, and a table `issues` with a row for each run, a\nfraction of the characters of the JSON. A tool answers compact when a call gives no `format`.",
         "operationId": "issues_api_issues_get",
         "parameters": [
           {
@@ -2459,6 +2459,22 @@
               "title": "Lead Time"
             },
             "description": "DWD DMO forecast lead time to list issues for ('short' or 'long'), default 'short'; DMO only, refused for MOSMIX and SWSMOS. 'short' is the 78 h run, 'long' the 168 h run ('icon_eu' has none: refused)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "compact"
+              ],
+              "type": "string",
+              "description": "Output format: `json`, or `compact`, a text with a header and a table of the runs, a fraction of the characters of the JSON.",
+              "default": "json",
+              "title": "Format"
+            },
+            "description": "Output format: `json`, or `compact`, a text with a header and a table of the runs, a fraction of the characters of the JSON."
           }
         ],
         "responses": {
@@ -2469,6 +2485,12 @@
                 "schema": {
                   "$ref": "#/components/schemas/_IssuesWithMetadataDict"
                 }
+              },
+              "text/vnd.wetterdienst.compact": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "# wetterdienst-compact/1 issues\n# provider: German Weather Service (dwd/mosmix)\n# station: 10147\n\n## issues\nissue\n2026-12-05T03:00Z\n2026-12-05T09:00Z\n"
               }
             }
           },

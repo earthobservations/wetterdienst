@@ -2060,3 +2060,56 @@ def alerts(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         "alerts": records,
         "rows": int(parsed.end.removeprefix("rows=")),
     }
+
+
+# --------------------------------------------------------------------------------------------------------- issues
+
+
+def issues(parsed: Parsed) -> dict[str, Any]:
+    """Read the answer of `issues` back into the JSON it stands for, but for what the header words more shortly.
+
+    Gives the `station` the runs were asked for, the terms as the header words them (`provider`, `license` as the text
+    `<identifier> <url>`, `attribution`, `source`), `counts`, `processing`, `retrieved` (to the minute), the `producer`,
+    `api_version`, `schema_version`, the `warnings` as `(code, text)`, `rows` (the end line) and `issues`: the JSON's
+    list, in the order of the rows, each time as the library writes it (UTC, microseconds, `+00:00`).
+    """
+    if parsed.tool != "issues":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    # the table holds instants, so the answer says in which zone
+    if parsed.get("time") != "UTC":
+        msg = f"an answer of instants that does not say `time: UTC`: {parsed.get('time')!r}"
+        raise FormatError(msg)
+    producer = re.fullmatch(r"(\S+) (\S+), doi (\S+)", parsed.get("producer") or "")
+    if producer is None:
+        msg = "the producer line is not '<name> <version>, doi <doi>'"
+        raise FormatError(msg)
+    if [t.heading for t in parsed.tables] != ["issues"]:
+        msg = f"the tables are {[t.heading for t in parsed.tables]}, not one `issues`"
+        raise FormatError(msg)
+    (table,) = parsed.tables
+    if table.columns != ["issue"] or table.attributes:
+        msg = f"the table holds the columns {table.columns} and the attributes {table.attributes}, not one `issue`"
+        raise FormatError(msg)
+    runs: list[str] = []
+    for (text,) in table.rows:
+        if text is None:
+            msg = "a run with no time"
+            raise FormatError(msg)
+        runs.append(stamp(text).isoformat(timespec="microseconds"))
+    return {
+        "station": parsed.get("station"),
+        "provider": parsed.get("provider"),
+        "license": parsed.get("license"),
+        "attribution": parsed.get("attribution"),
+        "source": parsed.get("source"),
+        "counts": _counts_of(parsed.get("counts")),
+        "processing": parsed.get("processing"),
+        "retrieved": parsed.get("retrieved"),
+        "api_version": parsed.get("api_version"),
+        "schema_version": parsed.get("schema_version"),
+        "producer": {"name": producer.group(1), "version": producer.group(2), "doi": producer.group(3)},
+        "warnings": [] if parsed.get("warnings") == "none" else parsed.warnings(),
+        "rows": int(parsed.end.removeprefix("rows=")),
+        "issues": runs,
+    }

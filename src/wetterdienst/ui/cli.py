@@ -2347,6 +2347,14 @@ def stations(
     help="DWD DMO forecast lead time; DMO only, refused for MOSMIX and SWSMOS. 'long' is refused for icon_eu, "
     "which publishes the short run alone. Default: short",
 )
+@click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["json", "compact"], case_sensitive=False),
+    default="json",
+    help="Output format: json, or compact (a header and a table of the runs, a fraction of the characters of the "
+    "JSON). Default: json",
+)
 @debug_opt
 def issues_cmd(
     provider: str,
@@ -2354,6 +2362,7 @@ def issues_cmd(
     station: str,
     dataset: str | None,
     lead_time: str | None,
+    fmt: str,
     debug: bool,  # noqa: FBT001
 ) -> None:
     """List available issue (model-run) datetimes for a station.
@@ -2364,6 +2373,9 @@ def issues_cmd(
     They default to what a `values` request defaults to, which is what makes the answer one that
     request accepts. For MOSMIX-S and MOSMIX-SNOW one run is every station's, so the station only
     has to be an id; MOSMIX-L has a directory per station.
+
+    With --format=compact the same data is a text: a header (the terms, the station, the warnings) and a table with a
+    row for each run.
     """
     from wetterdienst import Settings
     from wetterdienst.ui.core import IssuesRequest
@@ -2382,6 +2394,7 @@ def issues_cmd(
             "station": station,
             "dataset": dataset,
             "lead_time": lead_time,
+            "format": fmt.lower(),
         },
     )
 
@@ -2399,7 +2412,9 @@ def issues_cmd(
         log.exception("Failed to get issues.")
         sys.exit(1)
 
-    _echo(render_issues(issue_list, issues_metadata(api, request, issue_list), pretty=True))
+    output = render_issues(issue_list, issues_metadata(api, request, issue_list), fmt=request.format, pretty=True)
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    _echo(output, newline=request.format != "compact")
 
 
 @cli.command("history", epilog=_examples(HISTORY_EXAMPLES))

@@ -873,6 +873,11 @@ read from the stations the subject itself got listed, not from a call of yours).
      (the `$subject_snapshot` of `storm-cells-munich` is that minute: a scan is 4 to 10 minutes older than it, so it names the same scan), the
      warnings are header lines, and the tables are `cells` (a row for each cell, the unit the end of the column name, `outline_lat_lon`) and
      `track`; a tool's answer is cut to the budget by whole cells, the most severe first (`answer-truncated` warning), and `bench.py` reads no `storm_cells` answer.
+     The tool `issues` answers compact too (GH-4622): one table `issues` with a row for each run, the instant in UTC to the minute
+     (`2026-11-25T21:00Z`; `time: UTC` in the header), the `station` and `counts` in the header; the `pick` of a `ground_truth_text` and
+     of a `ground_truth_value` of `issues-mosmix-hamburg` (the latest run, the number of runs) works from the rows of `issues`, in
+     ascending order, and the `retrieved_at` its `newest-run` fact is judged against is the header line `retrieved` (to the minute).
+     `bench.py` reads no `issues` answer, and none is cut.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind
