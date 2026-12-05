@@ -4,8 +4,9 @@
 
 The answers it holds are those of `values`, `stations`, `interpolate`, `summarize`,
 `station_ids` (`fit_station_ids`: the stations that fit, with a note), `coverage` (which is no rows but nested:
-`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513) and `alerts` (`fit_alerts`,
-GH-4338: a warning is mostly polygon and areas, which go first, then the least severe warnings).
+`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513), `glossary` (`fit_glossary`,
+GH-4622: the first entries that fit, in either format) and `alerts` (`fit_alerts`, GH-4338: a warning is mostly
+polygon and areas, which go first, then the least severe warnings).
 
 An assistant reads a tool's answer in its context, and a client saves one of more than 50,000 characters to a file
 instead of handing it over (Claude Code does, whatever its tokens). Two calls spilled in the transcripts: a forecast
@@ -1433,6 +1434,92 @@ def fit_coverage(
         kept = 1
         fits_parameters(kept, honest=True)
     return partial[kept]
+
+
+# --- glossary -----------------------------------------------------------------------------------------------------
+
+
+def _glossary_note(*, shown: int, total: int, honest: bool = False) -> str:
+    """Say what a cut `glossary` answer leaves out and how to ask for it: a narrower request, by name or quantity.
+
+    The answer is the first entries of the table in its own order, and the route has no offset, so the rest can only be
+    had by narrowing: `parameter` (a text of the name) or `unit_type` (a quantity). `limit` keeps the first entries.
+    """
+    if honest:
+        return (
+            f"{_head(honest=True)}the first entry with this note is more than that; "
+            "narrow the request with `parameter` or `unit_type`."
+        )
+    which = f"the first {shown:,} of {total:,} entries are" if shown > 1 else f"the first of {total:,} entries is"
+    return (
+        f"{_head(honest=False)}{which} returned, in the order of the glossary ({total - shown:,} left out); narrow the "
+        "request with `parameter` (a text the name holds, e.g. radiation) or `unit_type` (one quantity), as `limit` "
+        "only keeps the first entries."
+    )
+
+
+def _noted_glossary(entries: Sequence[Any], note: str) -> list[Any]:
+    """Put the note in the `description` of the first entry, the one place the bare list of the JSON has for text.
+
+    The JSON answer is a list of entries with no `metadata` block (the compact text has the note as a warning of its
+    header), so, as for `coverage`, the note is the start of the first `description`, and is in what is counted.
+    """
+    first, *rest = entries
+    original = first["description"]
+    return [{**first, "description": f"{note}\n\n{original}" if original else note}, *map(dict, rest)]
+
+
+def fit_glossary(
+    entries: Sequence[Any], fmt: str, warnings: Sequence[Mapping[str, Any]] = ()
+) -> tuple[list[Any], list[Mapping[str, Any]]]:
+    """Cut the answer of a `glossary` tool call to the budget after whole entries, with a note (GH-4622).
+
+    The entries are the table in its own order, and the answer is unchanged where it fits. Otherwise the first entries
+    that fit with the note are kept, the most there are: the answer is whole where it fits, with no room kept for the
+    note of a cut of it (a longer list is a larger request, which a longer cut answers; nothing is promised between
+    the two). The note is the `answer-truncated` warning of the compact text's header; the JSON is a bare list with no
+    `metadata` block, so there it is the start of the first entry's `description`. It says how many of how many entries
+    are returned and to narrow the request with `parameter` or `unit_type`. Where not even the first entry fits with
+    its note it is kept and the note says the answer is still over the budget.
+
+    The measure is what a client receives: `{"result": [...]}` for the JSON as the structured content has it, or
+    `{"result": text}` for the compact text, the note in it (`_size_in`, `structured_size`). `warnings` are those of the
+    request (`recorded_warnings()`), which the text carries as header lines.
+
+    Returns the entries and the warnings to write: the compact text writes both, the JSON the entries alone.
+    """
+    from wetterdienst.io.compact import glossary_text  # noqa: PLC0415
+
+    total = len(entries)
+    noted_warnings: list[Mapping[str, Any]] = list(warnings)
+
+    def measured(cut: Sequence[Any], extra: Sequence[Mapping[str, Any]]) -> int:
+        if fmt == "compact":
+            return structured_size(COMPACT_MEDIA_TYPE, glossary_text(cut, [*warnings, *extra]), {})
+        return len(json.dumps(list(cut), separators=(",", ":"), ensure_ascii=False)) + _RESULT_WRAPPER
+
+    size = measured(entries, [])
+    if size <= ANSWER_BUDGET or not entries:
+        return list(entries), noted_warnings
+    made: dict[int, tuple[list[Any], list[Mapping[str, Any]], int]] = {}
+
+    def attempt(count: int, *, honest: bool = False) -> tuple[list[Any], list[Mapping[str, Any]], int]:
+        note = _glossary_note(shown=count, total=total, honest=honest)
+        extra = [ResponseWarning(code=ANSWER_TRUNCATED, message=note)]
+        kept = list(entries[:count]) if fmt == "compact" else _noted_glossary(entries[:count], note)
+        made[count] = (kept, [*warnings, *extra] if fmt == "compact" else noted_warnings, measured(kept, extra))
+        return made[count]
+
+    def fits(count: int) -> bool:
+        return attempt(count)[2] <= ANSWER_BUDGET
+
+    best = _largest(1, total - 1, fits, max(1, total * ANSWER_BUDGET // size)) if total > 1 else None
+    if best is None:
+        kept, written, _ = attempt(1, honest=True)
+        return kept, written
+    log.info(f"Cut a glossary answer of {total} entries to {best} to stay within the budget.")
+    kept, written, _ = made[best]
+    return kept, written
 
 
 # --- alerts -------------------------------------------------------------------------------------------------------

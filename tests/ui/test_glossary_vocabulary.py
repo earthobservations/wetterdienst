@@ -105,7 +105,11 @@ def test_cli_answers_the_union() -> None:
 
 
 def test_mcp_answers_the_union() -> None:
-    """The MCP tool `glossary` lists the same names (as JSON: its default is the compact text, GH-4622)."""
+    """The MCP tool `glossary` lists the names of the union, the first that fit its budget (as JSON, GH-4622).
+
+    The tool's default is the compact text, and its answer is cut to 40,000 characters after whole entries
+    (`tests/ui/test_mcp_budget_glossary.py`): the names it lists are the first of the union, in its order.
+    """
     pytest.importorskip("fastmcp")
     from fastmcp import Client  # noqa: PLC0415
 
@@ -117,4 +121,7 @@ def test_mcp_answers_the_union() -> None:
 
     answer = asyncio.run(_call())
     entries = answer["result"] if isinstance(answer, dict) and "result" in answer else answer
-    assert set(_names(entries)) == _offered()
+    names = _names(entries)
+    assert names
+    assert names == _names(get_glossary())[: len(names)]
+    assert set(names) <= _offered()

@@ -11,7 +11,7 @@ tools get it one at a time.
 | --- | --- |
 | REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact` and `GET /api/glossary?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids` and `glossary`: one body as their JSON is) |
 | Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst glossary ... --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `wetterdienst.ui.core.compact_glossary(get_glossary(...))` for `glossary` (it has no result; `wetterdienst.io.compact.glossary_text(entries, warnings)` is the writer) |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `wetterdienst.ui.core.get_glossary_compact(parameter=..., unit_type=..., limit=...)` for `glossary` (it has no result; it begins its own response, so a renamed name is told; `wetterdienst.io.compact.glossary_text(entries, warnings)` is the writer, the warnings an argument) |
 | MCP | the `values`, `stations`, `statistics`, `station_ids`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
@@ -861,9 +861,17 @@ line, a number or a bool) come back as they went in.
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the table of canonical parameters of this version, which needs
-no network and no stub.) A tool's `glossary` answer is **not cut** to [the budget](mcp.md#the-size-of-an-answer): the
-whole table and `parameter=temperature` are over 40,000 characters in the JSON, the whole table in the text too, and a
-caller keeps the answer short with `parameter`, `unit_type` or `limit`.
+no network and no stub.) Over every run of a dozen entries of the table the text is 19 to 43 % smaller; one entry alone
+is 11 to 36 % larger (the header and the column line, about 90 characters, are more than the keys of one entry), two are
+1 to 11 % smaller.
+
+A tool's `glossary` answer is cut to [the budget](mcp.md#the-size-of-an-answer) in both formats, after whole entries (the
+first of the table, in its order), and is whole where it fits, with no room kept for the note of a cut of it. The whole
+table is over 40,000 characters in either format: a tool returns the first 256 of 656 entries as text and the first 171
+as JSON. The note is the warning `answer-truncated` of the header (`# warning answer-truncated: ...`); the JSON is a bare
+list with no `metadata` block, so there it is the start of the first entry's `description`, as for `coverage`. It says how
+many of how many entries are returned and to narrow the request with `parameter` or `unit_type` (`limit` keeps only the
+first entries). REST, the command line and Python are never cut.
 
 ## Reading it
 

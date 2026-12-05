@@ -37,7 +37,12 @@ from wetterdienst.metadata.unit_type import UnitType
 from wetterdienst.model.plausibility_modes import CHECKS, default_mode, forecast_note, hard_means
 from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
-from wetterdienst.util.response_warnings import RESPONSE_WARNING_RECORD, begin_response, log_counted_warnings
+from wetterdienst.util.response_warnings import (
+    RESPONSE_WARNING_RECORD,
+    begin_response,
+    log_counted_warnings,
+    recorded_warnings,
+)
 from wetterdienst.util.ui import read_list
 from wetterdienst.util.url import ConnectionString, file_target_path, redact_password
 
@@ -709,8 +714,8 @@ glossary_format_opt = click.option(
     "fmt",
     type=click.Choice(["json", "compact"], case_sensitive=False),
     default="json",
-    help="Output format: json, or compact (a header and a table of the parameters with a row for each, "
-    "a fraction of the characters of the JSON). Default: json",
+    help="Output format: json, or compact (a header and a table of the parameters with a row for each: a fifth to "
+    "two fifths smaller than the JSON for a dozen entries or more, larger for a single one). Default: json",
 )
 # the size of a chart, for --format of html, png, jpg, svg or pdf
 width_opt = click.option("--width", type=click.IntRange(min=1), help="Width of a rendered chart in pixels.")
@@ -2090,7 +2095,7 @@ def glossary(
 
     if fmt.lower() == "compact":
         # the text ends with its own newline: the bytes are those the REST API sends
-        _echo(compact_glossary(entries), newline=False)
+        _echo(compact_glossary(entries, recorded_warnings()), newline=False)
         return
 
     # ensure_ascii=False so unit symbols print as °C and J/cm² rather than escapes; this command

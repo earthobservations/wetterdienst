@@ -360,8 +360,8 @@ _CoverageFormatField = Annotated[
 _GlossaryFormatField = Annotated[
     Literal["json", "compact"],
     Field(
-        description="Output format: `json`, or `compact`, a text with a table of the parameters (a row for each), "
-        "a fraction of the characters of the JSON."
+        description="Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): "
+        "a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one."
     ),
 ]
 _PrettyField = Annotated[bool, Field(description="Pretty-print JSON/GeoJSON output.")]
@@ -3017,18 +3017,36 @@ def get_glossary(
     return entries
 
 
-def compact_glossary(entries: Sequence[GlossaryEntry]) -> str:
-    """Write the entries of `get_glossary` as the compact text of the `glossary` tool (GH-4622).
+def compact_glossary(entries: Sequence[GlossaryEntry], warnings: Sequence[Mapping[str, Any]] = ()) -> str:
+    """Write entries as the compact text of the `glossary` tool, the request's `warnings` as header lines (GH-4622).
 
-    The warnings of the request being served (`begin_response`) are the header's: a name that was renamed, searched by
-    its new name, is told there, since a tool's answer carries no header of the HTTP response that says so. The REST
-    route and the command line write the text this way, so their bytes are the same; Python calls
-    `begin_response()` before `get_glossary()` for the same text.
+    The warnings are an argument, never taken from the ambient record of whatever was served last: a name that was
+    renamed, searched by its new name, is told as `deprecated-parameter`, which a tool's answer has nowhere else (the
+    JSON has it in a header). The REST route and the command line pass `recorded_warnings()` of their own response;
+    `get_glossary_compact` is the call of a Python caller that wants the text of a request.
     """
     from wetterdienst.io.compact import glossary_text  # noqa: PLC0415
-    from wetterdienst.util.response_warnings import recorded_warnings  # noqa: PLC0415
 
-    return glossary_text(entries, recorded_warnings())
+    return glossary_text(entries, warnings)
+
+
+def get_glossary_compact(
+    parameter: str | None = None,
+    unit_type: UnitType | None = None,
+    limit: int | None = None,
+    options: Options | None = None,
+) -> str:
+    """Look up the canonical parameters as the compact text of the `glossary` tool, as the route writes it (GH-4622).
+
+    It takes the arguments of `get_glossary` and begins a response of its own (`begin_response`, which forgets the
+    warnings recorded for an earlier one), so that the text tells what this call did: an old name of a renamed
+    parameter is the warning `deprecated-parameter` of its header.
+    """
+    from wetterdienst.util.response_warnings import begin_response, recorded_warnings  # noqa: PLC0415
+
+    begin_response()
+    entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit, options=options)
+    return compact_glossary(entries, recorded_warnings())
 
 
 #: The products `issues` lists for DWD MOSMIX, the datasets of the network; the other values of `IssuesRequest.dataset`

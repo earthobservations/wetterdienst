@@ -246,8 +246,9 @@ Options:
   --limit INTEGER RANGE           Return at most this many entries; the full vocabulary runs to
                                   several hundred parameters.  [x>=1]
   --format [json|compact]         Output format: json, or compact (a header and a table of the
-                                  parameters with a row for each, a fraction of the characters of
-                                  the JSON). Default: json
+                                  parameters with a row for each: a fifth to two fifths smaller than
+                                  the JSON for a dozen entries or more, larger for a single one).
+                                  Default: json
   --debug BOOLEAN                 Log at debug level. Default: false
   --quiet BOOLEAN                 Log errors and warnings about the answer only: no progress. Not
                                   with --debug. Default: false

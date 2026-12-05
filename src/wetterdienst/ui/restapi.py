@@ -84,6 +84,7 @@ from wetterdienst.ui.budget import (
     compact_coverage_measure,
     fit_alerts,
     fit_coverage,
+    fit_glossary,
     fit_station_ids,
     fit_stations,
     fit_statistics,
@@ -2071,7 +2072,9 @@ def glossary(
     With `format=compact` the same data is a text (see the compact format in the documentation): a header with the
     warnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`
     in every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,
-    and a column that is null in every row is left out. A tool answers compact when a call gives no `format`.
+    and a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and
+    cuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:
+    a header line of the text, the start of the first `description` of the JSON); this route is never cut.
     """
     if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
         # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
@@ -2081,10 +2084,15 @@ def glossary(
     Settings()
 
     entries = get_glossary(parameter=request.parameter, unit_type=request.unit_type, limit=request.limit)
+    warnings = recorded_warnings()
+    if is_tool_request(http_request.scope):
+        # an assistant reads the answer in its context: cut to the budget after whole entries, the note a warning of
+        # the text's header and, in the JSON, the start of the first `description` (GH-4622)
+        entries, warnings = fit_glossary(entries, request.format, warnings)
     if request.format == "compact":
         return cached_json(
             http_request,
-            compact_glossary(entries),
+            compact_glossary(entries, warnings),
             cache_control=CATALOGUE_CACHE_CONTROL,
             last_modified=settings_changed_at(),
             media_type=COMPACT_MEDIA_TYPE,

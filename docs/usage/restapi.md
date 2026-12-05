@@ -988,8 +988,9 @@ Coverage says which parameters a provider offers; the glossary says what any of 
 which unit it comes back in. Each entry has the `aggregation` its name states (`mean`, `max`, `sum`, ...), `null` for a
 plain name; it is the canonical value, and `coverage` has the one of each provider and the `timestamp_position`, which
 the glossary does not know. `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
-the parameters, a row for each, in a third to a fifth less than the JSON, with the cache headers of the JSON and an `ETag` of
-its own; the MCP tool answers it where a call gives no `format`.
+the parameters, a row for each, a fifth to two fifths smaller than the JSON for a dozen entries or more (larger for one),
+with the cache headers of the JSON and an `ETag` of its own; the MCP tool answers it where a call gives no `format` and
+cuts its answer to the budget after whole entries in both formats, a route is never cut.
 
 ```bash
 # Look up every canonical parameter.

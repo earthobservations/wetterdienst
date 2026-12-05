@@ -24,10 +24,9 @@ from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from wetterdienst.io.formats import COMPACT_MEDIA_TYPE
 from wetterdienst.metadata.aliases import PARAMETER_ALIASES, ParameterAlias
 from wetterdienst.ui.cli import cli
-from wetterdienst.ui.core import compact_glossary, get_glossary
+from wetterdienst.ui.core import compact_glossary, get_glossary, get_glossary_compact
 from wetterdienst.ui.mcp import _mark_tool_requests
 from wetterdienst.ui.restapi import app
-from wetterdienst.util.response_warnings import begin_response
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 
@@ -147,15 +146,66 @@ def test_a_name_that_was_renamed_is_a_warning_line_of_the_text(monkeypatch: pyte
     assert parse(_rest().text).get("warnings") == "none"
 
 
+OLD_NAME = "temperature_air_200"
+
+
+@pytest.fixture
+def _renamed(monkeypatch: pytest.MonkeyPatch) -> str:
+    """Give `temperature_air_mean_2m` an old name, which the glossary finds by its new one and tells."""
+    alias = ParameterAlias(new="temperature_air_mean_2m", since="1.3.0", date=dt.date(2027, 3, 1), until="2.0.0")
+    monkeypatch.setitem(PARAMETER_ALIASES, OLD_NAME, alias)
+    return OLD_NAME
+
+
+def _tells_the_rename(text: str) -> None:
+    parsed = parse(text)
+    [(code, message)] = parsed.warnings()
+    assert code == "deprecated-parameter"
+    assert warning_parts(message)[0].startswith(f"'{OLD_NAME}' was renamed to 'temperature_air_mean_2m' in 1.3.0")
+    assert parsed.get("warnings") is None
+    assert [e["name"] for e in glossary(parsed)["entries"]] == ["temperature_air_mean_2m"]
+
+
+@pytest.mark.usefixtures("_renamed")
+@pytest.mark.filterwarnings("ignore:.*was renamed to:DeprecationWarning")
+def test_the_rename_is_told_by_the_tool_the_command_and_python_as_by_the_route() -> None:
+    """The warning of a renamed name is a header line on every surface, and the text is the route's, byte for byte."""
+    route = _rest(parameter=OLD_NAME, limit=1).text
+    tool = _call({"parameter": OLD_NAME, "limit": 1})
+    via_cli = _cli(f"--parameter={OLD_NAME}", "--limit=1", "--format=compact")
+    python = get_glossary_compact(parameter=OLD_NAME, limit=1)
+
+    assert not tool.is_error, tool.content
+    assert via_cli.exit_code == 0, via_cli.output
+    for text in (route, tool.structured_content["result"], tool.content[0].text, via_cli.stdout, python):
+        _tells_the_rename(text)
+    assert tool.structured_content["result"] == route == via_cli.stdout == python
+
+
+@pytest.mark.usefixtures("_renamed")
+@pytest.mark.filterwarnings("ignore:.*was renamed to:DeprecationWarning")
+def test_the_python_call_keeps_what_it_did_and_nothing_of_another_response() -> None:
+    """`get_glossary_compact` begins its own response: no warning of an earlier call, and none left for the next."""
+    told = get_glossary_compact(parameter=OLD_NAME, limit=1)
+    after = get_glossary_compact(parameter="temperature_air_mean_2m", limit=1)
+
+    _tells_the_rename(told)
+    assert parse(after).get("warnings") == "none"
+    # the writer takes the warnings it is given and reads no record of its own
+    entries = list(get_glossary(parameter="temperature_air_mean_2m", limit=1))
+    assert parse(compact_glossary(entries)).get("warnings") == "none"
+    given = [{"code": "x", "message": "y"}]
+    assert parse(compact_glossary(entries, given)).warnings() == [("x", "y")]
+
+
 # --- the command line and Python -----------------------------------------------------------------------------------
 
 
 def test_rest_cli_and_python_write_the_same_text() -> None:
-    """The same bytes from the route, the command and `compact_glossary` of what `get_glossary` returns."""
+    """The same bytes from the route, the command and `get_glossary_compact`, the Python call."""
     rest = _rest().text
     via_cli = _cli("--parameter=temperature_air_mean_2m", "--limit=3", "--format=compact")
-    begin_response()
-    python = compact_glossary(get_glossary(parameter="temperature_air_mean_2m", limit=3))
+    python = get_glossary_compact(parameter="temperature_air_mean_2m", limit=3)
 
     assert via_cli.exit_code == 0, via_cli.output
     assert via_cli.stdout == rest == python
