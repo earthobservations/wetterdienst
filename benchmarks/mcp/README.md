@@ -854,7 +854,12 @@ read from the stations the subject itself got listed, not from a call of yours).
      answers compact too (GH-4622): a table `stations` with `provider`, `network`, `station_id` and the ids in every row (a value every
      row has is a `# column: value` line, but for those), the tables `providers`, `licenses` and `searched`, and `request`,
      `also_searched`, `counts` and the warnings in the header; the `pick` of a `ground_truth_text` of `station-ids-eddh` works from the
-     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note.
+     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note. The tool `kostra` answers compact too
+     (GH-4622): a table `values` with a row for each duration and return period, whose columns are the keys of the JSON with the unit in
+     the name (`duration_minutes`, `return_period_years`, `depth_mm`, `intensity_l_s_ha`, `uncertainty_percent`; nothing is lifted into a
+     `# column: value` line), and the `cell`, its `corners`, the terms and the warnings in the header; the `pick` of a `ground_truth_value`
+     of `kostra-hamburg-100-year-hour` (the `depth_mm` and `intensity_l_s_ha` of the row for 60 minutes and 100 years) works from that row.
+     `bench.py` reads no `kostra` answer. The judge's own call of the case is the CLI with `--format csv`, which is unchanged.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind
