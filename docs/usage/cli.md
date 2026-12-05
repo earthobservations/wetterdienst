@@ -88,7 +88,8 @@ and the networks that were asked as tables, in about half the characters of the 
 their areas, parameters and polygon as tables of their own ([Alerts](compact.md#alerts)). `wetterdienst history --format=compact` writes the histories as a header, a table of
 which histories there are and a table for each section with a row for each record, in a quarter to two thirds of the characters of the JSON
 ([History](compact.md#history)); its `--target` is a `.txt` file where the JSON's is a `.json` one. `wetterdienst glossary --format=compact` writes the parameters as one table, a row for each, a fifth to two fifths smaller than the JSON for a dozen entries or more ([Glossary](compact.md#glossary)). `wetterdienst kostra --format=compact` writes the header (the terms, the version, the cell and its corners) and one table with a row for each duration and return period, in a fifth to three quarters of the characters of the JSON ([Kostra](compact.md#kostra)). `wetterdienst storm-cells --format=compact` writes the cells and their
-forecast positions as two tables under the header of the scan, 35 to 73 % smaller than the JSON ([Storm cells](compact.md#storm-cells)); no other command has it yet.
+forecast positions as two tables under the header of the scan, 35 to 73 % smaller than the JSON ([Storm cells](compact.md#storm-cells)). `wetterdienst issues --format=compact` writes the
+runs of a forecast network as a header and one table, about half the characters of the JSON ([Issues](compact.md#issues)); no other command has it yet.
 
 `wetterdienst statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day
 or hour (`--aggregate`, `--by`, `--filter`, `--year-start`, `--max-missing`, `--having`, `--sort`, `--first`, `--per`,

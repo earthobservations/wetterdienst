@@ -960,7 +960,7 @@ own tables](compact.md#interpolate-and-summarize): the point, the stations with 
 was made from; that of a stations result is [one table](compact.md#stations), a row for each row of `to_dict()["stations"]`,
 with `with_metadata` adding the parameters). `HistoryResult` and `TimeseriesHistory` (`stations.history()`) have
 `to_compact(with_metadata=False, with_stations=False, sections=None)` as well, and `HistoryResult.to_format("compact")`: a
-table for each section of the history, a row for each record ([History](compact.md#history)). The answer of
+table for each section of the history, a row for each record ([History](compact.md#history)). The runs of `issues` are a list and no result: `wetterdienst.ui.core.get_issues_compact(api, request, settings)` is their text ([Issues](compact.md#issues)), with the warnings of its own call. The answer of
 `wetterdienst.ui.providers.get_providers()` is no result, and has `to_compact()` of its own (the [providers
 tables](compact.md#providers)). `Request.discover()`, which is `coverage`, returns a dict and no result: its text is
 `wetterdienst.io.compact.coverage_text(cov, network="dwd/observation")` ([Coverage](compact.md#coverage)).

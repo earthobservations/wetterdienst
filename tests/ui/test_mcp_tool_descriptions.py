@@ -53,9 +53,10 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: text and what its header and its table are: 189 more, and 16,809 with the sentence of `glossary` that says its
 #: default is the compact text and that an answer over the budget is cut: 129 more, and 16,928 with the sentence of
 #: `alerts` that says its default is the compact text and where the areas of a warning are: 119 more, and 17,009 with
-#: the sentence of `storm_cells` that says its default is the compact text and which its tables are: 81 more, GH-4622).
+#: the sentence of `storm_cells` that says its default is the compact text and which its tables are: 81 more, and 17,088
+#: with the sentence of `issues` that says its default is the compact text: 79 more, GH-4622).
 #: Raise it only for a rule a model needs
-CEILING = 17_009
+CEILING = 17_088
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096
