@@ -1222,6 +1222,119 @@ def fit_statistics(
     return body, block
 
 
+# --- history ------------------------------------------------------------------------------------------------------
+
+#: the sections of a history in the order they are kept, the first that fits: the names and the positions say who and
+#: where a station was, the devices and the parameters what it measured with, the missing data is the most and the
+#: least asked for. `sections` of the request takes each of them by this name
+_HISTORY_KEEP_ORDER = ("name", "geography", "device", "parameter", "missing_data")
+#: what the identity of a history is made of: not a section, and kept whatever is cut
+_HISTORY_IDENTITY_KEYS = frozenset({"station_id", "resolution", "dataset"})
+
+
+def _sections_of(histories: Sequence[Mapping[str, Any]]) -> list[str]:
+    """List the sections the histories of an answer hold, in the order `_HISTORY_KEEP_ORDER` keeps them."""
+    held = {key for history in histories for key in history if key not in _HISTORY_IDENTITY_KEYS}
+    return [*(key for key in _HISTORY_KEEP_ORDER if key in held), *sorted(held - set(_HISTORY_KEEP_ORDER))]
+
+
+def _cut_histories(histories: Sequence[Mapping[str, Any]], sections: Sequence[str], count: int) -> list[dict[str, Any]]:
+    """Keep the first `count` histories, each with its identity and the `sections` it holds, in its own order."""
+    return [
+        {key: value for key, value in history.items() if key in _HISTORY_IDENTITY_KEYS or key in sections}
+        for history in histories[:count]
+    ]
+
+
+def _history_note(*, shown: int, total: int, left_out: Sequence[str], honest: bool) -> str:
+    """Say what a cut `history` answer leaves out: sections of every history, and the histories after the first few."""
+    parts = []
+    if left_out:
+        names = ", ".join(f"`{name}`" for name in left_out)
+        word = "section" if len(left_out) == 1 else "sections"
+        one = len(left_out) == 1
+        parts.append(
+            f"the {word} {names} of every history {'is' if one else 'are'} left out; ask for "
+            f"{'it' if one else 'them'} with `sections` (`sections={','.join(left_out)}`), a station at a time"
+        )
+    if shown < total:
+        parts.append(
+            f"the first {shown:,} of {total:,} histories are returned, in the order of the answer; ask for the others "
+            "with fewer `stations`"
+        )
+    return f"{_head(honest=honest)}{'; '.join(parts)}."
+
+
+def fit_history(
+    answer: Mapping[str, Any],
+    content: str,
+    metadata: ResponseMetadata,
+    render: Callable[[Mapping[str, Any], ResponseMetadata], str],
+) -> tuple[str, ResponseMetadata]:
+    """Cut the compact answer of a `history` tool call to the budget, a section at a time, with a note (GH-4622).
+
+    A history is a few sections, each a list of records, of which the missing data is most of the answer (Kiel-Holtenau:
+    400 records of 1,000 in 115,000 characters of JSON). The answer is unchanged where it fits, with room for its note
+    (GH-4525). Otherwise the sections that come last in `_HISTORY_KEEP_ORDER` are left out of every history until it
+    fits, and the `answer-truncated` warning of its header names them and the `sections` that ask for them. Where the
+    first section alone is still over the budget the first histories that fit are kept, in the order of the answer, and
+    the note says how many of how many. Where not even one history fits the first is kept and the note says that the
+    answer is still over the budget. `render` writes the text of an answer and the block it is given.
+
+    Only the compact text is cut: the JSON of a tool's `history` is what it was (GH-4622). The measure is that of a
+    client's structured content, `{"result": text}`, with the note in it.
+    """
+    histories: Sequence[Mapping[str, Any]] = answer["histories"]
+    size = _size_in(content, "compact", metadata)
+    sections = _sections_of(histories)
+    total = len(histories)
+
+    def attempt(kept: int, count: int, *, honest: bool = False) -> tuple[str, ResponseMetadata, int]:
+        note = _history_note(shown=count, total=total, left_out=sections[kept:], honest=honest)
+        cut = {**answer, "histories": _cut_histories(histories, sections[:kept], count)}
+        block = metadata.model_copy(
+            update={
+                "counts": metadata.counts.model_copy(update={"rows": count}),
+                "warnings": [*metadata.warnings, ResponseWarning(code=ANSWER_TRUNCATED, message=note)],
+            }
+        )
+        body = render(cut, block)
+        return body, block, _size_in(body, "compact", block)
+
+    if size <= ANSWER_BUDGET:
+        # a whole answer has room for the note of a cut of it: where it has not, the cut that follows is the answer,
+        # unless not even that fits with its note
+        by_section = len(sections) > 1
+        if not by_section and total < 2:
+            return content, metadata
+        kept, count = (len(sections) - 1, total) if by_section else (1, total - 1)
+        note = _history_note(shown=count, total=total, left_out=sections[kept:], honest=False)
+        if size + _note_room(note) <= ANSWER_BUDGET:
+            return content, metadata
+        first = attempt(kept, count)
+        return (first[0], first[1]) if first[2] <= ANSWER_BUDGET else (content, metadata)
+    # fewer sections of every history, the most that fits
+    for kept in range(len(sections) - 1, 0, -1):
+        body, block, fitted = attempt(kept, total)
+        if fitted <= ANSWER_BUDGET:
+            log.info(f"Cut a history answer to its first {kept} of {len(sections)} sections to stay within the budget.")
+            return body, block
+    # the first section alone is over the budget: the first histories that fit
+    only = min(len(sections), 1)
+    tried: dict[int, tuple[str, ResponseMetadata, int]] = {}
+
+    def fits(count: int) -> bool:
+        tried[count] = attempt(only, count)
+        return tried[count][2] <= ANSWER_BUDGET
+
+    best = _largest(1, max(total - 1, 1), fits, max(1, total * ANSWER_BUDGET // size)) if total > 1 else None
+    if best is None:
+        body, block, _ = attempt(only, 1, honest=True)
+        return body, block
+    log.info(f"Cut a history answer of {total} histories to {best} to stay within the budget.")
+    return tried[best][0], tried[best][1]
+
+
 # --- coverage -----------------------------------------------------------------------------------------------------
 
 

@@ -103,11 +103,17 @@ COVERAGE_TOOL_FORMAT = "compact"
 #: column, which the compact text holds in about half of the characters of the JSON
 STATISTICS_TOOL_FORMAT = "compact"
 
+#: the same for the `history` tool (GH-4622): a table for each section of a station's history, a row for each record,
+#: which the compact text holds in a fraction of the characters of the JSON, every date, name and code a call copies
+#: from it included
+HISTORY_TOOL_FORMAT = "compact"
+
 #: the `format` each tool answers a call that gives none; REST, the command line and Python keep `json`
 _TOOL_FORMAT_DEFAULTS = {
     "values": VALUES_TOOL_FORMAT,
     "stations": STATIONS_TOOL_FORMAT,
     "statistics": STATISTICS_TOOL_FORMAT,
+    "history": HISTORY_TOOL_FORMAT,
     "coverage": COVERAGE_TOOL_FORMAT,
     "providers": PROVIDERS_TOOL_FORMAT,
     "interpolate": ESTIMATE_TOOL_FORMAT,
@@ -551,6 +557,13 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     ),
     _short(
         "format",
+        "history",
+        "c692935c31e3",
+        "`compact` is a table for each section of the history. "
+        f"Default of this tool: {HISTORY_TOOL_FORMAT}; pass json only when the JSON is needed.",
+    ),
+    _short(
+        "format",
         "providers",
         "d31b649be804",
         "`compact` is a text of tables. "
@@ -828,7 +841,8 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     """Leave a tool's `format` its data formats, and give the tools of `_TOOL_FORMAT_DEFAULTS` the default of their own.
 
     The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
-    `stations`, `coverage`, `providers`, `interpolate` and `summarize` the constant of each (GH-4513), which their
+    `stations`, `coverage`, `providers`, `statistics`, `history`, `interpolate` and `summarize` the constant of each
+    (GH-4513, GH-4622), which their
     routes answer for a tool's request that gives no `format`; the schema and the description say so for the model.
     """
     schema = parameter.get("schema", {})
@@ -1239,13 +1253,18 @@ dataset.""",
     ),
     _ToolDescription(
         "history",
-        "99f967b887c0",
+        "d8f651a991f8",
         """\
 Return a station's metadata history -- how the station itself changed over time (not weather).
 
 The record of a station's name, position, sensors/devices and data-gap sections across its lifetime. For past \
 measurements use `stations` -> `values` with a `timestamp` or interval. Needs `parameters` and `stations` ids or \
-all=true.""",
+all=true.
+
+Answers compact text by default (format=json for the JSON): `histories`, then a table `history <section>` per \
+section (`name.station`, `parameter`, `geography`, `missing_data.periods`, ...), a row per record. An empty cell is \
+null (an empty `valid_to` is a record that still holds); a `# column: value` line is every row's. An answer over \
+40,000 characters leaves the last sections out: ask for them with `sections`.""",
     ),
     _ToolDescription(
         "issues",

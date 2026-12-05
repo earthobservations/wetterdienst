@@ -16,7 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 FIRST = re.compile(r"^# wetterdienst-compact/(\d+) (\S+)$")
@@ -1202,4 +1202,167 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         "warnings": parsed.warnings(),
         "rows": int(parsed.end.removeprefix("rows=")),
         "series": series,
+    }
+
+
+# ------------------------------------------------------------------------------------------------------- history
+
+#: the sections of a history of the JSON and the keys of a record of each, in the JSON's order, and what its cells are
+_HISTORY_RECORDS: dict[str, tuple[str, ...]] = {
+    "name.station": ("station_id", "station_name", "valid_from", "valid_to"),
+    "name.operator": ("station_id", "operator_name", "valid_from", "valid_to"),
+    "parameter": (
+        "station_id",
+        "valid_from",
+        "valid_to",
+        "station_name",
+        "parameter",
+        "description",
+        "unit",
+        "data_source",
+        "extra_info",
+        "special",
+        "literature",
+    ),
+    "device": (
+        "device_type",
+        "station_id",
+        "station_name",
+        "longitude",
+        "latitude",
+        "station_elevation",
+        "device_height",
+        "valid_from",
+        "valid_to",
+        "method",
+    ),
+    "geography": (
+        "station_id",
+        "station_elevation",
+        "latitude",
+        "longitude",
+        "valid_from",
+        "valid_to",
+        "station_name",
+    ),
+    "missing_data.summary": (
+        "station_id",
+        "station_name",
+        "parameter",
+        "valid_from",
+        "valid_to",
+        "missing_count",
+        "description",
+    ),
+    "missing_data.periods": (
+        "station_id",
+        "station_name",
+        "parameter",
+        "valid_from",
+        "valid_to",
+        "missing_count",
+        "description",
+    ),
+}
+_HISTORY_NUMBERS = frozenset({"longitude", "latitude", "station_elevation", "device_height"})
+_HISTORY_STAMPS = frozenset({"valid_from", "valid_to"})
+_HISTORY_IDENTITY = ("station_id", "resolution", "dataset")
+
+
+def _history_value(key: str, text: str | None) -> Any:  # noqa: ANN401
+    """Read a cell of a record of a history as the JSON's field: a number, a time as the library writes it, a text."""
+    if text is None:
+        return None
+    if key in _HISTORY_STAMPS:
+        return stamp(text).isoformat(timespec="microseconds")
+    if key == "missing_count":
+        return int(text)
+    if key in _HISTORY_NUMBERS:
+        return float(text)
+    return text
+
+
+def history(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `history` back into what its JSON holds.
+
+    Gives `selection` (`filter` and `count`), `parameters` (the JSON's `request.parameters`), `stations` (the rows of
+    the JSON's `stations`, [] where the answer has none), `warnings`, `rows` (the end line) and `histories`: the JSON's
+    list, in the order of the table `histories`, each with its identity (`station_id`, and `resolution` and `dataset`,
+    None where the table has no such column) and, for each section some table `history <section>` names, its records:
+    the rows of the table that are that history's (a table of an answer of one history has no identity column, and
+    every row is that history's), a column a table lifted into an attribute put back, a column it left out null, and the
+    `station_id` of a record the history's, but for a table that has a `record_station_id` with a cell.
+    """
+    if parsed.tool != "history":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    selection = None
+    if (line := parsed.get("selection")) is not None:
+        words = line.split(" ")
+        selection = {"filter": words[0], "count": int(words[1].removeprefix("count="))}
+    identities = [t for t in parsed.tables if t.heading == "histories"]
+    if len(identities) > 1:
+        msg = "two tables of histories"
+        raise FormatError(msg)
+    histories: list[dict[str, Any]] = []
+    if identities:
+        for row in _records(identities[0]):
+            histories.append({key: row.get(key) for key in _HISTORY_IDENTITY})
+    by_identity = {tuple(h[key] for key in _HISTORY_IDENTITY): h for h in histories}
+    if len(by_identity) != len(histories):
+        msg = "a history twice"
+        raise FormatError(msg)
+    for table in parsed.tables:
+        if not table.heading.startswith("history "):
+            continue
+        path = table.heading.removeprefix("history ")
+        keys = _HISTORY_RECORDS[path]
+        lifted = dict(table.attributes)
+        for row in _records(table):
+            cells_of = {**lifted, **{key: value for key, value in row.items() if value is not None}}
+            if "station_id" in cells_of:
+                identity = tuple(cells_of.get(key) for key in _HISTORY_IDENTITY)
+            elif len(histories) == 1:
+                identity = tuple(histories[0][key] for key in _HISTORY_IDENTITY)
+            else:
+                msg = f"a row of {table.heading!r} that belongs to no one history"
+                raise FormatError(msg)
+            history_ = by_identity[identity]
+            record = {key: _history_value(key, cells_of.get(key)) for key in keys}
+            record["station_id"] = cells_of.get("record_station_id", history_["station_id"])
+            head, _, tail = path.partition(".")
+            if tail:
+                history_.setdefault(head, {}).setdefault(tail, []).append(record)
+            else:
+                history_.setdefault(head, []).append(record)
+    for table in parsed.tables:
+        # a table says the section is there for every history, and one it has no row of has no records in it
+        if not table.heading.startswith("history "):
+            continue
+        path = table.heading.removeprefix("history ")
+        head, _, tail = path.partition(".")
+        for history_ in histories:
+            if tail:
+                history_.setdefault(head, {}).setdefault(tail, [])
+            else:
+                history_.setdefault(head, [])
+    for history_ in histories:
+        # a section of two lists has both where it has one
+        for head in ("name", "missing_data"):
+            if head in history_:
+                for tail in {"name": ("station", "operator"), "missing_data": ("summary", "periods")}[head]:
+                    history_[head].setdefault(tail, [])
+    stations_ = (
+        stations(replace(parsed, tool="stations"))["stations"]
+        if any(t.heading == "stations" for t in parsed.tables)
+        else []
+    )
+    return {
+        "tool": "history",
+        "selection": selection,
+        "parameters": request_parameters(parsed),
+        "stations": stations_,
+        "warnings": parsed.warnings(),
+        "rows": int(parsed.end.removeprefix("rows=")),
+        "histories": histories,
     }

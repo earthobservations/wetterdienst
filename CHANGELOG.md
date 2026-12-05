@@ -142,6 +142,14 @@ Types of changes:
   a tenth of the JSON) when a call gives no `format`; their schemas and descriptions say so. A
   client that parses the answer as JSON passes `format=json`, whose structured content is
   `{"result": {...}}` as before (GH-4513)
+- **Breaking**: the MCP `history` tool answers `compact` (a table for each section of the history, a
+  row for each record; every section of a station with 400 missing periods is 27,061 characters
+  where the JSON is 114,860) when a call gives no `format`; its schema and description say so. A
+  client that parses the answer as JSON passes `format=json`, whose structured content is now
+  `{"result": {...}}`, and was the object itself. The compact answer of a tool is cut to 40,000
+  characters a section at a time, the JSON is not. REST (`format=compact`), the command line
+  (`--format compact`) and `to_compact()` of the history results have the text too, and keep
+  `json` as their default (GH-4622)
 - The MCP tools' descriptions are shorter: 14,172 characters in all where they were 19,230. They
   leave out what the server's instructions and the options' descriptions say already (the example
   calls, the format of `parameters`, the JSON of a wide or GeoJSON answer of

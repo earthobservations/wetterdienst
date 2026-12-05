@@ -119,11 +119,11 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `history`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
+model the structured content alone. The default of `values`, `stations`, `statistics`, `history`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
 `json`; REST, the command line and Python keep `json` for these too); `format=json` asks for the JSON, whose structured
 content is `{"result": {...}}`, and a long
 `csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
@@ -140,10 +140,10 @@ JSON (474 against 115 for every station of DWD observation); that of `providers`
 dataset, a row for each parameter, every name a call is written from, [Coverage](compact.md#coverage)), so more of a big network fits (noaa/ghcn, 58,551
 characters of JSON, is whole in 33,604 with every description); that of `statistics` is about half, and under a third for groups a day (1,268 groups in the 40,000 characters against 375
 of the JSON): the groups of a parameter are one table with the station in a column and the unit in the column line; the `series` and the `over_groups`
-are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit.
-A client that parses the answer of `values`, `stations`, `statistics`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
+are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit; that of `history` is a quarter to two fifths where a history has many records (every section of a station with 400 missing periods is 114,860 characters of JSON and 27,061 of the text): a table for each section, a row for each record, an empty cell a null (an empty `valid_to` is a record that still holds), [History](compact.md#history).
+A client that parses the answer of `values`, `stations`, `statistics`, `history`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
-`interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, whose structured content was the
+`interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, and since GH-4622 for `history`, whose structured content was the
 object itself.
 
 ### What a tool does not take
@@ -259,7 +259,7 @@ before now, answers no row and says so. The REST API, the command line and Pytho
 
 An assistant reads the answer of a tool in its context, and Claude Code saves a result of more than 50,000 characters to
 a file instead of handing it over (it counts characters, not tokens). So the answer of `values`, `stations`,
-`interpolate`, `summarize`, `statistics`, `coverage` and `alerts` is held to **40,000 characters** of what the client receives, in
+`interpolate`, `summarize`, `statistics`, `coverage`, `alerts` and the compact answer of `history` is held to **40,000 characters** of what the client receives, in
 `json`, `geojson`, `csv`, `ndjson` and `compact`: for JSON the answer as the client gets it, `metadata` and `with_metadata`
 included, and for `csv` and `ndjson` the structured content as JSON: the sentence of the tool, which carries the
 licence and the note below, and the body, each newline and quote of it written as the escape it is there; for
@@ -326,6 +326,13 @@ An answer over the budget is cut, not refused, and says so:
   no header carries it; the compact text has the note as the warning `answer-truncated` of its header, where the other
   tools have it. `providers` is not cut: it is 12,000 characters (compact, the default) or 20,000 (`json`) for all providers together.
 
+- **`history`**, in the compact text it answers by default, is cut a section at a time (GH-4622): a station with 400
+  missing periods is 27,000 characters of text and three of them 80,000. Where the whole text is over the budget, the
+  sections that come last (`missing_data`, then `parameter`, then `device`, then `geography`; `name` is kept longest)
+  are left out of every history until it fits, and the `answer-truncated` warning of the header names them and says to
+  ask for them with `sections`, a station at a time; where the first section alone is over it, the first histories that
+  fit are kept, and the note says how many of how many. An answer is whole only if it would also fit with that note.
+  Its JSON (`format=json`) is not cut.
 - **`alerts`** is mostly polygons and lists of areas: a warning for a coast is 80,000 characters, and the answer for
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can
   be kept whole and fit. An answer over the budget is cut in steps, each only where the one before is still over; an

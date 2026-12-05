@@ -12,7 +12,13 @@ from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, Field
 
-from wetterdienst.model.result import HistoryResult, StationsResult, history_to_dict, history_to_json
+from wetterdienst.model.result import (
+    HistoryResult,
+    StationsResult,
+    history_to_compact,
+    history_to_dict,
+    history_to_json,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -203,6 +209,27 @@ class TimeseriesHistory(ABC):
             with_stations=with_stations,
             sections=sections,
             indent=indent,
+        )
+
+    def to_compact(
+        self,
+        *,
+        with_metadata: bool = False,
+        with_stations: bool = False,
+        sections: AbstractSet[str] | None = None,
+    ) -> str:
+        """Collect the history of every station and format it as compact text (GH-4622), with the content of `to_dict`.
+
+        Raises:
+            ExportRefusedError: The stations are those of a request that the registry of Wetterdienst does not name.
+
+        """
+        return history_to_compact(
+            self.sr,
+            (result.history for result in self.query()),
+            with_metadata=with_metadata,
+            with_stations=with_stations,
+            sections=sections,
         )
 
     def _get_available_datasets(self, df: pl.DataFrame) -> list[DatasetModel]:
