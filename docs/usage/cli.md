@@ -85,7 +85,7 @@ writes the datasets of a network as tables, a row for each parameter, in a half 
 the station in a column, and the series and the statistics over their groups as two more, in about half the characters of the JSON
 ([Statistics](compact.md#statistics)). `wetterdienst station-ids --format=compact` writes the stations found, the providers with their licences
 and the networks that were asked as tables, in about half the characters of the JSON ([Station ids](compact.md#station-ids)). `wetterdienst storm-cells --format=compact` writes the cells and their
-forecast positions as two tables under the header of the scan, 35 to 80 % smaller than the JSON ([Storm cells](compact.md#storm-cells)); no other command has it yet.
+forecast positions as two tables under the header of the scan, 35 to 73 % smaller than the JSON ([Storm cells](compact.md#storm-cells)); no other command has it yet.
 
 `wetterdienst statistics` counts, averages, adds up or takes the extremes of each station's values per year, month, day
 or hour (`--aggregate`, `--by`, `--filter`, `--year-start`, `--max-missing`, `--having`, `--sort`, `--first`, `--per`,

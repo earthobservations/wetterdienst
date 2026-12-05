@@ -143,7 +143,7 @@ of the JSON): the groups of a parameter are one table with the station in a colu
 are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit; that of `station_ids` is about half (the stations are one
 table with `provider`, `network`, `station_id` and the ids in every row, the providers and their licences and the networks that were asked are tables, every
 warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87;
-that of `storm_cells` is 35 to 80 % smaller (a scan with no cell 886 characters against 1,514, two cells of DWD's real scan 5,062 against 9,367, 20 cells 38,038
+that of `storm_cells` is 35 to 73 % smaller (a scan with no cell 886 characters against 1,514, two real cells (`real_cells_scan(2)`) 5,062 against 9,367, 20 cells 38,038
 against 80,065): the cells are one table with their id, severity and measures in every row and the outline as `outline_lat_lon`, the forecast positions another,
 every warning is a line of the header, [Storm cells](compact.md#storm-cells). A cell of DWD's real scans is about 1,900 characters of text and 3,900 of JSON, so
 of 100 of them the 40,000 characters keep the 20 most severe as text and 9 as JSON ([below](#the-size-of-an-answer)).
@@ -288,11 +288,12 @@ An answer over the budget is cut, not refused, and says so:
   rows, in the compact text as in the JSON: the table ends where the budget did, its end line counts the rows kept, the
   `selection` line of the header still says how many stations matched, and the `answer-truncated` warning is a header
   line. An answer is whole only if it would also fit with that note, so a larger `rank` never keeps fewer stations.
-- **`storm_cells`** keeps whole cells, the most severe first (cells of one severity in the order of the answer), and returns them in the
-  order of the answer: a cell's outline and its `track` go with it, in the JSON and in the compact text (the `track` rows of the cells left
+- **`storm_cells`** keeps the longest run of the most severe cells that fits (the N most severe; cells of one severity in the order of the
+  answer), and returns them in the order of the answer: a cell's outline and its `track` go with it, in the JSON and in the compact text (the `track` rows of the cells left
   out are gone). A cell of DWD's real scans is about 1,900 characters of text and 3,900 of JSON: 100 of them are cut to 20 as text and 9 as
   JSON. The `answer-truncated` warning (a line of the compact header, a warning of `metadata`) says how many of how many cells are returned,
-  the severity of those left out and how to ask for fewer (a place, `min_severity`, `geometry=centroid`, `track=false`). A fitting answer is
+  the severity of those left out and how to ask for less (a place, `min_severity`, `geometry=centroid`, `track=false`: only what the request has not
+  taken, and the note says what each cell holds as the request had it). A fitting answer is
   whole, with no room kept for the note, and a cell that alone is more than the budget is kept, the note saying that the answer is still over
   it. REST, the command line and Python answer every cell.
 - **`values`** with `filter`, `sort`, `first` or `by` (see [Choose the rows](restapi.md#choose-the-rows)) has the rows of

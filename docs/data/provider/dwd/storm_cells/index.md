@@ -213,7 +213,7 @@ http localhost:7890/api/storm-cells left==8 bottom==47.5 right==13.8 top==50.6 m
 ```
 
 `format=compact` answers [a text](../../../../usage/compact.md#storm-cells) of the scan's header, a table of the cells and one of their
-forecast positions, 35 to 80 % smaller than the JSON; the MCP tool answers it where a call gives no `format`.
+forecast positions, 35 to 73 % smaller than the JSON; the MCP tool answers it where a call gives no `format`.
 
 `latitude` without `longitude`, a `distance` without a point, half a box or a point with a box is a 422; a `timestamp` before
 the window a 400; a feed that cannot be read a 502 and one that cannot be reached a 503.

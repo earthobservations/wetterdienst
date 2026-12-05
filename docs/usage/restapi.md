@@ -2013,7 +2013,7 @@ half the characters of the JSON, in one body of the same media type. `station-id
 the `providers` and `licenses` tables and `searched`, about half the characters of the JSON, in one body; the MCP tool
 answers it where a call gives no `format`. `storm-cells` answers `format=compact` too ([Storm cells](compact.md#storm-cells)):
 the header with the `reference_time` of the scan and every warning, a table of the cells (the outline as `outline_lat_lon`) and
-one of their forecast positions, 35 to 80 % smaller than the JSON, in one body, not cut (a tool's answer is, by whole cells); the MCP tool answers it where a call
+one of their forecast positions, 35 to 73 % smaller than the JSON, in one body, not cut (a tool's answer is, by whole cells); the MCP tool answers it where a call
 gives no `format`. No other route has it yet: they refuse it as an unknown `format`.
 
 ## Streaming

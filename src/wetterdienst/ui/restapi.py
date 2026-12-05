@@ -81,6 +81,7 @@ from wetterdienst.options import Options
 from wetterdienst.settings import check_settings, removed_settings
 from wetterdienst.ui import forecast_start
 from wetterdienst.ui.budget import (
+    StormCellsAsked,
     compact_coverage_measure,
     fit_alerts,
     fit_coverage,
@@ -3593,6 +3594,12 @@ def storm_cells(
             content,
             metadata,
             lambda cut, block: render_storm_cells(cut, request.format, pretty=request.pretty, metadata=block)[0],
+            StormCellsAsked(
+                track=request.track,
+                geometry=request.geometry,
+                min_severity=request.min_severity,
+                placed=request.latitude is not None or request.left is not None,
+            ),
         )
     return _answer(content, request.format, metadata)
 

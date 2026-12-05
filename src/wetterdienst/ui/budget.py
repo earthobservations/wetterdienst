@@ -1226,11 +1226,103 @@ def fit_statistics(
 
 # --- storm cells --------------------------------------------------------------------------------------------------
 
-#: what a note advises where a cut answer of `storm_cells` is to be narrowed: the options of the route, a place first
-_NARROWER_CELLS = (
-    "a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`) or `min_severity` for "
-    "fewer cells, `geometry=centroid` or `track=false` for smaller ones"
-)
+
+@dataclass(frozen=True)
+class StormCellsAsked:
+    """What a `storm_cells` request already took, which a note of a cut answer describes and does not advise again.
+
+    `track` and `geometry` (`outline` or `centroid`) are what each returned cell holds, `min_severity` the severity the
+    request asked for and above, and `placed` whether it gave a place (a point or a box).
+    """
+
+    track: bool = True
+    geometry: str = "outline"
+    min_severity: int | None = None
+    placed: bool = False
+
+
+#: the highest severity of a cell (0 weak to 3 extreme): a `min_severity` of it cannot be raised
+_HIGHEST_CELL_SEVERITY = 3
+
+
+def _cell_holds(asked: StormCellsAsked) -> str:
+    """Say what a returned cell holds beyond its fields, as the request had it: `outline and track`, one or none."""
+    parts = [*(["outline"] if asked.geometry == "outline" else []), *(["track"] if asked.track else [])]
+    return " and ".join(parts)
+
+
+def _fewer_cells(asked: StormCellsAsked) -> list[str]:
+    """List what would return fewer cells and the request has not taken: a place or a smaller one, a higher severity."""
+    place = (
+        "a smaller place"
+        if asked.placed
+        else "a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`)"
+    )
+    if asked.min_severity is None:
+        return [place, "`min_severity`"]
+    if asked.min_severity < _HIGHEST_CELL_SEVERITY:
+        return [place, "a higher `min_severity`"]
+    return [place]
+
+
+def _smaller_cells(asked: StormCellsAsked) -> list[str]:
+    """List what would make a cell smaller and the request has not taken: the centre for the outline, no track."""
+    return [
+        *(["`geometry=centroid`"] if asked.geometry == "outline" else []),
+        *(["`track=false`"] if asked.track else []),
+    ]
+
+
+def _join_or(options: list[str]) -> str:
+    """Join options with commas and `or`."""
+    return options[0] if len(options) == 1 else f"{', '.join(options[:-1])} or {options[-1]}"
+
+
+def _cells_advice(asked: StormCellsAsked, fmt: str, *, only: bool) -> str:
+    """Write how to ask for less, of what the request has not taken. `only` is for one cell: fewer cells do not help."""
+    groups = [] if only else [f"{_join_or(_fewer_cells(asked))} for fewer cells"]
+    if smaller := _smaller_cells(asked):
+        groups.append(f"{_join_or(smaller)} for smaller ones" if groups else _join_or(smaller))
+    text = f"ask for {', '.join(groups)}" if groups else "no request through this tool can make it smaller"
+    return text + ("" if fmt == "compact" else "; `format=compact` is smaller")
+
+
+def _severity_left_out(left_out: pl.DataFrame) -> str:
+    """Say how severe the cells left out are: ` of severity 0 to 1, and 2 of no stated severity`."""
+    severities = left_out["severity"].drop_nulls()
+    if severities.is_empty():
+        return " of no stated severity"
+    low, high = severities.min(), severities.max()
+    text = f" of severity {low}" if low == high else f" of severity {low} to {high}"
+    unstated = left_out.height - severities.len()
+    return text + (f", and {unstated:,} of no stated severity" if unstated else "")
+
+
+def _storm_cells_note(
+    *, shown: int, left_out: pl.DataFrame, fmt: str, asked: StormCellsAsked, honest: bool = False
+) -> str:
+    """Write the note of a cut `storm_cells` answer: how many cells are returned and what each holds, what is left out.
+
+    `left_out` are the rows of the cells that are not returned: their severity says what is lost. `asked` is what the
+    request took already: the note says what a returned cell holds as the request had it, and advises only the options
+    that would narrow the answer further (`_cells_advice`).
+    """
+    total = shown + left_out.height
+    head = _head(honest=honest)
+    holds = _cell_holds(asked)
+    if left_out.is_empty():
+        cell = f"the only cell, with its {holds}," if holds else "the only cell"
+        return f"{head}{cell} is more than that. To make it smaller, {_cells_advice(asked, fmt, only=True)}."
+    which = "the most severe of" if shown == 1 else f"the {shown:,} most severe of"
+    text = f"{head}{which} {total:,} cells {'is' if shown == 1 else 'are'} returned"
+    if holds:
+        text += f", each with its {holds}"
+    text += ", and it alone with this note is more than that" if honest else ", in the order of the answer"
+    left = left_out.height
+    return (
+        f"{text}. The {left:,} left out {'is' if left == 1 else 'are'}{_severity_left_out(left_out)}. "
+        f"To see them, {_cells_advice(asked, fmt, only=False)}."
+    )
 
 
 def _most_severe_first(df: pl.DataFrame) -> list[int]:
@@ -1243,45 +1335,26 @@ def _most_severe_first(df: pl.DataFrame) -> list[int]:
     return ranked["position"].to_list()
 
 
-def _storm_cells_note(*, shown: int, left_out: pl.DataFrame, fmt: str, honest: bool = False) -> str:
-    """Write the note of a cut `storm_cells` answer: how many cells are returned, what is left out, how to ask for less.
-
-    `left_out` are the rows of the cells that are not returned: their severity says what is lost.
-    """
-    total = shown + left_out.height
-    head = _head(honest=honest)
-    advice = "ask for " + _NARROWER_CELLS + ("; `format=compact` is smaller" if fmt == "json" else "")
-    if left_out.is_empty():
-        return f"{head}the only cell, with its outline and track, is more than that. To make it smaller, {advice}."
-    which = "the most severe of" if shown == 1 else f"the {shown:,} most severe of"
-    text = f"{head}{which} {total:,} cells {'is' if shown == 1 else 'are'} returned, each with its track"
-    text += ", and it alone with this note is more than that" if honest else ", in the order of the answer"
-    severities = left_out["severity"].drop_nulls()
-    kind = ""
-    if not severities.is_empty():
-        low, high = severities.min(), severities.max()
-        kind = f" of severity {low}" if low == high else f" of severity {low} to {high}"
-    left = left_out.height
-    return f"{text}. The {left:,} left out {'is' if left == 1 else 'are'}{kind}. To see them, {advice}."
-
-
 def fit_storm_cells(
     result: DwdStormCellsResult,
     fmt: str,
     content: str | bytes,
     metadata: ResponseMetadata,
     render: Callable[[DwdStormCellsResult, ResponseMetadata], str],
+    asked: StormCellsAsked = StormCellsAsked(),  # noqa: B008
 ) -> tuple[str | bytes, ResponseMetadata]:
     """Cut a `storm_cells` tool answer to the budget by whole cells, the most severe first, in any format (GH-4622).
 
     A cell is a row of its own, its outline and its forecast track, which go with it: a real cell is 1,900 characters of
     compact text and 3,900 of JSON, so about 20 and 10 of them fit, and a day of storms has hundreds. The answer is
     unchanged where it fits, with no room kept for a note. Otherwise the most cells that fit are kept, the most severe
-    first (cells of one severity in the order of the answer), and returned in the order of the answer. The
-    `answer-truncated` warning of the block (a line of the compact header, a warning of the JSON's `metadata`) says how
-    many of how many cells are returned, the severity of those left out and how to ask for fewer. Where not even the
-    most severe cell fits, it is kept and the note says that the answer is still over the budget. `render` writes the
-    answer of a cut result with the block it is given.
+    first (cells of one severity in the order of the answer), and returned in the order of the answer: the longest run
+    of the most severe cells that fits, so that "the N most severe" is true of what is returned. The `answer-truncated`
+    warning of the block (a line of the compact header, a warning of the JSON's `metadata`) says how many of how many
+    cells are returned, the severity of those left out and how to ask for less, leaving out what `asked` (the request's
+    `track`, `geometry`, `min_severity` and place) took already. Where not even the most severe cell fits, it is kept
+    and the note says that the answer is still over the budget. `render` writes the answer of a cut result with the
+    block it is given.
     """
     if _size_in(content, fmt, metadata) <= ANSWER_BUDGET or result.df.is_empty():
         return content, metadata
@@ -1293,7 +1366,7 @@ def fit_storm_cells(
     def attempt(count: int, *, honest: bool = False) -> bool:
         kept = sorted(order[:count])
         left_out = df[sorted(order[count:])]
-        note = _storm_cells_note(shown=count, left_out=left_out, fmt=fmt, honest=honest)
+        note = _storm_cells_note(shown=count, left_out=left_out, fmt=fmt, asked=asked, honest=honest)
         block = metadata.model_copy(
             update={
                 "counts": metadata.counts.model_copy(update={"rows": count}),

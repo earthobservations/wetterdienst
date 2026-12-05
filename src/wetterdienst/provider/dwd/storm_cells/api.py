@@ -262,9 +262,13 @@ class DwdStormCellsResult:
         The header says what the REST answer's ``metadata`` block says (the provider, the licence and the credit line,
         what wetterdienst did, the warnings, recorded since the request began) and the ``reference_time`` of the scan;
         ``cells`` is a row for each cell (the outline as ``outline_lat_lon``) and ``track`` a row for each forecast
-        position. It holds every field of ``to_dict()`` and of the block but ``retrieved_at`` (to the minute), the
-        producer's ``repository`` and ``documentation``, ``counts.stations`` and ``crs``, which the header words more
-        shortly or leaves out. The grammar is in ``docs/usage/compact.md``.
+        position. It holds every field of ``to_dict()`` and of the block but what the header words more shortly or
+        leaves out: ``retrieved_at`` (to the minute), the producer's ``repository`` and ``documentation``, the
+        provider's ``name_local``, ``country`` and ``copyright`` (and a licence's name where it has an identifier),
+        ``counts.stations``, the ``crs`` and the ``request`` block. A cell's outline is the column
+        ``outline_lat_lon``, latitude then longitude (GeoJSON has longitude, latitude), and ``geometry="centroid"``
+        writes no point (it is the two centre columns). The grammar and the full list are in
+        ``docs/usage/compact.md`` ("Not carried the way the JSON has it").
 
         Returns:
             The text, UTF-8, ending with a line ``# end rows=N``, N the cells.

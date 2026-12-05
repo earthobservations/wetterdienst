@@ -911,8 +911,8 @@ every free field (an id, a code, a label, a licence, a warning) come back as the
 | Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
 | a scan with no cell (`KONRAD3D_20261115T222000.xml`) | 1,514 | 886 | -41 % |
-| 1 cell of the real scan (`KONRAD3D_20261117T221500.xml`, the first) | 5,351 | 3,155 | -41 % |
-| 2 cells (the whole of that scan) | 9,367 | 5,062 | -46 % |
+| 1 cell (`real_cells_scan(1)`) | 5,351 | 3,155 | -41 % |
+| 2 cells (`real_cells_scan(2)`: the two real cells, ids 1 and 2) | 9,367 | 5,062 | -46 % |
 | 20 cells (`real_cells_scan(20)`) | 80,065 | 38,038 | -52 % |
 | 100 cells | 394,307 | 185,012 | -53 % |
 | 20 cells with `track=false` | 37,395 | 24,163 | -35 % |
@@ -927,18 +927,23 @@ characters more than a test's fixed clock. The cells are most of both: a scan wi
 the 12 positions are three quarters of a cell, which is why `track=false` and `geometry=centroid` shrink a long list the most.)
 
 **A tool's answer is cut by whole cells** to [the budget](mcp.md#the-size-of-an-answer), in the text as in the JSON (the route, the
-command line and Python answer every cell): the cells that fit, the most severe first (cells of one severity in the order of the
-answer), returned in the order of the answer, each with its `track` rows (the rows of a cell that is left out go with it). A real cell
+command line and Python answer every cell): the longest run of the most severe cells that fits (the N most severe: cells of one
+severity in the order of the answer), returned in the order of the answer, each with its `track` rows (the rows of a cell that is left out go with it). A real cell
 is about 1,900 characters of text and 3,900 of JSON, so of 100 cells the 40,000 characters keep 20 as text and 9 as JSON. An answer that
 fits is whole, with no room kept for a note. The note is the warning `answer-truncated`, a line of the header (a warning of the JSON's
 `metadata`), and `# end rows=` counts the cells returned:
 
 ```text
-# warning answer-truncated: The answer was cut to stay within 40,000 characters: the 20 most severe of 100 cells are returned, each with its track, in the order of the answer. The 80 left out are of severity 1. To see them, ask for a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`) or `min_severity` for fewer cells, `geometry=centroid` or `track=false` for smaller ones.
+# warning answer-truncated: The answer was cut to stay within 40,000 characters: the 20 most severe of 100 cells are returned, each with its outline and track, in the order of the answer. The 80 left out are of severity 1. To see them, ask for a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`) or `min_severity` for fewer cells, `geometry=centroid` or `track=false` for smaller ones.
 ```
 
-(the JSON's note adds `; format=compact is smaller`). Where even the most severe cell with the note is over the budget it is kept, and the
-note starts `The answer was cut as far as it goes and is still over 40,000 characters` and says so. Without a place that is every cell
+(the note of a JSON, GeoJSON or CSV answer adds `; format=compact is smaller`). **The note describes what was returned and advises only what would narrow
+the answer further**: with `track=false` it says `each with its outline`, with `geometry=centroid` `each with its track`, with both it says no
+`each with` and advises neither; it advises `a place` or, where the request gave one, `a smaller place`, and `min_severity` or, where the request gave
+one below 3, `a higher min_severity`. Cells left out that have no severity are `of no stated severity` (a mix is `of severity 0 to 1, and 2 of no stated
+severity`). Where even the most severe cell with the note is over the budget it is kept, and the
+note starts `The answer was cut as far as it goes and is still over 40,000 characters` and says so (`the only cell, with its outline and track, is more than
+that` where there is one, and then only `geometry=centroid` and `track=false` are advised, or that no request through the tool can make it smaller). Without a place that is every cell
 of Germany; the tool's description asks for a point and a distance or a box.
 
 ## Reading it

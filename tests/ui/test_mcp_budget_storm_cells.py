@@ -17,6 +17,7 @@ import re
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import polars as pl
 import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
@@ -56,9 +57,9 @@ def _structured_size(fmt: str) -> int:
     return len(json.dumps(_tool_call({"format": fmt}).structured_content, ensure_ascii=False, separators=(",", ":")))
 
 
-def _answer(fmt: str) -> tuple[list[str], list[str], Any]:
+def _answer(fmt: str, **options: Any) -> tuple[list[str], list[str], Any]:  # noqa: ANN401
     """Call the tool: the ids of the cells returned, the warnings of the answer, and what the format reads back."""
-    result = _tool_call({"format": fmt})
+    result = _tool_call({"format": fmt, **options})
     assert not result.is_error, result.content
     body = result.structured_content["result"]
     if fmt == "json":
@@ -139,12 +140,10 @@ def test_a_cut_answer_keeps_the_cells_with_their_tracks(monkeypatch: pytest.Monk
     assert body["metadata"]["counts"]["rows"] == len(body["cells"])
 
 
-# --- the note -----------------------------------------------------------------------------------------------------
+# --- the note --------------------------------------------------------------------------------------------------
 
-_ADVICE = (
-    "ask for a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`) or "
-    "`min_severity` for fewer cells, `geometry=centroid` or `track=false` for smaller ones"
-)
+_PLACE = "a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and `top`)"
+_ADVICE = f"ask for {_PLACE} or `min_severity` for fewer cells, `geometry=centroid` or `track=false` for smaller ones"
 
 
 def test_the_note_says_how_many_cells_are_returned_what_is_left_out_and_how_to_ask_for_less(
@@ -153,6 +152,7 @@ def test_the_note_says_how_many_cells_are_returned_what_is_left_out_and_how_to_a
     """The text of the warning, a line of the compact header and a warning of the JSON's `metadata`."""
     _serve_severities(monkeypatch)
     json_size = _structured_size("json")
+    geojson_size = _structured_size("geojson")
     budget_ = _structured_size("compact") - 1
     monkeypatch.setattr(budget, "ANSWER_BUDGET", budget_)
 
@@ -163,7 +163,7 @@ def test_the_note_says_how_many_cells_are_returned_what_is_left_out_and_how_to_a
     kind = f"severity {low}" if low == high else f"severity {low} to {high}"
     assert note == (
         f"The answer was cut to stay within {budget_:,} characters: the {len(ids)} most severe of 8 cells are "
-        f"returned, each with its track, in the order of the answer. The {left} left out are of {kind}. "
+        f"returned, each with its outline and track, in the order of the answer. The {left} left out are of {kind}. "
         f"To see them, {_ADVICE}."
     )
     text = _tool_call({"format": "compact"}).structured_content["result"]
@@ -173,7 +173,14 @@ def test_the_note_says_how_many_cells_are_returned_what_is_left_out_and_how_to_a
     monkeypatch.setattr(budget, "ANSWER_BUDGET", json_size - 1)
     _, (json_note,), _ = _answer("json")
     assert json_note.endswith(f"To see them, {_ADVICE}; `format=compact` is smaller.")
-    assert " most severe of 8 cells are returned, each with its track, in the order of the answer. " in json_note
+    assert (
+        " most severe of 8 cells are returned, each with its outline and track, in the order of the answer. "
+        in json_note
+    )
+
+    monkeypatch.setattr(budget, "ANSWER_BUDGET", geojson_size - 1)
+    geojson = _tool_call({"format": "geojson"}).structured_content["result"]
+    assert geojson["metadata"]["warnings"][0]["message"].endswith("; `format=compact` is smaller.")
 
 
 def test_the_most_severe_cell_alone_over_the_budget_is_kept_and_the_note_says_it_is_still_over(
@@ -188,14 +195,14 @@ def test_the_most_severe_cell_alone_over_the_budget_is_kept_and_the_note_says_it
     assert ids == ["1"]
     assert note == (
         "The answer was cut as far as it goes and is still over 1,000 characters: the most severe of 3 cells is "
-        "returned, each with its track, and it alone with this note is more than that. The 2 left out are of "
-        f"severity 1. To see them, {_ADVICE}."
+        "returned, each with its outline and track, and it alone with this note is more than that. The 2 left out "
+        f"are of severity 1. To see them, {_ADVICE}."
     )
     assert _structured_size("compact") > 1_000
 
 
 def test_the_only_cell_over_the_budget_is_kept_and_the_note_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
-    """One cell, more than the budget: nothing is left out, and it is told what makes it smaller."""
+    """One cell, more than the budget: nothing is left out, and it is told what makes it smaller, and only that."""
     serve(monkeypatch, {"KONRAD3D_20261117T221500.xml": real_cells_scan(1)})
     monkeypatch.setattr(budget, "ANSWER_BUDGET", 1_000)
 
@@ -204,8 +211,135 @@ def test_the_only_cell_over_the_budget_is_kept_and_the_note_says_so(monkeypatch:
     assert ids == ["1"]
     assert note == (
         "The answer was cut as far as it goes and is still over 1,000 characters: the only cell, with its outline "
-        f"and track, is more than that. To make it smaller, {_ADVICE}; `format=compact` is smaller."
+        "and track, is more than that. To make it smaller, ask for `geometry=centroid` or `track=false`; "
+        "`format=compact` is smaller."
     )
+
+
+#: what a request that took an option already is told: the note describes what each cell holds, and advises only
+#: what would narrow the answer further. `(arguments, what each cell holds, advice of a cut, advice of the only cell)`
+_TAKEN = [
+    pytest.param(
+        {"track": False},
+        ", each with its outline",
+        f"ask for {_PLACE} or `min_severity` for fewer cells, `geometry=centroid` for smaller ones",
+        "ask for `geometry=centroid`",
+        id="no-track",
+    ),
+    pytest.param(
+        {"geometry": "centroid"},
+        ", each with its track",
+        f"ask for {_PLACE} or `min_severity` for fewer cells, `track=false` for smaller ones",
+        "ask for `track=false`",
+        id="centroid",
+    ),
+    pytest.param(
+        {"track": False, "geometry": "centroid"},
+        "",
+        f"ask for {_PLACE} or `min_severity` for fewer cells",
+        "no request through this tool can make it smaller",
+        id="no-track-and-centroid",
+    ),
+    pytest.param(
+        {"min_severity": 1},
+        ", each with its outline and track",
+        f"ask for {_PLACE} or a higher `min_severity` for fewer cells, `geometry=centroid` or `track=false` for "
+        "smaller ones",
+        "ask for `geometry=centroid` or `track=false`",
+        id="min-severity",
+    ),
+    pytest.param(
+        {"latitude": 48.0, "longitude": 10.0, "distance": 500},
+        ", each with its outline and track",
+        "ask for a smaller place or `min_severity` for fewer cells, `geometry=centroid` or `track=false` for "
+        "smaller ones",
+        "ask for `geometry=centroid` or `track=false`",
+        id="place",
+    ),
+    pytest.param(
+        {"left": 9, "bottom": 47, "right": 14, "top": 53, "min_severity": 0, "track": False},
+        ", each with its outline",
+        "ask for a smaller place or a higher `min_severity` for fewer cells, `geometry=centroid` for smaller ones",
+        "ask for `geometry=centroid`",
+        id="box-severity-no-track",
+    ),
+]
+
+
+_PLACE_OPTIONS = ("latitude", "longitude", "distance", "left", "bottom", "right", "top")
+
+
+@pytest.mark.parametrize(("options", "holds", "advice", "only"), _TAKEN)
+def test_the_note_describes_what_the_request_took_and_advises_only_what_narrows_further(
+    monkeypatch: pytest.MonkeyPatch, options: dict[str, Any], holds: str, advice: str, only: str
+) -> None:
+    """`track=false`, `geometry=centroid`, a `min_severity` and a place are not advised again, nor described wrongly."""
+    _serve_severities(monkeypatch)
+    total = len(_answer("compact", **options)[0])
+    monkeypatch.setattr(budget, "ANSWER_BUDGET", _structured_size_of({"format": "compact", **options}) - 1)
+
+    ids, (note,), _ = _answer("compact", **options)
+
+    assert 0 < len(ids) < total
+    assert f"the {len(ids)} most severe of {total} cells are returned{holds}, in the order of the answer." in note
+    assert note.endswith(f"To see them, {advice}.")
+
+    # the only cell of a scan, over the budget alone: what is said of it is what it holds, and what makes it smaller
+    serve(monkeypatch, {"KONRAD3D_20261117T221500.xml": real_cells_scan(1)})
+    monkeypatch.setattr(budget, "ANSWER_BUDGET", 300)
+    without_place = {key: value for key, value in options.items() if key not in _PLACE_OPTIONS}
+
+    _, (alone,), _ = _answer("compact", **without_place)
+
+    assert alone.endswith(f"To make it smaller, {only}.")
+    cell = "the only cell" + (f", with its {holds.removeprefix(', each with its ')}," if holds else "")
+    assert f": {cell} is more than that." in alone
+
+
+def _structured_size_of(arguments: dict[str, Any]) -> int:
+    return len(json.dumps(_tool_call(arguments).structured_content, ensure_ascii=False, separators=(",", ":")))
+
+
+def test_a_request_for_the_highest_severity_is_not_told_to_ask_for_a_higher_one() -> None:
+    """`min_severity` of 3 is the most there is; a smaller one is told to be raised, none at all to be given."""
+    left = pl.DataFrame({"severity": [3, 3]}, schema={"severity": pl.Int64})
+    everything = {"track": False, "geometry": "centroid"}
+
+    note = budget._storm_cells_note(  # noqa: SLF001
+        shown=1, left_out=left, fmt="compact", asked=budget.StormCellsAsked(min_severity=3, placed=True, **everything)
+    )
+    again = budget._storm_cells_note(  # noqa: SLF001
+        shown=1, left_out=left, fmt="compact", asked=budget.StormCellsAsked(min_severity=2, **everything)
+    )
+
+    assert note.endswith("To see them, ask for a smaller place for fewer cells.")
+    assert again.endswith(
+        "To see them, ask for a place (`latitude`, `longitude` and `distance`, or `left`, `bottom`, `right` and "
+        "`top`) or a higher `min_severity` for fewer cells."
+    )
+
+
+def test_the_cells_left_out_that_have_no_severity_are_told_so() -> None:
+    """None of them has a stated severity, or some of them do: the note says each, and never `are. To see them`."""
+    asked = budget.StormCellsAsked()
+    none = pl.DataFrame({"severity": [None, None]}, schema={"severity": pl.Int64})
+    mixed = pl.DataFrame({"severity": [None, 0, 1, None, None]}, schema={"severity": pl.Int64})
+    one = pl.DataFrame({"severity": [None]}, schema={"severity": pl.Int64})
+
+    note_none = budget._storm_cells_note(  # noqa: SLF001
+        shown=3, left_out=none, fmt="compact", asked=asked
+    )
+    note_mixed = budget._storm_cells_note(  # noqa: SLF001
+        shown=3, left_out=mixed, fmt="compact", asked=asked
+    )
+    note_one = budget._storm_cells_note(  # noqa: SLF001
+        shown=1, left_out=one, fmt="compact", asked=asked
+    )
+
+    assert "The 2 left out are of no stated severity. To see them," in note_none
+    assert "The 5 left out are of severity 0 to 1, and 3 of no stated severity. To see them," in note_mixed
+    assert "of 2 cells is returned" in note_one
+    assert "The 1 left out is of no stated severity. To see them," in note_one
 
 
 def test_an_answer_that_fits_says_nothing_and_an_empty_scan_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
