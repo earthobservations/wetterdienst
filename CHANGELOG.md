@@ -19,7 +19,7 @@ Types of changes:
 ### Added
 
 - `format=compact` of `station-ids`: the stations found in about half the characters of the JSON
-  (`icao_id=EDDH`, 5,736 characters as a tool has them, are 2,883; the 18 networks that were asked
+  (`icao_id=EDDH`, 5,736 characters as a tool has them, are 2,909; the 18 networks that were asked
   are most of the JSON). A header with what was asked, the counts and every warning, a `stations`
   table (a row for each station and network, `provider`, `network`, `station_id` and the ids in
   every row), the providers with their licences and credit lines, and `searched`. REST, the

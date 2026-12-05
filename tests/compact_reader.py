@@ -1283,11 +1283,29 @@ def _counts_of(text: str | None) -> dict[str, int]:
     return {key: int(value) for key, _, value in (word.partition("=") for word in (text or "").split(" ") if word)}
 
 
+_WARNING_EXTRA = re.compile(
+    r"^(?P<message>.*) \[(?:parameter (?P<parameter>[^;\]]*))?(?:; )?(?:stations (?P<stations>[^\]]*))?\]$", re.DOTALL
+)
+
+
+def warning_parts(text: str) -> tuple[str, str | None, list[str]]:
+    """Split the text of a warning line into its message, the `parameter` it names and the `stations` it names.
+
+    A warning that names a parameter or stations the message does not say has them after it, in brackets:
+    `message [parameter p; stations a,b]`. A text without that tail is the message alone.
+    """
+    found = _WARNING_EXTRA.match(text)
+    if found is None or not (found["parameter"] or found["stations"]):
+        return text, None, []
+    return found["message"], found["parameter"], found["stations"].split(",") if found["stations"] else []
+
+
 def station_ids(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
     """Read the answer of `station_ids` back into the JSON it stands for, but for what the header words more shortly.
 
     Gives `request` (the three id lists, `provider` and `network` as the text or None, as the JSON's `request`) and its
-    `also_searched`, `counts`, the `processing` note, `retrieved` (to the minute), the `producer`, the `warnings` as
+    `also_searched`, `counts`, the `processing` note, `retrieved` (to the minute), `api_version`, `schema_version`,
+    the `producer`, the `warnings` as
     `(code, text)`, the `stations` (each of `STATION_ID_KEYS`, a key the table left out null), the `providers` (each
     with its `license` read from the table of licences by key) and `searched` (the table's own columns and the lifted
     attributes; a column that is left out is null), and `rows`, the end line.
@@ -1373,6 +1391,8 @@ def station_ids(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         "counts": _counts_of(parsed.get("counts")),
         "processing": parsed.get("processing"),
         "retrieved": parsed.get("retrieved"),
+        "api_version": parsed.get("api_version"),
+        "schema_version": parsed.get("schema_version"),
         "producer": {"name": producer.group(1), "version": producer.group(2), "doi": producer.group(3)},
         "warnings": [] if parsed.get("warnings") == "none" else parsed.warnings(),
         "stations": stations_found,

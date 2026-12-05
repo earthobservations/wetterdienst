@@ -186,8 +186,9 @@ class StationIdSearchResult:
         wetterdienst did to the data and the warnings; the tables are the stations (a row for each station and network,
         with `provider` and `network` first), the providers that have one with their licences and credit lines, and
         `searched`, every network that was asked and what came of it. It holds every field of `to_dict()` and of the
-        `metadata` block of the REST answer. The grammar is in `docs/usage/compact.md`. Warnings are those of the
-        search and those recorded since the request began, as for the REST answer.
+        `metadata` block of the REST answer, but for `retrieved_at` (to the minute) and the producer's `repository`
+        and `documentation`, which the header words more shortly. The grammar is in `docs/usage/compact.md`. Warnings
+        are those of the search and those recorded since the request began, as for the REST answer.
 
         Returns:
             The text, UTF-8, ending with a line `# end rows=N`, N the stations.

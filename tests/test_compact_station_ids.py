@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from tests.compact_reader import STATION_ID_KEYS, FormatError, id_words, parse, station_ids
+from tests.compact_reader import STATION_ID_KEYS, FormatError, id_words, parse, station_ids, warning_parts
 from tests.test_compact import NASTY, structural
 from wetterdienst.io import compact
 
@@ -153,6 +153,7 @@ def _holds(block: dict[str, Any], rows: list[dict[str, Any]], read: dict[str, An
     assert read["counts"] == block["counts"]
     assert read["processing"] == block["processing_note"]
     assert read["producer"] == {key: block["producer"][key] for key in ("name", "version", "doi")}
+    assert (read["api_version"], read["schema_version"]) == (block["api_version"], block["schema_version"])
     assert read["warnings"] == [(w["code"], w["message"]) for w in block["warnings"]]
     assert read["stations"] == [{key: row.get(key) for key in STATION_ID_KEYS} for row in rows]
     assert read["providers"] == block["providers"]
@@ -208,9 +209,10 @@ def test_the_answer_is_the_first_line_a_header_and_the_tables_in_this_order() ->
         "also_searched",
         "counts",
         "processing",
-        "time",
-        "retrieved",
         "producer",
+        "retrieved",
+        "api_version",
+        "schema_version",
         "warnings",
     ]
     assert [table.heading for table in parsed.tables] == ["stations", "providers", "licenses", "searched"]
@@ -430,6 +432,33 @@ def test_every_warning_is_a_line_of_the_header_with_its_whole_text() -> None:
     ]
     assert f"\n# warning answer-truncated: {note}\n" in text
     _holds(block, rows, read)
+
+
+def test_a_warning_that_names_stations_is_round_tripped_with_the_stations_it_names() -> None:
+    """`station-file-unchecked` names the GHCN stations whose data file could not be checked: the text says them."""
+    message = "the data file of a station of noaa/ghcn could not be checked, so its row is kept"
+    block, rows = _hamburg()
+    block["warnings"] = [
+        {"code": "station-file-unchecked", "message": message, "stations": ["GM1", "GM2"]},
+        {"code": "network-failed", "message": "dmi/observation could not be read", "stations": []},
+    ]
+
+    text, read = _round_trip(block, rows)
+
+    parsed = parse(text)
+    assert parsed.warnings() == [
+        ("station-file-unchecked", f"{message} [stations GM1,GM2]"),
+        ("network-failed", "dmi/observation could not be read"),
+    ]
+    assert [warning_parts(warning)[::2] for _, warning in read["warnings"]] == [
+        (message, ["GM1", "GM2"]),
+        ("dmi/observation could not be read", []),
+    ]
+    assert f"\n# warning station-file-unchecked: {message} [stations GM1,GM2]\n" in text
+    # a message that already names its stations has no tail
+    block["warnings"] = [{"code": "x", "message": "GM1 and GM2 were not checked", "stations": ["GM1", "GM2"]}]
+    _, again = _round_trip(block, rows)
+    assert again["warnings"] == [("x", "GM1 and GM2 were not checked")]
 
 
 def test_a_warning_that_names_a_parameter_or_stations_says_them_as_the_other_tools_do() -> None:

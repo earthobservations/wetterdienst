@@ -1853,9 +1853,10 @@ def station_ids_document(block: Mapping[str, Any], rows: Sequence[Mapping[str, A
     header.append(("counts", text_value(" ".join(f"{key}={value}" for key, value in block["counts"].items()))))
     header += [
         ("processing", text_value(block["processing_note"])),
-        ("time", "UTC"),
-        ("retrieved", retrieved_text(block["retrieved_at"])),
         _producer_line(block),
+        ("retrieved", retrieved_text(block["retrieved_at"])),
+        ("api_version", text_value(str(block["api_version"]))),
+        ("schema_version", text_value(str(block["schema_version"]))),
         *_warning_lines(block),
     ]
     listing = stations_listing(rows, per_row=frozenset(_ID_KEYS))

@@ -701,9 +701,10 @@ found nothing are most of it. The compact text is the stations as the `stations`
 # also_searched: wmo_id=10147 wigos_id=0-20000-0-10147
 # counts: stations=3 stations_matched=3 providers=2 networks_searched=18 networks_answered=18
 # processing: Processed by wetterdienst: ... no station's data was changed.
-# time: UTC
-# retrieved: 2026-12-05T08:34Z
 # producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# retrieved: 2026-12-05T08:34Z
+# api_version: 1
+# schema_version: 1
 # warnings: none
 
 ## stations
@@ -749,7 +750,8 @@ filter with a space, a comma or a quote is a JSON string), `also_searched` (the 
 equivalence: the WMO numbers of a WIGOS identifier of WMO's issuer and of the stations an ICAO code found, and the WIGOS
 identifiers of every WMO number searched; only where there are any), `counts` (`stations`, `stations_matched`,
 `providers`, `networks_searched` and `networks_answered`: `stations_matched` is more than `stations` where a tool's
-answer was cut), `processing` (what wetterdienst did to the data), `time`, `retrieved`, `producer` and the warnings, one
+answer was cut), `processing` (what wetterdienst did to the data), `producer`, `retrieved`, `api_version`, `schema_version`
+(as for `providers`; there is no `time` line, as the answer has no time column) and the warnings, one
 `warning <code>: <message>` line each or `warnings: none`, as for `values`: `network-failed`, `network-rate-limited`
 and `network-not-configured` name the networks that were left out and why, and the note of a cut answer is the warning
 `answer-truncated`. The terms of the data are the providers' and in the tables, as for `providers`, since the answer
@@ -771,18 +773,29 @@ JSON field by field (the request and what was searched besides, the counts, ever
 with their licences, the networks, the warnings); random answers with hostile text in every free field (an id, a name,
 a licence, a message) come back as they went in.
 
-| Call (the stub lists, 18 networks asked) | tool JSON | tool compact | |
+**Not carried the way the JSON has it:** `retrieved_at` is the minute (the JSON has the microseconds), the producer's
+`repository` and `documentation` are not written (the same URLs for every answer of the library), `counts` is one line
+and the `metadata.request` block is the `request` and `also_searched` lines; a warning that names `stations` its
+message does not say has them after the message, `message [stations GM1,GM2]`, as in every tool. Everything else is in
+the text.
+
+| Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| `icao_id=EDDH` (3 stations at 2 providers; the case `station-ids-eddh` of the benchmark) | 5,736 | 2,883 | -50 % |
-| `icao_id=EDDH&provider=dwd` (2 stations, 6 networks) | 2,914 | 1,804 | -38 % |
-| `wmo_id=10147,10381` (6 stations at 2 providers) | 6,549 | 3,074 | -53 % |
-| `wmo_id=10147&provider=dwd&network=observation` (1 station) | 1,835 | 1,495 | -19 % |
-| `wmo_id=10147`, dmi failed and the three keyed networks not configured | 6,125 | 3,377 | -45 % |
-| `wmo_id=10147`, no station has it | 3,876 | 1,510 | -61 % |
+| `icao_id=EDDH` (3 stations at 2 providers; the case `station-ids-eddh` of the benchmark) | 5,736 | 2,909 | -49 % |
+| `icao_id=EDDH&provider=dwd` (2 stations, 6 networks) | 2,914 | 1,830 | -37 % |
+| `wmo_id=10147` | 5,721 | 2,867 | -50 % |
+| `wmo_id=10147,10381` (6 stations at 2 providers) | 6,549 | 3,100 | -53 % |
+| `wmo_id=10147&provider=dwd&network=observation` (1 station) | 1,835 | 1,521 | -17 % |
+| `wmo_id=10147`, dmi failed and the three keyed networks not configured | 6,125 | 3,403 | -44 % |
+| `wmo_id=10147`, no list has a station | 3,876 | 1,536 | -60 % |
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands
-it on, without the spaces the REST API writes. The networks that found nothing are a row each in `searched`, and the
-header says what wetterdienst did and what was asked: a call for one station at one network is the least that is saved.)
+it on, without the spaces the REST API writes. Measured over the stub lists of `tests/core/station_search_stubs.py`, all
+18 networks asked unless a filter says otherwise: Hamburg's lists, and for `10381` Berlin's too, are those of
+`tests/core/test_station_search.py` (`HAMBURG`, `BERLIN`), the failed and unconfigured row serves `HAMBURG` with a
+`NoInternetError` for `dmi/observation` and a `CredentialMissingError` for the keyed networks, and the last row serves no
+station at all. The networks that found nothing are a row each in `searched`, and the header says what wetterdienst did
+and what was asked: a call for one station at one network is the least that is saved.)
 
 A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) after whole stations as the JSON's is, measured on the
 text: the first stations that fit, in the order of the answer, with the block that does not shrink (the header, the

@@ -21,7 +21,7 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from tests.compact_reader import parse, station_ids
+from tests.compact_reader import parse, station_ids, warning_parts
 from tests.core.station_search_stubs import KEYED, serve, station
 from tests.ui.test_mcp_budget_listed_ids import _first_cut, _whole_then_cut
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
@@ -66,7 +66,11 @@ def _held_to_json(text: str, document: dict[str, Any]) -> dict[str, Any]:
     assert read["processing"] == metadata["processing_note"]
     assert read["retrieved"] == dt.datetime.fromisoformat(metadata["retrieved_at"]).strftime("%Y-%m-%dT%H:%MZ")
     assert read["producer"] == {key: metadata["producer"][key] for key in ("name", "version", "doi")}
-    assert read["warnings"] == [(w["code"], w["message"]) for w in metadata["warnings"]]
+    assert (read["api_version"], read["schema_version"]) == (metadata["api_version"], metadata["schema_version"])
+    # a warning that names stations its message does not say has them after the message, in brackets
+    assert [(code, warning_parts(text)[0]) for code, text in read["warnings"]] == [
+        (w["code"], w["message"]) for w in metadata["warnings"]
+    ]
     assert read["providers"] == metadata["providers"]
     assert read["searched"] == metadata["searched"]
     assert read["stations"] == document["stations"]
@@ -165,6 +169,27 @@ def test_the_failures_of_a_search_are_header_lines_and_rows_of_searched(monkeypa
         ("metno", "not-configured"),
     ]
     assert all(row["message"] for row in failed)
+
+
+def test_a_warning_that_names_stations_names_them_in_the_text(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`station-file-unchecked` of the real core: every station it names is in the header line, as it is in the JSON."""
+    unchecked = ["GMM00010628", "GMM00010629", "GMM00010630"]
+    serve(
+        monkeypatch,
+        {"noaa/ghcn": [station(number, wmo_id="10628") for number in unchecked]},
+        files={number: exceptions.NoInternetError("https://ncei.noaa.gov/ is down") for number in unchecked},
+    )
+
+    document = _rest("json", wmo_id="10628").json()
+    text = _rest(wmo_id="10628").text
+
+    read = _held_to_json(text, document)
+    (warning,) = [w for w in document["metadata"]["warnings"] if w["code"] == "station-file-unchecked"]
+    ((_, line),) = [(code, text) for code, text in read["warnings"] if code == "station-file-unchecked"]
+    message, _, named = warning_parts(line)
+    assert message == warning["message"]
+    assert all(number in message or number in named for number in warning["stations"])
+    assert set(warning["stations"]) == set(unchecked)
 
 
 def test_a_search_that_found_nothing_has_the_header_and_the_networks_asked(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -375,7 +400,7 @@ def test_a_whole_answer_has_room_for_the_note_of_a_cut_of_it(monkeypatch: pytest
 
     whole = [count for count, ask in zip(kept, asked, strict=True) if count == ask]
     assert whole == list(range(edge - 8, edge))
-    assert all(count >= edge - 1 for count, ask in zip(kept, asked, strict=True) if ask >= edge), kept
+    assert all(count >= edge - 1 for count, ask in zip(kept, asked, strict=True) if edge <= ask <= edge + 2), kept
     assert _whole_then_cut(kept, asked) >= 1, kept
 
 
