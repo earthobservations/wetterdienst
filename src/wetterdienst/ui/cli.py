@@ -3553,9 +3553,12 @@ def storm_cells(
 @click.option(
     "--format",
     "fmt",
-    type=click.Choice(["json", "csv"], case_sensitive=False),
+    type=click.Choice(["json", "csv", "compact"], case_sensitive=False),
     default="json",
-    help="Output format: json (with the metadata block) or csv (the table alone). Default: json",
+    help=(
+        "Output format: json (with the metadata block), csv (the table alone) or compact (a header and the tables of "
+        "the stations, the providers and the networks asked, a fraction of the characters of the JSON). Default: json"
+    ),
 )
 @pretty_opt
 @debug_opt
@@ -3582,6 +3585,9 @@ def station_ids(
 
     The first search reads about 30 MB of station lists and takes about 9 s on a good connection, longer on a slow
     one; the next is served from the cache in about a second.
+
+    With --format=compact the same data is a text: a header and the tables of the stations, the providers and the
+    networks that were asked.
     """
     from wetterdienst import Settings
     from wetterdienst.core.station_search import find_stations_by_id
@@ -3621,7 +3627,8 @@ def station_ids(
         sys.exit(1)
 
     output, _ = render_station_ids(result, request.format, pretty=request.pretty)
-    _echo(output)
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    _echo(output, newline=request.format != "compact")
 
 
 @cli.command("kostra", epilog=_examples(KOSTRA_EXAMPLES))

@@ -607,23 +607,32 @@ Usage: wetterdienst station-ids [OPTIONS]
   The first search reads about 30 MB of station lists and takes about 9 s on a good connection,
   longer on a slow one; the next is served from the cache in about a second.
 
+  With --format=compact the same data is a text: a header and the tables of the stations, the
+  providers and the networks that were asked.
+
 Options:
-  --wmo-id TEXT        Search by WMO number (five digits), comma-separated. The WIGOS identifier
-                       0-20000-0-<number> of each is searched too. Example: 10381,10147
-  --wigos-id TEXT      Search by WIGOS station identifier, comma-separated. One of WMO's issuer,
-                       0-20000-0-<number>, is the WMO number as well. Example: 0-20000-0-10381
-  --icao-id TEXT       Search by ICAO location indicator (four letters, any case), comma-separated.
-                       The WMO numbers of the stations found are searched too. Example: EDDH,EDDB
-  --provider TEXT      Only this provider's networks, e.g. dwd.
-  --network TEXT       Only networks of this name, e.g. observation; with --provider, its network.
-  --format [json|csv]  Output format: json (with the metadata block) or csv (the table alone).
-                       Default: json
-  --pretty BOOLEAN     Pretty-print JSON with 4-space indentation, as REST's pretty=true. Default:
-                       false
-  --debug BOOLEAN      Log at debug level. Default: false
-  --quiet BOOLEAN      Log errors and warnings about the answer only: no progress. Not with --debug.
-                       Default: false
-  --help               Show this message and exit.
+  --wmo-id TEXT                Search by WMO number (five digits), comma-separated. The WIGOS
+                               identifier 0-20000-0-<number> of each is searched too. Example:
+                               10381,10147
+  --wigos-id TEXT              Search by WIGOS station identifier, comma-separated. One of WMO's
+                               issuer, 0-20000-0-<number>, is the WMO number as well. Example:
+                               0-20000-0-10381
+  --icao-id TEXT               Search by ICAO location indicator (four letters, any case), comma-
+                               separated. The WMO numbers of the stations found are searched too.
+                               Example: EDDH,EDDB
+  --provider TEXT              Only this provider's networks, e.g. dwd.
+  --network TEXT               Only networks of this name, e.g. observation; with --provider, its
+                               network.
+  --format [json|csv|compact]  Output format: json (with the metadata block), csv (the table alone)
+                               or compact (a header and the tables of the stations, the providers
+                               and the networks asked, a fraction of the characters of the JSON).
+                               Default: json
+  --pretty BOOLEAN             Pretty-print JSON with 4-space indentation, as REST's pretty=true.
+                               Default: false
+  --debug BOOLEAN              Log at debug level. Default: false
+  --quiet BOOLEAN              Log errors and warnings about the answer only: no progress. Not with
+                               --debug. Default: false
+  --help                       Show this message and exit.
 
   Examples:
 

@@ -845,7 +845,11 @@ read from the stations the subject itself got listed, not from a call of yours).
      line `# warning answer-truncated: ...` as in the other tools (`TRUNCATED_COMPACT_RE`, `TRUNCATED_NOTE_RE`). The tool `statistics`
      answers compact too (GH-4513): a table `groups <resolution>/<dataset>/<parameter>` with a row for each group and its `station_id`
      in a column (the unit in the column line, a null an empty cell), then the tables `series` (name, unit, what was searched) and
-     `over_groups`; its warnings are header lines. `bench.py` reads no `statistics` answer but for the cut note.
+     `over_groups`; its warnings are header lines. `bench.py` reads no `statistics` answer but for the cut note. The tool `station_ids`
+     answers compact too (GH-4622): a table `stations` with `provider`, `network`, `station_id` and the ids in every row (a value every
+     row has is a `# column: value` line, but for those), the tables `providers`, `licenses` and `searched`, and `request`,
+     `also_searched`, `counts` and the warnings in the header; the `pick` of a `ground_truth_text` of `station-ids-eddh` works from the
+     row of the provider and network. `bench.py` reads no `station_ids` answer but for the cut note.
    - `ground_truth_subset`: every name the answer gives is in your call's result. `ground_truth_set`: the answer
      names exactly the items your call yields, or says there are none.
    - `unit`: the answer states the value **with its right unit** (see "Units" below). **Only the `units-*` cases (kind

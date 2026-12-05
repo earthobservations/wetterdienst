@@ -730,6 +730,7 @@ def estimate_differences(got: dict[str, Any], rows: list[dict[str, Any]], tool: 
 #: the keys of a station row of the JSON that are text whatever they hold, and so are bare where they read as a number
 _TEXT_KEYS = frozenset(
     {"station_id", "name", "region", "wmo_id", "wigos_id", "icao_id", "resolution", "dataset"}
+    | {"provider", "network", "matched_by", "match"}
     | {"start_timestamp", "end_timestamp"}
 )
 _STAMP_KEYS = frozenset({"start_timestamp", "end_timestamp"})
@@ -830,6 +831,33 @@ def request_parameters(parsed: Parsed) -> list[str]:
     return out
 
 
+def _listing_records(table: Table) -> list[dict[str, Any]]:
+    """Read the rows of a `stations` table into the JSON's fields: the columns and what the table lifted.
+
+    A number is a float, a text is a text, a start and an end are UTC datetimes; of the provider's own columns a cell is
+    a number or a bool where it is bare and reads as one, and a text where it is a JSON string. A key the table left
+    out (null in every row) is not in the record.
+    """
+    columns = [_UNITS.get(name, name) for name in table.columns]
+    lifted = {_UNITS.get(key, key): raw for key, raw in table.raw_attributes}
+    if set(lifted) & set(columns):
+        msg = "a column that is also an attribute"
+        raise FormatError(msg)
+    records: list[dict[str, Any]] = []
+    for line in table.raw_rows:
+        cells_of = raw_cells(line)
+        if len(cells_of) != len(columns):
+            msg = f"a row of {len(cells_of)} cells in a table of {len(columns)} columns: {line!r}"
+            raise FormatError(msg)
+        record = {
+            key: _value_of(key, text, quoted=quoted) for key, (text, quoted) in zip(columns, cells_of, strict=True)
+        }
+        for key, raw in lifted.items():
+            record[key] = _value_of(key, text_of(raw), quoted=raw.startswith('"'))
+        records.append(record)
+    return records
+
+
 def stations(parsed: Parsed) -> dict[str, Any]:
     """Read the answer of `stations` back into the rows of its JSON.
 
@@ -852,28 +880,10 @@ def stations(parsed: Parsed) -> dict[str, Any]:
         words = line.split(" ")
         matched = [w.removeprefix("matched=") for w in words[1:] if w.startswith("matched=")]
         selection = {"filter": words[0], "matched": int(matched[0]) if matched else None}
-    records: list[dict[str, Any]] = []
-    if tables:
-        table = tables[0]
-        columns = [_UNITS.get(name, name) for name in table.columns]
-        lifted = {_UNITS.get(key, key): raw for key, raw in table.raw_attributes}
-        if set(lifted) & set(columns):
-            msg = "a column that is also an attribute"
-            raise FormatError(msg)
-        for line in table.raw_rows:
-            cells_of = raw_cells(line)
-            if len(cells_of) != len(columns):
-                msg = f"a row of {len(cells_of)} cells in a table of {len(columns)} columns: {line!r}"
-                raise FormatError(msg)
-            record = {
-                key: _value_of(key, text, quoted=quoted) for key, (text, quoted) in zip(columns, cells_of, strict=True)
-            }
-            for key, raw in lifted.items():
-                value = text_of(raw)
-                record[key] = _value_of(key, value, quoted=raw.startswith('"'))
-            for key in STATION_KEYS:
-                record.setdefault(key, None)
-            records.append(record)
+    records = _listing_records(tables[0]) if tables else []
+    for record in records:
+        for key in STATION_KEYS:
+            record.setdefault(key, None)
     return {
         "tool": "stations",
         "selection": selection,
@@ -1202,4 +1212,191 @@ def statistics(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
         "warnings": parsed.warnings(),
         "rows": int(parsed.end.removeprefix("rows=")),
         "series": series,
+    }
+
+
+# ---------------------------------------------------------------------------------------------------- station ids
+
+#: the keys of a row of the JSON of `station_ids`: a column that the table left out is null in every row of the JSON
+STATION_ID_KEYS = (
+    "provider",
+    "network",
+    "resolution",
+    "dataset",
+    "station_id",
+    "name",
+    "latitude",
+    "longitude",
+    "elevation",
+    "wmo_id",
+    "wigos_id",
+    "icao_id",
+    "matched_by",
+    "match",
+)
+_ID_COLUMNS = ("wmo_id", "wigos_id", "icao_id")
+
+
+def _id_list_items(text: str, i: int) -> tuple[list[str], int]:
+    """Read the ids of `key=a,b` from `i`: bare words or JSON strings joined by a comma, up to a space or the end."""
+    items: list[str] = []
+    while True:
+        if text.startswith('"', i):
+            j = i + 1
+            while text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            items.append(json.loads(text[i : j + 1]))
+            i = j + 1
+        else:
+            j = i
+            while j < len(text) and text[j] not in ", ":
+                j += 1
+            items.append(text[i:j])
+            i = j
+        if i < len(text) and text[i] == ",":
+            i += 1
+            continue
+        return items, i
+
+
+def id_words(text: str) -> dict[str, list[str]]:
+    """Read a line of `key=a,b key=c` (the `request` and `also_searched` lines of `station_ids`) into lists by key."""
+    out: dict[str, list[str]] = {}
+    i = 0
+    while i < len(text):
+        j = text.index("=", i)
+        key = text[i:j]
+        if key in out:
+            msg = f"a key twice in {text!r}"
+            raise FormatError(msg)
+        out[key], i = _id_list_items(text, j + 1)
+        if i < len(text):
+            if text[i] != " ":
+                msg = f"a word that is not followed by a space: {text!r}"
+                raise FormatError(msg)
+            i += 1
+    return out
+
+
+def _counts_of(text: str | None) -> dict[str, int]:
+    """Read `a=1 b=2` into integers."""
+    return {key: int(value) for key, _, value in (word.partition("=") for word in (text or "").split(" ") if word)}
+
+
+_WARNING_EXTRA = re.compile(
+    r"^(?P<message>.*) \[(?:parameter (?P<parameter>[^;\]]*))?(?:; )?(?:stations (?P<stations>[^\]]*))?\]$", re.DOTALL
+)
+
+
+def warning_parts(text: str) -> tuple[str, str | None, list[str]]:
+    """Split the text of a warning line into its message, the `parameter` it names and the `stations` it names.
+
+    A warning that names a parameter or stations the message does not say has them after it, in brackets:
+    `message [parameter p; stations a,b]`. A text without that tail is the message alone.
+    """
+    found = _WARNING_EXTRA.match(text)
+    if found is None or not (found["parameter"] or found["stations"]):
+        return text, None, []
+    return found["message"], found["parameter"], found["stations"].split(",") if found["stations"] else []
+
+
+def station_ids(parsed: Parsed) -> dict[str, Any]:  # noqa: C901
+    """Read the answer of `station_ids` back into the JSON it stands for, but for what the header words more shortly.
+
+    Gives `request` (the three id lists, `provider` and `network` as the text or None, as the JSON's `request`) and its
+    `also_searched`, `counts`, the `processing` note, `retrieved` (to the minute), `api_version`, `schema_version`,
+    the `producer`, the `warnings` as
+    `(code, text)`, the `stations` (each of `STATION_ID_KEYS`, a key the table left out null), the `providers` (each
+    with its `license` read from the table of licences by key) and `searched` (the table's own columns and the lifted
+    attributes; a column that is left out is null), and `rows`, the end line.
+    """
+    if parsed.tool != "station_ids":
+        msg = f"the answer is of the tool {parsed.tool!r}"
+        raise FormatError(msg)
+    words = id_words(parsed.get("request") or "")
+    request: dict[str, Any] = {key: words.pop(key, []) for key in _ID_COLUMNS}
+    for key in ("provider", "network"):
+        (request[key],) = words.pop(key, [None])
+    if words:
+        msg = f"a word of the request that is no id or filter: {sorted(words)}"
+        raise FormatError(msg)
+    also = id_words(parsed.get("also_searched") or "")
+    producer = re.fullmatch(r"(\S+) (\S+), doi (\S+)", parsed.get("producer") or "")
+    if producer is None:
+        msg = "the producer line is not '<name> <version>, doi <doi>'"
+        raise FormatError(msg)
+    tables = [t for t in parsed.tables if t.heading == "stations"]
+    if len(tables) > 1:
+        msg = "two tables of stations"
+        raise FormatError(msg)
+    stations_found = _listing_records(tables[0]) if tables else []
+    for record in stations_found:
+        for key in STATION_ID_KEYS:
+            record.setdefault(key, None)
+        extra = set(record) - set(STATION_ID_KEYS)
+        if extra:
+            msg = f"a column of a station that the JSON does not have: {sorted(extra)}"
+            raise FormatError(msg)
+    license_table = _find(parsed, "licenses")
+    has_spdx_column = license_table is not None and "spdx_id" in license_table.columns
+    licenses = {
+        record["license"]: {
+            "spdx_id": _spdx_id_of(record, has_spdx_column),
+            "name": record["name"],
+            "url": record["url"],
+        }
+        for record in _records(license_table)
+    }
+    providers_found = []
+    for record in _records(_find(parsed, "providers")):
+        key = record["license"]
+        providers_found.append(
+            {
+                "provider": record["provider"],
+                "name_local": record["name_local"],
+                "name_english": record["name_english"],
+                "country": record["country"],
+                "copyright": record["copyright"],
+                "url": record["url"],
+                "license": None if key is None else licenses[key],
+                "attribution": record["attribution"],
+            }
+        )
+    searched: list[dict[str, Any]] = []
+    searched_table = _find(parsed, "searched")
+    if searched_table is not None:
+        lifted = {key: text_of(raw) for key, raw in searched_table.raw_attributes}
+        if set(lifted) & set(searched_table.columns):
+            msg = "a column of `searched` that is also an attribute"
+            raise FormatError(msg)
+        for record in _records(searched_table):
+            row = {**dict.fromkeys(("resolution", "dataset", "status", "stations_with_ids", "message"))}
+            row.update(lifted)
+            row.update(record)
+            searched.append(
+                {
+                    "provider": row["provider"],
+                    "network": row["network"],
+                    "resolution": row["resolution"],
+                    "dataset": row["dataset"],
+                    "ids": _words(record.get("ids") if "ids" in record else lifted.get("ids")),
+                    "status": row["status"],
+                    "stations_with_ids": None if row["stations_with_ids"] is None else int(row["stations_with_ids"]),
+                    "message": row["message"],
+                }
+            )
+    return {
+        "request": request,
+        "also_searched": {key: also.get(key, []) for key in ("wmo_id", "wigos_id")},
+        "counts": _counts_of(parsed.get("counts")),
+        "processing": parsed.get("processing"),
+        "retrieved": parsed.get("retrieved"),
+        "api_version": parsed.get("api_version"),
+        "schema_version": parsed.get("schema_version"),
+        "producer": {"name": producer.group(1), "version": producer.group(2), "doi": producer.group(3)},
+        "warnings": [] if parsed.get("warnings") == "none" else parsed.warnings(),
+        "stations": stations_found,
+        "providers": providers_found,
+        "searched": searched,
+        "rows": int(parsed.end.removeprefix("rows=")),
     }

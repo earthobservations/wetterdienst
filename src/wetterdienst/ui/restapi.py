@@ -159,6 +159,7 @@ from wetterdienst.ui.mcp import (
     COVERAGE_TOOL_FORMAT,
     ESTIMATE_TOOL_FORMAT,
     PROVIDERS_TOOL_FORMAT,
+    STATION_IDS_TOOL_FORMAT,
     STATIONS_TOOL_FORMAT,
     STATISTICS_TOOL_FORMAT,
     VALUES_TOOL_FORMAT,
@@ -2505,7 +2506,29 @@ def stations(
     return _answer(content, request.format, metadata)
 
 
-@router.get("/station-ids", response_model=_StationIdsWithMetadataDict | str, tags=[TAG_STATIONS])
+#: `/api/station-ids` answers JSON, and with `format=compact` the compact text (GH-4622): one body, as the tool's
+_STATION_IDS_RESPONSES: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            COMPACT_MEDIA_TYPE: {
+                "schema": {"type": "string"},
+                "example": "# wetterdienst-compact/1 station_ids\n# request: icao_id=EDDH\n\n## stations\n"
+                "provider,network,station_id,name,...\n",
+            },
+        }
+    }
+}
+
+
+# response models for the different formats are
+# - _StationIdsWithMetadataDict for json
+# - str for csv and compact
+@router.get(
+    "/station-ids",
+    response_model=_StationIdsWithMetadataDict | str,
+    responses=_STATION_IDS_RESPONSES,
+    tags=[TAG_STATIONS],
+)
 def station_ids(
     request: Annotated[StationIdsRequest, Query()],
     http_request: Request,
@@ -2541,7 +2564,15 @@ def station_ids(
     the other networks answered. A station of `noaa/ghcn` that has no data file is left out. No row means no listed
     station has the id, not an error.
     A tool's answer is cut to 40,000 characters, with an `answer-truncated` warning: ask for fewer ids.
+
+    With `format=compact` the same data is a text (see the compact format in the documentation): a header with what
+    was asked, the counts, what wetterdienst did and the warnings, a table of the stations (a row for each, `provider`
+    and `network` first), one of the providers with their licences and credit lines, and `searched`, the networks that
+    were asked, a fraction of the characters of the JSON. A tool answers compact when a call gives no `format`.
     """
+    if is_tool_request(http_request.scope) and "format" not in request.model_fields_set:
+        # the tool's own default, which the schema the tool lists says too; REST, the CLI and Python keep json (GH-4622)
+        request = request.model_copy(update={"format": STATION_IDS_TOOL_FORMAT})
     begin_response()
 
     # outside the handler below, as for `/api/stations`
