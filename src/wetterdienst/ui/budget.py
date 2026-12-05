@@ -4,9 +4,10 @@
 
 The answers it holds are those of `values`, `stations`, `interpolate`, `summarize`,
 `station_ids` (`fit_station_ids`: the stations that fit, with a note), `coverage` (which is no rows but nested:
-`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513), `glossary` (`fit_glossary`,
-GH-4622: the first entries that fit, in either format) and `alerts` (`fit_alerts`, GH-4338: a warning is mostly
-polygon and areas, which go first, then the least severe warnings).
+`fit_coverage`, in the JSON or, measured on the text, in the compact format, GH-4513), `history` (`fit_history`,
+GH-4622: a station's history is sections of records, of which the last go first, in either format), `glossary`
+(`fit_glossary`, GH-4622: the first entries that fit, in either format) and `alerts` (`fit_alerts`, GH-4338: a warning
+is mostly polygon and areas, which go first, then the least severe warnings).
 
 An assistant reads a tool's answer in its context, and a client saves one of more than 50,000 characters to a file
 instead of handing it over (Claude Code does, whatever its tokens). Two calls spilled in the transcripts: a forecast
@@ -1221,6 +1222,204 @@ def fit_statistics(
     body, block, _ = tried[best]
     log.info(f"Cut a statistics answer of {total} groups to {best} to stay within the budget.")
     return body, block
+
+
+# --- history ------------------------------------------------------------------------------------------------------
+
+#: the sections of a history in the order they are kept, the first that fits: the names and the positions say who and
+#: where a station was, the devices and the parameters what it measured with, the missing data is the most and the
+#: least asked for. `sections` of the request takes each of them by this name
+_HISTORY_KEEP_ORDER = ("name", "geography", "device", "parameter", "missing_data")
+#: what the identity of a history is made of: not a section, and kept whatever is cut
+_HISTORY_IDENTITY_KEYS = frozenset({"station_id", "resolution", "dataset"})
+
+
+def _sections_of(histories: Sequence[Mapping[str, Any]]) -> list[str]:
+    """List the sections the histories of an answer hold, in the order `_HISTORY_KEEP_ORDER` keeps them."""
+    held = {key for history in histories for key in history if key not in _HISTORY_IDENTITY_KEYS}
+    return [*(key for key in _HISTORY_KEEP_ORDER if key in held), *sorted(held - set(_HISTORY_KEEP_ORDER))]
+
+
+def _cut_histories(histories: Sequence[Mapping[str, Any]], sections: Sequence[str], count: int) -> list[dict[str, Any]]:
+    """Keep the first `count` histories, each with its identity and the `sections` it holds, in its own order."""
+    return [
+        {key: value for key, value in history.items() if key in _HISTORY_IDENTITY_KEYS or key in sections}
+        for history in histories[:count]
+    ]
+
+
+#: what helps where one history's section is more than the budget: no request through the tool can narrow it (the
+#: records of a section are not split by date, and a request for one station and one dataset is the least there is)
+_NO_NARROWER_REQUEST = "a request for one station and one dataset cannot be made smaller"
+
+
+def _history_note(
+    *,
+    shown: int,
+    total: int,
+    left_out: Sequence[str],
+    honest: bool,
+    fmt: str,
+    oversized: Sequence[str] = (),
+    first: str | None = None,
+    stations: tuple[int, int] | None = None,
+) -> str:
+    """Say what a cut `history` answer leaves out: sections of every history, and the histories after the first few.
+
+    `oversized` are the sections left out that alone, for one station, are more than the budget: a request for them
+    ends in the answer that cannot be whole, which the note says where it advises one. `first` is the section of the
+    first history that is itself more than the budget, where even that is too much. `stations` is the stations of
+    the request that a table of them lists and the stations it was asked for, where the table was cut with the
+    histories.
+    """
+    parts = []
+    if left_out:
+        names = ", ".join(f"`{name}`" for name in left_out)
+        word = "section" if len(left_out) == 1 else "sections"
+        one = len(left_out) == 1
+        advice = (
+            f"the {word} {names} of every history {'is' if one else 'are'} left out; ask for "
+            f"{'it' if one else 'them'} with `sections` (`sections={','.join(left_out)}`), a station at a time"
+        )
+        if oversized:
+            big = ", ".join(f"`{name}`" for name in oversized)
+            where = f"{big} alone is more than {ANSWER_BUDGET:,} characters for one station" + (
+                ": ask for it with `format=compact`, which is smaller"
+                if fmt == "json"
+                else f", so no request through this tool returns it whole: {_NO_NARROWER_REQUEST}"
+            )
+            advice += f" ({where})"
+        parts.append(advice)
+    if shown < total:
+        which = (
+            f"the first {shown:,} of {total:,} histories are" if shown > 1 else f"the first of {total:,} histories is"
+        )
+        parts.append(
+            f"{which} returned, in the order of the answer; ask for the others with fewer `stations` or `parameters`"
+        )
+    if stations is not None and stations[0] < stations[1]:
+        parts.append(
+            f"the table of the stations lists those of the histories returned ({stations[0]:,} of {stations[1]:,}; "
+            f"{stations[1] - stations[0]:,} left out)"
+        )
+    if honest:
+        if first is not None:
+            parts.append(
+                f"the `{first}` of the first history alone is more than that"
+                + (
+                    "; `format=compact` is smaller"
+                    if fmt == "json"
+                    else f", and no request through this tool returns it whole: {_NO_NARROWER_REQUEST}"
+                )
+            )
+        else:
+            parts.append("the first history with its first section and this note is more than that")
+    return f"{_head(honest=honest)}{'; '.join(parts)}."
+
+
+def fit_history(  # noqa: C901
+    answer: Mapping[str, Any],
+    fmt: str,
+    content: str,
+    metadata: ResponseMetadata,
+    render: Callable[[Mapping[str, Any], ResponseMetadata], str],
+) -> tuple[str, ResponseMetadata]:
+    """Cut the answer of a `history` tool call, in JSON or compact, to the budget a section at a time, with a note.
+
+    A history is a few sections, each a list of records, of which the missing data is most of the answer (Kiel-Holtenau:
+    400 records of 1,000 in 115,000 characters of JSON). The answer is unchanged where it fits. Otherwise the sections
+    that come last in `_HISTORY_KEEP_ORDER` are left out of every history until it fits, and the `answer-truncated`
+    warning of its block (a line of the compact header, a warning of the JSON's `metadata`) names them and the
+    `sections` that ask for them, and says where a section is itself more than the budget for one station. Where the
+    first section alone is still over the budget the first histories that fit are kept, in the order of the answer
+    (the table of the stations, where `with_stations` asked for one, lists those of the histories kept), and the note
+    says how many of how many. Where not even one history fits the first is kept and the note says that the answer is
+    still over the budget, and why. `render` writes the answer in `fmt` for a cut answer and the block it is given.
+
+    The measure is what a client receives (`_size_in`, as for the other cuts): the JSON as the structured content has
+    it, or `{"result": text}` for the compact text, with the note in it. The two formats are cut by one rule, and the
+    JSON, being larger, keeps fewer sections. Nothing is promised between two answers of different requests, and the
+    room that GH-4525 keeps for the note is not kept here: a section is taken from every history, so a longer list of
+    stations takes sections from those already returned, and the room would buy no promise, only a section less from an
+    answer that fits. `name` and `geography` are kept wherever they fit. (GH-4622)
+    """
+    histories: Sequence[Mapping[str, Any]] = answer["histories"]
+    size = _size_in(content, fmt, metadata)
+    if size <= ANSWER_BUDGET:
+        return content, metadata
+    sections = _sections_of(histories)
+    total = len(histories)
+    listed: Sequence[Mapping[str, Any]] | None = answer.get("stations")
+    alone: dict[str, int] = {}
+
+    def block_of(count: int, note: str) -> ResponseMetadata:
+        return metadata.model_copy(
+            update={
+                "counts": metadata.counts.model_copy(update={"rows": count}),
+                "warnings": [*metadata.warnings, ResponseWarning(code=ANSWER_TRUNCATED, message=note)],
+            }
+        )
+
+    def size_alone(section: str) -> int:
+        """Count the answer for the first history with this section alone: what a request for it would return."""
+        if section not in alone:
+            cut = {**answer, "histories": _cut_histories(histories, [section], 1)}
+            if listed is not None:
+                cut["stations"] = _stations_of(listed, cut["histories"])
+            body = render(cut, block_of(1, ""))
+            alone[section] = _size_in(body, fmt, block_of(1, ""))
+        return alone[section]
+
+    def attempt(kept: int, count: int, *, honest: bool = False) -> tuple[str, ResponseMetadata, int]:
+        cut = {**answer, "histories": _cut_histories(histories, sections[:kept], count)}
+        counted = None
+        if listed is not None and count < total:
+            cut["stations"] = _stations_of(listed, cut["histories"])
+            counted = (len(cut["stations"]), len(listed))
+        left_out = sections[kept:]
+        first = sections[0] if honest and sections and size_alone(sections[0]) > ANSWER_BUDGET else None
+        note = _history_note(
+            shown=count,
+            total=total,
+            left_out=left_out,
+            honest=honest,
+            fmt=fmt,
+            oversized=[s for s in left_out if size_alone(s) > ANSWER_BUDGET],
+            first=first,
+            stations=counted,
+        )
+        block = block_of(count, note)
+        body = render(cut, block)
+        return body, block, _size_in(body, fmt, block)
+
+    # fewer sections of every history, the most that fits
+    for kept in range(len(sections) - 1, 0, -1):
+        body, block, fitted = attempt(kept, total)
+        if fitted <= ANSWER_BUDGET:
+            log.info(f"Cut a history answer to its first {kept} of {len(sections)} sections to stay within the budget.")
+            return body, block
+    # the first section alone is over the budget: the first histories that fit
+    only = min(len(sections), 1)
+    tried: dict[int, tuple[str, ResponseMetadata, int]] = {}
+
+    def fits(count: int) -> bool:
+        tried[count] = attempt(only, count)
+        return tried[count][2] <= ANSWER_BUDGET
+
+    best = _largest(1, max(total - 1, 1), fits, max(1, total * ANSWER_BUDGET // size)) if total > 1 else None
+    if best is None:
+        body, block, _ = attempt(only, 1, honest=True)
+        return body, block
+    log.info(f"Cut a history answer of {total} histories to {best} to stay within the budget.")
+    return tried[best][0], tried[best][1]
+
+
+def _stations_of(
+    listed: Sequence[Mapping[str, Any]], histories: Sequence[Mapping[str, Any]]
+) -> list[Mapping[str, Any]]:
+    """Keep the rows of the table of the stations that are a station of one of the histories."""
+    kept = {str(history["station_id"]) for history in histories}
+    return [row for row in listed if str(row["station_id"]) in kept]
 
 
 # --- coverage -----------------------------------------------------------------------------------------------------

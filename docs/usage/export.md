@@ -205,18 +205,19 @@ take: a server answers the charts in it only where `WD_RESTAPI_PLOTTING=true` ([
 | `nc` | no | `.nc` | no | no | no |
 
 `compact` is [a text of a header and tables](compact.md), written by `to_compact` of a stations result (`StationsResult`),
-of a values result (`ValuesResult`) and of an interpolated or a summarized one, and by `to_format("compact")` of them; the
-history result does not have it, so `to_format("compact")` of it is an `UnknownFormatError` listing the formats it has, and
-no other command, route or tool offers it but `providers`, `coverage`, `statistics`, `station-ids` and `glossary`, whose answers
+of a values result (`ValuesResult`), of an interpolated or a summarized one and of a history result (`HistoryResult`, and
+`TimeseriesHistory` for the histories of every station), and by `to_format("compact")` of the results; the history route,
+command and tool offer it too (`format=compact`, `--format compact`: see [Compact format](compact.md#history)), and so do
+`providers`, `coverage`, `statistics`, `station-ids` and `glossary`, whose answers
 (`ProvidersAnswer.to_compact()`, `wetterdienst.io.compact.coverage_text()`, `StatisticsResult.to_compact()`,
 `StationIdSearchResult.to_compact()` and `wetterdienst.io.compact.glossary_text()`: none is a
 result of this page, and the statistics and station-ids results have no `to_format`, nor has the glossary a result) are not results of this page. It is not a file: a `to_target` file is chosen by its extension, and none writes it.
 
 The five results and the alerts result of `dwd/alerts` satisfy `FormattableResult` (`wetterdienst.model.result`), a
 small `typing.Protocol` of `to_dict`, `to_json` and `to_format`, so that one function can write them all (the radar
-result is a set of arrays, not a table, and does not). The history result has JSON
-and no other format: `to_format("json")`, in any case, is its `to_json`, and `to_format("csv")` is an
-`UnknownFormatError` naming `json` as the only one supported. The alerts result of `dwd/alerts` has `json`, `geojson`
+result is a set of arrays, not a table, and does not). The history result has JSON and the compact text
+and no other format: `to_format("json")`, in any case, is its `to_json`, `to_format("compact")` its `to_compact`, and
+`to_format("csv")` is an `UnknownFormatError` naming `json` and `compact` as the ones supported. The alerts result of `dwd/alerts` has `json`, `geojson`
 and `csv`, in any case, and takes the `indent` and the `with_metadata` of the others. Its `to_target` writes files
 only, `.json`, `.geojson` and `.csv` (the table above lists them, but those are the files of the other results; the
 alerts have writers of their own, which read the extension before the file is looked for): an

@@ -2417,14 +2417,16 @@ def issues_cmd(
 @click.option(
     "--format",
     "fmt",
-    type=click.Choice(["json"], case_sensitive=False),
+    type=click.Choice(["json", "compact"], case_sensitive=False),
     default="json",
-    help="Output format. Default: json",
+    help="Output format: json, or compact (a header and a table for each section of the history with a row for each "
+    "record, a fraction of the characters of the JSON). Default: json",
 )
 @click.option(
     "--target",
     type=click.STRING,
-    help="Write the output to this .json file instead of stdout. Example: file://history.json",
+    help="Write the output to this .json file (a .txt file with --format=compact) instead of stdout. "
+    "Example: file://history.json",
 )
 @pretty_opt
 @with_metadata_opt
@@ -2437,7 +2439,7 @@ def history(
     all_: bool,  # noqa: FBT001
     stations: str,
     sections: str | None,
-    fmt: str,  # noqa: ARG001
+    fmt: str,
     target: str,
     *,
     with_metadata: bool,
@@ -2456,8 +2458,9 @@ def history(
     _refuse_non_file_target(target, "history")
     # a local path, or a `file://` URI read as `alerts` reads it; the `.json` check reads the path it names
     path = _target_path(target) if target else None
-    if path is not None and not path.lower().endswith(".json"):
-        msg = "--target for history endpoint must end with .json"
+    suffix = ".txt" if fmt.lower() == "compact" else ".json"
+    if path is not None and not path.lower().endswith(suffix):
+        msg = f"--target for history endpoint must end with {suffix}"
         raise click.BadParameter(msg)
 
     request = _validate_request(
@@ -2471,6 +2474,7 @@ def history(
             "sections": sections,
             "with_metadata": with_metadata,
             "with_stations": with_stations,
+            "format": fmt.lower(),
             "pretty": pretty,
         },
     )
@@ -2511,7 +2515,8 @@ def history(
             raise click.ClickException(msg) from e
         return
 
-    print(output)  # noqa: T201
+    # a compact text ends with its own newline: the bytes are those the REST API sends
+    _echo(output, newline=request.format != "compact")
 
     return
 
