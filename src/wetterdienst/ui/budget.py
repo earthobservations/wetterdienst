@@ -1817,6 +1817,11 @@ def _cut_result(result: DwdWeatherAlertResult, df: pl.DataFrame) -> DwdWeatherAl
         snapshot=result.snapshot,
         snapshot_updated_at=result.data_updated_at,
         name_matched=result.name_matched,
+        latitude=result.latitude,
+        longitude=result.longitude,
+        name=result.name,
+        timestamp=result.timestamp,
+        no_alerts_for_place=result.no_alerts_for_place,
     )
 
 
@@ -1847,12 +1852,14 @@ def _alerts_note(
     capped: str = "",
     cap: int | None = None,
     honest: bool = False,
+    compact: bool = False,
 ) -> str:
     """Write the note of an `alerts` answer cut to the budget: what is left of a warning, which are, how to ask.
 
     `shown` is the number of warnings returned and `left_out` the rows of the others, `name` the name of the request
     and `point` whether it has a point. `cap` is the number of matching areas kept for each warning where they were
-    capped, and `capped` the warnings that have more.
+    capped, and `capped` the warnings that have more. `compact` names what is left out as the compact text has it (the
+    tables `geometry` and `areas`) and not as the JSON does (`geometry`, `area_names`, `warncell_ids`).
     """
     if cap is not None:
         areas = f"the first {cap:,} of the areas that match the name are kept for each warning, and {capped} have more"
@@ -1864,8 +1871,13 @@ def _alerts_note(
         areas = (
             "no area is listed: these are the warnings in force somewhere in Germany, and the answer does not say where"
         )
+    left = (
+        "the polygon (the table `geometry`) and the areas (the tables `area_names` and `warncell_ids`)"
+        if compact
+        else "the polygon (`geometry`) and the lists of areas (`area_names`, `warncell_ids`)"
+    )
     text = (
-        f"{_head(honest=honest)}the polygon (`geometry`) and the lists of areas (`area_names`, `warncell_ids`) of each "
+        f"{_head(honest=honest)}{left} of each "
         f"warning are left out ({areas}); they are not available through this tool, the REST API, the command line and "
         "Python give them. "
     )
@@ -1914,6 +1926,11 @@ def fit_alerts(
     warning fits the worst is kept and the note says that the answer is still over the budget. `render` writes the
     answer of a cut result with the block it is given; `name` is the name of the request and `point` whether it has a
     point.
+
+    The steps are the same in the compact text (GH-4622), measured on it: the text of a warning without its `geometry`
+    and area tables, the areas that match the name kept in `area_names` or `warncell_ids`, the cap, the least severe
+    warnings dropped; the note, a header warning, names those tables. As for `coverage`, whose answer changes form when
+    it is cut, an answer within the budget is not held to room for the note of a cut of it (GH-4525).
     """
     if _size_in(content, fmt, metadata) <= ANSWER_BUDGET or result.df.is_empty():
         return content, metadata
@@ -1936,6 +1953,7 @@ def fit_alerts(
             capped=_capped_warnings(ordered, areas, cap) if cap is not None else "",
             cap=cap,
             honest=honest,
+            compact=fmt == "compact",
         )
         block = metadata.model_copy(
             update={

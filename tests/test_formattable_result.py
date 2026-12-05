@@ -243,4 +243,4 @@ def test_the_alerts_result_names_the_formats_it_has_for_one_it_has_not() -> None
     for fmt in ("ndjson", "png", "xml"):
         with pytest.raises(UnknownFormatError) as error:
             _alerts().to_format(fmt)
-        assert error.value.supported == ("json", "geojson", "csv")
+        assert error.value.supported == ("json", "geojson", "csv", "compact")

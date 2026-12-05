@@ -2210,3 +2210,234 @@ def glossary_document(entries: Sequence[Mapping[str, Any]], warnings: Sequence[M
 def glossary_text(entries: Sequence[Mapping[str, Any]], warnings: Sequence[Mapping[str, Any]] = ()) -> str:
     """Write the answer of the `glossary` tool as compact text (`glossary_document`, `render`)."""
     return render(glossary_document(entries, warnings))
+
+
+# -------------------------------------------------------------------------------------------------------- alerts
+
+#: the columns of a warning of the JSON that the table `alerts` writes, in this order: the short ones first, so that a
+#: row reads as a line, and the long free texts last. What the JSON has besides is a table of its own (`area_names`,
+#: `warncell_ids`, `parameters`, `translations`, `geometry`)
+_ALERT_COLUMNS = (
+    "alert_id",
+    "event",
+    "event_code",
+    "severity",
+    "urgency",
+    "certainty",
+    "response_type",
+    "status",
+    "msg_type",
+    "category",
+    "groups",
+    "effective",
+    "onset",
+    "expires",
+    "sent",
+    "language",
+    "area_color",
+    "sender_name",
+    "web",
+    "contact",
+    "references",
+    "headline",
+    "description",
+    "instruction",
+)
+#: the columns that are kept in every row, never lifted into an attribute of the table: what a reader of a warning
+#: needs from its row (the warning, how bad, how soon, when, what to do)
+_ALERT_PER_ROW = frozenset(
+    {
+        "alert_id",
+        "event",
+        "severity",
+        "urgency",
+        "certainty",
+        "status",
+        "onset",
+        "expires",
+        "sent",
+        "headline",
+        "description",
+        "instruction",
+    }
+)
+#: the columns of a warning that hold a time, written in UTC to the minute (and the seconds where there are some)
+_ALERT_STAMPS = frozenset({"effective", "onset", "expires", "sent"})
+#: the texts of a translation that its table always writes (the four of the JSON that differ between languages)
+_TRANSLATED = ("event", "headline", "description", "instruction")
+#: what the header says of the snapshot of a request that gave no `timestamp`
+SNAPSHOT_LATEST = "latest"
+#: what the table of the polygons says of its text: GeoJSON, in the coordinates of the JSON's `crs` block
+GEOMETRY_NOTE = "GeoJSON MultiPolygon in EPSG:4326, coordinates as longitude, latitude"
+
+
+def _json_text(value: object) -> str:
+    """Write a nested value as the JSON text of one cell: compact, UTF-8 kept."""
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+
+
+def _alert_cell(key: str, value: Any) -> str:  # noqa: ANN401
+    """Write one cell of a warning: a time in UTC, a list of words joined by `|`, any other text as text; null is empty.
+
+    A column of the table is text whatever it holds (an event code `51`), so a text that reads as a number is bare
+    there, and a reader that knows the column does not read it as one.
+    """
+    if value is None:
+        return ""
+    if key in _ALERT_STAMPS:
+        return stamp(_parse(str(value)))
+    if key == "groups":
+        return cell("|".join(str(item) for item in value)) if value else ""
+    return cell(str(value))
+
+
+def _alerts_table(alerts: Sequence[Mapping[str, Any]]) -> Table | None:
+    """Write the warnings as a table, a row each, in the order of the JSON; None where there are none.
+
+    A column that is null in every row is no column (a row that lacks one has null there) and one with one value in
+    every row of a table of two or more (the sender, the contact, the language, mostly) is an attribute
+    `# <column>: <value>` under the heading, but for `_ALERT_PER_ROW`, which stay in every row.
+    """
+    if not alerts:
+        return None
+    cells = {key: [_alert_cell(key, alert.get(key)) for alert in alerts] for key in _ALERT_COLUMNS}
+    present = [key for key in _ALERT_COLUMNS if any(cells[key])]
+    lifted = [key for key in present if len(alerts) > 1 and key not in _ALERT_PER_ROW and len(set(cells[key])) == 1]
+    shown = [key for key in present if key not in lifted]
+    return Table(
+        "alerts",
+        shown,
+        [[cells[key][i] for key in shown] for i in range(len(alerts))],
+        [(key, cells[key][0]) for key in lifted],
+    )
+
+
+def _list_table(kind: str, column: str, number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write a list of areas of a warning (`kind`, its key in the JSON) as a table of its own; None where it is empty.
+
+    The JSON has the area names and the warn cell ids as two lists, and the parser does not pair them (an area with two
+    warn cells, or one with no name, shifts the later positions), so neither does the text: each list is a table, in the
+    order of the JSON. A cut answer has the ones that match the `name` (names for a name, cells for an id).
+    """
+    items = alert.get(kind) or []
+    if not items:
+        return None
+    return Table(f"{kind} alert={number}", [column], [[cell(item)] for item in items])
+
+
+def _area_names_table(number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write the `area_names` of a warning as the table `area_names alert=<n>`, one name a row."""
+    return _list_table("area_names", "area_name", number, alert)
+
+
+def _warncell_ids_table(number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write the `warncell_ids` of a warning as the table `warncell_ids alert=<n>`, one id a row; None if none."""
+    return _list_table("warncell_ids", "warncell_id", number, alert)
+
+
+def _parameters_table(number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write the `parameters` of a warning (DWD's own name and value, a name may repeat) as a table; None if none."""
+    parameters = alert.get("parameters") or []
+    if not parameters:
+        return None
+    return Table(
+        f"parameters alert={number}",
+        ["name", "value"],
+        [[cell(entry.get("name")), cell(entry.get("value"))] for entry in parameters],
+    )
+
+
+def _translations_table(number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write the further languages of a warning (`language=mul`) as a table; None where it has one language.
+
+    The columns are `language` and the four texts that differ between the languages (`_TRANSLATED`), each written whole:
+    where the JSON leaves one out, since it is the first block's, the text is the warning's own. A field besides those
+    four that a translation has (none in DWD's messages) is a column of its own, empty where the translation lacks it.
+    """
+    translations = alert.get("translations") or []
+    if not translations:
+        return None
+    extra = list(dict.fromkeys(key for t in translations for key in t if key != "language" and key not in _TRANSLATED))
+    columns = ["language", *_TRANSLATED, *extra]
+
+    def written(translation: Mapping[str, Any], key: str) -> str:
+        if key in translation or key in _TRANSLATED:
+            value = translation[key] if key in translation else alert.get(key)
+            return "" if value is None else cell(_json_text(value) if isinstance(value, dict | list) else value)
+        return ""
+
+    return Table(
+        f"translations alert={number}",
+        columns,
+        [[written(t, key) for key in columns] for t in translations],
+    )
+
+
+def _geometry_table(number: int, alert: Mapping[str, Any]) -> Table | None:
+    """Write the polygon of a warning as one cell of GeoJSON text; None where it has none (or it was left out)."""
+    geometry = alert.get("geometry")
+    if not geometry:
+        return None
+    return Table(
+        f"geometry alert={number}",
+        ["geometry"],
+        [[cell(_json_text(geometry))]],
+        [("format", text_value(GEOMETRY_NOTE))],
+    )
+
+
+def _asked_line(asked: Mapping[str, Any]) -> str:
+    """Write what the request asked as the call writes it: `granularity=community language=en latitude=54.3 name=Kiel`.
+
+    The `timestamp`, the point and the name only where there are any; a name with a space, a comma or a quote is a JSON
+    string.
+    """
+    words = [f"granularity={asked['granularity']}", f"language={asked['language']}"]
+    if asked.get("timestamp") is not None:
+        words.append(f"timestamp={stamp(_parse(str(asked['timestamp'])))}")
+    if asked.get("latitude") is not None and asked.get("longitude") is not None:
+        words += [f"latitude={number(asked['latitude'])}", f"longitude={number(asked['longitude'])}"]
+    if asked.get("name") is not None:
+        words.append(f"name={_id_item(asked['name'])}")
+    return " ".join(words)
+
+
+def alerts_document(block: Mapping[str, Any], answer: Mapping[str, Any], asked: Mapping[str, Any]) -> Document:
+    """Build the answer of the `alerts` tool: the header, the warnings and the tables of what each has.
+
+    The header is that of `values` (`header_of`: the provider, the licence, the credit line, the processing note, the
+    clock, the producer; `time: UTC` always, for the `snapshot` and `timestamp` are times too) with the
+    versions of the API and its schema, `request` (what was asked: `granularity`, `language`, the `timestamp`, the point
+    and the name where the request had them: the JSON has none of it), `snapshot` (the time DWD produced the snapshot,
+    or `latest`), and every warning of the answer, a cut to the budget (`answer-truncated`) and `no-area-matched`
+    included. The table `alerts` is a row for each warning of the JSON, in its order; `area_names`, `warncell_ids`,
+    `parameters`, `translations` and `geometry` follow, each with `alert=<n>` in its heading, the number of the
+    warning's row, for the warnings that have any. The last line counts the warnings.
+
+    Args:
+        block: The `metadata` block of the answer as its JSON has it (`metadata_to_dict`).
+        answer: The warnings as their JSON has them: `DwdWeatherAlertResult.to_dict()`, `snapshot` and `alerts`.
+        asked: `granularity`, `language`, `timestamp`, `latitude`, `longitude` and `name` of the request.
+
+    """
+    alerts: Sequence[Mapping[str, Any]] = answer["alerts"]
+    snapshot = answer.get("snapshot")
+    header = header_of(block)
+    warnings = header[len(header) - len(_warning_lines(block)) :]
+    header = header[: len(header) - len(warnings)]
+    header += [
+        ("api_version", text_value(str(block["api_version"]))),
+        ("schema_version", text_value(str(block["schema_version"]))),
+        ("request", text_value(_asked_line(asked))),
+        ("snapshot", SNAPSHOT_LATEST if snapshot is None else stamp(_parse(str(snapshot)))),
+        *warnings,
+    ]
+    tables = [] if not alerts else [_alerts_table(alerts)]
+    for builder in (_area_names_table, _warncell_ids_table, _parameters_table, _translations_table, _geometry_table):
+        tables += [table for n, alert in enumerate(alerts, 1) if (table := builder(n, alert)) is not None]
+    return Document("alerts", header, [table for table in tables if table is not None], len(alerts))
+
+
+def alerts_text(block: Mapping[str, Any], answer: Mapping[str, Any], asked: Mapping[str, Any]) -> str:
+    """Write the answer of the `alerts` tool as compact text (`alerts_document`, `render`)."""
+    return render(alerts_document(block, answer, asked))

@@ -84,7 +84,8 @@ writes the datasets of a network as tables, a row for each parameter, in a half 
 ([Coverage](compact.md#coverage)). `wetterdienst statistics --format=compact` writes the groups of each parameter as one table with
 the station in a column, and the series and the statistics over their groups as two more, in about half the characters of the JSON
 ([Statistics](compact.md#statistics)). `wetterdienst station-ids --format=compact` writes the stations found, the providers with their licences
-and the networks that were asked as tables, in about half the characters of the JSON ([Station ids](compact.md#station-ids)). `wetterdienst history --format=compact` writes the histories as a header, a table of
+and the networks that were asked as tables, in about half the characters of the JSON ([Station ids](compact.md#station-ids)). `wetterdienst alerts --format=compact` writes the warnings as a table with
+their areas, parameters and polygon as tables of their own ([Alerts](compact.md#alerts)). `wetterdienst history --format=compact` writes the histories as a header, a table of
 which histories there are and a table for each section with a row for each record, in a quarter to two thirds of the characters of the JSON
 ([History](compact.md#history)); its `--target` is a `.txt` file where the JSON's is a `.json` one. `wetterdienst glossary --format=compact` writes the parameters as one table, a row for each, a fifth to two fifths smaller than the JSON for a dozen entries or more ([Glossary](compact.md#glossary)). `wetterdienst kostra --format=compact` writes the header (the terms, the version, the cell and its corners) and one table with a row for each duration and return period, in a fifth to three quarters of the characters of the JSON ([Kostra](compact.md#kostra)); no other command has it yet.
 

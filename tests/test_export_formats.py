@@ -189,13 +189,13 @@ def test_a_chart_in_a_format_it_has_not_is_an_unknown_format_error_listing_the_c
 
 
 def test_the_alerts_result_raises_it_too_with_its_own_formats() -> None:
-    """The alerts result has json, geojson and csv, and raised a `ValueError` that did not name them as this does."""
+    """The alerts result has json, geojson, csv and compact, and raised a `ValueError` that did not name them."""
     result = DwdWeatherAlertResult(
         pl.DataFrame(), DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH
     )
     with pytest.raises(UnknownFormatError) as error:
         result.to_format("xml")
-    assert error.value.supported == ("json", "geojson", "csv")
+    assert error.value.supported == ("json", "geojson", "csv", "compact")
     with pytest.raises(ValueError, match="'xml'"):
         result.to_format("xml")
 

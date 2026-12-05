@@ -119,11 +119,11 @@ does not take is refused with the name of the one it takes where the tool had th
 
 Every `format` a tool offers is answered, as one body held to the `rows` limit. `json` and `geojson` are the
 structured content of the result. `csv` is a text content block, as the REST API sends it, and so is `ndjson`, which
-only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `station_ids`, `kostra`, `history`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
+only `values` and `stations` offer, and `compact`, which only `values`, `stations`, `statistics`, `station_ids`, `kostra`, `alerts`, `history`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` offer ([Compact format](compact.md)). The structured content that the output schema of the tool
 requires is then one sentence about the answer: its media type and size in bytes, and the licence, the attribution,
 the note on what wetterdienst did to the data and the warnings that the REST API sends in headers for these formats
 (the same in the `_meta` of the result, under `wetterdienst`), followed by the body itself, since a client may hand the
-model the structured content alone. The default of `values`, `stations`, `statistics`, `station_ids`, `kostra`, `history`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
+model the structured content alone. The default of `values`, `stations`, `statistics`, `station_ids`, `kostra`, `alerts`, `history`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` is `compact` (the other tools answer
 `json`; REST, the command line and Python keep `json` for these too); `format=json` asks for the JSON, whose structured
 content is `{"result": {...}}`, and a long
 `csv` goes through the context of the assistant. The structured content of a `compact` answer is the text alone, with
@@ -142,10 +142,10 @@ characters of JSON, is whole in 33,604 with every description); that of `statist
 of the JSON): the groups of a parameter are one table with the station in a column and the unit in the column line; the `series` and the `over_groups`
 are tables; every warning is a line of the header, [Statistics](compact.md#statistics)), so more groups fit; that of `station_ids` is about half (the stations are one
 table with `provider`, `network`, `station_id` and the ids in every row, the providers and their licences and the networks that were asked are tables, every
-warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87; that of `kostra` is three quarters for a single value, where the header is most of it, and a fifth for the whole table (one table with a row for each duration and return period and the unit in the column name, the cell and its corners and the terms in the header: the whole table of 198 rows, 25,032 characters of JSON, is 5,477 in the text, a single value 2,045 against 1,488, [Kostra](compact.md#kostra)), and it is whole in either format; that of `history` is a quarter to two fifths where a history has many records (every section of a station with 400 missing periods is 114,860 characters of JSON and 27,061 of the text): a table for each section, a row for each record, an empty cell a null (an empty `valid_to` is a record that still holds), [History](compact.md#history).
-A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `kostra`, `history`, `glossary`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
+warning is a line of the header, [Station ids](compact.md#station-ids)): a search of 400 stations with long names is cut at 384 of them in the text where the JSON keeps 87; that of `kostra` is three quarters for a single value, where the header is most of it, and a fifth for the whole table (one table with a row for each duration and return period and the unit in the column name, the cell and its corners and the terms in the header: the whole table of 198 rows, 25,032 characters of JSON, is 5,477 in the text, a single value 2,045 against 1,488, [Kostra](compact.md#kostra)), and it is whole in either format; that of `alerts` is 7 % less whole (the polygon is most of a warning and is written alike) and 29 % less cut, where the rows of the warnings share their columns: of 80 warnings the budget holds 61 in the text and 33 in the JSON ([Alerts](compact.md#alerts)); that of `history` is a quarter to two fifths where a history has many records (every section of a station with 400 missing periods is 114,860 characters of JSON and 27,061 of the text): a table for each section, a row for each record, an empty cell a null (an empty `valid_to` is a record that still holds), [History](compact.md#history).
+A client that parses the answer of `values`, `stations`, `statistics`, `station_ids`, `kostra`, `alerts`, `history`, `glossary`, `interpolate`, `summarize`, `providers` or `coverage` as JSON passes
 `format=json`, whose structured content is `{"result": {...}}`: as it was for `values`, `stations`, `statistics`,
-`station_ids`, `kostra`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, and since GH-4622 for `history`, whose structured content was the
+`station_ids`, `kostra`, `alerts`, `interpolate` and `summarize`, and since GH-4513 for `providers` and `coverage` too, and since GH-4622 for `history`, whose structured content was the
 object itself; `glossary` gives `{"result": [...]}`, the list of entries it always gave.
 
 ### What a tool does not take
@@ -344,7 +344,8 @@ An answer over the budget is cut, not refused, and says so:
   Kiel (three warnings, REST JSON, live on 2026-11-23) was 184,612 and the 34 of Germany 1,290,282, so no warning can
   be kept whole and fit. An answer over the budget is cut in steps, each only where the one before is still over; an
   answer within it is not changed. (1) Every warning without its polygon (`geometry` null) and its lists of areas
-  (`area_names` and `warncell_ids` empty, but for a `name`, where the areas that match it are kept), the rest of each
+  (`area_names` and `warncell_ids` empty, but for a `name`, where the areas that match it are kept; in the compact text,
+  the default, the tables `geometry`, `area_names` and `warncell_ids` of each warning are left out, and the note says so in those words), the rest of each
   warning as it is (1,000 to 1,600 characters each: the 34 of Germany are 38,000 and the three for Kiel 4,800). (2) For
   a `name` that matches many areas (1,644 in one warning for a coast), only the first 25 for each warning, which are
   about 1,000 characters; the note names the warnings that have more. (3) As many warnings as fit, the most severe
@@ -355,7 +356,8 @@ An answer over the budget is cut, not refused, and says so:
   no area of any warning in force is told in a `no-area-matched` warning beside `no-alerts-for-place`: it is no
   all-clear for the place (a place without a warning is in no list, and a name that is not DWD's German one is in none
   either), so ask by point, or, for a request that has a point, ask without the name. The REST API, the command line
-  and Python do not add it.
+  and Python do not add it. The compact text of `alerts` has the note as the warning `answer-truncated` of its header, as the other tools, and
+  is not held to room for it (it changes form when cut, as `coverage`'s does).
 
 The note (but for `coverage`, above) is a warning, `answer-truncated`, in `metadata.warnings`. A JSON answer reaches a
 client as its body alone, so no header carries it (a `csv` answer has no block; for `csv` and `ndjson` the headers are in

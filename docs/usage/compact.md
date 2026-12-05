@@ -4,15 +4,15 @@ The compact format is a text of a header and tables. It carries what the JSON of
 licence and the credit line, what wetterdienst did to the data, the warnings, the stations, every reading with its unit
 and its quality flags) in a tenth of the characters or less, for a reader that pays for every one: an assistant that
 reads the answer in its context, or a script that has no use for the JSON's keys. `values` has it (GH-4445),
-`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513), `station_ids`, `kostra`, `history` and `glossary` (GH-4622); the other
+`providers`, `interpolate`, `summarize`, `stations`, `coverage` and `statistics` (GH-4513), `station_ids`, `kostra`, `history`, `glossary` and `alerts` (GH-4622); the other
 tools get it one at a time.
 
 | Where | How |
 | --- | --- |
-| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact`, `GET /api/history?...&format=compact`, `GET /api/kostra?...&format=compact` and `GET /api/glossary?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids`, `history`, `kostra` and `glossary`: one body as their JSON is) |
-| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst history ... --format=compact`, `wetterdienst kostra ... --format=compact`, `wetterdienst glossary ... --format=compact` |
-| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `HistoryResult.to_compact()` of a history result and `stations.history().to_compact()` for the histories of every station; `DwdKostraResult.to_compact()` (or `to_format("compact")`) of `DwdKostraRequest(...).query()`; `wetterdienst.ui.core.get_glossary_compact(parameter=..., unit_type=..., limit=...)` for `glossary` (it has no result; it begins its own response, so a renamed name is told; `wetterdienst.io.compact.glossary_text(entries, warnings)` is the writer, the warnings an argument) |
-| MCP | the `values`, `stations`, `statistics`, `station_ids`, `kostra`, `history`, `glossary`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
+| REST API | `GET /api/values?...&format=compact`, `GET /api/stations?...&format=compact`, `GET /api/interpolate?...&format=compact`, `GET /api/summarize?...&format=compact`, `GET /api/providers?format=compact`, `GET /api/coverage?...&format=compact`, `GET /api/statistics?...&format=compact`, `GET /api/station-ids?...&format=compact`, `GET /api/history?...&format=compact`, `GET /api/kostra?...&format=compact`, `GET /api/glossary?...&format=compact` and `GET /api/alerts?...&format=compact`, answered as `text/vnd.wetterdienst.compact; charset=utf-8`, one body (`values`, `stations`, `interpolate` and `summarize`: held to `rows`, not streamed; `statistics`, `station-ids`, `history`, `kostra`, `glossary` and `alerts`: one body as their JSON is) |
+| Command line | `wetterdienst values ... --format=compact`, the same of `stations`, `interpolate` and `summarize`, `wetterdienst providers --format=compact`, `wetterdienst coverage ... --format=compact`, `wetterdienst statistics ... --format=compact`, `wetterdienst station-ids ... --format=compact`, `wetterdienst history ... --format=compact`, `wetterdienst kostra ... --format=compact`, `wetterdienst glossary ... --format=compact`, `wetterdienst alerts ... --format=compact` |
+| Python | `ValuesResult.to_compact(with_metadata=False)`, the same of a stations result, an interpolated and a summarized one, or `to_format("compact")`; `ProvidersAnswer.to_compact()` of `wetterdienst.ui.providers.get_providers()`; `wetterdienst.io.compact.coverage_text(Request.discover(), network="provider/network")` for `coverage` (it has no result); `StatisticsResult.to_compact()` of `values().statistics(...)`; `StationIdSearchResult.to_compact()` of `wetterdienst.core.station_search.find_stations_by_id(...)`; `HistoryResult.to_compact()` of a history result and `stations.history().to_compact()` for the histories of every station; `DwdKostraResult.to_compact()` (or `to_format("compact")`) of `DwdKostraRequest(...).query()`; `wetterdienst.ui.core.get_glossary_compact(parameter=..., unit_type=..., limit=...)` for `glossary` (it has no result; it begins its own response, so a renamed name is told; `wetterdienst.io.compact.glossary_text(entries, warnings)` is the writer, the warnings an argument); `DwdWeatherAlertResult.to_compact()` of `DwdWeatherAlertRequest(...).query()`, or `to_format("compact")` |
+| MCP | the `values`, `stations`, `statistics`, `station_ids`, `kostra`, `history`, `glossary`, `alerts`, `interpolate`, `summarize`, `providers` and `coverage` tools, which answer `compact` when a call gives no `format` (their schemas say so); `format=json` asks for the JSON |
 
 On the live instance (2026-11-25) 264 hourly rows of one
 parameter are 50,258 characters of JSON and 6,623 of compact text (-87 %); 89 days of 14 parameters are 229,554 and
@@ -1078,6 +1078,140 @@ many of how many entries are returned and how to get the rest: for a JSON answer
 is over the budget is kept, and its note says how many entries are returned and left out. REST, the command line and
 Python are never cut.
 
+## Alerts
+
+`alerts` answers the weather warnings of DWD (CAP messages), one entry for each. A warning is mostly its polygon and the
+areas it is issued for (one for a coast lists 1,650 communes), and the rest is a few short fields and three texts. The
+compact text is a header, a table with a row for each warning and, for each warning that has any, a table of its
+area names, one of its warn cell ids, one of its `parameters`, one of its `translations` and one of its polygon, each keyed by the number of the
+warning's row.
+
+```text
+# wetterdienst-compact/1 alerts
+# provider: German Weather Service (dwd/alerts)
+# license: CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+# attribution: Source: Deutscher Wetterdienst
+# source: https://opendata.dwd.de/weather/alerts/cap
+# processing: Processed by wetterdienst: the provider's data was reshaped into a uniform table, and its units converted where they differ.
+# time: UTC
+# retrieved: 2026-12-05T14:15Z (source updated 2026-11-11T16:59Z)
+# producer: wetterdienst 0.203.0, doi 10.5281/zenodo.3960624
+# api_version: 1
+# schema_version: 1
+# request: granularity=community language=en latitude=54.3233 longitude=10.1228
+# snapshot: latest
+# warnings: none
+
+## alerts
+alert_id,event,event_code,severity,urgency,certainty,response_type,status,msg_type,category,groups,effective,onset,expires,sent,language,area_color,sender_name,web,contact,headline,description,instruction
+2.49.0.0.276.0.DWD.PVW.1794416340000.28ee6d60-058d-47a2-bf2d-b143a88f00fc.ENG,wind gusts,51,Minor,Immediate,Likely,Prepare,Actual,Alert,Met,WIND,2026-11-11T16:59Z,2026-11-12T11:00Z,2026-11-12T17:00Z,2026-11-11T16:59Z,en,255 235 59,Deutscher Wetterdienst,https://dwd.de/warnungen,Deutscher Wetterdienst,Official WARNING of WIND GUSTS,"There is a risk of wind gusts (level 1 of 4).\nMax. gusts: < 55 km/h; ...","Hazard(s) to expect: light objects flying through the air. \nRecommendations for what to do: ..."
+
+## area_names alert=1
+area_name
+Gemeinde Groß Kummerfeld
+Gemeinde Gönnebek
+...
+
+## warncell_ids alert=1
+warncell_id
+801060028
+801060026
+...
+
+## parameters alert=1
+name,value
+wind direction,west
+subsequent wind direction,north-west
+gusts,<55 [km/h]
+...
+
+## geometry alert=1
+# format: GeoJSON MultiPolygon in EPSG:4326, coordinates as longitude, latitude
+geometry
+"{\"type\":\"MultiPolygon\",\"coordinates\":[[[[10.1,54.3],...]]]}"
+
+# end rows=1
+```
+
+(cut at the dots; the Kiel message of `tests/provider/dwd/alerts/stubs.py`.) **What a reader needs of a warning is a cell of
+its row**: the `event`, `severity`, `urgency` and `certainty` (CAP's words), the `status`, the times `onset`, `expires` and
+`sent`, the `headline`, the `description` and the `instruction`, and the `alert_id`, none of which is lifted into an
+attribute of the table, whatever every row has. The other columns, as in `stations`, are left out where they are null in
+every row and are an attribute `# column: value` under the heading where a table of two or more rows has one value in every
+row (the sender, the contact, the language, the category and the colour, mostly). The columns are `alert_id`, `event`,
+`event_code`, `severity`, `urgency`, `certainty`, `response_type`, `status`, `msg_type`, `category`, `groups`, `effective`,
+`onset`, `expires`, `sent`, `language`, `area_color`, `sender_name`, `web`, `contact`, `references`, `headline`,
+`description` and `instruction`, the fields of the JSON. Every column is text (an `event_code` `51` is the text `51`),
+but the four times and `groups`, which are the words of DWD's groups joined by `|`. A time is in UTC, to the minute and
+with seconds only where there are some, `2026-11-12T11:00Z`, and is never a date, since a warning's times are not days. A
+long text is a JSON string on one line: a description's line break is `\n`, and a text that holds a comma, a quote or a
+character a line cannot hold is quoted as in every table.
+
+**The header** has the keys of `values` (`provider`, `license`, `attribution`, `source`, `processing`, `time` (`UTC`,
+always: the `retrieved`, `snapshot` and `timestamp` of the header are times too, whether or not a table holds one), `retrieved`
+with the date of DWD's newest warning as `source updated`, `producer`), `api_version` and `schema_version` (as for
+`providers`), `request`, `snapshot` and the warnings. `request` says what was asked as the call writes it:
+`granularity=community language=en`, and `timestamp=` (in UTC), `latitude=` and `longitude=` and `name=` where the request had them (a name with a
+space, a comma or a quote is a JSON string): the JSON has none of it, and the text of an answer with no warning says it. `snapshot` is the time DWD
+produced the snapshot (`timestamp` selects one of the last 48 hours), or `latest`, which is the `null` of the JSON. Every
+warning of the answer is a line of the header, `warning <code>: <message>`, or `warnings: none`: `no-alerts-for-place` (no
+warning of the snapshot is for the place, an answer and no error; `DwdWeatherAlertResult.to_compact()` writes it too, from the
+result, which carries the words of it, where the library has no response to record it in), for a tool `no-area-matched` (a `name` that is no area of any warning
+in force: no all-clear) and the note of a cut answer, `answer-truncated`. There is no `window` line, since an answer of
+this tool reads no window.
+
+**The tables of a warning** carry every field of the JSON that the row does not, each with `alert=<n>` in its heading,
+where `n` is the number of the warning's row in `alerts` (1 for the first):
+
+| Heading | Table |
+| --- | --- |
+| `area_names alert=<n>` and `warncell_ids alert=<n>` | the areas the warning is issued for, one table for each of the JSON's two lists (`area_names`, column `area_name`, and `warncell_ids`, column `warncell_id`), a row for each item in the order of the JSON. The two are **not paired**: the parser does not guarantee that the n-th name is the n-th cell (an area with two warn cells, or with no name, shifts the later positions), so the text does not write them side by side. A cut answer has those that match the `name` (names for a name, cells for an id), so one of the tables is missing. A list that is empty has no table |
+| `parameters alert=<n>` | DWD's own `name` and `value` pairs, in their order (a name may repeat: a wind direction may be given several times). A warning with none has no table |
+| `translations alert=<n>` | with `language=mul` the further languages of the message: `language` and the four texts that differ between them, `event`, `headline`, `description` and `instruction`, each written whole (where the JSON leaves one out, as it is the first block's, the text is that of the warning's row); a field of a translation besides the four (none in DWD's messages) is a column of its own, empty where it does not differ |
+| `geometry alert=<n>` | the polygon of the warning, one cell: the JSON text of its GeoJSON `MultiPolygon` (a quoted cell, `\"` for each quote: the six of the three strings of the GeoJSON, `type`, `MultiPolygon` and `coordinates`), under an attribute `# format:` that says its coordinates are WGS 84, longitude first. A warning for the sea has no polygon and no table |
+
+`tests/test_compact_alerts.py` and `tests/ui/test_compact_alerts.py` read the text back with a reader that shares no code
+with the writer and get the JSON field by field (the request, the snapshot, every field of every warning with its nulls,
+its areas, parameters, translations and polygon, the warnings, lists of areas of unequal length included); random answers with hostile text in every free field (an
+event, a headline, a description with line breaks, an area name, a parameter, a warning, a name) come back as they went
+in.
+
+**Not carried the way the JSON has it:** `retrieved_at` is the minute (the JSON has the microseconds), `data_updated_at` is the `source updated`
+of the same line, the producer's `repository` and `documentation` are not written (the same URLs for every answer of the library),
+the provider's `name_local`, `country` and `copyright` are not written either (the `provider` line has the English name, the
+`license` and the `attribution`), the `request` block of the metadata (`dwd/alerts`, no parameters, no window, no stations) is the `provider` line and the
+`request` line of what the call asked, and `counts` (no stations, the warnings) is the end line. The `crs` of the metadata is the `format` attribute of a `geometry`
+table. The times of a warning are in minutes; where the JSON has `.000000+00:00` the text has `Z`. The `snapshot` that is `null`
+is `latest`. A translation's four texts are written whole where the JSON leaves out the one that equals the first block's, and a warning's
+two lists of areas are one table. Everything else is in the text.
+
+| Call | tool JSON | tool compact | |
+| --- | --- | --- | --- |
+| a point in Kiel, 1 warning of 150 areas and one polygon (the case `alerts-kiel` of the benchmark, on the stub message) | 12,336 | 11,412 | -7 % |
+| a point in Kiel, 3 warnings | 34,391 | 32,027 | -7 % |
+| `name=Norderney` (27 areas, 13 polygons, and a warning for the sea) | 8,822 | 8,204 | -7 % |
+| `name=Ostfriesische` (the warning for the sea: no polygon, one area) | 2,392 | 1,704 | -29 % |
+| a point in Kiel, 1 warning for a coast (1,650 areas, 30 polygons: 203,284 characters of JSON whole, 195,997 of text; cut) | 2,987 | 2,130 | -29 % |
+| `name=Gemeinde`, 3 warnings for a coast (the areas capped at 25, cut) | 7,406 | 5,284 | -29 % |
+| no place, 80 warnings (cut: the JSON keeps 33, the text 61) | 39,775 | 39,739 | 61 against 33 warnings |
+
+(characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
+on, without the spaces the REST API writes. Measured over the real messages of `tests/provider/dwd/alerts/stubs.py`, served in
+place of DWD's snapshot, repeated with other identifiers and severities where more than three warnings are needed. A
+polygon is most of a warning whole and is written alike in both, so what is saved is the keys and the quotes of the
+fields and the lists, and the header's lifting of what the rows share, which is where the cut answers gain.)
+
+A tool's answer is cut to [the budget](mcp.md#the-size-of-an-answer) in the steps of the JSON's, measured on the text: 1. the
+answer as it is, where it fits; 2. every warning without its `geometry`, `area_names` and `warncell_ids` tables (for a `name`, the areas that match it are kept), the rest of the warning as it is; 3. for a `name` that
+matches many areas, only the first 25 of them for each warning; 4. as many of those warnings as fit, whole, the most
+severe first, then the most urgent, then the earliest onset. The note is the warning `answer-truncated` of the header: it says
+what is left out of each warning (the tables `geometry`, `area_names` and `warncell_ids`, in the words of the text), which warnings are returned and
+which are left out (the first eight by event and severity, then a count), and how to ask for a narrower answer (a place,
+or for a place a smaller one). Where not even one warning fits, the worst is kept and the note says so. A `name` that matches no area is
+`no-area-matched`, a header line beside `no-alerts-for-place`. Unlike the tools' lists of rows, it is not held to room for the note of a cut of it (GH-4525): it
+changes form when it is cut, as `coverage`'s does. The route, the command and Python are never cut.
+
+
 ## Reading it
 
 A reader needs the lines and the cells, and nothing else:
@@ -1091,7 +1225,7 @@ A reader needs the lines and the cells, and nothing else:
 4. ignore every key and every column you do not know.
 
 `tests/compact_reader.py` is such a reader, written from this page and sharing no code with the writer (it reads `values`,
-`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids`, `history`, `kostra` and `glossary`), and `wetterdienst.io.compact` is the writer.
+`stations`, `interpolate`, `summarize`, `providers`, `coverage`, `statistics`, `station_ids`, `history`, `kostra`, `glossary` and `alerts`), and `wetterdienst.io.compact` is the writer.
 
 The format is **not frozen**: its keys, its columns and the text of its notes may change in a minor release, announced
 in the changelog, with the version in the first line raised where a key or a column is renamed

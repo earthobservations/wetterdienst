@@ -189,7 +189,7 @@ def test_the_mcp_tool_refuses_a_name_of_only_whitespace() -> None:
 def test_the_mcp_tool_answers_an_empty_name_as_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """An empty argument is no filter, as it is for REST."""
     serve_snapshot(monkeypatch, CAP_COMMUNITY_KIEL, CAP_COMMUNITY_NORDERNEY)
-    result = _client_sees("alerts", {"name": ""})
+    result = _client_sees("alerts", {"name": "", "format": "json"})
     assert not result.is_error, result.content
     assert len(result.structured_content["result"]["alerts"]) == 2
 
