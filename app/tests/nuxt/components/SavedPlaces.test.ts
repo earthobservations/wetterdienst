@@ -1,4 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtState } from '#app'
 import SavedPlaces from '~/components/SavedPlaces.vue'
@@ -202,11 +203,31 @@ describe('the panel that manages the list', () => {
     expect(document.activeElement).toBe(action(0, 'remove'))
   })
 
-  it('closes where the last entry is removed, with the focus on the button', async () => {
+  it('closes where the last entry is removed, with the focus on the dropdown\'s button: the button of the panel is gone with the entry', async () => {
     const { wrapper } = await openPanel([], [hamburg])
+    action(0, 'remove').focus()
     action(0, 'remove').click()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(false))
     expect(status(wrapper)).toBe('Removed: Hamburg-Fuhlsbüttel.')
     expect(button(wrapper).text()).toBe('Saved places (0)')
+    // the focus is somewhere that is still there, and it is the button that remains
+    await vi.waitFor(() => expect(document.activeElement).toBe(button(wrapper).element))
+    expect(wrapper.find('[data-testid="saved-places-manage"]').exists()).toBe(false)
+  })
+
+  it('announces nothing where the entry that is the default is made the default again, and nothing changes', async () => {
+    const { wrapper, list } = await openPanel()
+    action(0, 'default').click()
+    await flushPromises()
+    expect(status(wrapper)).toBe('')
+    expect(list.defaultPlace.value?.name).toBe('Hamburg-Fuhlsbüttel')
+    // another entry is announced, and is the default
+    action(1, 'default').click()
+    await vi.waitFor(() => expect(status(wrapper)).toBe('Bad Tölz is now the default.'))
+    // and pressing it again says nothing more: the status is as it was, not told afresh
+    action(1, 'default').click()
+    await flushPromises()
+    expect(status(wrapper)).toBe('Bad Tölz is now the default.')
+    expect(list.defaultPlace.value?.name).toBe('Bad Tölz')
   })
 })

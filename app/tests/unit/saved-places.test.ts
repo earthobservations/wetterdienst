@@ -36,7 +36,8 @@ describe('reading the list', () => {
 
   it('reads what was kept, in the order it was kept in, with its default', () => {
     keep({ v: 1, default: 'b', places: [hamburg, toelz] })
-    expect(readSavedPlaces()).toEqual({ places: [hamburg, toelz], defaultId: 'b' })
+    // an entry kept without its own name has its name as it stands
+    expect(readSavedPlaces()).toEqual({ places: [{ ...hamburg, origin: hamburg.name }, { ...toelz, origin: toelz.name }], defaultId: 'b' })
   })
 
   it('leaves out an entry that is none (a missing field, a position that is no number, a station with no network) and a default that is not in the list', () => {
@@ -52,7 +53,12 @@ describe('reading the list', () => {
         null,
       ],
     })
-    expect(readSavedPlaces()).toEqual({ places: [hamburg], defaultId: null })
+    expect(readSavedPlaces()).toEqual({ places: [{ ...hamburg, origin: hamburg.name }], defaultId: null })
+  })
+
+  it('keeps the own name of a renamed entry with it, and cleans it as a name', () => {
+    keep({ places: [{ ...toelz, name: 'The mountains', origin: '  Bad\nTölz ' }] })
+    expect(readSavedPlaces().places[0]).toMatchObject({ name: 'The mountains', origin: 'Bad Tölz' })
   })
 
   it('keeps at most ten entries, and an id only once', () => {
@@ -109,17 +115,25 @@ describe('the take-over of the place `wd-place` kept before the list', () => {
     expect(localStorage.getItem(OLD_PLACE_STORAGE_KEY)).toBeNull()
   })
 
-  it('puts it before the entries the list has, and does it once: the second read finds nothing to take over', () => {
+  it('puts it at the end of a list the browser has (it never changes the order or the default), and does it once: the second read finds nothing to take over', () => {
+    keep({ default: 'b', places: [toelz] })
+    localStorage.setItem(OLD_PLACE_STORAGE_KEY, JSON.stringify(station))
+    expect(readSavedPlaces().places.map(place => place.name)).toEqual(['Bad Tölz', 'Hamburg-Fuhlsbüttel'])
+    expect(readSavedPlaces().places.map(place => place.name)).toEqual(['Bad Tölz', 'Hamburg-Fuhlsbüttel'])
+    expect(readSavedPlaces().defaultId).toBe('b')
+  })
+
+  it('takes nothing over in a read that follows another tab (a leftover of an older tab is looked at when a page starts)', () => {
     keep({ places: [toelz] })
     localStorage.setItem(OLD_PLACE_STORAGE_KEY, JSON.stringify(station))
-    expect(readSavedPlaces().places.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz'])
-    expect(readSavedPlaces().places.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz'])
+    expect(readSavedPlaces(false).places.map(place => place.name)).toEqual(['Bad Tölz'])
+    expect(localStorage.getItem(OLD_PLACE_STORAGE_KEY)).not.toBeNull()
   })
 
   it('does not add it twice where the list has it already, and removes `wd-place`', () => {
     keep({ places: [hamburg] })
     localStorage.setItem(OLD_PLACE_STORAGE_KEY, JSON.stringify(station))
-    expect(readSavedPlaces().places).toEqual([hamburg])
+    expect(readSavedPlaces().places).toEqual([{ ...hamburg, origin: hamburg.name }])
     expect(localStorage.getItem(OLD_PLACE_STORAGE_KEY)).toBeNull()
   })
 
@@ -170,6 +184,10 @@ describe('which place is which', () => {
     expect(samePlace(hamburg as never, asTown as never)).toBe(true)
     expect(samePlace(hamburg as never, { ...asTown, longitude: 10.1 } as never)).toBe(false)
     expect(samePlace(hamburg as never, { ...asTown, name: 'Elsewhere' } as never)).toBe(false)
+    // a rename changes the label and not the place: the own name is what is compared
+    const renamed = { ...toelz, name: 'The mountains', origin: 'Bad Tölz' }
+    expect(samePlace(renamed as never, toelz as never)).toBe(true)
+    expect(placeKey(renamed as never)).toBe(placeKey(toelz as never))
   })
 
   it('tells a station of this network from any other entry', () => {

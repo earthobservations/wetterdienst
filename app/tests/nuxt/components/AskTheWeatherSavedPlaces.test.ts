@@ -1,4 +1,5 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState } from '#app'
 import AskTheWeather from '~/components/AskTheWeather.vue'
@@ -21,14 +22,39 @@ const asked = (path: string) => requests.filter(request => request.path === path
 
 const ANDECHS = { station_id: '00125', name: 'Andechs-Rothenfeld', region: 'Bayern', latitude: 47.9794, longitude: 11.1888, elevation: 680, start_timestamp: null, end_timestamp: null }
 const HAMBURG = { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, elevation: 11, start_timestamp: null, end_timestamp: null }
+const DONAUESCHINGEN = { station_id: '00011', name: 'Donaueschingen (Landeplatz)', region: 'Baden-Württemberg', latitude: 47.9737, longitude: 8.5205, elevation: 680, start_timestamp: null, end_timestamp: null }
 /** Where the ranked request finds its nearest stations */
 let nearest: Array<typeof ANDECHS> = [ANDECHS]
+/** A request held back until the test lets it go: the ones its test says (`holds`), each with the gate it waits at and the signal that its answer was given */
+interface Held { matches: (query: URLSearchParams) => boolean, gate: Promise<void>, release: () => void, answered: boolean }
+const held: Held[] = []
+function hold(matches: Held['matches']): Held {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const entry: Held = { matches, gate, release, answered: false }
+  held.push(entry)
+  return entry
+}
+/** The stations by their id, as the ranked request does not ask for them */
+const byId: Record<string, unknown> = { '01975': HAMBURG }
 
-registerEndpoint('/api/stations', (event) => {
+registerEndpoint('/api/stations', async (event) => {
   const query = record(event, 'stations')
   if (query.get('network') === 'mosmix')
     return { stations: [] }
-  return { stations: nearest }
+  const id = query.get('stations')
+  if (id)
+    return { stations: byId[id] ? [byId[id]] : [] }
+  // the station nearest to Tuttlingen is Donaueschingen, anywhere else it is `nearest`
+  const answer = Math.abs(Number(query.get('longitude')) - 8.8186) < 0.01 ? [DONAUESCHINGEN] : nearest
+  const wait = held.find(entry => !entry.answered && entry.matches(query))
+  if (wait) {
+    await wait.gate
+    wait.answered = true
+  }
+  return { stations: answer }
 })
 registerEndpoint('/api/providers', () => providersAnswer())
 registerEndpoint('/api/values', (event) => {
@@ -66,11 +92,14 @@ async function choose(wrapper: Awaited<ReturnType<typeof mountAsk>>['wrapper'], 
 
 beforeEach(() => {
   nearest = [ANDECHS]
+  held.length = 0
   clearNuxtState('saved-places')
   clearNuxtState('place')
   usePlace().place.value = DEFAULT_PLACE
 })
 afterEach(() => {
+  // a request that a test left held is let go, so that no answer is left for the next test to meet
+  held.forEach(entry => entry.release())
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   clearNuxtData()
   requests.length = 0
@@ -157,7 +186,7 @@ describe('choosing an entry', () => {
     const { wrapper } = await mountAsk('/', [hamburgEntry, toelzEntry])
     await choose(wrapper, 'Bad Tölz')
     await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Bad Tölz', id: '00125' }))
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-station-line"]').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-station-line"]').text()).not.toBe(''))
     expect(wrapper.find('[data-testid="place-station-line"]').text()).toMatch(/^Read at Andechs-Rothenfeld \(00125\), the weather station nearest to Bad Tölz, [\d.,]+ km away\.$/)
     await vi.waitFor(() => expect(useRoute().fullPath).toContain('placeName=Bad'))
     expect(useRoute().fullPath).not.toContain('place=0')
@@ -175,7 +204,7 @@ describe('choosing an entry', () => {
     nearest = [{ ...ANDECHS, station_id: '00011', name: 'Donaueschingen', latitude: 47.97, longitude: 8.52 }]
     const { wrapper } = await mountAsk('/?ask=season', [toelzEntry])
     await choose(wrapper, 'Bad Tölz')
-    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-station-line"]').exists()).toBe(true))
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-station-line"]').text()).not.toBe(''))
     expect(wrapper.find('[data-testid="place-station-line"]').text()).toMatch(/^There is no weather station within 50 km of Bad Tölz\. The nearest, Donaueschingen \(00011\), is [\d.,]+ km away/)
     expect(wrapper.find('[data-testid="answer-verdict"]').exists()).toBe(false)
   })
@@ -197,5 +226,189 @@ describe('saving the place of the questions', () => {
     await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
     await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
     expect(items().some(entry => entry.textContent?.startsWith('Save '))).toBe(false)
+  })
+})
+
+// What puts a place on the page is one action at a time: the latest wins, and an answer of an earlier one is dropped whole. The requests are
+// held at a gate, never waited out: the answer of the held one is given, and is let reach the page, before the test looks.
+describe('a lookup that is overtaken', () => {
+  const tuttlingenEntry = { kind: 'town' as const, name: 'Tuttlingen', region: 'Baden-Württemberg, Germany', latitude: 47.9847, longitude: 8.8186 }
+  /** The point of a town's request: Bad Tölz's longitude is 11.5596, Tuttlingen's 8.8186 */
+  const atToelz = (query: URLSearchParams) => query.has('rank') && Math.abs(Number(query.get('longitude')) - 11.5596) < 0.01
+  const atPosition = (query: URLSearchParams) => query.get('rank') === '1'
+
+  /** Lets the held request go and the page take the answer: the answer was given, and what follows it (the fetch's own turns) has run */
+  async function releaseAndSettle(entry: Held) {
+    entry.release()
+    await vi.waitFor(() => expect(entry.answered).toBe(true))
+    await flushPromises()
+    await flushPromises()
+  }
+
+  it('does not overwrite a later choice from the list: A, then B, ends at B, with B in the link and A not the default', async () => {
+    const { wrapper, list } = await mountAsk('/', [hamburgEntry, toelzEntry, tuttlingenEntry])
+    const first = hold(atToelz)
+    await choose(wrapper, 'Bad Tölz')
+    await vi.waitFor(() => expect(asked('stations').some(request => atToelz(request.query))).toBe(true))
+    await choose(wrapper, 'Tuttlingen')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ name: 'Tuttlingen', id: '00011' }))
+    await vi.waitFor(() => expect(useRoute().fullPath).toContain('placeName=Tuttlingen'))
+
+    await releaseAndSettle(first)
+    expect(usePlace().place.value).toMatchObject({ name: 'Tuttlingen', id: '00011' })
+    expect(placeButton(wrapper).text()).toContain('Tuttlingen')
+    expect(useRoute().fullPath).toContain('placeName=Tuttlingen')
+    expect(useRoute().fullPath).not.toContain('Tölz')
+    // the entry that was overtaken is not the default, and no answer of it is told as a problem
+    expect(list.defaultPlace.value?.name).toBe('Tuttlingen')
+    expect(wrapper.find('[data-testid="town-problem"]').exists()).toBe(false)
+  })
+
+  it('does not overwrite a later pick of a station with the default town that the page started to look up', async () => {
+    const gate = hold(atToelz)
+    const list = useSavedPlaces()
+    list.save(toelzEntry)
+    list.save(hamburgEntry)
+    clearNuxtState('place')
+    const wrapper = await mountSuspended(AskTheWeather, { attachTo: document.body, route: '/?ask=rain' })
+    mounted.push(wrapper)
+    // the start: the town's name on the button and no question asked of the place before
+    expect(placeButton(wrapper).text()).toContain('Bad Tölz')
+    expect(wrapper.find('[data-testid="answer"]').exists()).toBe(false)
+
+    await choose(wrapper, 'Hamburg-Fuhlsbüttel')
+    await vi.waitFor(() => expect(usePlace().place.value.name).toBe('Hamburg-Fuhlsbüttel'))
+    // the reader has acted: the button names what was chosen, not the town that is still being looked up
+    expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel')
+    expect(placeButton(wrapper).text()).not.toContain('Bad Tölz')
+    await vi.waitFor(() => expect(useRoute().fullPath).toContain('place=01975'))
+
+    await releaseAndSettle(gate)
+    expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
+    expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel')
+    expect(useRoute().fullPath).toContain('place=01975')
+    expect(useRoute().fullPath).not.toContain('placeName')
+    expect(wrapper.find('[data-testid="question-rain"]').text()).toContain('Hamburg-Fuhlsbüttel')
+  })
+
+  describe('and "Use my location"', () => {
+    function mockBrowser() {
+      const getCurrentPosition = vi.fn((success: (position: unknown) => void) => success({ coords: { latitude: 53.6012, longitude: 10.0499 } }))
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition } })
+      Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: vi.fn(async () => ({ state: 'prompt' })) } })
+    }
+    beforeEach(() => {
+      clearNuxtState(['wd-location-position', 'wd-location-failure', 'wd-location-busy', 'wd-location-remember', 'wd-location-not-kept', 'wd-location-not-kept-count', 'wd-location-withdrawn', 'wd-location-checking', 'wd-location-loaded'])
+      mockBrowser()
+    })
+    afterEach(() => {
+      delete (navigator as any).geolocation
+      delete (navigator as any).permissions
+    })
+
+    it('does not overwrite the station of the position with a town that was looked up before it, and leaves the browser\'s entry of it as it was', async () => {
+      // the reader's position is remembered with the station it made
+      const made = { id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.63, longitude: 10, region: 'Hamburg', fromPosition: true }
+      localStorage.setItem('wd-location', JSON.stringify({ latitude: 53.6, longitude: 10.05 }))
+      localStorage.setItem('wd-place', JSON.stringify(made))
+      clearNuxtState('place')
+      clearNuxtState(['wd-location-position', 'wd-location-remember', 'wd-location-loaded'])
+      const { wrapper } = await mountAsk('/', [toelzEntry])
+      const town = hold(atToelz)
+      await choose(wrapper, 'Bad Tölz')
+      await vi.waitFor(() => expect(asked('stations').some(request => atToelz(request.query))).toBe(true))
+      await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+      // the position's own station (remembered, so kept in the browser) replaces the one the page started with
+      await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ fromPosition: true, id: '00125' }))
+      const kept = localStorage.getItem('wd-place')
+      expect(JSON.parse(kept!).id).toBe('00125')
+
+      await releaseAndSettle(town)
+      expect(usePlace().place.value).toMatchObject({ fromPosition: true, id: '00125' })
+      expect(placeButton(wrapper).text()).toContain('Andechs-Rothenfeld')
+      expect(localStorage.getItem('wd-place')).toBe(kept)
+      expect(wrapper.find('[data-testid="town-problem"]').exists()).toBe(false)
+    })
+
+    it('is overwritten by a choice made while it was looked up: the late answer of the position is dropped', async () => {
+      const { wrapper } = await mountAsk('/', [hamburgEntry])
+      const position = hold(atPosition)
+      await wrapper.find('[data-testid="use-my-location-button"]').trigger('click')
+      await vi.waitFor(() => expect(asked('stations').some(request => atPosition(request.query))).toBe(true))
+      await choose(wrapper, 'Hamburg-Fuhlsbüttel')
+      await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' }))
+
+      await releaseAndSettle(position)
+      expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
+      expect(usePlace().place.value.fromPosition).toBeUndefined()
+      expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel')
+      expect(wrapper.find('[data-testid="use-my-location-status"]').text()).toBe('')
+    })
+  })
+})
+
+describe('the name in a link', () => {
+  it('is the own name of the town, never the name the reader gave the entry, which the button shows', async () => {
+    const { wrapper, list } = await mountAsk('/', [toelzEntry])
+    list.rename(list.places.value[0]!.id, 'The mountains')
+    await choose(wrapper, 'The mountains')
+    await vi.waitFor(() => expect(usePlace().place.value).toMatchObject({ id: '00125', name: 'The mountains', origin: 'Bad Tölz' }))
+    await vi.waitFor(() => expect(useRoute().fullPath).toContain('placeName=Bad'))
+    expect(useRoute().fullPath).not.toContain('mountains')
+    expect(placeButton(wrapper).text()).toContain('The mountains')
+    // the link's town is the place already: it is not looked up again, and the label stays
+    const townLookups = () => asked('stations').filter(request => request.query.get('rank') === '20').length
+    const lookups = townLookups()
+    await navigateTo(`${useRoute().fullPath}&ask=rain`)
+    await flushPromises()
+    expect(townLookups()).toBe(lookups)
+    expect(placeButton(wrapper).text()).toContain('The mountains')
+  })
+
+  it('is the own name of a station of another network, and of a renamed town with its station known', async () => {
+    const mosmix = { ...mosmixEntry, origin: 'Bad Tölz forecast point', name: 'My forecast' }
+    const { wrapper } = await mountAsk('/', [mosmix, { ...toelzWithStation, name: 'Home', origin: 'Bad Tölz' }])
+    await choose(wrapper, 'My forecast')
+    await vi.waitFor(() => expect(useRoute().fullPath).toContain('placeName=Bad'))
+    expect(useRoute().fullPath).toContain('forecast')
+    expect(useRoute().fullPath).not.toContain('My')
+    await choose(wrapper, 'Home')
+    await vi.waitFor(() => expect(usePlace().place.value.name).toBe('Home'))
+    await vi.waitFor(() => expect(useRoute().fullPath).toContain('placeName=Bad'))
+    expect(useRoute().fullPath).not.toContain('Home')
+    expect(usePlace().place.value.origin).toBe('Bad Tölz')
+  })
+
+  it('does not make a place that the list has a new entry: a renamed one is still the same place', async () => {
+    const { wrapper, list } = await mountAsk('/', [hamburgEntry])
+    await choose(wrapper, 'Hamburg-Fuhlsbüttel')
+    list.rename(list.places.value[0]!.id, 'Home')
+    await vi.waitFor(() => expect(placeButton(wrapper).text()).toContain('Hamburg-Fuhlsbüttel'))
+    await wrapper.find('[data-testid="saved-places-button"]').trigger('keydown', { key: 'Enter' })
+    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
+    expect(items().some(entry => entry.textContent?.startsWith('Save '))).toBe(false)
+  })
+})
+
+describe('the station line of a town', () => {
+  it('is a polite status that is in the page from the start, and says which station and how far where the place is a town', async () => {
+    const { wrapper } = await mountAsk('/', [toelzEntry])
+    const line = wrapper.find('[data-testid="place-station-line"]')
+    expect(line.attributes('role')).toBe('status')
+    expect(line.text()).toBe('')
+    await choose(wrapper, 'Bad Tölz')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="place-station-line"]').text()).toMatch(/^Read at Andechs-Rothenfeld \(00125\)/))
+    // the same element, so that the change is announced
+    expect(wrapper.find('[data-testid="place-station-line"]').element).toBe(line.element)
+  })
+})
+
+describe('a town that has no station', () => {
+  it('is not the default: the entry that was not made the place stays as it was', async () => {
+    nearest = []
+    const { wrapper, list } = await mountAsk('/', [hamburgEntry, toelzEntry])
+    await choose(wrapper, 'Bad Tölz')
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="town-problem"]').exists()).toBe(true))
+    expect(list.defaultPlace.value?.name).toBe('Hamburg-Fuhlsbüttel')
   })
 })

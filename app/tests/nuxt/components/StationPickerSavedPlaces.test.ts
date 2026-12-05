@@ -1,5 +1,6 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { clearNuxtState } from '#app'
@@ -30,11 +31,15 @@ let byId: Record<string, unknown> = {}
 let failing = false
 /** An answer that is held back until the test lets it go: a lookup that is on its way */
 let hold: Promise<void> | null = null
+/** The held request was answered: its answer was given, and is on its way to the picker */
+let heldAnswered = false
 registerEndpoint('/api/stations', async (event) => {
   const query = new URL(event.path, 'http://localhost').searchParams
   requests.push(query)
-  if (hold)
+  if (hold) {
     await hold
+    heldAnswered = true
+  }
   if (failing)
     throw createError({ statusCode: 500 })
   const id = query.get('stations')
@@ -58,6 +63,7 @@ beforeEach(() => {
   byId = {}
   failing = false
   hold = null
+  heldAnswered = false
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -69,16 +75,22 @@ async function mountPage(props: Props = {}, saved: unknown[] = []) {
     list.save(place as never)
   const picked = ref<typeof stations>(props.selected ?? [])
   const places: unknown[] = []
+  /** Every pick the picker handed over, in order: an unchanged pick is none */
+  const updates: Array<typeof stations> = []
+  /** What a page holds that changes: the list of the stations and whether it is on its way */
+  const page = ref<{ stations: typeof stations, loading: boolean }>({ stations: props.stations ?? stations, loading: props.loading ?? false })
   const Host = defineComponent({
     setup: () => () => h(StationPicker as any, {
       'tool': 'explorer',
-      stations,
       'multiple': false,
       'network': NETWORK,
       locate,
       ...props,
+      'stations': page.value.stations,
+      'loading': page.value.loading,
       'selected': picked.value,
       'onUpdate:selected': (value: typeof stations) => {
+        updates.push(value)
         picked.value = value
       },
       'onUpdate:place': (place: unknown) => places.push(place),
@@ -86,7 +98,7 @@ async function mountPage(props: Props = {}, saved: unknown[] = []) {
   })
   const wrapper = await mountSuspended(Host, { attachTo: document.body })
   onTestFinished(() => wrapper.unmount())
-  return { wrapper, picked, places, list }
+  return { wrapper, picked, places, list, updates, page }
 }
 
 const dropdown = (wrapper: VueWrapper) => wrapper.find('[data-testid="saved-places-button"]')
@@ -125,11 +137,14 @@ describe('a saved station of the picker\'s own network', () => {
   })
 
   it('is added to the stations picked where the picker takes several, once', async () => {
-    const { wrapper, picked } = await mountPage({ multiple: true, selected: [berlin] }, [savedStation(hamburg), savedStation(berlin)])
+    const { wrapper, picked, updates } = await mountPage({ multiple: true, selected: [berlin] }, [savedStation(hamburg), savedStation(berlin)])
     await choose(wrapper, 'Hamburg-Fuhlsbüttel')
     await vi.waitFor(() => expect(picked.value.map(station => station.station_id)).toEqual(['00433', '01975']))
     await choose(wrapper, 'Hamburg-Fuhlsbüttel')
-    await new Promise(resolve => setTimeout(resolve, 30))
+    // the second choice is over (nothing it waits for is asynchronous: the list is in hand), and handed nothing
+    await flushPromises()
+    expect(updates).toHaveLength(1)
+    expect(result(wrapper)).toBe('Picked Hamburg-Fuhlsbüttel.')
     expect(picked.value.map(station => station.station_id)).toEqual(['00433', '01975'])
   })
 
@@ -236,10 +251,14 @@ describe('a town, or a station of another network', () => {
     await choose(wrapper, 'Babelsberg')
     await choose(wrapper, 'Hamburg-Fuhlsbüttel')
     await vi.waitFor(() => expect(picked.value.map(station => station.station_id)).toEqual(['01975']))
+    // the held answer is given and let reach the picker before the test looks: it is the one that must change nothing
     release()
-    await new Promise(resolve => setTimeout(resolve, 50))
+    await vi.waitFor(() => expect(heldAnswered).toBe(true))
+    await flushPromises()
+    await flushPromises()
     expect(picked.value.map(station => station.station_id)).toEqual(['01975'])
     expect(result(wrapper)).toBe('Picked Hamburg-Fuhlsbüttel.')
+    expect(problem(wrapper).exists()).toBe(false)
   })
 })
 
@@ -282,5 +301,82 @@ describe('saving what the picker shows', () => {
     await vi.waitFor(() => expect(dropdown(wrapper).text()).toBe('Saved places (1)'))
     const second = await mountPage({ tool: 'forecast' })
     expect(dropdown(second.wrapper).text()).toBe('Saved places (1)')
+  })
+})
+
+describe('the list of the picker that is on its way (the stripes)', () => {
+  it('is waited for: no station is told as none near while the list loads, and the entry is applied once the list is in', async () => {
+    const { wrapper, picked, page } = await mountPage({ locate: 'list' }, [babelsberg])
+    page.value = { stations: [], loading: true }
+    await flushPromises()
+    await choose(wrapper, 'Babelsberg')
+    await flushPromises()
+    expect(problem(wrapper).exists()).toBe(false)
+    expect(result(wrapper)).toBe('Loading stations …')
+    expect(picked.value).toEqual([])
+    // the list arrives
+    page.value = { stations, loading: false }
+    await vi.waitFor(() => expect(picked.value.map(station => station.station_id)).toEqual(['03987']))
+    expect(result(wrapper)).toMatch(/^Nearest station to Babelsberg: Potsdam \(03987\)/)
+    expect(problem(wrapper).exists()).toBe(false)
+    expect(requests).toEqual([])
+  })
+
+  it('is waited for where the list is fetched again (the source or the kind changed) and still holds the old stations', async () => {
+    const { wrapper, picked, page } = await mountPage({ locate: 'list' }, [babelsberg])
+    page.value = { stations: [hamburg], loading: true }
+    await flushPromises()
+    await choose(wrapper, 'Babelsberg')
+    await flushPromises()
+    // not taken from the list of the source before
+    expect(picked.value).toEqual([])
+    expect(problem(wrapper).exists()).toBe(false)
+    page.value = { stations, loading: false }
+    await vi.waitFor(() => expect(picked.value.map(station => station.station_id)).toEqual(['03987']))
+  })
+
+  it('is no longer waited for once the reader chose another entry: the late list applies the last choice only', async () => {
+    const { wrapper, picked, page } = await mountPage({ locate: 'list' }, [babelsberg, savedStation(hamburg)])
+    page.value = { stations: [], loading: true }
+    await flushPromises()
+    await choose(wrapper, 'Babelsberg')
+    await choose(wrapper, 'Hamburg-Fuhlsbüttel')
+    page.value = { stations, loading: false }
+    await vi.waitFor(() => expect(picked.value.map(station => station.station_id)).toEqual(['01975']))
+    await flushPromises()
+    expect(picked.value.map(station => station.station_id)).toEqual(['01975'])
+  })
+
+  it('says the list could not be loaded where it failed, and not that no station is near', async () => {
+    const { wrapper, picked } = await mountPage({ locate: 'list', stations: [], error: true }, [babelsberg])
+    await choose(wrapper, 'Babelsberg')
+    await vi.waitFor(() => expect(problem(wrapper).text()).toBe('Failed to load stations. Try reopening the picker.'))
+    expect(picked.value).toEqual([])
+  })
+})
+
+describe('the name a place has in the page\'s link', () => {
+  it('is its own name where the page is handed the entry as a place (the forecast), never the name the reader gave it', async () => {
+    const renamed = { ...babelsberg, name: 'My town', origin: 'Babelsberg' }
+    const { wrapper, places } = await mountPage({ places: true }, [renamed])
+    await choose(wrapper, 'My town')
+    await vi.waitFor(() => expect(places).toHaveLength(1))
+    expect(places[0]).toMatchObject({ name: 'Babelsberg' })
+  })
+
+  it('is the same place as an entry that was renamed: the town the page shows is not offered to be saved again', async () => {
+    const renamed = { ...babelsberg, name: 'My town', origin: 'Babelsberg' }
+    const { wrapper } = await mountPage({ places: true, place: { name: 'Babelsberg', region: 'Brandenburg', latitude: 52.39, longitude: 13.09 } }, [renamed])
+    await dropdown(wrapper).trigger('keydown', { key: 'Enter' })
+    await vi.waitFor(() => expect(items().length).toBeGreaterThan(0))
+    expect(items().some(entry => entry.textContent?.startsWith('Save '))).toBe(false)
+  })
+
+  it('is kept with a saved place as its own name', async () => {
+    const { wrapper, list } = await mountPage({ selected: [potsdam] })
+    await save(wrapper, 'Save Potsdam')
+    await vi.waitFor(() => expect(list.places.value).toHaveLength(1))
+    list.rename(list.places.value[0]!.id, 'Work')
+    expect(list.places.value[0]).toMatchObject({ name: 'Work', origin: 'Potsdam' })
   })
 })

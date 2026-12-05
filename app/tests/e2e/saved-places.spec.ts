@@ -175,5 +175,15 @@ test.describe('Ask the weather', () => {
     await expect(panel).toHaveCount(0)
     await expect(page.getByTestId('saved-places-manage')).toBeFocused()
     expect((await keptPlaces(page)).map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Work'])
+
+    // the name given to an entry is the reader's label: shown on the page, never in the link, which carries the town's own name
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: /^Hamburg-Fuhlsbüttel/ }).click()
+    await expect(page).toHaveURL(/place=01975/)
+    await openMenu(page)
+    await page.getByRole('menuitem', { name: /^Work/ }).click()
+    await expect(page.getByTestId('place-button')).toContainText('Work')
+    await expect(page).toHaveURL(/placeName=Tuttlingen/)
+    expect(page.url()).not.toContain('Work')
   })
 })

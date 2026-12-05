@@ -27,6 +27,7 @@ const status = ref('')
 const manageOpen = ref(false)
 const panelId = useId()
 const manageButton = ref<{ $el: HTMLElement } | null>(null)
+const menuButton = ref<{ $el: HTMLElement } | null>(null)
 const root = ref<HTMLElement | null>(null)
 
 /** What an entry is, in a line: a town or a station (with its network), and where it lies */
@@ -129,6 +130,9 @@ async function moveEntry(entry: SavedPlace, step: -1 | 1) {
 }
 
 function makeDefault(entry: SavedPlace) {
+  // the default already: nothing changes, so nothing is announced
+  if (entry.id === defaultId.value)
+    return
   setDefault(entry.id)
   status.value = t('savedPlaces.nowDefault', { name: entry.name })
 }
@@ -145,8 +149,9 @@ async function removeEntry(entry: SavedPlace) {
     target.focus()
   }
   else {
+    // the last entry went and the panel with it, and the button of the panel too: the dropdown's button is what remains
     manageOpen.value = false
-    manageButton.value?.$el.focus()
+    menuButton.value?.$el.focus()
   }
 }
 
@@ -168,6 +173,7 @@ watch(() => places.value.length, (count) => {
     <div class="flex flex-wrap items-center gap-2">
       <UDropdownMenu :items="menuItems" :modal="false" :content="{ align: 'start' }" :ui="{ content: 'min-w-64 max-w-[calc(100vw-2rem)]' }">
         <UButton
+          ref="menuButton"
           type="button"
           color="neutral"
           variant="outline"

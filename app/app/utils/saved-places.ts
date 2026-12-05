@@ -43,6 +43,11 @@ export interface SavedPlaceDraft {
   kind: 'town' | 'station'
   /** The name shown: the town's or the station's own, or the one the reader gave it */
   name: string
+  /**
+   * The town's or the station's own name, which a rename leaves as it was: it is what an address carries (`placeName`), never the reader's label,
+   * and what tells a place from another. Where an entry has none (a draft, an entry kept without one) it is `name`.
+   */
+  origin?: string
   region: string | null
   latitude: number
   longitude: number
@@ -82,7 +87,12 @@ export function cleanName(text: string): string {
 export function placeKey(place: SavedPlaceDraft): string {
   if (place.kind === 'station' && place.station)
     return `station:${place.station.provider}/${place.station.network}/${place.station.id}`
-  return `town:${place.name.toLowerCase()}|${place.latitude.toFixed(3)},${place.longitude.toFixed(3)}`
+  return `town:${originOf(place).toLowerCase()}|${place.latitude.toFixed(3)},${place.longitude.toFixed(3)}`
+}
+
+/** The own name of a place: what a link carries, whatever the reader called it */
+export function originOf(place: Pick<SavedPlaceDraft, 'name' | 'origin'>): string {
+  return place.origin ?? place.name
 }
 
 /** Whether an entry is a station of this network: it is then selected as it is, where any other entry has its position used */
@@ -96,7 +106,7 @@ export function isStationOf(place: SavedPlaceDraft, network: { provider: string,
  */
 export function samePlace(a: SavedPlaceDraft, b: SavedPlaceDraft): boolean {
   return placeKey(a) === placeKey(b)
-    || (a.name.toLowerCase() === b.name.toLowerCase() && a.latitude.toFixed(3) === b.latitude.toFixed(3) && a.longitude.toFixed(3) === b.longitude.toFixed(3))
+    || (originOf(a).toLowerCase() === originOf(b).toLowerCase() && a.latitude.toFixed(3) === b.latitude.toFixed(3) && a.longitude.toFixed(3) === b.longitude.toFixed(3))
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string'
@@ -127,10 +137,13 @@ function readEntry(raw: unknown): SavedPlace | null {
     station = { provider: held.provider, network: held.network, id: held.id }
   }
   const nearest = entry.kind === 'town' ? readNearest(entry.nearest) : undefined
+  // an entry kept before the own name was kept with it is its own name as it stands
+  const origin = isText(entry.origin) && cleanName(entry.origin) ? cleanName(entry.origin) : name
   return {
     id: entry.id,
     kind: entry.kind,
     name,
+    origin,
     region: isText(entry.region) ? entry.region : null,
     latitude: entry.latitude,
     longitude: entry.longitude,
@@ -209,19 +222,24 @@ function oldPlace(): SavedPlaceDraft | null {
 }
 
 /**
- * The list the browser keeps. The first time it is read, the place `wd-place` kept becomes its first entry and `wd-place` is removed, so that the
- * browser keeps one list (GH-4618). Where the take-over cannot be kept (the storage refuses, or the list is full already) `wd-place` stays and is
- * taken over at the next read; the entry is in the list the visit holds either way, and no entry is ever dropped to make room.
+ * The list the browser keeps. With `takeOver` (the read that starts a page, once) the place `wd-place` kept before the list was is taken over into
+ * it and `wd-place` is removed, so that the browser keeps one list (GH-4618): as the first entry where the browser has no list yet, at the end of the
+ * list where it has one (a `wd-place` that a tab of an older version wrote later never changes the order or the default). A place the list has
+ * already is not added twice. Where the take-over cannot be kept (the storage refuses it, or the list is full: no entry is dropped to make room)
+ * `wd-place` stays as it is and is looked at again by the next page that starts; it is never used as a place, and never overrides the default. A read
+ * that follows another tab (`takeOver` false) takes nothing over.
  */
-export function readSavedPlaces(): SavedPlaceList {
-  const list = readList() ?? { places: [], defaultId: null }
-  const old = oldPlace()
+export function readSavedPlaces(takeOver = true): SavedPlaceList {
+  const hadList = readList()
+  const list = hadList ?? { places: [], defaultId: null }
+  const old = takeOver ? oldPlace() : null
   if (!old)
     return list
   const known = list.places.some(entry => placeKey(entry) === placeKey(old))
   if (!known && list.places.length >= SAVED_PLACES_MAX)
     return list
-  const next: SavedPlaceList = known ? list : { ...list, places: [{ id: newPlaceId(), ...old }, ...list.places] }
+  const entry: SavedPlace = { id: newPlaceId(), origin: old.name, ...old }
+  const next: SavedPlaceList = known ? list : { ...list, places: hadList ? [...list.places, entry] : [entry] }
   if (writeSavedPlaces(next)) {
     try {
       localStorage.removeItem(OLD_PLACE_STORAGE_KEY)

@@ -279,7 +279,8 @@ const resolving = ref(false)
 const found = ref('')
 const lookupProblem = ref('')
 let lookup = 0
-// what choosing a saved place came to (GH-4618): its own lookup, which the reader's position does not drop and does not take
+// what choosing a saved place came to (GH-4618): its own lookup. The reader's position drops it, as it drops the position's, so that only the
+// latest of the two lands
 const savedStatus = ref('')
 const savedProblem = ref('')
 let savedLookup = 0
@@ -372,7 +373,7 @@ async function onPosition(point: Point) {
 const saveCandidates = computed<SavedPlaceDraft[]>(() => {
   const drafts: SavedPlaceDraft[] = []
   if (props.place)
-    drafts.push({ kind: 'town', name: props.place.name, region: props.place.region, ...pinnedPosition(props.place.latitude, props.place.longitude) })
+    drafts.push({ kind: 'town', name: props.place.name, origin: props.place.name, region: props.place.region, ...pinnedPosition(props.place.latitude, props.place.longitude) })
   const network = props.network
   if (network) {
     for (const station of props.selected) {
@@ -381,6 +382,7 @@ const saveCandidates = computed<SavedPlaceDraft[]>(() => {
       drafts.push({
         kind: 'station',
         name: station.name ?? station.station_id,
+        origin: station.name ?? station.station_id,
         region: station.region ?? null,
         ...pinnedPosition(station.latitude, station.longitude),
         station: { provider: network.provider, network: network.network, id: station.station_id },
@@ -401,6 +403,16 @@ async function stationById(id: string): Promise<S | null> {
   return answer.stations?.find(station => station.station_id === id) ?? null
 }
 
+/** The entry chosen while the list the picker holds (`locate` is `'list'`) is on its way: it is applied once the list is in, never told as having no station near */
+let waitingForList: { entry: SavedPlace, ticket: number } | null = null
+watch(() => props.loading, (now) => {
+  const waiting = waitingForList
+  if (now || !waiting || waiting.ticket !== savedLookup)
+    return
+  waitingForList = null
+  void onChoose(waiting.entry)
+})
+
 async function onChoose(entry: SavedPlace) {
   const mine = ++savedLookup
   lookup++
@@ -409,6 +421,17 @@ async function onChoose(entry: SavedPlace) {
   lookupProblem.value = ''
   savedStatus.value = ''
   savedProblem.value = ''
+  waitingForList = null
+  // the list is the picker's own and is on its way (first load, or fetched again as the source or the kind changed): what it will hold is not known yet
+  if (props.locate === 'list' && props.loading) {
+    waitingForList = { entry, ticket: mine }
+    savedStatus.value = t('stationSelection.loading')
+    return
+  }
+  if (props.locate === 'list' && props.error) {
+    savedProblem.value = t('stationSelection.loadError')
+    return
+  }
   try {
     // a station of this network is this picker's own: picked as it is
     if (isStationOf(entry, props.network)) {
@@ -424,7 +447,7 @@ async function onChoose(entry: SavedPlace) {
     // a town, or a station of another network (or one this list does not have): its position, for the nearest station of this one.
     // A page that finds the stations near a place itself is handed the place
     if (props.places) {
-      emit('update:place', { id: `saved:${entry.id}`, name: entry.name, kind: 'town', region: entry.region, latitude: entry.latitude, longitude: entry.longitude })
+      emit('update:place', { id: `saved:${entry.id}`, name: entry.origin ?? entry.name, kind: 'town', region: entry.region, latitude: entry.latitude, longitude: entry.longitude })
       return
     }
     if (!props.locate) {

@@ -48,7 +48,7 @@ export function useSavedPlaces() {
     const name = cleanName(draft.name)
     if (!name)
       return 'exists'
-    commit({ ...list.value, places: [...list.value.places, { ...draft, name, id: newPlaceId() }] })
+    commit({ ...list.value, places: [...list.value.places, { ...draft, name, origin: cleanName(draft.origin ?? draft.name), id: newPlaceId() }] })
     return 'saved'
   }
 
@@ -87,11 +87,11 @@ export function useSavedPlaces() {
     commit({ ...list.value, defaultId: id })
   }
 
-  /** Another tab changed the list: this one follows what the browser keeps (the take-over of `wd-place` is not asked for again) */
+  /** Another tab changed the list: this one follows what the browser keeps (a `wd-place` that appears meanwhile is not taken over before the next page starts) */
   function onStorage(event: StorageEvent) {
     if (event.key !== null && event.key !== SAVED_PLACES_STORAGE_KEY)
       return
-    list.value = readSavedPlaces()
+    list.value = readSavedPlaces(false)
   }
   if (import.meta.client && getCurrentScope()) {
     window.addEventListener('storage', onStorage)

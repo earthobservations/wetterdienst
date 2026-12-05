@@ -64,14 +64,29 @@ describe('the first read', () => {
     expect(localStorage.getItem(SAVED_PLACES_STORAGE_KEY)).toBeNull()
   })
 
-  it('keeps the position\'s station in `wd-place` with remember, and takes it out where another place replaces it', () => {
+  it('keeps the position\'s station in `wd-place` with remember, and leaves it there where another place is chosen: no place of a link or a choice writes or deletes it', () => {
     const { setPlace } = usePlace()
     const here = { id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.63, longitude: 10, region: 'Hamburg', fromPosition: true }
     setPlace(here)
     expect(JSON.parse(localStorage.getItem(PLACE_STORAGE_KEY)!)).toMatchObject({ id: '01975', fromPosition: true })
     setPlace(here, false)
     setPlace({ id: '00433', name: 'Berlin-Tempelhof', latitude: 52.47, longitude: 13.4, region: 'Berlin' })
-    expect(localStorage.getItem(PLACE_STORAGE_KEY)).toBeNull()
+    expect(JSON.parse(localStorage.getItem(PLACE_STORAGE_KEY)!)).toMatchObject({ id: '01975', fromPosition: true })
+  })
+
+  it('never takes a leftover `wd-place` that is no position\'s for the place: the list\'s default is, and a full list leaves the leftover alone', () => {
+    const saved = fresh()
+    saved.save(hamburg)
+    for (let index = 1; index < SAVED_PLACES_MAX; index++)
+      saved.save(town(index))
+    localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify({ id: '00183', name: 'Arkona', latitude: 54.68, longitude: 13.43, region: null }))
+    clearNuxtState('saved-places')
+    clearNuxtState('place')
+    const again = useSavedPlaces()
+    expect(again.places.value).toHaveLength(SAVED_PLACES_MAX)
+    // it is still there for the next page that starts, and is no place
+    expect(localStorage.getItem(PLACE_STORAGE_KEY)).not.toBeNull()
+    expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
   })
 })
 

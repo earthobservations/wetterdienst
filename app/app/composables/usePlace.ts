@@ -9,12 +9,15 @@ import { nearestReporting, PLACE_REACH_KM } from '~/utils/place-stations'
  *
  * Where it starts (GH-4618): the station that the reader's own position made, if the browser keeps one (`wd-place`, only for that:
  * the position is no entry of the list), else the default entry of the reader's saved places (`useSavedPlaces`), else Kiel,
- * which the questions name. A link that names a place (`/?place=02564`) takes that one for the visit; the list is not written
- * by it. The place the reader chose before the list was is taken over into it, once (`readSavedPlaces`).
+ * which the questions name. A link that names a place (`/?place=02564`) takes that one for the visit; it writes nothing, neither the list nor
+ * the browser's entry of the position's station. The place the reader chose before the list was is taken over into it (`readSavedPlaces`); a
+ * leftover `wd-place` that is not the position's is never used as the place.
  */
 export interface Place {
   id: string
   name: string
+  /** The town's or station's own name where `name` is the reader's label for it (a renamed entry of the saved places, GH-4618): what a link carries */
+  origin?: string
   latitude: number
   longitude: number
   region: string | null
@@ -66,13 +69,14 @@ function stored(): Place | null {
  * nearest to it with it. Null otherwise (a town saved in another tool, a station of another network): the page looks up its own station.
  */
 export function placeOfEntry(entry: SavedPlace): Place | null {
+  const origin = entry.origin && entry.origin !== entry.name ? { origin: entry.origin } : {}
   if (entry.kind === 'station') {
     return entry.station?.provider === PLACE_NETWORK.provider && entry.station.network === PLACE_NETWORK.network
-      ? { id: entry.station.id, name: entry.name, latitude: entry.latitude, longitude: entry.longitude, region: entry.region }
+      ? { id: entry.station.id, name: entry.name, ...origin, latitude: entry.latitude, longitude: entry.longitude, region: entry.region }
       : null
   }
   return entry.nearest
-    ? { id: entry.nearest.id, name: entry.name, region: entry.region, latitude: entry.latitude, longitude: entry.longitude, town: { station: entry.nearest } }
+    ? { id: entry.nearest.id, name: entry.name, ...origin, region: entry.region, latitude: entry.latitude, longitude: entry.longitude, town: { station: entry.nearest } }
     : null
 }
 
@@ -81,8 +85,14 @@ export function draftOfPlace(place: Place): SavedPlaceDraft | null {
   if (place.fromPosition)
     return null
   if (place.town)
-    return { kind: 'town', name: place.name, region: place.region, latitude: place.latitude, longitude: place.longitude, nearest: place.town.station }
-  return { kind: 'station', name: place.name, region: place.region, latitude: place.latitude, longitude: place.longitude, station: { provider: PLACE_NETWORK.provider, network: PLACE_NETWORK.network, id: place.id } }
+    return { kind: 'town', name: place.name, ...(place.origin ? { origin: place.origin } : {}), region: place.region, latitude: place.latitude, longitude: place.longitude, nearest: place.town.station }
+  return { kind: 'station', name: place.name, ...(place.origin ? { origin: place.origin } : {}), region: place.region, latitude: place.latitude, longitude: place.longitude, station: { provider: PLACE_NETWORK.provider, network: PLACE_NETWORK.network, id: place.id } }
+}
+
+/** The station of the reader's own position that the browser keeps (`wd-place`): the only place it keeps there; any other entry is a leftover and never the place */
+function positionStation(): Place | null {
+  const kept = stored()
+  return kept?.fromPosition ? kept : null
 }
 
 /** A station as a place, or null where it has no name or no position to ask about */
@@ -119,27 +129,24 @@ export function townTooFar(place: Pick<Place, 'town'>): boolean {
 }
 
 export function usePlace() {
-  // the list is read first: it takes over the place `wd-place` held, which `stored()` then no longer finds
+  // the list is read first: it takes over the place `wd-place` held, which is then removed
   const { defaultPlace } = useSavedPlaces()
   /** The place the browser keeps for the reader: the station of the position, else the default entry (where it needs no request), else Kiel */
-  const kept = () => stored() ?? (defaultPlace.value ? placeOfEntry(defaultPlace.value) : null) ?? DEFAULT_PLACE
+  const kept = () => positionStation() ?? (defaultPlace.value ? placeOfEntry(defaultPlace.value) : null) ?? DEFAULT_PLACE
   const place = useState<Place>('place', () => kept())
 
   /**
    * Makes `next` the place, for this visit. Only the station nearest to the reader's own position (GH-3651) is kept in the
-   * browser (`wd-place`), and only where `keep` is true: the reader ticked "remember". Any other place is the visit's;
-   * the reader keeps it by saving it to the list (GH-4618). A place that replaces the position's station takes its entry
-   * out, as before.
+   * browser (`wd-place`), and only where `keep` is true: the reader ticked "remember". Any other place, from a link, the search or the
+   * list, writes nothing (the reader keeps it by saving it to the list, GH-4618), and takes nothing out: the position's station
+   * stays kept until the position is forgotten.
    */
   function setPlace(next: Place, keep = true) {
     place.value = next
-    if (!keep)
+    if (!keep || !next.fromPosition)
       return
     try {
-      if (next.fromPosition)
-        localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(next))
-      else if (stored()?.fromPosition)
-        localStorage.removeItem(PLACE_STORAGE_KEY)
+      localStorage.setItem(PLACE_STORAGE_KEY, JSON.stringify(next))
     }
     catch {}
   }
