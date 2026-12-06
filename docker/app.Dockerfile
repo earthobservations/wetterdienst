@@ -50,6 +50,13 @@ COPY app/shared ./shared
 COPY app/nuxt.config.ts ./
 # the files the icon scan of the build reads, which the config imports (GH-3527)
 COPY app/icon-scan.ts ./
+# the documentation (GH-3419): the collection of Nuxt Content, and the pages `modules/docs` converts, which it reads from `../docs` of
+# the app (`/docs` here), with the three files of the repository's root that pages include (README, LICENSE, CHANGELOG). What
+# `uv run poe docs:generate` writes (the API reference, the parameter glossary) is not here: the image has no Python, and the pages
+# that need it say so. Where it comes from is an open decision of that issue.
+COPY app/content.config.ts ./
+COPY docs /docs
+COPY README.md LICENSE.md CHANGELOG.md /
 
 RUN pnpm run build
 

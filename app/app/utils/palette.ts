@@ -93,6 +93,7 @@ export const GROUP_ORDER = [
   'measurement',
   'method',
   'glossary',
+  'docs',
   'settings',
   'station-ids-icao',
   'theme',
@@ -120,6 +121,7 @@ export const GROUP_LIMITS: Record<string, number> = {
   measurement: 3,
   method: 3,
   glossary: 4,
+  docs: 5,
   settings: 3,
   project: 3,
 }

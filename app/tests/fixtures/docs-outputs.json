@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "pages": {
+    "usage/page.md": [
+      { "index": 0, "line": 5, "hash": "d287bb7f9d15abdc", "output": "1", "error": null },
+      { "index": 1, "line": 12, "hash": "0000000000000000", "output": "stale", "error": null },
+      { "index": 2, "line": 20, "hash": "d287bb7f9d15abdc", "output": "", "error": "NoInternetError: down" },
+      { "index": 3, "line": 28, "hash": "d287bb7f9d15abdc", "output": "┌───┐\n│ a │\n```\nfenced\n```", "error": null }
+    ]
+  }
+}

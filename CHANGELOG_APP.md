@@ -77,6 +77,11 @@ Types of changes:
 
 ### Changed
 
+- `[REST API]` Swagger UI is at `/docs/rest-api/reference`, which the home page's "REST API" link opens;
+  `/docs` still serves it, for the links that are out there, until the documentation's home takes that
+  address. The documentation's pages are in the app at `/docs/<page>` as well, and as Markdown at
+  `/docs/<page>.md` (with `/llms.txt` and `/llms-full.txt`), not linked from the pages yet; it stays at
+  Read the Docs until then (GH-3419)
 - `[Ask the weather]` The place chosen on the home page (in its place search or the command palette),
   or named by a link, is no longer kept in the browser by itself: the place the page starts at is the
   default of the saved places, and a place that is to stay is saved to the list with the dropdown.

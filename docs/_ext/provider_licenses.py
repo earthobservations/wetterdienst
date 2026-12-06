@@ -14,6 +14,9 @@ provider left out of the page quietly would be a worse page than none.
 
 The licence column links the page of the licence, or of the provider's own terms where it has no licence of its own,
 so the link check of the docs (``uv run poe "docs:linkcheck"``) reaches each of them.
+
+The table is made by ``provider_licenses_markdown``, which knows nothing of Sphinx: the directive parses its text, and the
+generator of the app's pages (``docs/_gen/generate.py``, GH-3419) writes it.
 """
 
 from __future__ import annotations
@@ -21,19 +24,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from docutils import nodes
 from sphinx.errors import ExtensionError
 from sphinx.util.docutils import SphinxDirective
 
 from wetterdienst.api import Wetterdienst
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from docutils import nodes
     from sphinx.application import Sphinx
 
     from wetterdienst.model.metadata import LicenseModel, MetadataModel, ProviderTerms
 
 _COLUMNS = ("Provider", "Networks", "Licence", "Credit line")
-_WIDTHS = (18, 14, 32, 36)
 
 
 @dataclass(frozen=True)
@@ -108,18 +112,42 @@ def license_rows() -> list[LicenseRow]:
     return sorted(rows, key=lambda row: row.name_english.casefold())
 
 
-def _text(value: str | None, *, missing: str) -> nodes.paragraph:
-    """Write a cell of plain text, which is never read as markup; `missing` stands for a null."""
-    paragraph = nodes.paragraph()
-    paragraph += nodes.Text(value if value else missing)
-    return paragraph
+#: the characters of a cell that Markdown would read as markup: the text of a provider is text, never markup
+_MARKUP = str.maketrans({char: f"\\{char}" for char in "\\`*_[]<>{}|&~"})
 
 
-def _entry(*children: nodes.Node) -> nodes.entry:
-    entry = nodes.entry()
-    for child in children:
-        entry += child
-    return entry
+def _cell(value: str | None, *, missing: str = "") -> str:
+    """Write a cell of plain text on one line, which is never read as markup; `missing` stands for a null."""
+    return " ".join((value if value else missing).split()).translate(_MARKUP)
+
+
+def _licence_cell(row: LicenseRow) -> str:
+    """Link the licence, to its text or to the provider's own terms, with its name where an identifier stands for it."""
+    if row.license is None:
+        return _cell(None, missing="None stated by the provider")
+    cell = f"[{_cell(row.licence_label)}](<{row.license.url}>)"
+    # the name beside an identifier that stands for it, which the identifier alone does not tell
+    if row.license.spdx_id:
+        cell += f" - {_cell(row.license.name)}"
+    return cell
+
+
+def provider_licenses_markdown(rows: Sequence[LicenseRow] | None = None) -> str:
+    """Write the licence and the credit line of every provider as a Markdown table.
+
+    The provider is a link of the page to its own page, which keeps its clauses: relative to the folder of
+    ``docs/data/provider/licenses.md``, which is where the table stands.
+    """
+    lines = [f"| {' | '.join(_COLUMNS)} |", f"| {' | '.join('---' for _ in _COLUMNS)} |"]
+    for row in license_rows() if rows is None else rows:
+        cells = (
+            f"[{_cell(row.name_english)}]({row.provider}/index.md)",
+            _cell(", ".join(row.networks)),
+            _licence_cell(row),
+            _cell(row.attribution, missing="None stated"),
+        )
+        lines.append(f"| {' | '.join(cells)} |")
+    return "\n".join(lines) + "\n"
 
 
 class ProviderLicensesDirective(SphinxDirective):
@@ -128,46 +156,9 @@ class ProviderLicensesDirective(SphinxDirective):
     has_content = False
     option_spec: ClassVar[dict[str, Any]] = {}
 
-    def _licence_cell(self, row: LicenseRow) -> nodes.entry:
-        if row.license is None:
-            return _entry(_text(None, missing="None stated by the provider"))
-        link = nodes.paragraph()
-        reference = nodes.reference("", "", internal=False, refuri=row.license.url)
-        reference += nodes.Text(row.licence_label)
-        link += reference
-        cell = _entry(link)
-        # the name beside an identifier that stands for it, which the identifier alone does not tell
-        if row.license.spdx_id:
-            cell += _text(row.license.name, missing="")
-        return cell
-
-    def _provider_cell(self, row: LicenseRow) -> nodes.entry:
-        # the provider's own page, which keeps its clauses: a link of the markdown, resolved from this page's folder
-        return _entry(*self.parse_text_to_nodes(f"[{row.name_english}]({row.provider}/index.md)"))
-
     def run(self) -> list[nodes.Node]:
         """Build the table from the metadata of every network."""
-        table = nodes.table()
-        tgroup = nodes.tgroup(cols=len(_COLUMNS))
-        table += tgroup
-        for width in _WIDTHS:
-            tgroup += nodes.colspec(colwidth=width)
-        head = nodes.thead()
-        tgroup += head
-        head_row = nodes.row()
-        head += head_row
-        for title in _COLUMNS:
-            head_row += _entry(_text(title, missing=""))
-        body = nodes.tbody()
-        tgroup += body
-        for row in _ROWS if _ROWS is not None else license_rows():
-            line = nodes.row()
-            line += self._provider_cell(row)
-            line += _entry(_text(", ".join(row.networks), missing=""))
-            line += self._licence_cell(row)
-            line += _entry(_text(row.attribution, missing="None stated"))
-            body += line
-        return [table]
+        return self.parse_text_to_nodes(provider_licenses_markdown(_ROWS))
 
 
 #: the rows, collected once in the process that builds, before Sphinx forks the workers that read the pages in

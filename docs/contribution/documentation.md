@@ -111,6 +111,25 @@ uv run pytest tests/test_docs.py tests/test_docs_samples.py            # offline
 uv run pytest -m remote tests/test_docs_samples.py                     # runs the Python samples
 ```
 
+### The pages in the app
+
+The app converts the same Markdown (GH-3419; the pages are at Read the Docs until its documentation takes over). Nothing it
+reads is committed:
+
+```bash
+uv run poe "docs:generate"   # the API reference, the parameter glossary and the tables, into .docs-generated/
+cd app && pnpm install && pnpm dev    # the pages are at http://localhost:4000/docs/usage/restapi
+```
+
+An edit of a page needs a restart of `pnpm dev`. Where `.docs-generated/` is not there, the pages that need it say so. Every
+link, anchor, `{term}`, `{ref}` and generated page of every page is checked, as Sphinx's build does, by
+`pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts` (with `WD_DOCS_STRICT=1`, as `docs.yml` runs it, a page that
+asks for a generated page that is not there fails it too). A link to another page is a relative path of the file, as above;
+the generator writes `docs:library/core.md#anchor` for the objects of the API reference, which is the same from the root of
+`docs/`. The outputs of the `{code-cell}` blocks are what `WD_DOCS_RECORD=.docs-generated/outputs.json uv run pytest -m remote
+tests/test_docs_samples.py -k record` writes (release and weekly); the app shows the recorded output where the cell's code is
+still the code that printed it.
+
 ## Changelog
 
 An entry in `CHANGELOG.md` is for a page that stated something wrong, not for a new or reorganised page.

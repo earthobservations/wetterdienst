@@ -410,7 +410,7 @@ describe('text files that are none', () => {
     expect(await answer(path, 'HEAD')).toMatchObject({ statusCode: 404 })
   })
 
-  it.each(['/sitemap.xml', '/robots.txt', '/third-party-licenses.txt', '/sitemap.xml?x=1', '/', '/about', '/explorer', '/api/values', '/openapi.json', '/icon.svg'])('lets %s through', async (path) => {
+  it.each(['/sitemap.xml', '/robots.txt', '/third-party-licenses.txt', '/llms.txt', '/llms-full.txt', '/__nuxt_content/docs/sql_dump.txt?v=1', '/sitemap.xml?x=1', '/', '/about', '/explorer', '/api/values', '/openapi.json', '/icon.svg'])('lets %s through', async (path) => {
     expect(await answer(path)).toBeUndefined()
   })
 

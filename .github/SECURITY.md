@@ -85,8 +85,9 @@ memory, CPU and outbound connections; the cache directory; the browser of an app
 2. *REST API and MCP* (`wetterdienst restapi`; `/mcp` is the same app, stateless: `initialize` returns an
    `Mcp-Session-Id` that is neither stored nor checked, and is no credential; present with the `[mcp]` extra). The
    caller is anonymous and untrusted. Every route of `/api` is a `GET`.
-3. *The app* (`app/`). Its Nuxt server proxies `/api`, `/mcp`, `/docs` and `/openapi.json` to the backend at
-   `NUXT_API_BASE`; the browser calls its own origin only. It holds no secret.
+3. *The app* (`app/`). Its Nuxt server proxies `/api`, `/mcp` and `/openapi.json` to the backend at
+   `NUXT_API_BASE`, and serves Swagger UI (`/docs/rest-api/reference`, `/docs`) and the documentation's pages (`/docs/...`)
+   from its own files; the browser calls its own origin only. It holds no secret.
 4. *Upstream providers.* Their addresses are fixed in the provider's code, but for the links a few of them follow and
    the redirects any of them answers with, both held to the provider's own hosts (see [Upstream data](#upstream-data));
    what they send is data, never trusted.

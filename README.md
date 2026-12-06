@@ -20,6 +20,8 @@
   <a href="https://doi.org/10.5281/zenodo.3960624"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.3960624.svg" alt="Citation reference"/></a>
 </p>
 
+<!-- docs-app-start -->
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/readme-stripes.png" alt="Warming stripes for Hohenpeißenberg, Germany: one stripe per year from 1781 to 2025, blue for cold years and red for warm ones" width="640" height="80"/>
   <br/>

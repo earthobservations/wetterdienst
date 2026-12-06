@@ -217,7 +217,7 @@ describe('index Page', () => {
     // plain text and the wording assertions passed anyway
     const chips = wrapper.findAll('a').map(a => `${a.attributes('href')} ${a.text()}`)
     expect(chips).toContain('https://pypi.org/project/wetterdienst/ pip install wetterdienst')
-    expect(chips).toContain('/docs REST API')
+    expect(chips).toContain('/docs/rest-api/reference REST API')
     expect(chips).toContain('/mcp/v1 MCP')
     expect(text).toContain('Also for developers')
     // and the parameters lead somewhere that explains them
