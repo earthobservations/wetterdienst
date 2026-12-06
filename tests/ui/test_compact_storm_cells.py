@@ -411,10 +411,9 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     schema = tool.input_schema["properties"]["format"]
     assert schema["enum"] == ["json", "geojson", "csv", "compact"]
     assert schema["default"] == "compact"
-    assert "Default of this tool: compact" in schema["description"]
     assert "chart" not in schema["description"].lower()
     description = " ".join((tool.description or "").split())
-    assert "Compact text by default (format=json for the JSON): tables `cells` and `track`." in description
+    assert "Compact text: tables `cells` and `track`." in description
     assert len(tool.description) < 4096
     rest = {p["name"]: p for p in restapi.app.openapi()["paths"]["/api/v1/storm-cells"]["get"]["parameters"]}
     assert rest["format"]["schema"]["default"] == "json"

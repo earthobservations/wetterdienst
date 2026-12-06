@@ -54,9 +54,11 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: default is the compact text and that an answer over the budget is cut: 129 more, and 16,928 with the sentence of
 #: `alerts` that says its default is the compact text and where the areas of a warning are: 119 more, and 17,009 with
 #: the sentence of `storm_cells` that says its default is the compact text and which its tables are: 81 more, and 17,088
-#: with the sentence of `issues` that says its default is the compact text: 79 more, GH-4622).
+#: with the sentence of `issues` that says its default is the compact text: 79 more, GH-4622; 16,397 once the 14
+#: descriptions stopped saying "Answers compact text by default (format=json for the JSON)", which the server's
+#: instructions say once: 691 fewer, GH-4622).
 #: Raise it only for a rule a model needs
-CEILING = 17_088
+CEILING = 16_397
 
 #: Claude Code cuts a description at this many characters
 CLAUDE_CODE_CUT = 4096
@@ -142,7 +144,7 @@ _RULES: dict[str, tuple[str, ...]] = {
         "last `raw:<text>` token",
         "the last row of its compact table",
         "the last item of its group, not of the array",
-        "pass format=json for the JSON",
+        "In the compact text, flags are the table's default",
         "cut to 40,000 characters",
         "`metadata.search`",
         "`max_rows`",

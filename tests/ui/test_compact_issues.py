@@ -347,9 +347,9 @@ def test_the_tool_schema_offers_the_text_as_its_default() -> None:
     schema = tool.input_schema["properties"]["format"]
     assert schema["enum"] == ["json", "compact"]
     assert schema["default"] == "compact"
-    assert schema["description"] == "Default of this tool: compact; pass json only when the JSON is needed."
+    assert schema["description"] == "`compact` is a table of the runs."
     description = " ".join((tool.description or "").split())
-    assert description.endswith("Answers compact text (a table `issues`) by default; format=json for the JSON.")
+    assert description.endswith("Compact text: a table `issues`.")
     rest = {p["name"]: p for p in app.openapi()["paths"]["/api/v1/issues"]["get"]["parameters"]}
     assert rest["format"]["schema"]["default"] == "json"
 

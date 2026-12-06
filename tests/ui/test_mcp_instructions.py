@@ -86,6 +86,27 @@ def test_the_instructions_stay_compact() -> None:
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 
 
+def test_the_instructions_name_the_tools_that_do_not_answer_compact_text_by_default() -> None:
+    """The instructions say "All tools but `auth` answer compact": the exceptions come from the registered tools.
+
+    A tool answers compact text by default if its `format` has `compact` as its default; a tool with no `format`
+    (`auth`) answers a small JSON object. A new tool that answers otherwise makes this fail, until the line of the
+    instructions names it.
+    """
+    exceptions = {
+        name
+        for name, tool in _tools().items()
+        if tool.input_schema.get("properties", {}).get("format", {}).get("default") != "compact"
+    }
+    assert exceptions == {"auth"}
+    flat = " ".join(INSTRUCTIONS.split())
+    assert "All tools but `auth` answer compact" in flat
+    # what the compact text is, said once here and in no tool
+    for rule in ("empty cell = null", "(warnings too)", "unit in column line"):
+        assert rule in flat, rule
+    assert INSTRUCTIONS.count("compact") == 1
+
+
 def test_the_instructions_are_shown_whole_by_claude_code() -> None:
     """Claude Code passes a server's instructions on cut at about 4,096 characters, marked `[truncated]` (GH-4319).
 

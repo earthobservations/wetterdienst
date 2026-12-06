@@ -101,6 +101,8 @@ The endpoints of the server itself (`/api/version`, `/api/settings`, the index a
 The server gives the assistant a block of `instructions`: the workflow (find the station, then read its values),
 which tool not to reach for first (`interpolate` and `summarize` introduce an error and are for an explicit
 request), how a parameter is written (`daily/climate_summary/temperature_air_mean_2m`) and how to read a result.
+They say once, for all tools, what the compact text is: every tool but `auth` answers it unless a call passes
+another `format`, and the tools' own descriptions do not repeat that (GH-4622).
 The instructions and the descriptions of the tools are written for agents and are improved without a new version.
 
 The same two steps serve a network of any `kind` (`observation`, `forecast`, ...), for a place given by coordinates as
