@@ -29,6 +29,7 @@ export function useSiteSearch() {
 
   const pages = shallowRef<SearchIndex | null>(null)
   const glossary = shallowRef<SearchIndex | null>(null)
+  const docs = shallowRef<SearchIndex | null>(null)
   const chips = shallowRef<readonly Chip[]>([])
   /** True from the opening until the index of the pages is there: what is typed meanwhile is searched when it is */
   const loading = ref(true)
@@ -77,9 +78,21 @@ export function useSiteSearch() {
     }
   }
 
+  /** GH-3419 prototype: the sections of the documentation, an index built with the app (`modules/docs-proto`), one file for every language (the pages are English) */
+  async function loadDocs() {
+    try {
+      const index = await $fetch<SearchIndex>('/_docs/search.json', { retry: 0 })
+      if (!closed)
+        docs.value = index
+    }
+    catch {
+      // the documentation is searched where its index could be loaded
+    }
+  }
+
   onMounted(async () => {
     const labels = loadPages()
-    await Promise.all([labels, loadChips(), loadGlossary(labels)])
+    await Promise.all([labels, loadChips(), loadGlossary(labels), loadDocs()])
     loading.value = false
   })
 
@@ -90,5 +103,7 @@ export function useSiteSearch() {
     findPages: (query: string): Hit[] => pages.value ? bestPerTarget(searchIndex(pages.value, query)) : [],
     /** The entries of the glossary that answer the query, best first */
     findGlossary: (query: string): Hit[] => glossary.value ? searchIndex(glossary.value, query) : [],
+    /** The sections of the documentation that answer the query, best first (GH-3419 prototype) */
+    findDocs: (query: string): Hit[] => docs.value ? searchIndex(docs.value, query) : [],
   }
 }
