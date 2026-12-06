@@ -9,7 +9,7 @@ const PAGE = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wetterdienst REST API</title>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
-<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="stylesheet" href="/_swagger-ui/swagger-ui.css">
 </head>
 <body>
