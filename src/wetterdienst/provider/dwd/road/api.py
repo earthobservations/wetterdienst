@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
 from functools import reduce
@@ -44,6 +46,10 @@ log = logging.getLogger(__name__)
 #: the stamp a road file carries, exactly as long as `%y%m%d%H%M` reads. Ten and not "ten or
 #: more": a longer run anywhere else in the name would otherwise be captured instead of this
 DATE_REGEX = r"-(\d{10})-"
+#: where the groups publish, a directory each (`<group>/`)
+_REPORTS_URL = "https://opendata.dwd.de/weather/weather_reports/road_weather_stations/"
+#: a file of no more than this holds no report, see https://github.com/earthobservations/wetterdienst/issues/1526
+_EMPTY_REPORT_BYTES = 142
 TIME_COLUMNS = ("year", "month", "day", "hour", "minute")
 
 
@@ -407,6 +413,23 @@ def _identity(columns: dict[int, str]) -> pl.Expr:
     the one it has, and there is no second value for the coalesce to choose wrongly between.
     """
     return pl.coalesce([pl.col(column) for _rank, column in sorted(columns.items())])
+
+
+def _station_ids_of_report(content: bytes) -> list[str]:
+    """Give the ids of the stations that one road report holds a subset of, each once, in the order of the file.
+
+    The id is `shortStationName`, a field of five characters that some groups fill from the left and `FN` from the
+    right (`' V164'`), so it is stripped here and in `values`, or the station would be told by two names.
+    """
+    import pdbufr  # noqa: PLC0415
+
+    with bufr_file(content) as path:
+        df = pdbufr.read_bufr(path, "data", flat=True)
+    ranked = _columns_by_rank(df.columns, {"shortStationName"})
+    if df.empty or "shortStationName" not in ranked:
+        return []
+    ids = pl.from_pandas(df).select(_identity(ranked["shortStationName"]).cast(pl.String).str.strip_chars())
+    return ids.to_series().filter(ids.to_series().str.len_chars() > 0).unique(maintain_order=True).to_list()
 
 
 def _contested(columns: dict[int, str]) -> pl.Expr:
@@ -812,7 +835,7 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
         # files may be empty, see https://github.com/earthobservations/wetterdienst/issues/1526
         # -> those files had only 142 bytes
         # -> skip empty files with equal or less size
-        files = [file for file in files if file.nbytes > 142]
+        files = [file for file in files if file.nbytes > _EMPTY_REPORT_BYTES]
         return self._parse_dwd_road_weather_data(files, parameters)
 
     def _parse_dwd_road_weather_data(
@@ -940,7 +963,8 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
             _log_dropped_sensors(df, ranked, replicated, ranks, chosen, file.url)
         rows = (
             df.select(
-                _identity(ranked["shortStationName"]).cast(pl.String).alias("station_id"),
+                # stripped, as the station list has it: `FN` pads an id of four characters to the left (`' V164'`)
+                _identity(ranked["shortStationName"]).cast(pl.String).str.strip_chars().alias("station_id"),
                 pl.concat_str(
                     exprs=[
                         # through `Int64` rather than straight to `String`: a subset that carries
@@ -1020,6 +1044,8 @@ class DwdRoadRequest(TimeseriesRequest):
     _endpoint = (
         "https://www.dwd.de/DE/leistungen/opendata/help/stationen/sws_stations_xls.xlsx?__blob=publicationFile&v=11"
     )
+    # the layout of the sheet DWD published until 2026-12-03 (`Tabelle1`), which has the station's group and a flag for
+    # one out of operation. It is read as before if DWD brings it back (GH-4633)
     _column_mapping: ClassVar = {
         "Kennung": "station_id",
         "GMA-Name": "name",
@@ -1035,6 +1061,22 @@ class DwdRoadRequest(TimeseriesRequest):
         "GDS-Verzeichnis": "station_group",
         "außer Betrieb (gemeldet)": "has_file",
     }
+    # the layout of the sheet `Gesamt` of the workbook DWD saved on 2026-12-04. It has no group (taken from the latest
+    # report of each group directory, `_station_groups`), no flag for a station out of operation, no `Streckenlage` and
+    # no kilometre: `road_surroundings_type` and `road_sector` are null. Its coordinates are written with a decimal
+    # point or a comma, row by row. The sheet `Export` of the same workbook has a copy of the old header as its first
+    # row and no `Streckenbelag`, so it is not taken for it
+    _column_mapping_gesamt: ClassVar = {
+        "Kennung": "station_id",
+        "Name": "name",
+        "Bundesland  ": "region",
+        "Straße / Fahrtrichtung": "road_name",
+        "Streckentyp": "road_type",
+        "Streckenbelag": "road_surface_type",
+        "Breite": "latitude",
+        "Länge": "longitude",
+        "Höhe": "elevation",
+    }
     # the dtypes of the columns the stations schema does not have: the sheet is read as text, and the codes of the
     # road, which are the network's own columns, are the numbers in it
     _dtypes: ClassVar = {
@@ -1047,24 +1089,93 @@ class DwdRoadRequest(TimeseriesRequest):
         "has_file": pl.Utf8,
     }
 
-    def _station_sheet(self, workbook: BytesIO) -> pl.DataFrame:
-        """Give the sheet of the workbook that holds the stations, whatever DWD calls it.
+    def _station_sheet(self, workbook: BytesIO) -> tuple[pl.DataFrame, dict[str, str]]:
+        """Give the sheet of the workbook that holds the stations, whatever DWD calls it, and its column mapping.
 
         DWD has named it `Tabelle1`, and a rename of the sheet (GH-4633) took the network down, so the sheet is the
-        one whose header has every column of `_column_mapping`. A workbook with no such sheet is an `UpstreamError`
-        that names the sheets and the columns that are missing from the nearest of them.
+        first one whose header has every column of one of the two layouts, the current one before the old one. A
+        workbook with no such sheet is a `MetaFileFormatError` that names the sheets and the columns that are missing
+        from the nearest of them.
         """
         sheets = pl.read_excel(source=workbook, sheet_id=0, infer_schema_length=0)
-        expected = set(self._column_mapping)
-        for sheet in sheets.values():
-            if expected <= set(sheet.columns):
-                return sheet
+        layouts = (self._column_mapping_gesamt, self._column_mapping)
+        for layout in layouts:
+            for sheet in sheets.values():
+                if set(layout) <= set(sheet.columns):
+                    return sheet, layout
         msg = f"the workbook of the road weather stations has no sheet with the expected header: sheets {list(sheets)}"
         if sheets:
-            nearest_name, nearest = max(sheets.items(), key=lambda item: len(expected & set(item[1].columns)))
-            missing = [column for column in self._column_mapping if column not in nearest.columns]
+            nearest_name, nearest, layout = max(
+                ((name, sheet, layout) for name, sheet in sheets.items() for layout in layouts),
+                key=lambda item: len(set(item[2]) & set(item[1].columns)),
+            )
+            missing = [column for column in layout if column not in nearest.columns]
             msg += f"; the nearest, {nearest_name!r}, lacks the columns {missing}"
         raise MetaFileFormatError(msg)
+
+    def _station_groups(self) -> pl.DataFrame:
+        """Give the group of each station that reports, from the latest report of each group directory.
+
+        The workbook of 2026-12-04 has no group, which names the directory a station's reports are read from. A group
+        directory holds its reports and a `LATEST` alias of the newest one (`FN` has two, one for each of the files
+        it publishes), whose name carries a state code and so is found from the listing, not built. A station
+        belongs to the directory its report was read from, whatever the file is called (`HJ` holds `DWKK_LATEST-HH`).
+        A directory with no such file (`DF`, `HS`, `JH`, ... are empty today) lists no station.
+        """
+        from typing import cast  # noqa: PLC0415
+
+        settings = cast("Settings", self.settings)
+        groups = list(DwdRoadStationGroup)
+        with ThreadPoolExecutor(max_workers=8, thread_name_prefix="dwd-road-groups") as pool:
+            listings = list(
+                pool.map(
+                    lambda group: contextvars.copy_context().run(
+                        list_remote_files_fsspec,
+                        urljoin(_REPORTS_URL, f"{group.value}/"),
+                        settings,
+                        CacheExpiry.METAINDEX,
+                    ),
+                    groups,
+                ),
+            )
+        latest: list[tuple[DwdRoadStationGroup, str]] = []
+        for group, files in zip(groups, listings, strict=True):
+            urls = [file for file in files if "LATEST" in file.rsplit("/", 1)[-1]]
+            if not urls:
+                note = " (it may be temporarily unavailable)" if group in TEMPORARILY_UNAVAILABLE_STATION_GROUPS else ""
+                log.info(f"No LATEST report in {group.value}, so it lists no station{note}")
+            latest.extend((group, url) for url in urls)
+        downloaded = download_files(
+            urls=[url for _group, url in latest],
+            cache_dir=settings.cache_dir,
+            ttl=CacheExpiry.METAINDEX,
+            client_kwargs=settings.fsspec_client_kwargs,
+            cache_disable=settings.cache_disable,
+            use_certifi=settings.use_certifi,
+        )
+        rows: list[dict[str, str]] = []
+        for (group, url), file in zip(latest, downloaded, strict=True):
+            if isinstance(file.content, Exception):
+                # a file DWD has withdrawn since it listed it is no station; anything else is an outage and no group
+                if file.status == HTTPStatus.NOT_FOUND:
+                    log.warning(f"The latest report {url} of {group.value} is gone, so it lists no station")
+                    continue
+                file.raise_if_exception()
+                continue
+            # as `values` has it: a file of no more than 142 bytes holds no report (GH-1526)
+            if file.nbytes <= _EMPTY_REPORT_BYTES:
+                continue
+            rows.extend(
+                {"station_id": station_id, "station_group": group.value}
+                for station_id in _station_ids_of_report(file.content.read())
+            )
+        df = pl.DataFrame(rows, schema={"station_id": pl.String, "station_group": pl.String})
+        twice = df.filter(pl.col("station_id").is_duplicated()).get_column("station_id").unique()
+        if not twice.is_empty():
+            log.warning(
+                f"{twice.len()} stations report in more than one group, the first is taken: {twice.head(5).to_list()}"
+            )
+        return df.unique(subset="station_id", keep="first", maintain_order=True)
 
     def _all(self) -> pl.LazyFrame:
         from typing import cast  # noqa: PLC0415
@@ -1081,12 +1192,29 @@ class DwdRoadRequest(TimeseriesRequest):
         file.raise_if_exception()
         if isinstance(file.content, Exception):
             return pl.LazyFrame()
-        df = self._station_sheet(file.content)
-        df = df.rename(mapping=self._column_mapping)
-        df = df.select(pl.col(col) for col in self._column_mapping.values())
-        df = df.filter(
-            pl.col("has_file").ne("x") & pl.col("station_group").ne("0") & pl.col("station_id").is_not_null(),
-        )
+        sheet, layout = self._station_sheet(file.content)
+        df = sheet.rename(mapping=layout)
+        df = df.select(pl.col(col) for col in layout.values())
+        if layout is self._column_mapping:
+            df = df.filter(
+                pl.col("has_file").ne("x") & pl.col("station_group").ne("0") & pl.col("station_id").is_not_null(),
+            )
+        else:
+            # the group is what the reports say: a station that reports in none is not listed, nor is one that reports
+            # and is not in the sheet (named in the log: the sheet gives the position)
+            require_bufr("The station list of the DWD road weather stations")
+            groups = self._station_groups()
+            df = df.filter(pl.col("station_id").is_not_null()).with_columns(pl.col("station_id").str.strip_chars())
+            unlisted = groups.filter(~pl.col("station_id").is_in(df.get_column("station_id").implode()))
+            if not unlisted.is_empty():
+                log.info(
+                    f"{unlisted.height} stations report and are not in the station list of DWD, which gives their "
+                    f"position, so they are not listed: {unlisted.get_column('station_id').head(10).to_list()}",
+                )
+            df = df.join(groups, on="station_id", how="inner").with_columns(
+                pl.lit(None, dtype=pl.String).alias("road_sector"),
+                pl.lit(None, dtype=pl.String).alias("road_surroundings_type"),
+            )
         df = df.with_columns(
             pl.col("longitude").str.replace(",", "."),
             pl.col("latitude").str.replace(",", "."),
@@ -1101,6 +1229,6 @@ class DwdRoadRequest(TimeseriesRequest):
                 pl.col("road_surface_type"),
             ),
         )
-        df = df.with_columns(pl.col(col).cast(dtype) for col, dtype in self._dtypes.items())
+        df = df.with_columns(pl.col(col).cast(dtype) for col, dtype in self._dtypes.items() if col in df.columns)
         # the flag only filtered the rows above; it is no station column
-        return df.drop("has_file").lazy()
+        return df.drop("has_file", strict=False).lazy()
