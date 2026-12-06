@@ -931,6 +931,47 @@ def _admit_text_answer(operation: dict[str, Any]) -> None:
     content["schema"] = {"anyOf": [schema, {"type": "string"}]}
 
 
+#: the keywords of a schema whose value is a map from a name to a schema: the keys are names, never keywords, so an
+#: option that is called `title` keeps it
+_SCHEMA_MAPS = frozenset({"properties", "patternProperties", "$defs", "definitions", "dependentSchemas"})
+#: the keywords whose value is data of the schema (a value an option may take), not a schema
+_SCHEMA_DATA = frozenset({"default", "enum", "const", "example", "examples"})
+
+
+def _without_titles(schema: Any) -> Any:  # noqa: ANN401
+    """Give a schema without the `title` of any schema in it, at every depth (GH-4318).
+
+    FastAPI gives every option a `title` that only repeats its name (`"title": "Latitude"`, `"Wmo Id"`): in the input
+    schema of a tool that is 186 titles and 3,678 characters of the context of every client, for nothing a model reads,
+    since the name is the key beside it. `title` is an annotation, never a rule: no type, enum, default, bound or
+    `required` changes, and the descriptions stay. The names of `properties` and the data of a `default` or an `enum`
+    are not schemas, so a name or a value that is `title` stays. Only the tools' copy loses them: the REST document,
+    `/openapi.json` and the OpenAPI snapshot, keep theirs.
+    """
+    if isinstance(schema, list):
+        return [_without_titles(member) for member in schema]
+    if not isinstance(schema, dict):
+        return schema
+    slim: dict[str, Any] = {}
+    for keyword, value in schema.items():
+        if keyword == "title" and isinstance(value, str):
+            continue
+        if keyword in _SCHEMA_DATA:
+            slim[keyword] = value
+        elif keyword in _SCHEMA_MAPS and isinstance(value, dict):
+            slim[keyword] = {name: _without_titles(member) for name, member in value.items()}
+        else:
+            slim[keyword] = _without_titles(value)
+    return slim
+
+
+def _drop_titles(parameter: dict[str, Any]) -> None:
+    """Take the `title` out of a query parameter and of its schema, at every depth (GH-4318)."""
+    if "schema" in parameter:
+        parameter["schema"] = _without_titles(parameter["schema"])
+    parameter.pop("title", None)
+
+
 def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
     """Copy the OpenAPI document of the REST API without the query parameters no tool takes (GH-4318).
 
@@ -938,8 +979,8 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
     parameter left out here is neither in the input schema of the tool nor sent. `format` keeps its data formats, and
     its description loses the offer of a chart, and a parameter that has an entry in `_SHORT_DESCRIPTIONS` gets that
     shorter description. A list option that has an entry in `_TEXT_OR_LIST` also changes its type: it takes a text or
-    a list, and has its own description (GH-4319); no option has both entries. The REST app's own document is not
-    touched: this is a copy.
+    a list, and has its own description (GH-4319); no option has both entries. No option keeps its `title`, which only
+    repeats its name (`_without_titles`, GH-4318). The REST app's own document is not touched: this is a copy.
     """
     slim = copy.deepcopy(spec)
     for item in slim.get("paths", {}).values():
@@ -960,6 +1001,7 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
                     _slim_with_metadata(parameter, operation)
                 if parameter.get("in") == "query":
                     _describe_for_tool(parameter, tool)
+                    _drop_titles(parameter)
                 kept.append(parameter)
             operation["parameters"] = kept
     return slim

@@ -464,8 +464,9 @@ def test_the_tool_definition_is_short() -> None:
     # 7,781 before the tools took `parameters` as a text or a list, whose description shows a list: +63;
     # 7,869 when measured at this change, 8,033 with the time zone of `timestamp` and that a `csv` carries no unit,
     # which is 164 more (GH-4319); 8,284 with the compact text as the default of the tool: the sentence of the
-    # description and the `format` option, 351 more (GH-4513); 8,300 measured with the clause on `mean(°C)`
-    assert size < 8400, size
+    # description and the `format` option, 351 more (GH-4513); 8,300 measured with the clause on `mean(°C)`;
+    # 8,167 at the reference after GH-4622, 7,742 without titles (GH-4318)
+    assert size < 7800, size
     assert tool["title"] == "Count, average or add up values per year, month, day or hour"
     properties = tool["input_schema"]["properties"]
     assert "aggregate" in tool["input_schema"]["required"]
