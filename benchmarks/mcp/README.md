@@ -19,8 +19,8 @@ where the figures matched the reference truth, and the rest by hand. Before it t
 the compact default said once in the server instructions of #4631, the branch at label `215183b2d`, against a fresh
 baseline of `main` at `e402481c6` (0.203.0) (reported on #4622; NO WORSE in the large tier, INCONCLUSIVE in the small
 tier on one malformed RESULT line only); the landed head differs by one line of the instructions, which a 2-case re-run
-(20 runs) measured: the explicit `csv` or `json` calls of Sonnet went from 16 to 8. Before it the reference was the
-comparison run of the compact `coverage` answer of #4603, the branch at label `1b0458e7c`, run on 2026-12-03,
+(20 runs) measured: the explicit `csv` or `json` calls of Sonnet went from 16 to 8. Earlier references (#4617, #4610 and the ones below) are on
+#4318 and #4513; among them the comparison run of the compact `coverage` answer of #4603, the branch at label `1b0458e7c`, run on 2026-12-03,
 a secret gist, <https://gist.github.com/gutzbenj/06f3745c2c82f4481a06556a82e0306c>, file
 `mcpbench-results-change-feat-4513-compact-coverage-1b0458e7c-2026-12-03.json` (reported on #4603 and #4513; NO WORSE
 in both tiers: small 182 to 180 passed of 185, large 180 to 180). The `coverage` answers on identical arguments were
