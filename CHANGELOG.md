@@ -320,6 +320,11 @@ Types of changes:
 
 ### Fixed
 
+- `dwd/road` finds its station list by the header of the workbook's sheet, no longer by the name
+  `Tabelle1`. A workbook with no sheet that has the header (the one DWD saved on
+  2026-12-04 has none: its sheets lack `GDS-Verzeichnis` and the other columns) is a
+  `MetaFileFormatError`, an `UpstreamError` (a 502), that names the sheets and the columns the
+  nearest one lacks, where it was `ValueError: no matching sheet found` (GH-4633)
 - `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every list that
   holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
   `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429

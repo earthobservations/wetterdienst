@@ -15,6 +15,7 @@ from urllib.parse import urljoin
 
 import polars as pl
 
+from wetterdienst.exceptions import MetaFileFormatError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.judge import Beside, Rule
 from wetterdienst.model.metadata import (
@@ -34,6 +35,7 @@ from wetterdienst.util.response_warnings import SkipCause, collecting, note_skip
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable
+    from io import BytesIO
 
     from wetterdienst.settings import Settings
 
@@ -1045,6 +1047,25 @@ class DwdRoadRequest(TimeseriesRequest):
         "has_file": pl.Utf8,
     }
 
+    def _station_sheet(self, workbook: BytesIO) -> pl.DataFrame:
+        """Give the sheet of the workbook that holds the stations, whatever DWD calls it.
+
+        DWD has named it `Tabelle1`, and a rename of the sheet (GH-4633) took the network down, so the sheet is the
+        one whose header has every column of `_column_mapping`. A workbook with no such sheet is an `UpstreamError`
+        that names the sheets and the columns that are missing from the nearest of them.
+        """
+        sheets = pl.read_excel(source=workbook, sheet_id=0, infer_schema_length=0)
+        expected = set(self._column_mapping)
+        for sheet in sheets.values():
+            if expected <= set(sheet.columns):
+                return sheet
+        msg = f"the workbook of the road weather stations has no sheet with the expected header: sheets {list(sheets)}"
+        if sheets:
+            nearest_name, nearest = max(sheets.items(), key=lambda item: len(expected & set(item[1].columns)))
+            missing = [column for column in self._column_mapping if column not in nearest.columns]
+            msg += f"; the nearest, {nearest_name!r}, lacks the columns {missing}"
+        raise MetaFileFormatError(msg)
+
     def _all(self) -> pl.LazyFrame:
         from typing import cast  # noqa: PLC0415
 
@@ -1060,7 +1081,7 @@ class DwdRoadRequest(TimeseriesRequest):
         file.raise_if_exception()
         if isinstance(file.content, Exception):
             return pl.LazyFrame()
-        df = pl.read_excel(source=file.content, sheet_name="Tabelle1", infer_schema_length=0)
+        df = self._station_sheet(file.content)
         df = df.rename(mapping=self._column_mapping)
         df = df.select(pl.col(col) for col in self._column_mapping.values())
         df = df.filter(

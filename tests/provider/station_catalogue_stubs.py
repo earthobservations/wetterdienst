@@ -201,8 +201,9 @@ def _dwd_road(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         ],
         schema=dict.fromkeys(road_api.DwdRoadRequest._column_mapping, pl.String),  # noqa: SLF001
     )
-    # the reader takes the workbook as it comes, so what it is served is the sheet it reads
-    monkeypatch.setattr(pl, "read_excel", lambda **_: sheet)
+    # the reader takes the workbook as it comes, so what it is served is the sheets it reads (it picks the one with
+    # the header, whatever its name: `test_station_sheet.py`)
+    monkeypatch.setattr(pl, "read_excel", lambda **_: {"Tabelle1": sheet})
     _serve(monkeypatch, road_api, {"sws_stations": b""})
     return _stations(DwdRoadRequest, ("15_minutes", "data"))
 
