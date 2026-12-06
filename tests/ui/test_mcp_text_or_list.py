@@ -58,7 +58,6 @@ DESCRIPTION = (
 #: the schema of `parameters` in each tool's input schema
 SCHEMA = {
     "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
-    "title": "Parameters",
     "description": DESCRIPTION,
 }
 
@@ -68,7 +67,6 @@ STATIONS_DESCRIPTION = 'Station ids, as a list, e.g. ["01048"] or ["01048", "044
 #: the schema of `stations` in each tool's input schema: it may be null, which stays
 STATIONS_SCHEMA = {
     "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}, {"type": "null"}],
-    "title": "Stations",
     "description": STATIONS_DESCRIPTION,
 }
 

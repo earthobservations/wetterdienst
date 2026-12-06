@@ -1356,3 +1356,107 @@ def test_a_plausibility_that_is_no_text_is_not_read_as_a_mode_and_is_not_put_in_
     assert "This call sets" not in text
     assert str(every) not in text
     assert seen == []
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# no `title` per option (GH-4318)
+# ----------------------------------------------------------------------------------------------------------------
+
+
+def _titles(node: Any, path: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:  # noqa: ANN401
+    """Give the path of every `title` that is a text, at any depth of a JSON value."""
+    found: list[tuple[Any, ...]] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "title" and isinstance(value, str):
+                found.append(path)
+            found += _titles(value, (*path, key))
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            found += _titles(value, (*path, index))
+    return found
+
+
+def _stripped(node: Any) -> Any:  # noqa: ANN401
+    """Give a JSON value without any `title` that is a text (written apart from the code under test)."""
+    if isinstance(node, dict):
+        return {key: _stripped(value) for key, value in node.items() if not (key == "title" and isinstance(value, str))}
+    if isinstance(node, list):
+        return [_stripped(value) for value in node]
+    return node
+
+
+def test_no_input_schema_of_a_tool_has_a_title_at_any_depth() -> None:
+    """Every option's `title` only repeated its name: 186 of them, 3,678 characters of every client's context."""
+    for name, tool in _tools().items():
+        assert _titles(tool.input_schema) == [], name
+
+
+def test_the_rest_document_keeps_the_title_of_every_option() -> None:
+    """Only the tools' copy of the document is slimmed: `/openapi.json` and the app's types keep what they had."""
+    assert _query_parameters("stations")["latitude"]["schema"]["title"] == "Latitude"
+    assert _query_parameters("stations")["wmo_id"]["schema"]["title"] == "Wmo Id"
+    # the document is the one the tools are made from, and making them did not touch it
+    assert _tools()
+    assert _titles(restapi.app.openapi()["paths"]["/api/v1/values"]["get"]["parameters"])
+
+
+def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
+    """No type, enum, default, bound, `required` or description changes.
+
+    With the titles taken out of the tools that keep them by a function apart from the code under test, the two are
+    equal.
+    """
+    from wetterdienst.ui import mcp  # noqa: PLC0415
+
+    async def listed() -> dict[str, Any]:
+        async with Client(build_mcp_server(restapi.app)) as client:
+            return {tool.name: tool.input_schema for tool in await client.list_tools()}
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(mcp, "_without_titles", lambda schema: schema)
+        with_titles = asyncio.run(listed())
+
+    # the stand-in for the old behaviour does hold the titles, so the comparison means something
+    assert sum(len(_titles(schema)) for schema in with_titles.values()) == 186
+    assert {name: _stripped(schema) for name, schema in with_titles.items()} == {
+        name: tool.input_schema for name, tool in _tools().items()
+    }
+
+
+def test_the_titles_are_taken_out_of_every_schema_but_not_out_of_names_or_data() -> None:
+    """`title` of a schema goes at any depth; an option called `title` and a value that is `"title"` stay."""
+    from wetterdienst.ui.mcp import _without_titles  # noqa: PLC0415
+
+    schema = {
+        "title": "Format",
+        "type": "string",
+        "enum": ["title", "csv"],
+        "default": {"title": "x"},
+        "anyOf": [{"title": "A", "type": "integer", "minimum": 1}, {"type": "null"}],
+        "items": {"title": "Item", "type": "string"},
+        "properties": {"title": {"title": "Title", "type": "string"}, "other": {"title": "Other", "type": "number"}},
+        "$defs": {"Thing": {"title": "Thing", "type": "object"}},
+    }
+
+    assert _without_titles(schema) == {
+        "type": "string",
+        "enum": ["title", "csv"],
+        "default": {"title": "x"},
+        "anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}],
+        "items": {"type": "string"},
+        "properties": {"title": {"type": "string"}, "other": {"type": "number"}},
+        "$defs": {"Thing": {"type": "object"}},
+    }
+    # the argument is not changed
+    assert schema["title"] == "Format"
+
+
+def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
+    """The sum of the input schemas as compact JSON: 47,966 characters with the titles, 44,288 without (GH-4318)."""
+    sizes = {
+        name: len(json.dumps(tool.input_schema, separators=(",", ":"), ensure_ascii=False))
+        for name, tool in _tools().items()
+    }
+    # a rise is a text or an option added: read it, and measure again
+    assert sum(sizes.values()) == 44_288, sizes
