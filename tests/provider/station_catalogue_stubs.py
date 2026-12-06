@@ -7,7 +7,8 @@ stations of it and the ones that showed a defect, copied as they are published, 
 decimal separator, and the padding too where a comment does not say it was cut. Standing in for the download, it runs
 the provider's own reader (`_all()` and the frame handling of `all()`), so a reader that loses a sign or drops a column
 shows here without the network. What a stub serves in place of the reader's lower layer is said in its comment: the
-sheet of `dwd/road` for the Excel read, the directory listings of `dwd/dmo`, `dwd/poi`, `dwd/observation` and
+sheet of `dwd/road` for the Excel read, with the listing and the download of its group directories (the reports are
+files of `tests/provider/dwd/road/files`), the directory listings of `dwd/dmo`, `dwd/poi`, `dwd/observation` and
 `dwd/derived`, the paged and the parallel downloads of `eaufrance/hubeau` and `smhi/observation`, the list of
 the stations of `knmi/observation`, which needs a key. A comment also says which fields a stub made up (the
 observations a Hubeau station's resolution is measured from, the file names of `dwd/observation` but two) and which
@@ -36,6 +37,7 @@ import polars as pl
 
 from tests.provider import station_data_index as data_index
 from tests.provider.dwd.observation.stationslexikon_rows import STATIONSLEXIKON
+from tests.provider.dwd.road import stub_workbook as road_stubs
 from tests.provider.metno.frost import catalogue_rows as frost_rows
 from tests.provider.station_catalogue import COUNTRY_BBOX, Accepted, Bbox, has_encoding_damage
 from wetterdienst import Settings
@@ -176,34 +178,22 @@ def _dwd_pollen(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:  # noqa: ARG00
 
 
 def _dwd_road(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    def row(station_id: str, name: str, region: str, lat: str, lon: str, elevation: str, group: str) -> dict[str, str]:
-        return {
-            "Kennung": station_id,
-            "GMA-Name": name,
-            "Bundesland  ": region,
-            "Straße / Fahrtrichtung": "L5S",
-            "Strecken-kilometer 100 m": "2",
-            'Streckentyp (Register "Typen")': "1",
-            'Streckenlage (Register "Typen")': "2",
-            'Streckenbelag (Register "Typen")': "1",
-            "Breite (Dezimalangabe)": lat,
-            "Länge (Dezimalangabe)": lon,
-            "Höhe in m über NN": elevation,
-            "GDS-Verzeichnis": group,
-            "außer Betrieb (gemeldet)": "",
-        }
-
-    sheet = pl.DataFrame(
-        [
-            row("A006", "Boeglum", "SH", "54.8892", "8.9087", "2", "KK"),
-            row("H232", "Darup ", "NW", "51.91667", "7.26667", "155", "KM"),
-            row("H266", "Guetersloh ", "NW", "51.854598", "8.324234", "74", "KM"),
-        ],
-        schema=dict.fromkeys(road_api.DwdRoadRequest._column_mapping, pl.String),  # noqa: SLF001
-    )
-    # the reader takes the workbook as it comes, so what it is served is the sheet it reads
-    monkeypatch.setattr(pl, "read_excel", lambda **_: sheet)
+    # the workbook DWD saved on 2026-12-04 (`Gesamt`, with its sheet `Export`) as the Excel read gives it, and the
+    # latest reports of two group directories as DWD wrote them (`HJ`'s is named for `KK`), which give each station its
+    # group.
+    # The sheet is the real rows of the stations of both and of three that report in neither (a decimal point and a
+    # comma); `O941` reports in `LH` and is not in the sheet, so it is not listed. What is served in place of the
+    # reader's lower layer: the Excel read, the listing of the group directories and their download
+    sheets = road_stubs.sheets([row for row in road_stubs.GESAMT_ROWS if row[0] != "O941"])
+    monkeypatch.setattr(pl, "read_excel", lambda **_: sheets)
     _serve(monkeypatch, road_api, {"sws_stations": b""})
+    road_stubs.serve_reports(
+        monkeypatch,
+        {
+            "HJ": {road_stubs.HJ_REPORT: road_stubs.report(road_stubs.HJ_REPORT)},
+            "LH": {road_stubs.LH_REPORT: road_stubs.report(road_stubs.LH_REPORT)},
+        },
+    )
     return _stations(DwdRoadRequest, ("15_minutes", "data"))
 
 
@@ -2151,7 +2141,15 @@ STUBS = [
         _chmi_hourly,
         expected={wsi: ids for wsi, ids in CHMI_IDS.items() if wsi != "0-203-0-41302035001"},
     ),
-    Stub("dwd/road 15_minutes/data", _dwd_road),
+    Stub(
+        "dwd/road 15_minutes/data",
+        _dwd_road,
+        # the group is the directory the report was read from, not the name of its file (`HJ` holds `DWKK_LATEST-HH`)
+        expected={
+            "C500": {"station_group": "HJ", "name": "Am Botterbarg", "road_type": 1, "road_sector": None},
+            "O456": {"station_group": "LH", "road_name": "B173W", "road_surroundings_type": None},
+        },
+    ),
     Stub("dwd/swsmos hourly/data", _dwd_swsmos),
     # the position is that of a DWD station of the place, or GeoNames' for Bonn (`provider/dwd/uvi/places.py`)
     Stub(

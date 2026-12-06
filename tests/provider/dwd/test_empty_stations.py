@@ -131,7 +131,7 @@ def _road(monkeypatch: pytest.MonkeyPatch) -> TimeseriesRequest:
     row = dict.fromkeys(columns, "")
     row.update({"Kennung": "A006", "GMA-Name": "Boeglum", "außer Betrieb (gemeldet)": "x", "GDS-Verzeichnis": "KK"})
     sheet = pl.DataFrame([row], schema=columns)
-    monkeypatch.setattr(pl, "read_excel", lambda **_: sheet)
+    monkeypatch.setattr(pl, "read_excel", lambda **_: {"Tabelle1": sheet})
     _serve(monkeypatch, road_api, {"sws_stations": b""})
     return DwdRoadRequest(parameters=[("15_minutes", "data")], settings=Settings(cache_disable=True))
 

@@ -118,6 +118,12 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `stations` of `dwd/road` needs the `bufr` extra (`pip install wetterdienst[bufr]`),
+  as `values` does: the new workbook has no group, which is read from the reports of each group
+  directory, and without the extra it is a `BufrReaderMissingError`. `road_sector` and
+  `road_surroundings_type` are null in every row, the workbook having neither the kilometre nor the
+  `Streckenlage`; the old layout filtered out the stations out of operation, which the new one
+  cannot tell (GH-4633)
 - **Breaking**: a `statistics` group with no value at all (`searched` 0) is never `complete`,
   whatever `max_missing` is. A year without a reading and `max_missing=400` was `complete: true`
   with a null `mean`, `sum` and `count`, kept by `having=complete` and told by no warning; it is now
@@ -320,6 +326,16 @@ Types of changes:
 
 ### Fixed
 
+- `dwd/road` reads DWD's new station workbook (since 2026-12-04: its sheet `Gesamt`, found by its
+  header, not by its name; the old layout still reads) and takes each station's group from the
+  reports of each group directory of the root. `stations` lists the stations in the workbook that
+  reported in the last 3 hours of reports of their group (its 12 newest, as listed up to 5 minutes
+  ago), so one that missed a report is still listed and one that reports in no group is not. The
+  groups `JO`, `KA`, `LV`, `MK`, `NI`, `RP`, `SD` and `SH` are members of `DwdRoadStationGroup`,
+  and a directory that is no member is read all the same. A workbook with no sheet that has the
+  header is a `MetaFileFormatError`, an empty sheet is skipped, and blanks round an id or a
+  position are no longer part of it. `values` strips the space `FN` pads some station ids with
+  (`' V164'`), which the list writes without it (GH-4633)
 - `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every list that
   holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
   `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429
