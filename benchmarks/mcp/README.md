@@ -9,24 +9,17 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of the compact default said once in the server instructions of #4631, the branch at
-label `215183b2d`, run on 2026-12-06, a secret gist,
+Part 8 unless you are given another): **the comparison run of #4632 (the MCP tools' input schemas drop the `title` of every option), the
+branch at label `895e41723`, run on 2026-12-06, the same secret gist,
 <https://gist.github.com/gutzbenj/a5aae8c45cd76e3d43aa1851b605fc4b>, file
-`mcpbench-results-change-feat-4622-compact-once-215183b2d-2026-12-06.json`**, against a fresh baseline of `main` at
-`e402481c6` (0.203.0) in the same gist, file `mcpbench-results-baseline-main-0.203.0-e402481c6-2026-12-06.json` (reported on
-#4622; NO WORSE in the large tier, INCONCLUSIVE in the small tier on one malformed RESULT line only: small 184 to 184
-passed of 185, large 185 to 185). The first request is about 466 tokens smaller (the median, both tiers). In the full
-change run 275 of 370 runs were judged by a script where the figures matched the reference exactly, and the rest by hand.
-The landed head differs from the branch at that label by one line of the instructions, "Other `format` only if needed"
-in place of `format="json" only if needed`, which was measured again on `interpolate-year-of-daily-values` and
-`providers-brazil` only (20 runs, file
-`mcpbench-results-change-feat-4622-compact-once-2370f88fc-2cases-2026-12-06.json`, same gist): the explicit `csv` or
-`json` calls of Sonnet went from 16 to 8. Before it the reference was the comparison run of #4617 (the MCP tools drop 12
-options), the branch at label `e54406765`, run on 2026-12-04, a secret gist,
-<https://gist.github.com/gutzbenj/492433510cd07912d007fd46ca6856b8>, file
-`mcpbench-results-change-feat-4318-drop-unused-mcp-options-e54406765-2026-12-04.json` (reported on #4318; NO WORSE in
-both tiers: small 179 to 178 passed of 185, large 178 to 180). The first request was about 2,064 tokens smaller (the
-median, both tiers); the input schemas went from 55,096 to 49,718 characters. Before it the reference was the
+`mcpbench-results-change-feat-4318-drop-option-titles-895e41723-2026-12-06.json`** (reported on #4318; NO WORSE in
+both tiers: small 184 to 182 passed of 185, large 185 to 185). The first request is about 1,743 tokens smaller
+(paired, both tiers); the input schemas are 47,966 to 44,288 characters. About 268 of 370 runs were judged by a script
+where the figures matched the reference truth, and the rest by hand. Before it the reference was the comparison run of
+the compact default said once in the server instructions of #4631, the branch at label `215183b2d`, against a fresh
+baseline of `main` at `e402481c6` (0.203.0) (reported on #4622; NO WORSE in the large tier, INCONCLUSIVE in the small
+tier on one malformed RESULT line only); the landed head differs by one line of the instructions, which a 2-case re-run
+(20 runs) measured: the explicit `csv` or `json` calls of Sonnet went from 16 to 8. Before it the reference was the
 comparison run of the compact `coverage` answer of #4603, the branch at label `1b0458e7c`, run on 2026-12-03,
 a secret gist, <https://gist.github.com/gutzbenj/06f3745c2c82f4481a06556a82e0306c>, file
 `mcpbench-results-change-feat-4513-compact-coverage-1b0458e7c-2026-12-03.json` (reported on #4603 and #4513; NO WORSE
@@ -86,8 +79,8 @@ rule, the judging of a forecast figure at the current hour changed, and a case w
 reference of the **old** cases is the strategy-4 comparison run of #4030, a secret gist,
 <https://gist.github.com/gutzbenj/c1e6f5f10d6716da4355230204a0cae3>, made with the server at label `11d3c1419` (it stays as the
 record of strategies 1 to 4, not as a baseline). **The cases and the prompt have not changed since the baseline
-of 2026-11-27, but for two checkpoints (GH-4621, 2026-12-05); the current reference is the one for the compact default said once in the server
-instructions (#4631).** **Update this line when a strategy lands** (the new comparison becomes the reference). Nothing of the benchmark is in `.claude/`: it is no skill and no slash command, and a run
+of 2026-11-27, but for two checkpoints (GH-4621, 2026-12-05); the current reference is the one for the input schemas without the `title` of every option
+(#4632).** **Update this line when a strategy lands** (the new comparison becomes the reference). Nothing of the benchmark is in `.claude/`: it is no skill and no slash command, and a run
 writes nothing into the repository. The benchmark is on `main` (pull request #3544 was merged on 2026-11-19); Part 2.1 makes
 the copy you run.
 
