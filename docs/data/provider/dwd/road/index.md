@@ -13,6 +13,13 @@ metadata is resolved from the DWD
 [station list](https://www.dwd.de/DE/leistungen/opendata/help/stationen/sws_stations_xls.xlsx).
 No authentication is required.
 
+The station list gives the position, the name and the road of a station but, since DWD replaced it on 2026-12-04, not the
+group of reports the station belongs to. The group is the directory whose latest report (`LATEST`) holds the station, so
+`stations` reads the latest report of each group directory as well, which needs the `bufr` extra too. A station is listed
+if it is in both: one that is in the list and reports in no group is not listed, nor is one that reports and is not in
+the list. `road_sector` (the kilometre) and `road_surroundings_type` are null for every station, as the new list has
+neither.
+
 ## The source's own verdict (`source`)
 
 The first token of `quality_flags` is the station's own verdict on the sensor of the reading (`1` suspect, `0` checked

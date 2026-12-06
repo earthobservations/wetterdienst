@@ -320,6 +320,14 @@ Types of changes:
 
 ### Fixed
 
+- `dwd/road` reads DWD's new station workbook (since 2026-12-04: its sheet `Gesamt`, found by its
+  header, not by a name; the old layout still reads) and takes each station's group from the
+  latest report of each group directory, so `stations` lists the stations that report there
+  (1,302 of the workbook's 1,840) and needs the `bufr` extra, as `values` does. No longer
+  available: `road_sector` and `road_surroundings_type` are null (the workbook has neither), and
+  a station out of operation is no longer marked, only absent from the reports. A workbook with no
+  such sheet is a `MetaFileFormatError`. `values` strips the space `FN` pads some station ids
+  with (`' V164'`), which the list writes without it (GH-4633)
 - `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every list that
   holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
   `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429
