@@ -382,8 +382,8 @@ reach a place".
 releases (dwd/observation, dwd/derived, dwd/phenology: "recent" is roughly the last 1.5 years).
 
 ## Reading results
-- `values`, `stations`, `interpolate`, `summarize` answer `compact` by default (format="json" for JSON); NEVER \
-re-ask in another format.
+- All tools but `auth` answer compact: `key: value` header (warnings too), tables, empty cell = null, unit in \
+column line. format="json" only if needed; NEVER re-ask in another format.
 - Always give `values` a `timestamp` window and one "resolution/dataset/parameter": a tool answer is \
 cut to 40,000 characters (`answer-truncated`, which names the next `timestamp`). Name the hour \
 (timestamp="2026-07-25T12") for one reading. A station's latest day is its `end_timestamp` from \
@@ -568,92 +568,81 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "e84442506b41",
         "`compact` is a text with a header, a table for each station and dataset, a row for each timestamp and the "
         "unit in the column line, about a tenth of the JSON. "
-        f"Default of this tool: {VALUES_TOOL_FORMAT}; pass json only when the JSON is needed. One body: a request "
-        "estimated above the server's row limit (`rows`) is refused. A `csv` carries no unit.",
+        "One body: a request estimated above the server's row limit (`rows`) is refused. A `csv` carries no unit.",
     ),
     _short(
         "format",
         "interpolate summarize",
         "f14c31dbce6a",
-        "`compact` is a text of tables, much smaller than the JSON. "
-        f"Default of this tool: {ESTIMATE_TOOL_FORMAT}; pass json only when the JSON is needed. "
-        "A `csv` carries no unit.",
+        "`compact` is a text of tables, much smaller than the JSON. A `csv` carries no unit.",
     ),
     _short(
         "format",
         "coverage",
         "94a36eefc378",
-        "`compact` is a table for each dataset. "
-        f"Default of this tool: {COVERAGE_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a table for each dataset.",
     ),
     _short(
         "format",
         "issues",
         "27163cc7d77f",
-        f"Default of this tool: {ISSUES_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a table of the runs.",
     ),
     _short(
         "format",
         "history",
         "c692935c31e3",
-        "`compact` is a table for each section of the history. "
-        f"Default of this tool: {HISTORY_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a table for each section of the history.",
     ),
     _short(
         "format",
         "providers",
         "d31b649be804",
-        "`compact` is a text of tables. "
-        f"Default of this tool: {PROVIDERS_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a text of tables.",
     ),
     _short(
         "format",
         "statistics",
         "4a2232dfa3ed",
-        "`compact` is a text with a table of groups for each parameter, a fraction of the JSON. "
-        f"Default of this tool: {STATISTICS_TOOL_FORMAT}; pass json only when the JSON is needed. A `csv` carries no "
+        "`compact` is a text with a table of groups for each parameter, a fraction of the JSON. A `csv` carries no "
         "unit.",
     ),
     _short(
         "format",
         "station_ids",
         "f9a51a2425b4",
-        "`compact` is a text of tables, under half the JSON. "
-        f"Default of this tool: {STATION_IDS_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a text of tables, under half the JSON.",
     ),
     _short(
         "format",
         "storm_cells",
         "4fd1992a3745",
-        "`compact` is a text of tables. "
-        f"Default of this tool: {STORM_CELLS_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a text of tables.",
     ),
     _short(
         "format",
         "alerts",
         "abf67dcd49ce",
-        f"Default of this tool: {ALERTS_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a table of the warnings.",
     ),
     _short(
         "format",
         "glossary",
         "7a656dabcfab",
-        f"Default of this tool: {GLOSSARY_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a table of the parameters.",
     ),
     _short(
         "format",
         "kostra",
         "695e1d39153a",
-        "`compact` is a text of a header and one table, a fifth to three quarters of the JSON. "
-        f"Default of this tool: {KOSTRA_TOOL_FORMAT}; pass json only when the JSON is needed.",
+        "`compact` is a text of a header and one table, a fifth to three quarters of the JSON.",
     ),
     _short(
         "format",
         "stations",
         "2c68fbf47907",
-        "`compact` is a table of the stations, half the JSON or less. "
-        f"Default of this tool: {STATIONS_TOOL_FORMAT}; pass json only when the JSON is needed. One body in every "
-        "format: a request estimated above the server's row limit (`rows`) is refused.",
+        "`compact` is a table of the stations, half the JSON or less. One body in every format: a request estimated "
+        "above the server's row limit (`rows`) is refused.",
     ),
     _short(
         "plausibility",
@@ -913,7 +902,8 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
     The description loses the offer of a chart. The default of `values` is `VALUES_TOOL_FORMAT` (GH-4445) and that of
     `stations`, `station_ids`, `issues`, `storm_cells`, `alerts`, `glossary`, `kostra`, `coverage`, `providers`,
     `statistics`, `history`, `interpolate` and `summarize` the constant of each (GH-4513, GH-4622), which their routes
-    answer for a tool's request that gives no `format`; the schema and the description say so for the model.
+    answer for a tool's request that gives no `format`; the schema says so for the model, and the server's instructions
+    say once what the compact text is (GH-4622).
     """
     schema = parameter.get("schema", {})
     if "enum" in schema:
@@ -923,9 +913,6 @@ def _slim_format(parameter: dict[str, Any], *, tool: str | None) -> None:
             holder["description"] = _CHART_CLAUSE.sub("", holder["description"])
     if (default := _TOOL_FORMAT_DEFAULTS.get(tool or "")) is not None:
         schema["default"] = default
-        for holder in (schema, parameter):
-            if "description" in holder:
-                holder["description"] += f" Default of this tool: {default}; pass json only when the JSON is needed."
 
 
 def _admit_text_answer(operation: dict[str, Any]) -> None:
@@ -1132,13 +1119,13 @@ name them: `filter=temperature_air_min_2m<0,wind_gust_max>=17.2` is the days of 
 `metadata.search` says from when to when and how many values were searched, so that a record the data lacks is \
 told from one not looked for.
 
-Give a `timestamp` window: an answer is cut to 40,000 characters. By default this tool answers compact text (pass \
-format=json for the JSON): an empty cell is no value, flags are the table's default and the periods that differ \
-are in a `flags` table. `quality_flags` is null or the source's own flags: the flag first, then `kind:code` tokens \
-(`G,measurement:T`), and a last `raw:<text>` token for a missing-value code. A group's latest timestamp is the \
-last row of its compact table; in the JSON, whose `values` are grouped by station, resolution, dataset and \
-parameter in timestamp order (unless `filter`, `sort` or `first` choose the rows), the last item of its group, not \
-of the array. `metadata.search` is, in compact text, the `search` header lines and the `search series` table.""",
+Give a `timestamp` window: an answer is cut to 40,000 characters. In the compact text, flags are the \
+table's default and the periods that differ are in a `flags` table. `quality_flags` is null or the \
+source's own flags: the flag first, then `kind:code` tokens (`G,measurement:T`), and a last `raw:<text>` token \
+for a missing-value code. A group's latest timestamp is the last row of its compact table; in the JSON, \
+whose `values` are grouped by station, resolution, dataset and parameter in timestamp order (unless `filter`, \
+`sort` or `first` choose the rows), the last item of its group, not of the array. `metadata.search` is, in \
+compact text, the `search` header lines and the `search series` table.""",
     ),
     _ToolDescription(
         "station_ids",
@@ -1154,7 +1141,7 @@ stations), the three ids, and `matched_by` with `match`. A WMO number can sit on
 (NOAA GHCN: up to four). `provider` and `network` are optional filters of whose rows are answered; one with no \
 such ids is a 404.
 
-Answers compact text by default (format=json for the JSON, `metadata` and `stations`): a header (`request`, \
+Compact text (the JSON has `metadata` and `stations`): a header (`request`, \
 `also_searched`, `counts`, every warning), a table `stations` with a row per station and network, `providers` \
 with their licences, and `searched`, a row per network asked. A `# column: value` line is what every row has; a \
 column that is missing is null in every row.
@@ -1180,7 +1167,7 @@ List the resolutions, datasets and parameters of one network.
 datasets=... (e.g. datasets="climate_summary") to discover parameter names. Nothing is downloaded: it answers at \
 once. A standalone network (see `providers`) has none: a 404.
 
-Answers compact text by default (format=json for the JSON, keyed by resolution, then `datasets`, then each \
+Compact text (the JSON is keyed by resolution, then `datasets`, then each \
 dataset's `parameters`): a table `dataset <resolution>/<dataset>` per dataset, a row per parameter, written \
 `<resolution>/<dataset>/<name>` in `parameters`. Under a heading `# about:` is the dataset's description, \
 `# extent:` where its stations are (one header line where all datasets share it) and `# column: value` that \
@@ -1215,8 +1202,7 @@ and has them (`configured`), and whether a request has to give a date (`date_req
 checked here, `auth` does, for one network. Nothing is downloaded, so it answers at once; the parameters of one \
 network are `coverage`'s.
 
-Answers compact text by default (format=json for the JSON): tables of providers, licenses, networks and \
-credentials.""",
+Compact text: tables of providers, licenses, networks and credentials.""",
     ),
     _ToolDescription(
         "glossary",
@@ -1236,8 +1222,7 @@ is what the name says the value is relative to its interval (`mean`, `max`, `min
 for a plain name that states none: it is the canonical value, `coverage` has each provider's and the \
 `timestamp_position`.
 
-Answers compact text by default (format=json for the JSON): a table of the parameters. An answer over 40,000 \
-characters is cut.""",
+Compact text: a table `parameters`. An answer over 40,000 characters is cut.""",
     ),
     _ToolDescription(
         "auth",
@@ -1271,8 +1256,8 @@ A `timestamp`, a date or an interval as for `values`, lists only the stations wh
 nearest stations are not ones that closed decades ago. An id of `stations` the network has no station for is left \
 out of the list and named in a warning of the `metadata` block; an empty list is a 200, not an error.
 
-Answers compact text by default (format=json for the JSON): a row for each station and dataset; an empty cell is \
-null, a column empty for every station is left out. A `# column: value` line under the heading (`region`, \
+Compact text: a row for each station and dataset; a column empty for every station is left \
+out. A `# column: value` line under the heading (`region`, \
 `dataset`) is a value every listed station has, not a filter. `# parameters: hourly/small: a, b` lines give the names \
 for `values` (`hourly/small/a`).""",
     ),
@@ -1282,10 +1267,10 @@ for `values` (`hourly/small/a`).""",
         """\
 Count, average, add up or find the extremes of each station's values per year, month, day or hour.
 
-Answers compact text by default (format=json for the JSON, where the groups are `series[].groups`): a table \
+Compact text (in the JSON the groups are `series[].groups`): a table \
 `groups <resolution>/<dataset>/<parameter>`, a row per group with its `station_id`; then `series` (name, unit, \
-span searched) and `over_groups`. A column `mean(°C)` is the aggregate `mean` in its unit (`sort=-mean`). An empty \
-cell is null; a `# column: value` line is what every row has, not a filter.
+span searched) and `over_groups`. A column `mean(°C)` is the aggregate `mean` in its unit (`sort=-mean`). A \
+`# column: value` line is what every row has, not a filter.
 
 Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0. A group says \
 how many values it has (`searched`) and should have (`expected`) and is `complete` or not: a gap, a year the \
@@ -1310,8 +1295,7 @@ even for a past date. Only when the user explicitly asks for an interpolated / b
 stations for a point that has no station of its own, so the result is a modelled estimate, not a measurement. \
 Needs a `timestamp`.
 
-Answers compact text by default (format=json for the JSON): the stations used, then a table of values per \
-dataset.""",
+Compact text: the stations used, then a table of values per dataset.""",
     ),
     _ToolDescription(
         "summarize",
@@ -1326,8 +1310,7 @@ station with data near the location. Per parameter and date it takes the value o
 reported it (the JSON names the `taken_station_id` and its `distance`, the compact text each reading's `basis`), \
 so the result may stitch together different stations. Needs a `timestamp`.
 
-Answers compact text by default (format=json for the JSON): the stations used, then a table of values per \
-dataset.""",
+Compact text: the stations used, then a table of values per dataset.""",
     ),
     _ToolDescription(
         "history",
@@ -1339,9 +1322,9 @@ The record of a station's name, position, sensors/devices and data-gap sections 
 measurements use `stations` -> `values` with a `timestamp` or interval. Needs `parameters` and `stations` ids or \
 all=true.
 
-Answers compact text by default (format=json for the JSON): `histories`, then a table `history <section>` per \
-section (`name.station`, `parameter`, `geography`, `missing_data.periods`, ...), a row per record. An empty cell is \
-null (an empty `valid_to` is a record that still holds); a `# column: value` line is every row's. An answer over \
+Compact text: `histories`, then a table `history <section>` per \
+section (`name.station`, `parameter`, `geography`, `missing_data.periods`, ...), a row per record. An empty \
+`valid_to` is a record that still holds; a `# column: value` line is every row's. An answer over \
 40,000 characters leaves the last sections out: ask for them with `sections`.""",
     ),
     _ToolDescription(
@@ -1353,7 +1336,7 @@ Return available issue datetimes (forecast runs) for a provider/network/station 
 Currently supported: provider=dwd, network=mosmix|dmo|swsmos. `dataset` names the product whose runs are listed \
 (MOSMIX large when absent).
 
-Answers compact text (a table `issues`) by default; format=json for the JSON.""",
+Compact text: a table `issues`.""",
     ),
     _ToolDescription(
         "alerts",
@@ -1371,7 +1354,7 @@ place, which a `no-alerts-for-place` warning in `metadata` says in the words of 
 An answer over 40,000 characters leaves the polygon and areas out of each warning (`answer-truncated`). A `name` \
 that matches no area is told by `no-area-matched`: that is no all-clear.
 
-Answers compact text (format=json: JSON); `area_names alert=<n>` and `warncell_ids alert=<n>` list \
+In compact text, `area_names alert=<n>` and `warncell_ids alert=<n>` list \
 warning n's areas.""",
     ),
     _ToolDescription(
@@ -1390,7 +1373,7 @@ and `reference_time` says which scan it is of. A filter that leaves no cell of a
 `no-storm-cells-for-place` warning in `metadata`, and a scan more than 20 minutes older than the time asked for a \
 `scan-stale` warning: an empty answer is then no all-clear.
 
-Compact text by default (format=json for the JSON): tables `cells` and `track`.""",
+Compact text: tables `cells` and `track`.""",
     ),
     _ToolDescription(
         "kostra",
@@ -1406,7 +1389,7 @@ uncertainty); the answer names it. Pass `duration` (and `return_period`) for the
 duration all its tables are read. The values are DWD's estimates for the cell, not measurements at \
 the point. A point outside Germany and a border of about 10 km, or in the sea, is refused.
 
-Answers compact text by default (format=json for the JSON): a header (`cell`, `corners`, the version, the \
+Compact text: a header (`cell`, `corners`, the version, the \
 terms, every warning) and a table `values`, a row per duration and return period.""",
     ),
 )

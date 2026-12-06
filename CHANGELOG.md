@@ -213,6 +213,12 @@ Types of changes:
   REST (`format=compact`), the command line (`--format compact`) and `get_issues_compact()` have the
   text too; they keep `json` as their default. No answer is cut: DWD lists about 48 runs at most
   today, and 1,000 fit (GH-4622)
+- The MCP server's instructions say once what the compact text is (a header of `key: value`
+  lines, tables, an empty cell is null, the unit in the column line) and that every tool but
+  `auth` answers it by default, where four tools were named (stale: 14 have it). The 14 tools'
+  descriptions no longer repeat that and the `format` options no longer repeat their default: the
+  tool descriptions are 691 and the option descriptions 882 characters shorter. No default
+  changed (GH-4622)
 - The MCP tools' descriptions are shorter: 14,172 characters in all where they were 19,230. They
   leave out what the server's instructions and the options' descriptions say already (the example
   calls, the format of `parameters`, the JSON of a wide or GeoJSON answer of

@@ -421,20 +421,16 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     schema = tools["stations"].input_schema["properties"]["format"]
     assert schema["enum"] == ["json", "geojson", "csv", "ndjson", "compact"]
     assert schema["default"] == "compact"
-    assert "Default of this tool: compact" in schema["description"]
     assert "chart" not in schema["description"].lower()
     description = tools["stations"].description or ""
-    assert "Answers compact text by default (format=json for the JSON)" in description
+    assert "Compact text: a row for each station and dataset" in description
     assert "a row for each station and dataset" in description
     assert "A `# column: value` line under the heading" in description
     assert "is a value every listed station has, not a filter" in description
     assert "`# parameters: hourly/small: a, b` lines give the names for `values` (`hourly/small/a`)" in " ".join(
         description.split()
     )
-    flat = " ".join(INSTRUCTIONS.split())
-    assert (
-        '`values`, `stations`, `interpolate`, `summarize` answer `compact` by default (format="json" for JSON)' in flat
-    )
+    assert "All tools but `auth` answer compact" in " ".join(INSTRUCTIONS.split())
     # the REST route keeps its default
     rest = {p["name"]: p for p in restapi.app.openapi()["paths"]["/api/v1/stations"]["get"]["parameters"]}
     assert rest["format"]["schema"]["default"] == "json"

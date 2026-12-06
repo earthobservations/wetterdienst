@@ -317,10 +317,9 @@ def test_the_tool_schema_says_the_default_and_the_description_says_how_to_read_i
     schema = tool.input_schema["properties"]["format"]
     assert schema["enum"] == ["json", "compact"]
     assert schema["default"] == "compact"
-    assert "Default of this tool: compact" in schema["description"]
     description = " ".join((tool.description or "").split())
-    assert "Answers compact text by default (format=json for the JSON)" in description
-    assert "an empty `valid_to` is a record that still holds" in description
+    assert "Compact text: `histories`, then a table `history <section>`" in description
+    assert "An empty `valid_to` is a record that still holds" in description
     assert "ask for them with `sections`" in description
     rest = {p["name"]: p for p in app.openapi()["paths"]["/api/v1/history"]["get"]["parameters"]}
     assert rest["format"]["schema"]["default"] == "json"

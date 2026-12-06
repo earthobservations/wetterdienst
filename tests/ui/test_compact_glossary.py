@@ -324,10 +324,9 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     schema = tool.input_schema["properties"]["format"]
     assert schema["enum"] == ["json", "compact"]
     assert schema["default"] == "compact"
-    assert "Default of this tool: compact" in schema["description"]
     assert "chart" not in schema["description"].lower()
     description = " ".join((tool.description or "").split())
-    assert "Answers compact text by default (format=json for the JSON" in description
+    assert "Compact text: a table `parameters`." in description
     assert len(tool.description) < 4096
     assert {"string"} <= {member.get("type") for member in tool.output_schema["properties"]["result"]["anyOf"]}
     rest = {p["name"]: p for p in app.openapi()["paths"]["/api/v1/glossary"]["get"]["parameters"]}

@@ -416,7 +416,7 @@ def test_the_tool_schema_says_the_default_and_offers_the_format() -> None:
     schema = tool.inputSchema["properties"]["format"]
     assert schema["default"] == "compact"
     assert "compact" in schema["enum"]
-    assert "Answers compact text by default" in tool.description
+    assert "Compact text (in the JSON the groups are `series[].groups`)" in tool.description
 
 
 # ----------------------------------------------------------------------------------------------------------------

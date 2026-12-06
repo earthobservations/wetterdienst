@@ -416,10 +416,8 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart(tool: str) 
     schema = tools[tool].input_schema["properties"]["format"]
     assert schema["enum"] == ["json", "geojson", "csv", "compact"]
     assert schema["default"] == "compact"
-    assert "Default of this tool: compact" in schema["description"]
     assert "chart" not in schema["description"].lower()
-    assert "format=json for the JSON" in (tools[tool].description or "")
-    assert "the stations used, then a table of values per dataset" in (tools[tool].description or "")
+    assert "Compact text: the stations used, then a table of values per dataset" in (tools[tool].description or "")
     assert tools["stations"].input_schema["properties"]["format"]["default"] == "compact"
 
 
@@ -443,7 +441,7 @@ def test_the_texts_of_the_tools_say_where_the_stations_are_in_each_format() -> N
     assert "`basis`" in tools["summarize"].description
     assert "taken_station_id" in tools["summarize"].description
     flat = " ".join(INSTRUCTIONS.split())
-    assert "`values`, `stations`, `interpolate`, `summarize` answer `compact` by default" in flat
+    assert "All tools but `auth` answer compact" in flat
     assert len(INSTRUCTIONS) < 4_000
 
 

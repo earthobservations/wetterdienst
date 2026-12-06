@@ -316,10 +316,9 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     schema = tools["coverage"].input_schema["properties"]["format"]
     assert schema["enum"] == ["json", "compact"]
     assert schema["default"] == "compact"
-    assert "Default of this tool: compact" in schema["description"]
     assert "chart" not in schema["description"].lower()
     description = " ".join((tools["coverage"].description or "").split())
-    assert "Answers compact text by default (format=json for the JSON, keyed by resolution" in description
+    assert "Compact text (the JSON is keyed by resolution" in description
     assert "`<resolution>/<dataset>/<name>`" in description
     rest = {p["name"]: p for p in app.openapi()["paths"]["/api/v1/coverage"]["get"]["parameters"]}
     assert rest["format"]["schema"]["default"] == "json"

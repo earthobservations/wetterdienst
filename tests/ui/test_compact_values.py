@@ -591,12 +591,11 @@ def test_the_values_tool_describes_the_text_in_a_sentence_and_the_instructions_s
             return {tool.name: tool for tool in await client.list_tools()}
 
     tools = asyncio.run(listed())
-    assert "pass format=json for the JSON" in tools["values"].description
+    assert "In the compact text, flags are the table's default" in tools["values"].description
     assert tools["values"].input_schema["properties"]["format"]["default"] == "compact"
-    assert "Default of this tool: compact" in tools["values"].input_schema["properties"]["format"]["description"]
     # `stations` answers compact too since GH-4513
     assert tools["stations"].input_schema["properties"]["format"]["default"] == "compact"
-    assert "`compact` by default" in INSTRUCTIONS
+    assert "All tools but `auth` answer compact" in INSTRUCTIONS
     assert 'format="json"' in INSTRUCTIONS
     assert INSTRUCTIONS.count("compact") == 1
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
