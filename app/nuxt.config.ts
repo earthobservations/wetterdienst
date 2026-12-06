@@ -26,11 +26,15 @@ export default defineNuxtConfig({
       // no `title`: the page's own (`app/app.vue`, the sentence that says what the site is, in the visitor's language) and
       // the server's (`server/plugins/seo-head.ts`) are the document's, and a default here would be the title of a page
       // that names none, with the app's name after it
-      // the icon of the tab and the home screen (GH-3431): the SVG for current browsers, the 32 px ICO for the
-      // ones that ask for `/favicon.ico` and crawlers, the PNG for iOS. All three are files of `public/`.
+      // the icon of the tab and the home screen (GH-3431): the SVG for current browsers, the ICO (16, 32 and 48 px)
+      // for the ones that ask for `/favicon.ico`, the PNGs of 48, 96 and 192 px for the crawlers that skip an SVG or an
+      // icon that is too small (GH-4619), the PNG for iOS. All are files of `public/`, drawn from `icon.svg`.
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' },
-        { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+        { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+        { rel: 'icon', type: 'image/png', href: '/icon-48.png', sizes: '48x48' },
+        { rel: 'icon', type: 'image/png', href: '/icon-96.png', sizes: '96x96' },
+        { rel: 'icon', type: 'image/png', href: '/icon-192.png', sizes: '192x192' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         // the body face, asked for by the shell while the app's script loads, so the text the script lays out is
         // laid out in it once (`modules/fonts.ts`, main.css). `crossorigin`: a font is fetched in CORS mode, and a

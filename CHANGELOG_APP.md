@@ -72,6 +72,8 @@ Types of changes:
   values counted, integers with no thousands separator), and downloads as CSV with the credit. Suggestions offer the names of the tables, their
   columns with units, and the names of the stations. DuckDB loads no extension, so there is no
   Parquet. (GH-4554)
+- `[Icon]` PNG icons of 48, 96 and 192 px are linked beside the favicon, for search engines that
+  skip an SVG or an icon that is too small, and `favicon.ico` holds 16, 32 and 48 px (GH-4619)
 
 ### Changed
 
