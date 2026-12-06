@@ -329,8 +329,8 @@ Types of changes:
 - `dwd/road` reads DWD's new station workbook (since 2026-12-04: its sheet `Gesamt`, found by its
   header, not by its name; the old layout still reads) and takes each station's group from the
   reports of each group directory of the root. `stations` lists the stations in the workbook that
-  reported in the last 3 hours of reports of their group (the 12 newest of each family of files),
-  so a station that missed a report is still listed and one that reports in no group is not. The
+  reported in the last 3 hours of reports of their group (its 12 newest, as listed up to 5 minutes
+  ago), so one that missed a report is still listed and one that reports in no group is not. The
   groups `JO`, `KA`, `LV`, `MK`, `NI`, `RP`, `SD` and `SH` are members of `DwdRoadStationGroup`,
   and a directory that is no member is read all the same. A workbook with no sheet that has the
   header is a `MetaFileFormatError`, an empty sheet is skipped, and blanks round an id or a

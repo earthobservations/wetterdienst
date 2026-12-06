@@ -17,10 +17,12 @@ The station list gives the position, the name and the road of a station but, sin
 the group of reports the station belongs to. The groups are the directories of the
 [reports](https://opendata.dwd.de/weather/weather_reports/road_weather_stations/) (two capitals; `quality-assured/`
 holds a day of each station and is not one), and a station's group is the directory whose reports hold it. So
-`stations` reads the 12 newest reports of each group directory (its `LATEST` and the 11 before it, of each family of
-files: about 3 hours) as well, which needs the `bufr` extra too, and lists the stations of the workbook that reported in
-them: **the list is the stations that reported in the last 3 hours of reports of their group.** A station that is in the
-workbook and reports in no group is not listed, nor is one that reports and is not in the workbook (the log names it),
+`stations` reads the 12 newest dated reports of each group directory (of each family of files: about 3 hours; `LATEST`
+is the newest of them again) as well, which needs the `bufr` extra too, and lists the stations of the workbook that
+reported in them: **the list is the stations that reported in the last 3 hours of reports of their group.** The
+directories are listed again every 5 minutes, so the window is that of the last listing; the reports never change, are
+kept 12 hours and, once decoded, in the memory of the process (a fresh process decodes them again, some 5 seconds).
+A station that is in the workbook and reports in no group is not listed, nor is one that reports and is not in the workbook (the log names it),
 and a station that missed every report of the last 3 hours is not listed until it reports again. A station that reports
 in two groups is listed with the first by name. `road_sector` (the kilometre) and `road_surroundings_type` are null for
 every station, as the new workbook has neither. The old workbook flagged the stations out of operation and they were

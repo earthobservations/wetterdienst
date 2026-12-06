@@ -112,7 +112,6 @@ def test_dwd_road_weather() -> None:
 
 
 @pytest.mark.remote
-@pytest.mark.xfail(reason="number of station groups may change")
 def test_dwd_road_weather_station_groups() -> None:
     """Test fetching of DWD road weather station groups."""
     url = "https://opendata.dwd.de/weather/weather_reports/road_weather_stations/"

@@ -17,6 +17,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
+from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.dwd.road import api as road_api
 from wetterdienst.util.network import File
 
@@ -536,6 +537,8 @@ class Asked:
     listings: list[str] = field(default_factory=list)
     #: the urls of the reports downloaded
     reports: list[str] = field(default_factory=list)
+    #: how long a listing or a report was asked to be kept, by its url (the root's url for the root)
+    expiries: dict[str, CacheExpiry] = field(default_factory=dict)
 
 
 def serve_reports(
@@ -555,21 +558,24 @@ def serve_reports(
     asked = Asked()
     root = {*directories, *empty, "quality-assured"}
 
-    def root_listing(url: str, *_args: object, **_kwargs: object) -> list[dict[str, object]]:
+    def root_listing(url: str, _settings: object, expiry: CacheExpiry, **_: object) -> list[dict[str, object]]:
         assert url == road_api._REPORTS_URL  # noqa: SLF001
         asked.listings.append(url)
+        asked.expiries[url] = expiry
         return [{"name": f"{url}{name}/", "size": None, "type": "directory"} for name in sorted(root)]
 
-    def listing(url: str, *_args: object, **_kwargs: object) -> list[str]:
+    def listing(url: str, _settings: object, expiry: CacheExpiry, **_: object) -> list[str]:
         group = url.rstrip("/").rsplit("/", 1)[-1]
         assert group != "quality-assured", "the directory of the quality assured files is no group"
         if on_listing is not None:
             on_listing(url)
         asked.listings.append(url)
+        asked.expiries[url] = expiry
         return [f"{url}{name}" for name in directories.get(group, {})]
 
-    def download_files(*, urls: list[str], **_: object) -> list[File]:
+    def download_files(*, urls: list[str], ttl: CacheExpiry, **_: object) -> list[File]:
         asked.reports.extend(urls)
+        asked.expiries.update(dict.fromkeys(urls, ttl))
         files = []
         for url in urls:
             group, name = url.rsplit("/", 2)[-2:]

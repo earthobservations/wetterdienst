@@ -5,8 +5,11 @@
 from __future__ import annotations
 
 import contextvars
+import hashlib
 import logging
 import re
+import threading
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum
@@ -68,9 +71,14 @@ _GROUP_DIRECTORY = re.compile(r"[A-Z]{2}")
 #: the name of a report: the family of files (`DWFN` and `DWNB` are two of the group `FN`), `LATEST` or the stamp
 #: `hhmmss-yymmddHHMM`, and the state, as `swis2-ISXD70_DWKK_061700-2612061700-SH---bin`
 _REPORT_NAME = re.compile(r"^(?P<family>.+?)_(?:LATEST|(?P<time>\d{6}-(?P<stamp>\d{10})))-(?P<state>.+)$")
-#: the reports of a group whose stations are listed: its `LATEST` and the 11 before it, which is the 3 hours of a
-#: report every 15 minutes. The station list is the stations that reported in them (GH-4633)
+#: the reports of a group whose stations are listed: the 12 newest, which is the 3 hours of a report every 15 minutes
+#: before the listing of the directory was read. The station list is the stations that reported in them (GH-4633)
 _REPORTS_PER_GROUP = 12
+#: the ids of the reports decoded, by the digest of their bytes, and how many are kept: the 12 reports of each of 30
+#: families are 360, and the next ones come in as the old ones go
+_REPORT_IDS: OrderedDict[bytes, tuple[str, ...]] = OrderedDict()
+_REPORT_IDS_KEPT = 600
+_REPORT_IDS_LOCK = threading.Lock()
 TIME_COLUMNS = ("year", "month", "day", "hour", "minute")
 
 
@@ -466,25 +474,50 @@ def _station_ids_of_report(content: bytes) -> list[str]:
 
     The id is `shortStationName`, a field of five characters that some groups fill from the left and `FN` from the
     right (`' V164'`), so it is stripped here and in `values`, or the station would be told by two names.
+
+    Decoding is what a station list costs (about 13 ms of a report, 300 reports), so the ids are kept in process, by
+    the digest of the report's bytes: a report never changes under its name, and a name that did would be another
+    digest, so a stale answer is not possible (and a test that serves other bytes under a name is not served the ids
+    of the bytes before). At most `_REPORT_IDS_KEPT` reports are kept, the longest unused one going first.
     """
+    key = hashlib.blake2b(content, digest_size=16).digest()
+    with _REPORT_IDS_LOCK:
+        known = _REPORT_IDS.get(key)
+        if known is not None:
+            _REPORT_IDS.move_to_end(key)
+            return list(known)
+    ids = _decode_station_ids(content)
+    with _REPORT_IDS_LOCK:
+        _REPORT_IDS[key] = tuple(ids)
+        while len(_REPORT_IDS) > _REPORT_IDS_KEPT:
+            _REPORT_IDS.popitem(last=False)
+    return ids
+
+
+def _decode_station_ids(content: bytes) -> list[str]:
+    """Decode the `shortStationName` of each subset of a report, and nothing else of it (twice as fast as all)."""
     import pdbufr  # noqa: PLC0415
 
     with bufr_file(content) as path:
-        df = pdbufr.read_bufr(path, "data", flat=True)
-    ranked = _columns_by_rank(df.columns, {"shortStationName"})
-    if df.empty or "shortStationName" not in ranked:
+        df = pdbufr.read_bufr(path, columns=["shortStationName"])
+    if df.empty or "shortStationName" not in df.columns:
         return []
-    ids = pl.from_pandas(df).select(_identity(ranked["shortStationName"]).cast(pl.String).str.strip_chars())
-    return ids.to_series().filter(ids.to_series().str.len_chars() > 0).unique(maintain_order=True).to_list()
+    ids = pl.from_pandas(df).get_column("shortStationName").cast(pl.String).str.strip_chars()
+    return ids.filter(ids.str.len_chars() > 0).unique(maintain_order=True).to_list()
+
+
+def _is_dated(url: str) -> bool:
+    """Tell a dated report of a group from its `LATEST`."""
+    return "_LATEST-" not in url.rsplit("/", 1)[-1]
 
 
 def _newest_reports(urls: list[str], count: int = _REPORTS_PER_GROUP) -> list[str]:
-    """Give the `count` newest reports of each family of files in a group directory's listing: `LATEST` and the rest.
+    """Give the `count` newest dated reports of each family of files in a group directory's listing.
 
-    `LATEST` is the newest report again (its bytes are those of the newest dated file, read 2026-12-06), so it stands
-    for that one and the `count - 1` dated files before it follow. A directory that lists no `LATEST` gives the newest
-    `count` dated files. The families are told by the name (`DWFN` and `DWNB` are two of `FN`), a name that is none
-    (a file of another kind) is left out.
+    `LATEST` is the newest dated file again (its bytes are those of it: read on 2026-12-06 for `KK`, both families of
+    `FN` and `SD`), so it adds nothing where there is a dated file, and the dated files are what is wanted: they never
+    change. A family with no dated file gives its `LATEST`. The families are told by the name (`DWFN` and `DWNB` are
+    two of `FN`), a name that is none (a file of another kind) is left out.
     """
     latest: dict[tuple[str, str], str] = {}
     dated: dict[tuple[str, str], list[tuple[str, str]]] = {}
@@ -499,11 +532,10 @@ def _newest_reports(urls: list[str], count: int = _REPORTS_PER_GROUP) -> list[st
             dated.setdefault(key, []).append((match["stamp"], url))
     chosen: list[str] = []
     for key in sorted({*latest, *dated}):
-        newest = [url for _stamp, url in sorted(dated.get(key, []))]
-        if key in latest:
-            chosen.extend([latest[key], *newest[-count:-1]])
+        if key in dated:
+            chosen.extend(url for _stamp, url in sorted(dated[key])[-count:])
         else:
-            chosen.extend(newest[-count:])
+            chosen.append(latest[key])
     return chosen
 
 
@@ -1198,7 +1230,7 @@ class DwdRoadRequest(TimeseriesRequest):
         from typing import cast  # noqa: PLC0415
 
         settings = cast("Settings", self.settings)
-        entries = list_remote_directory_fsspec(_REPORTS_URL, settings, CacheExpiry.METAINDEX)
+        entries = list_remote_directory_fsspec(_REPORTS_URL, settings, CacheExpiry.FILEINDEX)
         found = (entry["name"].rstrip("/").rsplit("/", 1)[-1] for entry in entries if entry.get("type") == "directory")
         names = sorted(name for name in found if _GROUP_DIRECTORY.fullmatch(name))
         if not names:
@@ -1214,9 +1246,10 @@ class DwdRoadRequest(TimeseriesRequest):
         The workbook of 2026-12-04 has no group, which names the directory a station's reports are read from. The
         groups are the directories of the root (`_group_directories`). A directory holds its reports every 15 minutes
         and a `LATEST` alias of the newest one, the files of `FN` in two families (`DWFN` and `DWNB`). The stations of a
-        group are those in its 12 newest reports of each family (`_newest_reports`): about 3 hours, so a station that
-        missed one report is still listed. A station belongs to the directory its report was read from, whatever the
-        file is called (`HJ` holds `DWKK_LATEST-HH`). A directory with no report lists no station.
+        group are those in its 12 newest dated reports of each family (`_newest_reports`): the 3 hours before the
+        listing, which is read afresh every 5 minutes, so a station that missed one report is still listed. A station
+        belongs to the directory its report was read from, whatever the file is called (`HJ` holds `DWKK_LATEST-HH`).
+        A directory with no report lists no station.
         """
         from typing import cast  # noqa: PLC0415
 
@@ -1231,7 +1264,7 @@ class DwdRoadRequest(TimeseriesRequest):
                         list_remote_files_fsspec,
                         urljoin(_REPORTS_URL, f"{task[0]}/"),
                         settings,
-                        CacheExpiry.METAINDEX,
+                        CacheExpiry.FILEINDEX,
                     ),
                     tasks,
                 ),
@@ -1244,16 +1277,30 @@ class DwdRoadRequest(TimeseriesRequest):
                 note = " (it may be temporarily unavailable)" if unavailable else ""
                 log.info(f"No report in {group}, so it lists no station{note}")
             reports.extend((group, url) for url in urls)
-        downloaded = download_files(
-            urls=[url for _group, url in reports],
-            cache_dir=settings.cache_dir,
-            ttl=CacheExpiry.METAINDEX,
-            client_kwargs=settings.fsspec_client_kwargs,
-            cache_disable=settings.cache_disable,
-            use_certifi=settings.use_certifi,
-        )
+        # a dated report never changes, so it is kept as long as the station list is; a `LATEST` that stands alone
+        # (a family with no dated file) is the newest report and is asked again as the listings are
+        files: dict[str, File] = {}
+        for dated, ttl in ((True, CacheExpiry.METAINDEX), (False, CacheExpiry.FILEINDEX)):
+            urls = [url for _group, url in reports if _is_dated(url) is dated]
+            if not urls:
+                continue
+            files.update(
+                zip(
+                    urls,
+                    download_files(
+                        urls=urls,
+                        cache_dir=settings.cache_dir,
+                        ttl=ttl,
+                        client_kwargs=settings.fsspec_client_kwargs,
+                        cache_disable=settings.cache_disable,
+                        use_certifi=settings.use_certifi,
+                    ),
+                    strict=True,
+                ),
+            )
         rows: list[dict[str, str]] = []
-        for (group, url), file in zip(reports, downloaded, strict=True):
+        for group, url in reports:
+            file = files[url]
             if isinstance(file.content, Exception):
                 # a file DWD has withdrawn since it listed it is told, and the others are read; anything else is an
                 # outage (a 429 is the `ProviderRateLimitError`) and no group missing from the list

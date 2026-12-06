@@ -25,6 +25,7 @@ from wetterdienst.exceptions import (
     MetaFileFormatError,
     ProviderRateLimitError,
 )
+from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.provider.dwd.road import DwdRoadRequest
 from wetterdienst.provider.dwd.road import api as road_api
 from wetterdienst.util import eccodes
@@ -70,6 +71,13 @@ def _dated(family: str, state: str, minutes: int) -> str:
     """Name a dated report as DWD does, `minutes` after 2026-12-06 00:00 (`..._DWKK_061700-2612061700-SH---bin`)."""
     hhmm = f"{minutes // 60:02d}{minutes % 60:02d}"
     return f"swis2-ISXD70_{family}_{hhmm}00-261206{hhmm}-{state}---bin"
+
+
+@pytest.fixture(autouse=True)
+def _no_ids_of_reports_kept() -> None:
+    """Start each test with no ids of a report kept in process, so that the count of decodes is the test's own."""
+    with road_api._REPORT_IDS_LOCK:  # noqa: SLF001
+        road_api._REPORT_IDS.clear()  # noqa: SLF001
 
 
 def _workbook(sheets: dict[str, pl.DataFrame | None]) -> bytes:
@@ -297,23 +305,34 @@ def test_a_directory_that_lists_no_report_lists_no_station_and_is_told(
     assert "No report in HS, so it lists no station\n" in caplog.text + "\n"
 
 
-def test_the_stations_of_a_group_are_those_of_its_newest_reports_together(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An id that is only in an older report is listed: a station that missed the newest one is still there."""
+def test_the_stations_of_a_group_are_those_of_its_newest_reports_together(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """An id that is only in an older report is listed: a station that missed the newest one is still there.
+
+    `LATEST` is the newest dated report again and is not read where there is a dated one. The reports of one group
+    overlap, which is no station in two groups.
+    """
     directories: _Directories = {
         "HJ": {
             "swis2-ISXD70_DWKK_LATEST-HH---bin": _HJ,
             _dated("DWKK", "HH", 60): _HJ,
-            _dated("DWKK", "HH", 45): _LH,  # the stations of `LH` are only in the older report
+            _dated("DWKK", "HH", 45): _HJ,  # the same stations as the newest: the reports of a group overlap
+            _dated("DWKK", "HH", 30): _LH,  # the stations of `LH` are only in the oldest report
         },
     }
-    df = _stations(monkeypatch, stubs.sheets(), directories)
+    with caplog.at_level(logging.WARNING, logger=road_api.__name__):
+        df, asked = _read(monkeypatch, stubs.sheets(), directories)
     assert df.group_by("station_group").agg(pl.col("station_id").sort()).rows() == [
         ("HJ", sorted(stubs.HJ_IDS + stubs.LH_IDS)),
     ]
+    assert [url.rsplit("/", 1)[-1] for url in asked.reports] == [_dated("DWKK", "HH", m) for m in (30, 45, 60)]
+    assert "more than one group" not in caplog.text
 
 
 def test_twelve_reports_are_read_for_each_family_of_files_and_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`LATEST` stands for the newest and the 11 before it follow: of two families of `FN`, 24 files of 40."""
+    """The 12 newest dated reports of each family are read, `LATEST` not: of two families of `FN`, 24 files of 40."""
     files: dict[str, bytes | int | Exception] = {}
     for family, state, body in (("DWFN", "BY", _HJ), ("DWNB", "NB", _LH)):
         files[f"swis2-ISXD70_{family}_LATEST-{state}---bin"] = body
@@ -323,23 +342,20 @@ def test_twelve_reports_are_read_for_each_family_of_files_and_no_more(monkeypatc
     names = [url.rsplit("/", 1)[-1] for url in asked.reports]
     for family, state in (("DWFN", "BY"), ("DWNB", "NB")):
         mine = [name for name in names if f"_{family}_" in name]
-        newest = [
-            _dated(family, state, minute * 15) for minute in range(18)
-        ]  # the 19th, `18 * 15`, is the one LATEST is
-        assert sorted(mine) == sorted([f"swis2-ISXD70_{family}_LATEST-{state}---bin", *newest[-11:]])
+        assert sorted(mine) == [_dated(family, state, minute * 15) for minute in range(7, 19)]
     assert df.height == len(stubs.HJ_IDS) + len(stubs.LH_IDS)
 
 
 def test_the_newest_reports_are_told_by_family_and_stamp() -> None:
-    """The choice of the files: `LATEST` and the 11 before the newest dated one; without `LATEST` the newest 12."""
+    """The choice of the files: the newest 12 dated ones, `LATEST` (the newest again) only where there is none."""
     pick = road_api._newest_reports  # noqa: SLF001
     base = "https://x/KK/"
     dated = [base + _dated("DWKK", "SH", minute) for minute in range(0, 20 * 15, 15)]
     latest = base + "swis2-ISXD70_DWKK_LATEST-SH---bin"
-    assert pick([latest, *reversed(dated)]) == [latest, *dated[-12:-1]]
+    assert pick([latest, *reversed(dated)]) == dated[-12:]
     assert pick(dated) == dated[-12:]
     assert pick([latest]) == [latest]
-    assert pick([latest, dated[0]]) == [latest]
+    assert pick([latest, dated[0]]) == [dated[0]]
     assert pick([base + "README.txt", base + "swis2-ISXD70_DWKK_LATEST"]) == []
     assert pick([]) == []
 
@@ -435,6 +451,72 @@ def test_values_read_the_directory_of_a_group_that_is_no_member_of_the_enum(monk
         files = index(values, road_api.DwdRoadStationGroup(name))
         assert files.height == 1
     assert [url.rsplit("/", 1)[-1] for url in asked] == ["SD", "ZZ"]
+
+
+def _counting_decodes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Count the reports decoded: the calls of the reader of pdbufr, which a report kept in process is not."""
+    import pdbufr  # noqa: PLC0415
+
+    decoded: list[str] = []
+    read_bufr = pdbufr.read_bufr
+
+    def counting(path: object, *args: object, **kwargs: object) -> object:
+        decoded.append(str(path))
+        return read_bufr(path, *args, **kwargs)
+
+    monkeypatch.setattr(pdbufr, "read_bufr", counting)
+    return decoded
+
+
+def test_a_second_listing_decodes_no_report_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The ids of a report are kept in process: a report decoded is not decoded for the next request."""
+    decoded = _counting_decodes(monkeypatch)
+    directories: _Directories = {
+        "HJ": {_dated("DWKK", "HH", 45): _HJ, _dated("DWKK", "HH", 60): _HJ},
+        "LH": {_dated("DWLH", "LH", 60): _LH},
+    }
+    first, _ = _read(monkeypatch, stubs.sheets(), directories)
+    assert len(decoded) == 2  # the two reports of `HJ` are one report: the ids are kept by what the file holds
+    second, _ = _read(monkeypatch, stubs.sheets(), directories)
+    assert len(decoded) == 2
+    assert second.equals(first)
+    # a name that holds other bytes is another report, and is decoded
+    directories["LH"] = {_dated("DWLH", "LH", 60): _HJ.replace(b"C505 ", b" C505")}
+    _read(monkeypatch, stubs.sheets(), directories)
+    assert len(decoded) == 3
+
+
+def test_at_most_so_many_reports_are_kept_and_the_least_recently_used_goes_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The mapping is bounded: 600 reports in the code, three here."""
+    monkeypatch.setattr(road_api, "_REPORT_IDS_KEPT", 3)
+    decoded = _counting_decodes(monkeypatch)
+    reports = [_HJ, _LH, _HJ.replace(b"C505 ", b"C515 "), _HJ.replace(b"C505 ", b"C525 ")]
+    for report in reports:
+        road_api._station_ids_of_report(report)  # noqa: SLF001
+    assert len(decoded) == 4
+    assert len(road_api._REPORT_IDS) == 3  # noqa: SLF001
+    road_api._station_ids_of_report(reports[1])  # noqa: SLF001  # kept: not decoded
+    road_api._station_ids_of_report(reports[0])  # noqa: SLF001  # the first to go: decoded again
+    assert len(decoded) == 5
+
+
+def test_the_listings_are_asked_fresh_and_the_dated_reports_are_kept_long(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The window is the 3 hours before the listing, which is read every 5 minutes; a dated report never changes."""
+    directories: _Directories = {
+        "HJ": {stubs.HJ_REPORT: _HJ},  # a family with no dated report: its `LATEST` is the newest, and asked again
+        "LH": {_dated("DWLH", "LH", 60): _LH},
+    }
+    _, asked = _read(monkeypatch, stubs.sheets(), directories)
+    expiries = {url.removeprefix(road_api._REPORTS_URL): expiry for url, expiry in asked.expiries.items()}  # noqa: SLF001
+    assert expiries == {
+        "": CacheExpiry.FILEINDEX,
+        "HJ/": CacheExpiry.FILEINDEX,
+        "LH/": CacheExpiry.FILEINDEX,
+        f"HJ/{stubs.HJ_REPORT}": CacheExpiry.FILEINDEX,
+        f"LH/{_dated('DWLH', 'LH', 60)}": CacheExpiry.METAINDEX,
+    }
 
 
 def test_the_station_ids_of_a_report_are_read_and_stripped() -> None:
