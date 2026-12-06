@@ -413,7 +413,7 @@ def test_the_tool_schema_says_the_default_and_offers_the_format() -> None:
             return {tool.name: tool for tool in await client.list_tools()}
 
     tool = asyncio.run(tools())["statistics"]
-    schema = tool.inputSchema["properties"]["format"]
+    schema = tool.input_schema["properties"]["format"]
     assert schema["default"] == "compact"
     assert "compact" in schema["enum"]
     assert "Compact text (in the JSON the groups are `series[].groups`)" in tool.description

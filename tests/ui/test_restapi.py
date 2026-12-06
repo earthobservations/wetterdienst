@@ -2423,12 +2423,15 @@ def test_mcp_interpolate_tool_returns_data() -> None:
                     "parameters": "daily/climate_summary/temperature_air_mean_2m",
                     "station": "00071",
                     "timestamp": "1986-10-31/1986-11-01",
+                    # the tool answers compact by default, which has no output schema to pass (GH-4513)
+                    "format": "json",
                 },
             )
             return result.data
 
     data = asyncio.run(_call())
     assert data is not None
+    assert data.values, "the JSON answer holds the interpolated rows, not a text"
 
 
 @pytest.mark.parametrize(
@@ -2871,6 +2874,8 @@ def test_mcp_stations_tool_wsv_null_elevation() -> None:
                     "network": "pegel",
                     "parameters": "15_minutes/data/stage",
                     "stations": "48900237",
+                    # the tool answers compact by default (GH-4513); the output schema is the JSON's
+                    "format": "json",
                 },
             )
             return result.structured_content
@@ -8838,7 +8843,7 @@ def _mcp_refusal(tool: str, arguments: dict[str, str], *, absent: str) -> str:
     async def call() -> None:
         async with Client(build_mcp_server(restapi.app)) as mcp:
             listed = {t.name: t for t in await mcp.list_tools()}
-            assert absent not in listed[tool].inputSchema["properties"]
+            assert absent not in listed[tool].input_schema["properties"]
             await mcp.call_tool(tool, arguments)
 
     with pytest.raises(ToolError) as caught:
