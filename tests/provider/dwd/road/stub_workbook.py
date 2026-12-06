@@ -9,6 +9,8 @@ holds `DWLH_LATEST-LH`) and three that report in neither: `A006` (reports in `KK
 and `C919` and `Q496`, which DWD writes with a decimal comma.
 """
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
 
@@ -526,29 +528,61 @@ def report(name: str) -> bytes:
     return (FILES / name).read_bytes()
 
 
-def serve_reports(monkeypatch: pytest.MonkeyPatch, directories: dict[str, dict[str, bytes | int]]) -> list[str]:
-    """Serve the group directories: a group and the files it lists, each by name to its body or failed status.
+@dataclass
+class Asked:
+    """What the reader asked of the served directories, in order."""
 
-    A group that is not named lists nothing, as the empty ones of DWD do. Returns the urls asked for, in order.
+    #: the urls of the directories listed, the root and the groups
+    listings: list[str] = field(default_factory=list)
+    #: the urls of the reports downloaded
+    reports: list[str] = field(default_factory=list)
+
+
+def serve_reports(
+    monkeypatch: pytest.MonkeyPatch,
+    directories: dict[str, dict[str, bytes | int | Exception]],
+    *,
+    empty: tuple[str, ...] = (),
+    on_listing: Callable[[str], None] | None = None,
+) -> Asked:
+    """Serve the root and the group directories: a group and the files it lists, each by name to its body.
+
+    A body is bytes, or a status (a download that failed with it), or the exception a download failed with. A group in
+    `empty` is listed in the root and lists nothing, as `HS` does; the root lists `quality-assured` too, which is no
+    group and which a listing of is an error here. `on_listing` is called with the url of each listing, in the thread
+    that makes it.
     """
-    asked: list[str] = []
+    asked = Asked()
+    root = {*directories, *empty, "quality-assured"}
+
+    def root_listing(url: str, *_args: object, **_kwargs: object) -> list[dict[str, object]]:
+        assert url == road_api._REPORTS_URL  # noqa: SLF001
+        asked.listings.append(url)
+        return [{"name": f"{url}{name}/", "size": None, "type": "directory"} for name in sorted(root)]
 
     def listing(url: str, *_args: object, **_kwargs: object) -> list[str]:
         group = url.rstrip("/").rsplit("/", 1)[-1]
+        assert group != "quality-assured", "the directory of the quality assured files is no group"
+        if on_listing is not None:
+            on_listing(url)
+        asked.listings.append(url)
         return [f"{url}{name}" for name in directories.get(group, {})]
 
     def download_files(*, urls: list[str], **_: object) -> list[File]:
-        asked.extend(urls)
+        asked.reports.extend(urls)
         files = []
         for url in urls:
             group, name = url.rsplit("/", 2)[-2:]
             body = directories[group][name]
-            if isinstance(body, int):
+            if isinstance(body, bytes):
+                files.append(File(url=url, content=BytesIO(body), status=200))
+            elif isinstance(body, int):
                 files.append(File(url=url, content=OSError("a failed download"), status=body))
             else:
-                files.append(File(url=url, content=BytesIO(body), status=200))
+                files.append(File(url=url, content=body, status=getattr(body, "status", 500)))
         return files
 
+    monkeypatch.setattr(road_api, "list_remote_directory_fsspec", root_listing)
     monkeypatch.setattr(road_api, "list_remote_files_fsspec", listing)
     monkeypatch.setattr(road_api, "download_files", download_files)
     return asked

@@ -124,7 +124,8 @@ def test_dwd_road_weather_station_groups() -> None:
     files = {file[len(url) :].split("/")[0] for file in files}
     if "quality-assured" in files:
         files.remove("quality-assured")
-    assert files == {group.value for group in DwdRoadStationGroup}
+    # every group that publishes is a member; DF, LF, SF and XX left the root and stay as members (GH-4633)
+    assert files <= {group.value for group in DwdRoadStationGroup}
 
 
 def _stub_stations(

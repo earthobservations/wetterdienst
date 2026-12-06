@@ -13,12 +13,18 @@ metadata is resolved from the DWD
 [station list](https://www.dwd.de/DE/leistungen/opendata/help/stationen/sws_stations_xls.xlsx).
 No authentication is required.
 
-The station list gives the position, the name and the road of a station but, since DWD replaced it on 2026-12-04, not the
-group of reports the station belongs to. The group is the directory whose latest report (`LATEST`) holds the station, so
-`stations` reads the latest report of each group directory as well, which needs the `bufr` extra too. A station is listed
-if it is in both: one that is in the list and reports in no group is not listed, nor is one that reports and is not in
-the list. `road_sector` (the kilometre) and `road_surroundings_type` are null for every station, as the new list has
-neither.
+The station list gives the position, the name and the road of a station but, since DWD replaced it on 2026-12-04, not
+the group of reports the station belongs to. The groups are the directories of the
+[reports](https://opendata.dwd.de/weather/weather_reports/road_weather_stations/) (two capitals; `quality-assured/`
+holds a day of each station and is not one), and a station's group is the directory whose reports hold it. So
+`stations` reads the 12 newest reports of each group directory (its `LATEST` and the 11 before it, of each family of
+files: about 3 hours) as well, which needs the `bufr` extra too, and lists the stations of the workbook that reported in
+them: **the list is the stations that reported in the last 3 hours of reports of their group.** A station that is in the
+workbook and reports in no group is not listed, nor is one that reports and is not in the workbook (the log names it),
+and a station that missed every report of the last 3 hours is not listed until it reports again. A station that reports
+in two groups is listed with the first by name. `road_sector` (the kilometre) and `road_surroundings_type` are null for
+every station, as the new workbook has neither. The old workbook flagged the stations out of operation and they were
+left out; the new one does not say which they are.
 
 ## The source's own verdict (`source`)
 

@@ -3,23 +3,33 @@
 """The station list of `dwd/road`: the sheet found by its header, and the group taken from the latest reports (GH-4633).
 
 DWD saved a different workbook on 2026-12-04, with no `Tabelle1`, no group and no flag for a station out of operation.
-The stations are the rows of its sheet `Gesamt` whose id is in the latest report of a group directory, which names the
-group. The old layout still reads, in case DWD brings it back.
+The stations are the rows of its sheet `Gesamt` whose id is in one of the 12 newest reports of a group directory, which
+names the group. The groups are the directories of the root. The old layout still reads, in case DWD brings it back.
 """
 
+import contextvars
 import logging
 from io import BytesIO
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import polars as pl
 import pytest
+from aiohttp import ClientResponseError
 
 from tests.provider.dwd.road import stub_workbook as stubs
 from wetterdienst import Settings
-from wetterdienst.exceptions import BufrReaderMissingError, DownloadError, MetaFileFormatError
+from wetterdienst.exceptions import (
+    BufrReaderMissingError,
+    DownloadError,
+    MetaFileFormatError,
+    ProviderRateLimitError,
+)
 from wetterdienst.provider.dwd.road import DwdRoadRequest
 from wetterdienst.provider.dwd.road import api as road_api
 from wetterdienst.util import eccodes
 from wetterdienst.util.network import File
+from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
 pytest.importorskip("xlsxwriter")
 pytest.importorskip("fastexcel")
@@ -47,30 +57,56 @@ _OTHER_SHEETS = {
     "Gesamt": pl.DataFrame({"Kennung": ["A006"], "Name": ["Boeglum"], "Breite": ["54.889156"], "Länge": ["8.908735"]}),
     "Typen": pl.DataFrame({"Streckentyp:": ["A: 1= freie Strecke"]}),
 }
-_BOTH = {"HJ": {stubs.HJ_REPORT: stubs.report(stubs.HJ_REPORT)}, "LH": {stubs.LH_REPORT: stubs.report(stubs.LH_REPORT)}}
+_Directories = dict[str, dict[str, bytes | int | Exception]]
+_BOTH: _Directories = {
+    "HJ": {stubs.HJ_REPORT: stubs.report(stubs.HJ_REPORT)},
+    "LH": {stubs.LH_REPORT: stubs.report(stubs.LH_REPORT)},
+}
+_HJ = stubs.report(stubs.HJ_REPORT)
+_LH = stubs.report(stubs.LH_REPORT)
 
 
-def _workbook(sheets: dict[str, pl.DataFrame]) -> bytes:
+def _dated(family: str, state: str, minutes: int) -> str:
+    """Name a dated report as DWD does, `minutes` after 2026-12-06 00:00 (`..._DWKK_061700-2612061700-SH---bin`)."""
+    hhmm = f"{minutes // 60:02d}{minutes % 60:02d}"
+    return f"swis2-ISXD70_{family}_{hhmm}00-261206{hhmm}-{state}---bin"
+
+
+def _workbook(sheets: dict[str, pl.DataFrame | None]) -> bytes:
+    """Write a workbook of the sheets given, a sheet that is `None` with nothing in it."""
     import xlsxwriter  # noqa: PLC0415
 
     out = BytesIO()
     with xlsxwriter.Workbook(out, {"in_memory": True}) as workbook:
         for name, frame in sheets.items():
-            frame.write_excel(workbook=workbook, worksheet=name)
+            if frame is None:
+                workbook.add_worksheet(name)
+            else:
+                frame.write_excel(workbook=workbook, worksheet=name)
     return out.getvalue()
+
+
+def _read(
+    monkeypatch: pytest.MonkeyPatch,
+    sheets: dict[str, pl.DataFrame | None],
+    directories: _Directories | None = None,
+    **served: object,
+) -> tuple[pl.DataFrame, stubs.Asked]:
+    """Read the stations from a workbook of the sheets given, as the real read, with the group directories served."""
+    body = _workbook(sheets)
+    monkeypatch.setattr(road_api, "download_file", lambda *, url, **_: File(url=url, content=BytesIO(body), status=200))
+    asked = stubs.serve_reports(monkeypatch, directories or {}, **served)  # ty: ignore[invalid-argument-type]
+    request = DwdRoadRequest(parameters=[("15_minutes", "data")], settings=Settings(cache_disable=True))
+    return request.all().df, asked
 
 
 def _stations(
     monkeypatch: pytest.MonkeyPatch,
-    sheets: dict[str, pl.DataFrame],
-    directories: dict[str, dict[str, bytes | int]] | None = None,
+    sheets: dict[str, pl.DataFrame | None],
+    directories: _Directories | None = None,
 ) -> pl.DataFrame:
-    """Read the stations from a workbook of the sheets given, as the real read, with the group directories served."""
-    body = _workbook(sheets)
-    monkeypatch.setattr(road_api, "download_file", lambda *, url, **_: File(url=url, content=BytesIO(body), status=200))
-    stubs.serve_reports(monkeypatch, directories or {})
-    request = DwdRoadRequest(parameters=[("15_minutes", "data")], settings=Settings(cache_disable=True))
-    return request.all().df
+    """Read the stations and give them."""
+    return _read(monkeypatch, sheets, directories)[0]
 
 
 # the old layout, as it was read before 2026-12-04
@@ -187,30 +223,131 @@ def test_the_new_layout_is_found_on_a_sheet_of_any_name(monkeypatch: pytest.Monk
     assert _stations(monkeypatch, sheets, _BOTH).height == len(stubs.HJ_IDS) + len(stubs.LH_IDS)
 
 
+def test_a_cell_with_blanks_round_the_id_the_position_or_the_height_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DWD writes `' 50,361077'` for `H417` and `H452`: the blanks are no part of a number, and the id is the same."""
+    rows = [
+        (" C500 ", "Am Botterbarg", "1", "1", " 53,574221", "9.83526 ", " 26 ", None, None, "HH", "HH", "B431x", "x")
+        if row[0] == "C500"
+        else row
+        for row in stubs.GESAMT_ROWS
+    ]
+    df = _stations(monkeypatch, stubs.sheets(rows), _BOTH)
+    station = df.row(by_predicate=pl.col("station_id").eq("C500"), named=True)
+    assert (station["latitude"], station["longitude"], station["elevation"]) == (53.574221, 9.83526, 26.0)
+
+
+def test_a_workbook_with_an_empty_sheet_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A sheet with nothing in it is no reason to read none: `read_excel` raises for it unless it is told not to."""
+    sheets = {"Leer": None, **stubs.sheets(), "Auch leer": None}
+    assert _stations(monkeypatch, sheets, _BOTH).height == len(stubs.HJ_IDS) + len(stubs.LH_IDS)
+    assert _stations(monkeypatch, {"Leer": None, "Tabelle1": _OLD_SHEET}).get_column("station_id").to_list() == ["A006"]
+
+
+def test_a_workbook_of_empty_sheets_only_is_the_error_of_a_workbook_without_the_header(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nothing to read is told as the other workbooks that are no list are, naming the sheets."""
+    with pytest.raises(MetaFileFormatError, match=r"sheets \['Leer'\]"):
+        _stations(monkeypatch, {"Leer": None})
+
+
 # the reports of the group directories
 
 
-def test_a_directory_with_no_latest_report_lists_no_station_and_none_of_its_files_is_read(
+def test_the_groups_are_the_directories_of_the_root_and_not_the_members_of_the_enum(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """`DF`, `HS`, ... list nothing today, and `LH` here only reports of a time: neither gives a station."""
-    directories: dict[str, dict[str, bytes | int]] = {
-        "HJ": {stubs.HJ_REPORT: stubs.report(stubs.HJ_REPORT)},
-        "LH": {"swis2-ISXD70_DWLH_041545-2612041545-LH---bin": stubs.report(stubs.LH_REPORT)},
-    }
+    """`SD` (new in the enum) and `ZZ` (in none) are read, and `quality-assured`, which is no group, is not."""
+    directories: _Directories = {"SD": {stubs.HJ_REPORT: _HJ}, "ZZ": {stubs.LH_REPORT: _LH}}
     with caplog.at_level(logging.INFO, logger=road_api.__name__):
-        df = _stations(monkeypatch, stubs.sheets(), directories)
+        df, asked = _read(monkeypatch, stubs.sheets(), directories, empty=("HS",))
+    assert df.group_by("station_group").len().sort("station_group").rows() == [
+        ("SD", len(stubs.HJ_IDS)),
+        ("ZZ", len(stubs.LH_IDS)),
+    ]
+    assert not any("quality-assured" in url for url in asked.listings)
+    assert sorted(url.rsplit("/", 2)[-2] for url in asked.listings[1:]) == ["HS", "SD", "ZZ"]
+    assert "The groups ['ZZ'] are no member of DwdRoadStationGroup" in caplog.text
+
+
+def test_the_enum_has_the_groups_of_the_root_and_the_members_that_left_it() -> None:
+    """A member is never removed (`DF`, `LF`, `SF` and `XX` left the root), and a directory that is none is a group."""
+    group = road_api.DwdRoadStationGroup
+    assert {"JO", "KA", "LV", "MK", "NI", "RP", "SD", "SH"} <= {member.value for member in group}
+    assert {"DF", "LF", "SF", "XX"} <= {member.value for member in group}
+    assert group("ZZ") is group("ZZ")
+    assert group("ZZ").value == "ZZ"
+    with pytest.raises(ValueError, match="not a valid"):
+        group("quality-assured")
+
+
+def test_a_directory_that_lists_no_report_lists_no_station_and_is_told(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """`HS`, `JH`, ... list nothing today, and `LH` here only a file that is no report: neither gives a station."""
+    directories: _Directories = {"HJ": {stubs.HJ_REPORT: _HJ}, "LH": {"README.txt": _LH}}
+    with caplog.at_level(logging.INFO, logger=road_api.__name__):
+        df, asked = _read(monkeypatch, stubs.sheets(), directories, empty=("DF", "HS"))
     assert df.get_column("station_group").unique().to_list() == ["HJ"]
-    assert "No LATEST report in LH, so it lists no station" in caplog.text
-    assert "No LATEST report in DF, so it lists no station (it may be temporarily unavailable)" in caplog.text
-    assert "No LATEST report in HS, so it lists no station" in caplog.text
+    assert asked.reports == [f"{road_api._REPORTS_URL}HJ/{stubs.HJ_REPORT}"]  # noqa: SLF001
+    assert "No report in LH, so it lists no station" in caplog.text
+    assert "No report in DF, so it lists no station (it may be temporarily unavailable)" in caplog.text
+    assert "No report in HS, so it lists no station\n" in caplog.text + "\n"
 
 
-def test_a_group_that_publishes_two_latest_reports_gives_the_stations_of_both(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_stations_of_a_group_are_those_of_its_newest_reports_together(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An id that is only in an older report is listed: a station that missed the newest one is still there."""
+    directories: _Directories = {
+        "HJ": {
+            "swis2-ISXD70_DWKK_LATEST-HH---bin": _HJ,
+            _dated("DWKK", "HH", 60): _HJ,
+            _dated("DWKK", "HH", 45): _LH,  # the stations of `LH` are only in the older report
+        },
+    }
+    df = _stations(monkeypatch, stubs.sheets(), directories)
+    assert df.group_by("station_group").agg(pl.col("station_id").sort()).rows() == [
+        ("HJ", sorted(stubs.HJ_IDS + stubs.LH_IDS)),
+    ]
+
+
+def test_twelve_reports_are_read_for_each_family_of_files_and_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`LATEST` stands for the newest and the 11 before it follow: of two families of `FN`, 24 files of 40."""
+    files: dict[str, bytes | int | Exception] = {}
+    for family, state, body in (("DWFN", "BY", _HJ), ("DWNB", "NB", _LH)):
+        files[f"swis2-ISXD70_{family}_LATEST-{state}---bin"] = body
+        files.update({_dated(family, state, minute * 15): body for minute in range(19)})
+    df, asked = _read(monkeypatch, stubs.sheets(), {"FN": files})
+    assert len(asked.reports) == 24
+    names = [url.rsplit("/", 1)[-1] for url in asked.reports]
+    for family, state in (("DWFN", "BY"), ("DWNB", "NB")):
+        mine = [name for name in names if f"_{family}_" in name]
+        newest = [
+            _dated(family, state, minute * 15) for minute in range(18)
+        ]  # the 19th, `18 * 15`, is the one LATEST is
+        assert sorted(mine) == sorted([f"swis2-ISXD70_{family}_LATEST-{state}---bin", *newest[-11:]])
+    assert df.height == len(stubs.HJ_IDS) + len(stubs.LH_IDS)
+
+
+def test_the_newest_reports_are_told_by_family_and_stamp() -> None:
+    """The choice of the files: `LATEST` and the 11 before the newest dated one; without `LATEST` the newest 12."""
+    pick = road_api._newest_reports  # noqa: SLF001
+    base = "https://x/KK/"
+    dated = [base + _dated("DWKK", "SH", minute) for minute in range(0, 20 * 15, 15)]
+    latest = base + "swis2-ISXD70_DWKK_LATEST-SH---bin"
+    assert pick([latest, *reversed(dated)]) == [latest, *dated[-12:-1]]
+    assert pick(dated) == dated[-12:]
+    assert pick([latest]) == [latest]
+    assert pick([latest, dated[0]]) == [latest]
+    assert pick([base + "README.txt", base + "swis2-ISXD70_DWKK_LATEST"]) == []
+    assert pick([]) == []
+
+
+def test_a_group_that_publishes_two_families_gives_the_stations_of_both(monkeypatch: pytest.MonkeyPatch) -> None:
     """`FN` publishes `DWFN_LATEST-BY` and `DWNB_LATEST-NB`: the group is read from both."""
-    directories: dict[str, dict[str, bytes | int]] = {
-        "FN": {stubs.HJ_REPORT: stubs.report(stubs.HJ_REPORT), stubs.LH_REPORT: stubs.report(stubs.LH_REPORT)},
+    directories: _Directories = {
+        "FN": {"swis2-ISXD70_DWFN_LATEST-BY---bin": _HJ, "swis2-ISXD70_DWNB_LATEST-NB---bin": _LH},
     }
     df = _stations(monkeypatch, stubs.sheets(), directories)
     assert df.get_column("station_group").unique().to_list() == ["FN"]
@@ -221,44 +358,83 @@ def test_a_station_that_reports_in_two_groups_is_listed_once_with_the_first(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """`J810` does in DWD's files today; the first group in the order of the groups is taken and the log says so."""
-    directories: dict[str, dict[str, bytes | int]] = {
-        "LH": {stubs.HJ_REPORT: stubs.report(stubs.HJ_REPORT)},
-        "HJ": {stubs.HJ_REPORT: stubs.report(stubs.HJ_REPORT)},
-    }
+    """`MC` and `MK` hold the same stations today; the first group by name is taken and the log says so."""
+    directories: _Directories = {"MK": {stubs.HJ_REPORT: _HJ}, "MC": {stubs.HJ_REPORT: _HJ}}
     with caplog.at_level(logging.WARNING, logger=road_api.__name__):
         df = _stations(monkeypatch, stubs.sheets(), directories)
-    assert df.get_column("station_group").unique().to_list() == ["HJ"]
+    assert df.get_column("station_group").unique().to_list() == ["MC"]
     assert df.height == len(stubs.HJ_IDS)
     assert "8 stations report in more than one group, the first is taken" in caplog.text
 
 
-def test_a_report_that_holds_nothing_is_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A file of 142 bytes or less is no report, as it is not for `values` (GH-1526)."""
-    directories: dict[str, dict[str, bytes | int]] = {"HJ": {stubs.HJ_REPORT: b"BUFR" + bytes(100)}, "LH": _BOTH["LH"]}
-    df = _stations(monkeypatch, stubs.sheets(), directories)
-    assert df.get_column("station_group").unique().to_list() == ["LH"]
+def test_the_listings_run_in_the_context_of_the_caller(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The settings and the cancellation of the request are context variables: a listing in a thread must see them."""
+    caller: contextvars.ContextVar[str] = contextvars.ContextVar("caller", default="nobody")
+    seen: list[str] = []
+    caller.set("the request")
+    _read(monkeypatch, stubs.sheets(), _BOTH, on_listing=lambda _url: seen.append(caller.get()))
+    assert seen == ["the request", "the request"]
 
 
-def test_a_report_withdrawn_since_it_was_listed_is_skipped_with_a_warning(
+def test_a_report_that_holds_nothing_is_skipped_and_logged(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A 404 is a file DWD replaced between the listing and the download: its group lists no station."""
-    directories: dict[str, dict[str, bytes | int]] = {"HJ": {stubs.HJ_REPORT: 404}, "LH": _BOTH["LH"]}
+    """A file of 142 bytes or less is no report, as it is not for `values` (GH-1526)."""
+    directories: _Directories = {"HJ": {stubs.HJ_REPORT: b"BUFR" + bytes(100)}, "LH": _BOTH["LH"]}
     with caplog.at_level(logging.WARNING, logger=road_api.__name__):
         df = _stations(monkeypatch, stubs.sheets(), directories)
     assert df.get_column("station_group").unique().to_list() == ["LH"]
-    assert "of HJ is gone" in caplog.text
+    assert "holds no report (104 bytes), skipped" in caplog.text
+
+
+def test_a_report_withdrawn_since_it_was_listed_is_skipped_and_told_in_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A 404 is a file DWD replaced between the listing and the download: a `file-skipped` warning, the others read."""
+    begin_response()
+    directories: _Directories = {"HJ": {stubs.HJ_REPORT: 404}, "LH": _BOTH["LH"]}
+    with caplog.at_level(logging.WARNING, logger=road_api.__name__):
+        df = _stations(monkeypatch, stubs.sheets(), directories)
+    assert df.get_column("station_group").unique().to_list() == ["LH"]
+    (warning,) = [w for w in recorded_warnings() if w["code"] == "file-skipped"]
+    assert "DWKK_LATEST-HH---bin of the group HJ was withdrawn" in warning["message"]
+    assert "was withdrawn since it was listed" in caplog.text
 
 
 def test_a_report_that_fails_to_download_is_an_error_and_no_group_missing_from_the_list(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An outage is no empty group: the list would lose its stations and read as complete."""
-    directories: dict[str, dict[str, bytes | int]] = {"HJ": {stubs.HJ_REPORT: 502}, "LH": _BOTH["LH"]}
+    directories: _Directories = {"HJ": {stubs.HJ_REPORT: 502}, "LH": _BOTH["LH"]}
     with pytest.raises(DownloadError, match="DWKK_LATEST-HH"):
         _stations(monkeypatch, stubs.sheets(), directories)
+
+
+def test_a_report_that_is_rate_limited_is_the_rate_limit_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 429 is never let go as a gap: the others would meet it too, and the list would read as whole."""
+    limited = ClientResponseError(request_info=MagicMock(), history=(), status=429)
+    directories: _Directories = {"HJ": {stubs.HJ_REPORT: limited}, "LH": _BOTH["LH"]}
+    with pytest.raises(ProviderRateLimitError):
+        _stations(monkeypatch, stubs.sheets(), directories)
+
+
+def test_values_read_the_directory_of_a_group_that_is_no_member_of_the_enum(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A station of `SD` (a member since GH-4633) or of a group DWD adds (`ZZ`) is read from the directory it names."""
+    asked: list[str] = []
+
+    def listing(url: str, *_args: object, **_kwargs: object) -> list[str]:
+        asked.append(url)
+        return [url + "/swis2-ISXD70_DWZZ_061700-2612061700-ZZ---bin"]
+
+    monkeypatch.setattr(road_api, "list_remote_files_fsspec", listing)
+    values = SimpleNamespace(sr=SimpleNamespace(settings=Settings(cache_disable=True)))
+    index = road_api.DwdRoadValues._create_file_index_for_dwd_road_weather_station  # noqa: SLF001
+    for name in ("SD", "ZZ"):
+        files = index(values, road_api.DwdRoadStationGroup(name))
+        assert files.height == 1
+    assert [url.rsplit("/", 1)[-1] for url in asked] == ["SD", "ZZ"]
 
 
 def test_the_station_ids_of_a_report_are_read_and_stripped() -> None:
