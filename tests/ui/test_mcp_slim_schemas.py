@@ -1396,9 +1396,11 @@ def test_the_rest_document_keeps_the_title_of_every_option() -> None:
     """Only the tools' copy of the document is slimmed: `/openapi.json` and the app's types keep what they had."""
     assert _query_parameters("stations")["latitude"]["schema"]["title"] == "Latitude"
     assert _query_parameters("stations")["wmo_id"]["schema"]["title"] == "Wmo Id"
-    # the document is the one the tools are made from, and making them did not touch it
+    # the document is the one the tools are made from, and making them did not touch it: the query parameters
+    # of the 15 tools' routes hold the 186 titles the tools lost
     assert _tools()
-    assert _titles(restapi.app.openapi()["paths"]["/api/v1/values"]["get"]["parameters"])
+    held = sum(len(_titles(_query_parameters(name))) for name in _tools())
+    assert held >= 186, held
 
 
 def test_the_input_schemas_are_the_same_but_for_the_titles() -> None:
@@ -1458,5 +1460,5 @@ def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
         name: len(json.dumps(tool.input_schema, separators=(",", ":"), ensure_ascii=False))
         for name, tool in _tools().items()
     }
-    # a rise is a text or an option added: read it, and measure again
+    # a change is a text or an option added or removed: read it, and measure again
     assert sum(sizes.values()) == 44_288, sizes

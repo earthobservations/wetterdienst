@@ -227,7 +227,7 @@ Types of changes:
   OpenAPI document, the command line and Python keep the full texts (GH-4319)
 - The MCP tools' input schemas no longer carry a `title` per option (`"title": "Latitude"`, which
   only repeated the name): 44,288 characters in all where they were 47,966. No type, default,
-  bound or description changed. REST, its OpenAPI document, the command line and Python keep them
+  bound or description changed. REST and its OpenAPI document keep them
   (GH-4318)
 - `interpolate` and `summarize` in the library rank and count only the stations whose list record
   reaches the window, as REST and MCP did: a station in reach whose list ends before the window (by

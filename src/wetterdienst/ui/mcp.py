@@ -942,7 +942,7 @@ def _without_titles(schema: Any) -> Any:  # noqa: ANN401
     """Give a schema without the `title` of any schema in it, at every depth (GH-4318).
 
     FastAPI gives every option a `title` that only repeats its name (`"title": "Latitude"`, `"Wmo Id"`): in the input
-    schema of a tool that is 186 titles and 4,050 characters of the context of every client, for nothing a model reads,
+    schema of a tool that is 186 titles and 3,678 characters of the context of every client, for nothing a model reads,
     since the name is the key beside it. `title` is an annotation, never a rule: no type, enum, default, bound or
     `required` changes, and the descriptions stay. The names of `properties` and the data of a `default` or an `enum`
     are not schemas, so a name or a value that is `title` stays. Only the tools' copy loses them: the REST document,
