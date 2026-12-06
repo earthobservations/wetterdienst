@@ -52,10 +52,10 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: of `station_ids`: 51 more, GH-4622, and 26,776 with the `format` of `history`: 124 more, GH-4622, and 26,848 with the
 #: one of `kostra`: 72 more, and 26,918 with the `format` of `glossary`, which had none: 70 more, and 26,929 with the
 #: one of `alerts`: 11 more, and 26,971 with the one of `storm_cells`: 42 more, and 27,041 with the one of `issues`: 70
-#: more, GH-4622; 26,159 once the `format` of the 14 tools that answer compact text stopped repeating "Default of this
-#: tool: compact; pass json only when the JSON is needed", which the server's instructions say once: 882 fewer,
+#: more, GH-4622; 26,220 once the `format` of the 14 tools that answer compact text stopped repeating "Default of this
+#: tool: compact; pass json only when the JSON is needed", which the server's instructions say once: 821 fewer,
 #: GH-4622). Raise it only for a text a model needs
-CEILING = 26_159
+CEILING = 26_220
 
 
 def _rest_description(tool: str, option: str) -> str:

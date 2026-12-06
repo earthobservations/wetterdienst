@@ -217,7 +217,7 @@ Types of changes:
   lines, tables, an empty cell is null, the unit in the column line) and that every tool but
   `auth` answers it by default, where four tools were named (stale: 14 have it). The 14 tools'
   descriptions no longer repeat that and the `format` options no longer repeat their default: the
-  tool descriptions are 691 and the option descriptions 882 characters shorter. No default
+  tool descriptions are 691 and the option descriptions 821 characters shorter. No default
   changed (GH-4622)
 - The MCP tools' descriptions are shorter: 14,172 characters in all where they were 19,230. They
   leave out what the server's instructions and the options' descriptions say already (the example

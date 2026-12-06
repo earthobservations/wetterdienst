@@ -101,6 +101,9 @@ def test_the_instructions_name_the_tools_that_do_not_answer_compact_text_by_defa
     assert exceptions == {"auth"}
     flat = " ".join(INSTRUCTIONS.split())
     assert "All tools but `auth` answer compact" in flat
+    # what the compact text is, said once here and in no tool
+    for rule in ("empty cell = null", "(warnings too)", "unit in column line"):
+        assert rule in flat, rule
     assert INSTRUCTIONS.count("compact") == 1
 
 

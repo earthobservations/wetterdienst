@@ -21,6 +21,7 @@ import pytest
 from click.testing import CliRunner
 
 from tests.compact_reader import estimate, estimate_differences, parse
+from tests.ui.instructions_limit import MAX_INSTRUCTIONS_CHARACTERS
 from tests.ui.test_mcp_budget import _client_sees, _received, _rest_client, _tool_client
 from tests.ui.test_mcp_budget_estimates import _ESTIMATE, _START, _estimate_of, _stub
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
@@ -442,7 +443,7 @@ def test_the_texts_of_the_tools_say_where_the_stations_are_in_each_format() -> N
     assert "taken_station_id" in tools["summarize"].description
     flat = " ".join(INSTRUCTIONS.split())
     assert "All tools but `auth` answer compact" in flat
-    assert len(INSTRUCTIONS) < 4_000
+    assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
 
 
 @pytest.mark.parametrize("tool", TOOLS)

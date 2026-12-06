@@ -623,7 +623,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "format",
         "alerts",
         "abf67dcd49ce",
-        "`compact` is a table of the warnings.",
+        "`compact` is a table of the warnings, then tables of each warning's areas, parameters and outline.",
     ),
     _short(
         "format",

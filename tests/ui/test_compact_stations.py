@@ -424,7 +424,6 @@ def test_the_tool_schema_offers_the_text_as_its_default_and_no_chart() -> None:
     assert "chart" not in schema["description"].lower()
     description = tools["stations"].description or ""
     assert "Compact text: a row for each station and dataset" in description
-    assert "a row for each station and dataset" in description
     assert "A `# column: value` line under the heading" in description
     assert "is a value every listed station has, not a filter" in description
     assert "`# parameters: hourly/small: a, b` lines give the names for `values` (`hourly/small/a`)" in " ".join(
