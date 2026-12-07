@@ -34,7 +34,9 @@ from io import BytesIO
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
+import pytest
 
+from tests.conftest import BUFR_AVAILABLE
 from tests.provider import station_data_index as data_index
 from tests.provider.dwd.observation.stationslexikon_rows import STATIONSLEXIKON
 from tests.provider.dwd.road import stub_workbook as road_stubs
@@ -109,9 +111,7 @@ from wetterdienst.provider.wsv.pegel import api as wsv_api
 from wetterdienst.util.network import File
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    import pytest
+    from collections.abc import Callable, Iterable
 
 
 @dataclass(frozen=True)
@@ -124,11 +124,29 @@ class Stub:
     # the fields the reader must give a station, by station id: no rule can tell a position read wrongly from one that
     # is only somewhere else, as in a list published in degrees and minutes, or a name cut short
     expected: dict[str, dict[str, Any]] = field(default_factory=dict)
+    # the reader of the list decodes BUFR (`dwd/road` takes the group of a station from its latest reports), which an
+    # environment without eccodes and pdbufr cannot do: the stub is then not built, and its cases skip
+    needs_bufr: bool = False
+
+    @property
+    def available(self) -> bool:
+        """Whether this environment can build the stub: a stub that needs the BUFR reader needs eccodes and pdbufr."""
+        return BUFR_AVAILABLE or not self.needs_bufr
+
+    @property
+    def marks(self) -> list[pytest.MarkDecorator]:
+        """Skip the cases of a stub that this environment cannot build, saying what is missing."""
+        return [pytest.mark.skipif(not self.available, reason="eccodes and pdbufr required")]
 
     @property
     def bbox(self) -> Bbox | tuple[Bbox, ...] | None:
         """The country the catalogue is published for, if it is one, in several boxes if it has far territories."""
         return COUNTRY_BBOX.get(self.catalogue.split(" ")[0])
+
+
+def stub_params(stubs: Iterable[Stub] | None = None) -> list[Any]:
+    """Give the stubs as the parameters of a test, named by catalogue; one this environment cannot build is skipped."""
+    return [pytest.param(stub, id=stub.catalogue, marks=stub.marks) for stub in (STUBS if stubs is None else stubs)]
 
 
 def _serve(monkeypatch: pytest.MonkeyPatch, module: Any, bodies: dict[str, bytes]) -> None:  # noqa: ANN401
@@ -2144,6 +2162,7 @@ STUBS = [
     Stub(
         "dwd/road 15_minutes/data",
         _dwd_road,
+        needs_bufr=True,
         # the group is the directory the report was read from, not the name of its file (`HJ` holds `DWKK_LATEST-HH`)
         expected={
             "C500": {"station_group": "HJ", "name": "Am Botterbarg", "road_type": 1, "road_sector": None},

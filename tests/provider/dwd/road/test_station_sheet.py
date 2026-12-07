@@ -17,6 +17,7 @@ import polars as pl
 import pytest
 from aiohttp import ClientResponseError
 
+from tests.conftest import BUFR_AVAILABLE
 from tests.provider.dwd.road import stub_workbook as stubs
 from wetterdienst import Settings
 from wetterdienst.exceptions import (
@@ -34,6 +35,10 @@ from wetterdienst.util.response_warnings import begin_response, recorded_warning
 
 pytest.importorskip("xlsxwriter")
 pytest.importorskip("fastexcel")
+
+# the station list takes the group of a station from the latest reports, which are BUFR: decoding one needs the
+# reader
+requires_bufr = pytest.mark.skipif(not BUFR_AVAILABLE, reason="eccodes and pdbufr required")
 
 _OLD_HEADER = list(DwdRoadRequest._column_mapping)  # noqa: SLF001
 _OLD_STATION = {
@@ -144,6 +149,7 @@ def test_the_sheet_with_the_old_header_is_found_among_others(monkeypatch: pytest
 # the layout of 2026-12-04
 
 
+@requires_bufr
 def test_the_new_layout_takes_the_group_from_the_directory_a_report_is_read_from(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -176,12 +182,14 @@ def test_the_new_layout_takes_the_group_from_the_directory_a_report_is_read_from
     }
 
 
+@requires_bufr
 def test_a_station_that_reports_in_no_group_is_not_listed(monkeypatch: pytest.MonkeyPatch) -> None:
     """`A006`, `C919` and `Q496` are in the sheet and in no report read: they are not listed."""
     df = _stations(monkeypatch, stubs.sheets(), _BOTH)
     assert {"A006", "C919", "Q496"}.isdisjoint(df.get_column("station_id"))
 
 
+@requires_bufr
 def test_a_station_in_a_report_and_not_in_the_sheet_is_not_listed_and_is_logged(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -200,6 +208,7 @@ def test_a_station_in_a_report_and_not_in_the_sheet_is_not_listed_and_is_logged(
     ("station_id", "latitude", "longitude"),
     [("C919", 53.435656, 9.927194), ("Q496", 48.671356, 9.980817), ("C500", 53.574221, 9.83526)],
 )
+@requires_bufr
 def test_the_coordinates_are_read_with_a_decimal_comma_and_with_a_point(
     monkeypatch: pytest.MonkeyPatch,
     station_id: str,
@@ -216,6 +225,7 @@ def test_the_coordinates_are_read_with_a_decimal_comma_and_with_a_point(
     assert df.row(by_predicate=pl.col("station_id").eq(station_id), named=True)["longitude"] == longitude
 
 
+@requires_bufr
 def test_the_sheet_export_is_not_taken_for_the_list(monkeypatch: pytest.MonkeyPatch) -> None:
     """`Export` has `Kennung`, `Name` and a copy of the old header as its first row, and in front of `Gesamt`."""
     sheets = stubs.sheets()
@@ -225,12 +235,14 @@ def test_the_sheet_export_is_not_taken_for_the_list(monkeypatch: pytest.MonkeyPa
     assert "Kennung" not in df.get_column("station_id")
 
 
+@requires_bufr
 def test_the_new_layout_is_found_on_a_sheet_of_any_name(monkeypatch: pytest.MonkeyPatch) -> None:
     """The header is the key, so `Gesamt` could be called anything."""
     sheets = {"Liste": stubs.sheets()["Gesamt"], "Typen": _OTHER_SHEETS["Typen"]}
     assert _stations(monkeypatch, sheets, _BOTH).height == len(stubs.HJ_IDS) + len(stubs.LH_IDS)
 
 
+@requires_bufr
 def test_a_cell_with_blanks_round_the_id_the_position_or_the_height_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
     """DWD writes `' 50,361077'` for `H417` and `H452`: the blanks are no part of a number, and the id is the same."""
     rows = [
@@ -244,6 +256,7 @@ def test_a_cell_with_blanks_round_the_id_the_position_or_the_height_is_read(monk
     assert (station["latitude"], station["longitude"], station["elevation"]) == (53.574221, 9.83526, 26.0)
 
 
+@requires_bufr
 def test_a_workbook_with_an_empty_sheet_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
     """A sheet with nothing in it is no reason to read none: `read_excel` raises for it unless it is told not to."""
     sheets = {"Leer": None, **stubs.sheets(), "Auch leer": None}
@@ -262,6 +275,7 @@ def test_a_workbook_of_empty_sheets_only_is_the_error_of_a_workbook_without_the_
 # the reports of the group directories
 
 
+@requires_bufr
 def test_the_groups_are_the_directories_of_the_root_and_not_the_members_of_the_enum(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -290,6 +304,7 @@ def test_the_enum_has_the_groups_of_the_root_and_the_members_that_left_it() -> N
         group("quality-assured")
 
 
+@requires_bufr
 def test_a_directory_that_lists_no_report_lists_no_station_and_is_told(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -305,6 +320,7 @@ def test_a_directory_that_lists_no_report_lists_no_station_and_is_told(
     assert "No report in HS, so it lists no station\n" in caplog.text + "\n"
 
 
+@requires_bufr
 def test_the_stations_of_a_group_are_those_of_its_newest_reports_together(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -331,6 +347,7 @@ def test_the_stations_of_a_group_are_those_of_its_newest_reports_together(
     assert "more than one group" not in caplog.text
 
 
+@requires_bufr
 def test_twelve_reports_are_read_for_each_family_of_files_and_no_more(monkeypatch: pytest.MonkeyPatch) -> None:
     """The 12 newest dated reports of each family are read, `LATEST` not: of two families of `FN`, 24 files of 40."""
     files: dict[str, bytes | int | Exception] = {}
@@ -360,6 +377,7 @@ def test_the_newest_reports_are_told_by_family_and_stamp() -> None:
     assert pick([]) == []
 
 
+@requires_bufr
 def test_a_group_that_publishes_two_families_gives_the_stations_of_both(monkeypatch: pytest.MonkeyPatch) -> None:
     """`FN` publishes `DWFN_LATEST-BY` and `DWNB_LATEST-NB`: the group is read from both."""
     directories: _Directories = {
@@ -370,6 +388,7 @@ def test_a_group_that_publishes_two_families_gives_the_stations_of_both(monkeypa
     assert df.height == len(stubs.HJ_IDS) + len(stubs.LH_IDS)
 
 
+@requires_bufr
 def test_a_station_that_reports_in_two_groups_is_listed_once_with_the_first(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -383,6 +402,7 @@ def test_a_station_that_reports_in_two_groups_is_listed_once_with_the_first(
     assert "8 stations report in more than one group, the first is taken" in caplog.text
 
 
+@requires_bufr
 def test_the_listings_run_in_the_context_of_the_caller(monkeypatch: pytest.MonkeyPatch) -> None:
     """The settings and the cancellation of the request are context variables: a listing in a thread must see them."""
     caller: contextvars.ContextVar[str] = contextvars.ContextVar("caller", default="nobody")
@@ -392,6 +412,7 @@ def test_the_listings_run_in_the_context_of_the_caller(monkeypatch: pytest.Monke
     assert seen == ["the request", "the request"]
 
 
+@requires_bufr
 def test_a_report_that_holds_nothing_is_skipped_and_logged(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -404,6 +425,7 @@ def test_a_report_that_holds_nothing_is_skipped_and_logged(
     assert "holds no report (104 bytes), skipped" in caplog.text
 
 
+@requires_bufr
 def test_a_report_withdrawn_since_it_was_listed_is_skipped_and_told_in_the_answer(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -419,6 +441,7 @@ def test_a_report_withdrawn_since_it_was_listed_is_skipped_and_told_in_the_answe
     assert "was withdrawn since it was listed" in caplog.text
 
 
+@requires_bufr
 def test_a_report_that_fails_to_download_is_an_error_and_no_group_missing_from_the_list(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -428,6 +451,7 @@ def test_a_report_that_fails_to_download_is_an_error_and_no_group_missing_from_t
         _stations(monkeypatch, stubs.sheets(), directories)
 
 
+@requires_bufr
 def test_a_report_that_is_rate_limited_is_the_rate_limit_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """A 429 is never let go as a gap: the others would meet it too, and the list would read as whole."""
     limited = ClientResponseError(request_info=MagicMock(), history=(), status=429)
@@ -468,6 +492,7 @@ def _counting_decodes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return decoded
 
 
+@requires_bufr
 def test_a_second_listing_decodes_no_report_again(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ids of a report are kept in process: a report decoded is not decoded for the next request."""
     decoded = _counting_decodes(monkeypatch)
@@ -486,6 +511,7 @@ def test_a_second_listing_decodes_no_report_again(monkeypatch: pytest.MonkeyPatc
     assert len(decoded) == 3
 
 
+@requires_bufr
 def test_at_most_so_many_reports_are_kept_and_the_least_recently_used_goes_first(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -502,6 +528,7 @@ def test_at_most_so_many_reports_are_kept_and_the_least_recently_used_goes_first
     assert len(decoded) == 5
 
 
+@requires_bufr
 def test_the_listings_are_asked_fresh_and_the_dated_reports_are_kept_long(monkeypatch: pytest.MonkeyPatch) -> None:
     """The window is the 3 hours before the listing, which is read every 5 minutes; a dated report never changes."""
     directories: _Directories = {
@@ -519,6 +546,7 @@ def test_the_listings_are_asked_fresh_and_the_dated_reports_are_kept_long(monkey
     }
 
 
+@requires_bufr
 def test_the_station_ids_of_a_report_are_read_and_stripped() -> None:
     """`FN` writes `' V164'` where the others write `'C500'`: the id is the same station's."""
     assert sorted(road_api._station_ids_of_report(stubs.report(stubs.HJ_REPORT))) == stubs.HJ_IDS  # noqa: SLF001
@@ -527,6 +555,7 @@ def test_the_station_ids_of_a_report_are_read_and_stripped() -> None:
     assert sorted(road_api._station_ids_of_report(padded)) == stubs.HJ_IDS  # noqa: SLF001
 
 
+@requires_bufr
 def test_values_name_a_station_as_the_list_does_where_its_id_is_padded() -> None:
     """The reader of `values` strips the id too, or `C505` would find no reading of the file that holds `' C505'`."""
     padded = stubs.report(stubs.HJ_REPORT).replace(b"C505 ", b" C505")

@@ -88,6 +88,13 @@ jobs:
       - name: Install project
         run: uv sync
 
+      # the BUFR reader of `dwd/road` (its station list and its values) needs the compiled eccodes library, which
+      # the runner does not have; the same step as in tests.yml
+      - name: Install eccodes
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libeccodes-dev
+
       - name: Install extras for testing
         run: .github/workflows/install.sh testing
 
