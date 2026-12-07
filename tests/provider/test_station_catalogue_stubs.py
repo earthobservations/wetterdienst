@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 from tests.provider.station_catalogue import NO_POSITIONS, assert_in_extent, assert_sound, extent_of
-from tests.provider.station_catalogue_stubs import STUBS, Stub
+from tests.provider.station_catalogue_stubs import Stub, stub_params
 from wetterdienst import Wetterdienst
 from wetterdienst.model.schema import STATIONS_SCHEMA
 
@@ -33,7 +33,7 @@ def assert_expected(stations: pl.DataFrame, stub: Stub) -> None:
     assert not wrong, "\n".join(wrong)
 
 
-@pytest.mark.parametrize("stub", STUBS, ids=lambda stub: stub.catalogue)
+@pytest.mark.parametrize("stub", stub_params())
 def test_a_stub_catalogue_is_sound(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
     """Hold the stations of every stubbed catalogue to the rules, naming the provider, station and rule that fails."""
     stations = stub.build(monkeypatch)
@@ -49,7 +49,7 @@ def test_a_stub_catalogue_is_sound(stub: Stub, monkeypatch: pytest.MonkeyPatch) 
     assert_in_extent(stations, stub.catalogue, extent_of(Wetterdienst.resolve(provider, network).metadata, label))
 
 
-@pytest.mark.parametrize("stub", STUBS, ids=lambda stub: stub.catalogue)
+@pytest.mark.parametrize("stub", stub_params())
 def test_a_stub_catalogue_has_the_stations_schema(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
     """Hold the stations of every stubbed catalogue to `STATIONS_SCHEMA`: its columns, dtypes and relative order.
 
