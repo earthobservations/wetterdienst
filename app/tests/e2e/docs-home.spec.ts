@@ -10,10 +10,10 @@ test.describe('the home of the documentation', () => {
   test('is /docs, a page of the app and not Swagger UI, and is the first entry of the navigation', async ({ page }) => {
     await page.goto('/docs')
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Wetterdienst' })).toBeVisible()
     await expect(page.locator('.swagger-ui')).toHaveCount(0)
     const first = page.locator('aside nav a').first()
-    await expect(first).toHaveText('Overview')
+    await expect(first).toHaveText('Wetterdienst')
     await expect(first).toHaveAttribute('href', '/docs')
     // and its own page as Markdown
     expect((await page.request.get('/docs.md')).status()).toBe(200)
@@ -46,7 +46,7 @@ test.describe('the home of the documentation', () => {
     await page.locator('footer').getByRole('link', { name: 'Documentation', exact: true }).click()
 
     await expect(page).toHaveURL(/\/docs$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Wetterdienst' })).toBeVisible()
   })
 
   test('is the page of the MCP link of the API page, at a heading that is there', async ({ page }) => {
@@ -72,7 +72,7 @@ test.describe('the sidebar of the documentation', () => {
     for (const group of GROUPS)
       await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', group === 'Get started' ? 'true' : 'false')
     await expect(nav.getByRole('link', { name: 'Choose your surface', exact: true })).toHaveAttribute('href', '/docs/usage')
-    await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Wetterdienst', exact: true })).toHaveAttribute('aria-current', 'page')
     // the pages of the other groups are not in the page until their group is opened
     await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveCount(0)
   })

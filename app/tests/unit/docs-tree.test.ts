@@ -123,11 +123,12 @@ describe('all of docs/', () => {
       expect(pages.length).toBeGreaterThanOrEqual(198)
       expect(pages[0]).toMatchObject({ file: 'index.md', route: '/docs' })
       expect(new Set(pages.map(page => page.route)).size).toBe(pages.length)
-      // every page has a title, and the home loads nothing of another host: the badges of the README are not in it
+      // every page has a title, and the home loads nothing of another host (no badges), and holds no link to Read the Docs
       expect(pages.every(page => page.title)).toBe(true)
       const home = readFileSync(join(root, '.docs-build', 'public', 'docs.md'), 'utf8')
       expect(home).not.toMatch(/https:\/\/(?:img\.shields\.io|codecov\.io|raw\.githubusercontent\.com|static\.pepy\.tech|zenodo\.org\/badge)/)
       expect(home).toContain('/_doc-assets/readme-stripes.png')
+      expect(home).not.toContain('readthedocs.io')
       // and no page loads an image of another host, which the policy would refuse: the images are local or of this site's own
       for (const page of pages) {
         const md = readFileSync(join(root, '.docs-build', 'public', page.route === '/docs' ? 'docs.md' : `docs/${mdFileOfRoute(page.route)}`), 'utf8')
@@ -142,7 +143,7 @@ describe('all of docs/', () => {
       expect(listed.toSorted()).toEqual(pages.map(page => page.route).toSorted())
       expect(JSON.parse(readFileSync(join(root, '.docs-build', 'public', 'docs-navigation.json'), 'utf8'))).toEqual(navigation)
       expect(navigation[0]!.children.map(node => [node.title, node.path])).toEqual([
-        ['Overview', '/docs'],
+        ['Wetterdienst', '/docs'],
         ['Quickstart', '/docs/usage/quickstart'],
         ['Concepts', '/docs/usage/concepts'],
         ['Choose your surface', '/docs/usage'],
