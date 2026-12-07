@@ -1151,8 +1151,8 @@ class DwdRoadRequest(TimeseriesRequest):
     _endpoint = (
         "https://www.dwd.de/DE/leistungen/opendata/help/stationen/sws_stations_xls.xlsx?__blob=publicationFile&v=11"
     )
-    # the layout of the sheet DWD published until 2026-12-03 (`Tabelle1`), which has the station's group and a flag for
-    # one out of operation. It is read as before if DWD brings it back (GH-4633)
+    # the layout of the sheet `Tabelle1`, which DWD published until 2026-12-03 and again since 2026-12-07. It has the
+    # station's group and a flag for one out of operation (GH-4633, GH-4644)
     _column_mapping: ClassVar = {
         "Kennung": "station_id",
         "GMA-Name": "name",
@@ -1168,11 +1168,11 @@ class DwdRoadRequest(TimeseriesRequest):
         "GDS-Verzeichnis": "station_group",
         "außer Betrieb (gemeldet)": "has_file",
     }
-    # the layout of the sheet `Gesamt` of the workbook DWD saved on 2026-12-04. It has no group (taken from the latest
-    # report of each group directory, `_station_groups`), no flag for a station out of operation, no `Streckenlage` and
-    # no kilometre: `road_surroundings_type` and `road_sector` are null. Its coordinates are written with a decimal
-    # point or a comma, row by row. The sheet `Export` of the same workbook has a copy of the old header as its first
-    # row and no `Streckenbelag`, so it is not taken for it
+    # the layout of the sheet `Gesamt` of the workbook DWD published on 2026-12-04. It has no group (taken from the
+    # latest report of each group directory, `_station_groups`), no flag for a station out of operation, no
+    # `Streckenlage` and no kilometre: `road_surroundings_type` and `road_sector` are null. Its coordinates are
+    # written with a decimal point or a comma, row by row. The sheet `Export` of the same workbook has a copy of the
+    # `Tabelle1` header as its first row and no `Streckenbelag`, so it is not taken for it
     _column_mapping_gesamt: ClassVar = {
         "Kennung": "station_id",
         "Name": "name",
@@ -1200,9 +1200,9 @@ class DwdRoadRequest(TimeseriesRequest):
         """Give the sheet of the workbook that holds the stations, whatever DWD calls it, and its column mapping.
 
         DWD has named it `Tabelle1`, and a rename of the sheet (GH-4633) took the network down, so the sheet is the
-        first one whose header has every column of one of the two layouts, the current one before the old one. A
-        workbook with no such sheet is a `MetaFileFormatError` that names the sheets and the columns that are missing
-        from the nearest of them.
+        first one whose header has every column of one of the two layouts, the 2026-12-04 layout first, then
+        `Tabelle1` (published until 2026-12-03 and again since 2026-12-07). A workbook with no such sheet is a
+        `MetaFileFormatError` that names the sheets and the columns that are missing from the nearest of them.
         """
         # a sheet with nothing in it (a legend that was cleared) is a frame with no column, not an error
         sheets = pl.read_excel(source=workbook, sheet_id=0, infer_schema_length=0, raise_if_empty=False)
@@ -1243,13 +1243,13 @@ class DwdRoadRequest(TimeseriesRequest):
     def _station_groups(self) -> pl.DataFrame:
         """Give the group of each station that reported lately, from the newest reports of each group directory.
 
-        The workbook of 2026-12-04 has no group, which names the directory a station's reports are read from. The
-        groups are the directories of the root (`_group_directories`). A directory holds its reports every 15 minutes
-        and a `LATEST` alias of the newest one, the files of `FN` in two families (`DWFN` and `DWNB`). The stations of a
-        group are those in its 12 newest dated reports of each family (`_newest_reports`): the 3 hours before the
-        listing, which is read afresh every 5 minutes, so a station that missed one report is still listed. A station
-        belongs to the directory its report was read from, whatever the file is called (`HJ` holds `DWKK_LATEST-HH`).
-        A directory with no report lists no station.
+        Only the workbook of 2026-12-04 has no group (`Tabelle1` has it), which names the directory a station's
+        reports are read from. The groups are the directories of the root (`_group_directories`). A directory holds
+        its reports every 15 minutes and a `LATEST` alias of the newest one, the files of `FN` in two families (`DWFN`
+        and `DWNB`). The stations of a group are those in its 12 newest dated reports of each family
+        (`_newest_reports`): the 3 hours before the listing, which is read afresh every 5 minutes, so a station that
+        missed one report is still listed. A station belongs to the directory its report was read from, whatever the
+        file is called (`HJ` holds `DWKK_LATEST-HH`). A directory with no report lists no station.
         """
         from typing import cast  # noqa: PLC0415
 
