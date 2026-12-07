@@ -102,6 +102,11 @@ const year = new Date().getFullYear()
               {{ t('nav.support') }}
             </NuxtLink>
           </li>
+          <li>
+            <NuxtLink to="/docs" class="footer-link">
+              {{ t('common.documentation') }}
+            </NuxtLink>
+          </li>
           <li v-for="link in EXTERNAL" :key="link.key">
             <a :href="link.to" target="_blank" class="footer-link">
               {{ t(link.label) }}<UIcon name="i-ph-arrow-up-right" class="ms-0.5 size-3.5 align-[-0.125em]" />

@@ -650,7 +650,8 @@
     "count": "{shown} af {count} parameter | {shown} af {count} parametre",
     "howMeasured": "Hvordan måles det?",
     "topicFilter": "Kun “{topic}”",
-    "clearTopic": "Vis alle parametre"
+    "clearTopic": "Vis alle parametre",
+    "docsLink": "Ordliste i dokumentationen"
   },
   "measurement": {
     "title": "Sådan måles vejret",
@@ -755,7 +756,9 @@
     "source": "Kilde",
     "showDatasets": "Vis opløsninger og datasæt",
     "noResolutions": "Ikke en tidsserie: her er intet at vise.",
-    "openExplorer": "Åbn i udforskeren"
+    "openExplorer": "Åbn i udforskeren",
+    "docsLink": "Udbydere i dokumentationen",
+    "docsProviderLink": "Denne udbyder i dokumentationen"
   },
   "credit": {
     "licence": "Licens: {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Indsamler værdier fra stationer, der rumligt omslutter dit målpunkt, og lægger en triangulering hen over dem (Delaunay + lineær interpolation i UTM-rum). Hvert tidstrin giver en syntetisk værdi i netop dine koordinater – mere præcist end at vælge den nærmeste station, især hvor stationsdækningen er god. Kræver mindst 3 omsluttende stationer og et datointerval. For nedbørsparametre anvendes desuden en forekomstkontrol for at undgå falske værdier tæt på nul.",
     "modeSummaryHow": "For hver parameter og hvert tidstrin søges der udad fra dit målsted, og den første station med en gyldig måling vælges – ingen estimering, blot den nærmeste egentlige måling. Outputtet indeholder ID'et på den bidragende station og dens afstand, så du altid ved præcis, hvor data kom fra. Et datointerval er påkrævet.",
     "modeHowItWorks": "Sådan fungerer det",
-    "removeParameterDistance": "Fjern afstanden for {parameter}"
+    "removeParameterDistance": "Fjern afstanden for {parameter}",
+    "docsLink": "Udforsker i dokumentationen"
   },
   "valueDetails": {
     "station": "Station",

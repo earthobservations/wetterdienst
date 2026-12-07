@@ -255,6 +255,9 @@ describe('the tags of the shell', () => {
     for (const route of SEO_ROUTES)
       expect(noscript, route.path).toContain(`<a href="${route.path}">`)
     expect(noscript).not.toContain('/widget')
+    // the documentation is a page of the app (GH-3419), not Read the Docs
+    expect(noscript).toContain(`<a href="/docs">${message('en', 'common.documentation')}</a>`)
+    expect(noscript).not.toContain('readthedocs')
   })
 
   it('go into the shell: the title of the app is replaced, the tags and the text are added, the language is set', () => {

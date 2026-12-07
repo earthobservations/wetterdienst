@@ -95,7 +95,11 @@ watch([glossary, () => route.hash], async () => {
 
 <template>
   <div class="frame">
-    <PageHeader :title="t('glossary.title')" :lede="t('glossary.subtitle')" />
+    <PageHeader :title="t('glossary.title')" :lede="t('glossary.subtitle')">
+      <template #actions>
+        <DocsLink :to="DOCS_PAGES.glossary" :label="t('glossary.docsLink')" />
+      </template>
+    </PageHeader>
     <div class="page-body" data-width="medium">
       <UCard>
         <template #header>

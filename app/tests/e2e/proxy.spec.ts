@@ -119,19 +119,24 @@ test.describe('CORS', () => {
 })
 
 test.describe('OpenAPI proxy', () => {
-  // `/docs` serves it as well, until the documentation's home takes that address (GH-3419)
-  for (const path of ['/docs/rest-api/reference', '/docs']) {
-    test(`serves Swagger UI on this origin at ${path}, from the app's own files`, async ({ request }) => {
-      const response = await request.get(path)
+  // Swagger UI is at `/docs/rest-api/reference`; `/docs` is the home of the documentation, a page of the app (GH-3419)
+  test('serves Swagger UI on this origin at /docs/rest-api/reference, from the app\'s own files', async ({ request }) => {
+    const response = await request.get('/docs/rest-api/reference')
 
-      expect(response.status()).toBe(200)
-      // the app's own shell answers with a Nuxt document, so assert on what only Swagger sends
-      const page = await response.text()
-      expect(page).toContain('swagger-ui')
-      expect(page).not.toContain('jsdelivr')
-      expect((await request.get('/_swagger-ui/swagger-ui-bundle.js')).status()).toBe(200)
-    })
-  }
+    expect(response.status()).toBe(200)
+    // the app's own shell answers with a Nuxt document, so assert on what only Swagger sends
+    const page = await response.text()
+    expect(page).toContain('swagger-ui')
+    expect(page).not.toContain('jsdelivr')
+    expect((await request.get('/_swagger-ui/swagger-ui-bundle.js')).status()).toBe(200)
+  })
+
+  test('does not serve Swagger UI at /docs, which is the app\'s own page', async ({ request }) => {
+    const page = await (await request.get('/docs')).text()
+
+    expect(page).not.toContain('swagger-ui')
+    expect(page).toContain('/_nuxt/')
+  })
 
   test('serves the schema Swagger UI fetches', async ({ request }) => {
     const response = await request.get('/openapi.json')

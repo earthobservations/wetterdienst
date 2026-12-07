@@ -94,6 +94,20 @@ describe('explorer Page', () => {
     expect(wrapper.exists()).toBe(true)
   })
 
+  it('links to the page of the documentation about the web app, in the app (GH-3419)', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValue(
+      new Response(JSON.stringify({ dwd: ['observation'] }), { status: 200 }),
+    )
+
+    const wrapper = await mountSuspended(ExplorerPage)
+    mounted.push(wrapper)
+    const link = wrapper.find('[data-testid="docs-link"]')
+
+    expect(link.attributes('href')).toBe('/docs/usage/app')
+    expect(link.attributes('target')).toBeUndefined()
+    expect(link.text()).toBe('Explorer in the documentation')
+  })
+
   it('displays parameter selection', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(
       new Response(JSON.stringify({ dwd: ['observation'] }), { status: 200 }),

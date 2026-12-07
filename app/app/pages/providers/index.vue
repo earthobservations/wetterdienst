@@ -56,7 +56,11 @@ function parameterCount(provider: Provider): number {
 
 <template>
   <div class="frame">
-    <PageHeader :title="t('providers.title')" :lede="t('providers.subtitle')" />
+    <PageHeader :title="t('providers.title')" :lede="t('providers.subtitle')">
+      <template #actions>
+        <DocsLink :to="DOCS_PAGES.providers" :label="t('providers.docsLink')" />
+      </template>
+    </PageHeader>
     <div class="page-body">
       <div class="flex flex-col sm:flex-row gap-2 max-w-3xl">
         <UInput

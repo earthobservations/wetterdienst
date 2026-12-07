@@ -36,9 +36,24 @@ describe('the sections', () => {
 
   it('are each a page of the app', () => {
     for (const section of SECTIONS) {
-      const page = section.to === '/providers' ? 'providers/index' : section.to.slice(1)
+      // `/providers` is a folder with an index, and the documentation (`/docs`, GH-3419) a folder of one page for every path
+      const page = section.to === '/providers' ? 'providers/index' : section.to === '/docs' ? 'docs/[...slug]' : section.to.slice(1)
       expect(readFileSync(join(APP, 'app', 'pages', `${page}.vue`), 'utf8').length, section.to).toBeGreaterThan(0)
     }
+  })
+
+  it('has the documentation as a page of the app in the project\'s group, and Read the Docs nowhere (GH-3419)', () => {
+    const docs = PROJECT.find(section => section.key === 'docs')!
+    expect(docs.to).toBe('/docs')
+    expect(docs.group).toBe('project')
+    expect(docs.label).toBe('common.documentation')
+    expect(typeof message(docs.description!)).toBe('string')
+    // it is a section, so it is marked as the page it is on, a page of the documentation included
+    expect(sectionOf('/docs')).toBe(docs)
+    expect(sectionOf('/docs/usage/restapi')).toBe(docs)
+    // and no longer one of the places elsewhere
+    expect(EXTERNAL.map(link => link.key)).toEqual(['github', 'pypi'])
+    expect(JSON.stringify([SECTIONS, EXTERNAL])).not.toContain('readthedocs')
   })
 
   it('name themselves and say what they are for in the catalog', () => {

@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
 
-// Nothing the app runs comes from another origin (GH-3094): the SQL panel's DuckDB-wasm and the `/docs` page's
-// Swagger UI are files of the app, and the Content Security Policy allows no CDN. Both are used here for real,
+// Nothing the app runs comes from another origin (GH-3094): the SQL panel's DuckDB-wasm and the page of
+// Swagger UI (`/docs/rest-api/reference`) are files of the app, and the Content Security Policy allows no CDN. Both are used here for real,
 // in a browser that holds the app to its policy, and every request that leaves the origin is a failure.
 
 /** What a page asks for beyond its own origin, and what its Content Security Policy refused */

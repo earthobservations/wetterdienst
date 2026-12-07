@@ -650,7 +650,8 @@
     "count": "{shown} de {count} parámetro | {shown} de {count} parámetros",
     "howMeasured": "¿Cómo se mide esto?",
     "topicFilter": "Solo «{topic}»",
-    "clearTopic": "Mostrar todos los parámetros"
+    "clearTopic": "Mostrar todos los parámetros",
+    "docsLink": "Glosario en la documentación"
   },
   "measurement": {
     "title": "Cómo se mide el tiempo atmosférico",
@@ -755,7 +756,9 @@
     "source": "Fuente",
     "showDatasets": "Mostrar resoluciones y conjuntos de datos",
     "noResolutions": "No es una serie temporal: aquí no hay nada que listar.",
-    "openExplorer": "Abrir en el explorador"
+    "openExplorer": "Abrir en el explorador",
+    "docsLink": "Proveedores en la documentación",
+    "docsProviderLink": "Este proveedor en la documentación"
   },
   "credit": {
     "licence": "Licencia: {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Reúne valores de las estaciones que rodean espacialmente tu punto objetivo y ajusta una triangulación entre ellas (Delaunay + interpolación lineal en el espacio UTM). Cada paso de tiempo produce un valor sintético en tus coordenadas exactas, más preciso que elegir la estación más cercana, sobre todo donde la cobertura de estaciones es buena. Requiere al menos 3 estaciones que rodeen el punto y un rango de fechas. En los parámetros de precipitación se aplica además una comprobación de ocurrencia para evitar valores espurios cercanos a cero.",
     "modeSummaryHow": "Para cada parámetro y cada paso de tiempo, busca hacia fuera desde tu ubicación objetivo y elige la primera estación con una lectura válida: sin estimación, solo la medición real más cercana. La salida incluye el ID de la estación que aporta el dato y su distancia, así que siempre sabes exactamente de dónde provienen los datos. Se requiere un rango de fechas.",
     "modeHowItWorks": "Cómo funciona",
-    "removeParameterDistance": "Eliminar la distancia de {parameter}"
+    "removeParameterDistance": "Eliminar la distancia de {parameter}",
+    "docsLink": "Explorador en la documentación"
   },
   "valueDetails": {
     "station": "Estación",

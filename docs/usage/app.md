@@ -4,7 +4,7 @@ The web app is the way into the data for anyone who would rather click than writ
 choose what to read, look at the numbers and download them. It is a single-page app (Nuxt, Vue 3, server-side
 rendering off) that calls the [REST API](restapi.md) and nothing else, so everything it shows is what the API
 answers, with the same [licence and credit line](restapi.md#response-metadata) for the data. Its server serves the
-pages and Swagger UI (`/docs/rest-api/reference`, and `/docs` for the time being) and proxies `/api`, `/mcp` and
+pages, the documentation (`/docs`), Swagger UI (`/docs/rest-api/reference`) and proxies `/api`, `/mcp` and
 `/openapi.json` to the backend, so a browser only ever calls the origin it loaded the page from.
 
 The hosted instance, with the app and the backend, is at [wetterdienst.eobs.org](https://wetterdienst.eobs.org).

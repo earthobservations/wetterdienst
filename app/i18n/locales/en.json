@@ -650,7 +650,8 @@
     "count": "{shown} of {count} parameter | {shown} of {count} parameters",
     "howMeasured": "How is this measured?",
     "topicFilter": "Only “{topic}”",
-    "clearTopic": "Show all parameters"
+    "clearTopic": "Show all parameters",
+    "docsLink": "Glossary in the documentation"
   },
   "measurement": {
     "title": "How weather is measured",
@@ -755,7 +756,9 @@
     "source": "Source",
     "showDatasets": "Show resolutions and datasets",
     "noResolutions": "Not a time series: nothing to list here.",
-    "openExplorer": "Open in the explorer"
+    "openExplorer": "Open in the explorer",
+    "docsLink": "Providers in the documentation",
+    "docsProviderLink": "This provider in the documentation"
   },
   "credit": {
     "licence": "Licence: {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Collects values from stations that spatially surround your target point and fits a triangulation across them (Delaunay + linear interpolation in UTM space). Each timestep produces a synthetic value at your exact coordinates — more accurate than picking the nearest station, especially where station coverage is good. Requires at least 3 enclosing stations and a date range. Precipitation parameters apply an additional occurrence check to avoid spurious near-zero values.",
     "modeSummaryHow": "For every parameter and every timestep, scans outward from your target location and picks the first station with a valid reading — no estimation, just the closest real measurement. The output includes the contributing station ID and its distance, so you always know exactly where the data came from. A date range is required.",
     "modeHowItWorks": "How it works",
-    "removeParameterDistance": "Remove the distance for {parameter}"
+    "removeParameterDistance": "Remove the distance for {parameter}",
+    "docsLink": "Explorer in the documentation"
   },
   "valueDetails": {
     "station": "Station",

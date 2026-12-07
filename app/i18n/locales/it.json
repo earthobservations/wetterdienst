@@ -650,7 +650,8 @@
     "count": "{shown} di {count} parametro | {shown} di {count} parametri",
     "howMeasured": "Come si misura?",
     "topicFilter": "Solo «{topic}»",
-    "clearTopic": "Mostra tutti i parametri"
+    "clearTopic": "Mostra tutti i parametri",
+    "docsLink": "Glossario nella documentazione"
   },
   "measurement": {
     "title": "Come si misura il tempo atmosferico",
@@ -755,7 +756,9 @@
     "source": "Fonte",
     "showDatasets": "Mostra risoluzioni e dataset",
     "noResolutions": "Non è una serie temporale: qui non c'è nulla da elencare.",
-    "openExplorer": "Apri nell'esploratore"
+    "openExplorer": "Apri nell'esploratore",
+    "docsLink": "Fornitori nella documentazione",
+    "docsProviderLink": "Questo fornitore nella documentazione"
   },
   "credit": {
     "licence": "Licenza: {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Raccoglie i valori delle stazioni che circondano spazialmente il tuo punto di destinazione e vi adatta una triangolazione (Delaunay + interpolazione lineare nello spazio UTM). Ogni passo temporale produce un valore sintetico alle tue coordinate esatte, più accurato che scegliere la stazione più vicina, soprattutto dove la copertura delle stazioni è buona. Richiede almeno 3 stazioni circostanti e un intervallo di date. Per i parametri di precipitazione viene applicato anche un controllo di occorrenza per evitare valori spuri prossimi a zero.",
     "modeSummaryHow": "Per ogni parametro e ogni passo temporale, cerca verso l'esterno a partire dalla tua posizione di destinazione e sceglie la prima stazione con una lettura valida: nessuna stima, solo la misurazione reale più vicina. L'output comprende l'ID della stazione che ha fornito il dato e la sua distanza, così sai sempre con esattezza da dove provengono i dati. È richiesto un intervallo di date.",
     "modeHowItWorks": "Come funziona",
-    "removeParameterDistance": "Rimuovi la distanza di {parameter}"
+    "removeParameterDistance": "Rimuovi la distanza di {parameter}",
+    "docsLink": "Esploratore nella documentazione"
   },
   "valueDetails": {
     "station": "Stazione",

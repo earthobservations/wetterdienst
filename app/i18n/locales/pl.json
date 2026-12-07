@@ -650,7 +650,8 @@
     "count": "{shown} z {count} parametru | {shown} z {count} parametrów | {shown} z {count} parametrów",
     "howMeasured": "Jak to się mierzy?",
     "topicFilter": "Tylko „{topic}”",
-    "clearTopic": "Pokaż wszystkie parametry"
+    "clearTopic": "Pokaż wszystkie parametry",
+    "docsLink": "Słownik w dokumentacji"
   },
   "measurement": {
     "title": "Jak mierzy się pogodę",
@@ -755,7 +756,9 @@
     "source": "Źródło",
     "showDatasets": "Pokaż rozdzielczości i zbiory danych",
     "noResolutions": "To nie jest szereg czasowy: nie ma tu czego wymieniać.",
-    "openExplorer": "Otwórz w eksploratorze"
+    "openExplorer": "Otwórz w eksploratorze",
+    "docsLink": "Dostawcy w dokumentacji",
+    "docsProviderLink": "Ten dostawca w dokumentacji"
   },
   "credit": {
     "licence": "Licencja: {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Zbiera wartości ze stacji, które przestrzennie otaczają punkt docelowy, i dopasowuje do nich triangulację (Delaunay + interpolacja liniowa w przestrzeni UTM). Każdy krok czasowy daje wartość syntetyczną dokładnie w podanych współrzędnych – dokładniejszą niż wybór najbliższej stacji, zwłaszcza tam, gdzie stacji jest dużo. Wymaga co najmniej 3 otaczających stacji oraz zakresu dat. Dla parametrów opadów stosowane jest dodatkowo sprawdzenie występowania, aby uniknąć fałszywych wartości bliskich zeru.",
     "modeSummaryHow": "Dla każdego parametru i każdego kroku czasowego przeszukuje okolicę od miejsca docelowego na zewnątrz i wybiera pierwszą stację z prawidłowym odczytem – bez szacowania, tylko najbliższy rzeczywisty pomiar. Wynik zawiera ID stacji, z której pochodzą dane, oraz jej odległość, więc zawsze wiadomo dokładnie, skąd dane pochodzą. Wymagany jest zakres dat.",
     "modeHowItWorks": "Jak to działa",
-    "removeParameterDistance": "Usuń odległość dla {parameter}"
+    "removeParameterDistance": "Usuń odległość dla {parameter}",
+    "docsLink": "Eksplorator w dokumentacji"
   },
   "valueDetails": {
     "station": "Stacja",

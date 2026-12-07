@@ -650,7 +650,8 @@
     "count": "{shown} sur {count} paramètre | {shown} sur {count} paramètres",
     "howMeasured": "Comment est-ce mesuré ?",
     "topicFilter": "Seulement « {topic} »",
-    "clearTopic": "Afficher tous les paramètres"
+    "clearTopic": "Afficher tous les paramètres",
+    "docsLink": "Glossaire dans la documentation"
   },
   "measurement": {
     "title": "Comment la météo est mesurée",
@@ -755,7 +756,9 @@
     "source": "Source",
     "showDatasets": "Afficher les résolutions et jeux de données",
     "noResolutions": "Pas une série temporelle : rien à lister ici.",
-    "openExplorer": "Ouvrir dans l'explorateur"
+    "openExplorer": "Ouvrir dans l'explorateur",
+    "docsLink": "Fournisseurs dans la documentation",
+    "docsProviderLink": "Ce fournisseur dans la documentation"
   },
   "credit": {
     "licence": "Licence : {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Rassemble les valeurs des stations qui entourent spatialement ton point cible et ajuste une triangulation sur celles-ci (Delaunay + interpolation linéaire dans l'espace UTM). Chaque pas de temps produit une valeur synthétique à tes coordonnées exactes – plus précise que le choix de la station la plus proche, surtout lorsque la couverture en stations est bonne. Nécessite au moins 3 stations englobantes et une plage de dates. Les paramètres de précipitation appliquent en plus un contrôle d'occurrence afin d'éviter des valeurs parasites proches de zéro.",
     "modeSummaryHow": "Pour chaque paramètre et chaque pas de temps, parcourt les environs de ton lieu cible vers l'extérieur et retient la première station disposant d'une mesure valide – aucune estimation, seulement la mesure réelle la plus proche. La sortie contient l'ID de la station contributrice et sa distance, de sorte que tu sais toujours exactement d'où viennent les données. Une plage de dates est requise.",
     "modeHowItWorks": "Comment ça marche",
-    "removeParameterDistance": "Supprimer la distance de {parameter}"
+    "removeParameterDistance": "Supprimer la distance de {parameter}",
+    "docsLink": "Explorateur dans la documentation"
   },
   "valueDetails": {
     "station": "Station",

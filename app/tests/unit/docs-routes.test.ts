@@ -1,7 +1,8 @@
+import { existsSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The server's routes of the documentation (GH-3419): Nuxt Content's query route is not answered, and Swagger UI is at
-// `/docs/rest-api/reference` and, until the documentation's home takes that address, at `/docs`.
+// `/docs/rest-api/reference`; `/docs` is the documentation's home, a page of the app, not a route of the server.
 
 type Handler = (event: unknown) => unknown
 
@@ -55,11 +56,11 @@ describe('the routes of nuxt content', () => {
 })
 
 describe('swagger UI', () => {
-  it('is the same page at /docs/rest-api/reference and at /docs', async () => {
+  it('is at /docs/rest-api/reference, and /docs is no route of the server', async () => {
     stubNitro()
     const reference = await import('../../server/routes/docs/rest-api/reference')
-    const docs = await import('../../server/routes/docs')
-    expect(docs.default).toBe(reference.default)
+    // the home of the documentation is `pages/docs/[...slug].vue`: a file of the server at `/docs` would answer in its place
+    expect(existsSync(new URL('../../server/routes/docs.ts', import.meta.url))).toBe(false)
     const setHeader = vi.fn()
     vi.stubGlobal('setResponseHeader', setHeader)
     const page = await (reference.default as unknown as Handler)({}) as string
