@@ -58,7 +58,8 @@ def results() -> Iterator[dict[str, StationsResult]]:
     out: dict[str, StationsResult] = {}
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(TimeseriesRequest, "all", recording)
-        for stub in STUBS:
+        # a stub whose reader this environment lacks (BUFR) is left out, and its cases skip: it must not take the others
+        for stub in (stub for stub in STUBS if stub.available):
             made.clear()
             stub.build(patch)
             if made:
@@ -174,7 +175,7 @@ def hold_to_json(result: StationsResult) -> tuple[Any, str]:
 # --- every network of the stubs: every field of every row of the JSON ------------------------------------------------
 
 
-@pytest.mark.parametrize("catalogue", [stub.catalogue for stub in STUBS])
+@pytest.mark.parametrize("catalogue", [pytest.param(stub.catalogue, marks=stub.marks) for stub in STUBS])
 def test_every_network_of_the_stubs_reads_back_as_the_rows_of_its_json(
     results: dict[str, StationsResult], catalogue: str
 ) -> None:
@@ -192,7 +193,8 @@ def test_the_stubs_cover_several_networks_with_ids_extra_columns_and_no_position
     results: dict[str, StationsResult],
 ) -> None:
     """The cases of the design, each in a network that has it, named so that a dropped stub is seen."""
-    assert len(results) == len(STUBS) >= 39
+    assert len(STUBS) >= 39
+    assert len(results) == sum(stub.available for stub in STUBS)
     ids = {c for c, r in results.items() if any(r.df.get_column(i).drop_nulls().len() for i in ("wmo_id", "wigos_id"))}
     assert {DWD, GHCN, ECCC} <= ids
     assert {"eaufrance/hubeau 5_minutes/data", "wsv/pegel 10_minutes+15_minutes/data", ECCC} <= set(results)

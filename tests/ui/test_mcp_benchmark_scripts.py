@@ -6821,7 +6821,7 @@ def _kind(value: object) -> str:
     return "number" if isinstance(value, int | float) and not isinstance(value, bool) else type(value).__name__
 
 
-@pytest.mark.parametrize("catalogue", [stub.catalogue for stub in STUBS])
+@pytest.mark.parametrize("catalogue", [pytest.param(stub.catalogue, marks=stub.marks) for stub in STUBS])
 def test_the_rows_of_a_compact_answer_are_the_rows_of_the_json_for_every_stub(
     stub_results: dict[str, Any],  # noqa: F811
     catalogue: str,

@@ -14,11 +14,11 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-from tests.provider.station_catalogue_stubs import STUBS, Stub
+from tests.provider.station_catalogue_stubs import Stub, stub_params
 from wetterdienst.model.regions import region_keys, select_regions
 
 
-@pytest.mark.parametrize("stub", STUBS, ids=lambda stub: stub.catalogue)
+@pytest.mark.parametrize("stub", stub_params())
 def test_no_two_regions_of_a_stub_fold_together_and_each_is_found_by_itself(
     stub: Stub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
