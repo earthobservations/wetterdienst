@@ -34,8 +34,12 @@ function cut(links: TocLink[], depth: number): TocLink[] {
 const links = computed(() => cut((page.value?.body.toc?.links ?? []) as TocLink[], page.value?.tocDepth ?? 3))
 const markdownUrl = computed(() => path.value === '/docs' ? '/docs.md' : `${path.value}.md`)
 const editUrl = computed(() => `https://github.com/earthobservations/wetterdienst/edit/main/${page.value?.source}`)
-// the page's title is the heading its links to `#<title>` name, as Sphinx's was
-const titleId = computed(() => (page.value?.title ?? '').trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '').replace(/ /g, '-'))
+// the page's title is a heading its links to `#<title>` name (Sphinx's was): the header has its id
+const titleId = computed(() => page.value?.titleId)
+
+// a link out there names the id Sphinx gave a heading (`#migrating-from-0-139-0`, `#term-wind_speed`), which the page does not have: the
+// reader is taken to the heading the page's `aliases` name for it, as to any anchor (the router does not scroll on a first load)
+useRevealHash({ auto: true, fallback: id => page.value?.aliases?.[id] })
 
 useHead({ title: () => page.value?.title ?? 'Documentation' })
 useSeoMeta({ description: () => page.value?.description })
@@ -68,7 +72,7 @@ async function copyMarkdown() {
         </UPageAside>
       </template>
 
-      <!-- no description under the title: it is the first paragraph of the page, which the page repeats; it is for the search, the meta tag and llms.txt -->
+      <!-- no description under the title: it is the first paragraph of the page, which the page repeats; it is for the meta tag and llms.txt -->
       <UPageHeader :id="titleId" :title="page.title" :ui="{ root: 'pb-6' }">
         <template #links>
           <UButton

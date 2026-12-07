@@ -114,7 +114,7 @@ def test_the_licence_table_has_a_row_for_each_provider_and_reads_its_text_as_tex
     assert len(lines) == 2 + len(rows)
     dwd = next(line for line in lines if line.startswith("| [Deutscher Wetterdienst]") or "(dwd/index.md)" in line)
     assert "[CC-BY-4.0](<https://" in dwd
-    assert "Creative Commons Attribution 4.0 International" in dwd
+    assert "(Creative Commons Attribution 4.0 International)" in dwd
 
 
 def test_a_cell_of_markup_characters_is_escaped_and_on_one_line() -> None:
@@ -298,11 +298,11 @@ def test_the_reference_has_a_table_for_each_section_and_links_the_objects_of_its
 
     assert written == ["wetterdienst.sub.thing.Thing", "wetterdienst.sub.thing", "wetterdienst.sub.thing.Other"]
     thing = (out / "wetterdienst.sub.thing.Thing.md").read_text(encoding="utf8")
-    assert thing.startswith("## wetterdienst.sub.thing.Thing\n")
+    assert thing.startswith("## `wetterdienst.sub.thing.Thing`\n")
     # the role of the docstring is a link to the first page that has the object (the module of the first page holds it)
     # and the headings are the dotted path
     assert "[`Other`](docs:library/api.md#wetterdienstsubthingother)" in thing
-    assert "### wetterdienst.sub.thing.Thing.grow" in thing
+    assert "### `wetterdienst.sub.thing.Thing.grow`" in thing
     assert "_hidden" not in thing
     assert "| `by` | int | how much, in two lines |" in thing
     # a name of an annotation that the reference documents is a link, the bar of a union is escaped for the cell
@@ -313,7 +313,7 @@ def test_the_reference_has_a_table_for_each_section_and_links_the_objects_of_its
     assert "| ValueError | where it is negative |" in thing
     assert "| `size` | int | how big |" in thing
     module = (out / "wetterdienst.sub.thing.md").read_text(encoding="utf8")
-    assert "### wetterdienst.sub.thing.make" in module
+    assert "### `wetterdienst.sub.thing.make`" in module
     # a Sphinx field list is a table as well
     assert "| `kind` | str | what kind |" in module
 
@@ -355,7 +355,7 @@ def test_the_generator_writes_every_directive_and_every_object_of_the_docs(tmp_p
     assert set(manifest["api"]) == asked
     assert len(asked) >= 51
     assert all(
-        (tmp_path / "api" / f"{path}.md").read_text(encoding="utf8").startswith(f"## {path}\n") for path in asked
+        (tmp_path / "api" / f"{path}.md").read_text(encoding="utf8").startswith(f"## `{path}`\n") for path in asked
     )
 
 

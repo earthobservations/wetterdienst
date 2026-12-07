@@ -9,7 +9,14 @@ export default defineContentConfig({
     docs: defineCollection({
       type: 'page',
       source: { cwd: DOCS_CONTENT_DIR, include: '**', prefix: '/docs' },
-      schema: z.object({ source: z.string(), tocDepth: z.number().optional() }),
+      schema: z.object({
+        source: z.string(),
+        tocDepth: z.number().optional(),
+        // the id the page gives its own title, which a link to `#<title>` names
+        titleId: z.string().optional(),
+        // the ids Sphinx gave the page's headings that the page does not have, to the id of the heading: a deep link to the old address is followed
+        aliases: z.record(z.string(), z.string()).optional(),
+      }),
     }),
   },
 })

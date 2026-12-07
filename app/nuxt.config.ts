@@ -239,7 +239,7 @@ export default defineNuxtConfig({
     fallback: 'light',
   },
 
-  // The documentation prototype (GH-3419): `modules/docs-proto` converts `../docs` into `.docs-proto/content`, which the
+  // The documentation (GH-3419): `modules/docs` converts `../docs` into `.docs-build/content`, which the
   // collection of `content.config.ts` reads. `nativeSqlite`: Node's own `node:sqlite` is the database, so no native
   // module (better-sqlite3, whose install script pnpm-workspace.yaml does not allow) is needed.
   content: {

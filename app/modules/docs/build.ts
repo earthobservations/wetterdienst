@@ -2,22 +2,21 @@
 // (`.docs-generated/`, from `uv run poe docs:generate`) and the recorded outputs of the code cells, converts them (`convert.ts`)
 // in the order and the hierarchy of the toctrees (`tree.ts`), and writes, under `.docs-build/`:
 //   content/        what Nuxt Content indexes: MDC, one file for each page, in the numbered tree
-//   md/             the `.md` of each page, plain Markdown, served as `/docs/<page>.md` (`server/middleware/docs-markdown.ts`)
-//   llms/           `llms.txt` and `llms-full.txt`
-//   search/         the index of the sections of the pages, which the search of the header loads when it opens
+//   public/         what the server publishes as files: the `.md` of each page, plain Markdown, as `/docs/<page>.md` (`/docs.md` for the home)
+//   llms/           `llms.txt` and `llms-full.txt`, which are made and not published (a later step of the issue does)
 //   assets/         the images of `docs/assets`, which the pages show (`/_doc-assets/<image>`)
 // All of it is a build output (git-ignored). `modules/docs/index.ts` runs this when Nuxt starts; `tests/unit/docs-tree.test.ts`
 // runs it over the real tree, which is the check of the links, the anchors, the `{term}` and `{ref}` of the pages.
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { buildIndex, excerpt } from '../../app/utils/search-index'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { DEFAULT_SITE_URL } from '../../shared/utils/seo'
-import { anchorsOf, convertMyst } from './convert'
+import { convertMyst } from './convert'
+import { aliasesOf, headingsOf } from './ids'
 import { fenceOf, headingOf } from './lines'
 import { outputLookup, readOutputs } from './outputs'
 import { APP_ROOT, docsPaths } from './paths'
-import { headingIds, headingText, slug } from './slug'
 import { planTree } from './tree'
 
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst'
@@ -30,6 +29,10 @@ export interface BuiltPage {
   /** The page as plain Markdown, without its title */
   body: string
   problems: string[]
+  /** The ids the page gives its title and its headings (the ones MDC renders), which a link to the page is checked against */
+  ids: string[]
+  /** The ids Sphinx gave its headings that the page does not have, to the id of the heading each names */
+  aliases: Record<string, string>
 }
 
 export interface BuildResult {
@@ -60,27 +63,7 @@ function walk(dir: string): string[] {
   return found
 }
 
-/** The `(label)=` targets of the pages, with the id of the heading each stands before */
-function readLabels(sources: ReadonlyMap<string, string>): Map<string, { file: string, anchor: string }> {
-  const labels = new Map<string, { file: string, anchor: string }>()
-  for (const [file, text] of sources) {
-    const lines = text.split('\n')
-    lines.forEach((line, index) => {
-      const label = /^\(([\w.-]+)\)=\s*$/.exec(line)
-      if (!label)
-        return
-      const offset = lines.slice(index + 1).findIndex(next => headingOf(next) !== null)
-      if (offset >= 0) {
-        // the heading that follows the label is the last of the text up to it
-        const all = anchorsOf(lines.slice(0, index + 1 + offset + 1).join('\n'))
-        labels.set(label[1]!, { file, anchor: all[all.length - 1]! })
-      }
-    })
-  }
-  return labels
-}
-
-function frontmatter(fields: Record<string, string | number>): string {
+function frontmatter(fields: Record<string, unknown>): string {
   const lines = Object.entries(fields).map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
   return `---\n${lines.join('\n')}\n---\n\n`
 }
@@ -106,11 +89,11 @@ function countHeadings(markdown: string, level: number): number {
   return count
 }
 
-export function buildDocs(options: BuildOptions = {}): BuildResult {
+export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult> {
   const root = options.root ?? APP_ROOT
   const paths = docsPaths(root, options.env)
   rmSync(paths.work, { recursive: true, force: true })
-  for (const dir of ['content', 'md', 'llms', 'search'])
+  for (const dir of ['content', 'public/docs', 'llms'])
     mkdirSync(join(paths.work, dir), { recursive: true })
   const stats = { pages: 0, bytes: 0, cellsShown: 0, cellsStale: 0, cellsFailed: 0, generated: existsSync(paths.generated) }
   const problems: string[] = []
@@ -118,12 +101,11 @@ export function buildDocs(options: BuildOptions = {}): BuildResult {
   if (!existsSync(paths.source)) {
     // an image of the app that has no `docs/` (the Docker build copies it): one page that says so, and no more
     const body = 'The documentation is not part of this build.\n'
-    const page = { file: 'index.md', route: '/docs', title: 'Documentation', description: '', body, problems: [] }
+    const page = { file: 'index.md', route: '/docs', title: 'Documentation', description: '', body, problems: [], ids: [], aliases: {} }
     writeFileSync(join(paths.work, 'content', '000.index.md'), `${frontmatter({ title: page.title, description: '', source: 'docs/index.md' })}${body}`)
-    writeFileSync(join(paths.work, 'md', 'index.md'), `# ${page.title}\n\n${body}`)
+    writeFileSync(join(paths.work, 'public', 'docs.md'), `# ${page.title}\n\n${body}`)
     writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex([page]))
     writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull([page]))
-    writeFileSync(join(paths.work, 'search', 'search.json'), JSON.stringify(searchIndexOf([page])))
     problems.push(`${paths.source} is not there: the build has no documentation`)
     return { pages: [page], problems, stats }
   }
@@ -134,7 +116,6 @@ export function buildDocs(options: BuildOptions = {}): BuildResult {
 
   const sources = new Map(walk(paths.source).map(path => [path.slice(paths.source.length + 1), readFileSync(path, 'utf8')]))
   const files = [...sources.keys()].sort()
-  const labels = readLabels(sources)
   const glossary = join(paths.generated, 'parameter-glossary.md')
   const terms = existsSync(glossary) ? new Set([...readFileSync(glossary, 'utf8').matchAll(/^### (.+)$/gm)].map(match => match[1]!)) : undefined
   const { document, problem } = readOutputs(paths.outputs)
@@ -152,10 +133,10 @@ export function buildDocs(options: BuildOptions = {}): BuildResult {
     const file = join(paths.source, path)
     return existsSync(file) ? readFileSync(file, 'utf8') : undefined
   }
-  const common = { generated, include, labels, terms, cellOutput: quiet }
+  const common = { generated, include, terms, cellOutput: quiet }
 
-  // the first pass converts every page to know what it holds: its toctrees (the order), and its headings, with those of what it includes
-  // and generates (the anchors a link to the page can name)
+  // the first pass converts every page to know what it holds: its toctrees (the order), its labels, and its headings, with those of what it
+  // includes and generates; the ids of those are what MDC, which renders the pages, gives them, and a link to one is checked against them
   const first = new Map(files.map(file => [file, convertMyst(sources.get(file)!, {
     ...common,
     file,
@@ -165,30 +146,56 @@ export function buildDocs(options: BuildOptions = {}): BuildResult {
   const plan = planTree(files, file => first.get(file)!.toctree)
   problems.push(...plan.problems)
   const routes = new Map(plan.pages.map(page => [page.file, page.route]))
-  const anchors = new Map(files.map((file) => {
+  const headings = new Map<string, Awaited<ReturnType<typeof headingsOf>>>()
+  const titleIds = new Map<string, string>()
+  const anchors = new Map<string, string[]>()
+  const labels = new Map<string, { file: string, anchor: string }>()
+  for (const file of files) {
     const page = first.get(file)!
-    return [file, headingIds(`# ${page.title || file}\n\n${page.body}`)] as const
-  }))
+    const own = await headingsOf(page.body)
+    headings.set(file, own)
+    // the title is a heading of the page too (the header gives it an id), numbered as the first heading of its text
+    const titleId = (await headingsOf(`# ${page.title || file}`))[0]?.id ?? ''
+    titleIds.set(file, titleId)
+    anchors.set(file, [titleId, ...own.map(heading => heading.id)])
+    for (const label of page.labels) {
+      const target = own[label.before]
+      if (target)
+        labels.set(label.name, { file, anchor: target.id })
+      else
+        problems.push(`${file}: the label ${label.name} stands before no heading`)
+    }
+  }
 
   const pages: BuiltPage[] = []
   for (const entry of plan.pages) {
-    const settings = { ...common, file: entry.file, includeSections: options.includeSections?.[entry.file], routeOf: (file: string) => routes.get(file), anchorsOf: (file: string) => anchors.get(file) }
+    const settings = { ...common, labels, file: entry.file, includeSections: options.includeSections?.[entry.file], routeOf: (file: string) => routes.get(file), anchorsOf: (file: string) => anchors.get(file) }
     const mdc = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: counting, target: 'mdc' })
     const gfm = convertMyst(sources.get(entry.file)!, { ...settings, target: 'gfm' })
     const title = mdc.title || entry.file.replace(/\.md$/, '').split('/').pop()!
-    const page: BuiltPage = { file: entry.file, route: entry.route, title, description: mdc.description, body: gfm.body, problems: mdc.problems }
+    // (the title is a section for Sphinx as well: `usage/migrating.html#migrating-from-0-139-0`)
+    const aliases = aliasesOf([{ id: titleIds.get(entry.file)!, text: title, depth: 1 }, ...headings.get(entry.file)!], entry.file === 'data/parameters.md' ? terms : undefined)
+    const page: BuiltPage = { file: entry.file, route: entry.route, title, description: mdc.description, body: gfm.body, problems: mdc.problems, ids: anchors.get(entry.file)!, aliases }
     problems.push(...mdc.problems)
 
     const path = join(paths.work, 'content', entry.tree)
     mkdirSync(dirname(path), { recursive: true })
     // a page of hundreds of entries (the glossary, the API reference) lists its sections in its table of contents, not its entries
-    const fields: Record<string, string | number> = { title, description: mdc.description, source: `docs/${entry.file}` }
+    const fields: Record<string, unknown> = { title, titleId: titleIds.get(entry.file), description: mdc.description, source: `docs/${entry.file}` }
     if (countHeadings(mdc.body, 3) > 30)
       fields.tocDepth = 2
+    // the ids Sphinx gave the headings, which a link out there names, and the page does not have: the page follows them to the heading
+    if (Object.keys(aliases).length)
+      fields.aliases = aliases
     writeFileSync(path, frontmatter(fields) + mdc.body)
-    const mdPath = join(paths.work, 'md', mdFileOfRoute(entry.route))
+    const mdPath = join(paths.work, 'public', entry.route === '/docs' ? 'docs.md' : `docs/${mdFileOfRoute(entry.route)}`)
     mkdirSync(dirname(mdPath), { recursive: true })
-    writeFileSync(mdPath, `# ${title}\n\n${gfm.body}`)
+    const md = `# ${title}\n\n${gfm.body}`
+    writeFileSync(mdPath, md)
+    // Nitro compresses the public files of the types it knows, which has no Markdown: the two encodings are written beside the file, and the
+    // server answers the one the request accepts
+    writeFileSync(`${mdPath}.gz`, gzipSync(md, { level: 9 }))
+    writeFileSync(`${mdPath}.br`, brotliCompressSync(md, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }))
     pages.push(page)
     stats.bytes += mdc.body.length
   }
@@ -199,7 +206,6 @@ export function buildDocs(options: BuildOptions = {}): BuildResult {
 
   writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex(pages))
   writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull(pages))
-  writeFileSync(join(paths.work, 'search', 'search.json'), JSON.stringify(searchIndexOf(pages)))
   return { pages, problems, stats }
 }
 
@@ -241,56 +247,4 @@ export function llmsIndex(pages: readonly BuiltPage[], site: string = DEFAULT_SI
 /** `llms-full.txt`: every page, one after the other, each under its address */
 export function llmsFull(pages: readonly BuiltPage[], site: string = DEFAULT_SITE_URL): string {
   return pages.map(page => `<!-- ${site}${page.route === '/docs' ? '/docs.md' : `${page.route}.md`} -->\n\n# ${page.title}\n\n${page.body}`).join('\n\n---\n\n')
-}
-
-export interface SearchSection {
-  /** the page's route and the anchor of the section */
-  to: string
-  title: string
-  /** the section's heading, the page's title for the first part */
-  heading: string
-  text: string
-}
-
-/** The sections of the pages at their `##` and `###` headings, for the search: what the reader can be led to */
-export function searchSections(pages: readonly BuiltPage[]): SearchSection[] {
-  const sections: SearchSection[] = []
-  for (const page of pages) {
-    const seen = new Map<string, number>()
-    let current: SearchSection = { to: page.route, title: page.title, heading: page.title, text: '' }
-    sections.push(current)
-    let fence = false
-    for (const line of page.body.split('\n')) {
-      const mark = fenceOf(line)
-      if (mark && mark.char !== ':') {
-        fence = !fence
-        continue
-      }
-      const heading = fence ? null : headingOf(line)
-      if (heading && heading.level >= 2 && heading.level <= 3) {
-        const text = headingText(heading.text)
-        const base = slug(text)
-        const count = seen.get(base) ?? 0
-        seen.set(base, count + 1)
-        current = { to: `${page.route}#${count ? `${base}-${count}` : base}`, title: page.title, heading: text, text: '' }
-        sections.push(current)
-      }
-      else if (current.text.length < 600) {
-        current.text += `${line} `
-      }
-    }
-  }
-  return sections.map(section => ({ ...section, text: section.text.replace(/[`*|#>[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 600) }))
-}
-
-/** The index of the sections, in the form the search of the app uses (`app/utils/search-index.ts`): terms and postings, no text */
-export function searchIndexOf(pages: readonly BuiltPage[]) {
-  return buildIndex(searchSections(pages).map(section => ({
-    kind: 'docs',
-    title: section.heading,
-    context: section.heading === section.title ? undefined : section.title,
-    summary: excerpt(section.text),
-    text: section.text,
-    to: section.to,
-  })))
 }

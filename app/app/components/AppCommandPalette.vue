@@ -333,7 +333,6 @@ const HIT_ICONS: Record<string, string> = {
   measurement: 'i-ph-ruler',
   method: 'i-ph-seal-check',
   glossary: 'i-ph-book-open-text',
-  docs: 'i-ph-book-open',
   settings: 'i-ph-gear-six',
   about: 'i-ph-info',
   support: 'i-ph-heart',
@@ -360,8 +359,6 @@ const wordGroups = computed<PaletteGroup[]>(() => {
     wordGroup('method', t('methods.title'), of('method'), moreItem('method', t('methods.title'), '/methods')),
     wordGroup('glossary', t('glossary.title'), site.findGlossary(text.value), moreItem('glossary', t('glossary.title'), `/glossary?q=${encodeURIComponent(text.value)}`)),
     wordGroup('settings', t('common.settings'), of('settings'), moreItem('settings', t('common.settings'), '/settings')),
-    // GH-3419 prototype: the sections of the documentation, English, whatever the language of the interface
-    { id: 'docs', label: 'Documentation', items: limitItems(site.findDocs(text.value).map(hit => itemOfHit(hit, HIT_ICONS.docs!)), GROUP_LIMITS.docs!) },
   ]
 })
 

@@ -128,7 +128,7 @@ def _licence_cell(row: LicenseRow) -> str:
     cell = f"[{_cell(row.licence_label)}](<{row.license.url}>)"
     # the name beside an identifier that stands for it, which the identifier alone does not tell
     if row.license.spdx_id:
-        cell += f" - {_cell(row.license.name)}"
+        cell += f" ({_cell(row.license.name)})"
     return cell
 
 

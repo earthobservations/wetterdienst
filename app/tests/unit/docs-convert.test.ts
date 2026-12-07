@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellHash, convertMyst, resolvePath, shiftHeadings } from '../../modules/docs/convert'
 import { closesFence, fenceOf, headingOf } from '../../modules/docs/lines'
-import { headingIds, headingText, slug } from '../../modules/docs/slug'
 
 // The conversion of MyST into what the app renders and the `.md` serves (GH-3419), and the ids the link check holds links to. The
 // converter is pure, so each rule is a few lines of Markdown.
@@ -15,20 +14,6 @@ const base = {
   file: 'usage/page.md',
   routeOf: (file: string) => ROUTES[file],
 }
-
-describe('slug and headingIds', () => {
-  it('makes the id the page makes: lower case, no punctuation, dashes for spaces', () => {
-    expect(slug('What every endpoint shares')).toBe('what-every-endpoint-shares')
-    expect(slug('Station ids (a WMO, WIGOS or ICAO id)')).toBe('station-ids-a-wmo-wigos-or-icao-id')
-    expect(slug('`wind_speed_mean`')).toBe('wind_speed_mean')
-    expect(headingText('temperature_air_2m and **bold**')).toBe('temperature_air_2m and bold')
-  })
-
-  it('numbers a heading that repeats, and skips what is in a code block', () => {
-    const text = '# A\n\n## Same\n\n```bash\n# a comment\n```\n\n## Same\n\n### `Same`\n'
-    expect(headingIds(text)).toEqual(['a', 'same', 'same-1', 'same-2'])
-  })
-})
 
 describe('fenceOf and headingOf', () => {
   it('reads the opening and the closing line of a fence', () => {
@@ -183,6 +168,12 @@ describe('convertMyst', () => {
     expect(under('##### Deep')).toContain('\n###### wetterdienst.x\n\n###### wetterdienst.x.f\n')
     expect(under('### Observation')).toContain('## a comment')
     expect(shiftHeadings('## a\n', 0)).toBe('## a\n')
+  })
+
+  it('says how many headings of the body come before each label, the title not counted, and takes the marks out', () => {
+    const result = convertMyst('# Title\n\n## One\n\n(first)=\n## Two\n\n```bash\n# not a heading\n```\n\n(second)=\n### Three\n', base)
+    expect(result.labels).toEqual([{ name: 'first', before: 1 }, { name: 'second', before: 2 }])
+    expect(result.body).toBe('## One\n\n## Two\n\n```bash\n# not a heading\n```\n\n### Three\n')
   })
 
   it('resolves a {ref} through the label that stands before a heading', () => {

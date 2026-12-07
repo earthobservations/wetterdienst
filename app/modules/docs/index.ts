@@ -6,19 +6,19 @@ import { buildDocs } from './build'
 import { docsPaths } from './paths'
 
 // The documentation (GH-3419): converts `../docs` into `.docs-build/` when Nuxt starts (a change to a page needs a restart of the
-// development server) and serves what is not a page of the app:
-//   /docs/<page>.md                the page as plain Markdown (a server asset, `server/middleware/docs-markdown.ts`)
-//   /llms.txt, /llms-full.txt      the index of the pages, and all of them in one file (public files)
-//   /_docs/search.json             the index of the sections of the pages, which the search of the header loads when it opens
-//   /_doc-assets/<image>          `docs/assets`, the images the pages show
-// A production build holds all of them as files, the public ones pre-compressed (`nitro.compressPublicAssets`); no database is asked
-// for any of them. The build reports what does not resolve (a link, an anchor, a `{term}`, a generated page that is not there); with
-// `WD_DOCS_STRICT=1`, which `docs.yml` sets, that fails it. What is generated is read from `.docs-generated/` (`uv run poe docs:generate`);
-// without it (a local `pnpm dev` that did not run it) the pages that need it say so; the image's build always has it (`docker/app.Dockerfile`).
+// development server) and publishes what is not a page of the app, as files of the server:
+//   /docs/<page>.md, /docs.md      the page as plain Markdown (`.docs-build/public`, from the root of the site: a base of `/docs` would have
+//                                  the static handler answer 404 for every page of the app below it)
+//   /_doc-assets/<image>           `docs/assets`, the images the pages show (not under `/_docs`: a base is matched as a prefix)
+// `llms.txt` and `llms-full.txt` are made and not published: a later step of the issue does, together with the links to the pages.
+// A production build holds the files pre-compressed (`nitro.compressPublicAssets`); no database is asked for any of them. The build reports
+// what does not resolve (a link, an anchor, a `{term}`, a generated page that is not there); with `WD_DOCS_STRICT=1`, which `docs.yml` and the
+// image's build set, that fails it. What is generated is read from `.docs-generated/` (`uv run poe docs:generate`); without it (a local
+// `pnpm dev` that did not run it) the pages that need it say so, and the image's build always has it (`docker/app.Dockerfile`).
 export default defineNuxtModule({
   meta: { name: 'docs' },
-  setup(_options, nuxt) {
-    const { pages, problems, stats } = buildDocs({ root: nuxt.options.rootDir })
+  async setup(_options, nuxt) {
+    const { pages, problems, stats } = await buildDocs({ root: nuxt.options.rootDir })
     for (const problem of problems)
       console.warn(`[docs] ${problem}`)
     console.warn(`[docs] ${stats.pages} pages converted, ${problems.length} problems${stats.generated ? '' : ', no generated pages (uv run poe docs:generate)'}`)
@@ -29,13 +29,8 @@ export default defineNuxtModule({
 
     const paths = docsPaths(nuxt.options.rootDir)
     nuxt.hook('nitro:config', (nitro) => {
-      nitro.serverAssets ||= []
-      nitro.serverAssets.push({ baseName: 'docs-md', dir: join(paths.work, 'md') })
       nitro.publicAssets ||= []
-      nitro.publicAssets.push(
-        { dir: join(paths.work, 'llms'), baseURL: '/', maxAge: 60 * 60 },
-        { dir: join(paths.work, 'search'), baseURL: '/_docs', maxAge: 60 * 60 },
-      )
+      nitro.publicAssets.push({ dir: join(paths.work, 'public'), baseURL: '/', maxAge: 60 * 60 })
       const assets = join(paths.work, 'assets')
       if (existsSync(assets))
         nitro.publicAssets.push({ dir: assets, baseURL: '/_doc-assets', maxAge: 60 * 60 })

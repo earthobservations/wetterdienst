@@ -21,7 +21,6 @@
 
 import { createHash } from 'node:crypto'
 import { closesFence, fenceOf, headingOf } from './lines'
-import { headingIds } from './slug'
 
 export type Target = 'mdc' | 'gfm'
 
@@ -42,7 +41,7 @@ export interface ConvertOptions {
   anchorsOf?: (file: string) => string[] | undefined
   /** The names the glossary page has an entry for, so that a `{term}` of a name it has not is a problem (as Sphinx's unresolved reference is) */
   terms?: ReadonlySet<string>
-  /** The target of a `(label)=` name: the page below `docs/` and the id of the heading that follows */
+  /** The target of a `(label)=` name: the page below `docs/` and the id the page gives the heading that follows (the build reads the ids from the parser the page is rendered by) */
   labels?: ReadonlyMap<string, { file: string, anchor: string }>
   /** What the output is for: MDC for the renderer, GFM for the `.md` of the page, which any reader of Markdown understands */
   target?: Target
@@ -56,6 +55,8 @@ export interface ConvertResult {
   toctree: string[]
   /** What could not be converted or does not resolve: an unknown directive, a link to a page or an anchor that is not there */
   problems: string[]
+  /** The `(label)=` targets of the page, each with how many headings of the body come before it: the heading that follows is the one it names */
+  labels: { name: string, before: number }[]
 }
 
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst/blob/main/'
@@ -87,6 +88,30 @@ interface Block {
   content: string[]
   /** The lines of the fence as written, for a plain one */
   raw: string[]
+}
+
+/** The start of the line that marks where a `(label)=` stood; not a character a page has */
+const LABEL_MARK = '\u0001'
+
+/** How many headings a list of lines has before the line at `upto`, the ones in code blocks not counted */
+function headingsBefore(lines: readonly string[], upto: number): number {
+  let count = 0
+  let open: ReturnType<typeof fenceOf> = null
+  for (const line of lines.slice(0, upto)) {
+    const mark = fenceOf(line)
+    if (open === null && mark) {
+      open = mark
+      continue
+    }
+    if (open !== null) {
+      if (closesFence(line, open))
+        open = null
+      continue
+    }
+    if (headingOf(line))
+      count++
+  }
+  return count
 }
 
 /** What one page's conversion carries through the blocks it holds */
@@ -428,8 +453,11 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
   }
   for (let i = 0; i < lines.length;) {
     const line = lines[i]!
-    if (/^\([\w.-]+\)=\s*$/.test(line)) {
+    const label = /^\(([\w.-]+)\)=\s*$/.exec(line)
+    if (label) {
+      // kept as a line of its own that `convertMyst` takes out again, so that it is known where in the body it stood
       flush()
+      out.push(`${LABEL_MARK}${label[1]}`)
       i++
       continue
     }
@@ -531,22 +559,25 @@ export function convertMyst(source: string, opts: ConvertOptions): ConvertResult
   const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], cells: 0 }
   // the front matter is MyST-NB's (`file_format: mystnb`, the kernel): nothing the app reads
   const text = source.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '')
-  let body = convertLines(text, ctx, 0).join('\n').trim()
+  const marked = convertLines(text, ctx, 0).join('\n').trim().split('\n')
   // the title is the heading the page starts with, which the page then does not repeat
   let title = ''
-  const first = body.split('\n', 1)[0] ?? ''
-  const heading = headingOf(first)
-  if (heading?.level === 1) {
+  const heading = headingOf(marked[0] ?? '')
+  const titled = heading?.level === 1
+  if (titled)
     title = heading.text
-    body = body.slice(first.length).trim()
-  }
+  // where the labels stood, in headings of the body (the title is no heading of it), and the lines that marked them out again
+  const labels: { name: string, before: number }[] = []
+  const lines: string[] = []
+  marked.forEach((line, at) => {
+    if (line.startsWith(LABEL_MARK))
+      labels.push({ name: line.slice(LABEL_MARK.length), before: headingsBefore(marked, at) - (titled ? 1 : 0) })
+    else if (!(titled && at === 0))
+      lines.push(line)
+  })
+  const body = lines.join('\n').trim()
   // the description is the page's first paragraph, from before its first section: a page that starts with a table has none
   const intro = body.split('\n')
   const firstSection = intro.findIndex(line => line.startsWith('## '))
-  return { title, description: describe(firstSection < 0 ? intro : intro.slice(0, firstSection)), body: `${body}\n`, toctree: ctx.toctree, problems: ctx.problems }
-}
-
-/** The anchors of every heading of a page, for the link check */
-export function anchorsOf(markdown: string): string[] {
-  return headingIds(markdown)
+  return { title, description: describe(firstSection < 0 ? intro : intro.slice(0, firstSection)), body: `${body}\n`, toctree: ctx.toctree, problems: ctx.problems, labels }
 }

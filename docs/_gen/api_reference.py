@@ -10,8 +10,8 @@ of.
 The objects are the ones the pages ask for: every ``{autodoc2-object} wetterdienst.x.Y`` block of a page under ``docs/``
 (51 of them, today). The page is where the object is documented, so a name in a signature or a docstring that is another
 object of the reference is a link to that page: ``docs:library/core.md#<anchor>``, which the app's converter resolves (and
-holds to the headings that exist). The headings are the dotted path of the object, which no other heading of a page has, so
-the anchor is the path without its dots and the same wherever the object is.
+holds to the headings that exist). The headings are the dotted path of the object in backticks (a name such as ``__init__`` is no emphasis then), which no other
+heading of a page has, so the anchor is the path without its dots and the same wherever the object is.
 
 Nothing here is committed: ``docs/_gen/generate.py`` writes ``<out>/api/<path>.md`` for each object.
 """
@@ -186,7 +186,8 @@ class Reference:
     def render(self, obj: griffe.Object, level: int = 2) -> list[str]:
         """Write an object and its members as Markdown: a heading of its dotted path at ``level``, then what it is."""
         kind = obj.kind.value
-        out = [f"{'#' * min(level, 6)} {obj.path}", ""]
+        # the path is code: `__init__` in a heading is strong text ("init") otherwise, and the anchor is the same either way
+        out = [f"{'#' * min(level, 6)} `{obj.path}`", ""]
         if kind == "module":
             out += ["*module*", ""]
         elif kind == "class":

@@ -121,7 +121,7 @@ uv run poe "docs:generate"   # the API reference, the parameter glossary and the
 cd app && pnpm install && pnpm dev    # the pages are at http://localhost:4000/docs/usage/restapi
 ```
 
-An edit of a page needs a restart of `pnpm dev`. Where `.docs-generated/` is not there (a local `pnpm dev` that did not run the generator), the pages that need it say so; the app image never lacks it: its `docs` stage (`docker/app.Dockerfile`, Python in a build stage only, the `docs` group without extras) runs the generator and fails the image build where a page is missing. Every
+An edit of a page needs a restart of `pnpm dev`. Where `.docs-generated/` is not there (a local `pnpm dev` that did not run the generator), the pages that need it say so; the app image (`prod` target) never lacks it: its `docs` stage (`docker/app.Dockerfile`, Python in a build stage only, the `docs` group without extras) runs the generator and fails the image build where a page is missing. The `dev` target of `compose.yml` has no docs stage and no `docs/` (its pages are the one that says the documentation is not part of the build), so read the pages with `pnpm dev` from a checkout. Every
 link, anchor, `{term}`, `{ref}` and generated page of every page is checked, as Sphinx's build does, by
 `pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts` (with `WD_DOCS_STRICT=1`, as `docs.yml` runs it, a page that
 asks for a generated page that is not there fails it too). A link to another page is a relative path of the file, as above;

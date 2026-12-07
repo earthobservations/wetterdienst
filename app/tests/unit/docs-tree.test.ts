@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { describe, expect, it } from 'vitest'
-import { buildDocs, llmsFull, llmsIndex, mdFileOfRoute, searchSections } from '../../modules/docs/build'
+import { buildDocs, llmsFull, llmsIndex, mdFileOfRoute } from '../../modules/docs/build'
 import { docsPaths } from '../../modules/docs/paths'
 import { entryTarget, planTree, routeOfTree } from '../../modules/docs/tree'
+import SPHINX_IDS from '../fixtures/docs-sphinx-ids.json'
 
 // The tree of the pages from the toctrees, and the build of all of `docs/` (GH-3419). The last test is the check that replaces the
 // warnings-as-errors of Sphinx's build for what the app reads: every link, anchor, `{term}`, `{ref}` and generated page of the 198 pages.
@@ -81,9 +82,9 @@ describe('the files of a build', () => {
 
   it('writes llms.txt as an index with one line a page under its section, and llms-full.txt as the pages one after the other', () => {
     const pages = [
-      { file: 'index.md', route: '/docs', title: 'Overview', description: '', body: 'Home.\n', problems: [] },
-      { file: 'usage/index.md', route: '/docs/usage', title: 'Usage', description: 'How.', body: 'Body.\n', problems: [] },
-      { file: 'usage/a.md', route: '/docs/usage/a', title: 'A', description: 'About a.', body: 'Body a.\n', problems: [] },
+      { file: 'index.md', route: '/docs', title: 'Overview', description: '', body: 'Home.\n', problems: [], ids: [], aliases: {} },
+      { file: 'usage/index.md', route: '/docs/usage', title: 'Usage', description: 'How.', body: 'Body.\n', problems: [], ids: [], aliases: {} },
+      { file: 'usage/a.md', route: '/docs/usage/a', title: 'A', description: 'About a.', body: 'Body a.\n', problems: [], ids: [], aliases: {} },
     ]
     const index = llmsIndex(pages, 'https://x.test')
     expect(index).toMatch(/^# Wetterdienst\n\n> /)
@@ -91,16 +92,10 @@ describe('the files of a build', () => {
     expect(llmsFull(pages, 'https://x.test')).toBe('<!-- https://x.test/docs.md -->\n\n# Overview\n\nHome.\n\n\n---\n\n<!-- https://x.test/docs/usage.md -->\n\n# Usage\n\nBody.\n\n\n---\n\n<!-- https://x.test/docs/usage/a.md -->\n\n# A\n\nBody a.\n')
   })
 
-  it('cuts a page into the sections the search leads to, with the anchor of each', () => {
-    const sections = searchSections([{ file: 'a.md', route: '/docs/a', title: 'A', description: '', body: 'Intro text.\n\n## One\n\nFirst.\n\n```bash\n## not a heading\n```\n\n## One\n\nAgain.\n', problems: [] }])
-    expect(sections.map(section => [section.to, section.heading])).toEqual([['/docs/a', 'A'], ['/docs/a#one', 'One'], ['/docs/a#one-1', 'One']])
-    expect(sections[0]!.text).toBe('Intro text.')
-  })
-
-  it('writes the pages of an image of the app that has no docs/ as one page that says so', () => {
+  it('writes the pages of an image of the app that has no docs/ as one page that says so', async () => {
     const root = mkdtempSync(join(tmpdir(), 'docs-build-'))
     try {
-      const { pages, problems } = buildDocs({ root, env: { WD_DOCS_DIR: join(root, 'nowhere') } })
+      const { pages, problems } = await buildDocs({ root, env: { WD_DOCS_DIR: join(root, 'nowhere') } })
       expect(pages.map(page => page.route)).toEqual(['/docs'])
       expect(problems).toHaveLength(1)
       expect(readFileSync(join(root, '.docs-build', 'content', '000.index.md'), 'utf8')).toContain('not part of this build')
@@ -118,9 +113,9 @@ describe('all of docs/', () => {
   const root = mkdtempSync(join(tmpdir(), 'docs-build-'))
   const paths = docsPaths()
 
-  it('builds every page with every link, anchor, term and reference resolved, in the order of the toctrees', () => {
+  it('builds every page with every link, anchor, term and reference resolved, in the order of the toctrees', async () => {
     try {
-      const { pages, problems, stats } = buildDocs({ root, env: { WD_DOCS_DIR: paths.source, WD_DOCS_GENERATED: paths.generated, WD_DOCS_OUTPUTS: paths.outputs } })
+      const { pages, problems, stats } = await buildDocs({ root, env: { WD_DOCS_DIR: paths.source, WD_DOCS_GENERATED: paths.generated, WD_DOCS_OUTPUTS: paths.outputs } })
       const unexpected = strict ? problems : problems.filter(problem => !problem.includes('has no generated page'))
       expect(unexpected).toEqual([])
       expect(stats.pages).toBe(pages.length)
@@ -129,20 +124,28 @@ describe('all of docs/', () => {
       expect(new Set(pages.map(page => page.route)).size).toBe(pages.length)
       // every page has a title, and the home loads nothing of another host: the badges of the README are not in it
       expect(pages.every(page => page.title)).toBe(true)
-      const home = readFileSync(join(root, '.docs-build', 'md', 'index.md'), 'utf8')
+      const home = readFileSync(join(root, '.docs-build', 'public', 'docs.md'), 'utf8')
       expect(home).not.toMatch(/https:\/\/(?:img\.shields\.io|codecov\.io|raw\.githubusercontent\.com|static\.pepy\.tech|zenodo\.org\/badge)/)
       expect(home).toContain('/_doc-assets/readme-stripes.png')
       // and no page loads an image of another host, which the policy would refuse: the images are local or of this site's own
       for (const page of pages) {
-        const md = readFileSync(join(root, '.docs-build', 'md', mdFileOfRoute(page.route)), 'utf8')
+        const md = readFileSync(join(root, '.docs-build', 'public', page.route === '/docs' ? 'docs.md' : `docs/${mdFileOfRoute(page.route)}`), 'utf8')
         const foreign = [...md.matchAll(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)|<img\b[^>]*\ssrc="(https?:\/\/[^"]+)"/g)].filter(match => !(match[1] ?? match[2] ?? '').startsWith('https://wetterdienst.eobs.org/'))
         expect(foreign.map(match => `${page.file}: ${match[1] ?? match[2]}`)).toEqual([])
       }
       expect(existsSync(join(root, '.docs-build', 'llms', 'llms-full.txt'))).toBe(true)
+      // each id Sphinx gave a heading of these pages is one the app page has, or an alias that leads to one: a deep link out there lands
+      for (const [file, sphinxIds] of Object.entries(SPHINX_IDS.pages)) {
+        const page = pages.find(entry => entry.file === file)!
+        const known = new Set([...page.ids, ...Object.keys(page.aliases)])
+        expect(sphinxIds.filter(id => !known.has(id)), file).toEqual([])
+      }
+      expect(pages.find(page => page.file === 'data/provider/dwd/observation/10_minutes.md')!.aliases).toMatchObject({ minutes: '_10_minutes' })
+      expect(pages.find(page => page.file === 'usage/migrating.md')!.aliases).toMatchObject({ 'migrating-from-0-139-0': 'migrating-from-01390' })
       expect(existsSync(paths.source)).toBe(true)
     }
     finally {
       rmSync(root, { recursive: true, force: true })
     }
-  })
+  }, 60_000)
 })

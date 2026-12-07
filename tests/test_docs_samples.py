@@ -134,7 +134,7 @@ PYTHON = _all_samples("python")
 SHELL = _all_samples("shell")
 
 
-# --- Python --------------------------------------------------------------------------------------------------------
+# --- Python ---------------------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("sample", PYTHON, ids=_ids(PYTHON))
@@ -216,7 +216,7 @@ def test_the_docs_build_installs_what_its_code_cells_call() -> None:
     assert not missing, f".github/workflows/install.sh installs {sorted(installed)} for the docs, not these: {missing}"
 
 
-# --- the command line ----------------------------------------------------------------------------------------------
+# --- the command line -----------------------------------------------------------------------------------------------
 
 
 def _shell_lines(code: str) -> list[str]:
@@ -304,7 +304,7 @@ def test_the_pages_show_commands_of_every_kind() -> None:
     assert {"stations", "values", "interpolate", "summarize", "history", "restapi"} <= shown
 
 
-# --- the REST API --------------------------------------------------------------------------------------------------
+# --- the REST API ---------------------------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -572,7 +572,7 @@ def test_the_readme_request_is_read_with_all_its_parameters() -> None:
     assert {"provider", "network", "parameters", "stations", "timestamp"} <= {name for name, _ in request_.query}
 
 
-# --- the parameters the samples request ----------------------------------------------------------------------------
+# --- the parameters the samples request -----------------------------------------------------------------------------
 
 #: the pages that show a name on purpose to show what it does now: the old name is refused there
 _NAMES_SHOWN_ON_PURPOSE = {"docs/usage/migrating.md"}
@@ -709,7 +709,7 @@ def test_the_pages_request_parameters_of_every_kind_of_sample() -> None:
     assert all(kinds.values()), kinds
 
 
-# --- JSON the REST page shows --------------------------------------------------------------------------------------
+# --- JSON the REST page shows ---------------------------------------------------------------------------------------
 
 
 def _json_blocks(path: Path) -> list[Sample]:
@@ -864,7 +864,7 @@ def test_the_sentences_the_pages_quote_are_the_ones_the_library_writes() -> None
     assert not wrong, "\n".join(wrong)
 
 
-# --- samples of a window that moves --------------------------------------------------------------------------------
+# --- samples of a window that moves ---------------------------------------------------------------------------------
 
 #: the commands of the feeds that keep their last hours or days only, which DWD does not archive: a date written in
 #: such a sample leaves the window and the sample fails (GH-4256)
@@ -1135,7 +1135,7 @@ def test_the_outputs_are_one_document_keyed_by_page() -> None:
     }
 
 
-# --- running the samples (remote) ----------------------------------------------------------------------------------
+# --- running the samples (remote) -----------------------------------------------------------------------------------
 
 #: blocks that are not run, by page and a piece of their code, with the reason
 NOT_RUN: dict[tuple[str, str], str] = {
