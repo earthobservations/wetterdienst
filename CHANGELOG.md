@@ -317,6 +317,10 @@ Types of changes:
   says what the server does. To set one, call the REST API (`/api/v1/values?limits=...`). The
   input schemas are 5,378 of 55,096 characters shorter. REST, the command line and Python are
   unchanged (GH-4318)
+- The MCP tools' input schemas write an optional option as its plain type (`"type": "number"`),
+  not as `anyOf` of the type and `null`: 114 options, 41,144 characters in all where they were
+  44,288. A client that sends `null` explicitly is answered as for a missing option, as before.
+  REST, its OpenAPI document, the command line and Python keep the `anyOf` (GH-4318)
 
 ### Fixed
 

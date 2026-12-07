@@ -374,7 +374,7 @@ def test_the_tool_description_and_schema_name_the_options_in_few_characters() ->
     for name in ("filter", "sort", "first", "by"):
         assert name in properties
     for name in ("filter", "sort", "by"):
-        assert {"type": "string"} in properties[name]["anyOf"]
+        assert properties[name]["type"] == "string"
     assert "pattern" not in json.dumps(properties["filter"])
     added = sum(len(json.dumps(properties[name])) for name in ("filter", "sort", "first", "by"))
     assert "sort=value&first=1" in tool["description"]

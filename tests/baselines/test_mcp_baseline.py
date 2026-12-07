@@ -178,3 +178,29 @@ def test_an_approved_break_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(ACCEPTED_BREAKS, finding, "a reason that is long enough")
 
     assert unaccepted([finding, "tool coverage was removed"], ACCEPTED_BREAKS) == ["tool coverage was removed"]
+
+
+def test_an_optional_option_that_lost_its_null_is_no_break() -> None:
+    """The tools write an optional option as its plain type; the baseline's `anyOf` with `null` is held to that."""
+
+    def plain(surface: dict[str, Any]) -> None:
+        _values(surface)["properties"]["stations"] = {"type": "array", "items": {"type": "string"}}
+
+    def narrower(surface: dict[str, Any]) -> None:
+        _values(surface)["properties"]["stations"] = {"type": "array", "items": {"type": "integer"}}
+
+    assert _changed(plain) == []
+    # what else changed of the option is still found
+    assert any("type changed from string to integer" in finding for finding in _changed(narrower))
+
+
+def test_a_required_option_that_lost_its_null_is_a_break() -> None:
+    """A required option is compared as it is: its `null` was a value, not an option left out."""
+    baseline = _surface()
+    _values(baseline)["properties"]["provider"] = {"anyOf": [{"type": "string"}, {"type": "null"}]}
+    current = copy.deepcopy(baseline)
+    _values(current)["properties"]["provider"] = {"type": "string"}
+
+    found = breaking_changes(baseline, current)
+
+    assert any("null is no longer one of the alternatives" in finding for finding in found), found

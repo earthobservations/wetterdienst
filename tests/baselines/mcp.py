@@ -140,6 +140,24 @@ def breaking_changes(baseline: dict[str, Any], current: dict[str, Any]) -> list[
     return sorted(found)
 
 
+_NULL = {"type": "null"}
+
+
+def _without_null_alternative(schema: dict[str, Any]) -> dict[str, Any]:
+    """Give an option's schema as the tools write it now: the plain type, not `anyOf` of the type and `null` (GH-4318).
+
+    The one alternative left is inlined and the option's own keywords win; several stay an `anyOf`.
+    """
+    alternatives = schema.get("anyOf")
+    if not isinstance(alternatives, list) or _NULL not in alternatives:
+        return schema
+    rest = [alternative for alternative in alternatives if alternative != _NULL]
+    others = {key: value for key, value in schema.items() if key != "anyOf"}
+    if len(rest) == 1:
+        return {**rest[0], **others}
+    return {**others, "anyOf": rest} if rest else schema
+
+
 def _arguments(tool: str, old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     found = []
     for name, old_schema in old.get("properties", {}).items():
@@ -149,6 +167,11 @@ def _arguments(tool: str, old: dict[str, Any], new: dict[str, Any]) -> list[str]
             continue
         if name in new.get("required", []) and name not in old.get("required", []):
             found.append(f"{where} became required")
+        # an optional option that the tools no longer write as nullable is no break: the server answers a `null` of it
+        # as a missing option, as it did (`tests/ui/test_mcp_null_members.py` sends every one both ways, GH-4318). A
+        # required one, and one whose `null` is still there, are compared as they are
+        if name not in old.get("required", []) and _NULL not in new["properties"][name].get("anyOf", []):
+            old_schema = _without_null_alternative(old_schema)
         # the schemas refer to the `$defs` of their own tool
         found += schema_breaks(
             {"$defs": old.get("$defs", {})},

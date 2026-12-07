@@ -64,9 +64,9 @@ SCHEMA = {
 #: what the tools say of `stations`: the sentence of the REST text, with a list in its example
 STATIONS_DESCRIPTION = 'Station ids, as a list, e.g. ["01048"] or ["01048", "04411"].'
 
-#: the schema of `stations` in each tool's input schema: it may be null, which stays
+#: the schema of `stations` in each tool's input schema: optional, not written as nullable (GH-4318)
 STATIONS_SCHEMA = {
-    "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}, {"type": "null"}],
+    "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
     "description": STATIONS_DESCRIPTION,
 }
 
@@ -123,8 +123,8 @@ def test_the_schema_of_parameters_is_a_text_or_a_list_and_describes_a_list(tool:
 
 
 @pytest.mark.parametrize("tool", STATIONS_TOOLS)
-def test_the_schema_of_stations_is_a_text_or_a_list_or_null_and_describes_a_list(tool: str) -> None:
-    """The type is a string, an array of strings or null and the description gives a list, in each tool."""
+def test_the_schema_of_stations_is_a_text_or_a_list_and_describes_a_list(tool: str) -> None:
+    """The type is a string or an array of strings, left out when not given, and the description gives a list."""
     schema = _tools()[tool].input_schema
 
     assert schema["properties"]["stations"] == STATIONS_SCHEMA
