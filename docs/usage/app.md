@@ -25,8 +25,8 @@ The Menu lists the tools in that order, the four of the bar first, each with a s
 ones that are only in the Menu, each with a shorter, fainter line.
 Drag a tool by its handle, or press the arrow buttons on its row (they do the same, by keyboard, screen reader or
 single tap, and say what moved); a tool moved into the bar pushes the one at the line out of it, so the bar always has
-four. The choice stays in the browser. The header of a wide screen shows the tools as tabs in the same order (the ones that do not fit are under **More**), and there the
-list is one list of eight, with no bar and no Menu. The
+four. The choice stays in the browser. The header of a wide screen shows the tools as tabs in the same order (the
+ones that do not fit are under **More**), and there the list is one list of eight, with no bar and no Menu. The
 Menu's tab is marked, as the page you are on, on every page that is in its sheet and has no tab: a tool that is not in
 your bar, Providers, Glossary, Measurement, Methods and API, About, Support and the Settings. The home page and the legal notices mark
 nothing, and a tool that is in the bar marks its own tab. **Search** (the button in the header, or Ctrl+K
