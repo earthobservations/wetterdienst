@@ -44,6 +44,12 @@ export function entryTarget(from: string, entry: string): string | null {
   return resolvePath(from, path.endsWith('.md') ? path : `${path}.md`)
 }
 
+/** The title a toctree entry gives its page (`Title <path>`), or null for an entry that is only a path */
+export function entryTitle(entry: string): string | null {
+  const open = entry.endsWith('>') ? entry.lastIndexOf('<') : -1
+  return open > 0 ? entry.slice(0, open).trim() || null : null
+}
+
 function pad(n: number): string {
   return String(n).padStart(WIDTH, '0')
 }

@@ -45,26 +45,3 @@ to do.
 | [Known issues](../known_issues.md) | problems of one machine: a proxy, a certificate, ecCodes on Linux, a Raspberry Pi |
 
 The data itself, every provider and parameter, is under [Data](../data/index.md).
-
-```{toctree}
-:hidden:
-
-python-api.md
-python-examples.md
-interpolation.md
-station_history.md
-station_ids.md
-units.md
-export.md
-compact.md
-settings.md
-cli.md
-restapi.md
-large-requests.md
-mcp.md
-app.md
-docker.md
-scheduling.md
-compatibility.md
-migrating.md
-```

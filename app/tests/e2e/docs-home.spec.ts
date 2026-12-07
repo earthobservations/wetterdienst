@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 // The documentation in the app (GH-3419): `/docs` is its home, Swagger UI is at `/docs/rest-api/reference`, the app's links lead into
@@ -52,6 +53,139 @@ test.describe('the home of the documentation', () => {
     await page.goto('/docs/usage/restapi#mcp-endpoint')
 
     await expect(page.locator('#mcp-endpoint')).toBeVisible()
+  })
+})
+
+// The sidebar follows the toctrees of `docs/` (GH-3419): six groups named by their captions, each a button that opens and closes it, and only
+// the group of the page, with the pages on the way to it, is open
+test.describe('the sidebar of the documentation', () => {
+  const GROUPS = ['Get started', 'Guides', 'Reference', 'Data', 'Run and fix', 'Project']
+  const SIDEBAR = 'aside nav[aria-label="Documentation"]'
+  /** The buttons that are the groups of the first level: the items with items below them of Nuxt UI's navigation, at its top */
+  const groupButtons = (page: Page) => page.locator(`${SIDEBAR} > ul > li[data-slot="itemWithChildren"] > button`)
+
+  test('has the six groups, in order, and opens "Get started" on the home', async ({ page }) => {
+    await page.goto('/docs')
+    const nav = page.locator(SIDEBAR)
+
+    await expect(groupButtons(page)).toHaveText(GROUPS)
+    for (const group of GROUPS)
+      await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', group === 'Get started' ? 'true' : 'false')
+    await expect(nav.getByRole('link', { name: 'Choose your surface', exact: true })).toHaveAttribute('href', '/docs/usage')
+    await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page')
+    // the pages of the other groups are not in the page until their group is opened
+    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveCount(0)
+  })
+
+  test('names the sidebar and the table of contents, which are two navigations of the page', async ({ page }) => {
+    await page.goto('/docs/usage/restapi')
+
+    await expect(page.getByRole('navigation', { name: 'Documentation', exact: true })).toHaveCount(1)
+    await expect(page.getByRole('navigation', { name: 'On this page', exact: true })).toHaveCount(1)
+  })
+
+  test('opens the group of a page of usage and no other, and marks the page', async ({ page }) => {
+    await page.goto('/docs/usage/restapi')
+    const nav = page.locator(SIDEBAR)
+
+    for (const group of GROUPS)
+      await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', group === 'Reference' ? 'true' : 'false')
+    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Quickstart', exact: true })).toHaveCount(0)
+  })
+
+  test('opens the chain down to a resolution, and only that: Data, Providers, DWD, Observation, and has the current page in view', async ({ page }) => {
+    await page.goto('/docs/data/provider/dwd/observation/daily')
+    const nav = page.locator(SIDEBAR)
+
+    for (const group of GROUPS)
+      await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', group === 'Data' ? 'true' : 'false')
+    for (const name of ['Providers', 'DWD', 'Observation'])
+      await expect(nav.getByRole('button', { name, exact: true })).toHaveAttribute('aria-expanded', 'true')
+    // the other providers are closed: a page of theirs is not there, and the network's own pages are
+    await expect(nav.getByRole('button', { name: 'AEMET', exact: true })).toHaveAttribute('aria-expanded', 'false')
+    const current = nav.getByRole('link', { name: 'daily', exact: true })
+    await expect(current).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'hourly', exact: true })).toHaveCount(1)
+    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveCount(0)
+    // the sidebar is longer than the window on a page this deep, and the current page is in it (and the page itself is not scrolled)
+    await expect(current).toBeInViewport()
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
+  test('names the own page of a group "Overview" and says of what, for the one who does not see the button above it', async ({ page }) => {
+    await page.goto('/docs/data/provider/dwd/observation')
+    const nav = page.locator(SIDEBAR)
+
+    await expect(nav.getByRole('button', { name: 'Observation', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    const own = nav.getByRole('link', { name: 'Overview of Observation', exact: true })
+    await expect(own).toHaveText('Overview')
+    await expect(own).toHaveAttribute('aria-current', 'page')
+    // the own page of Providers and of Data, and the overview of the providers under its own title
+    await expect(nav.getByRole('link', { name: 'Overview of Providers', exact: true })).toHaveAttribute('href', '/docs/data/provider')
+    await expect(nav.getByRole('link', { name: 'Overview of Data', exact: true })).toHaveAttribute('href', '/docs/data')
+    await expect(nav.getByRole('link', { name: 'Providers at a glance', exact: true })).toHaveAttribute('href', '/docs/data/overview')
+  })
+
+  test('opens a group the reader asks for, and the group of the page the reader goes to', async ({ page }) => {
+    await page.goto('/docs')
+    const nav = page.locator(SIDEBAR)
+
+    await nav.getByRole('button', { name: 'Reference', exact: true }).click()
+    await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await nav.getByRole('link', { name: 'REST API', exact: true }).click()
+
+    await expect(page).toHaveURL(/\/docs\/usage\/restapi$/)
+    await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'false')
+    // a page of another group, by a link of the sidebar
+    await nav.getByRole('button', { name: 'Run and fix', exact: true }).click()
+    await nav.getByRole('link', { name: 'Docker', exact: true }).click()
+    await expect(page).toHaveURL(/\/docs\/usage\/docker$/)
+    await expect(nav.getByRole('button', { name: 'Run and fix', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('has previous and next links that follow the walk of the toctrees, page after page, by the links', async ({ page }) => {
+    await page.goto('/docs/usage/quickstart')
+    await expect(page.getByRole('heading', { level: 1, name: 'Quickstart' })).toBeVisible()
+
+    // after the home and the quickstart come the concepts, then the page that says where to go, then the first guide: each page has its own
+    // neighbours, so that the second "Next" is not the first again (a page is a new instance with every address)
+    await page.getByRole('link', { name: /^Concepts/ }).last().click()
+    await expect(page).toHaveURL(/\/docs\/usage\/concepts$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Concepts' })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Quickstart/ }).last()).toHaveAttribute('href', '/docs/usage/quickstart')
+    await expect(page.getByRole('link', { name: /^Choose your surface/ }).last()).toHaveAttribute('href', '/docs/usage')
+
+    await page.getByRole('link', { name: /^Choose your surface/ }).last().click()
+    await expect(page).toHaveURL(/\/docs\/usage$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Usage' })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Concepts/ }).last()).toHaveAttribute('href', '/docs/usage/concepts')
+    await expect(page.getByRole('link', { name: /^Python Examples/ }).last()).toHaveAttribute('href', '/docs/usage/python-examples')
+  })
+
+  // the file is a file of the server, and the app answers an address it has no file for with its own page and a 200
+  for (const [name, answer] of [
+    ['missing (404)', { status: 404, contentType: 'text/plain', body: 'not found' }],
+    ['the shell of the app (200, HTML)', { status: 200, contentType: 'text/html', body: '<!DOCTYPE html><html><head></head><body></body></html>' }],
+  ] as const) {
+    test(`reads the page with no sidebar where the navigation file is ${name}`, async ({ page }) => {
+      await page.route('**/docs-navigation.json*', route => route.fulfill(answer))
+      await page.goto('/docs/usage/restapi')
+
+      await expect(page.getByRole('heading', { level: 1, name: 'REST API' })).toBeVisible()
+      await expect(groupButtons(page)).toHaveCount(0)
+      await expect(page.locator(`${SIDEBAR} a`)).toHaveCount(0)
+    })
+  }
+
+  test('asks for the navigation file with the build\'s id, so that a new deploy is not served the old sidebar', async ({ page }) => {
+    const asked = page.waitForRequest(request => request.url().includes('/docs-navigation.json'))
+    await page.goto('/docs')
+
+    expect(new URL((await asked).url()).searchParams.get('v')).toBeTruthy()
   })
 })
 

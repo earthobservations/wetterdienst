@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { describe, expect, it } from 'vitest'
+import { openChain, walkOrder } from '../../app/utils/docs-navigation'
 import { buildDocs, llmsFull, llmsIndex, mdFileOfRoute } from '../../modules/docs/build'
 import { docsPaths } from '../../modules/docs/paths'
 import { entryTarget, planTree, routeOfTree } from '../../modules/docs/tree'
@@ -115,7 +116,7 @@ describe('all of docs/', () => {
 
   it('builds every page with every link, anchor, term and reference resolved, in the order of the toctrees', async () => {
     try {
-      const { pages, problems, stats } = await buildDocs({ root, env: { WD_DOCS_DIR: paths.source, WD_DOCS_GENERATED: paths.generated, WD_DOCS_OUTPUTS: paths.outputs } })
+      const { pages, navigation, problems, stats } = await buildDocs({ root, env: { WD_DOCS_DIR: paths.source, WD_DOCS_GENERATED: paths.generated, WD_DOCS_OUTPUTS: paths.outputs } })
       const unexpected = strict ? problems : problems.filter(problem => !problem.includes('has no generated page'))
       expect(unexpected).toEqual([])
       expect(stats.pages).toBe(pages.length)
@@ -134,6 +135,35 @@ describe('all of docs/', () => {
         expect(foreign.map(match => `${page.file}: ${match[1] ?? match[2]}`)).toEqual([])
       }
       expect(existsSync(join(root, '.docs-build', 'llms', 'llms-full.txt'))).toBe(true)
+      // the sidebar is the toctrees' captions: the six groups, every page of the collection once, the file the server publishes the same
+      expect(navigation.map(group => group.caption)).toEqual(['Get started', 'Guides', 'Reference', 'Data', 'Run and fix', 'Project'])
+      const listed = walkOrder(navigation).map(page => page.path)
+      expect(new Set(listed).size).toBe(listed.length)
+      expect(listed.toSorted()).toEqual(pages.map(page => page.route).toSorted())
+      expect(JSON.parse(readFileSync(join(root, '.docs-build', 'public', 'docs-navigation.json'), 'utf8'))).toEqual(navigation)
+      expect(navigation[0]!.children.map(node => [node.title, node.path])).toEqual([
+        ['Overview', '/docs'],
+        ['Quickstart', '/docs/usage/quickstart'],
+        ['Concepts', '/docs/usage/concepts'],
+        ['Choose your surface', '/docs/usage'],
+      ])
+      // the placement the toctrees give: the web app a guide, the library's index "Generated reference", the data overview "Providers at a glance",
+      // and Data's own page first in its group, marked as such so that the sidebar can name it "Overview"
+      const titles = (caption: string) => navigation.find(group => group.caption === caption)!.children.map(node => [node.title, node.path])
+      expect(titles('Guides')).toContainEqual(['Web app', '/docs/usage/app'])
+      expect(titles('Reference')).not.toContainEqual(['Web app', '/docs/usage/app'])
+      expect(titles('Reference')).toContainEqual(['Generated reference', '/docs/library'])
+      expect(navigation[3]!.children.slice(0, 2)).toEqual([{ title: 'Data', path: '/docs/data', own: true }, { title: 'Providers at a glance', path: '/docs/data/overview' }])
+      // the group that is open for the home, a page of usage, a network and a resolution
+      const chain = (path: string) => openChain(navigation, path)
+      expect(chain('/docs')).toEqual({ group: 0, ancestors: [] })
+      expect(chain('/docs/usage/restapi')).toEqual({ group: 2, ancestors: [] })
+      expect(chain('/docs/usage/docker')).toEqual({ group: 4, ancestors: [] })
+      expect(chain('/docs/data/provider/dwd/observation')).toEqual({ group: 3, ancestors: ['/docs/data/provider', '/docs/data/provider/dwd'] })
+      expect(chain('/docs/data/provider/dwd/observation/daily')).toEqual({
+        group: 3,
+        ancestors: ['/docs/data/provider', '/docs/data/provider/dwd', '/docs/data/provider/dwd/observation'],
+      })
       // each id Sphinx gave a heading of these pages is one the app page has, or an alias that leads to one: a deep link out there lands
       // (the glossary's entries, and their `term-<name>` ids, are written by the generator: a run without `.docs-generated/`, as the unit job
       // of the app is, has the page without them, and holds the rest of the page to Sphinx's ids)

@@ -15,7 +15,7 @@ check them before you publish anything built on the data.
 ```{toctree}
 :hidden:
 
-overview.md
+Providers at a glance <overview.md>
 parameters.md
 quality-flags.md
 special_values.md
