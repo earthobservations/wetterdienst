@@ -46,7 +46,7 @@ import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdR
 //
 // The words of the app (GH-3790) are matched here too, in the browser: a full-text index of the pages built with the app
 // (`modules/search-index`), the glossary the backend gives, the questions of "Ask the weather" and a position typed in
-// (`utils/coordinates.ts`). All of it is loaded when the search is opened, not before (`useSiteSearch`). Each kind is a
+// (`utils/coordinates.ts`) and the documentation's pages and sections (an index the docs build writes, GH-3419). All of it is loaded when the search is opened, not before (`useSiteSearch`). Each kind is a
 // group that shows a few results and, where its page has more, a last option that opens the page. The order of the groups
 // is `GROUP_ORDER` of utils/palette.ts: a point, the stations, the rest.
 //
@@ -333,6 +333,7 @@ const HIT_ICONS: Record<string, string> = {
   measurement: 'i-ph-ruler',
   method: 'i-ph-seal-check',
   glossary: 'i-ph-book-open-text',
+  docs: 'i-ph-book-open',
   settings: 'i-ph-gear-six',
   about: 'i-ph-info',
   support: 'i-ph-heart',
@@ -358,6 +359,9 @@ const wordGroups = computed<PaletteGroup[]>(() => {
     wordGroup('measurement', t('measurement.title'), of('measurement'), moreItem('measurement', t('measurement.title'), '/measurement')),
     wordGroup('method', t('methods.title'), of('method'), moreItem('method', t('methods.title'), '/methods')),
     wordGroup('glossary', t('glossary.title'), site.findGlossary(text.value), moreItem('glossary', t('glossary.title'), `/glossary?q=${encodeURIComponent(text.value)}`)),
+    // the documentation's pages and sections (GH-3419): English whatever the language of the interface, so its words are marked as that language; no "more" option, the
+    // documentation has no page that lists a search's results
+    { id: 'docs', label: t('common.documentation'), items: limitItems(site.findDocs(text.value).map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
     wordGroup('settings', t('common.settings'), of('settings'), moreItem('settings', t('common.settings'), '/settings')),
   ]
 })
@@ -752,8 +756,8 @@ function onKeydown(event: KeyboardEvent) {
             <UIcon :name="item.icon ?? 'i-ph-arrow-right'" class="size-[1.125rem] text-toned" />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block truncate font-semibold text-highlighted">{{ item.label }}</span>
-            <span v-if="item.description" class="block truncate text-sm text-muted">{{ item.description }}</span>
+            <span :lang="item.lang" class="block truncate font-semibold text-highlighted">{{ item.label }}</span>
+            <span v-if="item.description" :lang="item.lang" class="block truncate text-sm text-muted">{{ item.description }}</span>
           </span>
           <UIcon v-if="item.current" name="i-ph-check-bold" class="size-4 shrink-0 text-primary" />
           <UIcon v-else-if="item.external" name="i-ph-arrow-up-right" class="size-4 shrink-0 text-muted" />

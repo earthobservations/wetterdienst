@@ -28,8 +28,12 @@ Types of changes:
   Reference, Data, Run and fix, Project) and opens only the group of the page you are on and the
   pages on the way to it, with that page in view; the previous and next links follow the same
   order. The home is the documentation's own page: install, a first request on every surface, and
-  links grouped by what you want to do, no longer the README. `/llms.txt` and `/llms-full.txt` are
-  not served yet (GH-3419)
+  links grouped by what you want to do, no longer the README. The search (Ctrl/Cmd+K) has a
+  "Documentation" group that finds a page or a section by its heading and opens it there; its
+  index is loaded when the search first opens. `/llms.txt` and `/llms-full.txt` list the pages and
+  hold them all as Markdown, with the instance's own address. The old Read the Docs addresses
+  (`/docs/<page>.html`, `genindex.html`, `_sources/`, `_static/`, ...) answer a 301 to the page or
+  to `/docs` (GH-3419)
 - `[Places]` Up to ten saved places, which every station picker (forecast, explorer, station history,
   climate stripes) and "Ask the weather" offer as a dropdown: save the station or town shown, rename,
   reorder, choose the default and remove entries. A saved station of the tool's own network is picked

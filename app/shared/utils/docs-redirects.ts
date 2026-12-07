@@ -1,0 +1,62 @@
+// The addresses the documentation had at Read the Docs, answered with a redirect (GH-3419). After the cut-over Read the Docs sends
+// `/en/latest/<path>` and `/en/stable/<path>` to `https://<app>/docs/<path>`, the path as Sphinx published it: `.html` kept. The app's pages
+// have no ending, so each of those paths is one of three things, and the table below says which:
+//
+//   a page             `usage/restapi.html` is `/docs/usage/restapi`, `usage/index.html` is `/docs/usage`, `index.html` is `/docs`
+//   a file of Sphinx   the index of the words (`genindex.html`), its search (`search.html`), the sources of the pages (`_sources/`), the
+//                      theme's files (`_static/`), the list of the objects another project's Sphinx reads (`objects.inv`): the app has none of
+//                      them, so they lead to the documentation's home, which is where a reader of the old address can find the page
+//   an image           `_images/<name>` and `_static/icon.svg` are the images of `docs/assets`, which the app serves at `/_doc-assets/<name>`
+//
+// What Sphinx published is what a build of `docs/` writes (the `html` builder of `docs/conf.py`: `sphinx_book_theme`, `autodoc2` with `apidocs`
+// excluded, `html_logo`, MyST-NB): the `.html` of every page, `genindex.html`, `search.html`, `searchindex.js`, `objects.inv`, `_sources/<page>.md`,
+// `_static/**` and `_images/*`. `py-modindex.html` and `apidocs/**` are what an `autodoc2` or Python-domain build adds, which earlier builds of
+// the project published, so they are here as well. A fragment (`#heading`) is not sent to the server: the browser keeps it across the redirect when
+// `Location` has none (RFC 9110, 10.2.2), and the page follows the ids Sphinx gave the headings (`aliases`).
+//
+// A path that is a page of Sphinx's and none of the app's (a page that was never there) gets the app's own 404 page at its address.
+
+/** The images of `docs/assets` that Sphinx published (`_images/` and `_static/`), which the app serves at `/_doc-assets/` */
+export const DOC_IMAGES: readonly string[] = ['interpolation.png', 'readme-stripes.png', 'summary.png', 'icon.svg']
+
+const HOME = '/docs'
+
+interface Rule {
+  /** What the path of the request is matched against: the whole of it, below `/docs/` */
+  pattern: RegExp
+  /** Where it leads, from the groups of the match */
+  to: (match: RegExpExecArray) => string
+}
+
+/** In order: the first rule that matches decides */
+const RULES: readonly Rule[] = [
+  // files of Sphinx with no counterpart
+  { pattern: /^(?:genindex|search|py-modindex|404)\.html$/, to: () => HOME },
+  { pattern: /^(?:objects\.inv|searchindex\.js|\.buildinfo)$/, to: () => HOME },
+  { pattern: /^(?:_sources|apidocs)(?:\/.*)?$/, to: () => HOME },
+  // an image or a file of the theme: the image of `docs/assets` it is, else the home
+  { pattern: /^(?:_images|_static)\/([\w.-]+)$/, to: match => DOC_IMAGES.includes(match[1]!) ? `/_doc-assets/${match[1]}` : HOME },
+  { pattern: /^_static(?:\/.*)?$/, to: () => HOME },
+  // pages
+  { pattern: /^index\.html$/, to: () => HOME },
+  { pattern: /^(.+)\/index\.html$/, to: match => `${HOME}/${match[1]}` },
+  { pattern: /^(.+)\.html$/, to: match => `${HOME}/${match[1]}` },
+]
+
+/**
+ * Where an old address leads: the path to redirect to, or null for one that is not an old address (a page of the app, a file it serves). The path is the
+ * request's, without its query (which is dropped: a Sphinx search's `?q=` and `?highlight=` mean nothing here), still encoded, so what it leads to is
+ * encoded as well and holds nothing a header could not.
+ */
+export function docsRedirect(path: string): string | null {
+  const [pathname = ''] = path.split('?', 1)
+  if (!pathname.startsWith('/docs/'))
+    return null
+  const below = pathname.slice('/docs/'.length)
+  for (const rule of RULES) {
+    const match = rule.pattern.exec(below)
+    if (match)
+      return rule.to(match)
+  }
+  return null
+}

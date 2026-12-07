@@ -178,7 +178,8 @@ test.describe('the search', () => {
     await open(page, baseURL!, '/')
     await page.keyboard.press('Control+k')
     await page.keyboard.type(en.settings.themeDark)
-    await page.getByRole('option', { name: en.settings.themeDark }).first().click()
+    // the theme's own group: the documentation's sections that say "dark" come before it
+    await page.getByRole('group', { name: en.settings.theme, exact: true }).getByRole('option', { name: en.settings.themeDark, exact: true }).click()
     await expect(page.locator('html')).toHaveClass(/dark/)
   })
 
@@ -334,7 +335,7 @@ test.describe('the search', () => {
     const dialog = page.getByRole('dialog', { name: en.shell.search })
     await expect(dialog.getByRole('combobox', { name: en.shell.search })).toBeFocused()
     await page.keyboard.type('Dark')
-    await expect(dialog.getByRole('option', { name: en.settings.themeDark })).toBeVisible()
+    await expect(dialog.getByRole('option', { name: en.settings.themeDark, exact: true })).toBeVisible()
     await expect(dialog.getByRole('option', { name: /Search all networks/ })).toHaveCount(0)
     await dialog.getByRole('combobox').fill('EDDH')
     await expect(dialog.getByRole('option', { name: /Search all networks for EDDH/ })).toBeVisible()

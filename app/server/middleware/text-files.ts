@@ -5,9 +5,9 @@ import { isTextFilePath } from '../../shared/utils/seo'
 // that HTML as the file. The files the app has (`/sitemap.xml` and `/robots.txt`, which are routes, and
 // `/third-party-licenses.txt`, a file of the build) are not touched: see ALLOWED.
 // The database dump that Nuxt Content's client downloads is one too (`/__nuxt_content/<collection>/sql_dump.txt`: the SPA queries the
-// documentation in the browser, GH-3419). `/llms.txt` and `/llms-full.txt` are not served yet (a later step of that issue): crawlers look
-// for those paths. The documentation itself is linked from the app now.
-const ALLOWED = new Set(['/sitemap.xml', '/robots.txt', '/third-party-licenses.txt'])
+// documentation in the browser, GH-3419). `/llms.txt` and `/llms-full.txt` are the documentation's index and its pages in one file, routes of
+// the server (`server/routes/llms.txt.ts`, GH-3419).
+const ALLOWED = new Set(['/sitemap.xml', '/robots.txt', '/third-party-licenses.txt', '/llms.txt', '/llms-full.txt'])
 const CONTENT_DUMP = /^\/__nuxt_content\/[\w-]+\/sql_dump\.txt$/
 
 export default defineEventHandler((event) => {

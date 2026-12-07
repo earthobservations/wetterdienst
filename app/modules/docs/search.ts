@@ -1,0 +1,147 @@
+// The index of the sections of the documentation, for the search of the header (GH-3419): one entry for each page and one for each of its
+// `##` and `###` headings, in the form the app's own search holds its pages in (`app/utils/search-index.ts`: terms and postings, the
+// documents with what is shown and none of the text), written as `/docs-search.json` and loaded by the search when it first opens.
+//
+// The sections are read from the page as the page is rendered: the MDC the build wrote is parsed by the parser that renders it, so a heading's
+// id is the one the page gives it and a result leads to a heading that is there (the build checks it).
+
+import type { SearchDoc, SearchIndex } from '../../app/utils/search-index'
+import type { Node } from './ids'
+import { DOCS_PAGE_KIND, DOCS_SECTION_KIND } from '../../app/utils/docs-search'
+import { buildIndex, excerpt } from '../../app/utils/search-index'
+
+/** How much of the text of a section is searched: the first paragraphs say what a section is about */
+const TEXT_LIMIT = 600
+
+/** Where the index is published, a file of the server like the navigation: `DOCS_SEARCH_URL` of the app */
+export const SEARCH_FILE = 'docs-search.json'
+
+export interface DocsSection {
+  /** The id the page gives the heading */
+  id: string
+  depth: 2 | 3
+  heading: string
+  /** The words under the heading up to the next one, to `TEXT_LIMIT` characters */
+  text: string
+}
+
+const BLOCKS = /^(?:p|li|td|th|tr|pre|div|blockquote|h[1-6]|ul|ol|table)$/
+
+function textOf(node: Node): string {
+  if (node.type === 'text')
+    return node.value ?? ''
+  const text = (node.children ?? []).map(textOf).join('')
+  // a block is a word apart from the next one (a cell of a table, a list item, a paragraph); inline elements run into the text around them
+  return node.type === 'element' && BLOCKS.test(node.tag ?? '') ? ` ${text} ` : text
+}
+
+function flat(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+/** The text before the first heading of a parsed page, and its `##` and `###` sections, as the page is rendered */
+export function sectionsIn(body: Node): { lead: string, sections: DocsSection[] } {
+  let lead = ''
+  const sections: DocsSection[] = []
+  let current: DocsSection | null = null
+  for (const node of body.children ?? []) {
+    const depth = node.type === 'element' ? /^h([23])$/.exec(node.tag ?? '')?.[1] : undefined
+    if (depth) {
+      current = { id: String(node.props?.id ?? ''), depth: Number(depth) as 2 | 3, heading: flat(textOf(node)), text: '' }
+      sections.push(current)
+      continue
+    }
+    const text = flat(textOf(node))
+    if (!text)
+      continue
+    if (current) {
+      if (current.text.length < TEXT_LIMIT)
+        current.text = `${current.text} ${text}`.trim()
+    }
+    else if (lead.length < TEXT_LIMIT) {
+      lead = `${lead} ${text}`.trim()
+    }
+  }
+  return { lead: lead.slice(0, TEXT_LIMIT), sections: sections.map(section => ({ ...section, text: section.text.slice(0, TEXT_LIMIT) })) }
+}
+
+export interface IndexedPage {
+  route: string
+  /** The title the search shows: the page's, with the pages above it where the title alone is not told from another's (`qualifiedTitles`) */
+  title: string
+  description: string
+  lead: string
+  sections: readonly DocsSection[]
+}
+
+/** The words of the last part of a route, which a reader types for a page whose title says it otherwise: `station_ids` for "Find a station by WMO, WIGOS or ICAO id" */
+function routeWords(name: string): string {
+  return name.replace(/[_-]+/g, ' ')
+}
+
+/** The documents the search is built from: a page, then its sections in order, page after page */
+export function searchDocs(pages: readonly IndexedPage[]): SearchDoc[] {
+  const docs: SearchDoc[] = []
+  for (const page of pages) {
+    docs.push({
+      kind: DOCS_PAGE_KIND,
+      title: page.title,
+      alias: routeWords(page.route.split('/').pop()!),
+      summary: excerpt(page.description || page.lead),
+      text: page.lead,
+      to: page.route,
+    })
+    for (const section of page.sections) {
+      docs.push({
+        kind: DOCS_SECTION_KIND,
+        title: section.heading,
+        context: page.title,
+        // the page's title is where the section is, not what it is about: a word of it finds the page, not each of its sections
+        contextAsText: true,
+        summary: excerpt(section.text),
+        text: section.text,
+        to: `${page.route}#${section.id}`,
+      })
+    }
+  }
+  return docs
+}
+
+export function searchIndexOf(pages: readonly IndexedPage[]): SearchIndex {
+  return buildIndex(searchDocs(pages))
+}
+
+/**
+ * The title each page is shown by in the search and in `llms.txt`: its own where no other page is titled so, else the titles of the pages above
+ * it in the navigation (nearest last) added until it is told from every other (25 pages are titled `hourly`: `AEMET / Observation / hourly`).
+ * `parents` is the route of each page to the route of the page above it.
+ */
+export function qualifiedTitles(pages: ReadonlyArray<{ route: string, title: string }>, parents: ReadonlyMap<string, string>): Map<string, string> {
+  const own = new Map(pages.map(page => [page.route, page.title]))
+  // the titles from the top of the navigation down to the page
+  const chains = new Map<string, string[]>()
+  for (const page of pages) {
+    const chain = [page.title]
+    const seen = new Set([page.route])
+    for (let route = parents.get(page.route); route && own.has(route) && !seen.has(route); route = parents.get(route)) {
+      seen.add(route)
+      chain.unshift(own.get(route)!)
+    }
+    chains.set(page.route, chain)
+  }
+  const depth = new Map(pages.map(page => [page.route, 0]))
+  const label = (route: string) => chains.get(route)!.slice(-1 - depth.get(route)!).join(' / ')
+  for (let again = true; again;) {
+    again = false
+    const count = new Map<string, number>()
+    for (const page of pages)
+      count.set(label(page.route), (count.get(label(page.route)) ?? 0) + 1)
+    for (const page of pages) {
+      if ((count.get(label(page.route)) ?? 0) > 1 && depth.get(page.route)! < chains.get(page.route)!.length - 1) {
+        depth.set(page.route, depth.get(page.route)! + 1)
+        again = true
+      }
+    }
+  }
+  return new Map(pages.map(page => [page.route, label(page.route)]))
+}

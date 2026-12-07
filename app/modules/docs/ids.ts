@@ -19,7 +19,8 @@ export interface PageHeading {
   depth: number
 }
 
-interface Node {
+/** A node of the parsed page, as MDC's parser gives it */
+export interface Node {
   type: string
   tag?: string
   value?: string
@@ -33,9 +34,19 @@ function textOf(node: Node): string {
   return (node.children ?? []).map(textOf).join('')
 }
 
+/** A Markdown text as the parser that renders the pages reads it: parsed once, for the ids of the headings and the sections of the search */
+export async function parseBody(markdown: string): Promise<Node> {
+  const { body } = await parseMarkdown(markdown, { highlight: false })
+  return body as unknown as Node
+}
+
 /** The headings of a Markdown text with the ids MDC renders them with, in order (the ids of a repeated heading are numbered, as the page does) */
 export async function headingsOf(markdown: string): Promise<PageHeading[]> {
-  const { body } = await parseMarkdown(markdown, { highlight: false })
+  return headingsIn(await parseBody(markdown))
+}
+
+/** The headings of a parsed page */
+export function headingsIn(body: Node): PageHeading[] {
   const found: PageHeading[] = []
   const walk = (node: Node) => {
     const depth = node.type === 'element' && node.tag ? /^h([1-6])$/.exec(node.tag)?.[1] : undefined
@@ -44,7 +55,7 @@ export async function headingsOf(markdown: string): Promise<PageHeading[]> {
     for (const child of node.children ?? [])
       walk(child)
   }
-  walk(body as unknown as Node)
+  walk(body)
   return found
 }
 

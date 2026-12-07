@@ -4,22 +4,26 @@
 //   content/        what Nuxt Content indexes: MDC, one file for each page, in the numbered tree
 //   public/         what the server publishes as files: the `.md` of each page, plain Markdown, as `/docs/<page>.md` (`/docs.md` for the home),
 //                   and the navigation, the groups of the sidebar from the toctrees' captions (`navigation.ts`), as `/docs-navigation.json`
-//   llms/           `llms.txt` and `llms-full.txt`, which are made and not published (a later step of the issue does)
+//                   and the index of the sections for the search of the header, as `/docs-search.json` (`search.ts`)
+//   llms/           `llms.txt` and `llms-full.txt`, which the server answers at `/llms.txt` and `/llms-full.txt` (`server/routes/`), with the address of the
+//                   instance in the place of the stand-in the build writes (`shared/utils/docs-llms.ts`)
 //   assets/         the images of `docs/assets`, which the pages show (`/_doc-assets/<image>`)
 // All of it is a build output (git-ignored). `modules/docs/index.ts` runs this when Nuxt starts; `tests/unit/docs-tree.test.ts`
 // runs it over the real tree, which is the check of the links, the anchors, the `{term}` and `{ref}` of the pages.
 
-import type { DocsNavGroup } from '../../app/utils/docs-navigation'
+import type { DocsNavGroup, DocsNavNode } from '../../app/utils/docs-navigation'
+import type { IndexedPage } from './search'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
-import { DEFAULT_SITE_URL } from '../../shared/utils/seo'
+import { LLMS_SITE } from '../../shared/utils/docs-llms'
 import { convertMyst } from './convert'
-import { aliasesOf, headingsOf } from './ids'
+import { aliasesOf, headingsIn, headingsOf, parseBody } from './ids'
 import { fenceOf, headingOf } from './lines'
 import { buildNavigation } from './navigation'
 import { outputLookup, readOutputs } from './outputs'
 import { APP_ROOT, docsPaths } from './paths'
+import { qualifiedTitles, SEARCH_FILE, searchIndexOf, sectionsIn } from './search'
 import { planTree } from './tree'
 
 /** The navigation as a file the server publishes, below the root of the site */
@@ -112,9 +116,10 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     const page = { file: 'index.md', route: '/docs', title: 'Documentation', description: '', body, problems: [], ids: [], aliases: {} }
     writeFileSync(join(paths.work, 'content', '000.index.md'), `${frontmatter({ title: page.title, description: '', source: 'docs/index.md' })}${body}`)
     writeFileSync(join(paths.work, 'public', 'docs.md'), `# ${page.title}\n\n${body}`)
-    writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex([page]))
-    writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull([page]))
     const navigation = [{ caption: page.title, children: [{ title: page.title, path: page.route }] }]
+    writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex([page], navigation))
+    writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull([page]))
+    writeFileSync(join(paths.work, 'public', SEARCH_FILE), JSON.stringify(searchIndexOf([{ route: page.route, title: page.title, description: '', lead: body.trim(), sections: [] }])))
     writeFileSync(join(paths.work, 'public', NAVIGATION_FILE), `${JSON.stringify(navigation)}\n`)
     problems.push(`${paths.source} is not there: the build has no documentation`)
     return { pages: [page], navigation, problems, stats }
@@ -167,9 +172,13 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   const titleIds = new Map<string, string>()
   const anchors = new Map<string, string[]>()
   const labels = new Map<string, { file: string, anchor: string }>()
+  // what the search leads to: the sections of each page, read from the parse that gives the ids (the first pass is the MDC the page is rendered from, less its links' targets)
+  const readSections = new Map<string, ReturnType<typeof sectionsIn>>()
   for (const file of files) {
     const page = first.get(file)!
-    const own = await headingsOf(page.body)
+    const parsed = await parseBody(page.body)
+    const own = headingsIn(parsed)
+    readSections.set(file, sectionsIn(parsed))
     headings.set(file, own)
     // the title is a heading of the page too (the header gives it an id), numbered as the first heading of its text
     const titleId = (await headingsOf(`# ${page.title || file}`))[0]?.id ?? ''
@@ -185,6 +194,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   }
 
   const pages: BuiltPage[] = []
+  const indexed: IndexedPage[] = []
   for (const entry of plan.pages) {
     const settings = { ...common, labels, file: entry.file, includeSections: options.includeSections?.[entry.file], routeOf: (file: string) => routes.get(file), anchorsOf: (file: string) => anchors.get(file) }
     const mdc = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: counting, target: 'mdc' })
@@ -194,6 +204,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     const aliases = aliasesOf([{ id: titleIds.get(entry.file)!, text: title, depth: 1 }, ...headings.get(entry.file)!], entry.file === 'data/parameters.md' ? terms : undefined)
     const page: BuiltPage = { file: entry.file, route: entry.route, title, description: mdc.description, body: gfm.body, problems: mdc.problems, ids: anchors.get(entry.file)!, aliases }
     problems.push(...mdc.problems)
+    indexed.push({ route: entry.route, title, description: mdc.description, ...readSections.get(entry.file)! })
 
     const path = join(paths.work, 'content', entry.tree)
     mkdirSync(dirname(path), { recursive: true })
@@ -221,7 +232,9 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   stats.cellsStale = counting.stats.stale
   stats.cellsFailed = counting.stats.failed
 
-  writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex(pages))
+  const titles = qualifiedTitles(pages, parentsOf(built.groups))
+  writeFileSync(join(paths.work, 'public', SEARCH_FILE), JSON.stringify(searchIndexOf(indexed.map(page => ({ ...page, title: titles.get(page.route) ?? page.title })))))
+  writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex(pages, built.groups))
   writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull(pages))
   return { pages, navigation: built.groups, problems, stats }
 }
@@ -231,18 +244,37 @@ export function mdFileOfRoute(route: string): string {
   return route === '/docs' ? 'index.md' : `${route.slice('/docs/'.length)}.md`
 }
 
-/** The title of each top-level section: the title of its `index.md`, else its name */
-function sectionTitle(pages: readonly BuiltPage[], dir: string): string {
-  return pages.find(page => page.file === `${dir}/index.md`)?.title ?? dir.replace(/^./, first => first.toUpperCase())
+/** The route of the page above each page of the navigation: the page whose own toctree names it */
+export function parentsOf(groups: readonly DocsNavGroup[]): Map<string, string> {
+  const parents = new Map<string, string>()
+  const walk = (node: DocsNavNode) => {
+    for (const child of node.children ?? []) {
+      parents.set(child.path, node.path)
+      walk(child)
+    }
+  }
+  for (const group of groups)
+    group.children.forEach(walk)
+  return parents
 }
 
-/** `llms.txt`: the index of the pages with a line each, under the sections of the documentation (llmstxt.org) */
-export function llmsIndex(pages: readonly BuiltPage[], site: string = DEFAULT_SITE_URL): string {
-  const groups = new Map<string, BuiltPage[]>()
-  for (const page of pages) {
-    const dir = page.file.includes('/') ? page.file.split('/')[0]! : ''
-    groups.set(dir, [...groups.get(dir) ?? [], page])
-  }
+/** The address a page's Markdown is served at, below the site's */
+function markdownUrl(site: string, route: string): string {
+  return `${site}${route === '/docs' ? '/docs.md' : `${route}.md`}`
+}
+
+/** The pages of a list of nodes and of the pages below them, in the order of the walk */
+function flatten(nodes: readonly DocsNavNode[]): DocsNavNode[] {
+  return nodes.flatMap(node => [node, ...flatten(node.children ?? [])])
+}
+
+/**
+ * `llms.txt`: the index of the pages with a line each, under the groups of the sidebar (the captions of the root's toctrees; llmstxt.org), a page's
+ * title qualified where another page has the same (`AEMET / Observation / daily`), and its description where it has one
+ */
+export function llmsIndex(pages: readonly BuiltPage[], navigation: readonly DocsNavGroup[], site: string = LLMS_SITE): string {
+  const byRoute = new Map(pages.map(page => [page.route, page]))
+  const titles = qualifiedTitles(pages, parentsOf(navigation))
   const lines = [
     '# Wetterdienst',
     '',
@@ -251,10 +283,16 @@ export function llmsIndex(pages: readonly BuiltPage[], site: string = DEFAULT_SI
     `Every page of the documentation is also served as Markdown: append \`.md\` to its address. \`${site}/llms-full.txt\` has all of them in one file.`,
     '',
   ]
-  for (const [dir, group] of groups) {
-    lines.push(`## ${dir ? sectionTitle(pages, dir) : 'Overview'}`, '')
-    for (const page of group)
-      lines.push(`- [${page.title}](${site}${page.route === '/docs' ? '/docs.md' : `${page.route}.md`})${page.description ? `: ${page.description}` : ''}`)
+  const listed = new Set<string>()
+  for (const group of navigation) {
+    lines.push(`## ${group.caption}`, '')
+    for (const node of flatten(group.children)) {
+      const page = byRoute.get(node.path)
+      if (!page || listed.has(page.route))
+        continue
+      listed.add(page.route)
+      lines.push(`- [${titles.get(page.route) ?? page.title}](${markdownUrl(site, page.route)})${page.description ? `: ${page.description}` : ''}`)
+    }
     lines.push('')
   }
   lines.push('## Source', '', `- [Repository](${REPOSITORY})`, '')
@@ -262,6 +300,6 @@ export function llmsIndex(pages: readonly BuiltPage[], site: string = DEFAULT_SI
 }
 
 /** `llms-full.txt`: every page, one after the other, each under its address */
-export function llmsFull(pages: readonly BuiltPage[], site: string = DEFAULT_SITE_URL): string {
-  return pages.map(page => `<!-- ${site}${page.route === '/docs' ? '/docs.md' : `${page.route}.md`} -->\n\n# ${page.title}\n\n${page.body}`).join('\n\n---\n\n')
+export function llmsFull(pages: readonly BuiltPage[], site: string = LLMS_SITE): string {
+  return pages.map(page => `<!-- ${markdownUrl(site, page.route)} -->\n\n# ${page.title}\n\n${page.body}`).join('\n\n---\n\n')
 }

@@ -21,6 +21,8 @@ export interface PaletteItem {
   current?: boolean
   /** The last item of a group that has more results than it shows: it leads to the page that has them all */
   more?: boolean
+  /** The language of the words it shows, where they are not the interface's (the documentation is English): a screen reader speaks them as that language */
+  lang?: string
   /** An action that leaves the search open: the dialog stays, and the action says what it is doing (GH-3790: the search of all networks for an id) */
   keepOpen?: boolean
 }
@@ -93,6 +95,7 @@ export const GROUP_ORDER = [
   'measurement',
   'method',
   'glossary',
+  'docs',
   'settings',
   'station-ids-icao',
   'theme',
@@ -120,6 +123,7 @@ export const GROUP_LIMITS: Record<string, number> = {
   measurement: 3,
   method: 3,
   glossary: 4,
+  docs: 5,
   settings: 3,
   project: 3,
 }
@@ -154,8 +158,8 @@ export function hitDescription(hit: Pick<Hit, 'context' | 'summary'>): string {
 }
 
 /** A result of the app's own words as an item of the search: it leads to its page and anchor */
-export function itemOfHit(hit: Hit, icon: string): PaletteItem {
-  return { id: `hit-${hit.to}`, label: hit.title, description: hitDescription(hit) || undefined, icon, to: hit.to }
+export function itemOfHit(hit: Hit, icon: string, lang?: string): PaletteItem {
+  return { id: `hit-${hit.to}`, label: hit.title, description: hitDescription(hit) || undefined, icon, to: hit.to, ...(lang ? { lang } : {}) }
 }
 
 /** How the live region says what there is: the number of results, then the number in each group (`label`, the group's name) */

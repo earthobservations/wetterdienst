@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test'
+
+// What the documentation needs to stand alone (GH-3419), through the running app: the addresses it had at Read the Docs, and `llms.txt` with
+// the pages it lists. The search is `search-docs.spec.ts`.
+
+test.use({ viewport: { width: 1280, height: 900 } })
+
+// the instance's address in the files: the setting's default, which the suite does not change
+const SITE = 'https://wetterdienst.eobs.org'
+
+test.describe('the old addresses of the documentation', () => {
+  test('answer a 301 to the page, which the browser opens at the heading of the fragment it was asked for', async ({ page, request }) => {
+    // the server's answer: a permanent redirect with no fragment, which it never sees
+    const answer = await request.get('/docs/usage/restapi.html', { maxRedirects: 0 })
+    expect(answer.status()).toBe(301)
+    expect(answer.headers().location).toBe('/docs/usage/restapi')
+    expect((await request.get('/docs/usage/index.html', { maxRedirects: 0 })).headers().location).toBe('/docs/usage')
+    // the pages Sphinx had and the app has no counterpart of lead to the home of the documentation
+    for (const path of ['/docs/genindex.html', '/docs/search.html', '/docs/py-modindex.html', '/docs/_sources/usage/restapi.md', '/docs/apidocs/index.html', '/docs/_static/basic.css']) {
+      const other = await request.get(path, { maxRedirects: 0 })
+      expect([path, other.status(), other.headers().location]).toEqual([path, 301, '/docs'])
+    }
+
+    // the browser: the fragment of the old address is the fragment of the page it ends at (a `Location` with none inherits it), and the page shows that heading
+    await page.goto('/docs/usage/restapi.html#mcp-endpoint')
+    await expect(page).toHaveURL(/\/docs\/usage\/restapi#mcp-endpoint$/)
+    await expect(page.locator('#mcp-endpoint')).toBeVisible()
+    await expect(page.locator('#mcp-endpoint')).toBeInViewport()
+    // and an id that only Sphinx gave the heading is followed to the heading by the page
+    await page.goto('/docs/usage/migrating.html#migrating-from-0-139-0')
+    await expect(page).toHaveURL(/\/docs\/usage\/migrating#migrating-from-0-139-0$/)
+    await expect(page.locator('#migrating-from-01390')).toBeInViewport()
+  })
+})
+
+test.describe('llms.txt and llms-full.txt', () => {
+  test('are served as text, with the address of this instance, every page in the first and the first in the second', async ({ request }) => {
+    const index = await request.get('/llms.txt')
+    expect(index.status()).toBe(200)
+    expect(index.headers()['content-type']).toMatch(/^text\/plain/)
+    const text = await index.text()
+    expect(text).toMatch(/^# Wetterdienst\n\n> /)
+    expect(text).not.toMatch(/readthedocs/i)
+    expect(text).not.toContain('llms-site.invalid')
+    // the addresses are the instance's (`NUXT_PUBLIC_SITE_URL`, the hosted one's by default), and the path of each is a page of the documentation that the server answers as Markdown
+    const urls = [...text.split('\n## Source')[0]!.matchAll(/^- \[[^\]]+\]\((https?:\/\/[^)]+)\)/gm)].map(match => match[1]!)
+    expect(urls.length).toBeGreaterThanOrEqual(198)
+    expect(urls.every(url => url.startsWith(`${SITE}/docs`) && url.endsWith('.md'))).toBe(true)
+    for (let at = 0; at < urls.length; at += 20) {
+      const answers = await Promise.all(urls.slice(at, at + 20).map(url => request.get(new URL(url).pathname)))
+      for (const [offset, answer] of answers.entries()) {
+        expect([urls[at + offset], answer.status()]).toEqual([urls[at + offset], 200])
+        expect(answer.headers()['content-type']).toMatch(/^text\/markdown/)
+      }
+    }
+
+    const full = await request.get('/llms-full.txt')
+    expect(full.status()).toBe(200)
+    expect(full.headers()['content-type']).toMatch(/^text\/plain/)
+    const body = await full.text()
+    expect(body.length).toBeGreaterThan(1_000_000)
+    expect(body.startsWith(`<!-- ${SITE}/docs.md -->`)).toBe(true)
+    expect(body).not.toContain('llms-site.invalid')
+  })
+})

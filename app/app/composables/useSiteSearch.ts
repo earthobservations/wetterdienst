@@ -1,13 +1,15 @@
 import type { GlossaryEntry } from '#shared/types/api'
 import type { Chip } from '~/utils/ask/chip'
 import type { Hit, SearchIndex } from '~/utils/search-index'
+import { DOCS_SEARCH_URL, isSearchIndex, searchDocs } from '~/utils/docs-search'
 import { prettifyId } from '~/utils/prettify-id'
 import { glossaryDocs } from '~/utils/search-docs'
 import { bestPerTarget, buildIndex, searchIndex } from '~/utils/search-index'
 
 // What the search of the header finds of the app's own words (GH-3790), loaded the first time the search is opened and
 // not with the page: the index of the language (`modules/search-index`, built with the app, a chunk of its own), the
-// questions of "Ask the weather" (the registry of the chips, which the home page loads for itself) and the glossary.
+// questions of "Ask the weather" (the registry of the chips, which the home page loads for itself), the glossary and the
+// sections of the documentation (GH-3419: an index the docs build writes, a file of the server, `modules/docs/search.ts`).
 //
 // The glossary is what the glossary page loads (`GET /api/glossary`, about 500 entries), not what the build knows: its
 // descriptions come from the backend, so the index of it is made here, from the answer, with the labels of the
@@ -29,6 +31,7 @@ export function useSiteSearch() {
 
   const pages = shallowRef<SearchIndex | null>(null)
   const glossary = shallowRef<SearchIndex | null>(null)
+  const docs = shallowRef<SearchIndex | null>(null)
   const chips = shallowRef<readonly Chip[]>([])
   /** True from the opening until the index of the pages is there: what is typed meanwhile is searched when it is */
   const loading = ref(true)
@@ -77,9 +80,22 @@ export function useSiteSearch() {
     }
   }
 
+  /** The index of the documentation's sections: English, whatever the language of the interface (the pages are), and asked for with the build's id so that a deploy is not served the index of the one before from the browser's cache */
+  const { app: { buildId } } = useRuntimeConfig()
+  async function loadDocs() {
+    try {
+      const index = await $fetch<unknown>(`${DOCS_SEARCH_URL}?v=${encodeURIComponent(buildId)}`, { responseType: 'json', retry: 0 })
+      if (!closed && isSearchIndex(index))
+        docs.value = index
+    }
+    catch {
+      // the documentation is left out of the search where its index could not be loaded
+    }
+  }
+
   onMounted(async () => {
     const labels = loadPages()
-    await Promise.all([labels, loadChips(), loadGlossary(labels)])
+    await Promise.all([labels, loadChips(), loadGlossary(labels), loadDocs()])
     loading.value = false
   })
 
@@ -90,5 +106,7 @@ export function useSiteSearch() {
     findPages: (query: string): Hit[] => pages.value ? bestPerTarget(searchIndex(pages.value, query)) : [],
     /** The entries of the glossary that answer the query, best first */
     findGlossary: (query: string): Hit[] => glossary.value ? searchIndex(glossary.value, query) : [],
+    /** The pages and sections of the documentation that answer the query, best first: a page before a section where both match as well */
+    findDocs: (query: string): Hit[] => docs.value ? searchDocs(docs.value, query) : [],
   }
 }

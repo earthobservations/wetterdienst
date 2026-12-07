@@ -6,6 +6,7 @@ import { clearNuxtData, clearNuxtState } from '#app'
 import AppCommandPalette from '~/components/AppCommandPalette.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
 import { SEARCH_STATIONS_DEFAULTS, useSettings } from '~/composables/useSettings'
+import { buildIndex } from '~/utils/search-index'
 import { providersAnswer } from '../fixtures/providers'
 
 // The command palette of the search (GH-3518): the ARIA combobox with a listbox, its keys, and what it finds.
@@ -28,6 +29,18 @@ registerEndpoint('/api/glossary', () => {
     { name: 'temperature_wet_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Wet-bulb temperature two metres above the ground' },
     { name: 'wind_speed', unit_type: 'speed', unit: 'meter_per_second', unit_symbol: 'm/s', description: 'Mean speed of the wind' },
   ]
+})
+// the index of the documentation's sections, which the docs build writes (GH-3419), counted like the glossary; a file that is not an index is what the app's shell answers a missing one with
+let docsIndexRequests = 0
+let docsIndexMissing = false
+const DOCS_INDEX = buildIndex([
+  { kind: 'docs-page', title: 'Docker', alias: 'docker', summary: 'The image and what it holds', to: '/docs/usage/docker' },
+  { kind: 'docs', title: 'Docker Compose', context: 'Docker', contextAsText: true, summary: 'Run the backend and the app together', to: '/docs/usage/docker#docker-compose' },
+  { kind: 'docs', title: 'Docker', context: 'Scheduling', contextAsText: true, summary: 'Run a job in a container', to: '/docs/usage/scheduling#docker' },
+])
+registerEndpoint('/docs-search.json', () => {
+  docsIndexRequests++
+  return docsIndexMissing ? '<!doctype html><title>Wetterdienst</title>' : DOCS_INDEX
 })
 const stationQueries: string[] = []
 const stationNetworks: string[] = []
@@ -173,6 +186,7 @@ afterEach(() => {
   releasePlaces = null
   clearNuxtState('places-search-off')
   failStations = false
+  docsIndexMissing = false
   navigateTo.mockClear()
 })
 
@@ -518,6 +532,38 @@ describe('the command palette finding the words of the app', () => {
     await typed(wrapper, 'plain-language', 'Plain-language labels')
     await optionsOf(groupOf(wrapper, 'Settings'))[0]!.trigger('click')
     expect(navigateTo).toHaveBeenCalledWith('/settings#settings-friendly-labels')
+  })
+
+  it('asks for the index of the documentation when the search is opened, and finds its pages and sections, English, page first, each at its anchor', async () => {
+    const wrapper = await mountPalette()
+    await vi.waitFor(() => expect(docsIndexRequests).toBeGreaterThan(0))
+    // not before a word is typed: the first open lists the pages and actions
+    expect(headings(wrapper)).not.toContain('Documentation')
+    await typed(wrapper, 'docker', 'Docker Compose')
+    const options = optionsOf(groupOf(wrapper, 'Documentation'))
+    // the page whose title is the word, then the sections: the heading of the page above it carries the word as well
+    expect(options.map(option => option.text())).toEqual([
+      expect.stringContaining('Docker'),
+      expect.stringContaining('Docker Compose'),
+      expect.stringContaining('Docker'),
+    ])
+    expect(options[0]!.text()).toContain('The image and what it holds')
+    expect(options[1]!.text()).toContain('Docker')
+    // the words are the documentation's, which is English, and a screen reader is told so
+    expect(options[1]!.findAll('[lang="en"]').length).toBeGreaterThan(0)
+    await options[1]!.trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith('/docs/usage/docker#docker-compose')
+  })
+
+  it('leaves the documentation out where its index is not there, and finds the rest', async () => {
+    docsIndexMissing = true
+    const wrapper = await mountPalette()
+    await typed(wrapper, 'dew point', 'Dew point (2 m)')
+    expect(headings(wrapper)).not.toContain('Documentation')
+    // a text only the documentation answers: nothing, said as nothing
+    await wrapper.find('input[role="combobox"]').setValue('compose')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Nothing found'))
+    expect(docsIndexRequests).toBeGreaterThan(0)
   })
 
   it('leads the more of the glossary to the glossary with what was typed', async () => {

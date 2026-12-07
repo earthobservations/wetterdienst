@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest'
+import { DOCS_PAGE_KIND, DOCS_SECTION_KIND, isSearchIndex, rankDocs, searchDocs, stemOf } from '../../app/utils/docs-search'
+import { buildIndex } from '../../app/utils/search-index'
+import { parseBody } from '../../modules/docs/ids'
+import { searchDocs as docsOf, qualifiedTitles, sectionsIn } from '../../modules/docs/search'
+
+// The search of the documentation (GH-3419): the sections the build reads from a page, the titles that tell pages apart, and how the hits are ranked.
+// `docs-cutover.test.ts` holds the ranking to the real pages.
+
+describe('the sections of a page', () => {
+  it('are its `##` and `###` headings with the ids the page gives them and the words under each, and the text before the first heading', async () => {
+    const body = await parseBody([
+      'The page starts here, with `code` in it.',
+      '',
+      '## First',
+      '',
+      'Words of the first section.',
+      '',
+      '### Same',
+      '',
+      '| a | b |',
+      '| - | - |',
+      '| one | two |',
+      '',
+      '```bash',
+      'wetterdienst values',
+      '```',
+      '',
+      '## Same',
+      '',
+      '#### Deeper',
+      '',
+      'Belongs to the one above.',
+    ].join('\n'))
+    const { lead, sections } = sectionsIn(body)
+    expect(lead).toBe('The page starts here, with code in it.')
+    expect(sections.map(section => [section.id, section.depth, section.heading])).toEqual([['first', 2, 'First'], ['same', 3, 'Same'], ['same-1', 2, 'Same']])
+    expect(sections[0]!.text).toBe('Words of the first section.')
+    // a table and a code block are words as well, a cell apart from the next
+    expect(sections[1]!.text).toContain('one two')
+    expect(sections[1]!.text).toContain('wetterdienst values')
+    expect(sections[2]!.text).toBe('Deeper Belongs to the one above.')
+  })
+
+  it('stop at 600 characters of text', async () => {
+    const body = await parseBody(`## Long\n\n${Array.from({ length: 80 }, (_, at) => `Paragraph ${at} of some words.`).join('\n\n')}\n`)
+    expect(sectionsIn(body).sections[0]!.text.length).toBeLessThanOrEqual(600)
+  })
+})
+
+describe('the entries of the index', () => {
+  const pages = [
+    { route: '/docs/usage/station_ids', title: 'Find a station by WMO, WIGOS or ICAO id', description: 'One id.', lead: 'lead', sections: [{ id: 'the-compact-text', depth: 2 as const, heading: 'The compact text', text: 'Words.' }] },
+  ]
+
+  it('are a page and its sections, a section at the id of its heading, the page known by its file name as well', () => {
+    const docs = docsOf(pages)
+    expect(docs.map(doc => [doc.kind, doc.title, doc.to])).toEqual([
+      [DOCS_PAGE_KIND, 'Find a station by WMO, WIGOS or ICAO id', '/docs/usage/station_ids'],
+      [DOCS_SECTION_KIND, 'The compact text', '/docs/usage/station_ids#the-compact-text'],
+    ])
+    expect(docs[0]!.alias).toBe('station ids')
+  })
+
+  it('find a page by its file name, and a section by its heading and not by the title of the page it is in', () => {
+    const index = buildIndex(docsOf(pages))
+    expect(searchDocs(index, 'station ids').map(hit => hit.to)).toEqual(['/docs/usage/station_ids'])
+    // `station` is in the page's title: the page answers it, its section only as text of the page it is in
+    const station = searchDocs(index, 'station')
+    expect(station.map(hit => [hit.kind, hit.score])).toEqual([[DOCS_PAGE_KIND, 10], [DOCS_SECTION_KIND, 3]])
+    expect(searchDocs(index, 'compact').map(hit => hit.to)).toEqual(['/docs/usage/station_ids#the-compact-text'])
+  })
+})
+
+describe('the titles that tell pages apart', () => {
+  const pages = [
+    { route: '/docs/data/provider/a/observation', title: 'Observation' },
+    { route: '/docs/data/provider/a/observation/hourly', title: 'hourly' },
+    { route: '/docs/data/provider/b/observation', title: 'Observation' },
+    { route: '/docs/data/provider/b/observation/hourly', title: 'hourly' },
+    { route: '/docs/data/provider/a', title: 'A' },
+    { route: '/docs/data/provider/b', title: 'B' },
+    { route: '/docs/usage/docker', title: 'Docker' },
+  ]
+  const parents = new Map([
+    ['/docs/data/provider/a/observation', '/docs/data/provider/a'],
+    ['/docs/data/provider/a/observation/hourly', '/docs/data/provider/a/observation'],
+    ['/docs/data/provider/b/observation', '/docs/data/provider/b'],
+    ['/docs/data/provider/b/observation/hourly', '/docs/data/provider/b/observation'],
+  ])
+
+  it('have the titles of the pages above them added, nearest last, only as far as it takes', () => {
+    const named = qualifiedTitles(pages, parents)
+    expect([...named.values()]).toEqual(['A / Observation', 'A / Observation / hourly', 'B / Observation', 'B / Observation / hourly', 'A', 'B', 'Docker'])
+    // and a title nothing shares is left as it is
+    expect(named.get('/docs/usage/docker')).toBe('Docker')
+  })
+})
+
+describe('the ranking', () => {
+  const hit = (kind: string, score: number, to: string) => ({ kind, title: to, context: '', summary: '', to, score })
+
+  it('puts a page above a section of the same score, and a heading that is the word above a page whose title only holds it', () => {
+    const ranked = rankDocs([hit(DOCS_SECTION_KIND, 10, 'section-exact'), hit(DOCS_PAGE_KIND, 10, 'page-exact'), hit(DOCS_PAGE_KIND, 6, 'page-holds'), hit(DOCS_SECTION_KIND, 8, 'section-starts'), hit(DOCS_SECTION_KIND, 3, 'text')])
+    expect(ranked.map(entry => entry.to)).toEqual(['page-exact', 'section-exact', 'page-holds', 'section-starts', 'text'])
+  })
+
+  it('keeps the order of the pages for hits that rank alike', () => {
+    expect(rankDocs([hit(DOCS_SECTION_KIND, 10, 'a'), hit(DOCS_SECTION_KIND, 10, 'b')]).map(entry => entry.to)).toEqual(['a', 'b'])
+  })
+})
+
+describe('the other forms of a word', () => {
+  it('are found by its stem, which keeps five letters', () => {
+    expect(stemOf('interpolate')).toBe('interpol')
+    expect(stemOf('interpolation')).toBe('interpol')
+    expect(stemOf('summarize')).toBe('summar')
+    expect(stemOf('statistics')).toBe('statistic')
+    expect(stemOf('values')).toBe('value')
+    // too short to cut, or no suffix of the list
+    expect(stemOf('rates')).toBeNull()
+    expect(stemOf('docker')).toBeNull()
+    expect(stemOf('mcp')).toBeNull()
+  })
+
+  it('answer as a word that starts with the query, below the word itself', () => {
+    const index = buildIndex([
+      { kind: DOCS_SECTION_KIND, title: 'Interpolation', to: '/a' },
+      { kind: DOCS_SECTION_KIND, title: 'interpolate', to: '/b' },
+      { kind: DOCS_SECTION_KIND, title: 'Other', text: 'interpolated values', to: '/c' },
+    ])
+    expect(searchDocs(index, 'interpolate').map(found => [found.to, found.score])).toEqual([['/b', 10], ['/a', 8], ['/c', 2]])
+  })
+})
+
+describe('an index that is none', () => {
+  it('is not taken for one: the app\'s shell answers a missing file with a page', () => {
+    expect(isSearchIndex('<!doctype html>')).toBe(false)
+    expect(isSearchIndex(null)).toBe(false)
+    expect(isSearchIndex({ docs: [], terms: [] })).toBe(false)
+    expect(isSearchIndex({ docs: [], terms: [], postings: [] })).toBe(true)
+  })
+})
