@@ -2,12 +2,14 @@
 // (`.docs-generated/`, from `uv run poe docs:generate`) and the recorded outputs of the code cells, converts them (`convert.ts`)
 // in the order and the hierarchy of the toctrees (`tree.ts`), and writes, under `.docs-build/`:
 //   content/        what Nuxt Content indexes: MDC, one file for each page, in the numbered tree
-//   public/         what the server publishes as files: the `.md` of each page, plain Markdown, as `/docs/<page>.md` (`/docs.md` for the home)
+//   public/         what the server publishes as files: the `.md` of each page, plain Markdown, as `/docs/<page>.md` (`/docs.md` for the home),
+//                   and the navigation, the groups of the sidebar from the toctrees' captions (`navigation.ts`), as `/docs-navigation.json`
 //   llms/           `llms.txt` and `llms-full.txt`, which are made and not published (a later step of the issue does)
 //   assets/         the images of `docs/assets`, which the pages show (`/_doc-assets/<image>`)
 // All of it is a build output (git-ignored). `modules/docs/index.ts` runs this when Nuxt starts; `tests/unit/docs-tree.test.ts`
 // runs it over the real tree, which is the check of the links, the anchors, the `{term}` and `{ref}` of the pages.
 
+import type { DocsNavGroup } from '../../app/utils/docs-navigation'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
@@ -15,9 +17,13 @@ import { DEFAULT_SITE_URL } from '../../shared/utils/seo'
 import { convertMyst } from './convert'
 import { aliasesOf, headingsOf } from './ids'
 import { fenceOf, headingOf } from './lines'
+import { buildNavigation } from './navigation'
 import { outputLookup, readOutputs } from './outputs'
 import { APP_ROOT, docsPaths } from './paths'
 import { planTree } from './tree'
+
+/** The navigation as a file the server publishes, below the root of the site */
+export const NAVIGATION_FILE = 'docs-navigation.json'
 
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst'
 
@@ -37,6 +43,8 @@ export interface BuiltPage {
 
 export interface BuildResult {
   pages: BuiltPage[]
+  /** The groups of the sidebar: the captions of the root's toctrees and the pages under them, as `/docs-navigation.json` has them */
+  navigation: DocsNavGroup[]
   problems: string[]
   stats: { pages: number, bytes: number, cellsShown: number, cellsStale: number, cellsFailed: number, generated: boolean }
 }
@@ -106,8 +114,10 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     writeFileSync(join(paths.work, 'public', 'docs.md'), `# ${page.title}\n\n${body}`)
     writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex([page]))
     writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull([page]))
+    const navigation = [{ caption: page.title, children: [{ title: page.title, path: page.route }] }]
+    writeFileSync(join(paths.work, 'public', NAVIGATION_FILE), `${JSON.stringify(navigation)}\n`)
     problems.push(`${paths.source} is not there: the build has no documentation`)
-    return { pages: [page], problems, stats }
+    return { pages: [page], navigation, problems, stats }
   }
 
   // the images the pages show, beside the files the server publishes (a folder outside the app is not served by the development server)
@@ -146,6 +156,13 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   const plan = planTree(files, file => first.get(file)!.toctree)
   problems.push(...plan.problems)
   const routes = new Map(plan.pages.map(page => [page.file, page.route]))
+  // the sidebar is the toctrees' own tree, not the folders: a page's title there is its toctree entry's, else its own
+  const built = buildNavigation(
+    new Map(files.map(file => [file, { title: first.get(file)!.title || file.replace(/\.md$/, '').split('/').pop()!, toctrees: first.get(file)!.toctrees }])),
+    file => routes.get(file)!,
+  )
+  problems.push(...built.problems)
+  writeFileSync(join(paths.work, 'public', NAVIGATION_FILE), `${JSON.stringify(built.groups)}\n`)
   const headings = new Map<string, Awaited<ReturnType<typeof headingsOf>>>()
   const titleIds = new Map<string, string>()
   const anchors = new Map<string, string[]>()
@@ -206,7 +223,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
 
   writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex(pages))
   writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull(pages))
-  return { pages, problems, stats }
+  return { pages, navigation: built.groups, problems, stats }
 }
 
 /** The `.md` of a page, as a path below the folder the server reads them from: `/docs/usage/restapi` is `usage/restapi.md`, `/docs/usage` is `usage.md`, `/docs` is `index.md` */

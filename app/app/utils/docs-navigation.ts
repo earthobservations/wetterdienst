@@ -1,11 +1,23 @@
-// The navigation of the documentation (GH-3419): the tree of the pages as `queryCollectionNavigation` gives it, shown without the
-// addresses the server answers and with the documentation's home first. Pure: the tree is handed to it.
+// The navigation of the documentation (GH-3419): the toctrees of `docs/`, as `modules/docs/navigation.ts` wrote them into
+// `/docs-navigation.json` (the captions of the root's toctrees are the groups, a page's own toctree its children), and what the
+// page makes of them: which groups are open for the current page, the items `UContentNavigation` shows, and the neighbours of a page
+// in the order of the walk. Pure: the groups are handed to it.
 
-export interface DocsNavigationNode {
+/** A page of the navigation: its title there (the toctree entry's, else the page's own), its route, and the pages of its own toctree */
+export interface DocsNavNode {
   title: string
   path: string
-  children?: DocsNavigationNode[]
+  children?: DocsNavNode[]
 }
+
+/** A caption of a root toctree and the pages under it */
+export interface DocsNavGroup {
+  caption: string
+  children: DocsNavNode[]
+}
+
+/** Where the navigation is published: a file of the server, like the `.md` of the pages */
+export const DOCS_NAVIGATION_URL = '/docs-navigation.json'
 
 /** Swagger UI is a route of the server, not a page of this app (the home page links it; it is not listed in the tree) */
 export const REST_REFERENCE = '/docs/rest-api/reference'
@@ -23,16 +35,85 @@ export function swaggerDeepLink(path: string, hash: string): string | null {
   return path.replace(/\/$/, '') === DOCS_HOME && hash.startsWith('#/') ? `${REST_REFERENCE}${hash}` : null
 }
 
+/** The nodes from a group down to the page at `path`: [the group's page, ..., the page], or null where the navigation does not have it */
+function trail(nodes: readonly DocsNavNode[], path: string): DocsNavNode[] | null {
+  for (const node of nodes) {
+    if (node.path === path)
+      return [node]
+    const below = node.children ? trail(node.children, path) : null
+    if (below)
+      return [node, ...below]
+  }
+  return null
+}
+
 /**
- * The nodes the navigation shows. The content tree has one root, `/docs`, whose children are the pages and the folders of the
- * toctrees in their order, the home (`docs/index.md`, as a folder's own page is the first of the folder) first: those are the
- * nodes. The home is put first where the tree does not have it, so that it is an entry of the navigation whatever the tree is.
+ * The groups that hold the page at `path` and the chain down to it, as the keys of what is open: the index of its group and the
+ * routes of the pages above it that have pages below them. The home of the documentation, which is no entry of a toctree, is in the
+ * first group, so that it opens "Get started"; a path the navigation does not have opens nothing.
  */
-export function docsNavigation<T extends DocsNavigationNode>(roots: readonly T[] | null | undefined): Array<DocsNavigationNode | T> {
-  const list = roots ?? []
-  const root = list.length === 1 && list[0]!.path === DOCS_HOME ? list[0]! : undefined
-  const nodes = (root ? (root.children ?? []) as T[] : [...list]).filter(node => !SERVER_ROUTES.includes(node.path))
-  if (root && !nodes.some(node => node.path === DOCS_HOME))
-    return [{ title: root.title, path: DOCS_HOME }, ...nodes]
-  return nodes
+export function openChain(groups: readonly DocsNavGroup[], path: string): { group: number, ancestors: string[] } | null {
+  for (const [group, { children }] of groups.entries()) {
+    const found = trail(children, path)
+    if (found)
+      return { group, ancestors: found.slice(0, -1).map(node => node.path) }
+  }
+  return null
+}
+
+/** What `UContentNavigation` shows: the caption of a group, and a page with pages below it, as an item that opens; the page itself is the first entry below it */
+export interface DocsNavItem {
+  title: string
+  path: string
+  /** `false` for a group or page that is closed on the first rendering; `UContentNavigation` opens every other one */
+  defaultOpen?: boolean
+  children?: DocsNavItem[]
+  /** A link of the page itself: only the page at this very route is the current one (`aria-current="page"`), not the pages below it */
+  exact?: boolean
+}
+
+function itemOf(node: DocsNavNode, path: string): DocsNavItem {
+  if (!node.children?.length)
+    return { title: node.title, path: node.path, exact: true }
+  return {
+    title: node.title,
+    path: `${node.path}#group`,
+    defaultOpen: trail([node], path) !== null,
+    children: [{ title: node.title, path: node.path, exact: true }, ...node.children.map(child => itemOf(child, path))],
+  }
+}
+
+/** The items of the navigation for the page at `path`: only the group that holds it, and the pages on the way to it, are open */
+export function navigationItems(groups: readonly DocsNavGroup[], path: string): DocsNavItem[] {
+  const open = openChain(groups, path)?.group
+  return groups.map((group, index) => ({
+    title: group.caption,
+    path: `#${group.caption}`,
+    defaultOpen: index === open,
+    children: group.children.map(node => itemOf(node, path)),
+  }))
+}
+
+/** The pages in the order of the walk: a page, then the pages of its toctree, group after group (the order of the previous and next links) */
+export function walkOrder(groups: readonly DocsNavGroup[]): Array<{ title: string, path: string }> {
+  const out: Array<{ title: string, path: string }> = []
+  const visit = (nodes: readonly DocsNavNode[]) => {
+    for (const node of nodes) {
+      out.push({ title: node.title, path: node.path })
+      if (node.children)
+        visit(node.children)
+    }
+  }
+  for (const group of groups)
+    visit(group.children)
+  return out
+}
+
+/** The page before and the page after the one at `path` in the walk: null at either end, and both null for a path the navigation does not have */
+export function neighbours(groups: readonly DocsNavGroup[], path: string): [{ title: string, path: string } | null, { title: string, path: string } | null] {
+  const order = walkOrder(groups)
+  const at = order.findIndex(page => page.path === path)
+  if (at < 0)
+    return [null, null]
+  return [order[at - 1] ?? null, order[at + 1] ?? null]
 }

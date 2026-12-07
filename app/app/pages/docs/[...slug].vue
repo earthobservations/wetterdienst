@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from '@nuxt/content'
+import type { ContentSurroundLink } from '@nuxt/ui'
+import type { DocsNavGroup } from '~/utils/docs-navigation'
 
 // A page of the documentation (GH-3419): a file of `../docs`, converted by `modules/docs` and rendered by Nuxt Content. The navigation is
-// the tree of the pages (the toctrees of `docs/`), the table of contents the page's own headings, and every page is also `<path>.md`.
+// the toctrees of `docs/` (`/docs-navigation.json`: the captions of the root's toctrees are its groups), the table of contents the page's
+// own headings, and every page is also `<path>.md`. The routes are the paths of the files.
 const route = useRoute()
 const path = computed(() => route.path.replace(/\/$/, '') || '/docs')
 
@@ -20,11 +23,26 @@ const { data: page } = await useAsyncData(() => `docs:${path.value}`, () => isSe
 if (!page.value && !isServerRoute.value)
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 
-const { data: navigation } = await useAsyncData('docs:navigation', () => queryCollectionNavigation('docs'))
-const { data: surround } = await useAsyncData(() => `docs:surround:${path.value}`, () => isServerRoute.value ? Promise.resolve([]) : queryCollectionItemSurroundings('docs', path.value, { fields: ['description'] }), { watch: [path] })
+const { data: groups } = await useAsyncData('docs:navigation', () => $fetch<DocsNavGroup[]>(DOCS_NAVIGATION_URL))
 
-// the home first, then the pages and folders of the toctrees
-const tree = computed(() => docsNavigation(navigation.value as ContentNavigationItem[] | null) as ContentNavigationItem[])
+// only the group of the current page, and the pages on the way to it, are open; the rest are closed until the reader opens them
+const tree = computed(() => navigationItems(groups.value ?? [], path.value) as ContentNavigationItem[])
+// `UContentNavigation` takes what is open from its items when it is made, so a new page that is in another group (or on another branch of
+// the tree) makes it anew; a page of the same branch keeps what the reader has opened and closed
+const openKey = computed(() => {
+  const chain = openChain(groups.value ?? [], path.value)
+  return chain ? [chain.group, ...chain.ancestors].join('|') : ''
+})
+
+// the previous and next page are those of the walk of the toctrees, with the description of each from the page
+const around = computed(() => neighbours(groups.value ?? [], path.value))
+const { data: surround } = await useAsyncData(`docs:surround`, async () => {
+  const [before, after] = around.value
+  const paths = [before?.path, after?.path].filter((value): value is string => !!value)
+  const described = paths.length ? await queryCollection('docs').where('path', 'IN', paths).select('path', 'description').all() : []
+  const link = (page: { title: string, path: string } | null) => page ? { ...page, description: described.find(row => row.path === page.path)?.description } : undefined
+  return [link(before), link(after)] as ContentSurroundLink[]
+}, { watch: [path] })
 
 // a page of a network (`/docs/data/provider/dwd/observation`) opens the explorer on it, where the app has that provider and network
 // (the providers are asked for on those pages only: no other page of the documentation needs them, and none needs the backend)
@@ -77,7 +95,7 @@ async function copyMarkdown() {
     <UPage>
       <template #left>
         <UPageAside>
-          <UContentNavigation :navigation="tree" highlight />
+          <UContentNavigation :key="openKey" :navigation="tree" highlight />
         </UPageAside>
       </template>
 
@@ -124,7 +142,7 @@ async function copyMarkdown() {
         <UCollapsible class="mb-6 lg:hidden">
           <UButton color="neutral" variant="outline" block trailing-icon="i-ph-caret-down" :label="WORDS.menu" />
           <template #content>
-            <UContentNavigation :navigation="tree" highlight class="pt-2" />
+            <UContentNavigation :key="openKey" :navigation="tree" highlight class="pt-2" />
           </template>
         </UCollapsible>
         <ContentRenderer :value="page" />

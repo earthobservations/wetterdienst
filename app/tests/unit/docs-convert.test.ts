@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellHash, convertMyst, resolvePath, shiftHeadings } from '../../modules/docs/convert'
+import { captionOf, cellHash, convertMyst, resolvePath, shiftHeadings } from '../../modules/docs/convert'
 import { closesFence, fenceOf, headingOf } from '../../modules/docs/lines'
 
 // The conversion of MyST into what the app renders and the `.md` serves (GH-3419), and the ids the link check holds links to. The
@@ -43,6 +43,51 @@ describe('convertMyst', () => {
     expect(result.toctree).toEqual(['a.md', 'b.md'])
     expect(result.title).toBe('T')
     expect(result.body.trim()).toBe('Text')
+  })
+
+  it('keeps the caption of each toctree with its entries, in order, a `Title <path>` entry as written, and none where there is none', () => {
+    const source = [
+      '# T',
+      '',
+      '```{toctree}',
+      ':hidden:',
+      ':caption: Run and fix',
+      '',
+      'docker.md',
+      'Choose your surface <usage/index.md>',
+      '```',
+      '',
+      '```{toctree}',
+      ':hidden:',
+      '',
+      'plain.md',
+      '```',
+      '',
+      '```{toctree}',
+      '---',
+      'caption: "Quoted: caption"',
+      'maxdepth: 1',
+      '---',
+      'other.md',
+      '```',
+      '',
+    ].join('\n')
+    const result = convertMyst(source, base)
+    expect(result.toctrees).toEqual([
+      { caption: 'Run and fix', entries: ['docker.md', 'Choose your surface <usage/index.md>'] },
+      { caption: null, entries: ['plain.md'] },
+      { caption: 'Quoted: caption', entries: ['other.md'] },
+    ])
+    // the flat list of every entry is as it was
+    expect(result.toctree).toEqual(['docker.md', 'Choose your surface <usage/index.md>', 'plain.md', 'other.md'])
+  })
+
+  it('reads a caption from the options of a toctree', () => {
+    expect(captionOf([':hidden:', ':caption: Get started'])).toBe('Get started')
+    expect(captionOf([':caption:   Spaced out  '])).toBe('Spaced out')
+    expect(captionOf(['caption: Yaml'])).toBe('Yaml')
+    expect(captionOf([':caption:'])).toBeNull()
+    expect(captionOf([':hidden:', ':maxdepth: 2'])).toBeNull()
   })
 
   it('takes the title from the first line only, not from a comment of a code block', () => {

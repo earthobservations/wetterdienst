@@ -47,12 +47,20 @@ export interface ConvertOptions {
   target?: Target
 }
 
+/** One `{toctree}` block: its `:caption:` (null where it has none) and its entries as written (`path` or `Title <path>`), in order */
+export interface Toctree {
+  caption: string | null
+  entries: string[]
+}
+
 export interface ConvertResult {
   title: string
   description: string
   body: string
   /** The entries of the `{toctree}` blocks, as written */
   toctree: string[]
+  /** The `{toctree}` blocks themselves, each with its caption: the navigation's groups (`navigation.ts`) */
+  toctrees: Toctree[]
   /** What could not be converted or does not resolve: an unknown directive, a link to a page or an anchor that is not there */
   problems: string[]
   /** The `(label)=` targets of the page, each with how many headings of the body come before it: the heading that follows is the one it names */
@@ -120,6 +128,7 @@ interface Context {
   target: Target
   problems: string[]
   toctree: string[]
+  toctrees: Toctree[]
   /** How many `{code-cell}` blocks the page has had so far, of any language: the place of a cell is its number */
   cells: number
 }
@@ -173,6 +182,16 @@ function readBlock(lines: string[], start: number): { block: Block, next: number
       block.content = block.content.slice(1)
   }
   return { block, next: Math.min(end + 1, lines.length), indent: open.indent }
+}
+
+/** The `:caption:` of a toctree from its options (`:caption: Text`, or `caption: Text` in a YAML block), or null where there is none or it is empty */
+export function captionOf(options: readonly string[]): string | null {
+  for (const option of options) {
+    const match = /^:?caption:(.*)$/.exec(option.trim())
+    if (match)
+      return match[1]!.trim().replace(/^(["'])(.*)\1$/, '$2') || null
+  }
+  return null
 }
 
 /** `{name} argument` of the line that opens a directive */
@@ -508,10 +527,13 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
       }
       const name = block.name
       if (name === 'toctree') {
+        const entries: string[] = []
         for (const entry of block.content) {
           if (entry.trim() && !entry.trim().startsWith(':'))
-            ctx.toctree.push(entry.trim())
+            entries.push(entry.trim())
         }
+        ctx.toctree.push(...entries)
+        ctx.toctrees.push({ caption: captionOf(block.options), entries })
         continue
       }
       if (name in ADMONITIONS) {
@@ -575,7 +597,7 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
 }
 
 export function convertMyst(source: string, opts: ConvertOptions): ConvertResult {
-  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], cells: 0 }
+  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], toctrees: [], cells: 0 }
   // the front matter is MyST-NB's (`file_format: mystnb`, the kernel): nothing the app reads
   const text = source.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '')
   const marked = convertLines(text, ctx, 0).join('\n').trim().split('\n')
@@ -598,5 +620,5 @@ export function convertMyst(source: string, opts: ConvertOptions): ConvertResult
   // the description is the page's first paragraph, from before its first section: a page that starts with a table has none
   const intro = body.split('\n')
   const firstSection = intro.findIndex(line => line.startsWith('## '))
-  return { title, description: describe(firstSection < 0 ? intro : intro.slice(0, firstSection)), body: `${body}\n`, toctree: ctx.toctree, problems: ctx.problems, labels }
+  return { title, description: describe(firstSection < 0 ? intro : intro.slice(0, firstSection)), body: `${body}\n`, toctree: ctx.toctree, toctrees: ctx.toctrees, problems: ctx.problems, labels }
 }
