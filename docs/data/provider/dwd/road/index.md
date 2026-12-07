@@ -27,7 +27,7 @@ kept 12 hours and, once decoded, in the memory of the process (a fresh process d
 A station that is in the workbook and reports in no group is not listed, nor is one that reports and is not in the workbook (the log names it),
 and a station that missed every report of the last 3 hours is not listed until it reports again. A station that reports
 in two groups is listed with the first by name. `road_sector` (the kilometre) and `road_surroundings_type` are null for
-every station, as the 2026-12-04 workbook has neither. the 2026-12-04 workbook does not say which stations are out of operation.
+every station, as the 2026-12-04 workbook has neither, nor does it say which stations are out of operation.
 
 ## The source's own verdict (`source`)
 
