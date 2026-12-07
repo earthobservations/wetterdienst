@@ -98,6 +98,11 @@ function homepageOf(pkg: Record<string, any>): string {
  *   github.com/unovue/vaul-vue, is MIT, and `fallbacks/vaul-vue.LICENSE` is that repository's LICENSE.
  * - @duckdb/duckdb-wasm declares MIT and ships no licence file; `fallbacks/duckdb-wasm.LICENSE` is the LICENSE of
  *   github.com/duckdb/duckdb-wasm.
+ * - @sqlite.org/sqlite-wasm (the browser's database of the documentation, via Nuxt Content's client; GH-3419) declares Apache-2.0, for
+ *   its wrapper code, and ships no licence file. `fallbacks/sqlite-wasm.LICENSE` is the LICENSE.md of github.com/sqlite/sqlite-wasm: it
+ *   says the wrapper and the type definitions are Apache-2.0, that the bundled SQLite is dedicated to the public domain (sqlite.org/
+ *   copyright.html) and that the notices of the generated bindings apply too; SQLite's own blessing is embedded in `dist/index.mjs`
+ *   (`EMBEDDED_COMMENT`).
  * - The Iconify icon sets (@iconify-json/*) ship an `info.json` (author, licence, link) and no licence text.
  *   `fallbacks/phosphor.LICENSE` is the LICENSE of github.com/phosphor-icons/core (as @phosphor-icons/core 2.1.1, the
  *   version @iconify-json/ph 1.2.2 is made from, ships it); simple-icons is CC0 and asks for nothing, so its
@@ -107,6 +112,7 @@ const UNDECLARED: Record<string, { license?: string, textFile?: string }> = {
   'suncalc': { license: 'BSD-2-Clause' },
   'vaul-vue': { license: 'MIT', textFile: 'vaul-vue.LICENSE' },
   '@duckdb/duckdb-wasm': { textFile: 'duckdb-wasm.LICENSE' },
+  '@sqlite.org/sqlite-wasm': { textFile: 'sqlite-wasm.LICENSE' },
   '@iconify-json/ph': { textFile: 'phosphor.LICENSE' },
 }
 
@@ -138,6 +144,7 @@ const SIDECARS: Record<string, string[]> = {
  */
 const EMBEDDED_COMMENT: Record<string, { file: string, marker: string, label: string }> = {
   'leaflet.markercluster': { file: 'dist/leaflet.markercluster-src.js', marker: 'literateprograms.org', label: 'QuickHull, embedded in dist/leaflet.markercluster-src.js' },
+  '@sqlite.org/sqlite-wasm': { file: 'dist/index.mjs', marker: 'The author disclaims copyright', label: 'SQLite\'s blessing in place of a notice, embedded in dist/index.mjs' },
 }
 
 /** The `/* ... *` + `/` comment around the first place `marker` is found in a source, or null */

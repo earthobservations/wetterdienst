@@ -135,11 +135,17 @@ describe('all of docs/', () => {
       }
       expect(existsSync(join(root, '.docs-build', 'llms', 'llms-full.txt'))).toBe(true)
       // each id Sphinx gave a heading of these pages is one the app page has, or an alias that leads to one: a deep link out there lands
+      // (the glossary's entries, and their `term-<name>` ids, are written by the generator: a run without `.docs-generated/`, as the unit job
+      // of the app is, has the page without them, and holds the rest of the page to Sphinx's ids)
+      const glossary = existsSync(join(paths.generated, 'parameter-glossary.md'))
       for (const [file, sphinxIds] of Object.entries(SPHINX_IDS.pages)) {
         const page = pages.find(entry => entry.file === file)!
         const known = new Set([...page.ids, ...Object.keys(page.aliases)])
-        expect(sphinxIds.filter(id => !known.has(id)), file).toEqual([])
+        const expected = glossary || file !== 'data/parameters.md' ? sphinxIds : sphinxIds.filter(id => !id.startsWith('term-'))
+        expect(expected.filter(id => !known.has(id)), file).toEqual([])
       }
+      if (glossary)
+        expect(pages.find(page => page.file === 'data/parameters.md')!.aliases).toHaveProperty('term-temperature_air_mean_2m')
       expect(pages.find(page => page.file === 'data/provider/dwd/observation/10_minutes.md')!.aliases).toMatchObject({ minutes: '_10_minutes' })
       expect(pages.find(page => page.file === 'usage/migrating.md')!.aliases).toMatchObject({ 'migrating-from-0-139-0': 'migrating-from-01390' })
       expect(existsSync(paths.source)).toBe(true)
