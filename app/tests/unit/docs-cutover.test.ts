@@ -111,14 +111,14 @@ describe('the index of the sections', () => {
 
   // what a reader types, and the first thing the search shows for it: a page whose title is the word before the sections that merely hold it, a
   // heading before a text that only mentions it, a word's other forms (`interpolate` for the Interpolation page) found as well
-  it.each([
+  it.each<[string, string]>([
     ['interpolate', '/docs/usage/interpolation'],
     ['interpolation', '/docs/usage/interpolation'],
     ['statistics', '/docs/usage/python-api#statistics'],
     ['compact', '/docs/usage/compact'],
     ['docker', '/docs/usage/docker'],
     ['station ids', '/docs/usage/station_ids'],
-    ...(generated ? [['frost days', '/docs/data/parameters#count_days_frost']] as const : []),
+    ...(generated ? [['frost days', '/docs/data/parameters#count_days_frost'] as [string, string]] : []),
     ['mcp', '/docs/usage/mcp'],
     ['rate limit', '/docs/usage/app#rate-limit'],
     ['cors', '/docs/usage/app#other-origins-cors'],
