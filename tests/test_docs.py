@@ -1844,6 +1844,15 @@ def test_readme_counts_the_providers() -> None:
     assert int(match.group(1)) == len(Wetterdienst.discover())
 
 
+def test_docs_home_counts_the_providers() -> None:
+    """Test that the number of services the home page of the documentation opens with is the number of providers."""
+    from wetterdienst import Wetterdienst  # noqa: PLC0415
+
+    match = re.search(r"from (\d+) national services", (DOCS / "index.md").read_text(encoding="utf8"))
+    assert match, "the home page no longer states how many services it covers"
+    assert int(match.group(1)) == len(Wetterdienst.discover())
+
+
 def test_docs_name_only_extras_that_exist() -> None:
     """Test that the extras the documentation names are the ones `pyproject.toml` declares and the image installs."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf8"))

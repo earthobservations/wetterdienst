@@ -27,7 +27,9 @@ Types of changes:
   their page. The sidebar is grouped like the documentation's chapters (Get started, Guides,
   Reference, Data, Run and fix, Project) and opens only the group of the page you are on and the
   pages on the way to it, with that page in view; the previous and next links follow the same
-  order. `/llms.txt` and `/llms-full.txt` are not served yet (GH-3419)
+  order. The home is the documentation's own page: install, a first request on every surface, and
+  links grouped by what you want to do, no longer the README. `/llms.txt` and `/llms-full.txt` are
+  not served yet (GH-3419)
 - `[Places]` Up to ten saved places, which every station picker (forecast, explorer, station history,
   climate stripes) and "Ask the weather" offer as a dropdown: save the station or town shown, rename,
   reorder, choose the default and remove entries. A saved station of the tool's own network is picked
