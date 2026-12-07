@@ -14,9 +14,10 @@ How the pages are organised, what is checked by a test, and the conventions that
 
 A page is a tutorial, a how-to, a reference or an explanation, and says which by what it opens with; do not mix them
 within a page where a link will do. A fact is told once and linked from the other places: the REST page owns the
-problem types and the limits, the settings page the settings and options, the CLI page (generated from the help) the
-options. A page that moves leaves a heading behind, so that the links to its sections still land somewhere: the app
-links to `restapi.html#mcp-endpoint`, and the README and PyPI to the pages by name.
+problem types and the limits, the settings page the settings and options, the CLI page the options that hold for
+every command (the options of one command are `wetterdienst <command> --help`). A page that moves leaves a heading
+behind, so that the links to its sections still land somewhere: the app links to `restapi.html#mcp-endpoint`, and the
+README and PyPI to the pages by name.
 
 ## Samples
 
