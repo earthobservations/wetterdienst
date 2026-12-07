@@ -125,7 +125,7 @@ provider that needs a key, a provider that is down, an answer that is empty.
 ## Where to go next
 
 - **Python**: [Concepts](concepts.md), then the [Python API](python-api.md) (requests, stations, values, formats),
-  [Python Examples](python-examples.md) per provider, [Units](units.md), [Settings and options](settings.md),
+  [Python Examples](python-examples.md) for DWD, [Units](units.md), [Settings and options](settings.md),
   [Interpolation & Summary](interpolation.md) for a point between stations, [Export](export.md) to files and databases.
 - **Command line**: the [command line interface](cli.md), [Scheduling](scheduling.md) a recurring acquisition.
 - **REST and MCP**: the [REST API](restapi.md), the [MCP server](mcp.md), [Docker](docker.md).
