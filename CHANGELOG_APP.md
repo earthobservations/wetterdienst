@@ -19,11 +19,12 @@ Types of changes:
 ### Added
 
 - `[Documentation]` The documentation is read in the app: `/docs` is its home, every page is at
-  `/docs/<page>` and as Markdown at `/docs/<page>.md`, with the API reference, the parameter glossary
-  and the changelog. The menu, the footer, About, the API page's MCP link and the page for browsers
-  without JavaScript lead there instead of to Read the Docs, which stays online until the cut-over. The
-  page of a provider's network has an "Open in explorer" button, and the explorer, the glossary and the
-  providers each link to their page. `/llms.txt` and `/llms-full.txt` are not served yet (GH-3419)
+  `/docs/<page>` and as Markdown at `/docs/<page>.md`, with the API reference, the parameter
+  glossary and the changelog. The menu, the footer, About, the API page's MCP link, the page for
+  browsers without JavaScript and the links of the documentation's own pages to Read the Docs
+  lead there instead, which stays online until the cut-over. The page of a provider's network
+  has an "Open in explorer" button, and the explorer, the glossary and the providers each link to
+  their page. `/llms.txt` and `/llms-full.txt` are not served yet (GH-3419)
 - `[Places]` Up to ten saved places, which every station picker (forecast, explorer, station history,
   climate stripes) and "Ask the weather" offer as a dropdown: save the station or town shown, rename,
   reorder, choose the default and remove entries. A saved station of the tool's own network is picked
@@ -83,9 +84,10 @@ Types of changes:
 
 ### Changed
 
-- `[REST API]` Swagger UI is at `/docs/rest-api/reference`, which the home page's "REST API" link and a
-  button on the documentation's home open. `/docs` no longer serves it: it is the documentation's home,
-  so a link or bookmark to Swagger UI at `/docs` now lands there; use the new address (GH-3419)
+- `[REST API]` Swagger UI is at `/docs/rest-api/reference`, which the home page's "REST API" link
+  and a button on the documentation's home open. `/docs` no longer serves it: it is the
+  documentation's home, so a link or bookmark to Swagger UI at `/docs` lands there (an operation's
+  `#/...` link is forwarded to the reference); use the new address (GH-3419)
 - `[Ask the weather]` The place chosen on the home page (in its place search or the command palette),
   or named by a link, is no longer kept in the browser by itself: the place the page starts at is the
   default of the saved places, and a place that is to stay is saved to the list with the dropdown.

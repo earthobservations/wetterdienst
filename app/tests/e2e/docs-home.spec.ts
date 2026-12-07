@@ -26,6 +26,13 @@ test.describe('the home of the documentation', () => {
     await expect(page.locator('.swagger-ui .opblock').first()).toBeVisible()
   })
 
+  test('sends an old deep link to an operation of Swagger UI at /docs to the reference, with its hash', async ({ page }) => {
+    await page.goto('/docs#/default/values_api_values_get')
+
+    await expect(page).toHaveURL(/\/docs\/rest-api\/reference#\/default\/values_api_values_get$/)
+    await expect(page.locator('.swagger-ui .opblock').first()).toBeVisible()
+  })
+
   test('is not offered with the reference link on the other pages', async ({ page }) => {
     await page.goto('/docs/usage/restapi')
 
@@ -59,22 +66,31 @@ test.describe('the page of a network', () => {
     await expect(page).toHaveURL(/\/explorer\?provider=dwd&network=observation/)
   })
 
-  test('has none on the page of a provider, of a resolution, or of a network the explorer cannot read', async ({ page }) => {
-    for (const path of ['/docs/data/provider/dwd', '/docs/data/provider/dwd/observation/daily', '/docs/data/provider/dwd/radar', '/docs/data/provider/dwd/alerts', '/docs/usage/restapi']) {
-      // the button waits for the providers: the answer is in before the page is checked
+  test('has none on the page of a network the explorer cannot read, once the providers are in', async ({ page }) => {
+    for (const path of ['/docs/data/provider/dwd/radar', '/docs/data/provider/dwd/alerts']) {
       const providers = page.waitForResponse(response => response.url().includes('/api/providers'))
       await page.goto(path)
       await providers
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-      await page.waitForTimeout(300)
       await expect(page.getByTestId('docs-open-explorer'), path).toHaveCount(0)
     }
+  })
+
+  test('asks for the providers on no other page, which has no button and needs no backend', async ({ page }) => {
+    const asked: string[] = []
+    page.on('request', request => request.url().includes('/api/providers') && asked.push(request.url()))
+    for (const path of ['/docs', '/docs/data/provider/dwd', '/docs/data/provider/dwd/observation/daily', '/docs/usage/restapi']) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      await expect(page.getByTestId('docs-open-explorer'), path).toHaveCount(0)
+    }
+    expect(asked).toEqual([])
   })
 })
 
 test.describe('the app\'s pages link to their page of the documentation', () => {
   const cases: Array<[string, string]> = [
-    ['/explorer', '/docs/usage/app'],
+    ['/explorer', '/docs/usage/app#what-is-in-it'],
     ['/glossary', '/docs/data/parameters'],
     ['/providers', '/docs/data/provider'],
     ['/providers/dwd', '/docs/data/provider/dwd'],
@@ -88,6 +104,9 @@ test.describe('the app\'s pages link to their page of the documentation', () => 
       await link.click()
       await expect(page).toHaveURL(new RegExp(`${target}$`))
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      // the anchor of a link is a heading that is there
+      if (target.includes('#'))
+        await expect(page.locator(`#${target.split('#')[1]}`)).toBeVisible()
     })
   }
 })

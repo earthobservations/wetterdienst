@@ -13,9 +13,15 @@ export function explorerAddress(provider: string, network: string): string {
 /** The pages of `docs/data/provider/<provider>/<network>`: the page of one network, which is what the explorer is opened on */
 const NETWORK_PAGE = /^\/docs\/data\/provider\/([^/]+)\/([^/]+)$/
 
+/** Whether the path is a page of a network (the providers are worth asking for only on these) */
+export function isNetworkPage(path: string): boolean {
+  return NETWORK_PAGE.test(path.replace(/\/$/, ''))
+}
+
 /**
  * The explorer for the page of a network of the documentation, or null. Worked out from the path, and only for a provider and a
- * network that the app has in its list and that have stations: the page of a provider (a number of networks), of a resolution, of
+ * network that the app has in its list, that have stations and that the explorer offers (one that needs a key has it configured, as
+ * its own selection requires): the page of a provider (a number of networks), of a resolution, of
  * a table or of a network the explorer cannot read (the radar, the warnings, the storm cells, KOSTRA) has none.
  */
 export function explorerForDocsPath(path: string, providers: readonly Provider[] | undefined): string | null {
@@ -24,12 +30,13 @@ export function explorerForDocsPath(path: string, providers: readonly Provider[]
     return null
   const [, provider, network] = match as unknown as [string, string, string]
   const found = providers?.find(candidate => candidate.provider === provider)?.networks.find(candidate => candidate.network === network)
-  return found && EXPLORER_KINDS.includes(found.kind) ? explorerAddress(provider, network) : null
+  return found && EXPLORER_KINDS.includes(found.kind) && (!found.auth || found.configured) ? explorerAddress(provider, network) : null
 }
 
 /** The page of the documentation for each page of the app that has one */
 export const DOCS_PAGES = {
-  explorer: '/docs/usage/app',
+  // the web app's page, at the heading under which its tools are described (the explorer is a row of that section's table)
+  explorer: '/docs/usage/app#what-is-in-it',
   glossary: '/docs/data/parameters',
   providers: '/docs/data/provider',
 } as const

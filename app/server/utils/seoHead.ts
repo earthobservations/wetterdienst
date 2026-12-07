@@ -138,7 +138,7 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
   ).join('')
   const noscript = `<noscript><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p>`
     + `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p><nav><ul>${links}`
-    + `<li><a href="/docs">${escapeHtml(message(locale, 'common.documentation'))}</a></li>`
+    + `<li><a href="/docs.md">${escapeHtml(message(locale, 'common.documentation'))}</a></li>`
     + `</ul></nav></noscript>`
 
   return { lang: locale, title, tags, noscript, noindex }

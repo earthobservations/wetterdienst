@@ -11,6 +11,10 @@ const path = computed(() => route.path.replace(/\/$/, '') || '/docs')
 const isServerRoute = computed(() => SERVER_ROUTES.includes(path.value))
 if (isServerRoute.value)
   await navigateTo(path.value, { external: true })
+// an old link to an operation of Swagger UI, which was at `/docs` (`/docs#/default/values_api_values_get`), is the reference's, with its hash
+const deepLink = swaggerDeepLink(path.value, route.hash)
+if (deepLink)
+  await navigateTo(deepLink, { external: true })
 
 const { data: page } = await useAsyncData(() => `docs:${path.value}`, () => isServerRoute.value ? Promise.resolve(null) : queryCollection('docs').path(path.value).first(), { watch: [path] })
 if (!page.value && !isServerRoute.value)
@@ -23,7 +27,12 @@ const { data: surround } = await useAsyncData(() => `docs:surround:${path.value}
 const tree = computed(() => docsNavigation(navigation.value as ContentNavigationItem[] | null) as ContentNavigationItem[])
 
 // a page of a network (`/docs/data/provider/dwd/observation`) opens the explorer on it, where the app has that provider and network
-const { data: providers } = useProviders()
+// (the providers are asked for on those pages only: no other page of the documentation needs them, and none needs the backend)
+const { data: providers, execute: askProviders } = useProviders({ immediate: false })
+watch(path, (current) => {
+  if (isNetworkPage(current) && !providers.value)
+    void askProviders()
+}, { immediate: true })
 const explorerUrl = computed(() => explorerForDocsPath(path.value, providers.value?.providers))
 
 /** The headings of the page, to the depth its front matter asks for (the TOC of a reference of hundreds of entries lists its sections) */

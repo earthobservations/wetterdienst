@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { docsNavigation, REST_REFERENCE, SERVER_ROUTES } from '../../app/utils/docs-navigation'
+import { docsNavigation, REST_REFERENCE, SERVER_ROUTES, swaggerDeepLink } from '../../app/utils/docs-navigation'
 
 // The navigation of the documentation (GH-3419): the home first, the pages of the toctrees after it, Swagger UI not in it.
 
@@ -35,5 +35,17 @@ describe('the navigation of the documentation', () => {
     expect(docsNavigation(TREE[0]!.children).map(node => node.path)).toEqual(['/docs/usage/quickstart', '/docs/usage', '/docs/data'])
     expect(docsNavigation(null)).toEqual([])
     expect(docsNavigation(undefined)).toEqual([])
+  })
+})
+
+describe('an old link to Swagger UI at /docs', () => {
+  it('is the reference with the same hash, for a hash that names an operation', () => {
+    expect(swaggerDeepLink('/docs', '#/default/values_api_values_get')).toBe('/docs/rest-api/reference#/default/values_api_values_get')
+    expect(swaggerDeepLink('/docs/', '#/')).toBe('/docs/rest-api/reference#/')
+  })
+
+  it('is none for an anchor of a page, or for another page', () => {
+    for (const [path, hash] of [['/docs', ''], ['/docs', '#features'], ['/docs', '#'], ['/docs/usage/restapi', '#/default/values'], ['/docs/rest-api/reference', '#/default/values']] as const)
+      expect(swaggerDeepLink(path, hash), `${path}${hash}`).toBeNull()
   })
 })

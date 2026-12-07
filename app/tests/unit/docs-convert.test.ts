@@ -96,6 +96,31 @@ describe('convertMyst', () => {
     expect(result.problems).toEqual([])
   })
 
+  it('keeps a link to a page of Read the Docs in the app, where the app has the page (the README that the home page includes links there)', () => {
+    const routes: Record<string, string> = { ...ROUTES, 'index.md': '/docs', 'usage/quickstart.md': '/docs/usage/quickstart', 'contribution/index.md': '/docs/contribution', 'data/provider/dwd/alerts/index.md': '/docs/data/provider/dwd/alerts' }
+    const convert = (href: string) => convertMyst(`[x](${href})\n`, { ...base, routeOf: file => routes[file] }).body
+    // a page, with and without its anchor, of the latest and the stable version
+    expect(convert('https://wetterdienst.readthedocs.io/en/latest/usage/quickstart.html')).toBe('[x](/docs/usage/quickstart)\n')
+    expect(convert('https://wetterdienst.readthedocs.io/en/stable/usage/restapi.html#mcp-endpoint')).toBe('[x](/docs/usage/restapi#mcp-endpoint)\n')
+    // a folder, by its index and by its address, and the root
+    expect(convert('https://wetterdienst.readthedocs.io/en/latest/data/provider/dwd/alerts/index.html')).toBe('[x](/docs/data/provider/dwd/alerts)\n')
+    expect(convert('https://wetterdienst.readthedocs.io/en/latest/contribution/')).toBe('[x](/docs/contribution)\n')
+    expect(convert('https://wetterdienst.readthedocs.io/en/latest/')).toBe('[x](/docs)\n')
+    expect(convert('https://wetterdienst.readthedocs.io/')).toBe('[x](/docs)\n')
+    expect(convert('http://wetterdienst.readthedocs.io/en/latest/usage/quickstart.html')).toBe('[x](/docs/usage/quickstart)\n')
+    // not a page the app has, not a page at all, another host or another project of Read the Docs: left as written
+    for (const href of [
+      'https://wetterdienst.readthedocs.io/en/latest/usage/missing.html',
+      'https://wetterdienst.readthedocs.io/en/latest/_static/x.css',
+      'https://wetterdienst.readthedocs.io/en/latest/?badge=latest',
+      'https://wetterdienst.readthedocs.io/en/latest',
+      'https://wetterdienst.readthedocs.io/de/latest/usage/quickstart.html',
+      'https://other.readthedocs.io/en/latest/usage/quickstart.html',
+      'https://notwetterdienst.readthedocs.io/en/latest/usage/quickstart.html',
+    ])
+      expect(convert(href), href).toBe(`[x](${href})\n`)
+  })
+
   it('reads `docs:` as a link from the root of docs/, which is how the generator names a page', () => {
     const anchors = new Map([['library/core.md', ['wetterdienstcoreinterpolate']]])
     const ok = convertMyst('see [`interpolate`](docs:library/core.md#wetterdienstcoreinterpolate)\n', { ...base, anchorsOf: file => anchors.get(file) })

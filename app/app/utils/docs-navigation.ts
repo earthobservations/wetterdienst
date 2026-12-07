@@ -15,6 +15,15 @@ export const SERVER_ROUTES = [REST_REFERENCE]
 export const DOCS_HOME = '/docs'
 
 /**
+ * Where an old link to Swagger UI leads: Swagger UI was at `/docs`, and its deep links (`/docs#/default/values_api_values_get`) name an
+ * operation by a hash that starts with `#/`. The home of the documentation has no such heading, so that link is the reference's, with its
+ * hash. Null for any other path or hash (an anchor of the home page is an id, which never starts with a slash).
+ */
+export function swaggerDeepLink(path: string, hash: string): string | null {
+  return path.replace(/\/$/, '') === DOCS_HOME && hash.startsWith('#/') ? `${REST_REFERENCE}${hash}` : null
+}
+
+/**
  * The nodes the navigation shows. The content tree has one root, `/docs`, whose children are the pages and the folders of the
  * toctrees in their order, the home (`docs/index.md`, as a folder's own page is the first of the folder) first: those are the
  * nodes. The home is put first where the tree does not have it, so that it is an entry of the navigation whatever the tree is.

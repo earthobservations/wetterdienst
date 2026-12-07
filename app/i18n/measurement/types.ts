@@ -6,7 +6,7 @@ export interface MeasurementSource {
   plain: string
   /** The formal citation: issuer, year, title, volume and chapter or section */
   citation: string
-  /** Where the work is found, the page of the issuer */
+  /** Where the work is found, the page of the issuer; the documentation of this project is a page of the app (`/docs/...`) */
   href: string
 }
 

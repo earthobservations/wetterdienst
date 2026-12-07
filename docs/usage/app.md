@@ -28,7 +28,7 @@ single tap, and say what moved); a tool moved into the bar pushes the one at the
 four. The choice stays in the browser. The header of a wide screen shows all six tools as tabs in the same order, and there the
 list is one list of six, with no bar and no Menu. The
 Menu's tab is marked, as the page you are on, on every page that is in its sheet and has no tab: a tool that is not in
-your bar, Providers, Glossary, Measurement, Methods and API, About, Support and the Settings. The home page and the legal notices mark
+your bar, Providers, Glossary, Measurement, Methods and API, About, Support, the Settings and the Documentation. The home page and the legal notices mark
 nothing, and a tool that is in the bar marks its own tab. **Search** (the button in the header, or Ctrl+K
 or ⌘K) goes to any page, to a station by its name or number or to a provider,
 and sets the theme or the language. It also finds the app's own words, in the language you read it in and in English,

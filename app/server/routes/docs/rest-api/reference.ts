@@ -1,6 +1,6 @@
 // Swagger UI on this origin, at `/docs/rest-api/reference` (GH-3419: the documentation is the pages below `/docs`, and the reference of
-// the REST API is one of them; `/docs` itself still serves it, see `server/routes/docs.ts`): the page of the REST API's reference, which reads `/openapi.json` (proxied from the
-// backend, see ~/server/routes/openapi.json). The page and the two files it loads are the app's own
+// the REST API is one of them; `/docs` itself is the home of the documentation, a page of the app): the page of the REST API's reference,
+// which reads `/openapi.json` (proxied from the backend, see ~/server/routes/openapi.json). The page and the two files it loads are the app's own
 // (`modules/swagger-ui.ts`), so the page runs no script from anywhere else (GH-3094); it was the backend's page,
 // proxied, which loaded Swagger UI from a CDN.
 const PAGE = `<!DOCTYPE html>
