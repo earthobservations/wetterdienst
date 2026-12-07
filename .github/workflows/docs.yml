@@ -97,8 +97,12 @@ jobs:
         run: uv run --group docs pytest tests/test_docs_provider_licenses.py
 
       # the generator of the pages the app converts, and the functions of the extensions it shares with Sphinx
+      # (of tests/test_docs_samples.py only the tests of the recording: the others need the extras of the REST API and the MCP
+      # server, which the docs group has not, and run in the offline selection of tests.yml)
       - name: Test the generated pages and the recording of the outputs of the cells
-        run: uv run --group docs pytest tests/test_docs_generate.py tests/test_docs_samples.py -m "not remote"
+        run: >-
+          uv run --group docs pytest tests/test_docs_generate.py tests/test_docs_samples.py -m "not remote"
+          -k "test_docs_generate or the_recording or a_cell_that or the_hash_of_a_cell or the_outputs_are_one_document"
 
       - name: Build
         run: uv run --group docs sphinx-build --builder html --fail-on-warning --keep-going -D nb_execution_mode=off docs docs/_build/html
