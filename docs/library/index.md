@@ -1,8 +1,9 @@
 # Library
 
 The Python API reference. It is generated from the docstrings of the code, so it is as current as the release it is
-built from; the pages that explain how to use the library are under [Usage](../usage/index.md), starting with the
-[Python API](../usage/python-api.md).
+built from; the pages that explain how to use the library are the [Python API](../usage/python-api.md) in the Reference, and
+the guides ([Python Examples](../usage/python-examples.md), [Interpolation & Summary](../usage/interpolation.md),
+[Export](../usage/export.md) and others); [Choose your surface](../usage/index.md) says where to start.
 
 - [API](api.md): the request class of every provider and network, with its parameters, resolutions and periods.
 - [Core](core.md): the classes every provider shares: requests, values, results, metadata, export, charts, settings,

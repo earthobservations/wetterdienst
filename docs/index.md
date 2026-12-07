@@ -25,6 +25,7 @@ usage/station_ids.md
 usage/units.md
 usage/export.md
 usage/large-requests.md
+usage/app.md
 ```
 
 ```{toctree}
@@ -32,13 +33,12 @@ usage/large-requests.md
 :caption: Reference
 
 usage/python-api.md
-Python API reference <library/index.md>
+Generated reference <library/index.md>
 usage/cli.md
 usage/restapi.md
 usage/mcp.md
 usage/settings.md
 usage/compact.md
-usage/app.md
 ```
 
 ```{toctree}

@@ -4,13 +4,18 @@ How the pages are organised, what is checked by a test, and the conventions that
 
 ## Where a page goes
 
-| Section | What is in it | Audience |
+| Group (the `:caption:` of a toctree in `index.md`) | What is in it | Audience |
 | --- | --- | --- |
-| Get started (`usage/quickstart.md`, `concepts.md`, `troubleshooting.md`) | the shortest path to a first call on every surface, the words, what a failure means | a new user |
-| Usage (`usage/`) | how to do something: one page per task or surface (Python, command line, REST API, MCP, app, export, scheduling, Docker) | a user |
-| Data (`data/`) | what is served: the overview, the parameter glossary, the quality flags, the time zones, one page per provider and network | a user choosing data |
-| Reference (`library/`, `changelog.md`, `known_issues.md`) | the API generated from the docstrings, the history, problems of one machine | a user looking something up |
-| Project (`contribution/`) | how to work on the code, add a provider, write these pages | a contributor |
+| Get started | the shortest path to a first call on every surface (`usage/quickstart.md`), the words (`usage/concepts.md`), and the page that says which surface to choose (`usage/index.md`) | a new user |
+| Guides | how to do one thing: a page per task (the Python examples, interpolation, station history, station ids, units, export, large requests) and the web app's page | a user |
+| Reference | what holds for one surface or format, to look up: the Python API, the generated API reference (`library/`), the command line, the REST API, the MCP server, the settings and options, the compact format | a user looking something up |
+| Data | what is served: the overview, the parameter glossary, the quality flags, the time zones, one page per provider and network (`data/`) | a user choosing data |
+| Run and fix | running it yourself and what to do when it fails: Docker, scheduling, troubleshooting, known issues (problems of one machine) | an operator |
+| Project | compatibility and migrating, the changelog, how to work on the code, add a provider and write these pages (`contribution/`), the licence | a contributor, or a user upgrading |
+
+The groups are the root `index.md`'s toctrees, whose captions Sphinx and the app show as the headings of the sidebar; a
+page is in exactly one toctree. The files stay where they are (most of the pages of the first four groups are in
+`usage/`), so a group says what a page is for, not where its file is.
 
 A page is a tutorial, a how-to, a reference or an explanation, and says which by what it opens with; do not mix them
 within a page where a link will do. A fact is told once and linked from the other places: the REST page owns the
