@@ -60,7 +60,7 @@ curl -G "http://localhost:7890/api/v1/values" \
   -d stations=05779 -d timestamp=2002-08-11/2002-08-13
 ```
 
-The [Quickstart](usage/quickstart.md) walks through all of it, with the extras and the assistant and the app.
+The [Quickstart](usage/quickstart.md) takes you through it step by step, with the extras, an assistant and the app.
 
 ## Start here
 
