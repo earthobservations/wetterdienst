@@ -93,8 +93,9 @@ describe('the sitemap', () => {
       expect(url).toMatch(/^https:\/\/wetterdienst\.eobs\.org(?:\/[a-z]*)?$/)
   })
 
-  it('lists neither the widget, nor the settings, nor an alias, nor a path of the API or the API reference', () => {
+  it('lists neither the widget, nor the settings, nor an alias, nor a path of the API, of its reference or of the documentation', () => {
     const urls = locs(sitemapXml(DEFAULT_SITE_URL)).join('\n')
+    // (`/docs` is the home of the documentation, GH-3419; its pages are not in the sitemap yet)
     for (const path of ['/widget', '/settings', '/privacy', '/docs', '/_swagger-ui', '/api/', '/mcp', '/openapi.json'])
       expect(urls, path).not.toContain(path)
     // `/api` is the page of the API's documentation, not an endpoint
@@ -255,6 +256,10 @@ describe('the tags of the shell', () => {
     for (const route of SEO_ROUTES)
       expect(noscript, route.path).toContain(`<a href="${route.path}">`)
     expect(noscript).not.toContain('/widget')
+    // the documentation is in the app (GH-3419), not at Read the Docs; the link is the home page as Markdown, which reads without a script
+    // (`/docs` is a page of the single-page app, and needs one)
+    expect(noscript).toContain(`<a href="/docs.md">${message('en', 'common.documentation')}</a>`)
+    expect(noscript).not.toContain('readthedocs')
   })
 
   it('go into the shell: the title of the app is replaced, the tags and the text are added, the language is set', () => {

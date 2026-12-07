@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -333,11 +333,23 @@ describe.each([['en', en], ['de', de]] as const)('the text in %s', (locale, text
     for (const [topic, entry] of Object.entries(texts)) {
       expect(entry.sources.length, topic).toBeGreaterThan(0)
       for (const source of entry.sources) {
-        expect(source.href, topic).toMatch(/^https:\/\/[a-z0-9.-]+\//)
+        // another site's page over https, or a page of this project's documentation, which the app serves (GH-3419)
+        expect(source.href, topic).toMatch(/^(?:https:\/\/[a-z0-9.-]+\/|\/docs\/[a-z0-9_/-]+$)/)
         expect(source.plain.length, `${topic}: ${source.href}`).toBeGreaterThan(40)
         expect(source.citation.length, `${topic}: ${source.href}`).toBeGreaterThan(40)
       }
     }
+  })
+
+  it('points the citations of the library\'s documentation at pages of docs/, which the app serves, and not at Read the Docs (GH-3419)', () => {
+    const docs = join(APP, '..', 'docs')
+    const own = Object.values(texts).flatMap(entry => entry.sources).filter(source => source.href.startsWith('/'))
+    expect(own.length).toBeGreaterThan(0)
+    for (const { href } of own) {
+      const page = href.replace(/^\/docs\//, '')
+      expect(existsSync(join(docs, `${page}.md`)) || existsSync(join(docs, page, 'index.md')), href).toBe(true)
+    }
+    expect(JSON.stringify(texts)).not.toContain('readthedocs')
   })
 
   it('cites the WMO Guide by the edition of each volume (I, II and III: 2024, V: 2023), by volume, chapter and section, and the normals by their number', () => {

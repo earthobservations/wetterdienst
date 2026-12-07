@@ -650,7 +650,8 @@
     "count": "{shown} vu(n) {count} Parameter | {shown} vu(n) {count} Parameteren",
     "howMeasured": "Wéi gëtt dat gemooss?",
     "topicFilter": "Nëmmen „{topic}“",
-    "clearTopic": "All Parameter weisen"
+    "clearTopic": "All Parameter weisen",
+    "docsLink": "Glossar an der Dokumentatioun"
   },
   "measurement": {
     "title": "Wéi d'Wieder gemooss gëtt",
@@ -755,7 +756,9 @@
     "source": "Quell",
     "showDatasets": "Opléisungen an Datesätz weisen",
     "noResolutions": "Keng Zäitreih: hei gëtt et näischt opzelëschten.",
-    "openExplorer": "Am Explorer opmaachen"
+    "openExplorer": "Am Explorer opmaachen",
+    "docsLink": "Ubidder an der Dokumentatioun",
+    "docsProviderLink": "Dësen Ubidder an der Dokumentatioun"
   },
   "credit": {
     "licence": "Lizenz: {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Sammelt Wäerter vu Statiounen, déi den Zilpunkt ëmschléissen, a berechent doraus eng Triangulatioun (Delaunay + linear Interpolatioun am UTM-Raum). All Zäitschrëtt entsteet e synthetesche Wäert op dengen exakte Koordinaten — méi genee wéi déi nächst Statioun, besonnesch bei enger gudder Statiounsdicht. Et brauch op d'mannst 3 ëmschléissend Statiounen an e Datumberäich. Bei Nidderschlagsparameteren gëtt en zousätzleche Optrëttscheck ugewannt, fir falsch, bal null Wäerter ze vermeiden.",
     "modeSummaryHow": "Fir all Parameter an all Zäitschrëtt gëtt vun dengem Zilpunkt aus no baussen gesicht an de Wäert vun der éischter Statioun mat engem gëltege Miesswäert geholl — keng Schätzung, just déi nächst richteg Miessung. D'Ausgab enthält d'ID vun der benotzter Statioun an hir Distanz, sou datt du ëmmer genee weess, wou d'Daten hierkommen. E Datumberäich ass néideg.",
     "modeHowItWorks": "Wéi et funktionéiert",
-    "removeParameterDistance": "Distanz fir {parameter} läschen"
+    "removeParameterDistance": "Distanz fir {parameter} läschen",
+    "docsLink": "Explorer an der Dokumentatioun"
   },
   "valueDetails": {
     "station": "Statioun",

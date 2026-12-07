@@ -341,10 +341,29 @@ function pageUrl(file: string, anchor?: string): string {
   return `https://wetterdienst.readthedocs.io/en/latest/${html}${anchor ? `#${anchor}` : ''}`
 }
 
+/**
+ * The page of the app that a Read the Docs address names (`https://wetterdienst.readthedocs.io/en/latest/usage/cli.html#x`, `/en/stable/`,
+ * `<dir>/`, `<dir>/index.html`, the root): the app serves the documentation, so a link out there (the README's, which the home page includes)
+ * stays in it. Only where the page is one of the app's; any other address, and a page that is not there, is left as written. The anchor is kept:
+ * a Sphinx id that the page does not have is followed through the page's `aliases` when it is opened.
+ */
+function readTheDocsRoute(href: string, opts: ConvertOptions): string | undefined {
+  const match = /^https?:\/\/wetterdienst\.readthedocs\.io(?:\/en\/(?:latest|stable))?\/([^?#]*)(?:#([^?]*))?$/.exec(href)
+  if (!match)
+    return undefined
+  const [, path = '', anchor] = match
+  const file = path === '' || path.endsWith('/') ? `${path}index.md` : path.endsWith('.html') ? path.replace(/\.html$/, '.md') : undefined
+  const route = file ? opts.routeOf(file) : undefined
+  return route ? `${route}${anchor ? `#${anchor}` : ''}` : undefined
+}
+
 function link(href: string, opts: ConvertOptions, problems: string[]): string {
   // a route of the app (what a role has made of its text already) is a link as it is
   if (href.startsWith('/'))
     return href
+  const own = readTheDocsRoute(href, opts)
+  if (own)
+    return own
   // `docs:usage/page.md#a`: from the root of `docs/`, which is how the generator names a page (it knows no page it is included in)
   const fromRoot = href.startsWith('docs:')
   if (!fromRoot && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))

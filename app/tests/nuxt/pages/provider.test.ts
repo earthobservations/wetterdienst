@@ -40,6 +40,15 @@ afterEach(() => {
 })
 
 describe('provider Page', () => {
+  it('links to the page of the provider in the documentation, in the app', async () => {
+    const wrapper = await mountProvider('dwd')
+    const link = wrapper.find('[data-testid="docs-link"]')
+
+    expect(link.attributes('href')).toBe('/docs/data/provider/dwd')
+    expect(link.attributes('target')).toBeUndefined()
+    expect(link.text()).toBe('This provider in the documentation')
+  })
+
   it('asks for the providers alone, and for the coverage of no network until its list is opened', async () => {
     const asked: Array<{ path: string, query: Record<string, unknown> }> = []
     served = (event) => {

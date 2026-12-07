@@ -650,7 +650,8 @@
     "count": "{shown} van {count} parameter | {shown} van {count} parameters",
     "howMeasured": "Hoe wordt dit gemeten?",
     "topicFilter": "Alleen “{topic}”",
-    "clearTopic": "Toon alle parameters"
+    "clearTopic": "Toon alle parameters",
+    "docsLink": "Woordenlijst in de documentatie"
   },
   "measurement": {
     "title": "Hoe het weer wordt gemeten",
@@ -755,7 +756,9 @@
     "source": "Bron",
     "showDatasets": "Resoluties en datasets tonen",
     "noResolutions": "Geen tijdreeks: hier valt niets op te sommen.",
-    "openExplorer": "Openen in de verkenner"
+    "openExplorer": "Openen in de verkenner",
+    "docsLink": "Aanbieders in de documentatie",
+    "docsProviderLink": "Deze aanbieder in de documentatie"
   },
   "credit": {
     "licence": "Licentie: {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Verzamelt waarden van stations die je doelpunt ruimtelijk omringen en legt daar een triangulatie overheen (Delaunay + lineaire interpolatie in UTM-ruimte). Elke tijdstap levert een synthetische waarde op je exacte coördinaten op – nauwkeuriger dan het dichtstbijzijnde station kiezen, vooral waar de stationsdekking goed is. Vereist minstens 3 omringende stations en een datumbereik. Voor neerslagparameters geldt bovendien een aanwezigheidscontrole om valse waarden dicht bij nul te voorkomen.",
     "modeSummaryHow": "Voor elke parameter en elke tijdstap wordt vanaf je doellocatie naar buiten gezocht en het eerste station met een geldige meting gekozen – geen schatting, alleen de dichtstbijzijnde echte meting. De uitvoer bevat de ID van het bijdragende station en de afstand ertoe, zodat je altijd precies weet waar de gegevens vandaan komen. Een datumbereik is vereist.",
     "modeHowItWorks": "Hoe het werkt",
-    "removeParameterDistance": "Afstand voor {parameter} verwijderen"
+    "removeParameterDistance": "Afstand voor {parameter} verwijderen",
+    "docsLink": "Verkenner in de documentatie"
   },
   "valueDetails": {
     "station": "Station",

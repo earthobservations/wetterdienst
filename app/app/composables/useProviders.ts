@@ -6,9 +6,10 @@ import type { ProvidersResponse } from '#shared/types/api'
  * 20 kilobytes, so the next one asks for nothing. What a network offers (its resolutions, datasets and
  * parameters) is not in it: that is `GET /api/coverage` of the network, asked for where one is chosen.
  *
- * Not awaited by the caller, as the other pages do not: a top-level `await` in a page suspends the route
+ * `immediate: false` leaves the asking to the caller (`execute()`), for a page that needs the answer on some of its paths only
+ * (the documentation's). Not awaited by the caller, as the other pages do not: a top-level `await` in a page suspends the route
  * behind the request, and with `ssr: false` its loading state could never be seen.
  */
-export function useProviders() {
-  return useFetch<ProvidersResponse>('/api/providers', { key: 'providers', ...API_ANSWER })
+export function useProviders(options: { immediate?: boolean } = {}) {
+  return useFetch<ProvidersResponse>('/api/providers', { key: 'providers', ...API_ANSWER, ...options })
 }

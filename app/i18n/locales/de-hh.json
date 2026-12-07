@@ -650,7 +650,8 @@
     "count": "{shown} vun {count} Parameter | {shown} vun {count} Parameters",
     "howMeasured": "Woans warrt dat meten?",
     "topicFilter": "Blots „{topic}“",
-    "clearTopic": "All Parameter wiesen"
+    "clearTopic": "All Parameter wiesen",
+    "docsLink": "Glossar in de Dokumentatschoon"
   },
   "measurement": {
     "title": "So warrt Wedder meten",
@@ -755,7 +756,9 @@
     "source": "Quell",
     "showDatasets": "Oplösungen un Datensätze wiesen",
     "noResolutions": "Keen Tietreeg: hier is nix to wiesen.",
-    "openExplorer": "In'n Explorer apenmaken"
+    "openExplorer": "In'n Explorer apenmaken",
+    "docsLink": "Anbeder in de Dokumentatschoon",
+    "docsProviderLink": "Disse Anbeder in de Dokumentatschoon"
   },
   "credit": {
     "licence": "Lizenz: {name} ({url})",
@@ -1138,7 +1141,8 @@
     "modeInterpolationHow": "Sammelt Weerten vun Stationen, de den Teelpunkt rümlich ümsluten, un maakt dorut een Triangulatschoon (Delaunay + lineare Interpolatschoon in'n UTM-Ruum). Je Tietschritt kummt een synthetischen Weert an de genaue Teelkoordinaten rut – genauer as de neegste Station, besünners bi goode Stationsdichtheit. Mindestens 3 inslutende Stationen un een Datumbereek sünd nödig. Bi Nedderslagparameter warrt een tosätzliche Optreeden-Swell anwendt, um fehlerhafte Lüttstweerten to vermieden.",
     "modeSummaryHow": "För jeden Parameter un jeden Tietschritt warrt vun'n Teeloort ut na buten söcht un de Weert vun de eerste Station mit gülligen Meetweert nahmen – keen Schätten, bloots de neegste würkliche Meten. De Utgaav hett de bruukte Stations-ID un ehr Afstand, so dat de Datenherkunft jümmer nahvullteihbor is. Een Datumbereek is nödig.",
     "modeHowItWorks": "So warkt dat",
-    "removeParameterDistance": "Entfernen för {parameter} wegmaken"
+    "removeParameterDistance": "Entfernen för {parameter} wegmaken",
+    "docsLink": "Explorer in de Dokumentatschoon"
   },
   "valueDetails": {
     "station": "Station",

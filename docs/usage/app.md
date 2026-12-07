@@ -4,7 +4,7 @@ The web app is the way into the data for anyone who would rather click than writ
 choose what to read, look at the numbers and download them. It is a single-page app (Nuxt, Vue 3, server-side
 rendering off) that calls the [REST API](restapi.md) and nothing else, so everything it shows is what the API
 answers, with the same [licence and credit line](restapi.md#response-metadata) for the data. Its server serves the
-pages and Swagger UI (`/docs/rest-api/reference`, and `/docs` for the time being) and proxies `/api`, `/mcp` and
+pages, the documentation (`/docs`), Swagger UI (`/docs/rest-api/reference`) and proxies `/api`, `/mcp` and
 `/openapi.json` to the backend, so a browser only ever calls the origin it loaded the page from.
 
 The hosted instance, with the app and the backend, is at [wetterdienst.eobs.org](https://wetterdienst.eobs.org).
@@ -28,7 +28,7 @@ single tap, and say what moved); a tool moved into the bar pushes the one at the
 four. The choice stays in the browser. The header of a wide screen shows the tools as tabs in the same order (the
 ones that do not fit are under **More**), and there the list is one list of eight, with no bar and no Menu. The
 Menu's tab is marked, as the page you are on, on every page that is in its sheet and has no tab: a tool that is not in
-your bar, Providers, Glossary, Measurement, Methods and API, About, Support and the Settings. The home page and the legal notices mark
+your bar, Providers, Glossary, Measurement, Methods and API, About, Support, the Settings and the Documentation. The home page and the legal notices mark
 nothing, and a tool that is in the bar marks its own tab. **Search** (the button in the header, or Ctrl+K
 or ⌘K) goes to any page, to a station by its name or number or to a provider,
 and sets the theme or the language. It also finds the app's own words, in the language you read it in and in English,

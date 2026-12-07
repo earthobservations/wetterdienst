@@ -94,7 +94,9 @@ describe('about Page', () => {
     // rel="me" is what makes the Mastodon profile able to verify the link back
     expect(html).toMatch(/rel="[^"]*\bme\b[^"]*"/)
     expect(html).toContain('github.com/earthobservations/wetterdienst')
-    expect(html).toContain('wetterdienst.readthedocs.io')
+    // the documentation is read in the app (GH-3419): no link leaves for Read the Docs
+    expect(html).toContain('href="/docs"')
+    expect(html).not.toContain('readthedocs')
     expect(html).toContain('pypi.org/project/wetterdienst')
     expect(html).toContain('CONTRIBUTORS.md')
   })

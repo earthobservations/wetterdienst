@@ -74,7 +74,7 @@ const supporters = computed(() => [
 const devEntries = computed(() => [
   { key: 'pypi', label: 'pip install wetterdienst', icon: 'i-simple-icons-python', to: 'https://pypi.org/project/wetterdienst/', title: undefined },
   // this instance's own endpoints rather than the page that describes them: /docs/rest-api/reference is Swagger UI
-  // (the app's own, GH-3419; /docs still serves it) and /mcp/v1 is the endpoint itself. Both are served by
+  // (the app's own, GH-3419; /docs is the home of the documentation) and /mcp/v1 is the endpoint itself. Both are served by
   // nitro rather than by the Vue router, so they need a full navigation, not a client-side one.
   { key: 'api', label: 'REST API', icon: 'i-ph-code', to: '/docs/rest-api/reference', title: undefined },
   { key: 'mcp', label: 'MCP', icon: 'i-ph-robot', to: '/mcp/v1', title: t('home.devMcpHint') },

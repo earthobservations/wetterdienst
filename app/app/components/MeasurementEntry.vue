@@ -101,7 +101,11 @@ const headingId = computed(() => `${props.topic}-title`)
             {{ source.plain }}
           </p>
           <p class="mt-1 text-sm">
-            <a :href="source.href" target="_blank" rel="noopener noreferrer" class="text-primary-700 dark:text-primary-500 break-words underline hover:no-underline">{{ source.citation }}</a>
+            <!-- the documentation of this project is a page of the app (GH-3419): a link of the app, in the tab; any other work is elsewhere -->
+            <NuxtLink v-if="source.href.startsWith('/docs/')" :to="source.href" class="text-primary-700 dark:text-primary-500 break-words underline hover:no-underline">
+              {{ source.citation }}
+            </NuxtLink>
+            <a v-else :href="source.href" target="_blank" rel="noopener noreferrer" class="text-primary-700 dark:text-primary-500 break-words underline hover:no-underline">{{ source.citation }}</a>
           </p>
         </li>
       </ul>

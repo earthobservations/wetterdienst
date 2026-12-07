@@ -52,6 +52,8 @@ export const PROJECT: Section[] = [
   { key: 'about', to: '/about', group: 'project', label: 'footer.about', description: 'about.subtitle', icon: 'i-ph-info' },
   { key: 'support', to: '/support', group: 'project', label: 'nav.support', description: 'shell.desc.support', icon: 'i-ph-heart' },
   { key: 'settings', to: '/settings', group: 'project', label: 'common.settings', description: 'settings.subtitle', icon: 'i-ph-gear-six' },
+  // the documentation is a place of the app (`/docs`, GH-3419), so it is one of the sections and no longer an outside link
+  { key: 'docs', to: '/docs', group: 'project', label: 'common.documentation', description: 'shell.desc.docs', icon: 'i-ph-book-open-text' },
 ]
 
 /** The home page, which is no section: the logo leads to it */
@@ -63,9 +65,8 @@ export const LEGAL: Section[] = [
   { key: 'privacy', to: '/datenschutz', group: 'project', label: 'footer.privacy', description: 'shell.desc.privacy', icon: 'i-ph-shield-check' },
 ]
 
-/** The project's places elsewhere: the documentation, the code and the package */
+/** The project's places elsewhere: the code and the package */
 export const EXTERNAL = [
-  { key: 'docs', to: 'https://wetterdienst.readthedocs.io/', label: 'common.documentation', description: 'shell.desc.docs', icon: 'i-ph-book-open-text' },
   { key: 'github', to: 'https://github.com/earthobservations/wetterdienst', label: 'header.github', description: 'shell.desc.github', icon: 'i-ph-github-logo' },
   { key: 'pypi', to: 'https://pypi.org/project/wetterdienst', label: 'header.pypi', description: 'shell.desc.pypi', icon: 'i-ph-package' },
 ] as const
