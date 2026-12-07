@@ -35,6 +35,46 @@ EXPOSE 4000
 
 CMD ["pnpm", "run", "dev"]
 
+# ─── docs: the pages the code makes (GH-3419) ─────────────────────────────────
+# The parameter glossary, the tables of the extensions and the API reference of the documentation are written by Python
+# (`docs/_gen/generate.py`, `uv run poe docs:generate`: the provider metadata is imported, the source read by griffe). This stage
+# runs it and hands the Markdown it wrote to the build below; nothing of Python is in the stages after it, so the image that runs
+# has none. The `docs` group only, no extras and no dev group: the lock holds no duckdb for it (the `duckdb` and `sql` extras bring
+# it), and the generator imports none (the same install, outside Docker, wrote the same 5 pages and 51 objects with `duckdb` and `h5py` not installed). The
+# install reaches the package index; the generator reaches nothing.
+FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS docs
+
+# the uv of .tool-versions, kept by hand: bump both with the digest of that release (Dependabot bumps only this), as docker/Dockerfile does
+COPY --from=ghcr.io/astral-sh/uv:0.13.5@sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff /uv /bin/
+
+ENV UV_NO_DEV=1
+ENV UV_LINK_MODE=copy
+ENV UV_PYTHON_DOWNLOADS=never
+
+WORKDIR /w
+
+# the dependencies first, from the two files that name them: a change to a page or to the source leaves this layer cached
+COPY uv.lock pyproject.toml ./
+RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
+    uv sync --frozen --group docs --no-install-project
+
+# what the generator reads: the source of the package (static for griffe, imported for the metadata), the pages that ask for
+# objects of it, and the files the project's metadata names
+COPY src ./src
+COPY README.md LICENSE.md CHANGELOG.md ./
+COPY docs ./docs
+RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
+    uv sync --frozen --group docs
+
+# A build that wrote no page, or an empty one, fails here, and not as a page that says it is "generated at build time and not there": the
+# generator exits non-zero for an empty page or no object, and each file below is one the pages include.
+RUN uv run --frozen --group docs python docs/_gen/generate.py --out /w/.docs-generated && \
+    cd /w/.docs-generated && \
+    for f in parameter-glossary.md aggregation-definitions.md timestamp-position-definitions.md mosmix-elements.md provider-licenses.md \
+             manifest.json api/wetterdienst.core.interpolate.md; do \
+      test -s "$f" || { echo "the docs stage wrote no $f" >&2; exit 1; }; \
+    done
+
 # ─── build: production build ──────────────────────────────────────────────────
 FROM deps AS build
 
@@ -51,12 +91,14 @@ COPY app/nuxt.config.ts ./
 # the files the icon scan of the build reads, which the config imports (GH-3527)
 COPY app/icon-scan.ts ./
 # the documentation (GH-3419): the collection of Nuxt Content, and the pages `modules/docs` converts, which it reads from `../docs` of
-# the app (`/docs` here), with the three files of the repository's root that pages include (README, LICENSE, CHANGELOG). What
-# `uv run poe docs:generate` writes (the API reference, the parameter glossary) is not here: the image has no Python, and the pages
-# that need it say so. Where it comes from is an open decision of that issue.
+# the app (`/docs` here), with the three files of the repository's root that pages include (README, LICENSE, CHANGELOG), and what the
+# stage `docs` above generated, from `../.docs-generated`. WD_DOCS_STRICT: a link, an anchor or a generated page that is not there
+# fails the build of the image (the same check as `docs.yml`) and is not shipped as a page that says so.
 COPY app/content.config.ts ./
 COPY docs /docs
 COPY README.md LICENSE.md CHANGELOG.md /
+COPY --from=docs /w/.docs-generated /.docs-generated
+ENV WD_DOCS_STRICT=1
 
 RUN pnpm run build
 

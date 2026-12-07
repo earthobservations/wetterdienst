@@ -11,6 +11,15 @@ on:
       - 'docker/app.Dockerfile'
       - 'app/package.json'
       - 'app/pnpm-lock.yaml'
+      # the documentation (GH-3419): the image generates the pages the code makes (the `docs` stage of docker/app.Dockerfile) and converts
+      # every page, so what those read is in the filter
+      - 'docs/**'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'README.md'
+      - 'LICENSE.md'
+      - 'CHANGELOG.md'
       - '.github/workflows/docker-publish-app.yml'
 
   # Allow job to be triggered manually.
@@ -91,6 +100,25 @@ jobs:
             docker logs wd-app
             exit 1
           fi
+
+      # The documentation is in the image (GH-3419), with the pages the Python stage of the build generated: the glossary, the API
+      # reference and the tables. The build fails where a generated page is missing (`docs` stage, `WD_DOCS_STRICT`); this asks the
+      # running image for one page of each, as Markdown, which the server reads from files of the build.
+      - name: Serve the generated pages of the documentation from the image
+        run: |
+          for page in data/parameters library/core data/provider/licenses data/provider/dwd/mosmix/elements; do
+            curl -fsS --max-time 10 -o "page.md" "http://127.0.0.1:4000/docs/${page}.md" \
+              || { echo "::error::/docs/${page}.md is not served"; docker logs wd-app; exit 1; }
+            if grep -q "generated at build time" page.md || [ "$(wc -c < page.md)" -lt 2000 ]; then
+              echo "::error::/docs/${page}.md is a page without its generated text"
+              head -c 1000 page.md
+              exit 1
+            fi
+          done
+          grep -q '^### temperature_air_mean_2m$' <(curl -fsS --max-time 10 http://127.0.0.1:4000/docs/data/parameters.md) \
+            || { echo "::error::the parameter glossary of the image has no temperature_air_mean_2m"; exit 1; }
+          grep -q 'wetterdienst.core.interpolate.get_interpolated_df' <(curl -fsS --max-time 10 http://127.0.0.1:4000/docs/library/core.md) \
+            || { echo "::error::the API reference of the image has no get_interpolated_df"; exit 1; }
 
       # The HEALTHCHECK of the image (GH-3346): a platform that defines no check of its own routes by it.
       - name: Check the health check of the image

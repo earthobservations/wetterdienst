@@ -56,9 +56,17 @@ def generate(out: Path = DEFAULT_OUT, *, docs: Path = ROOT / "docs", src: Path =
         "mosmix-elements": mosmix_elements.mosmix_elements_markdown(),
         "provider-licenses": provider_licenses.provider_licenses_markdown(),
     }
+    # a page that came out empty is a generator that broke quietly, which a build must not ship as a page of nothing
+    empty = sorted(name for name, text in pages.items() if not text.strip())
+    if empty:
+        msg = f"generated pages are empty: {empty}"
+        raise RuntimeError(msg)
     for name, text in pages.items():
         (out / f"{name}.md").write_text(text, encoding="utf8")
     objects = write_reference(docs, src, out / "api")
+    if not objects:
+        msg = f"no page of {docs} asks for an object of the API reference, so none was written"
+        raise RuntimeError(msg)
     manifest = {"directives": sorted(pages), "api": objects}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8")
     return manifest
@@ -69,7 +77,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", maxsplit=1)[0])
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="where to write (default: .docs-generated)")
     args = parser.parse_args(argv)
-    manifest = generate(args.out)
+    try:
+        manifest = generate(args.out)
+    except RuntimeError as error:
+        print(f"docs/_gen/generate.py: {error}", file=sys.stderr)  # noqa: T201
+        return 1
     print(f"wrote {len(manifest['directives'])} generated pages and {len(manifest['api'])} API objects to {args.out}")  # noqa: T201
     return 0
 

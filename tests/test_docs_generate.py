@@ -357,3 +357,21 @@ def test_the_generator_writes_every_directive_and_every_object_of_the_docs(tmp_p
     assert all(
         (tmp_path / "api" / f"{path}.md").read_text(encoding="utf8").startswith(f"## {path}\n") for path in asked
     )
+
+
+def test_the_generator_fails_for_an_empty_page_and_for_a_docs_folder_that_asks_for_no_object(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The docs stage of the app image stops where a page came out empty or no object is asked for."""
+    monkeypatch.setattr(parameter_glossary, "parameter_glossary_markdown", lambda *_: "  \n")
+    with pytest.raises(RuntimeError, match=r"generated pages are empty: \['parameter-glossary'\]"):
+        generate.generate(tmp_path / "a")
+    assert generate.main(["--out", str(tmp_path / "b")]) == 1
+
+    monkeypatch.undo()
+    docs, src = _package(tmp_path)
+    (docs / "library" / "api.md").write_text("# API\n", encoding="utf8")
+    (docs / "library" / "other.md").write_text("# Other\n", encoding="utf8")
+    with pytest.raises(RuntimeError, match="asks for an object of the API reference"):
+        generate.generate(tmp_path / "c", docs=docs, src=src)

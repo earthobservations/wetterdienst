@@ -14,7 +14,7 @@ import { docsPaths } from './paths'
 // A production build holds all of them as files, the public ones pre-compressed (`nitro.compressPublicAssets`); no database is asked
 // for any of them. The build reports what does not resolve (a link, an anchor, a `{term}`, a generated page that is not there); with
 // `WD_DOCS_STRICT=1`, which `docs.yml` sets, that fails it. What is generated is read from `.docs-generated/` (`uv run poe docs:generate`);
-// without it the pages that need it say so.
+// without it (a local `pnpm dev` that did not run it) the pages that need it say so; the image's build always has it (`docker/app.Dockerfile`).
 export default defineNuxtModule({
   meta: { name: 'docs' },
   setup(_options, nuxt) {
