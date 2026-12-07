@@ -35,47 +35,208 @@ BASELINE = DIRECTORY / "mcp.baseline.json"
 SHAPED_BY = ("fastapi", "pydantic", "fastmcp")
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {
-    f'tool {tool}: argument format: default changed from "json" to "compact"': (
-        f"the MCP `{tool}` tool answers the compact text when a call gives no `format` ({issue}): a client that reads "
-        "JSON passes `format=json`, which the tool still offers; the REST API, the command line and Python keep `json`"
-    )
-    for tool, issue in (
-        ("alerts", "GH-4622"),
-        ("interpolate", "GH-4513"),
-        ("kostra", "GH-4622"),
-        ("station_ids", "GH-4622"),
-        ("stations", "GH-4513"),
-        ("statistics", "GH-4513"),
-        ("storm_cells", "GH-4622"),
-        ("summarize", "GH-4513"),
-    )
-} | {
-    f"tool {tool}: argument {name} was removed": (
-        "the MCP tool took out an option that no plain request needs (GH-4318): a call that "
-        "sends it as `null` or as the value the server itself uses is let go and answered as one without, any other "
-        "value is refused with what the server does and where the REST API takes it; the REST API, the command line "
-        "and Python keep it"
-    )
-    for tool, names in {
-        "stations": ("station_window_end_buffer",),
-        "values": (
-            "limits",
-            "plausibility_consistency",
-            "plausibility_elevation",
-            "plausibility_floor",
-            "plausibility_limits",
-            "plausibility_relations",
-            "plausibility_source",
-            "plausibility_step",
-            "plausibility_stuck",
-            "station_window_end_buffer",
-        ),
-        "interpolate": ("min_gain_of_value_pairs", "use_nearby_station_distance"),
-        "summarize": ("min_gain_of_value_pairs",),
-    }.items()
-    for name in names
-}
+ACCEPTED_BREAKS: dict[str, str] = (
+    {
+        f'tool {tool}: argument format: default changed from "json" to "compact"': (
+            f"the MCP `{tool}` tool answers the compact text when a call gives no `format` ({issue}): a client "
+            "that reads JSON passes `format=json`, which the tool still offers; the REST API, the command line and "
+            "Python keep `json`"
+        )
+        for tool, issue in (
+            ("alerts", "GH-4622"),
+            ("interpolate", "GH-4513"),
+            ("kostra", "GH-4622"),
+            ("station_ids", "GH-4622"),
+            ("stations", "GH-4513"),
+            ("statistics", "GH-4513"),
+            ("storm_cells", "GH-4622"),
+            ("summarize", "GH-4513"),
+        )
+    }
+    | {
+        f"tool {tool}: argument {name} was removed": (
+            "the MCP tool took out an option that no plain request needs (GH-4318): a call that "
+            "sends it as `null` or as the value the server itself uses is let go and answered as one without, "
+            "any other value is refused with what the server does and where the REST API takes it; the REST API, "
+            "the command line and Python keep it"
+        )
+        for tool, names in {
+            "stations": ("station_window_end_buffer",),
+            "values": (
+                "limits",
+                "plausibility_consistency",
+                "plausibility_elevation",
+                "plausibility_floor",
+                "plausibility_limits",
+                "plausibility_relations",
+                "plausibility_source",
+                "plausibility_step",
+                "plausibility_stuck",
+                "station_window_end_buffer",
+            ),
+            "interpolate": ("min_gain_of_value_pairs", "use_nearby_station_distance"),
+            "summarize": ("min_gain_of_value_pairs",),
+        }.items()
+        for name in names
+    }
+    | {
+        f"tool {tool}: argument {name}: null is no longer one of the alternatives": (
+            "the MCP tools write an optional option as its plain type, not as `anyOf` of the type and `null` "
+            "(GH-4318): the server still answers a `null` of it as a missing option, but a client that validates "
+            "its arguments against the schema refuses `null` before the call, so it leaves the option out; the "
+            "REST API, the command line and Python keep the `null`"
+        )
+        for tool, names in {
+            "alerts": (
+                "latitude",
+                "longitude",
+                "name",
+                "timestamp",
+            ),
+            "coverage": (
+                "datasets",
+                "resolutions",
+            ),
+            "glossary": (
+                "limit",
+                "parameter",
+                "unit_type",
+            ),
+            "history": (
+                "all",
+                "sections",
+                "stations",
+            ),
+            "interpolate": (
+                "elevation",
+                "interpolation_station_distance",
+                "interpolation_station_distance_heterogeneous",
+                "interpolation_station_distance_homogeneous",
+                "issue",
+                "latitude",
+                "lead_time",
+                "longitude",
+                "periods",
+                "station",
+                "unit_targets",
+            ),
+            "issues": (
+                "dataset",
+                "lead_time",
+            ),
+            "kostra": (
+                "duration",
+                "return_period",
+            ),
+            "providers": ("provider",),
+            "station_ids": (
+                "icao_id",
+                "wigos_id",
+                "wmo_id",
+            ),
+            "stations": (
+                "all",
+                "bottom",
+                "distance",
+                "icao_id",
+                "latitude",
+                "left",
+                "longitude",
+                "name",
+                "periods",
+                "rank",
+                "region",
+                "right",
+                "stations",
+                "timestamp",
+                "top",
+                "wigos_id",
+                "wmo_id",
+            ),
+            "statistics": (
+                "all",
+                "by",
+                "distance",
+                "filter",
+                "first",
+                "having",
+                "latitude",
+                "longitude",
+                "max_missing",
+                "max_rows",
+                "name",
+                "periods",
+                "rank",
+                "region",
+                "sort",
+                "stations",
+                "timestamp",
+                "year_start",
+            ),
+            "storm_cells": (
+                "bottom",
+                "distance",
+                "latitude",
+                "left",
+                "longitude",
+                "min_severity",
+                "right",
+                "timestamp",
+                "top",
+            ),
+            "summarize": (
+                "elevation",
+                "issue",
+                "latitude",
+                "lead_time",
+                "longitude",
+                "periods",
+                "station",
+                "summary_station_distance",
+                "summary_station_distance_heterogeneous",
+                "summary_station_distance_homogeneous",
+                "unit_targets",
+            ),
+            "values": (
+                "all",
+                "bottom",
+                "by",
+                "distance",
+                "filter",
+                "first",
+                "icao_id",
+                "issue",
+                "latitude",
+                "lead_time",
+                "left",
+                "longitude",
+                "max_rows",
+                "name",
+                "periods",
+                "plausibility",
+                "rank",
+                "region",
+                "right",
+                "sort",
+                "stations",
+                "timestamp",
+                "top",
+                "unit_targets",
+                "wigos_id",
+                "wmo_id",
+            ),
+        }.items()
+        for name in names
+    }
+    | {
+        f"tool {tool}: argument all: default changed from null to false": (
+            "`all` is written as the plain boolean with the default `false` it had inside its `anyOf` with `null` "
+            "(GH-4318): a call that leaves it out, or sends `null`, still gets `false`, as the server answers it; the "
+            "finding is the same change of the option's type as the `null` that is no longer one of its alternatives"
+        )
+        for tool in ("history", "stations", "statistics", "values")
+    }
+)
 
 #: the keys of a schema that describe it for a reader and promise nothing
 _PROSE = frozenset({"description", "title", "examples", "example"})
@@ -140,24 +301,6 @@ def breaking_changes(baseline: dict[str, Any], current: dict[str, Any]) -> list[
     return sorted(found)
 
 
-_NULL = {"type": "null"}
-
-
-def _without_null_alternative(schema: dict[str, Any]) -> dict[str, Any]:
-    """Give an option's schema as the tools write it now: the plain type, not `anyOf` of the type and `null` (GH-4318).
-
-    The one alternative left is inlined and the option's own keywords win; several stay an `anyOf`.
-    """
-    alternatives = schema.get("anyOf")
-    if not isinstance(alternatives, list) or _NULL not in alternatives:
-        return schema
-    rest = [alternative for alternative in alternatives if alternative != _NULL]
-    others = {key: value for key, value in schema.items() if key != "anyOf"}
-    if len(rest) == 1:
-        return {**rest[0], **others}
-    return {**others, "anyOf": rest} if rest else schema
-
-
 def _arguments(tool: str, old: dict[str, Any], new: dict[str, Any]) -> list[str]:
     found = []
     for name, old_schema in old.get("properties", {}).items():
@@ -167,11 +310,6 @@ def _arguments(tool: str, old: dict[str, Any], new: dict[str, Any]) -> list[str]
             continue
         if name in new.get("required", []) and name not in old.get("required", []):
             found.append(f"{where} became required")
-        # an optional option that the tools no longer write as nullable is no break: the server answers a `null` of it
-        # as a missing option, as it did (`tests/ui/test_mcp_null_members.py` sends every one both ways, GH-4318). A
-        # required one, and one whose `null` is still there, are compared as they are
-        if name not in old.get("required", []) and _NULL not in new["properties"][name].get("anyOf", []):
-            old_schema = _without_null_alternative(old_schema)
         # the schemas refer to the `$defs` of their own tool
         found += schema_breaks(
             {"$defs": old.get("$defs", {})},

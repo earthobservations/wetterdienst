@@ -12,7 +12,7 @@ OpenAPI document changes: REST, its snapshot, the command line and Python do not
 
 `stations` (GH-4318) is the same: `"01048"` and `"01048,04411"` are the request that `["01048"]` and
 `["01048", "04411"]` are (the route splits a text at commas and strips each item, as it does for a list of them), and a
-text that is the JSON of a list is that list. It may be `null` (it is not required), which stays.
+text that is the JSON of a list is that list. It may be left out (it is not required); a `null` is still not sent.
 
 Offline: the REST app is stood in for by one that answers every route with a csv and records the query it got.
 """

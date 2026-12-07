@@ -970,49 +970,41 @@ def _without_titles(schema: Any) -> Any:  # noqa: ANN401
 #: route, and FastMCP sends none that is `null` (`RequestDirector._unflatten_arguments` skips the argument, and only a
 #: JSON body has a null of its own), so `null` is the same request as a missing option for every one of them,
 #: including `all` (`false` either way). `tests/ui/test_mcp_null_members.py` sends each optional option as `null` and as
-#: missing and holds the two requests to be equal; an option that fails it goes here, with the reason.
+#: missing and holds the two requests to be equal; an option that fails it goes here, with the reason. The server
+#: answers a `null` as before, but a client that validates its arguments against the schema (Claude Code does) refuses
+#: it now: that is the Breaking change of GH-4318, named in `ACCEPTED_BREAKS` of `tests/baselines/mcp.py`.
 _NULL_IS_A_VALUE: frozenset[tuple[str, str]] = frozenset()
 
 _NULL: dict[str, str] = {"type": "null"}
 
 
-def _without_null_members(schema: Any) -> Any:  # noqa: ANN401
-    """Give a schema whose `anyOf` does not list `null` as one of its members, at every depth (GH-4318).
+def _without_null_members(schema: dict[str, Any]) -> dict[str, Any]:
+    """Give an option's schema whose own `anyOf` does not list `null` as one of its members (GH-4318).
 
     FastAPI writes every optional option as `anyOf: [<type>, {"type": "null"}]` (114 of them in the input schemas of the
-    tools, 2,224 characters of the context of every client). For a tool a missing option is an option not given, so
+    tools, 3,144 characters of the context of every client). For a tool a missing option is an option not given, so
     the `null` member says nothing a model needs. One member left is inlined into the option, which keeps its own
     `description` and `default` over those of the member; several stay as the `anyOf` of those. A `default` of `null`
     goes with it: it was the way to say "not given". Where `null` is the only member nothing is left to write, and the
-    schema stays. The names of `properties` and the data of a `default` or an `enum` are not schemas and are never
-    touched (as in `_without_titles`).
+    schema stays.
+
+    Only the option's own top-level `anyOf` is read, never one inside it (an item, a property of an object option, a
+    definition): a `null` there is a value of the option, which a model may send as JSON text, and stays. The argument
+    is not changed.
     """
-    if isinstance(schema, list):
-        return [_without_null_members(member) for member in schema]
-    if not isinstance(schema, dict):
-        return schema
-    slim: dict[str, Any] = {}
-    for keyword, value in schema.items():
-        if keyword in _SCHEMA_DATA:
-            slim[keyword] = value
-        elif keyword in _SCHEMA_MAPS and isinstance(value, dict):
-            slim[keyword] = {name: _without_null_members(member) for name, member in value.items()}
-        else:
-            slim[keyword] = _without_null_members(value)
-    members = slim.get("anyOf")
+    members = schema.get("anyOf")
     if not isinstance(members, list) or _NULL not in members:
-        return slim
+        return schema
     rest = [member for member in members if member != _NULL]
     if not rest:
-        return slim
-    del slim["anyOf"]
+        return schema
+    slim = {keyword: value for keyword, value in schema.items() if keyword != "anyOf"}
     if "default" in slim and slim["default"] is None:
         del slim["default"]
     if len(rest) == 1 and isinstance(rest[0], dict):
         # the option's own keywords (its description, its default) win over those of the one member
         return {**rest[0], **slim}
-    slim["anyOf"] = rest
-    return slim
+    return {**slim, "anyOf": rest}
 
 
 def _drop_null_members(parameter: dict[str, Any], tool: str | None) -> None:

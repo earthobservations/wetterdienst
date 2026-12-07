@@ -129,26 +129,31 @@ def test_a_null_default_is_dropped_and_another_default_is_kept() -> None:
     }
 
 
-def test_the_null_is_taken_out_at_any_depth() -> None:
-    """A nested `anyOf` (a property, an item, a definition) is slimmed the same way."""
+def test_a_nested_null_is_a_value_and_stays() -> None:
+    """Only the option's own `anyOf` is read: a `null` inside it (an item, a property, a definition) is kept."""
     schema = {
+        "anyOf": [{"type": "array", "items": {"anyOf": [{"type": "string"}, _NULL]}}, _NULL],
+        "description": "x",
+    }
+    nested = {
         "type": "object",
-        "properties": {
-            "a": {"anyOf": [{"type": "number"}, _NULL]},
-            "b": {"type": "array", "items": {"anyOf": [{"type": "string"}, _NULL]}},
-        },
+        "properties": {"a": {"anyOf": [{"type": "number"}, _NULL]}},
         "$defs": {"Thing": {"anyOf": [{"type": "integer"}, _NULL]}},
     }
 
     assert _without_null_members(schema) == {
-        "type": "object",
-        "properties": {"a": {"type": "number"}, "b": {"type": "array", "items": {"type": "string"}}},
-        "$defs": {"Thing": {"type": "integer"}},
+        "type": "array",
+        "items": {"anyOf": [{"type": "string"}, _NULL]},
+        "description": "x",
     }
+    assert _without_null_members(nested) == nested
+    # an object option that is an `anyOf` of its own keeps the nullable property it has
+    option = {"anyOf": [nested, _NULL]}
+    assert _without_null_members(option) == nested
 
 
-def test_a_schema_that_has_only_null_stays_and_a_value_or_a_name_is_not_a_schema() -> None:
-    """Nothing is left to write for a lone `null`; names and data are no schemas."""
+def test_a_schema_that_has_only_null_stays_and_a_default_or_an_enum_is_data() -> None:
+    """Nothing is left to write for a lone `null`; a default or an enum that holds the member is data."""
     only_null = {"anyOf": [_NULL]}
     assert _without_null_members(only_null) == only_null
     # an option that is called `anyOf`, and a default or an enum that holds the member, are data
@@ -240,22 +245,14 @@ def _without_the_transform() -> dict[str, Any]:
         return _server.__wrapped__()
 
 
-def _stripped_of_null(node: Any) -> Any:  # noqa: ANN401
-    """Give a JSON value without the null members (written apart from the code under test)."""
-    if isinstance(node, dict):
-        slim = {key: _stripped_of_null(value) for key, value in node.items()}
-        members = slim.get("anyOf")
-        if isinstance(members, list) and _NULL in members:
-            rest = [member for member in members if member != _NULL]
-            slim.pop("anyOf")
-            if len(rest) == 1:
-                slim = {**rest[0], **slim}
-            else:
-                slim["anyOf"] = rest
-        return slim
-    if isinstance(node, list):
-        return [_stripped_of_null(value) for value in node]
-    return node
+def _stripped_of_null(option: dict[str, Any]) -> dict[str, Any]:
+    """Give an option's schema without the null member of its own `anyOf` (written apart from the code under test)."""
+    members = option.get("anyOf")
+    if not isinstance(members, list) or _NULL not in members:
+        return option
+    rest = [member for member in members if member != _NULL]
+    slim = {key: value for key, value in option.items() if key != "anyOf"}
+    return {**rest[0], **slim} if len(rest) == 1 else {**slim, "anyOf": rest}
 
 
 def test_the_input_schemas_differ_by_the_null_members_alone() -> None:
@@ -268,7 +265,12 @@ def test_the_input_schemas_differ_by_the_null_members_alone() -> None:
     assert sum(len(_members_of_null(tool.input_schema)) for tool in before["tools"].values()) == 114
     for name, tool in after.items():
         old = before["tools"][name]
-        expected = _stripped_of_null(old.input_schema)
+        expected = {
+            **old.input_schema,
+            "properties": {
+                option: _stripped_of_null(schema) for option, schema in old.input_schema["properties"].items()
+            },
+        }
         # a `default` of `null` goes with the member (FastAPI writes none, and the table of the tool has none)
         assert tool.input_schema == expected, name
         assert tool.description == old.description, name
