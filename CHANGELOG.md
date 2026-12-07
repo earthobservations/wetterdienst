@@ -118,12 +118,6 @@ Types of changes:
 
 ### Changed
 
-- **Breaking**: `stations` of `dwd/road` needs the `bufr` extra (`pip install wetterdienst[bufr]`),
-  as `values` does: the new workbook has no group, which is read from the reports of each group
-  directory, and without the extra it is a `BufrReaderMissingError`. `road_sector` and
-  `road_surroundings_type` are null in every row, the workbook having neither the kilometre nor the
-  `Streckenlage`; the old layout filtered out the stations out of operation, which the new one
-  cannot tell (GH-4633)
 - **Breaking**: a `statistics` group with no value at all (`searched` 0) is never `complete`,
   whatever `max_missing` is. A year without a reading and `max_missing=400` was `complete: true`
   with a null `mean`, `sum` and `count`, kept by `having=complete` and told by no warning; it is now
@@ -336,6 +330,11 @@ Types of changes:
   header is a `MetaFileFormatError`, an empty sheet is skipped, and blanks round an id or a
   position are no longer part of it. `values` strips the space `FN` pads some station ids with
   (`' V164'`), which the list writes without it (GH-4633)
+- `dwd/road` reads the station workbook in either layout DWD has published: `Tabelle1` (again
+  since 2026-12-07) and the seven-sheet workbook of 2026-12-04. Only with the latter does
+  `stations` need the `bufr` extra (the group is read from the reports), and `road_sector` and
+  `road_surroundings_type` are null and the stations out of operation are not filtered
+  (GH-4633, GH-4644)
 - `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every list that
   holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
   `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429
