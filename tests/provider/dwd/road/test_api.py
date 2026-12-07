@@ -78,28 +78,41 @@ def test_dwd_road_weather() -> None:
         "A006",
     )
     item = request.to_dict()["stations"][0]
-    assert item == {
+    common = {
         "resolution": "15_minutes",
         "dataset": "data",
         "station_id": "A006",
         "start_timestamp": None,
         "end_timestamp": None,
-        "latitude": 54.889156,
-        "longitude": 8.908735,
         "elevation": 2.0,
         "name": "Boeglum",
         "region": "SH",
         "wmo_id": None,
         "wigos_id": None,
         "icao_id": None,
-        "road_name": "B5S",
-        # the workbook DWD saved on 2026-12-04 has no kilometre and no `Streckenlage` (GH-4633)
-        "road_sector": None,
         "road_surface_type": 1,
-        "road_surroundings_type": None,
         "road_type": 1,
         "station_group": "KK",
     }
+    # `Tabelle1`, the workbook DWD published again on 2026-12-07 (GH-4644)
+    tabelle1 = {
+        **common,
+        "latitude": 54.8892,
+        "longitude": 8.9087,
+        "road_name": "L5S",
+        "road_sector": "2",
+        "road_surroundings_type": 2,
+    }
+    # the seven-sheet workbook DWD saved on 2026-12-04 has no kilometre and no `Streckenlage` (GH-4633)
+    gesamt = {
+        **common,
+        "latitude": 54.889156,
+        "longitude": 8.908735,
+        "road_name": "B5S",
+        "road_sector": None,
+        "road_surroundings_type": None,
+    }
+    assert item in (tabelle1, gesamt)
     values = request.values().all().df.drop_nulls(subset="value")
     if values.is_empty():
         # this station, or its whole group, published nothing for the window -- ordinary for a
