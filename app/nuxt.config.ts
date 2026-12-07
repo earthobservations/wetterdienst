@@ -111,6 +111,7 @@ export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
     '@nuxt/icon',
+    '@nuxt/content',
     '@nuxt/ui',
     '@nuxtjs/i18n',
     '@nuxtjs/leaflet',
@@ -236,6 +237,22 @@ export default defineNuxtConfig({
     classPrefix: '',
     preference: 'system',
     fallback: 'light',
+  },
+
+  // The documentation (GH-3419): `modules/docs` converts `../docs` into `.docs-build/content`, which the
+  // collection of `content.config.ts` reads. `nativeSqlite`: Node's own `node:sqlite` is the database, so no native
+  // module (better-sqlite3, whose install script pnpm-workspace.yaml does not allow) is needed.
+  content: {
+    experimental: { nativeSqlite: true },
+    build: {
+      markdown: {
+        toc: { depth: 3, searchDepth: 3 },
+        highlight: {
+          theme: { default: 'github-light', dark: 'github-dark' },
+          langs: ['python', 'bash', 'json', 'html', 'ini', 'yaml', 'xml', 'markdown', 'sql'],
+        },
+      },
+    },
   },
 
   eslint: {

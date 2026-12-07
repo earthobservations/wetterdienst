@@ -84,6 +84,14 @@ overrides:
   # only the vulnerable 0.2.x line, and has no newer release; nuxt itself already asks for
   # 0.3.2. Drop this once @nuxtjs/i18n admits the 0.3 line.
   unrouting@<0.3.2: ^0.3.2
+  # ws (dev tooling: @nuxt/content > socket.io-client > engine.io-client, the live reload of the documentation pages), GHSA-37g9-w4hg-h9qr:
+  # memory exhaustion by the pong responses a peer provokes. Fixed in 8.23.0 (and 7.5.14, 6.2.7, 5.2.8); engine.io-client 6.6.8 asks for
+  # ~8.21.0, which admits only the vulnerable 8.21 line, and has no newer release. The lock file holds 8.23.0 for the other copy already.
+  # Drop this once engine.io-client admits 8.23.
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  # zod 3 (@nuxt/content asks for ^3.25.76: the schema of a collection's front matter, checked when the pages are indexed at build time),
+  # GHSA-mrhx-c7xc-m3w5: memory exhaustion by oversized constrained collections; fixed in 4.6.6 only, there is no 3.x fix.
+  zod@<4.6.6: ^4.6.6
 
 # Lifecycle scripts of dependencies: none runs. pnpm 11 blocks them unless a package is named
 # here, and fails the install (strictDepBuilds) for one that is named nowhere, so a new

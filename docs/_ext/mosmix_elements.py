@@ -6,6 +6,9 @@ Provides a ``mosmix-elements`` directive so ``docs/data/provider/dwd/mosmix/elem
 time from ``mosmix_cadence.ELEMENTS`` (the measured steps) and the metadata of ``dwd/mosmix`` (the parameter an element
 is read as, and which of the products declares it), so a parameter that is added or renamed is on the page and one that
 the table does not know fails the build. Nothing generated is committed.
+
+The table is made by ``mosmix_elements_markdown``, which knows nothing of Sphinx: the directive parses its text, and the
+generator of the app's pages (``docs/_gen/generate.py``, GH-3419) writes it.
 """
 
 from __future__ import annotations
@@ -13,7 +16,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from docutils import nodes
 from mosmix_cadence import ALL, ELEMENTS, EVERY_3, RUN_HOUR_UTC, Cadence
 from sphinx.errors import ExtensionError
 from sphinx.util.docutils import SphinxDirective
@@ -21,6 +23,9 @@ from sphinx.util.docutils import SphinxDirective
 from wetterdienst.provider.dwd.mosmix.metadata import DwdMosmixMetadata
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from docutils import nodes
     from sphinx.application import Sphinx
 
 _COLUMNS = (
@@ -32,7 +37,6 @@ _COLUMNS = (
     f"First to last step, run of {RUN_HOUR_UTC:02d} UTC",
     "Note",
 )
-_WIDTHS = (8, 26, 8, 14, 8, 16, 30)
 
 
 @dataclass(frozen=True)
@@ -110,17 +114,33 @@ def range_lines(row: ElementRow) -> list[str]:
     return lines
 
 
-def _text(value: str) -> nodes.paragraph:
-    paragraph = nodes.paragraph()
-    paragraph += nodes.Text(value)
-    return paragraph
+#: the characters of a cell that Markdown would read as markup (the notes are text)
+_MARKUP = str.maketrans({char: f"\\{char}" for char in "\\`*_[]<>{}|&~"})
 
 
-def _entry(*children: nodes.Node) -> nodes.entry:
-    entry = nodes.entry()
-    for child in children:
-        entry += child
-    return entry
+def _cell(value: str) -> str:
+    """Write a cell of plain text on one line, which is never read as markup."""
+    return " ".join(value.split()).translate(_MARKUP)
+
+
+def mosmix_elements_markdown(rows: Sequence[ElementRow] | None = None) -> str:
+    """Write the window and the steps of every element as a Markdown table.
+
+    The parameter is a ``{term}`` role, which the glossary page answers: Sphinx and the app both resolve it.
+    """
+    lines = [f"| {' | '.join(_COLUMNS)} |", f"| {' | '.join('---' for _ in _COLUMNS)} |"]
+    for row in element_rows() if rows is None else rows:
+        cells = (
+            _cell(row.element),
+            f"{{term}}`{row.parameter}`",
+            _cell(window_text(row.cadence)),
+            _cell(steps_text(row.cadence)),
+            _cell(product_text(row)),
+            _cell("; ".join(range_lines(row))),
+            _cell(row.cadence.note),
+        )
+        lines.append(f"| {' | '.join(cells)} |")
+    return "\n".join(lines) + "\n"
 
 
 class MosmixElementsDirective(SphinxDirective):
@@ -131,30 +151,7 @@ class MosmixElementsDirective(SphinxDirective):
 
     def run(self) -> list[nodes.Node]:
         """Build the table from the cadence of the elements and the metadata."""
-        table = nodes.table()
-        tgroup = nodes.tgroup(cols=len(_COLUMNS))
-        table += tgroup
-        for width in _WIDTHS:
-            tgroup += nodes.colspec(colwidth=width)
-        head = nodes.thead()
-        tgroup += head
-        head_row = nodes.row()
-        head += head_row
-        for title in _COLUMNS:
-            head_row += _entry(_text(title))
-        body = nodes.tbody()
-        tgroup += body
-        for row in _ROWS if _ROWS is not None else element_rows():
-            line = nodes.row()
-            line += _entry(_text(row.element))
-            line += _entry(*self.parse_text_to_nodes(f"{{term}}`{row.parameter}`"))
-            line += _entry(_text(window_text(row.cadence)))
-            line += _entry(_text(steps_text(row.cadence)))
-            line += _entry(_text(product_text(row)))
-            line += _entry(*(_text(text) for text in range_lines(row)))
-            line += _entry(_text(row.cadence.note))
-            body += line
-        return [table]
+        return self.parse_text_to_nodes(mosmix_elements_markdown(_ROWS))
 
 
 #: the rows, collected once before Sphinx forks the workers that read the pages in parallel (`-j`), as

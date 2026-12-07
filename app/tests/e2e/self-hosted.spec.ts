@@ -29,10 +29,10 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test.describe('Swagger UI on /docs', () => {
+test.describe('Swagger UI on /docs/rest-api/reference', () => {
   test('lists the API from the app\'s own files, with no request to another origin', async ({ page, baseURL }) => {
     const seen = watch(page, new URL(baseURL!).origin)
-    await page.goto('/docs')
+    await page.goto('/docs/rest-api/reference')
 
     await expect(page.locator('.swagger-ui .opblock').first()).toBeVisible()
     expect(await page.locator('.swagger-ui .opblock').count()).toBeGreaterThan(5)
@@ -41,7 +41,7 @@ test.describe('Swagger UI on /docs', () => {
   })
 
   test('answers the page with a policy of its own', async ({ request }) => {
-    const response = await request.get('/docs')
+    const response = await request.get('/docs/rest-api/reference')
     const policy = response.headers()['content-security-policy']
 
     expect(policy).toContain('default-src \'none\'')

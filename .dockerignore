@@ -54,3 +54,8 @@ notes/
 
 # docs and examples are not needed to run the app
 docs/_build/
+
+# what the documentation's build writes (GH-3419): the docs stage of docker/app.Dockerfile makes its own, and a copy of this machine's
+# is not what an image is built from
+.docs-generated/
+app/.docs-build/

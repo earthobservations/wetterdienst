@@ -405,12 +405,12 @@ describe('text files that are none', () => {
     }
   }
 
-  it.each(['/ads.txt', '/sitemap_index.xml', '/sitemap-0.xml', '/foo.xml', '/humans.txt', '/a/b/c.txt', '/Sitemap.XML', '/x.xml?y=1', '/_nuxt/x.txt'])('answers %s with a 404', async (path) => {
+  it.each(['/ads.txt', '/sitemap_index.xml', '/sitemap-0.xml', '/foo.xml', '/humans.txt', '/llms.txt', '/llms-full.txt', '/a/b/c.txt', '/Sitemap.XML', '/x.xml?y=1', '/_nuxt/x.txt'])('answers %s with a 404', async (path) => {
     expect(await answer(path)).toMatchObject({ statusCode: 404 })
     expect(await answer(path, 'HEAD')).toMatchObject({ statusCode: 404 })
   })
 
-  it.each(['/sitemap.xml', '/robots.txt', '/third-party-licenses.txt', '/sitemap.xml?x=1', '/', '/about', '/explorer', '/api/values', '/openapi.json', '/icon.svg'])('lets %s through', async (path) => {
+  it.each(['/sitemap.xml', '/robots.txt', '/third-party-licenses.txt', '/__nuxt_content/docs/sql_dump.txt?v=1', '/sitemap.xml?x=1', '/', '/about', '/explorer', '/api/values', '/openapi.json', '/icon.svg'])('lets %s through', async (path) => {
     expect(await answer(path)).toBeUndefined()
   })
 

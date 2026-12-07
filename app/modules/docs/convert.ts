@@ -1,0 +1,583 @@
+// MyST to the Markdown the app renders (GH-3419). The pages under `docs/` stay as they are, so Read the Docs and the app can
+// build from the same source while both run; this turns what only Sphinx reads into what Nuxt Content (MDC) and a plain
+// reader of the `.md` understand. Pure: what it reads from elsewhere (the generated pages, the files an `{include}` names, the
+// recorded outputs of the cells, the labels and anchors of the whole tree) is handed to it, so that a test can hold it.
+//
+// What it converts, with the counts of the whole of `docs/`:
+//   {toctree}            64   removed; its entries are the order of the navigation (`tree.ts`)
+//   {term}`name`       2249   a link to the parameter's entry of the glossary page
+//   {code-cell}          62   a `python` block, followed by the recorded output of the cell where there is one that still fits
+//   {autodoc2-object}    51   the Markdown griffe wrote for the object, its headings below the heading the directive stands under
+//   {note}, {warning}    10   a callout (`::note`, `::warning`; a block quote in the `.md`); `> [!NOTE]` of the README the same
+//   {include}             3   the file's text (the README from a marker, LICENSE, CHANGELOG)
+//   {parameter-glossary}, {aggregation-definitions}, {timestamp-position-definitions}, {mosmix-elements}, {provider-licenses}:
+//                             the Markdown `docs/_gen/generate.py` wrote under that name
+//   {ref}                 2   a link to the heading that follows the `(label)=` line
+//   [text](page.md#a)   796   a link to the page's route, or to the repository where the file is outside `docs/`; `docs:page.md#a`
+//                             (what the generator writes) is the same from the root of `docs/`
+//
+// Every link, anchor, `{term}`, `{ref}` and generated page that does not resolve is a problem, which is what `docs.yml`'s
+// `--fail-on-warning` build holds Sphinx to.
+
+import { createHash } from 'node:crypto'
+import { closesFence, fenceOf, headingOf } from './lines'
+
+export type Target = 'mdc' | 'gfm'
+
+export interface ConvertOptions {
+  /** The path of the page below `docs/`, `usage/restapi.md` */
+  file: string
+  /** The Markdown a generated directive stands for (`parameter-glossary`, `autodoc2-object` with its argument), or undefined for one that has none */
+  generated?: (name: string, argument: string) => string | undefined
+  /** The text of a file an `{include}` names, by its path below `docs/` (`../CHANGELOG.md`, which is outside it) */
+  include?: (path: string) => string | undefined
+  /** How much of an included file to keep: the first N sections that start with `## ` */
+  includeSections?: number
+  /** The recorded output of the `index`-th `{code-cell}` of this page, of the code with this hash; undefined where there is none */
+  cellOutput?: (file: string, index: number, hash: string) => string | undefined
+  /** The route of a page below `docs/`, or undefined for a page that is not served */
+  routeOf: (file: string) => string | undefined
+  /** The anchors of the headings of a page below `docs/`, for the link check; undefined where the page is not known */
+  anchorsOf?: (file: string) => string[] | undefined
+  /** The names the glossary page has an entry for, so that a `{term}` of a name it has not is a problem (as Sphinx's unresolved reference is) */
+  terms?: ReadonlySet<string>
+  /** The target of a `(label)=` name: the page below `docs/` and the id the page gives the heading that follows (the build reads the ids from the parser the page is rendered by) */
+  labels?: ReadonlyMap<string, { file: string, anchor: string }>
+  /** What the output is for: MDC for the renderer, GFM for the `.md` of the page, which any reader of Markdown understands */
+  target?: Target
+}
+
+export interface ConvertResult {
+  title: string
+  description: string
+  body: string
+  /** The entries of the `{toctree}` blocks, as written */
+  toctree: string[]
+  /** What could not be converted or does not resolve: an unknown directive, a link to a page or an anchor that is not there */
+  problems: string[]
+  /** The `(label)=` targets of the page, each with how many headings of the body come before it: the heading that follows is the one it names */
+  labels: { name: string, before: number }[]
+}
+
+const REPOSITORY = 'https://github.com/earthobservations/wetterdienst/blob/main/'
+/** The images of `docs/assets`, as the README names them for GitHub: the pages serve their own copy, which loads from no other host */
+const RAW_ASSETS = 'https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/'
+/** The images of the app's own site, which the hosted instance may load (the pages are on it): the examples of `usage/app.md` */
+const OWN_IMAGES = 'https://wetterdienst.eobs.org/'
+
+function isForeign(src: string): boolean {
+  return !src.startsWith(OWN_IMAGES)
+}
+
+/** Where the app serves `docs/assets` (not under `/_docs`, whose base the server's static handler would match as a prefix) */
+export const ASSETS_ROUTE = '/_doc-assets/'
+/** A comment in a file that is included where the app's text starts, which is after the badges of the README (images of other hosts) */
+export const APP_START = '<!-- docs-app-start -->'
+
+const ADMONITIONS: Record<string, string> = { note: 'Note', warning: 'Warning', tip: 'Tip', important: 'Important', caution: 'Caution', attention: 'Warning', hint: 'Tip', danger: 'Warning', seealso: 'See also' }
+/** The callout components Nuxt UI has; the others of MyST are one of these */
+const CALLOUTS: Record<string, string> = { note: 'note', warning: 'warning', tip: 'tip', caution: 'caution', important: 'note', attention: 'warning', hint: 'tip', danger: 'caution', seealso: 'note' }
+
+const GENERATED = new Set(['parameter-glossary', 'aggregation-definitions', 'timestamp-position-definitions', 'mosmix-elements', 'provider-licenses', 'autodoc2-object'])
+
+interface Block {
+  /** `{name}` of the directive, or '' for a plain fence */
+  name: string
+  argument: string
+  options: string[]
+  content: string[]
+  /** The lines of the fence as written, for a plain one */
+  raw: string[]
+}
+
+/** The start of the line that marks where a `(label)=` stood; not a character a page has */
+const LABEL_MARK = '\u0001'
+
+/** How many headings a list of lines has before the line at `upto`, the ones in code blocks not counted */
+function headingsBefore(lines: readonly string[], upto: number): number {
+  let count = 0
+  let open: ReturnType<typeof fenceOf> = null
+  for (const line of lines.slice(0, upto)) {
+    const mark = fenceOf(line)
+    if (open === null && mark) {
+      open = mark
+      continue
+    }
+    if (open !== null) {
+      if (closesFence(line, open))
+        open = null
+      continue
+    }
+    if (headingOf(line))
+      count++
+  }
+  return count
+}
+
+/** What one page's conversion carries through the blocks it holds */
+interface Context {
+  opts: ConvertOptions
+  target: Target
+  problems: string[]
+  toctree: string[]
+  /** How many `{code-cell}` blocks the page has had so far, of any language: the place of a cell is its number */
+  cells: number
+}
+
+/** Resolve `target` from the folder of the page `from`: the path below `docs/`, or one that leaves it (`../README.md`) with its leading `..` */
+export function resolvePath(from: string, target: string): string {
+  const parts = from.split('/').slice(0, -1)
+  for (const part of target.split('/')) {
+    if (part === '.' || part === '')
+      continue
+    if (part !== '..')
+      parts.push(part)
+    else if (parts.length && parts[parts.length - 1] !== '..')
+      parts.pop()
+    else parts.push('..')
+  }
+  return parts.join('/')
+}
+
+function leavesDocs(path: string): boolean {
+  return path.startsWith('..')
+}
+
+/** Read a fenced block that starts at `lines[start]`: the block and the index of the line after its closing fence */
+function readBlock(lines: string[], start: number): { block: Block, next: number, indent: string } {
+  const open = fenceOf(lines[start]!)!
+  let end = start + 1
+  while (end < lines.length && !closesFence(lines[end]!, open))
+    end++
+  const inner = lines.slice(start + 1, end)
+  const directive = directiveOf(open.info)
+  const block: Block = { name: directive?.name ?? '', argument: directive?.argument ?? '', options: [], content: inner, raw: lines.slice(start, Math.min(end + 1, lines.length)) }
+  if (directive) {
+    // the options of a directive: a YAML block between two `---` lines, or lines of `:key: value`, then a blank line
+    let i = 0
+    if (inner[0]?.trim() === '---') {
+      const close = inner.indexOf('---', 1)
+      if (close > 0) {
+        block.options = inner.slice(1, close)
+        i = close + 1
+      }
+    }
+    else {
+      while (i < inner.length && /^:[\w-]+:/.test(inner[i]!)) {
+        block.options.push(inner[i]!)
+        i++
+      }
+    }
+    block.content = inner.slice(i)
+    if (block.content[0]?.trim() === '')
+      block.content = block.content.slice(1)
+  }
+  return { block, next: Math.min(end + 1, lines.length), indent: open.indent }
+}
+
+/** `{name} argument` of the line that opens a directive */
+function directiveOf(info: string): { name: string, argument: string } | null {
+  if (!info.startsWith('{'))
+    return null
+  const close = info.indexOf('}')
+  const name = info.slice(1, close)
+  if (close < 2 || !/^[\w:-]+$/.test(name))
+    return null
+  return { name, argument: info.slice(close + 1).trim() }
+}
+
+/** A role's text, `title <target>`, as its two parts; a text with no `<target>` is the target alone */
+function splitNamed(text: string): { title: string | null, target: string } {
+  const at = text.lastIndexOf('<')
+  if (text.endsWith('>') && at > 0)
+    return { title: text.slice(0, at).trim(), target: text.slice(at + 1, -1) }
+  return { title: null, target: text }
+}
+
+function option(block: Block, key: string): string | undefined {
+  const found = block.options.find(line => line.startsWith(`:${key}:`))
+  return found?.slice(key.length + 2).trim()
+}
+
+function callout(kind: string, text: string, target: Target): string {
+  text = text.replace(/\n+$/, '')
+  if (target === 'gfm') {
+    const quoted = text.split('\n').map(line => (line ? `> ${line}` : '>'))
+    return [`> **${ADMONITIONS[kind] ?? 'Note'}**`, '>', ...quoted].join('\n')
+  }
+  return `::${CALLOUTS[kind] ?? 'note'}\n${text}\n::`
+}
+
+/** The kind of a GitHub alert's first line (`> [!WARNING]`), or null for any other line */
+function alertOf(line: string): string | null {
+  if (!line.startsWith('>'))
+    return null
+  const rest = line.slice(1).trim()
+  if (!rest.startsWith('[!') || !rest.endsWith(']'))
+    return null
+  const kind = rest.slice(2, -1).toLowerCase()
+  return /^[a-z]+$/.test(kind) ? kind : null
+}
+
+/** The first `n` sections (`## `) of a Markdown text, with what comes before the first */
+function firstSections(text: string, n: number): string {
+  let seen = 0
+  const out: string[] = []
+  let open: ReturnType<typeof fenceOf> = null
+  for (const line of text.split('\n')) {
+    const mark = fenceOf(line)
+    if (open === null && mark)
+      open = mark
+    else if (open !== null && closesFence(line, open))
+      open = null
+    if (open === null && line.startsWith('## ')) {
+      seen++
+      if (seen > n)
+        break
+    }
+    out.push(line)
+  }
+  return out.join('\n')
+}
+
+/** The text of a file from the marker the app starts at (`<!-- docs-app-start -->`), else from the options of the directive: `:start-after:`, `:start-line:` (counted from 0, as MyST does), `:relative-docs:` */
+function included(text: string, block: Block): string {
+  const appStart = text.indexOf(APP_START)
+  if (appStart >= 0) {
+    text = text.slice(appStart + APP_START.length)
+  }
+  else {
+    const after = option(block, 'start-after')
+    if (after) {
+      const at = text.indexOf(after)
+      if (at >= 0)
+        text = text.slice(at + after.length)
+    }
+  }
+  const startLine = option(block, 'start-line')
+  if (startLine)
+    text = text.split('\n').slice(Number(startLine)).join('\n')
+  // `:relative-docs: docs/`: the links of a file of the repository's root, written for it, are read from the folder `docs/` of the page that includes it
+  const relative = option(block, 'relative-docs')
+  if (relative)
+    text = text.replaceAll(`](${relative}`, '](').replaceAll(`href="${relative}`, 'href="')
+  return text.replace(/^\n+/, '')
+}
+
+/** The image of `docs/assets` where a path names one (from this page, or as the README names it for GitHub), or null */
+function assetOf(file: string, src: string): string | null {
+  if (src.startsWith(RAW_ASSETS))
+    return `${ASSETS_ROUTE}${src.slice(RAW_ASSETS.length)}`
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(src))
+    return null
+  const resolved = resolvePath(file, src)
+  return resolved.startsWith('assets/') ? `${ASSETS_ROUTE}${resolved.slice('assets/'.length)}` : null
+}
+
+/** Inline conversions of one line outside code: roles, links, images. Code spans are left alone. */
+function inline(line: string, ctx: Context): string {
+  const { opts, problems } = ctx
+  // the roles first: `{term}` and its code span are one thing, and a role's text is no code
+  let text = line.replace(/(?<!`)\{(term|ref|doc)\}`([^`]+)`/g, (_whole, role: string, body: string) => roleLink(role, body, opts, problems))
+  // the code spans are put aside, so that a link whose label is code (`[`name`](page.md)`) is read as a link and a span's text is left alone
+  const spans: string[] = []
+  text = text.replace(/`+[^`]+`+/g, (span) => {
+    spans.push(span)
+    return `\u0000${spans.length - 1}\u0000`
+  })
+  text = text.replaceAll(RAW_ASSETS, ASSETS_ROUTE)
+  // an image of another host is not loaded (the pages' policy allows none, and the reader's address would go to the host): an image
+  // that is a link (a badge) is its alt text, and a lone one a link to it
+  text = text.replace(/\[!\[([^\]]*)\]\(((?:https?:)?\/\/[^)\s]+)\)\]/g, (whole, alt: string, src: string) => isForeign(src) ? `[${alt}]` : whole)
+  text = text.replace(/!\[([^\]]*)\]\(((?:https?:)?\/\/[^)\s]+)\)/g, (whole, alt: string, src: string) => isForeign(src) ? `[${alt}](${src})` : whole)
+  text = text.replace(/<img\b[^>]*>/g, (tag) => {
+    const src = /\bsrc="((?:https?:)?\/\/[^"]*)"/.exec(tag)?.[1]
+    if (!src || !isForeign(src))
+      return tag
+    return /\balt="([^"]*)"/.exec(tag)?.[1] ?? ''
+  })
+  text = text.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g, (_whole, bang: string, label: string, href: string, title: string) => {
+    if (bang)
+      return `![${label}](${assetOf(opts.file, href) ?? href}${title})`
+    return `[${label}](${link(href, opts, problems)}${title})`
+  })
+
+  return text.replace(/\0(\d+)\0/g, (_whole, at: string) => spans[Number(at)]!)
+}
+
+function roleLink(role: string, text: string, opts: ConvertOptions, problems: string[]): string {
+  if (role === 'term') {
+    const named = splitNamed(text)
+    const name = named.target
+    const route = opts.routeOf('data/parameters.md')
+    if (opts.terms && !opts.terms.has(name))
+      problems.push(`${opts.file}: {term}\`${name}\` is no entry of the glossary`)
+    // an entry of the glossary page: its heading is the name, so the anchor is the name's id
+    if (!route) {
+      problems.push(`${opts.file}: {term}\`${name}\` has no glossary page`)
+      return `\`${name}\``
+    }
+    return `[\`${named.title ?? name}\`](${route}#${name.toLowerCase()})`
+  }
+  if (role === 'ref') {
+    const named = splitNamed(text)
+    const label = named.target
+    const target = opts.labels?.get(label)
+    if (!target) {
+      problems.push(`${opts.file}: {ref}\`${text}\` names a label that is not there`)
+      return named.title ?? text
+    }
+    const route = opts.routeOf(target.file)
+    const href = route ? `${route}#${target.anchor}` : pageUrl(target.file, target.anchor)
+    return `[${named.title ?? label}](${href})`
+  }
+  problems.push(`${opts.file}: the role {${role}} is not converted`)
+  return `\`${text}\``
+}
+
+/** Where a page that the app does not serve is: its Read the Docs page */
+function pageUrl(file: string, anchor?: string): string {
+  const html = file.replace(/\.md$/, '.html')
+  return `https://wetterdienst.readthedocs.io/en/latest/${html}${anchor ? `#${anchor}` : ''}`
+}
+
+function link(href: string, opts: ConvertOptions, problems: string[]): string {
+  // a route of the app (what a role has made of its text already) is a link as it is
+  if (href.startsWith('/'))
+    return href
+  // `docs:usage/page.md#a`: from the root of `docs/`, which is how the generator names a page (it knows no page it is included in)
+  const fromRoot = href.startsWith('docs:')
+  if (!fromRoot && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))
+    return href
+  const [path = '', anchor] = (fromRoot ? href.slice('docs:'.length) : href).split('#') as [string, string | undefined]
+  if (path === '') {
+    const own = opts.anchorsOf?.(opts.file)
+    if (anchor && own && !own.includes(anchor))
+      problems.push(`${opts.file}: #${anchor} is no heading of the page`)
+    return href
+  }
+  const resolved = fromRoot ? path : resolvePath(opts.file, path)
+  if (leavesDocs(resolved)) {
+    // the repository's files: README.md, CHANGELOG.md, src/, tests/
+    const repoPath = resolved.replace(/^(\.\.\/)+/, '')
+    return `${REPOSITORY}${repoPath}${anchor ? `#${anchor}` : ''}`
+  }
+  if (!resolved.endsWith('.md'))
+    return href
+  const known = opts.anchorsOf?.(resolved)
+  if (opts.anchorsOf && known === undefined)
+    problems.push(`${opts.file}: ${href} names a page that is not there`)
+  else if (anchor && known && !known.includes(anchor))
+    problems.push(`${opts.file}: ${href} names a heading that is not there`)
+  const route = opts.routeOf(resolved)
+  return route ? `${route}${anchor ? `#${anchor}` : ''}` : pageUrl(resolved, anchor)
+}
+
+/** The first paragraph of a page as plain text, for a description */
+function describe(lines: string[]): string {
+  const paragraph: string[] = []
+  let fence = false
+  let callout = false
+  for (const line of lines) {
+    if (fenceOf(line))
+      fence = !fence
+    // a callout (`::note` ... `::`) is not the page's first paragraph
+    if (line.startsWith('::'))
+      callout = !callout
+    if (fence || callout || line.startsWith('::') || /^\s*(?:[#|><\-*{]|!\[|\d+\.)/.test(line)) {
+      if (paragraph.length)
+        break
+      continue
+    }
+    if (line.trim() === '') {
+      if (paragraph.length)
+        break
+      continue
+    }
+    paragraph.push(line.trim())
+  }
+  const text = paragraph.join(' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_]/g, '')
+  return text.length > 200 ? `${text.slice(0, text.lastIndexOf(' ', 197))}...` : text
+}
+
+/**
+ * The hash of the code of a cell, which the recording of the outputs makes alike (`cell_hash` of tests/test_docs_samples.py):
+ * no space at the end of a line, none around the code, sha256, the first 16 hex digits
+ */
+export function cellHash(lines: readonly string[]): string {
+  const text = lines.join('\n').replace(/^\n+|\n+$/g, '')
+  const normal = text.split('\n').map(line => line.trimEnd()).join('\n')
+  return createHash('sha256').update(normal).digest('hex').slice(0, 16)
+}
+
+/** Move the headings of a Markdown text by `delta` levels (not above 6), the ones in code blocks left alone */
+export function shiftHeadings(text: string, delta: number): string {
+  if (delta === 0)
+    return text
+  let open: ReturnType<typeof fenceOf> = null
+  return text.split('\n').map((line) => {
+    const mark = fenceOf(line)
+    if (open === null && mark) {
+      open = mark
+      return line
+    }
+    if (open !== null) {
+      if (closesFence(line, open))
+        open = null
+      return line
+    }
+    const heading = headingOf(line)
+    return heading ? `${'#'.repeat(Math.min(6, Math.max(1, heading.level + delta)))} ${heading.text}` : line
+  }).join('\n')
+}
+
+/** The block that shows the recorded output of a cell: a `text` block titled Output, fenced with more backticks than the output has */
+function outputBlock(output: string): string[] {
+  const longest = Math.max(2, ...[...output.matchAll(/`+/g)].map(match => match[0].length))
+  const fence = '`'.repeat(longest + 1)
+  return ['', `${fence}text [Output]`, output, fence]
+}
+
+/** Convert the lines of a text; `level` is the level of the heading the text stands under, which the headings of what it includes are put below */
+function convertLines(text: string, ctx: Context, startLevel: number): string[] {
+  const { opts, target, problems } = ctx
+  const lines = text.split('\n')
+  const out: string[] = []
+  let level = startLevel
+  // the lines of a paragraph are converted together: the label of a link may run over the end of a line
+  let paragraph: string[] = []
+  const flush = () => {
+    if (paragraph.length)
+      out.push(...inline(paragraph.join('\n'), ctx).split('\n'))
+    paragraph = []
+  }
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i]!
+    const label = /^\(([\w.-]+)\)=\s*$/.exec(line)
+    if (label) {
+      // kept as a line of its own that `convertMyst` takes out again, so that it is known where in the body it stood
+      flush()
+      out.push(`${LABEL_MARK}${label[1]}`)
+      i++
+      continue
+    }
+    const alert = alertOf(line)
+    if (alert !== null) {
+      flush()
+      // a GitHub alert, as the README writes them: the lines of the quote that follow are its text
+      const quoted: string[] = []
+      i++
+      while (i < lines.length && lines[i]!.startsWith('>')) {
+        quoted.push(lines[i]!.slice(1).replace(/^ /, ''))
+        i++
+      }
+      out.push(callout(alert in CALLOUTS ? alert : 'note', convertLines(quoted.join('\n'), ctx, level).join('\n'), target))
+      continue
+    }
+    if (fenceOf(line)) {
+      flush()
+      const { block, next, indent } = readBlock(lines, i)
+      i = next
+      if (!block.name) {
+        // a plain code block (or a plain `:::`): kept as it is, nothing in it is converted
+        const mark = fenceOf(block.raw[0]!)!
+        if (mark.char === ':')
+          out.push(callout(mark.info || 'note', convertLines(block.content.join('\n'), ctx, level).join('\n'), target))
+        else
+          out.push(...block.raw)
+        continue
+      }
+      const name = block.name
+      if (name === 'toctree') {
+        for (const entry of block.content) {
+          if (entry.trim() && !entry.trim().startsWith(':'))
+            ctx.toctree.push(entry.trim())
+        }
+        continue
+      }
+      if (name in ADMONITIONS) {
+        out.push(callout(name, convertLines(block.content.join('\n'), ctx, level).join('\n'), target))
+        continue
+      }
+      if (name === 'code-cell') {
+        const index = ctx.cells++
+        const language = block.argument === 'bash' ? 'bash' : 'python'
+        out.push(`\`\`\`${language}`, ...block.content, '```')
+        const output = opts.cellOutput?.(opts.file, index, cellHash(block.content))
+        if (output)
+          out.push(...outputBlock(output))
+        continue
+      }
+      if (name === 'include') {
+        const path = block.argument
+        const raw = opts.include?.(resolvePath(opts.file, path))
+        if (raw === undefined) {
+          problems.push(`${opts.file}: {include} ${path} cannot be read`)
+          continue
+        }
+        let body = included(raw, block)
+        if (opts.includeSections)
+          body = firstSections(body, opts.includeSections)
+        // the text is read as part of this page: its links are relative to it (`:relative-docs:` has made the README's so)
+        out.push(...convertLines(body, ctx, level))
+        continue
+      }
+      if (GENERATED.has(name)) {
+        const made = opts.generated?.(name, block.argument)
+        if (made === undefined) {
+          problems.push(`${opts.file}: {${name}}${block.argument ? ` ${block.argument}` : ''} has no generated page`)
+          out.push(callout('note', `This is generated at build time from \`${name}${block.argument ? ` ${block.argument}` : ''}\` and is not there.`, target))
+        }
+        else {
+          // the reference of an object has its own headings from level 2: they go below the heading the directive stands under
+          const text = name === 'autodoc2-object' ? shiftHeadings(made, Math.max(0, level - 1)) : made
+          out.push(...convertLines(text.replace(/\n+$/, ''), ctx, level))
+        }
+        continue
+      }
+      problems.push(`${opts.file}: unknown directive {${name}}`)
+      out.push(`${indent}<!-- {${name}} is not converted -->`)
+      continue
+    }
+    const heading = headingOf(line)
+    if (heading)
+      level = heading.level
+    if (line.trim() === '') {
+      flush()
+      out.push(line)
+    }
+    else {
+      paragraph.push(line)
+    }
+    i++
+  }
+  flush()
+  return out
+}
+
+export function convertMyst(source: string, opts: ConvertOptions): ConvertResult {
+  const ctx: Context = { opts, target: opts.target ?? 'mdc', problems: [], toctree: [], cells: 0 }
+  // the front matter is MyST-NB's (`file_format: mystnb`, the kernel): nothing the app reads
+  const text = source.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '')
+  const marked = convertLines(text, ctx, 0).join('\n').trim().split('\n')
+  // the title is the heading the page starts with, which the page then does not repeat
+  let title = ''
+  const heading = headingOf(marked[0] ?? '')
+  const titled = heading?.level === 1
+  if (titled)
+    title = heading.text
+  // where the labels stood, in headings of the body (the title is no heading of it), and the lines that marked them out again
+  const labels: { name: string, before: number }[] = []
+  const lines: string[] = []
+  marked.forEach((line, at) => {
+    if (line.startsWith(LABEL_MARK))
+      labels.push({ name: line.slice(LABEL_MARK.length), before: headingsBefore(marked, at) - (titled ? 1 : 0) })
+    else if (!(titled && at === 0))
+      lines.push(line)
+  })
+  const body = lines.join('\n').trim()
+  // the description is the page's first paragraph, from before its first section: a page that starts with a table has none
+  const intro = body.split('\n')
+  const firstSection = intro.findIndex(line => line.startsWith('## '))
+  return { title, description: describe(firstSection < 0 ? intro : intro.slice(0, firstSection)), body: `${body}\n`, toctree: ctx.toctree, problems: ctx.problems, labels }
+}

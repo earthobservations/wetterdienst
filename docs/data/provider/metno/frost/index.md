@@ -393,7 +393,7 @@ had "no values". What wetterdienst returns now:
 |---|---|---|---|
 | `6_hours/data/precipitation_amount` | `0.0` | `null` | Frost states it. The year is ours: Frost states no date limit, and we depart from it on data grounds (below) |
 | `hourly/data/precipitation_amount` | `0.0` | `null` | **our reading**: Frost's table does not list `sum(precipitation_amount PT1H)`, only `sum_over_undefined_period(precipitation_amount PT1H)`. Evidence below |
-| `daily/data/precipitation_amount` | `0.0` | `0.0` | Frost states it ("converted to 0.0 mm"), and the value is read at every station and in every year: no cut-off year. **One exception**: SN81930 (Storstilla) up to and including 1993 is `null`, where the `-1` is a day nobody read the gauge on ([below](#the-daily--1-and-the-weekly-reader)) |
+| `daily/data/precipitation_amount` | `0.0` | `0.0` | Frost states it ("converted to 0.0 mm"), and the value is read at every station and in every year: no cut-off year. **One exception**: SN81930 (Storstilla) up to and including 1993 is `null`, where the `-1` is a day nobody read the gauge on ([below](#the-daily-minus-one-and-the-weekly-reader)) |
 | `10_minutes`, `monthly`, `annual` precipitation | `null` | `null` | Frost states nothing for them and none of the readings is `-1` (10-minute, annual), or none since 1954 (monthly): below the range, as before |
 
 The code stays in `quality_flags` as the last token, after Frost's quality code (`2,raw:-1`), for the `0.0` and for the
@@ -404,7 +404,7 @@ Only the daily sum of the 06-06 series is decided this way for the days. The mon
 10-minute and the annual sum, and every other element keep the `null` of the range check, as before: a `-1` of a
 temperature is a temperature.
 
-### The daily `-1` and the weekly reader
+### The daily minus one and the weekly reader
 
 The daily sum (`sum(precipitation_amount P1D)`, the 06-06 UTC series that is returned) has `-1` on 13,869 of its 8,940,078
 rows (0.16 %), measured on 2026-11-07 over every station of the station list that has a daily series and all years

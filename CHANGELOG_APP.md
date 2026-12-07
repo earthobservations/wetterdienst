@@ -18,6 +18,10 @@ Types of changes:
 
 ### Added
 
+- `[Documentation]` The pages of the documentation are in the app, at `/docs/<page>` and as Markdown at
+  `/docs/<page>.md`, with the API reference, the parameter glossary and the changelog. Nothing links to
+  them yet, `/llms.txt` and `/llms-full.txt` are not served, and the documentation stays at Read the Docs
+  until its later steps (GH-3419)
 - `[Places]` Up to ten saved places, which every station picker (forecast, explorer, station history,
   climate stripes) and "Ask the weather" offer as a dropdown: save the station or town shown, rename,
   reorder, choose the default and remove entries. A saved station of the tool's own network is picked
@@ -77,6 +81,9 @@ Types of changes:
 
 ### Changed
 
+- `[REST API]` Swagger UI is at `/docs/rest-api/reference`, which the home page's "REST API" link opens;
+  `/docs` still serves it, for the links that are out there, until the documentation's home takes that
+  address (GH-3419)
 - `[Ask the weather]` The place chosen on the home page (in its place search or the command palette),
   or named by a link, is no longer kept in the browser by itself: the place the page starts at is the
   default of the saved places, and a place that is to stay is saved to the list with the dropdown.

@@ -28,6 +28,12 @@ A command or request of a feed that keeps its last hours only (storm cells, rada
 concrete date for a reader, and the runner moves its dates to recent ones (`_shifted`, by whole days): a date that is
 written in the page leaves the window, and the sample fails, a day after it was written (GH-4256).
 
+The same run can record what the ``{code-cell}`` blocks print (``WD_DOCS_RECORD=<file> pytest -m remote
+tests/test_docs_samples.py -k record``, GH-3419): the app's documentation shows no notebook, so the outputs of its cells
+are text that this writes, one JSON document keyed by page, the place of the cell on it and a hash of its code. The
+build of the pages puts it into the page where the hash still matches (a cell that was edited shows its code until the
+next recording). ``test_the_recording_*`` hold the recording with cells that call no provider.
+
 A block that cannot run is named in `NOT_RUN` with the reason, and a statement that is meant to fail says so in a
 comment before it, ``# raises InvalidParameterError``.
 """
@@ -35,9 +41,13 @@ comment before it, ``# raises InvalidParameterError``.
 from __future__ import annotations
 
 import ast
+import contextlib
 import datetime as dt
+import hashlib
 import inspect
+import io
 import json
+import os
 import re
 import shlex
 from dataclasses import dataclass
@@ -74,7 +84,8 @@ class Sample:
     @property
     def where(self) -> str:
         """Give ``docs/usage/page.md:12`` for a message."""
-        return f"{self.path.relative_to(ROOT).as_posix()}:{self.line}"
+        path = self.path.relative_to(ROOT) if self.path.is_relative_to(ROOT) else self.path
+        return f"{path.as_posix()}:{self.line}"
 
 
 def _sample_files() -> list[Path]:
@@ -1032,6 +1043,98 @@ def test_a_python_sample_of_a_moving_feed_shows_no_date() -> None:
     assert not wrong, "\n".join(wrong)
 
 
+# --- recording the outputs of the cells (offline) ------------------------------------------------------------------
+
+
+def _record(tmp_path: Path, page: str) -> tuple[list[CellOutput], BaseException | None]:
+    """Record a page of cells that call no provider."""
+    path = tmp_path / "page.md"
+    path.write_text(page, encoding="utf8")
+    outputs: list[CellOutput] = []
+    try:
+        _run_page(path, outputs=outputs, key="docs/page.md")
+    except AssertionError as error:
+        return outputs, error
+    return outputs, None
+
+
+def test_the_recording_holds_what_a_cell_prints_and_the_value_of_its_last_expression(tmp_path: Path) -> None:
+    """What a notebook shows: the text printed, then the value of the last expression where it is not None."""
+    outputs, error = _record(
+        tmp_path,
+        "# Page\n\n```{code-cell}\nprint('one')\nx = 2\n```\n\n"
+        "```{code-cell} ipython3\n---\nmystnb:\n  number_source_lines: true\n---\n"
+        "print('two')\nx + 40\n```\n\n```python\nprint('not a cell')\n```\n\n```{code-cell}\ny = None\ny\n```\n",
+    )
+
+    assert error is None
+    assert [(item.index, item.output, item.error) for item in outputs] == [
+        (0, "one", None),
+        (1, "two\n42", None),
+        (2, "", None),
+    ]
+    assert [item.page for item in outputs] == ["page.md"] * 3
+
+
+def test_the_recording_counts_every_cell_of_the_page_whatever_its_language(tmp_path: Path) -> None:
+    """The place of a cell is the n-th ``{code-cell}`` of the page, which is how the build of the pages finds it."""
+    outputs, _ = _record(tmp_path, "```{code-cell} bash\necho hi\n```\n\n```{code-cell}\nprint(1)\n```\n")
+
+    assert [(item.index, item.output) for item in outputs] == [(1, "1")]
+
+
+def test_a_cell_that_fails_is_recorded_with_its_error_and_fails_the_run(tmp_path: Path) -> None:
+    """The failed cell is in the record with its error, the cells after it are too, and the run fails."""
+    outputs, error = _record(
+        tmp_path, "```{code-cell}\nprint('before')\n1 / 0\n```\n\n```{code-cell}\nprint('after')\n```\n"
+    )
+
+    assert error is not None
+    assert "ZeroDivisionError: division by zero" in str(error)
+    assert [(item.output, item.error) for item in outputs] == [
+        ("before", "ZeroDivisionError: division by zero"),
+        ("after", None),
+    ]
+
+
+def test_a_cell_that_is_meant_to_fail_is_no_failure(tmp_path: Path) -> None:
+    """A ``# raises Name`` comment before a statement says it is meant to, as in the run of the pages."""
+    outputs, error = _record(tmp_path, "```{code-cell}\n# raises ZeroDivisionError\n1 / 0\nprint('on')\n```\n")
+
+    assert error is None
+    assert [(item.output, item.error) for item in outputs] == [("on", None)]
+
+
+def test_the_hash_of_a_cell_ignores_the_space_at_the_ends_of_its_lines_and_around_it() -> None:
+    """The build of the pages hashes the same text (``app/tests/unit/docs-convert.test.ts`` holds the value)."""
+    assert cell_hash("a = 1  \nb = 2\n\n") == cell_hash("\na = 1\nb = 2")
+    assert cell_hash("a = 1\nb = 2") != cell_hash("a = 1\nb = 3")
+    # the build of the pages hashes the same text: this value is held by tests/unit/docs-outputs.test.ts
+    assert cell_hash("print(1)\n") == "d287bb7f9d15abdc"
+
+
+def test_the_outputs_are_one_document_keyed_by_page() -> None:
+    """The document the build of the pages reads."""
+    document = outputs_document(
+        [
+            CellOutput("a.md", 0, 3, "h0", "x"),
+            CellOutput("a.md", 2, 9, "h2", "", "E: boom"),
+            CellOutput("b.md", 0, 1, "h", "y"),
+        ]
+    )
+
+    assert document == {
+        "version": 1,
+        "pages": {
+            "a.md": [
+                {"index": 0, "line": 3, "hash": "h0", "output": "x", "error": None},
+                {"index": 2, "line": 9, "hash": "h2", "output": "", "error": "E: boom"},
+            ],
+            "b.md": [{"index": 0, "line": 1, "hash": "h", "output": "y", "error": None}],
+        },
+    }
+
+
 # --- running the samples (remote) -----------------------------------------------------------------------------------
 
 #: blocks that are not run, by page and a piece of their code, with the reason
@@ -1075,36 +1178,93 @@ def _statements(sample: Sample) -> Iterator[tuple[ast.stmt, str | None]]:
         yield statement, expected
 
 
-def _run_page(path: Path) -> None:
+@dataclass(frozen=True)
+class CellOutput:
+    """What one ``{code-cell}`` printed when the page ran: where it is on the page, a hash of its code, and the text."""
+
+    page: str
+    index: int
+    line: int
+    code_hash: str
+    output: str
+    error: str | None = None
+
+
+def cell_hash(code: str) -> str:
+    """Hash the code of a cell as the build of the pages does (``app/modules/docs/convert.ts``): trimmed, sha256."""
+    normal = "\n".join(line.rstrip() for line in code.strip("\n").split("\n"))
+    return hashlib.sha256(normal.encode("utf8")).hexdigest()[:16]
+
+
+def _run_page(path: Path, *, outputs: list[CellOutput] | None = None, key: str | None = None) -> None:  # noqa: C901
+    """Run the Python blocks of a page in order in one namespace; with ``outputs``, record what each cell printed."""
     import polars as pl  # noqa: PLC0415
 
-    key = _page_namespace_key(path)
+    key = key or _page_namespace_key(path)
     if key in PAGES_NOT_RUN:
         pytest.skip(PAGES_NOT_RUN[key])
     namespace: dict[str, Any] = {"__name__": "__docs__"}
     failures = []
-    for sample in (s for s in _samples(path) if s.kind == "python"):
-        reason = next((why for (page, piece), why in NOT_RUN.items() if page == key and piece in sample.code), None)
+    page = path.relative_to(DOCS).as_posix() if path.is_relative_to(DOCS) else path.name
+    cells = 0
+    for sample in _samples(path):
+        # the place of a cell on its page counts every ``{code-cell}``, of any language, as the build of the pages does
+        index = cells
+        cells += sample.cell
+        if sample.kind != "python":
+            continue
+        reason = next((why for (page_, piece), why in NOT_RUN.items() if page_ == key and piece in sample.code), None)
         if reason:
             continue
-        for statement, expected in _statements(sample):
+        stdout = io.StringIO()
+        shown: str | None = None
+        failed: str | None = None
+        statements = list(_statements(sample))
+        last = statements[-1][0] if statements else None
+        for statement, expected in statements:
             module = ast.Module([statement], [])
             if isinstance(statement, ast.Expr):  # keep the value of an expression, as a notebook cell does
                 assign = ast.Assign([ast.Name("_", ast.Store())], statement.value)
                 module = ast.Module([ast.copy_location(assign, statement)], [])
             ast.fix_missing_locations(module)
             try:
-                with pl.Config(tbl_cols=-1, tbl_width_chars=1000):
+                with pl.Config(tbl_cols=-1, tbl_width_chars=1000), contextlib.redirect_stdout(stdout):
                     exec(compile(module, sample.where, "exec"), namespace)  # noqa: S102
             except Exception as error:  # noqa: BLE001
                 if expected is not None and type(error).__name__ == expected:
                     continue
-                failures.append(f"{sample.where}:{statement.lineno}: {type(error).__name__}: {str(error)[:200]}")
+                failed = f"{type(error).__name__}: {str(error)[:200]}"
+                failures.append(f"{sample.where}:{statement.lineno}: {failed}")
                 continue
             if expected is not None:
                 failures.append(f"{sample.where}:{statement.lineno}: did not raise {expected}")
             _compare_printed_table(sample, statement, namespace, failures)
+            # a notebook shows the value of the last statement of a cell, where it is an expression and not None
+            if isinstance(statement, ast.Expr) and statement is last:
+                with pl.Config(tbl_cols=-1, tbl_width_chars=200):
+                    shown = None if namespace["_"] is None else repr(namespace["_"])
+        if outputs is not None and sample.cell:
+            text = stdout.getvalue()
+            if shown is not None:
+                text += ("" if not text or text.endswith("\n") else "\n") + shown
+            outputs.append(CellOutput(page, index, sample.line, cell_hash(sample.code), text.rstrip("\n"), failed))
     assert not failures, "\n".join(failures)
+
+
+def outputs_document(outputs: list[CellOutput]) -> dict[str, Any]:
+    """Give the recorded outputs as the document the build of the pages reads, keyed by page."""
+    pages: dict[str, list[dict[str, Any]]] = {}
+    for item in outputs:
+        pages.setdefault(item.page, []).append(
+            {
+                "index": item.index,
+                "line": item.line,
+                "hash": item.code_hash,
+                "output": item.output,
+                "error": item.error,
+            },
+        )
+    return {"version": 1, "pages": pages}
 
 
 _TABLE_ROW = re.compile(r"^#\s*[│┆]")
@@ -1159,6 +1319,35 @@ def test_python_samples_run(path: Path, tmp_path: Path, monkeypatch: pytest.Monk
     """
     monkeypatch.chdir(tmp_path)
     _run_page(path)
+
+
+@pytest.mark.remote
+@pytest.mark.slow
+@pytest.mark.skipif(
+    not os.environ.get("WD_DOCS_RECORD"), reason="WD_DOCS_RECORD names the file the outputs are written to"
+)
+def test_record_the_outputs_of_the_code_cells(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run every page and write what its ``{code-cell}`` blocks print to ``$WD_DOCS_RECORD`` (GH-3419).
+
+    The file is what the build of the app's pages reads (``.docs-generated/outputs.json``, never committed). A cell
+    that fails stays in the file with its error and no output, and fails this test, as it fails
+    ``test_python_samples_run``: the job that records is the job that holds the samples (the outage rule of
+    ``docs/_ext/notebook_errors.py`` is that job's to apply).
+    """
+    monkeypatch.chdir(tmp_path)
+    target = Path(os.environ["WD_DOCS_RECORD"]).resolve()
+    outputs: list[CellOutput] = []
+    failures: list[str] = []
+    for path in _pages_with_python():
+        try:
+            _run_page(path, outputs=outputs)
+        except pytest.skip.Exception:
+            continue
+        except AssertionError as error:
+            failures.append(str(error))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(outputs_document(outputs), indent=1, ensure_ascii=False) + "\n", encoding="utf8")
+    assert not failures, "\n".join(failures)
 
 
 #: the commands that are not run, by a piece of the line, with the reason

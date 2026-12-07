@@ -107,7 +107,7 @@ describe('the icon of the app (GH-3431)', () => {
   })
 
   it('shows, in the header and the footer of the app and of the widget, and on the page of the API reference, files of public/', () => {
-    const sources = ['app/components/AppHeader.vue', 'app/components/AppFooter.vue', 'app/pages/widget.vue', 'server/routes/docs.ts']
+    const sources = ['app/components/AppHeader.vue', 'app/components/AppFooter.vue', 'app/pages/widget.vue', 'server/routes/docs/rest-api/reference.ts']
     for (const source of sources) {
       const text = readFileSync(join(APP, source), 'utf8')
       const hrefs = [...text.matchAll(/(?:<img src|<link rel="icon"[^>]*?href)="(\/[^"]+)"/g)].map(match => match[1]!)

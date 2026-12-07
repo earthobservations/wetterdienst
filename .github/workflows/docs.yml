@@ -5,6 +5,9 @@ name: Docs
 # (they fetch from the providers, which tests/test_docs_samples.py does under the `remote` marker and the
 # Read the Docs build does as it renders): it holds the structure, so a toctree that names a page that is
 # not there, a link to an anchor that does not exist, an orphaned page or a directive that fails is an error.
+# The pages are converted for the app as well (GH-3419), from the same Markdown, and held to the same: the second job
+# generates what the code makes (the API reference, the glossary) and converts every page, and a link, an anchor, a
+# `{term}`, a `{ref}`, a generated page or a toctree that does not resolve is an error there too.
 on:
   pull_request:
     branches: [ main ]
@@ -12,7 +15,14 @@ on:
       - 'docs/**'
       - 'tests/test_docs_notebook_errors.py'
       - 'tests/test_docs_provider_licenses.py'
+      - 'tests/test_docs_generate.py'
+      - 'tests/test_docs_samples.py'
       - 'tests/conftest.py'
+      - 'app/modules/docs/**'
+      - 'app/tests/unit/docs-*.test.ts'
+      - 'app/tests/fixtures/docs-outputs.json'
+      - 'app/content.config.ts'
+      - 'app/pnpm-lock.yaml'
       - 'README.md'
       - 'CHANGELOG.md'
       - 'LICENSE.md'
@@ -26,7 +36,14 @@ on:
       - 'docs/**'
       - 'tests/test_docs_notebook_errors.py'
       - 'tests/test_docs_provider_licenses.py'
+      - 'tests/test_docs_generate.py'
+      - 'tests/test_docs_samples.py'
       - 'tests/conftest.py'
+      - 'app/modules/docs/**'
+      - 'app/tests/unit/docs-*.test.ts'
+      - 'app/tests/fixtures/docs-outputs.json'
+      - 'app/content.config.ts'
+      - 'app/pnpm-lock.yaml'
       - 'README.md'
       - 'CHANGELOG.md'
       - 'LICENSE.md'
@@ -79,6 +96,14 @@ jobs:
       - name: Test the table of licences
         run: uv run --group docs pytest tests/test_docs_provider_licenses.py
 
+      # the generator of the pages the app converts, and the functions of the extensions it shares with Sphinx
+      # (of tests/test_docs_samples.py only the tests of the recording: the others need the extras of the REST API and the MCP
+      # server, which the docs group has not, and run in the offline selection of tests.yml)
+      - name: Test the generated pages and the recording of the outputs of the cells
+        run: >-
+          uv run --group docs pytest tests/test_docs_generate.py tests/test_docs_samples.py -m "not remote"
+          -k "test_docs_generate or the_recording or a_cell_that or the_hash_of_a_cell or the_outputs_are_one_document"
+
       - name: Build
         run: uv run --group docs sphinx-build --builder html --fail-on-warning --keep-going -D nb_execution_mode=off docs docs/_build/html
 
@@ -89,6 +114,50 @@ jobs:
       # Read the Docs lets pass.
       - name: Build the LaTeX source, as the PDF of Read the Docs is made from it
         run: uv run --group docs sphinx-build --builder latex -D nb_execution_mode=off docs docs/_build/latex
+
+  converter:
+    name: Convert the pages for the app, links and anchors are errors
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Acquire sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          python-version: ${{ env.PYTHON }}
+
+      - name: Install project and the docs group
+        run: uv sync --group docs
+
+      # the API reference (griffe) and the pages of the extensions' tables, into .docs-generated/, which Git ignores
+      - name: Generate the pages the code makes
+        run: uv run poe docs:generate
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+        with:
+          package_json_file: app/package.json
+
+      - name: Install dependencies
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      # every page of docs/: toctrees, links, anchors, `{term}`, `{ref}`, generated pages. WD_DOCS_STRICT makes the pages that
+      # ask for a generated page one that is not there a failure as well (the tests of the app, which have none, do not)
+      - name: Convert every page and check it
+        working-directory: app
+        env:
+          WD_DOCS_STRICT: '1'
+        run: pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts tests/unit/docs-convert.test.ts tests/unit/docs-outputs.test.ts
 
   linkcheck:
     name: Check the external links
