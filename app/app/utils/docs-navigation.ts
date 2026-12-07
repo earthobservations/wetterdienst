@@ -8,6 +8,8 @@ export interface DocsNavNode {
   title: string
   path: string
   children?: DocsNavNode[]
+  /** The page is the own page of the group it stands first in (a caption of one page that has a toctree: `Data`), which the sidebar names "Overview" */
+  own?: true
 }
 
 /** A caption of a root toctree and the pages under it */
@@ -18,6 +20,16 @@ export interface DocsNavGroup {
 
 /** Where the navigation is published: a file of the server, like the `.md` of the pages */
 export const DOCS_NAVIGATION_URL = '/docs-navigation.json'
+
+/**
+ * What the navigation file holds, whatever the server answered: the groups if it is an array of them, else none. A missing file is
+ * answered by the app's own shell with a 200 (a single-page app), which is HTML, not a list; a page then has no sidebar and still reads.
+ */
+export function asNavigation(value: unknown): DocsNavGroup[] {
+  if (!Array.isArray(value))
+    return []
+  return value.filter((group): group is DocsNavGroup => typeof group?.caption === 'string' && Array.isArray(group.children))
+}
 
 /** Swagger UI is a route of the server, not a page of this app (the home page links it; it is not listed in the tree) */
 export const REST_REFERENCE = '/docs/rest-api/reference'
@@ -63,23 +75,30 @@ export function openChain(groups: readonly DocsNavGroup[], path: string): { grou
 
 /** What `UContentNavigation` shows: the caption of a group, and a page with pages below it, as an item that opens; the page itself is the first entry below it */
 export interface DocsNavItem {
-  title: string
-  path: string
+  'title': string
+  'path': string
   /** `false` for a group or page that is closed on the first rendering; `UContentNavigation` opens every other one */
-  defaultOpen?: boolean
-  children?: DocsNavItem[]
+  'defaultOpen'?: boolean
+  'children'?: DocsNavItem[]
   /** A link of the page itself: only the page at this very route is the current one (`aria-current="page"`), not the pages below it */
-  exact?: boolean
+  'exact'?: boolean
+  /** The name of a link whose visible text ("Overview") does not say of what; it contains the visible text (WCAG 2.5.3) */
+  'aria-label'?: string
 }
 
-function itemOf(node: DocsNavNode, path: string): DocsNavItem {
+/** The entry of a group's own page, which the group's button already names: "Overview", named in full for assistive technology */
+function ownEntry(node: DocsNavNode, group: string): DocsNavItem {
+  return { 'title': 'Overview', 'path': node.path, 'exact': true, 'aria-label': `Overview of ${group}` }
+}
+
+function itemOf(node: DocsNavNode, path: string, group: string): DocsNavItem {
   if (!node.children?.length)
-    return { title: node.title, path: node.path, exact: true }
+    return node.own ? ownEntry(node, group) : { title: node.title, path: node.path, exact: true }
   return {
     title: node.title,
     path: `${node.path}#group`,
     defaultOpen: trail([node], path) !== null,
-    children: [{ title: node.title, path: node.path, exact: true }, ...node.children.map(child => itemOf(child, path))],
+    children: [ownEntry(node, node.title), ...node.children.map(child => itemOf(child, path, node.title))],
   }
 }
 
@@ -90,7 +109,7 @@ export function navigationItems(groups: readonly DocsNavGroup[], path: string): 
     title: group.caption,
     path: `#${group.caption}`,
     defaultOpen: index === open,
-    children: group.children.map(node => itemOf(node, path)),
+    children: group.children.map(node => itemOf(node, path, group.caption)),
   }))
 }
 

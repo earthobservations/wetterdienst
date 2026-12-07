@@ -1,6 +1,6 @@
 import type { DocsNavGroup } from '../../app/utils/docs-navigation'
 import { describe, expect, it } from 'vitest'
-import { DOCS_NAVIGATION_URL, navigationItems, neighbours, openChain, REST_REFERENCE, SERVER_ROUTES, swaggerDeepLink, walkOrder } from '../../app/utils/docs-navigation'
+import { asNavigation, DOCS_NAVIGATION_URL, navigationItems, neighbours, openChain, REST_REFERENCE, SERVER_ROUTES, swaggerDeepLink, walkOrder } from '../../app/utils/docs-navigation'
 
 // The navigation of the documentation (GH-3419): the groups of the toctrees' captions, which of them is open for a page, and the pages
 // before and after it in the walk. Swagger UI is a page of the server, not in it.
@@ -11,7 +11,7 @@ const GROUPS: DocsNavGroup[] = [
   {
     caption: 'Data',
     children: [
-      { title: 'Data', path: '/docs/data' },
+      { title: 'Data', path: '/docs/data', own: true },
       {
         title: 'Providers',
         path: '/docs/data/provider',
@@ -68,11 +68,30 @@ describe('the items of the navigation', () => {
     expect(opened(navigationItems(GROUPS, '/docs/nowhere'))).toEqual(['Get started: closed', 'Reference: closed', 'Data: closed'])
   })
 
-  it('show a page with pages below it as an item that opens, with the page itself first below it, and a page without as a link, which is the current page only at its own route', () => {
+  it('show a page with pages below it as an item that opens, with the page itself first below it as "Overview", and a page without as a link', () => {
     const providers = navigationItems(GROUPS, '/docs')[2]!.children![1]!
-    expect(providers.children!.map(child => child.title)).toEqual(['Providers', 'DWD', 'NOAA'])
-    expect(providers.children![0]).toEqual({ title: 'Providers', path: '/docs/data/provider', exact: true })
+    expect(providers.children!.map(child => child.title)).toEqual(['Overview', 'DWD', 'NOAA'])
+    expect(providers.children![0]).toEqual({ 'title': 'Overview', 'path': '/docs/data/provider', 'exact': true, 'aria-label': 'Overview of Providers' })
     expect(navigationItems(GROUPS, '/docs')[0]!.children![1]).toEqual({ title: 'Quickstart', path: '/docs/usage/quickstart', exact: true })
+  })
+
+  it('name the own page of a group "Overview", in full for assistive technology, where the file marks it so; the walk keeps its title', () => {
+    expect(navigationItems(GROUPS, '/docs')[2]!.children![0]).toEqual({ 'title': 'Overview', 'path': '/docs/data', 'exact': true, 'aria-label': 'Overview of Data' })
+    expect(walkOrder(GROUPS).find(page => page.path === '/docs/data')!.title).toBe('Data')
+  })
+})
+
+describe('the navigation file as the server answered it', () => {
+  it('is the groups where it is a list of them', () => {
+    expect(asNavigation(GROUPS)).toEqual(GROUPS)
+  })
+
+  it('is none where it is HTML (the shell answers a missing file with a 200), a message, nothing, or a list of something else', () => {
+    expect(asNavigation('<!DOCTYPE html><html></html>')).toEqual([])
+    expect(asNavigation({ statusCode: 404 })).toEqual([])
+    expect(asNavigation(null)).toEqual([])
+    expect(asNavigation(undefined)).toEqual([])
+    expect(asNavigation([1, null, { caption: 3 }, { caption: 'x' }, GROUPS[0]])).toEqual([GROUPS[0]])
   })
 })
 

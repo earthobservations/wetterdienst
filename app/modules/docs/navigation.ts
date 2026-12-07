@@ -63,10 +63,10 @@ export function buildNavigation(
     if (!children.length)
       continue
     const only = children.length === 1 ? children[0]! : undefined
-    // a group of one page that has pages of its own is that page's group: the page first, then what it names
+    // a group of one page that has pages of its own is that page's group: the page first (marked `own`, as the sidebar names it), then what it names
     groups.push({
       caption: toctree.caption ?? home!.title,
-      children: only?.children?.length ? [{ title: only.title, path: only.path }, ...only.children] : children,
+      children: only?.children?.length ? [{ title: only.title, path: only.path, own: true }, ...only.children] : children,
     })
   }
 

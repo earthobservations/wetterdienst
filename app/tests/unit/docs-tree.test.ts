@@ -147,6 +147,13 @@ describe('all of docs/', () => {
         ['Concepts', '/docs/usage/concepts'],
         ['Choose your surface', '/docs/usage'],
       ])
+      // the placement the toctrees give: the web app a guide, the library's index "Generated reference", the data overview "Providers at a glance",
+      // and Data's own page first in its group, marked as such so that the sidebar can name it "Overview"
+      const titles = (caption: string) => navigation.find(group => group.caption === caption)!.children.map(node => [node.title, node.path])
+      expect(titles('Guides')).toContainEqual(['Web app', '/docs/usage/app'])
+      expect(titles('Reference')).not.toContainEqual(['Web app', '/docs/usage/app'])
+      expect(titles('Reference')).toContainEqual(['Generated reference', '/docs/library'])
+      expect(navigation[3]!.children.slice(0, 2)).toEqual([{ title: 'Data', path: '/docs/data', own: true }, { title: 'Providers at a glance', path: '/docs/data/overview' }])
       // the group that is open for the home, a page of usage, a network and a resolution
       const chain = (path: string) => openChain(navigation, path)
       expect(chain('/docs')).toEqual({ group: 0, ancestors: [] })

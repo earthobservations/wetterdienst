@@ -24,11 +24,10 @@ Types of changes:
   browsers without JavaScript and the links of the documentation's own pages to Read the Docs
   lead there instead, which stays online until the cut-over. The page of a provider's network
   has an "Open in explorer" button, and the explorer, the glossary and the providers each link to
-  their page. `/llms.txt` and `/llms-full.txt` are not served yet (GH-3419)
-- `[Documentation]` The documentation's sidebar has six groups, named as the toctrees of the
-  pages name them (Get started, Guides, Reference, Data, Run and fix, Project), and opens only the
-  group of the page you are on and the pages on the way to it; the others stay closed until you
-  open them. The previous and next links follow the same order (GH-3419)
+  their page. The sidebar is grouped like the documentation's chapters (Get started, Guides,
+  Reference, Data, Run and fix, Project) and opens only the group of the page you are on and the
+  pages on the way to it, with that page in view; the previous and next links follow the same
+  order. `/llms.txt` and `/llms-full.txt` are not served yet (GH-3419)
 - `[Places]` Up to ten saved places, which every station picker (forecast, explorer, station history,
   climate stripes) and "Ask the weather" offer as a dropdown: save the station or town shown, rename,
   reorder, choose the default and remove entries. A saved station of the tool's own network is picked

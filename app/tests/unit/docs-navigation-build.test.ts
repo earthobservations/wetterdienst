@@ -62,7 +62,7 @@ describe('buildNavigation', () => {
   it('makes the group of a caption that has one page with pages of its own that page first and what it names after it, down to a resolution', () => {
     const data = groups[2]!
     expect(data.children.map(node => node.title)).toEqual(['Data', 'Overview of the data', 'Providers'])
-    expect(data.children[0]).toEqual({ title: 'Data', path: '/docs/data' })
+    expect(data.children[0]).toEqual({ title: 'Data', path: '/docs/data', own: true })
     const dwd = data.children[2]!.children![0]!
     expect(dwd).toMatchObject({ title: 'DWD', path: '/docs/data/provider/dwd' })
     expect(dwd.children).toEqual([{

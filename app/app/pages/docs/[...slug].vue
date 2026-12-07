@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from '@nuxt/content'
 import type { ContentSurroundLink } from '@nuxt/ui'
-import type { DocsNavGroup } from '~/utils/docs-navigation'
 
 // A page of the documentation (GH-3419): a file of `../docs`, converted by `modules/docs` and rendered by Nuxt Content. The navigation is
 // the toctrees of `docs/` (`/docs-navigation.json`: the captions of the root's toctrees are its groups), the table of contents the page's
@@ -23,26 +22,53 @@ const { data: page } = await useAsyncData(() => `docs:${path.value}`, () => isSe
 if (!page.value && !isServerRoute.value)
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 
-const { data: groups } = await useAsyncData('docs:navigation', () => $fetch<DocsNavGroup[]>(DOCS_NAVIGATION_URL))
+// the file is asked for with the build's id, so that a deploy that changes the toctrees is not served the sidebar of the one before from the
+// browser's cache (the server keeps its hour); a file that is not a list (the app's shell, which answers a missing file with a 200) is no sidebar
+const { app: { buildId } } = useRuntimeConfig()
+const { data: groups } = await useAsyncData('docs:navigation', () => $fetch<unknown>(`${DOCS_NAVIGATION_URL}?v=${encodeURIComponent(buildId)}`, { responseType: 'json' }), { transform: asNavigation, default: () => [] })
 
-// only the group of the current page, and the pages on the way to it, are open; the rest are closed until the reader opens them
-const tree = computed(() => navigationItems(groups.value ?? [], path.value) as ContentNavigationItem[])
-// `UContentNavigation` takes what is open from its items when it is made, so a new page that is in another group (or on another branch of
-// the tree) makes it anew; a page of the same branch keeps what the reader has opened and closed
-const openKey = computed(() => {
-  const chain = openChain(groups.value ?? [], path.value)
-  return chain ? [chain.group, ...chain.ancestors].join('|') : ''
-})
+// only the group of the current page, and the pages on the way to it, are open; the rest are closed until the reader opens them. A page is
+// a new instance with every address (the sidebar is made anew), so what the reader opened by hand does not outlast the page
+const tree = computed(() => navigationItems(groups.value, path.value) as ContentNavigationItem[])
 
-// the previous and next page are those of the walk of the toctrees, with the description of each from the page
-const around = computed(() => neighbours(groups.value ?? [], path.value))
-const { data: surround } = await useAsyncData(`docs:surround`, async () => {
+// the previous and next page are those of the walk of the toctrees, with the description of each from the page. The key is the page's own:
+// a page is a new instance with every address, and a fixed key would hand it the entry of the page before (its "Next" would be itself)
+const around = computed(() => neighbours(groups.value, path.value))
+const { data: surround } = await useAsyncData(() => `docs:surround:${path.value}`, async () => {
   const [before, after] = around.value
   const paths = [before?.path, after?.path].filter((value): value is string => !!value)
   const described = paths.length ? await queryCollection('docs').where('path', 'IN', paths).select('path', 'description').all() : []
   const link = (page: { title: string, path: string } | null) => page ? { ...page, description: described.find(row => row.path === page.path)?.description } : undefined
   return [link(before), link(after)] as ContentSurroundLink[]
-}, { watch: [path] })
+})
+
+// the current page is in view in the sidebar, which on a deep page (a resolution of a provider's network) is longer than the window. Only
+// the sidebar is scrolled: `scrollIntoView` would scroll the window as well, which it is not asked to
+// (the groups that are open are drawn a frame or two after the page, and open with an animation of 200 ms, so the link is looked for for
+// a few frames and put in view again when the groups have settled)
+function placeCurrentLink(): boolean {
+  const link = document.querySelector('aside [aria-current="page"]')
+  const aside = link?.closest('aside')
+  if (!link || !aside)
+    return false
+  // the part of the sidebar the reader sees: the sidebar's box can reach below the window's edge (it is laid out below the header, with room)
+  const inner = aside.getBoundingClientRect()
+  const top = Math.max(inner.top, 0)
+  const bottom = Math.min(inner.bottom, window.innerHeight) - 24
+  const at = link.getBoundingClientRect()
+  if (at.top < top)
+    aside.scrollTop -= top - at.top
+  else if (at.bottom > bottom)
+    aside.scrollTop += at.bottom - bottom
+  return true
+}
+function showCurrentLink(frames = 30) {
+  if (placeCurrentLink())
+    setTimeout(placeCurrentLink, 400)
+  else if (frames > 0)
+    requestAnimationFrame(() => showCurrentLink(frames - 1))
+}
+onMounted(() => showCurrentLink())
 
 // a page of a network (`/docs/data/provider/dwd/observation`) opens the explorer on it, where the app has that provider and network
 // (the providers are asked for on those pages only: no other page of the documentation needs them, and none needs the backend)
@@ -72,7 +98,7 @@ useHead({ title: () => page.value?.title ?? 'Documentation' })
 useSeoMeta({ description: () => page.value?.description })
 
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
-const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
+const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', navigation: 'Documentation', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 const toast = useToast()
 const copied = ref(false)
@@ -95,7 +121,7 @@ async function copyMarkdown() {
     <UPage>
       <template #left>
         <UPageAside>
-          <UContentNavigation :key="openKey" :navigation="tree" highlight />
+          <UContentNavigation :navigation="tree" :aria-label="WORDS.navigation" highlight />
         </UPageAside>
       </template>
 
@@ -142,7 +168,7 @@ async function copyMarkdown() {
         <UCollapsible class="mb-6 lg:hidden">
           <UButton color="neutral" variant="outline" block trailing-icon="i-ph-caret-down" :label="WORDS.menu" />
           <template #content>
-            <UContentNavigation :key="openKey" :navigation="tree" highlight class="pt-2" />
+            <UContentNavigation :navigation="tree" :aria-label="WORDS.navigation" highlight class="pt-2" />
           </template>
         </UCollapsible>
         <ContentRenderer :value="page" />
@@ -151,7 +177,7 @@ async function copyMarkdown() {
       </UPageBody>
 
       <template v-if="links.length" #right>
-        <UContentToc :links="links" :title="WORDS.toc" highlight />
+        <UContentToc :links="links" :title="WORDS.toc" :aria-label="WORDS.toc" highlight />
       </template>
     </UPage>
   </div>
