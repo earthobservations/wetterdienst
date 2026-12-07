@@ -89,6 +89,9 @@ overrides:
   # ~8.21.0, which admits only the vulnerable 8.21 line, and has no newer release. The lock file holds 8.23.0 for the other copy already.
   # Drop this once engine.io-client admits 8.23.
   ws@>=8.0.0 <8.23.0: ^8.23.0
+  # zod 3 (@nuxt/content asks for ^3.25.76: the schema of a collection's front matter, checked when the pages are indexed at build time),
+  # GHSA-mrhx-c7xc-m3w5: memory exhaustion by oversized constrained collections; fixed in 4.6.6 only, there is no 3.x fix.
+  zod@<4.6.6: ^4.6.6
 
 # Lifecycle scripts of dependencies: none runs. pnpm 11 blocks them unless a package is named
 # here, and fails the install (strictDepBuilds) for one that is named nowhere, so a new
