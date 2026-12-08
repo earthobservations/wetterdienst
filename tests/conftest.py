@@ -935,7 +935,7 @@ def metadata() -> dict:
             "name": "wetterdienst",
             "version": info.version,
             "repository": "https://github.com/earthobservations/wetterdienst",
-            "documentation": "https://wetterdienst.readthedocs.io",
+            "documentation": "https://wetterdienst.eobs.org/docs",
         },
         "provider": {
             "attribution": "Source: Deutscher Wetterdienst",

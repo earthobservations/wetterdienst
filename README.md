@@ -9,7 +9,6 @@
 
 <p align="center">
   <a href="https://github.com/earthobservations/wetterdienst/actions?workflow=Tests"><img src="https://github.com/earthobservations/wetterdienst/actions/workflows/tests.yml/badge.svg?branch=main" alt="CI status"/></a>
-  <a href="https://wetterdienst.readthedocs.io/en/latest/?badge=latest"><img src="https://readthedocs.org/projects/wetterdienst/badge/?version=latest" alt="Documentation status"/></a>
   <a href="https://app.codecov.io/gh/earthobservations/wetterdienst"><img src="https://codecov.io/gh/earthobservations/wetterdienst/branch/main/graph/badge.svg?flag=offline" alt="Code coverage"/></a>
   <br/>
   <a href="https://pypi.org/project/wetterdienst/"><img src="https://img.shields.io/pypi/v/wetterdienst.svg" alt="PyPI version"/></a>
@@ -34,8 +33,8 @@
 > This library is a work in progress!
 > Breaking changes should be expected until a 1.0 release, so version pinning is recommended.
 > What 1.0 promises, and what to change to upgrade, is in
-> [Compatibility](https://wetterdienst.readthedocs.io/en/latest/usage/compatibility.html) and
-> [Migrating from 0.139.0](https://wetterdienst.readthedocs.io/en/latest/usage/migrating.html).
+> [Compatibility](https://wetterdienst.eobs.org/docs/usage/compatibility) and
+> [Migrating from 0.139.0](https://wetterdienst.eobs.org/docs/usage/migrating).
 
 Wetterdienst gives you weather, climate and hydrology data from 22 national services through one
 interface: one way to find a station, one way to ask for values, one shape of result. It is a
@@ -80,7 +79,7 @@ Prefer Docker? The image ships with most of the extras:
 docker run -ti ghcr.io/earthobservations/wetterdienst wetterdienst --version
 ```
 
-See the [Docker](https://wetterdienst.readthedocs.io/en/latest/usage/docker.html) chapter for
+See the [Docker](https://wetterdienst.eobs.org/docs/usage/docker) chapter for
 running the REST API and the app from the image.
 
 ## Examples
@@ -95,7 +94,7 @@ three ways, from Python, the command line and the REST API.
 whole process and are also read from `WD_*` variables. `Options` are a request's: how its values come
 back, and how far a station may be to be interpolated from. They are also read from `WD_TS_*`
 variables. Each is written out here at its default, so you see what can be turned; leave out what you
-do not need. [Settings and options](https://wetterdienst.readthedocs.io/en/latest/usage/settings.html)
+do not need. [Settings and options](https://wetterdienst.eobs.org/docs/usage/settings)
 lists all of them.
 
 ```python
@@ -236,7 +235,7 @@ claude mcp add --transport http wetterdienst https://wetterdienst.eobs.org/mcp/v
 
 Then ask in words: "How much did it rain at Zinnwald-Georgenfeld on 12 August 2002?" Other clients take
 the URL as a streamable-HTTP server, see the
-[MCP server](https://wetterdienst.readthedocs.io/en/latest/usage/mcp.html) chapter.
+[MCP server](https://wetterdienst.eobs.org/docs/usage/mcp) chapter.
 
 ### Between stations
 
@@ -273,7 +272,7 @@ and `--longitude` (or `--station`), `--elevation`, and the options above as flag
 `--num-additional-stations`.
 
 More in [examples](https://github.com/earthobservations/wetterdienst/tree/main/examples) and in the
-[quickstart](https://wetterdienst.readthedocs.io/en/latest/usage/quickstart.html).
+[quickstart](https://wetterdienst.eobs.org/docs/usage/quickstart).
 
 ## What we support
 
@@ -308,37 +307,37 @@ parameter means the same thing whichever service reports it: `temperature_air_me
 air temperature at 2 m, converted to the same unit, everywhere.
 
 Licenses and usage requirements differ per provider: see the table of
-[licences and credit lines](https://wetterdienst.readthedocs.io/en/latest/data/provider/licenses.html) before you publish
-anything built on them. The [data](https://wetterdienst.readthedocs.io/en/latest/data/index.html) chapter also lists
+[licences and credit lines](https://wetterdienst.eobs.org/docs/data/provider/licenses) before you publish
+anything built on them. The [data](https://wetterdienst.eobs.org/docs/data) chapter also lists
 every dataset and parameter per provider.
 
 
 ## Where to start
 
-Documentation: [wetterdienst.readthedocs.io](https://wetterdienst.readthedocs.io/en/latest/)
+Documentation: [wetterdienst.eobs.org/docs](https://wetterdienst.eobs.org/docs)
 
 - **Install and make a first call** (Python, command line, REST API, assistant, app):
-  [Quickstart](https://wetterdienst.readthedocs.io/en/latest/usage/quickstart.html), and
-  [Concepts](https://wetterdienst.readthedocs.io/en/latest/usage/concepts.html) for the words.
-- **Python**: [Python API](https://wetterdienst.readthedocs.io/en/latest/usage/python-api.html),
+  [Quickstart](https://wetterdienst.eobs.org/docs/usage/quickstart), and
+  [Concepts](https://wetterdienst.eobs.org/docs/usage/concepts) for the words.
+- **Python**: [Python API](https://wetterdienst.eobs.org/docs/usage/python-api),
   [examples](https://github.com/earthobservations/wetterdienst/tree/main/examples) and
   [benchmarks](https://github.com/earthobservations/wetterdienst/tree/main/benchmarks).
-- **Command line**: [command line interface](https://wetterdienst.readthedocs.io/en/latest/usage/cli.html).
-- **REST API and MCP**: [REST API](https://wetterdienst.readthedocs.io/en/latest/usage/restapi.html),
-  [MCP server](https://wetterdienst.readthedocs.io/en/latest/usage/mcp.html).
+- **Command line**: [command line interface](https://wetterdienst.eobs.org/docs/usage/cli).
+- **REST API and MCP**: [REST API](https://wetterdienst.eobs.org/docs/usage/restapi),
+  [MCP server](https://wetterdienst.eobs.org/docs/usage/mcp).
 - **App**: [wetterdienst.eobs.org](https://wetterdienst.eobs.org/), and
-  [how to run your own](https://wetterdienst.readthedocs.io/en/latest/usage/app.html).
-- **The data**: [providers, parameters and licences](https://wetterdienst.readthedocs.io/en/latest/data/index.html),
-  [DWD weather alerts](https://wetterdienst.readthedocs.io/en/latest/data/provider/dwd/alerts/index.html),
-  [DWD storm cells](https://wetterdienst.readthedocs.io/en/latest/data/provider/dwd/storm_cells/index.html),
-  [DWD KOSTRA heavy rainfall](https://wetterdienst.readthedocs.io/en/latest/data/provider/dwd/kostra/index.html).
-- **Upgrade**: [compatibility](https://wetterdienst.readthedocs.io/en/latest/usage/compatibility.html), what
+  [how to run your own](https://wetterdienst.eobs.org/docs/usage/app).
+- **The data**: [providers, parameters and licences](https://wetterdienst.eobs.org/docs/data),
+  [DWD weather alerts](https://wetterdienst.eobs.org/docs/data/provider/dwd/alerts),
+  [DWD storm cells](https://wetterdienst.eobs.org/docs/data/provider/dwd/storm_cells),
+  [DWD KOSTRA heavy rainfall](https://wetterdienst.eobs.org/docs/data/provider/dwd/kostra).
+- **Upgrade**: [compatibility](https://wetterdienst.eobs.org/docs/usage/compatibility), what
   is stable and how a break is announced, and the
-  [migration note from 0.139.0](https://wetterdienst.readthedocs.io/en/latest/usage/migrating.html).
-- **Something fails**: [troubleshooting](https://wetterdienst.readthedocs.io/en/latest/usage/troubleshooting.html)
-  and [known issues](https://wetterdienst.readthedocs.io/en/latest/known_issues.html).
-- **Contribute**: [contribution guide](https://wetterdienst.readthedocs.io/en/latest/contribution/),
-  [changelog](https://wetterdienst.readthedocs.io/en/latest/changelog.html).
+  [migration note from 0.139.0](https://wetterdienst.eobs.org/docs/usage/migrating).
+- **Something fails**: [troubleshooting](https://wetterdienst.eobs.org/docs/usage/troubleshooting)
+  and [known issues](https://wetterdienst.eobs.org/docs/known_issues).
+- **Contribute**: [contribution guide](https://wetterdienst.eobs.org/docs/contribution),
+  [changelog](https://wetterdienst.eobs.org/docs/changelog).
 
 ## What we stand for
 

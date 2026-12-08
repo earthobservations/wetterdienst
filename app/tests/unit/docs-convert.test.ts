@@ -131,13 +131,13 @@ describe('convertMyst', () => {
     expect(bad.problems).toEqual(['usage/page.md: {term}`nothing` is no entry of the glossary'])
   })
 
-  it('resolves a link to a page of the app, to the repository, and to Read the Docs where the page is not served', () => {
+  it('resolves a link to a page of the app, to the repository, and to the source of the page in the repository where the page is not served', () => {
     const anchors = new Map([['usage/restapi.md', ['errors']], ['usage/other.md', []], ['usage/page.md', ['here']]])
     const result = convertMyst(
       '[a](restapi.md#errors) [b](../../README.md) [c](other.md) [d](#here) [e](https://example.org/x.md)\n',
       { ...base, anchorsOf: file => anchors.get(file) },
     )
-    expect(result.body).toBe('[a](/docs/usage/restapi#errors) [b](https://github.com/earthobservations/wetterdienst/blob/main/README.md) [c](https://wetterdienst.readthedocs.io/en/latest/usage/other.html) [d](#here) [e](https://example.org/x.md)\n')
+    expect(result.body).toBe('[a](/docs/usage/restapi#errors) [b](https://github.com/earthobservations/wetterdienst/blob/main/README.md) [c](https://github.com/earthobservations/wetterdienst/blob/main/docs/usage/other.md) [d](#here) [e](https://example.org/x.md)\n')
     expect(result.problems).toEqual([])
   })
 
@@ -162,6 +162,26 @@ describe('convertMyst', () => {
       'https://wetterdienst.readthedocs.io/de/latest/usage/quickstart.html',
       'https://other.readthedocs.io/en/latest/usage/quickstart.html',
       'https://notwetterdienst.readthedocs.io/en/latest/usage/quickstart.html',
+    ])
+      expect(convert(href), href).toBe(`[x](${href})\n`)
+  })
+
+  it('keeps a link to the documentation by its address in the app, where the path is a page of docs/ (the README that the home page includes links there)', () => {
+    const routes: Record<string, string> = { ...ROUTES, 'index.md': '/docs', 'usage/quickstart.md': '/docs/usage/quickstart', 'contribution/index.md': '/docs/contribution', 'data/provider/dwd/alerts/index.md': '/docs/data/provider/dwd/alerts' }
+    const convert = (href: string) => convertMyst(`[x](${href})\n`, { ...base, routeOf: file => routes[file] }).body
+    expect(convert('https://wetterdienst.eobs.org/docs/usage/quickstart')).toBe('[x](/docs/usage/quickstart)\n')
+    expect(convert('https://wetterdienst.eobs.org/docs/usage/restapi#mcp-endpoint')).toBe('[x](/docs/usage/restapi#mcp-endpoint)\n')
+    // a folder by its address, with and without the slash, and the root
+    expect(convert('https://wetterdienst.eobs.org/docs/data/provider/dwd/alerts')).toBe('[x](/docs/data/provider/dwd/alerts)\n')
+    expect(convert('https://wetterdienst.eobs.org/docs/contribution/')).toBe('[x](/docs/contribution)\n')
+    expect(convert('https://wetterdienst.eobs.org/docs')).toBe('[x](/docs)\n')
+    // not a page of docs/ (Swagger UI is the REST API's own), not a page at all, or another host: left as written
+    for (const href of [
+      'https://wetterdienst.eobs.org/docs/rest-api/reference',
+      'https://wetterdienst.eobs.org/docs/usage/missing',
+      'https://wetterdienst.eobs.org/docsx',
+      'https://wetterdienst.eobs.org/stripes',
+      'https://other.eobs.org/docs/usage/quickstart',
     ])
       expect(convert(href), href).toBe(`[x](${href})\n`)
   })

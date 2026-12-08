@@ -74,7 +74,7 @@ Two units: a `.service` that says *what* to run and a `.timer` that says *when*.
 ```ini
 [Unit]
 Description=Acquire weather data with wetterdienst
-Documentation=https://wetterdienst.readthedocs.io/
+Documentation=https://wetterdienst.eobs.org/docs
 After=network-online.target
 Wants=network-online.target
 

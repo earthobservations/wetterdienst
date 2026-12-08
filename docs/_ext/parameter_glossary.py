@@ -1,27 +1,21 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Sphinx extension rendering the canonical parameter table as a glossary.
+"""The canonical parameter table as the glossary of ``docs/data/parameters.md``.
 
-Provides a ``parameter-glossary`` directive so ``docs/data/parameters.md`` builds the glossary from
-``wetterdienst.metadata.parameter_table`` at build time. Every canonical name becomes a ``term``
-target, which provider metadata tables link to with the MyST term role, {term}`name`.
+The ``parameter-glossary`` directive of that page is the text of ``parameter_glossary_markdown``, made from
+``wetterdienst.metadata.parameter_table``: a heading for each canonical name, which is the target the ``{term}`` links
+of the provider metadata tables go to. ``aggregation_definitions_markdown`` and ``timestamp_position_definitions_markdown``
+write the one-line definition of every member of the two closed sets of the answers (``AGGREGATION_DEFINITIONS``,
+``TIMESTAMP_POSITION_DEFINITIONS``) as the tables of the same page, so that the page says what the code says.
 
-The directives ``aggregation-definitions`` and ``timestamp-position-definitions`` render the one-line definition of
-every member of the two closed sets of the answers (``AGGREGATION_DEFINITIONS``, ``TIMESTAMP_POSITION_DEFINITIONS``) as
-the tables of ``docs/data/parameters.md``, so that the page says what the code says. Nothing generated is committed.
-
-The text of each is made by a function that knows nothing of Sphinx (``glossary_entries`` with ``glossary_myst`` and
-``parameter_glossary_markdown``, ``aggregation_definitions_markdown``, ``timestamp_position_definitions_markdown``), so that
-the generator of the app's pages (``docs/_gen/generate.py``, GH-3419) writes what the Sphinx build parses. The glossary
-keeps its MyST form for Sphinx, which makes the ``term`` targets the ``{term}`` role needs; the app has headings.
+The generator of the app's pages (``docs/_gen/generate.py``, GH-3419) writes them to ``.docs-generated/``; nothing
+generated is committed.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
-
-from sphinx.util.docutils import SphinxDirective
+from typing import TYPE_CHECKING
 
 from wetterdienst.metadata.parameter_table import AGGREGATION_DEFINITIONS, PARAMETER_TABLE
 from wetterdienst.model.metadata import TIMESTAMP_POSITION_DEFINITIONS
@@ -35,9 +29,6 @@ from wetterdienst.options import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
-
-    from docutils import nodes
-    from sphinx.application import Sphinx
 
 
 @dataclass(frozen=True)
@@ -105,18 +96,6 @@ def glossary_entries() -> list[GlossaryEntry]:
     return entries
 
 
-def glossary_myst(entries: Sequence[GlossaryEntry] | None = None) -> str:
-    """Write the entries as a MyST ``glossary`` block, which Sphinx turns into the ``term`` targets of the page."""
-    lines = ["```{glossary}"]
-    for entry in glossary_entries() if entries is None else entries:
-        lines.append(entry.name)
-        for paragraph in entry.paragraphs:
-            lines.append(f"  {paragraph}")
-            lines.append("")
-    lines.append("```")
-    return "\n".join(lines)
-
-
 def parameter_glossary_markdown(entries: Sequence[GlossaryEntry] | None = None) -> str:
     """Write the entries as Markdown, a heading for each name (the anchor the ``{term}`` links of the app go to)."""
     lines: list[str] = []
@@ -125,17 +104,6 @@ def parameter_glossary_markdown(entries: Sequence[GlossaryEntry] | None = None) 
         for paragraph in entry.paragraphs:
             lines += [paragraph, ""]
     return "\n".join(lines).rstrip() + "\n"
-
-
-class ParameterGlossaryDirective(SphinxDirective):
-    """Render every canonical parameter as a glossary entry."""
-
-    has_content = False
-    option_spec: ClassVar[dict] = {}
-
-    def run(self) -> list[nodes.Node]:
-        """Build the glossary from the canonical parameter table."""
-        return self.parse_text_to_nodes(glossary_myst())
 
 
 def definitions_table(header: str, definitions: Mapping[str, str]) -> str:
@@ -153,33 +121,3 @@ def aggregation_definitions_markdown() -> str:
 def timestamp_position_definitions_markdown() -> str:
     """Write the members of `timestamp_position` with their definitions, as a Markdown table."""
     return definitions_table("timestamp_position", TIMESTAMP_POSITION_DEFINITIONS) + "\n"
-
-
-class AggregationDefinitionsDirective(SphinxDirective):
-    """Render the members of `aggregation` with their definitions."""
-
-    has_content = False
-    option_spec: ClassVar[dict] = {}
-
-    def run(self) -> list[nodes.Node]:
-        """Build the table from `AGGREGATION_DEFINITIONS`."""
-        return self.parse_text_to_nodes(aggregation_definitions_markdown())
-
-
-class TimestampPositionDefinitionsDirective(SphinxDirective):
-    """Render the members of `timestamp_position` with their definitions."""
-
-    has_content = False
-    option_spec: ClassVar[dict] = {}
-
-    def run(self) -> list[nodes.Node]:
-        """Build the table from `TIMESTAMP_POSITION_DEFINITIONS`."""
-        return self.parse_text_to_nodes(timestamp_position_definitions_markdown())
-
-
-def setup(app: Sphinx) -> dict[str, Any]:
-    """Register the directive."""
-    app.add_directive("parameter-glossary", ParameterGlossaryDirective)
-    app.add_directive("aggregation-definitions", AggregationDefinitionsDirective)
-    app.add_directive("timestamp-position-definitions", TimestampPositionDefinitionsDirective)
-    return {"version": "1.0", "parallel_read_safe": True, "parallel_write_safe": True}

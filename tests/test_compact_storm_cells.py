@@ -27,7 +27,7 @@ PRODUCER = {
     "name": "wetterdienst",
     "version": "0.203.0",
     "repository": "https://github.com/earthobservations/wetterdienst",
-    "documentation": "https://wetterdienst.readthedocs.io",
+    "documentation": "https://wetterdienst.eobs.org/docs",
     "doi": "10.5281/zenodo.3960624",
 }
 SCAN = "2026-07-01T12:00:00.000000+00:00"

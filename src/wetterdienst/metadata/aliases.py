@@ -49,7 +49,7 @@ log = logging.getLogger(__name__)
 DEPRECATED_PARAMETER = "deprecated-parameter"
 
 #: where the rename is told, sent as the `Link` with `rel="deprecation"` of a REST answer
-_LINK = "https://wetterdienst.readthedocs.io/en/latest/usage/compatibility.html#parameter-names-units-and-timestamps"
+_LINK = "https://wetterdienst.eobs.org/docs/usage/compatibility#parameter-names-units-and-timestamps"
 
 _SKIPPED = re.compile(r"^(wetterdienst|pydantic|pydantic_core|pydantic_settings)(\.|$)")
 _RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
