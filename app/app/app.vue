@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
+import { JSON_LD_SELECTOR } from '#shared/utils/json-ld'
+import { canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
 import { TOAST_VIEWPORT_CLASS } from '~/composables/useToastInset'
 
 const { t, locale, localeProperties } = useI18n()
@@ -56,6 +57,17 @@ useSeoMeta({
   twitterDescription: seoDescription,
   twitterImage: imageUrl,
   twitterImageAlt: imageAlt,
+})
+
+// The structured data (JSON-LD) is the shell's alone (GH-4667): the server writes it for the path that was asked for, from the builders of
+// `shared/utils/json-ld.ts`, and a crawler reads it there (it follows no link of the page it renders). The script does not write it again, but it
+// does not leave the data of one page on another: the block names the path it describes, and goes when the visitor moves on, as the canonical
+// link and the tags above are replaced.
+watch(() => route.path, (path) => {
+  for (const block of document.querySelectorAll<HTMLElement>(JSON_LD_SELECTOR)) {
+    if (block.dataset.path !== normalizePath(path))
+      block.remove()
+  }
 })
 
 // UApp is given no `locale`: Nuxt UI's `ui-i18n` plugin follows the @nuxtjs/i18n locale and gives its components'

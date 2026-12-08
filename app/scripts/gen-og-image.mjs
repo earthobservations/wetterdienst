@@ -1,11 +1,12 @@
 // Draws `public/og-image.png`, the image of a link preview (GH-4667): 1200 x 630 px, the 1.91:1 that Facebook, LinkedIn, Slack, Mastodon and the
-// large card of X show whole, from the app's own icon (`public/icon.svg`), its name and the address, in the icon's colours and in the face the app
+// large card of X show whole, from the app's own icon (`public/icon.svg`), and its name, in the icon's colours and in the face the app
 // is set in (Atkinson Hyperlegible Next, from `node_modules`). Run it after a change to the icon or the text:
 //
 //   pnpm gen:og-image
 //
 // It uses the Chromium of Playwright, which the end-to-end tests install already (`pnpm exec playwright install chromium`), so no dependency is
-// added for it. The picture has no language of its own on purpose (a name, the providers' acronyms, an address): one file serves every locale.
+// added for it. The picture has no language and no address on purpose (a name, the logo, the providers' acronyms): one file serves every locale, and an instance of its
+// own (`NUXT_PUBLIC_SITE_URL`) does not advertise the hosted instance's address in its link previews. Its alternative text is `seo.imageAlt`.
 // `tests/unit/head-icons.test.ts` holds the file's size to `OG_IMAGE` of `shared/utils/seo.ts`.
 import { Buffer } from 'node:buffer'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -46,7 +47,6 @@ img { width: 344px; height: 344px; flex: none; filter: drop-shadow(0 18px 36px r
 h1 { font-size: 96px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
 .bar { width: 96px; height: 10px; border-radius: 5px; background: #ffc93c; }
 .providers { font-size: 30px; font-weight: 500; line-height: 1.4; color: #c9d6ee; white-space: nowrap; }
-.url { font-size: 36px; font-weight: 700; color: #ffc93c; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -55,7 +55,6 @@ h1 { font-size: 96px; font-weight: 800; line-height: 1; letter-spacing: -0.02em;
   <h1>Wetterdienst</h1>
   <div class="bar"></div>
   <p class="providers">DWD · NOAA · ECCC · Météo-France<br>MeteoSwiss · SMHI · KNMI · Met&nbsp;Office …</p>
-  <p class="url">wetterdienst.eobs.org</p>
 </div>
 </body>
 </html>`

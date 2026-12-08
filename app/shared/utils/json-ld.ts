@@ -22,10 +22,21 @@ export function escapeJsonForHtml(json: string): string {
     .replaceAll(PARAGRAPH_SEPARATOR, '\\u2029')
 }
 
-/** The `<script type="application/ld+json">` of some structured data */
-export function jsonLdScript(data: unknown): string {
-  return `<script type="application/ld+json">${escapeJsonForHtml(JSON.stringify(data))}</script>`
+/**
+ * The `<script type="application/ld+json">` of some structured data.
+ *
+ * @param data The structured data
+ * @param path The path of the page it describes, which the script names (`data-path`): the page, once it has taken over from the shell, removes
+ * the block when the visitor goes to another path, so a page never carries the data of the one before (`app/app.vue`)
+ * @returns The element
+ */
+export function jsonLdScript(data: unknown, path: string): string {
+  const attribute = path.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  return `<script type="application/ld+json" data-path="${attribute}">${escapeJsonForHtml(JSON.stringify(data))}</script>`
 }
+
+/** The attribute `jsonLdScript` names the page by, and the selector of the block the shell carries */
+export const JSON_LD_SELECTOR = 'script[type="application/ld+json"][data-path]'
 
 /** What the home page says of the site (`WebSite`) and of the software (`SoftwareApplication`), and who made it (`Organization`) */
 export interface SiteLdInput {
@@ -74,7 +85,6 @@ export function siteLd({ origin, name, description, language }: SiteLdInput): un
       'name': ORGANIZATION.name,
       'url': ORGANIZATION.url,
       'logo': `${origin}/icon-192.png`,
-      'sameAs': [ORGANIZATION.url],
     },
   ]
 }

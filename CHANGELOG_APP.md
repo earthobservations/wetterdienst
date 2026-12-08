@@ -18,17 +18,11 @@ Types of changes:
 
 ### Added
 
-- `[Search engines]` The sitemap lists every page of the documentation (`/docs/...`, about 200
-  more URLs). A `lastmod` stands only where a date can be backed: the app's own pages have the day
-  of the release the build is of, a documentation page the day its Markdown was last committed
-  (none where the build has no git history, as in the Docker image, and none for pages made from
-  generated text); provider pages have none. Every documentation page has its own title (told from
-  the others by the pages above it), description, canonical link and `og:url`, with no query
-  string. The shell carries structured data (JSON-LD): `WebSite`, `SoftwareApplication` and
-  `Organization` on the home page, a `BreadcrumbList` on every other indexed page. The image of a
-  link preview is a 1200 x 630 picture of the app's icon and name, with a large Twitter card, in
-  place of the 180 px icon. `pnpm check:seo <url>` checks every sitemap URL as Googlebot sees it
-  (GH-4667)
+- `[Search engines]` The sitemap lists every page of the documentation (about 200 more URLs), each
+  with a `lastmod` where a date can be backed. Documentation pages have their own title,
+  description and canonical link. The shell carries JSON-LD (`WebSite`, `SoftwareApplication` and
+  `Organization` on the home page, `BreadcrumbList` on the others), and link previews show a
+  1200 x 630 image (GH-4667)
 
 ## [0.62.0] - 2026-12-08
 

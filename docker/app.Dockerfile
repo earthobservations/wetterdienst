@@ -99,10 +99,12 @@ COPY app/icon-scan.ts ./
 # fails the build of the image (the same check as `docs.yml`) and is not shipped as a page that says so.
 COPY app/content.config.ts ./
 COPY docs /docs
-COPY README.md LICENSE.md CHANGELOG.md /
-# the day of the app release the build is of, for the `<lastmod>` of the app's pages in the sitemap (GH-4667, `modules/app-release.ts`); the image
-# has no `.git`, so the pages of the documentation have no `lastmod` here, only the app's own
-COPY CHANGELOG_APP.md /
+# What the documentation's sitemap dates are made of (GH-4667): the image has no `.git` (`.dockerignore`), so
+#   CHANGELOG_APP.md   gives the day of the app release the build is of, for the `<lastmod>` of the app's own pages (`modules/app-release.ts`)
+#   .docs-dates.json   is the day each file of the documentation was last committed, which `docker-publish-app.yml` writes on a checkout of the
+#                      whole history (`app/scripts/docs-dates.mjs`) and `modules/docs/build.ts` reads where there is no git. A build that has none
+#                      (a local `docker build`) is not an error: the bracket makes the pattern one that may match nothing, and the pages have no `lastmod`.
+COPY README.md LICENSE.md CHANGELOG.md CHANGELOG_APP.md .docs-dates.jso[n] /
 COPY --from=docs /w/.docs-generated /.docs-generated
 ENV WD_DOCS_STRICT=1
 

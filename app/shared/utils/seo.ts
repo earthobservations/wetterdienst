@@ -318,7 +318,7 @@ export interface SitemapOptions {
 /**
  * The sitemap of the indexed pages (https://www.sitemaps.org/protocol.html): their canonical URLs, each once, and a `lastmod` where
  * there is a date to back it (GH-4667): the app's own pages have the day of the release the build is of, a page of the documentation
- * the day its Markdown was last committed, and a provider's page none, since the backend's list makes it. No `changefreq` or
+ * the day of the last commit of its source and of the files it includes (none for a page whose text the code generates), and a provider's page none, since the backend's list makes it. No `changefreq` or
  * `priority`, which the app has no true value for.
  *
  * @param siteUrl The `siteUrl` of the runtime configuration

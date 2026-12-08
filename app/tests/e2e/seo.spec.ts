@@ -121,7 +121,7 @@ test.describe('the documentation and the structured data', () => {
     expect(nodes.SoftwareApplication.sameAs).toEqual(['https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst/'])
     // the policy is not loosened for it: the nonce it names is the one on the script, and `'unsafe-inline'` is not in `script-src`
     const nonce = response.headers()['content-security-policy']!.match(/'nonce-([^']+)'/)?.[1]
-    expect(html).toContain(`<script nonce="${nonce}" type="application/ld+json">`)
+    expect(html).toContain(`<script nonce="${nonce}" type="application/ld+json" data-path="/">`)
     expect(response.headers()['content-security-policy']).not.toMatch(/script-src[^;]*'unsafe-inline'/)
   })
 
@@ -150,6 +150,52 @@ test.describe('the documentation and the structured data', () => {
 
     expect(violations).toEqual([])
     expect(await page.locator('script[type="application/ld+json"]').count()).toBe(1)
+    // and the page has taken over from the shell with its one canonical link
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${HOST}/`)
+  })
+
+  test('is taken over by the page of the documentation with one canonical link and og:url, and the title the server sent', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    const html = await (await page.request.get('/docs/usage/python-api', { headers: { cookie: 'wd_lang=en' } })).text()
+    const sent = /<title>([^<]*)<\/title>/.exec(html)![1]!
+
+    await page.goto('/docs/usage/python-api?utm_source=x')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('heading', { level: 1, name: 'Python API' })).toBeVisible()
+
+    expect(sent).toBe('Python API - Wetterdienst')
+    await expect(page).toHaveTitle(sent)
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${HOST}/docs/usage/python-api`)
+    await expect(page.locator('meta[property="og:url"]')).toHaveCount(1)
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${HOST}/docs/usage/python-api`)
+    await expect(page.locator('meta[name="description"]')).toHaveCount(1)
+    // the structured data is the shell's, for this path
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1)
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveAttribute('data-path', '/docs/usage/python-api')
+  })
+
+  test('leaves one canonical link, one og:url and no structured data of the page before after a move from the home page to a page of the documentation', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1)
+
+    await page.locator('a[href="/docs"]:visible').first().click()
+    await page.waitForURL('**/docs')
+    await expect(page.getByRole('heading', { level: 1, name: 'Wetterdienst' })).toBeVisible()
+
+    await expect(page).toHaveTitle('Documentation - Wetterdienst')
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${HOST}/docs`)
+    await expect(page.locator('meta[property="og:url"]')).toHaveCount(1)
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${HOST}/docs`)
+    // the home page's graph does not stay on a page it does not describe
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0)
   })
 })
 

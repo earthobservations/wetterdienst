@@ -285,7 +285,7 @@
     "title": "Wetterdienst – datos meteorológicos y climáticos abiertos de los servicios meteorológicos nacionales",
     "description": "Datos meteorológicos y climáticos abiertos de los servicios meteorológicos nacionales, en un solo formato: explorador, pronóstico, franjas climáticas, API REST y servidor MCP. Código abierto y gratis.",
     "noscript": "Wetterdienst necesita JavaScript para mostrar los datos.",
-    "imageAlt": "Logotipo de Wetterdienst: sol, lluvia, viento y termómetro",
+    "imageAlt": "Wetterdienst: el logotipo de la aplicación, cuatro baldosas con un sol, lluvia, viento y un termómetro, junto a los nombres de servicios meteorológicos como DWD, NOAA, Météo-France y MeteoSwiss",
     "providerDescription": "{provider} en Wetterdienst: {kinds}, con licencia y atribución. Ábrelo en el Explorador o con la API REST.",
     "kinds": {
       "observation": "mediciones",

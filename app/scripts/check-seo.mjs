@@ -6,7 +6,7 @@
 //
 // The addresses in the sitemap are those of the instance's `NUXT_PUBLIC_SITE_URL` (the hosted one by default); each is fetched from the base
 // URL given, by its path, so a server on a local port is checked as it is. It fails (exit code 1) on an answer that is not 200, a page with no
-// canonical link, a canonical link with a query string or a fragment, one that names another page than the one asked for, structured data
+// canonical link, a canonical link with a query string or a fragment, one whose origin and path are not those of the sitemap's entry, structured data
 // that is not JSON, and a sitemap that lists a URL twice or with a query string. A page of fewer than 300 words is a warning only: the
 // threshold is that of the server-side rendering of the pages (GH-4668), which is not in yet.
 import process from 'node:process'
@@ -49,9 +49,14 @@ function tagsOf(html, name) {
   return [...html.matchAll(new RegExp(`<${name}(?=[\\s>])[^>]*>`, 'gi'))].map(match => match[0])
 }
 
-function inspect(html, path) {
+/** The text of an attribute value as it stands in HTML: its entities read */
+function decode(text) {
+  return text.replace(/&(?:amp|lt|gt|quot|#39|apos|nbsp);/g, entity => ENTITIES[entity])
+}
+
+function inspect(html, expected) {
   const problems = []
-  const title = (/<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '').replace(/&(?:amp|lt|gt|quot|#39|apos|nbsp);/g, entity => ENTITIES[entity]).trim()
+  const title = decode(/<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '').trim()
   const links = tagsOf(html, 'link')
   const canonicals = links.filter(tag => attribute(tag, 'rel')?.toLowerCase() === 'canonical').map(tag => attribute(tag, 'href'))
   const hreflang = links.filter(tag => attribute(tag, 'rel')?.toLowerCase() === 'alternate' && attribute(tag, 'hreflang') !== undefined).length
@@ -62,7 +67,7 @@ function inspect(html, path) {
     for (const canonical of canonicals) {
       let url
       try {
-        url = new URL(canonical ?? '')
+        url = new URL(decode(canonical ?? ''))
       }
       catch {
         problems.push(`canonical is no URL: ${canonical}`)
@@ -70,8 +75,8 @@ function inspect(html, path) {
       }
       if (url.search || url.hash)
         problems.push(`canonical has a query string or a fragment: ${canonical}`)
-      else if (url.pathname.replace(/\/+$/, '') !== path.replace(/\/+$/, ''))
-        problems.push(`canonical names another page: ${canonical}`)
+      else if (`${url.origin}${url.pathname}` !== `${expected.origin}${expected.pathname}`)
+        problems.push(`canonical is not the address of the sitemap's entry (${expected.origin}${expected.pathname}): ${canonical}`)
     }
     if (canonicals.length > 1)
       problems.push(`${canonicals.length} canonical links`)
@@ -105,7 +110,7 @@ const lastmods = [...sitemap.text.matchAll(/<url><loc>[^<]+<\/loc><lastmod>([^<]
 process.stdout.write(`sitemap: ${locs.length} URLs, ${lastmods} with lastmod\n`)
 process.stdout.write('status\twords\threflang\tld+json\tog:image\tpath\ttitle\tcanonical\n')
 
-const results = new Array(locs.length)
+const results = Array.from({ length: locs.length })
 let next = 0
 await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
   while (next < locs.length) {
@@ -113,7 +118,7 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
     const path = new URL(locs[index]).pathname
     try {
       const { status, text } = await get(`${base}${path}`)
-      const found = status === 200 ? inspect(text, path) : { title: '', canonical: '', hreflang: 0, jsonLd: 0, image: '', words: 0, problems: [`answered ${status}`] }
+      const found = status === 200 ? inspect(text, new URL(locs[index])) : { title: '', canonical: '', hreflang: 0, jsonLd: 0, image: '', words: 0, problems: [`answered ${status}`] }
       results[index] = { path, status, ...found }
     }
     catch (error) {

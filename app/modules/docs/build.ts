@@ -21,7 +21,7 @@ import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { LLMS_SITE } from '../../shared/utils/docs-llms'
 import { cutAtWord, DOCS_PAGES_FILE } from '../../shared/utils/docs-pages'
 import { convertMyst } from './convert'
-import { fileDates, latestDay } from './dates'
+import { datesFromFile, fileDates, latestDay } from './dates.mjs'
 import { aliasesOf, headingsIn, headingsOf, parseBody } from './ids'
 import { fenceOf, headingOf } from './lines'
 import { buildNavigation } from './navigation'
@@ -47,7 +47,7 @@ export interface BuiltPage {
   ids: string[]
   /** The ids Sphinx gave its headings that the page does not have, to the id of the heading each names */
   aliases: Record<string, string>
-  /** The day the page's Markdown and what it includes was last committed (`dates.ts`); none where git cannot say, or the page holds generated text */
+  /** The day of the last commit of the page's source and of the files it includes (`dates.mjs`); none where no date can be backed, or where the page holds text the code generates */
   lastmod?: string
   /** The title the document has: the page's, told from every other page's by the pages above it (`qualifiedTitles`), `Documentation` for the home */
   seoTitle?: string
@@ -211,8 +211,11 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
     plan.pages.map(entry => ({ route: entry.route, title: first.get(entry.file)!.title || entry.file.replace(/\.md$/, '').split('/').pop()! })),
     parentsOf(built.groups),
   )
-  // the day each page was last changed, from git where the build has the whole history of the repository (`dates.ts`)
-  const dates = fileDates(paths.source, [paths.source, join(paths.source, '..', 'README.md'), join(paths.source, '..', 'LICENSE.md'), join(paths.source, '..', 'CHANGELOG.md')])
+  // the day of the last commit of each page's source and of the files it includes: from git where the build has the whole history of the repository,
+  // else from the file a workflow wrote down for it (the image has no `.git`), else none (`dates.mjs`, GH-4667)
+  const repository = join(paths.source, '..')
+  const dates = fileDates(paths.source, [paths.source, join(repository, 'README.md'), join(repository, 'LICENSE.md'), join(repository, 'CHANGELOG.md')])
+    ?? datesFromFile(paths.dates, repository)
   for (const entry of plan.pages) {
     // what a page reads besides its own file: the files it includes, and text the code generated (which no commit of the page dates)
     const read = { files: [] as string[], generated: false }
@@ -280,7 +283,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull(pages))
   writeFileSync(join(paths.work, 'llms', DOCS_PAGES_FILE), `${JSON.stringify(docsPageEntries(pages, built.groups))}\n`)
   if (!dates)
-    console.warn('[docs] no git history of the pages here (no checkout, or a shallow one): the sitemap has no lastmod for the documentation')
+    console.warn('[docs] no dates for the pages here (no full git history, and no .docs-dates.json): the sitemap has no lastmod for the documentation')
   return { pages, navigation: built.groups, problems, stats }
 }
 

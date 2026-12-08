@@ -11,7 +11,8 @@ export default defineEventHandler(async (event) => {
   const docs = await loadDocsPages()
   const config = useRuntimeConfig(event)
   setResponseHeader(event, 'content-type', 'application/xml; charset=utf-8')
-  // a sitemap made while the backend could not be reached has no provider pages: it is asked for again soon
-  setResponseHeader(event, 'cache-control', `public, max-age=${providers.length > 0 ? 3600 : 60}`)
+  // a sitemap made while the backend could not be reached has no provider pages, and one made while the list of the documentation could not be
+  // read has none of its pages (a build has at least the home): either is asked for again soon
+  setResponseHeader(event, 'cache-control', `public, max-age=${providers.length > 0 && docs.length > 0 ? 3600 : 60}`)
   return sitemapXml(config.public.siteUrl, providers, { docs, appLastmod: typeof config.appLastmod === 'string' ? config.appLastmod : undefined })
 })

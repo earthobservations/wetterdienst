@@ -164,7 +164,7 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
       ? siteLd({ origin, name: SITE_NAME, description: message(locale, 'seo.description'), language: (LOCALES.find(entry => entry.code === locale)?.language ?? 'de-DE') })
       : [breadcrumbLd([home, crumb(message(locale, route.title), route.path)])]
   }
-  const jsonLd = nodes.length > 0 ? jsonLdScript(graphLd(nodes)) : ''
+  const jsonLd = nodes.length > 0 ? jsonLdScript(graphLd(nodes), normalizePath(path)) : ''
 
   const links = SEO_ROUTES.map(page =>
     `<li><a href="${escapeHtml(page.path)}">${escapeHtml(message(locale, page.title === HOME_TITLE_KEY ? 'nav.home' : page.title))}</a></li>`,

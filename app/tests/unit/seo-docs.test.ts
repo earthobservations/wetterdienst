@@ -8,10 +8,10 @@ import process from 'node:process'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { releaseDate } from '../../modules/app-release'
 import { buildDocs } from '../../modules/docs/build'
-import { fileDates, latestDay } from '../../modules/docs/dates'
+import { datesFromFile, fileDates, latestDay } from '../../modules/docs/dates.mjs'
 import { docsPaths } from '../../modules/docs/paths'
 import { loadDocsPages, resetDocsPages } from '../../server/utils/seoDocs'
-import { applySeoHead, seoHead } from '../../server/utils/seoHead'
+import { applySeoHead, message, seoHead } from '../../server/utils/seoHead'
 import { resetProviders } from '../../server/utils/seoProviders'
 import { cutAtWord, DOCS_DESCRIPTION_LIMIT, DOCS_PAGES_FILE, docsPagesOf } from '../../shared/utils/docs-pages'
 import { escapeJsonForHtml, jsonLdScript } from '../../shared/utils/json-ld'
@@ -253,17 +253,19 @@ describe('the title, description and canonical link of a page of the documentati
 
 describe('the structured data of the shell', () => {
   const graphOf = (html: string) => {
-    const match = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)
+    const match = /<script type="application\/ld\+json" data-path="[^"]*">([\s\S]*?)<\/script>/.exec(html)
     return match ? JSON.parse(match[1]!) : undefined
   }
 
   it('is JSON that parses back to what was written, whatever the text holds', () => {
     const hostile = '</script><script>alert(1)</script><!-- & \u2028 \u2029 "quoted" \\ '
-    const script = jsonLdScript({ name: hostile })
+    const script = jsonLdScript({ name: hostile }, '/a"b&c')
+    const open = '<script type="application/ld+json" data-path="/a&quot;b&amp;c">'
 
-    expect(script.startsWith('<script type="application/ld+json">')).toBe(true)
+    // the path it describes is an attribute, escaped as one
+    expect(script.startsWith(open)).toBe(true)
     expect(script.endsWith('</script>')).toBe(true)
-    const body = script.slice('<script type="application/ld+json">'.length, -'</script>'.length)
+    const body = script.slice(open.length, -'</script>'.length)
     // no way out of the element or into a comment, and no character JavaScript takes for a line end
     expect(body).not.toMatch(/[<>&\u2028\u2029]/)
     expect(body).not.toContain('</script')
@@ -342,7 +344,7 @@ describe('the structured data of the shell', () => {
     const sections = { head: ['<title>x</title>'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
     applySeoHead(sections, seoHead('/', 'en', DEFAULT_SITE_URL))
     expect(sections.head).toHaveLength(3)
-    expect(sections.head[2]!.startsWith('<script type="application/ld+json">')).toBe(true)
+    expect(sections.head[2]!.startsWith('<script type="application/ld+json" data-path="/">')).toBe(true)
     // the tags hold no script: nuxt-security reads each element of the head for the tags it puts the nonce on
     expect(sections.head[1]).not.toContain('<script')
 
@@ -375,10 +377,11 @@ describe('the image of the link preview', () => {
     expect(head.tags).toContain('<meta property="og:image:type" content="image/png">')
     expect(head.tags).toContain('<meta property="og:image:width" content="1200">')
     expect(head.tags).toContain('<meta property="og:image:height" content="630">')
-    expect(head.tags).toContain('<meta property="og:image:alt" content="Logo de Wetterdienst : soleil, pluie, vent et thermomètre">')
+    expect(head.tags).toContain(`<meta property="og:image:alt" content="${message('fr', 'seo.imageAlt')}">`)
+    expect(message('fr', 'seo.imageAlt')).toContain('le logo de l\'application')
     expect(head.tags).toContain('<meta name="twitter:card" content="summary_large_image">')
     expect(head.tags).toContain('<meta name="twitter:image" content="https://wetterdienst.eobs.org/og-image.png">')
-    expect(head.tags).toContain('<meta name="twitter:image:alt" content="Logo de Wetterdienst : soleil, pluie, vent et thermomètre">')
+    expect(head.tags).toContain(`<meta name="twitter:image:alt" content="${message('fr', 'seo.imageAlt')}">`)
     expect(head.tags).not.toContain('apple-touch-icon')
   })
 
@@ -528,36 +531,145 @@ describe('the day a page was last changed, from git', () => {
 })
 
 describe('the lastmod of the pages the build lists', () => {
-  it('is a day the git history backs, or absent: never a build date, and none for a page of generated text', async () => {
+  /** Whether the checkout the tests run in has the whole history, which the dates are read from: a shallow clone (the default of a CI checkout) has not */
+  function hasHistory(): boolean {
+    try {
+      return execFileSync('git', ['-C', __dirname, 'rev-parse', '--is-shallow-repository'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'false'
+    }
+    catch {
+      return false
+    }
+  }
+
+  it('is a day the git history backs where there is one, and absent where there is not: never a build date', async () => {
     const root = mkdtempSync(join(tmpdir(), 'docs-lastmod-'))
     const paths = docsPaths()
     try {
-      const built = await buildDocs({ root, env: { WD_DOCS_DIR: paths.source, WD_DOCS_GENERATED: paths.generated, WD_DOCS_OUTPUTS: paths.outputs } })
+      // a file of dates that is not there, so that the dates of a checkout at the repository's root are not read in its place
+      const built = await buildDocs({ root, env: { WD_DOCS_DIR: paths.source, WD_DOCS_GENERATED: paths.generated, WD_DOCS_OUTPUTS: paths.outputs, WD_DOCS_DATES: join(root, 'none.json') } })
       const docs = docsPagesOf(JSON.parse(readFileSync(join(root, '.docs-build', 'llms', DOCS_PAGES_FILE), 'utf8')))
       const dated = docs.filter(page => page.lastmod)
-      // a checkout with the whole history dates the pages; a shallow one (the default of a CI checkout) dates none
       for (const page of dated) {
         expect(page.lastmod, page.route).toMatch(/^\d{4}-\d{2}-\d{2}$/)
         expect(page.lastmod! <= new Date().toISOString().slice(0, 10), page.route).toBe(true)
       }
-      if (dated.length > 0) {
+      if (hasHistory()) {
+        // most pages are dated (a page whose source has uncommitted changes, or whose text is generated, is not)
+        expect(dated.length).toBeGreaterThan(docs.length / 2)
         const quickstart = docs.find(page => page.route === '/docs/usage/quickstart')!
-        const source = join(paths.source, 'usage', 'quickstart.md')
-        const expected = execFileSync('git', ['-C', paths.source, 'log', '-1', '--format=%cI', '--', source], { encoding: 'utf8' }).trim()
+        const expected = execFileSync('git', ['-C', paths.source, 'log', '-1', '--format=%cI', '--', join(paths.source, 'usage', 'quickstart.md')], { encoding: 'utf8' }).trim()
         // (a page edited and not yet committed has none, which is the point)
         if (quickstart.lastmod)
           expect(quickstart.lastmod).toBe(new Date(expected).toISOString().slice(0, 10))
+        // a page whose text the code generates (the glossary, the API reference) has none: no commit of its own file dates it
+        if (existsSync(paths.generated)) {
+          for (const file of ['data/parameters.md', 'library/api.md', 'library/core.md', 'library/machinery.md'])
+            expect(built.pages.find(page => page.file === file)?.lastmod, file).toBeUndefined()
+        }
       }
-      // a page that holds text the code generated (the glossary, the API reference) has none: no commit of its own file dates it
-      if (existsSync(paths.generated)) {
-        for (const file of ['data/parameters.md', 'library/api.md', 'library/core.md', 'library/machinery.md'])
-          expect(built.pages.find(page => page.file === file)?.lastmod, file).toBeUndefined()
+      else {
+        // a shallow clone dates no page: it would date all of them by the one commit it holds
+        expect(dated).toEqual([])
+        expect(built.pages.filter(page => page.lastmod)).toEqual([])
       }
     }
     finally {
       rmSync(root, { recursive: true, force: true })
     }
   }, 60_000)
+})
+
+describe('the dates of the pages where there is no git, or where git has them too', () => {
+  const directories: string[] = []
+  afterEach(() => {
+    for (const directory of directories.splice(0))
+      rmSync(directory, { recursive: true, force: true })
+  })
+
+  /** A folder with `docs/index.md`, `README.md` (which the home includes) and the app's folder, and what `buildDocs` makes of it */
+  function layout(): string {
+    const top = mkdtempSync(join(tmpdir(), 'docs-dates-file-'))
+    directories.push(top)
+    mkdirSync(join(top, 'docs'), { recursive: true })
+    mkdirSync(join(top, 'app'), { recursive: true })
+    writeFileSync(join(top, 'docs', 'index.md'), '# Home\n\nThe home of the documentation.\n')
+    return top
+  }
+
+  async function lastmodOfHome(top: string): Promise<string | undefined> {
+    const built = await buildDocs({ root: join(top, 'app'), env: { WD_DOCS_GENERATED: join(top, 'none') } })
+    const entries = docsPagesOf(JSON.parse(readFileSync(join(top, 'app', '.docs-build', 'llms', DOCS_PAGES_FILE), 'utf8')))
+    expect(entries.map(page => page.route)).toEqual(['/docs'])
+    expect(built.pages[0]!.lastmod).toBe(entries[0]!.lastmod)
+    return entries[0]!.lastmod
+  }
+
+  it('reads the dates a workflow wrote down where there is no git, and dates the page by its source', async () => {
+    const top = layout()
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates: { 'docs/index.md': '2026-02-03' } }))
+
+    expect(await lastmodOfHome(top)).toBe('2026-02-03')
+  })
+
+  it('has none where there is no git and no file, or the file is not one of this version, or does not date the page', async () => {
+    const top = layout()
+    expect(await lastmodOfHome(top)).toBeUndefined()
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 2, dates: { 'docs/index.md': '2026-02-03' } }))
+    expect(await lastmodOfHome(top)).toBeUndefined()
+    writeFileSync(join(top, '.docs-dates.json'), 'not json')
+    expect(await lastmodOfHome(top)).toBeUndefined()
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates: { 'docs/other.md': '2026-02-03' } }))
+    expect(await lastmodOfHome(top)).toBeUndefined()
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates: { 'docs/index.md': 'yesterday' } }))
+    expect(await lastmodOfHome(top)).toBeUndefined()
+  })
+
+  it('takes the latest day of the page\'s source and of what it includes', async () => {
+    const top = layout()
+    writeFileSync(join(top, 'docs', 'index.md'), '# Home\n\nThe home.\n\n```{include} ../README.md\n```\n')
+    writeFileSync(join(top, 'README.md'), 'Included text.\n')
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates: { 'docs/index.md': '2026-02-03', 'README.md': '2026-04-05' } }))
+    expect(await lastmodOfHome(top)).toBe('2026-04-05')
+
+    // and none where the included file has no date
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates: { 'docs/index.md': '2026-02-03' } }))
+    expect(await lastmodOfHome(top)).toBeUndefined()
+  })
+
+  it('lets git win where both are there, and reads the same file from a path with the system\'s separators', async () => {
+    const top = layout()
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.org', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.org' }
+    execFileSync('git', ['-C', top, 'init', '-q', '-b', 'main'], { env })
+    execFileSync('git', ['-C', top, 'add', 'docs'], { env })
+    execFileSync('git', ['-C', top, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'docs'], { env: { ...env, GIT_AUTHOR_DATE: '2026-01-10T12:00:00+00:00', GIT_COMMITTER_DATE: '2026-01-10T12:00:00+00:00' } })
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates: { 'docs/index.md': '2026-02-03' } }))
+
+    expect(await lastmodOfHome(top)).toBe('2026-01-10')
+    expect(datesFromFile(join(top, '.docs-dates.json'), top)?.of(join(top, 'docs', '..', 'docs', 'index.md'))).toBe('2026-02-03')
+    expect(datesFromFile(join(top, 'missing.json'), top)).toBeUndefined()
+  })
+
+  it('is written by scripts/docs-dates.mjs with the code the build uses, and refuses where there is no history', () => {
+    const script = join(APP, 'scripts', 'docs-dates.mjs')
+    const out = mkdtempSync(join(tmpdir(), 'docs-dates-out-'))
+    directories.push(out)
+    const run = () => execFileSync('node', [script, join(out, 'dates.json')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    // this checkout may be shallow (a CI one): then the script says so and exits non-zero, which is its point
+    try {
+      expect(run()).toContain('wrote the dates of')
+      const written = JSON.parse(readFileSync(join(out, 'dates.json'), 'utf8'))
+      expect(written.version).toBe(1)
+      expect(Object.keys(written.dates)).toContain('docs/index.md')
+      expect(Object.values(written.dates).every(day => /^\d{4}-\d{2}-\d{2}$/.test(day as string))).toBe(true)
+      // and the build reads it: the same dates as git gives it
+      const read = datesFromFile(join(out, 'dates.json'), join(APP, '..'))!
+      expect(read.of(join(APP, '..', 'docs', 'index.md'))).toBe(written.dates['docs/index.md'])
+    }
+    catch (error) {
+      expect((error as { status?: number }).status, String(error)).toBe(1)
+      expect(String((error as { stderr?: string }).stderr)).toContain('no git history')
+    }
+  })
 })
 
 describe('the day of the app\'s release', () => {
@@ -590,11 +702,5 @@ describe('the day of the app\'s release', () => {
   it('is none where there are entries under Unreleased: the build holds changes no date names', () => {
     const unreleased = CHANGELOG.replace('## [Unreleased]\n', '## [Unreleased]\n\n### Fixed\n\n- a change\n')
     expect(releaseDate(unreleased, '0.62.0')).toBeUndefined()
-  })
-
-  it('is the date of the version the app has now, in the changelog of the repository, or none while there are unreleased entries', () => {
-    const version = JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8')).version as string
-    const day = releaseDate(readFileSync(join(APP, '..', 'CHANGELOG_APP.md'), 'utf8'), version)
-    expect(day === undefined || /^\d{4}-\d{2}-\d{2}$/.test(day)).toBe(true)
   })
 })

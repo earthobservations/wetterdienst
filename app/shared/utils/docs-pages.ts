@@ -14,13 +14,16 @@ export interface SeoDocsPage {
   title: string
   /** The title the document has, which is told from every other page's (`AEMET / Observation / daily`), before the app's name */
   seoTitle: string
-  /** The first paragraph of the page, cut to the line or two a result shows */
+  /**
+   * What the page is about, cut to the line or two a result shows (`DOCS_DESCRIPTION_LIMIT`): its first paragraph; else the text before its first
+   * heading; else the text of its first section; else, for a page of a provider's network (tables from the title on), a sentence made of its title
+   */
   description: string
   /** The route of the page above this one in the navigation, none for a page the groups of the sidebar list first */
   parent?: string
   /**
-   * The day the page's Markdown (and the files it includes) was last committed, `YYYY-MM-DD`; absent where the build had no
-   * history of them, or the page holds what the code generated (`modules/docs/dates.ts`)
+   * The day of the last commit of the page's source and of the files it includes, `YYYY-MM-DD` (`modules/docs/dates.mjs`); absent where the
+   * build had neither the git history nor the dates a workflow wrote down, and for a page whose text the code generates
    */
   lastmod?: string
 }

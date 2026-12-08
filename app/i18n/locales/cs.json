@@ -285,7 +285,7 @@
     "title": "Wetterdienst – otevřená data o počasí a klimatu od národních meteorologických služeb",
     "description": "Otevřená data o počasí a klimatu od národních meteorologických služeb v jednotném formátu: průzkumník, předpověď, klimatické pruhy, REST API a server MCP. Open source a zdarma.",
     "noscript": "Wetterdienst potřebuje k zobrazení dat JavaScript.",
-    "imageAlt": "Logo Wetterdienst: slunce, déšť, vítr a teploměr",
+    "imageAlt": "Wetterdienst: logo aplikace, čtyři dlaždice se sluncem, deštěm, větrem a teploměrem, vedle názvů meteorologických služeb jako DWD, NOAA, Météo-France a MeteoSwiss",
     "providerDescription": "{provider} ve Wetterdienstu: {kinds}, s licencí a uvedením zdroje. Otevři v Průzkumníku nebo přes REST API.",
     "kinds": {
       "observation": "měření",
