@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Heavy rainfall]` The point can be found by the name of a DWD precipitation station too: the
+  place field lists "Places" and "DWD stations" (`daily/more_precip`, closed stations included,
+  since only the position counts). Where the search of places fails or is off, the stations still
+  answer, with a note that places are unavailable, instead of only the failure. (GH-4663)
+
 ## [0.62.0] - 2026-12-08
 
 Paired with backend 0.204.0, which it needs for the Heavy-rainfall tool's choice of KOSTRA version
