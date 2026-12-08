@@ -518,6 +518,13 @@ def _plausibility_description(check: str) -> str:
     return f"Mode of the check `{check}` ({_PLAUSIBILITY_CHECKS[check][1]}): `hard` {hard}, `soft` keeps and flags it."
 
 
+#: what the `timestamp` of the tools that select a window says (GH-4318), in 206 characters in place of the REST
+#: text's 373: the forms, that a date covers all it names and a day all its readings, and the time zone
+_TIMESTAMP_WINDOW = (
+    "ISO 8601 date or range, e.g. '2020-05-01' or '2020-05-01/2020-05-05'. A date covers all it names ('2020-05' is "
+    "May; a day is all its readings, not midnight). UTC unless an offset (`+hh:mm` or `Z`) is given."
+)
+
 #: the parameter descriptions of the tools' input schemas in place of the REST ones (GH-4318). Every token of a
 #: session pays for the schemas, and the REST descriptions say what the schema says already (the enum, the default, the
 #: bounds), the reasons and the server's environment variables. A text keeps what a call needs: what the option does,
@@ -531,7 +538,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     # `parameters` has one change, `_TEXT_OR_LIST`: its sentence is the REST one but for the list in place of
     # "comma-separated", and its type takes a text too (GH-4319). So has `stations`, whose example is a list (GH-4318)
     # The options that select stations by place, name and window (`periods`, `name`, `rank`, `region`, `latitude`,
-    # `longitude`, `distance`, `timestamp`, `with_metadata`) keep theirs too: with short
+    # `longitude`, `distance`, `with_metadata`) keep theirs too: with short
     # ones Haiku did the same about twice as often, which their REST texts brought back to main's level (two runs of
     # 185, 2026-11-29 on #4318)
     _short(
@@ -540,6 +547,20 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
         "31a92d169612",
         "Unit per quantity (a parameter's `unit_type` in `glossary`), e.g. {'speed': 'knots', 'duration': 'minute'}; "
         "one left out keeps its default. A wrong unit's error lists its quantity's units.",
+    ),
+    # the `timestamp` of the tools that select a window: the REST text says the same in 373 characters, and adds that
+    # each end of a range may carry its own offset and that the window of a day, month or year is the UTC one, which
+    # the short text leaves out. `stations` keeps what it adds: which stations the window leaves out. The comparison
+    # of 2026-11-29 (below) kept the REST text of this option for Haiku; a run of the benchmark against the longer text
+    # decides whether this one costs anything (GH-4318)
+    _short("timestamp", "interpolate statistics summarize values", "9d9c91027939", _TIMESTAMP_WINDOW),
+    _short(
+        "timestamp",
+        "stations",
+        "18deb375550f",
+        _TIMESTAMP_WINDOW + " Given, only the stations whose record overlaps it are listed, as for `values`: a station "
+        "is left out when it started after the window, or ended before it by more than the buffer, as the end a source "
+        "publishes lags a station that is still reporting. A station whose start or end is not published is kept.",
     ),
     _short(
         "convert_units",

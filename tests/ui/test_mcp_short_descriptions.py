@@ -54,8 +54,9 @@ pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
 #: one of `alerts`: 11 more, and 26,971 with the one of `storm_cells`: 42 more, and 27,041 with the one of `issues`: 70
 #: more, GH-4622; 26,220 once the `format` of the 14 tools that answer compact text stopped repeating "Default of this
 #: tool: compact; pass json only when the JSON is needed", which the server's instructions say once: 821 fewer,
-#: GH-4622). Raise it only for a text a model needs
-CEILING = 26_220
+#: GH-4622; 25,385 once the `timestamp` of five tools said in 206 characters what took 373: 835 fewer, GH-4318).
+#: Raise it only for a text a model needs
+CEILING = 25_385
 
 
 def _rest_description(tool: str, option: str) -> str:
@@ -162,6 +163,7 @@ def test_the_descriptions_state_the_facts_the_explain_tasks_found_missing() -> N
     """The lead times of `issues`, the default of `min_severity`, the time zone of `timestamp`, the unit of a `csv`.
 
     The understanding tests (GH-4415, GH-4416) found each missing from the schema; a model that reads it can say them
+    (the time zone of `timestamp` in its short form, GH-4318)
     (the facts themselves are held where they are made: `DwdDmoLeadTime`, `min_severity=None`, `parse_date_window`
     and the CSV header of `values`).
     """
@@ -174,10 +176,29 @@ def test_the_descriptions_state_the_facts_the_explain_tasks_found_missing() -> N
     )
     assert "Without it, cells of every severity" in described["storm_cells", "min_severity"]
     for tool in ("stations", "values", "statistics", "interpolate", "summarize"):
-        assert "Read as UTC unless a time carries an offset (`+hh:mm` or `Z`;" in described[tool, "timestamp"], tool
-        assert "the window of a day, month or year is the UTC one" in described[tool, "timestamp"], tool
+        assert "UTC unless an offset (`+hh:mm` or `Z`) is given" in described[tool, "timestamp"], tool
     for tool in ("alerts", "storm_cells"):
         assert "UTC if no offset" in described[tool, "timestamp"], tool
     for tool in ("values", "statistics", "interpolate", "summarize"):
         assert "A `csv` carries no unit." in described[tool, "format"], tool
         assert "A `csv` carries no unit." in _rest_description(tool, "format"), tool
+
+
+def test_the_timestamp_of_the_five_window_tools_is_short_in_the_tools_and_long_in_rest() -> None:
+    """Five tools say the window in 206 characters, not the REST 373 (GH-4318); `stations` keeps its tail."""
+    described = _mcp_descriptions()
+    short = "ISO 8601 date or range, e.g. '2020-05-01' or '2020-05-01/2020-05-05'."
+    for tool in ("values", "statistics", "interpolate", "summarize"):
+        text = described[tool, "timestamp"]
+        assert text.startswith(short), tool
+        assert len(text) == 206, (tool, len(text))
+        assert text.endswith("UTC unless an offset (`+hh:mm` or `Z`) is given."), tool
+        assert _rest_description(tool, "timestamp").startswith("Single date or interval in ISO 8601"), tool
+        assert len(_rest_description(tool, "timestamp")) == 373, tool
+    stations = described["stations", "timestamp"]
+    assert stations.startswith(described["values", "timestamp"] + " Given, only the stations whose record overlaps it")
+    assert stations.endswith("A station whose start or end is not published is kept.")
+    assert _rest_description("stations", "timestamp").startswith("Single date or interval in ISO 8601")
+    # the two tools whose `timestamp` is an instant keep their own short texts
+    assert described["alerts", "timestamp"].startswith("Instant in ISO 8601")
+    assert described["storm_cells", "timestamp"].startswith("Instant in ISO 8601")
