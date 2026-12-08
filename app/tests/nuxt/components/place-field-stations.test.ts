@@ -69,7 +69,7 @@ describe('the field with the DWD stations group', () => {
   it('lists the places and the stations as two groups, each with its heading, the stations with their number and, where it has closed, the year', async () => {
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
-    await vi.waitFor(() => expect(vm(wrapper).items).toHaveLength(2))
+    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']]))
     expect(Array.isArray(vm(wrapper).items[0])).toBe(true)
     expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']])
     // a station has its own icon, its state and number, and a closed one says when it ended; a running one does not
@@ -91,17 +91,19 @@ describe('the field with the DWD stations group', () => {
     expect(stationQueries[0]).toEqual({ provider: 'dwd', network: 'observation', parameters: 'daily/more_precip', name: 'hamburg' })
   })
 
-  it('has the stations alone, and says in a note that the places are unavailable, where Photon fails or times out', async () => {
+  it('lists the stations, and says in the row of the places that they are unavailable, where Photon fails or times out', async () => {
     placesMode = 'fail'
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
-    await vi.waitFor(() => expect(vm(wrapper).note).toBe('Places are unavailable just now. DWD stations are still searched.'))
-    expect(groups(vm(wrapper).items)).toEqual([['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']])
+    await vi.waitFor(() => expect(vm(wrapper).note).toBe('Places are unavailable just now.'))
+    expect(groups(vm(wrapper).items)).toEqual([['Places', 'Places are unavailable just now.'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']])
+    // a row that says it, and no choice
+    expect(vm(wrapper).items[0][1]).toMatchObject({ disabled: true, value: '' })
     // the failure text of the places is not the list's text
     expect(vm(wrapper).emptyText).not.toBe('Places could not be searched just now. Keep typing to try again.')
   })
 
-  it('shows the stations while Photon has not answered, and the places when it does', async () => {
+  it('keeps the place of the places while Photon has not answered, with a row that says it is looking, and the places take it when they come', async () => {
     let release!: () => void
     held = new Promise<void>((resolve) => {
       release = resolve
@@ -109,33 +111,70 @@ describe('the field with the DWD stations group', () => {
     placesMode = 'held'
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
-    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']]))
+    // at once, before the pause that the search waits: the group is there from the text on, and the stations are in their place when they arrive
+    expect(groups(vm(wrapper).items)).toEqual([['Places', 'Looking for places …'], ['DWD stations', 'Looking for stations …']])
+    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Looking for places …'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']]))
     // not a failure while it is asked: no note
     expect(vm(wrapper).note).toBe('')
     release()
     await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']]))
   })
 
-  it('says the same note where the operator has switched the places off', async () => {
+  it('does not move the stations: the same rows are above them while Photon is asked, once it answers and where it fails', async () => {
+    /** The number of rows (headings and rows of the places) before the first station */
+    const above = (wrapper: Awaited<ReturnType<typeof mountField>>) => vm(wrapper).items.flat().findIndex((item: { label: string }) => item.label === 'Hamburg-Fuhlsbüttel')
+    let release!: () => void
+    held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    placesMode = 'held'
+    const asked = await mountField()
+    vm(asked).term = 'hamburg'
+    await vi.waitFor(() => expect(above(asked)).toBeGreaterThan(0))
+    const whileAsked = above(asked)
+    release()
+    await vi.waitFor(() => expect(groups(vm(asked).items)[0]).toEqual(['Places', 'Hamburg']))
+    expect(above(asked)).toBe(whileAsked)
+    // and where Photon fails
+    placesMode = 'fail'
+    const failed = await mountField()
+    vm(failed).term = 'hamburg'
+    await vi.waitFor(() => expect(groups(vm(failed).items)[0]).toEqual(['Places', 'Places are unavailable just now.']))
+    expect(above(failed)).toBe(whileAsked)
+  })
+
+  it('says it in the row of the places too where the operator has switched the places off', async () => {
     placesMode = 'off'
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
     await vi.waitFor(() => expect(vm(wrapper).note).toBe('The search of places is switched off on this server.'))
-    expect(groups(vm(wrapper).items)).toEqual([['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']])
+    expect(groups(vm(wrapper).items)).toEqual([['Places', 'The search of places is switched off on this server.'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']])
   })
 
-  it('does not tell "nothing found" where neither could be searched, and does where both could and there is none', async () => {
+  it('does not tell "nothing found" for a group whose search could not be made, and does where it could and there is none', async () => {
     placesMode = 'fail'
     stationsMode = 'fail'
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
-    await vi.waitFor(() => expect(vm(wrapper).emptyText).toBe('Nothing could be searched just now. Keep typing to try again.'))
-    expect(vm(wrapper).items).toEqual([])
+    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Places are unavailable just now.'], ['DWD stations', 'Stations could not be searched just now. Keep typing to try again.']]))
     placesMode = 'answer'
     stationsMode = 'none'
-    // a place found, no station: the places are the list
     vm(wrapper).term = 'hamburg x'
-    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg']]))
+    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg'], ['DWD stations', 'Nothing found']]))
+  })
+
+  it('has no list before the text can be a name, and the hint is the text of the list', async () => {
+    const wrapper = await mountField()
+    vm(wrapper).term = 'ha'
+    expect(vm(wrapper).items).toEqual([])
+    expect(vm(wrapper).emptyText).toBe('Type at least three letters of a name.')
+  })
+
+  it('has room for about eight rows where the stations are, and the default where they are not', async () => {
+    const withStations = await mountField()
+    expect(withStations.findComponent({ name: 'USelectMenu' }).props('ui')).toEqual({ content: expect.stringContaining('max-h-[min(36rem,var(--reka-combobox-content-available-height') })
+    const places = await mountField({})
+    expect(places.findComponent({ name: 'USelectMenu' }).props('ui')).toBeUndefined()
   })
 
   it('says how many results there are, places and stations together, and the note, in the polite status', async () => {
@@ -147,13 +186,13 @@ describe('the field with the DWD stations group', () => {
     await vi.waitFor(() => expect(status.text()).toBe('3 results'), { timeout: 4000 })
     placesMode = 'fail'
     vm(wrapper).term = 'hamburg alt'
-    await vi.waitFor(() => expect(status.text()).toBe('2 results. Places are unavailable just now. DWD stations are still searched.'), { timeout: 4000 })
+    await vi.waitFor(() => expect(status.text()).toBe('2 results. Places are unavailable just now.'), { timeout: 4000 })
   })
 
   it('hands over the station chosen, whole, and keeps no choice of its own', async () => {
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
-    await vi.waitFor(() => expect(vm(wrapper).items).toHaveLength(2))
+    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']]))
     vm(wrapper).model = vm(wrapper).items[1][2]
     expect(wrapper.emitted('pickStation')![0]![0]).toMatchObject({ station_id: '01971', name: 'Hamburg-Altona', latitude: 53.577, longitude: 9.903 })
     expect(wrapper.emitted('pick')).toBeUndefined()
@@ -163,7 +202,7 @@ describe('the field with the DWD stations group', () => {
   it('still hands over the place chosen as a place', async () => {
     const wrapper = await mountField()
     vm(wrapper).term = 'hamburg'
-    await vi.waitFor(() => expect(vm(wrapper).items).toHaveLength(2))
+    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']]))
     vm(wrapper).model = vm(wrapper).items[0][1]
     expect(wrapper.emitted('pick')![0]![0]).toMatchObject({ id: 'R62782', name: 'Hamburg' })
     expect(wrapper.emitted('pickStation')).toBeUndefined()

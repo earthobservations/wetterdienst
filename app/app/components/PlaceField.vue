@@ -2,6 +2,8 @@
 import type { PlaceMatch } from '#shared/utils/places'
 import type { NamedStation } from '~/composables/useStationNameSearch'
 import { isPlaceQuery } from '#shared/utils/places'
+import { PLACES_DEBOUNCE_MS } from '~/composables/usePlacesSearch'
+import { STATION_NAME_DEBOUNCE_MS } from '~/composables/useStationNameSearch'
 import { yearOf } from '~/utils/map-tool'
 
 // A field that finds a place by its name (GH-3791), for a tool that takes a point and not a station (the Explorer's interpolation and summary): the places
@@ -26,6 +28,7 @@ const term = ref('')
 const { places, failed, pending, off } = usePlacesSearch(term)
 const { stations: stationsFound, failed: stationsFailed, pending: stationsPending } = useStationNameSearch(term, { enabled: () => !!props.stations })
 
+const typed = computed(() => term.value.trim())
 const STATION_PREFIX = 'station:'
 /** A station whose record ended more than a year ago has stopped: the list lags a running station by days, up to two months */
 const YEAR_MS = 365 * 86_400_000
@@ -52,13 +55,41 @@ const stationItems = computed(() => !props.stations || !isPlaceQuery(term.value)
     })))
 
 // With stations the items are two groups (an array of arrays, as the menu takes them), each a `role="group"` labelled by its own heading, as the station
-// picker has it. The list is short (five of each at most), so it is not virtualised, which a heading needs to be valid.
-const items = computed(() => props.stations
-  ? [
-      ...(placeItems.value.length ? [[{ type: 'label' as const, label: t('shell.placesGroup') }, ...placeItems.value]] : []),
-      ...(stationItems.value.length ? [[{ type: 'label' as const, label: t('place.stationsGroup') }, ...stationItems.value]] : []),
-    ]
-  : placeItems.value)
+// picker has it. The list is short (five of each at most), so it is not virtualised, which a heading needs to be valid. Each group is there for any text
+// that can be a name, and has a row that says what it is doing or why it has nothing (looking, unavailable, nothing found, as a row that cannot be chosen),
+// so that the places, which come last and may fail, do not move the stations under the pointer.
+const debouncedPlaces = refDebounced(typed, PLACES_DEBOUNCE_MS)
+const debouncedStations = refDebounced(typed, STATION_NAME_DEBOUNCE_MS)
+const wantsName = computed(() => !!props.stations && isPlaceQuery(typed.value))
+/** Whether the places are being asked for, or are about to be (the search waits a moment after the last key) */
+const placesBusy = computed(() => pending.value || debouncedPlaces.value !== typed.value)
+const stationsBusy = computed(() => stationsPending.value || debouncedStations.value !== typed.value)
+/** A row of a group that is no choice, as high as a place or a station (two lines: 3.25 rem), so that the row that takes its place moves nothing under it */
+const statusRow = (label: string, icon: string) => ({ label, value: '', icon, disabled: true, ui: { item: 'min-h-[3.25rem]' }, description: '' })
+const placesRows = computed(() => {
+  if (placeItems.value.length)
+    return placeItems.value
+  if (placesBusy.value)
+    return [statusRow(t('ask.placeSearching'), 'i-ph-circle-notch')]
+  if (off.value)
+    return [statusRow(t('place.searchOff'), 'i-ph-prohibit')]
+  return [failed.value ? statusRow(t('place.placesUnavailable'), 'i-ph-warning') : statusRow(t('shell.searchEmpty'), 'i-ph-magnifying-glass')]
+})
+const stationsRows = computed(() => {
+  if (stationItems.value.length)
+    return stationItems.value
+  if (stationsBusy.value)
+    return [statusRow(t('place.searchingStations'), 'i-ph-circle-notch')]
+  return [stationsFailed.value ? statusRow(t('place.searchFailed'), 'i-ph-warning') : statusRow(t('shell.searchEmpty'), 'i-ph-magnifying-glass')]
+})
+const items = computed(() => !props.stations
+  ? placeItems.value
+  : wantsName.value
+    ? [
+        [{ type: 'label' as const, label: t('shell.placesGroup') }, ...placesRows.value],
+        [{ type: 'label' as const, label: t('place.stationsGroup') }, ...stationsRows.value],
+      ]
+    : [])
 
 // the field shows nothing chosen: the place chosen is shown by the tool, under it
 const model = computed({
@@ -76,9 +107,8 @@ const model = computed({
   },
 })
 
-const typed = computed(() => term.value.trim())
 const asking = computed(() => pending.value || (!!props.stations && stationsPending.value))
-/** Where there are stations, why places are not in the list: the note under it, which says that the stations are what there is */
+/** Where there are stations, why places are not in the list: said in the polite status (the group of the places has it as its row) */
 const note = computed(() => {
   if (!props.stations || !isPlaceQuery(typed.value) || asking.value)
     return ''
@@ -88,14 +118,9 @@ const note = computed(() => {
 })
 /** Why the list is empty, in the words of the list */
 const emptyText = computed(() => {
-  if (props.stations) {
-    if (!isPlaceQuery(typed.value))
-      return t('place.typeHint')
-    if (asking.value)
-      return t('ask.placeSearching')
-    // "nothing found" is not told where a search that could not be made might have found something
-    return stationsFailed.value || (failed.value && !placeItems.value.length) ? t('place.searchFailed') : t('shell.searchEmpty')
-  }
+  // with stations the groups say the rest themselves: the list is empty only where the text cannot be a name
+  if (props.stations)
+    return t('place.typeHint')
   if (off.value)
     return t('place.searchOff')
   if (!isPlaceQuery(typed.value))
@@ -104,6 +129,14 @@ const emptyText = computed(() => {
     return t('shell.placesFailed')
   return pending.value ? t('ask.placeSearching') : t('shell.searchEmpty')
 })
+
+/**
+ * The room of the open list. Nuxt UI caps the content of a select menu at 15 rem (`max-h-[min(15rem,var(--reka-combobox-content-available-height))]`, the
+ * search box and the credit included), which shows one place and one station: nothing clipped it, the popover is drawn outside the card. With two groups it has
+ * room for about eight rows, and never more than the window leaves under the field (`--reka-combobox-content-available-height`, Reka's own measure, so that on a
+ * phone the list stays inside the screen and the field is not covered). The field of the places alone keeps the default.
+ */
+const menuUi = computed(() => props.stations ? { content: 'max-h-[min(36rem,var(--reka-combobox-content-available-height,36rem))]' } : undefined)
 
 const count = computed(() => placeItems.value.length + stationItems.value.length)
 // what a screen reader is told: how many places and stations the text has, and the note where the places could not be asked, a moment after the last key
@@ -125,6 +158,7 @@ const announced = refDebounced(computed(() => {
       :ignore-filter="true"
       :search-input="{ placeholder: t('place.fieldPlaceholder') }"
       :placeholder="t('place.fieldPlaceholder')"
+      :ui="menuUi"
       color="primary"
       class="w-full"
       data-testid="place-field"
@@ -133,9 +167,6 @@ const announced = refDebounced(computed(() => {
         {{ emptyText }}
       </template>
       <template #content-bottom>
-        <p v-if="note" class="border-t border-default px-3 py-2 text-sm text-muted" data-testid="place-field-note">
-          {{ note }}
-        </p>
         <PlacesCredit v-if="placeItems.length" class="border-t border-default px-3 py-2" />
       </template>
     </USelectMenu>

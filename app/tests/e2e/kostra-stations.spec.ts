@@ -7,7 +7,7 @@ import { ApiFailure, mockBackend } from './accessibility/mock-backend'
 
 // The heavy rainfall finds the point by the name of a DWD precipitation station too (GH-4663), through the running app: the place field with its two groups,
 // Photon's places (the app's own server asks the stand-in, `tests/e2e/mock-photon.mjs`) and the stations of `daily/more_precip` (the backend, here the
-// accessibility spec's mock with a few stations of its own), and the stations alone with a note where the places fail. Nothing here reaches a provider.
+// accessibility spec's mock with a few stations of its own), and the stations with a row that says the places are unavailable where Photon fails, the stations never moving under the pointer. Nothing here reaches a provider.
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 
@@ -24,10 +24,16 @@ const PRECIPITATION_STATIONS: Station[] = [
 /** What the backend is asked for the stations by their name: the precipitation stations whose name holds the first word of the text */
 const stationRequests: Array<Record<string, string>> = []
 
-async function open(page: Page, baseURL: string, places: 'photon' | 'failing' = 'photon') {
+async function open(page: Page, baseURL: string, places: 'photon' | 'failing' | 'slow' = 'photon') {
   await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
   await mockBackend(page, baseURL, {
-    '_search/places': places === 'photon' ? async (_url, route) => (await route.fetch()).json() : () => new ApiFailure(504, 'The place search did not answer within 4 seconds.'),
+    '_search/places': places === 'failing'
+      ? () => new ApiFailure(504, 'The place search did not answer within 4 seconds.')
+      : async (_url, route) => {
+        if (places === 'slow')
+          await new Promise(resolve => setTimeout(resolve, 2500))
+        return (await route.fetch()).json()
+      },
     'stations': (url) => {
       stationRequests.push(Object.fromEntries(url.searchParams))
       const name = (url.searchParams.get('name') ?? '').toLowerCase().split(' ')[0]!
@@ -53,7 +59,7 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
     await expect(stations.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })).toContainText('Station ID 01975')
     await expect(stations.getByRole('option', { name: /Hamburg-Altona/ })).toContainText('ended 1999')
     expect(stationRequests.at(-1)).toMatchObject({ provider: 'dwd', network: 'observation', parameters: 'daily/more_precip', name: 'hamburg' })
-    await expect(page.getByTestId('place-field-note')).toHaveCount(0)
+    await expect(page.getByRole('group', { name: en.shell.placesGroup }).getByRole('option')).toHaveText(/Hamburg/)
     await expect(page.getByTestId('place-field-results')).toHaveText('4 results')
 
     await stations.getByRole('option', { name: /Hamburg-Altona/ }).click()
@@ -67,7 +73,8 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
     await page.getByTestId('place-field').focus()
     await page.keyboard.press('Enter')
     await page.keyboard.type('hamburg', { delay: 20 })
-    await expect(page.getByRole('group', { name: en.place.stationsGroup })).toBeVisible()
+    await expect(page.getByRole('option', { name: /Hamburg-Ohlsdorf/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /City/ })).toBeVisible()
     // the arrow keys move through both groups (the place first, the stations after it), and Enter takes the option the focus is on
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('ArrowDown')
@@ -81,10 +88,58 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
     await page.getByTestId('place-field').click()
     await page.keyboard.type('hamburg', { delay: 20 })
     await expect(page.getByRole('group', { name: en.place.stationsGroup }).getByRole('option')).toHaveCount(3)
-    await expect(page.getByRole('group', { name: en.shell.placesGroup })).toHaveCount(0)
-    await expect(page.getByTestId('place-field-note')).toHaveText(en.place.placesUnavailable)
+    await expect(page.getByRole('group', { name: en.shell.placesGroup }).getByRole('option')).toHaveText(en.place.placesUnavailable)
     await expect(page.getByText(en.shell.placesFailed)).toHaveCount(0)
     await expect(page.getByTestId('place-field-results')).toHaveText(`3 results. ${en.place.placesUnavailable}`)
+  })
+})
+
+test.describe('the list does not move', () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  test('has the first station where it is while Photon is asked, once it has answered and where it fails', async ({ page, baseURL }) => {
+    // Photon answers after a pause, so that the list is read while the places are looked for
+    await open(page, baseURL!, 'slow')
+    await page.getByTestId('place-field').click()
+    await page.keyboard.type('hamburg', { delay: 20 })
+    const places = page.getByRole('group', { name: en.shell.placesGroup })
+    const first = page.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })
+    await expect(places.getByRole('option')).toHaveText(en.ask.placeSearching)
+    await expect(first).toBeVisible()
+    const whileAsked = (await first.boundingBox())!.y
+    await expect(places.getByRole('option')).toContainText('Hamburg')
+    await expect(places.getByRole('option')).not.toHaveText(en.ask.placeSearching)
+    expect((await first.boundingBox())!.y).toBe(whileAsked)
+  })
+})
+
+test.describe('the room of the list', () => {
+  test('is about eight rows on a wide screen, and inside the window on a phone, the field not covered', async ({ page, baseURL }) => {
+    await open(page, baseURL!)
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await page.getByTestId('place-field').click()
+    await page.keyboard.type('hamburg', { delay: 20 })
+    const rows = page.getByRole('option')
+    await expect(rows).toHaveCount(4)
+    // both groups are whole in the window, with no scrolling of the list: one place and the three stations
+    for (const row of await rows.all())
+      await expect(row).toBeInViewport({ ratio: 1 })
+    const list = page.getByRole('listbox')
+    expect(await list.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true)
+
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 390, height: 844 })
+    const field = page.getByTestId('place-field')
+    await field.click()
+    await page.keyboard.type('hamburg', { delay: 20 })
+    const content = page.locator('[data-slot="content"]').last()
+    await expect(content).toBeVisible()
+    const box = (await content.boundingBox())!
+    const fieldBox = (await field.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(844)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    // under the field or above it, never over it
+    expect(box.y >= fieldBox.y + fieldBox.height - 1 || box.y + box.height <= fieldBox.y + 1).toBe(true)
   })
 })
 
