@@ -965,6 +965,59 @@ def _without_titles(schema: Any) -> Any:  # noqa: ANN401
     return slim
 
 
+#: the options of a tool (`(tool, option)`) whose explicit `null` is no way of leaving the option out, which
+#: `_drop_null_members` therefore leaves as it is (GH-4318). None: a tool's options are query parameters of a GET
+#: route, and FastMCP sends none that is `null` (`RequestDirector._unflatten_arguments` skips the argument, and only a
+#: JSON body has a null of its own), so `null` is the same request as a missing option for every one of them,
+#: including `all` (`false` either way). `tests/ui/test_mcp_null_members.py` sends each optional option as `null` and as
+#: missing and holds the two requests to be equal; an option that fails it goes here, with the reason. The server
+#: answers a `null` as before, but a client that validates its arguments against the schema (Claude Code does) refuses
+#: it now: that is the Breaking change of GH-4318, named in `ACCEPTED_BREAKS` of `tests/baselines/mcp.py`.
+_NULL_IS_A_VALUE: frozenset[tuple[str, str]] = frozenset()
+
+_NULL: dict[str, str] = {"type": "null"}
+
+
+def _without_null_members(schema: dict[str, Any]) -> dict[str, Any]:
+    """Give an option's schema whose own `anyOf` does not list `null` as one of its members (GH-4318).
+
+    FastAPI writes every optional option as `anyOf: [<type>, {"type": "null"}]` (114 of them in the input schemas of the
+    tools, 3,144 characters of the context of every client). For a tool a missing option is an option not given, so
+    the `null` member says nothing a model needs. One member left is inlined into the option, which keeps its own
+    `description` and `default` over those of the member; several stay as the `anyOf` of those. A `default` of `null`
+    goes with it: it was the way to say "not given". Where `null` is the only member nothing is left to write, and the
+    schema stays.
+
+    Only the option's own top-level `anyOf` is read, never one inside it (an item, a property of an object option, a
+    definition): a `null` there is a value of the option, which a model may send as JSON text, and stays. The argument
+    is not changed.
+    """
+    members = schema.get("anyOf")
+    if not isinstance(members, list) or _NULL not in members:
+        return schema
+    rest = [member for member in members if member != _NULL]
+    if not rest:
+        return schema
+    slim = {keyword: value for keyword, value in schema.items() if keyword != "anyOf"}
+    if "default" in slim and slim["default"] is None:
+        del slim["default"]
+    if len(rest) == 1 and isinstance(rest[0], dict):
+        # the option's own keywords (its description, its default) win over those of the one member
+        return {**rest[0], **slim}
+    return {**slim, "anyOf": rest}
+
+
+def _drop_null_members(parameter: dict[str, Any], tool: str | None) -> None:
+    """Write an optional query parameter's schema without the `null` of its `anyOf` (GH-4318).
+
+    A required option keeps what it has: it is not left out, so an explicit `null` is an answer of its own, and so is
+    an option of `_NULL_IS_A_VALUE`.
+    """
+    if parameter.get("required") or (tool, parameter.get("name")) in _NULL_IS_A_VALUE or "schema" not in parameter:
+        return
+    parameter["schema"] = _without_null_members(parameter["schema"])
+
+
 def _drop_titles(parameter: dict[str, Any]) -> None:
     """Take the `title` out of a query parameter and of its schema, at every depth (GH-4318)."""
     if "schema" in parameter:
@@ -980,7 +1033,8 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
     its description loses the offer of a chart, and a parameter that has an entry in `_SHORT_DESCRIPTIONS` gets that
     shorter description. A list option that has an entry in `_TEXT_OR_LIST` also changes its type: it takes a text or
     a list, and has its own description (GH-4319); no option has both entries. No option keeps its `title`, which only
-    repeats its name (`_without_titles`, GH-4318). The REST app's own document is not touched: this is a copy.
+    repeats its name (`_without_titles`, GH-4318), and no optional one its `anyOf` with `null`, since a missing option
+    is one not given (`_without_null_members`, GH-4318). The REST app's own document is not touched: this is a copy.
     """
     slim = copy.deepcopy(spec)
     for item in slim.get("paths", {}).values():
@@ -1002,6 +1056,7 @@ def _slim_for_tools(spec: dict[str, Any]) -> dict[str, Any]:
                 if parameter.get("in") == "query":
                     _describe_for_tool(parameter, tool)
                     _drop_titles(parameter)
+                    _drop_null_members(parameter, tool)
                 kept.append(parameter)
             operation["parameters"] = kept
     return slim

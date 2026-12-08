@@ -63,7 +63,7 @@ parameters are, see [one vocabulary](restapi.md#one-vocabulary)) and the same an
 or `stations` (the list of station ids of `stations`, `values`, `statistics` and `history`; `interpolate` and
 `summarize` take one `station`) take each as a list (`["daily/kl", "daily/more_precip"]`, `["01975", "00433"]`) or as a
 text: `"daily/kl"` is `["daily/kl"]`, `"01975,00433"` is `["01975", "00433"]`, and a text that is the JSON of a list
-of texts is read as that list. `stations` may also be left out or `null`. Any other text is sent as it is. The REST API,
+of texts is read as that list. `stations` may be left out. Any other text is sent as it is. The REST API,
 the command line and Python are unchanged.
 
 | Tool | REST route | What it is for |

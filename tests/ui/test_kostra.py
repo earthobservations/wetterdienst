@@ -338,8 +338,8 @@ def test_the_mcp_tool_takes_the_point_and_says_to_pass_a_duration() -> None:
     assert tool.annotations.open_world_hint is True
     assert "`duration`" in tool.description
     # the durations and return periods DWD publishes are the enums of the schema, which a model reads before it asks
-    durations = tool.parameters["properties"]["duration"]["anyOf"][0]["enum"]
-    periods = tool.parameters["properties"]["return_period"]["anyOf"][0]["enum"]
+    durations = tool.parameters["properties"]["duration"]["enum"]
+    periods = tool.parameters["properties"]["return_period"]["enum"]
     assert durations == list(ALL_DURATIONS)
     assert periods == list(ALL_RETURN_PERIODS)
     assert "(a 400)" not in json.dumps(tool.parameters)
