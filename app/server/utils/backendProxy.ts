@@ -1,16 +1,15 @@
 import { useApiBase } from './apiBase'
 
-// Proxies the backend's own OpenAPI pages -- `/docs` and `/openapi.json` -- onto this origin, so
-// the hosted app can point at an interactive API reference of its own rather than at a page that
-// only exists on the backend, which is not published. `/api/**` is proxied for data and `/mcp` for
-// the agent transport; these two are the same idea for the documentation.
+// Proxies the backend's `/openapi.json` onto this origin: the page of the REST API's reference at
+// `/docs/rest-api/reference` is the app's own, but the Swagger UI it runs asks for the schema at the origin root
+// (GH-3094, GH-3419). `/api/**` is proxied for data and `/mcp` for the agent transport; this is the same idea for the schema.
 //
 // GET-only and no request headers forwarded, like the `/api` proxy: there is nothing to send but a
 // path, and the client's cookies are none of the backend's business.
 export function backendDocsProxyHandler() {
   return defineEventHandler(async (event) => {
     const apiBase = useApiBase()
-    // `apiBase` ends in /api; the docs live at the backend root next to it.
+    // `apiBase` ends in /api; the schema lives at the backend root next to it.
     const target = `${new URL(apiBase).origin}${event.path}`
     return sendProxy(event, target, {
       onResponse() {

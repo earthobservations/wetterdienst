@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData } from '#app'
 import ProviderPage from '~/pages/providers/[provider].vue'
 import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
-import { providersAnswer } from '../fixtures/providers'
+import { networksAnswer, providersAnswer } from '../fixtures/providers'
 
 const mounted: Array<{ unmount: () => void }> = []
 let served: (event: H3Event) => unknown = providersAnswer
@@ -193,6 +193,54 @@ describe('provider Page', () => {
     const aemet = await mountProvider('aemet')
     expect(hrefs(aemet)).toContain('/explorer?provider=aemet&network=observation')
     expect(hrefs(aemet)).not.toContain('/history')
+  })
+
+  // GH-4647: the explorer's selection clears a network whose credentials the server lacks, so the page does not lead there
+  describe('the explorer for a network that needs credentials', () => {
+    const NOTE = 'Needs credentials that this server does not have, so the explorer is not offered.'
+    const network = (wrapper: Awaited<ReturnType<typeof mountProvider>>, name: string) =>
+      wrapper.findAll('li').find(li => li.find('h3').exists() && li.find('h3').text() === name)!
+
+    it('opens the explorer on a network whose credentials the server has', async () => {
+      served = () => networksAnswer({ keyed: { observation: { auth: true, configured: true } } })
+      const wrapper = await mountProvider('keyed')
+
+      expect(hrefs(wrapper)).toContain('/explorer?provider=keyed&network=observation')
+      expect(wrapper.text()).toContain('Credentials required')
+      expect(wrapper.text()).not.toContain(NOTE)
+      expect(wrapper.find('[data-testid="network-needs-credentials"]').exists()).toBe(false)
+    })
+
+    it('says so, and does not link to the explorer, for a network whose credentials the server lacks', async () => {
+      served = () => networksAnswer({ keyed: { observation: { auth: true, configured: false }, open: { auth: false, configured: true } } })
+      const wrapper = await mountProvider('keyed')
+      const keyed = network(wrapper, 'observation')
+
+      expect(keyed.find('[data-testid="network-needs-credentials"]').text()).toBe(NOTE)
+      expect(keyed.text()).toContain('Credentials required')
+      expect(keyed.findAll('a').map(a => a.attributes('href'))).not.toContain('/explorer?provider=keyed&network=observation')
+      expect(keyed.text()).not.toContain('Open in the explorer')
+      // the datasets it has stay readable, and the other network of the provider is untouched by it
+      expect(keyed.findAll('button').some(button => button.text().startsWith('Show resolutions and datasets'))).toBe(true)
+      expect(network(wrapper, 'open').find('[data-testid="network-needs-credentials"]').exists()).toBe(false)
+      expect(hrefs(wrapper)).toContain('/explorer?provider=keyed&network=open')
+    })
+
+    it('opens the explorer on a network that needs none, and has nothing to say about credentials', async () => {
+      const wrapper = await mountProvider('dwd')
+
+      expect(hrefs(wrapper)).toContain('/explorer?provider=dwd&network=observation')
+      expect(wrapper.text()).not.toContain(NOTE)
+      expect(wrapper.text()).not.toContain('Credentials required')
+    })
+
+    it('has nothing to say about credentials for a network that is no time series', async () => {
+      served = () => networksAnswer({ keyed: { radar: { kind: 'radar', auth: true, configured: false } } })
+      const wrapper = await mountProvider('keyed')
+
+      expect(wrapper.find('[data-testid="network-needs-credentials"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain('Not a time series: nothing to list here.')
+    })
   })
 
   it('marks a network that needs credentials, and one that needs a date', async () => {

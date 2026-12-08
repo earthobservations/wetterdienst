@@ -192,6 +192,27 @@ test.describe('Providers Page', () => {
     await expect(page.getByRole('heading', { name: 'Data', exact: true })).toBeVisible()
   })
 
+  // GH-4647: the explorer clears a network whose credentials the server lacks, so the page says so instead of linking to it
+  test('should not offer the explorer for a network whose credentials the server lacks', async ({ page }) => {
+    // whatever the backend has configured: the answer is the real one with the credentials of AEMET taken away
+    await page.route(/\/api\/providers(\?|$)/, async (route) => {
+      const response = await route.fetch()
+      const body = await response.json()
+      for (const provider of body.providers) {
+        for (const network of provider.networks) {
+          if (provider.provider === 'aemet')
+            network.configured = false
+        }
+      }
+      await route.fulfill({ response, json: body })
+    })
+    await page.goto('/providers/aemet')
+
+    await expect(page.getByRole('heading', { name: 'observation', level: 3 })).toBeVisible()
+    await expect(page.getByTestId('network-needs-credentials').first()).toHaveText('Needs credentials that this server does not have, so the explorer is not offered.')
+    await expect(page.getByRole('link', { name: 'Open in the explorer' })).toHaveCount(0)
+  })
+
   test('should say so for a provider there is none of', async ({ page }) => {
     await page.goto('/providers/nowhere')
 

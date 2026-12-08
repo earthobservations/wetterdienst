@@ -758,6 +758,7 @@
     "showDatasets": "Show resolutions and datasets",
     "noResolutions": "Not a time series: nothing to list here.",
     "openExplorer": "Open in the explorer",
+    "needsCredentials": "Needs credentials that this server does not have, so the explorer is not offered.",
     "docsLink": "Providers in the documentation",
     "docsProviderLink": "This provider in the documentation"
   },

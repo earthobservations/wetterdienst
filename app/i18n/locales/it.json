@@ -758,6 +758,7 @@
     "showDatasets": "Mostra risoluzioni e dataset",
     "noResolutions": "Non è una serie temporale: qui non c'è nulla da elencare.",
     "openExplorer": "Apri nell'esploratore",
+    "needsCredentials": "Richiede credenziali che questo server non ha, perciò l'esploratore non è proposto.",
     "docsLink": "Fornitori nella documentazione",
     "docsProviderLink": "Questo fornitore nella documentazione"
   },

@@ -758,6 +758,7 @@
     "showDatasets": "Opléisungen an Datesätz weisen",
     "noResolutions": "Keng Zäitreih: hei gëtt et näischt opzelëschten.",
     "openExplorer": "Am Explorer opmaachen",
+    "needsCredentials": "Brauch Zougangsdaten, déi dëse Server net huet; den Explorer gëtt dofir net ugebueden.",
     "docsLink": "Ubidder an der Dokumentatioun",
     "docsProviderLink": "Dësen Ubidder an der Dokumentatioun"
   },

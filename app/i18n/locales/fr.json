@@ -758,6 +758,7 @@
     "showDatasets": "Afficher les résolutions et jeux de données",
     "noResolutions": "Pas une série temporelle : rien à lister ici.",
     "openExplorer": "Ouvrir dans l'explorateur",
+    "needsCredentials": "Nécessite des identifiants que ce serveur n'a pas, donc l'explorateur n'est pas proposé.",
     "docsLink": "Fournisseurs dans la documentation",
     "docsProviderLink": "Ce fournisseur dans la documentation"
   },

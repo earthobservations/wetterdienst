@@ -758,6 +758,7 @@
     "showDatasets": "Resoluties en datasets tonen",
     "noResolutions": "Geen tijdreeks: hier valt niets op te sommen.",
     "openExplorer": "Openen in de verkenner",
+    "needsCredentials": "Heeft inloggegevens nodig die deze server niet heeft; de verkenner wordt er daarom niet voor aangeboden.",
     "docsLink": "Aanbieders in de documentatie",
     "docsProviderLink": "Deze aanbieder in de documentatie"
   },

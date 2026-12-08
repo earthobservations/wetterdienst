@@ -758,6 +758,7 @@
     "showDatasets": "Pokaż rozdzielczości i zbiory danych",
     "noResolutions": "To nie jest szereg czasowy: nie ma tu czego wymieniać.",
     "openExplorer": "Otwórz w eksploratorze",
+    "needsCredentials": "Wymaga danych logowania, których ten serwer nie ma, dlatego eksplorator nie jest oferowany.",
     "docsLink": "Dostawcy w dokumentacji",
     "docsProviderLink": "Ten dostawca w dokumentacji"
   },

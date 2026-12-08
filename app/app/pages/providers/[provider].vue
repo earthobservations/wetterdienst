@@ -35,6 +35,15 @@ useSeoMeta({
 // the networks that have stations and values, which the explorer can be opened on
 const TIMESERIES = EXPLORER_KINDS
 
+// The explorer's own selection offers a network that needs credentials only where the server has them (`configured`, true for
+// a network that needs none), and clears one it was sent to without a word, so a link to it leads to an empty explorer (GH-4647).
+function explorerOffered(network: ProviderNetwork): boolean {
+  return TIMESERIES.includes(network.kind) && (!network.auth || network.configured)
+}
+function lacksCredentials(network: ProviderNetwork): boolean {
+  return TIMESERIES.includes(network.kind) && network.auth && !network.configured
+}
+
 // the station history is a DWD observation page (it restricts itself to the network)
 function hasHistory(network: ProviderNetwork): boolean {
   return id.value === 'dwd' && network.network === 'observation'
@@ -219,9 +228,18 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
                 {{ t('providers.noResolutions') }}
               </p>
 
+              <p
+                v-if="lacksCredentials(network)"
+                class="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400"
+                data-testid="network-needs-credentials"
+              >
+                <UIcon name="i-ph-key" class="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{{ t('providers.needsCredentials') }}</span>
+              </p>
+
               <div class="flex flex-wrap gap-2">
                 <UButton
-                  v-if="TIMESERIES.includes(network.kind)"
+                  v-if="explorerOffered(network)"
                   :to="explorerAddress(id, network.network)"
                   icon="i-ph-compass"
                   :label="t('providers.openExplorer')"

@@ -21,7 +21,7 @@ const CATALOGUE_ROUTES: ReadonlySet<string> = new Set(['version', 'settings', 'p
 /**
  * Whether a request is counted against the limit of its client.
  *
- * The pages, the assets and the proxied `/docs` and `/openapi.json` are not. Under `/api` (and its pinned
+ * The pages, the assets, the documentation (`/docs`) and the proxied `/openapi.json` are not. Under `/api` (and its pinned
  * `/api/v1`) and `/mcp` every route is, but the catalogue ones, and so is every route of `/_ghcn`, the app's own server's routes for
  * NOAA's GHCN daily: the list of its stations for the map (GH-4267), the annual values of its stripes and the list of the stations
  * of its stripes (GH-4258), which read the backend's stations and days, and of `/_search`, the stations and the places the search of the header
