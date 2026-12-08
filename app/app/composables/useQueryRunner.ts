@@ -86,6 +86,9 @@ class EngineStartError extends Error {}
 
 const ACTIVE: Phase[] = ['starting', 'planning', 'stations', 'fetching', 'loading', 'running']
 
+/** The rows of a result the chart reads at a time: a run that begins meanwhile waits for this many */
+const CHART_CHUNK = 100_000
+
 export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key: string) => Promise<void>, ensureStations: (key: string, datasets: readonly string[]) => Promise<Station[]>) {
   const { t } = useI18n()
   const limits = useServerLimits()
@@ -321,15 +324,27 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
   }
 
   /**
-   * The first rows of the last result, more than the table shows, for the chart: read from the result DuckDB holds, nothing is fetched.
-   * Null where the result it was asked for is no longer the page's.
+   * The first `limit` rows of the last result, more than the table shows, for the chart: read from the result DuckDB holds, nothing is
+   * fetched. They are read in chunks, each asked for after the one before has come, so that a run or a cancel that comes meanwhile waits for
+   * one chunk and not for them all; and a run that begins, or a result that is no longer the page's, ends the reading (null).
    */
   async function chartRows(limit: number): Promise<Record<string, unknown>[] | null> {
     const asked = result.value
+    const mine = generation
+    const stillMine = () => result.value === asked && generation === mine
     if (!started || !asked)
       return null
-    const rows = await started.rows(limit)
-    return result.value === asked ? rows : null
+    const rows: Record<string, unknown>[] = []
+    while (rows.length < limit) {
+      const chunk = await started.rows(Math.min(CHART_CHUNK, limit - rows.length), undefined, rows.length)
+      if (!stillMine())
+        return null
+      for (const row of chunk)
+        rows.push(row)
+      if (!chunk.length)
+        break
+    }
+    return rows
   }
 
   /** DuckDB's SUMMARIZE of the last result: a row for each column. Asked for when the Columns view is opened, not at every run */

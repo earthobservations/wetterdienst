@@ -1877,7 +1877,8 @@
         "shape": "Ten wynik nie ma wykresu. Wykres potrzebuje czasu lub daty (albo pierwszej kolumny liczb całkowitych, jak rok) i liczb, tekstu i jednej liczby albo dwóch liczb.",
         "no-y": "Wybierz co najmniej jedną kolumnę z liczbami dla osi y.",
         "x-line": "Linie potrzebują czasu, daty lub liczby na osi x, a ta kolumna nią nie jest. Wybierz inną kolumnę albo słupki.",
-        "x-scatter": "Punkty potrzebują liczby na osi x, a ta kolumna nią nie jest. Wybierz inną kolumnę albo inny typ."
+        "x-scatter": "Punkty potrzebują liczby na osi x, a ta kolumna nią nie jest. Wybierz inną kolumnę albo inny typ.",
+        "x-empty": "Żaden wiersz nie ma liczby w kolumnie osi x, więc nie ma punktów do narysowania. Wybierz inną kolumnę dla osi x."
       },
       "altLine": "Wykres liniowy {y} względem {x}, linii: {lines}",
       "altBar": "Wykres słupkowy {value} dla każdej wartości {category}",

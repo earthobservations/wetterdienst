@@ -12,7 +12,7 @@ import QueryTables from '~/components/QueryTables.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import { extensionNote } from '~/utils/extension-note'
 import { defaultDataset } from '~/utils/query-catalog'
-import { planChart } from '~/utils/query-chart'
+import { MAX_CHART_ROWS, planChart } from '~/utils/query-chart'
 import { describeRequestError } from '~/utils/request-error'
 import { aboutRows } from '~/utils/row-window'
 
@@ -239,9 +239,9 @@ watch([view, result], async ([shown, answered]) => {
   if (!answered)
     return
   try {
-    // the chart draws every row; a result that fits the table's rows needs no more
+    // the chart draws every row (up to MAX_CHART_ROWS); a result that fits the table's rows needs no more
     if (shown === 'chart' && answered.total > answered.rows.length && chartData.value?.source !== answered) {
-      const rows = await chartRows(answered.total)
+      const rows = await chartRows(Math.min(answered.total, MAX_CHART_ROWS))
       if (rows && result.value === answered)
         chartData.value = { source: answered, rows }
     }

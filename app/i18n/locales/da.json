@@ -1877,7 +1877,8 @@
         "shape": "Dette resultat har intet diagram. Et diagram skal bruge et tidspunkt eller en dato (eller en første kolonne med hele tal, for eksempel et år) og tal, en tekst og ét tal eller to tal.",
         "no-y": "Vælg mindst én kolonne med tal til y-aksen.",
         "x-line": "Linjer skal bruge et tidspunkt, en dato eller et tal på x-aksen, og denne kolonne er ingen af dem. Vælg en anden kolonne eller søjler.",
-        "x-scatter": "Punkter skal bruge et tal på x-aksen, og denne kolonne er ikke et. Vælg en anden kolonne eller en anden type."
+        "x-scatter": "Punkter skal bruge et tal på x-aksen, og denne kolonne er ikke et. Vælg en anden kolonne eller en anden type.",
+        "x-empty": "Ingen række har et tal i kolonnen til x-aksen, så der er ingen punkter at tegne. Vælg en anden kolonne til x-aksen."
       },
       "altLine": "Liniediagram af {y} over {x}, {lines} linjer",
       "altBar": "Søjlediagram af {value} for hver {category}",

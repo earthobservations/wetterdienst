@@ -1877,7 +1877,8 @@
         "shape": "Questo risultato non ha un grafico. Un grafico vuole un tempo o una data (o una prima colonna di numeri interi, come un anno) e numeri, un testo e un numero, oppure due numeri.",
         "no-y": "Scegli almeno una colonna di numeri per l'asse y.",
         "x-line": "Le linee richiedono un tempo, una data o un numero sull'asse x, e questa colonna non lo è. Scegli un'altra colonna o le barre.",
-        "x-scatter": "I punti richiedono un numero sull'asse x, e questa colonna non lo è. Scegli un'altra colonna o un altro tipo."
+        "x-scatter": "I punti richiedono un numero sull'asse x, e questa colonna non lo è. Scegli un'altra colonna o un altro tipo.",
+        "x-empty": "Nessuna riga ha un numero nella colonna dell'asse x, quindi non ci sono punti da disegnare. Scegli un'altra colonna per l'asse x."
       },
       "altLine": "Grafico a linee di {y} secondo {x}, {lines} linee",
       "altBar": "Grafico a barre di {value} per ogni {category}",

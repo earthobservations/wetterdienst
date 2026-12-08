@@ -1877,7 +1877,8 @@
         "shape": "Este resultado no tiene gráfico. Un gráfico necesita un tiempo o una fecha (o una primera columna de enteros, como un año) y números, un texto y un número, o dos números.",
         "no-y": "Elige al menos una columna de números para el eje y.",
         "x-line": "Las líneas necesitan un tiempo, una fecha o un número en el eje x, y esta columna no lo es. Elige otra columna o barras.",
-        "x-scatter": "Los puntos necesitan un número en el eje x, y esta columna no lo es. Elige otra columna u otro tipo."
+        "x-scatter": "Los puntos necesitan un número en el eje x, y esta columna no lo es. Elige otra columna u otro tipo.",
+        "x-empty": "Ninguna fila tiene un número en la columna del eje x, así que no hay puntos que dibujar. Elige otra columna para el eje x."
       },
       "altLine": "Gráfico de líneas de {y} según {x}, {lines} líneas",
       "altBar": "Gráfico de barras de {value} para cada {category}",

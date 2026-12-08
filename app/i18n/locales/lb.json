@@ -1877,7 +1877,8 @@
         "shape": "Dëst Resultat huet kee Diagramm. En Diagramm brauch eng Zäit oder en Datum (oder eng éischt Kolonn mat ganzen Zuelen, zum Beispill e Joer) an Zuelen, en Text an eng Zuel oder zwou Zuelen.",
         "no-y": "Wiel op d'mannst eng Kolonn mat Zuelen fir d'y-Achs.",
         "x-line": "Linne brauchen eng Zäit, en Datum oder eng Zuel op der x-Achs, an dës Kolonn ass näischt dovun. Wiel eng aner Kolonn oder Balken.",
-        "x-scatter": "Punkte brauchen eng Zuel op der x-Achs, an dës Kolonn ass keng. Wiel eng aner Kolonn oder en anere Typ."
+        "x-scatter": "Punkte brauchen eng Zuel op der x-Achs, an dës Kolonn ass keng. Wiel eng aner Kolonn oder en anere Typ.",
+        "x-empty": "Keng Zeil huet an der Kolonn vun der x-Achs eng Zuel, et gëtt also keng Punkten ze zeechnen. Wiel eng aner Kolonn fir d'x-Achs."
       },
       "altLine": "Linnendiagramm vun {y} iwwer {x}, {lines} Linnen",
       "altBar": "Balkendiagramm vun {value} fir all {category}",

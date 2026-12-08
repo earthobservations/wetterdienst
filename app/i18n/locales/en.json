@@ -1877,7 +1877,8 @@
         "shape": "This result has no chart. A chart needs a time or a date (or a first column of whole numbers, such as a year) and numbers, a text and one number, or two numbers.",
         "no-y": "Choose at least one column of numbers for the y axis.",
         "x-line": "Lines need a time, a date or a number on the x axis, which this column is not. Choose another column or bars.",
-        "x-scatter": "Points need a number on the x axis, which this column is not. Choose another column or another type."
+        "x-scatter": "Points need a number on the x axis, which this column is not. Choose another column or another type.",
+        "x-empty": "No row has a number in the column of the x axis, so there are no points to draw. Choose another column for the x axis."
       },
       "altLine": "Line chart of {y} over {x}, {lines} lines",
       "altBar": "Bar chart of {value} for each {category}",

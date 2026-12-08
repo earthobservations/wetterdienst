@@ -1877,7 +1877,8 @@
         "shape": "Tento výsledek nemá graf. Graf potřebuje čas nebo datum (nebo první sloupec celých čísel, například rok) a čísla, text a jedno číslo, nebo dvě čísla.",
         "no-y": "Vyber pro osu y alespoň jeden sloupec s čísly.",
         "x-line": "Čáry potřebují na ose x čas, datum nebo číslo, a tento sloupec nic z toho není. Vyber jiný sloupec nebo sloupce grafu.",
-        "x-scatter": "Body potřebují na ose x číslo, a tento sloupec číslem není. Vyber jiný sloupec nebo jiný typ."
+        "x-scatter": "Body potřebují na ose x číslo, a tento sloupec číslem není. Vyber jiný sloupec nebo jiný typ.",
+        "x-empty": "Žádný řádek nemá ve sloupci osy x číslo, takže není co vykreslit. Zvol pro osu x jiný sloupec."
       },
       "altLine": "Čárový graf {y} podle {x}, čar: {lines}",
       "altBar": "Sloupcový graf {value} pro každou hodnotu {category}",

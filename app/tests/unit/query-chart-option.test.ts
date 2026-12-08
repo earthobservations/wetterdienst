@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_CHART_THEME } from '../../app/utils/chart-theme'
 import { planChart } from '../../app/utils/query-chart'
-import { buildQueryChartOption, CANVAS_ABOVE, elementsOf, escapeHtml, isThinned, rendererFor, tooltipHtml } from '../../app/utils/query-chart-option'
+import { buildQueryChartOption, CANVAS_ABOVE, elementsOf, escapeHtml, isThinned, rendererFor, thinLines, tooltipHtml } from '../../app/utils/query-chart-option'
 
 // The option of the chart of a result (GH-4554): the plan's lines, bars or points in the page's chart colours, with the columns and their
 // units on the axes.
@@ -73,19 +73,34 @@ describe('every row is drawn, thinned to the width (GH-4664)', () => {
   const rows = Array.from({ length: days }, (_, index) => ({ timestamp: new Date(start + index * 86_400_000).toISOString(), precipitation_height: index === spike ? 312 : (index * 7919) % 13 / 2 }))
   const input = { columns: ['timestamp', 'precipitation_height'], types: ['time', 'number'] as ('time' | 'number')[], rows, total: days, sums: new Set(['precipitation_height']) }
 
-  it('draws the 312 mm of a bar chart of 20,409 days as bars, with the thin of the chart as wide as the chart', () => {
+  it('draws the 312 mm of a bar chart of 20,409 days as bars on a time axis, thinned to the width of the chart', () => {
     const plan = planChart(input)
-    expect(plan.kind).toBe('bar')
+    expect(plan).toMatchObject({ kind: 'line', mark: 'bar', x: { scale: 'time' } })
     const option = buildQueryChartOption(plan, { ...context, units, width: 900 }) as Record<string, any>
-    const values = option.series[0].data as number[]
-    // one bar for each pixel column, the one that stands out: no two bars of a pixel for a hover to choose between
-    expect(values.length).toBeLessThanOrEqual(900)
-    expect(Math.max(...values)).toBe(312)
-    // the category of the kept bar is the day of it
-    expect(option.xAxis.data[values.indexOf(312)]).toBe(new Date(start + spike * 86_400_000).toISOString().slice(0, 10))
-    expect(option.xAxis.data).toHaveLength(values.length)
+    expect(option.xAxis.type).toBe('time')
+    expect(option.series[0].type).toBe('bar')
+    const data = option.series[0].data as [number, number][]
+    // one bar for each pixel column, the one that stands out (two ends besides): no two bars of a pixel for a hover to choose between
+    expect(data.length).toBeLessThanOrEqual(902)
+    expect(data).toContainEqual([start + spike * 86_400_000, 312])
+    // to scale: each bar is where its day is, and a bar is a pixel wide at least
+    expect(data.map(point => point[0])).toEqual(data.map(point => point[0]).sort((a, b) => a - b))
+    expect(option.series[0].barMinWidth).toBe(1)
+    expect(option.tooltip.axisPointer.type).toBe('line')
     expect(isThinned(plan, 900)).toBe(true)
     expect(isThinned(plan, 20_000)).toBe(false)
+  })
+
+  it('thins a plan once for a width: the option and the note share it, and a resize to the same width costs nothing', () => {
+    const plan = planChart(input, { type: 'line' })
+    if (plan.kind !== 'line')
+      throw new Error('lines')
+    const first = thinLines(plan, 900)
+    expect(thinLines(plan, 900)).toBe(first)
+    buildQueryChartOption(plan, { ...context, units, width: 900 })
+    isThinned(plan, 900)
+    expect(thinLines(plan, 900)).toBe(first)
+    expect(thinLines(plan, 500)).not.toBe(first)
   })
 
   it('draws every row where there is no width to thin to, and the 312 mm of a line chart as well', () => {
@@ -93,7 +108,7 @@ describe('every row is drawn, thinned to the width (GH-4664)', () => {
     const whole = buildQueryChartOption(plan, { ...context, units }) as Record<string, any>
     expect(whole.series[0].data).toHaveLength(days)
     const thin = buildQueryChartOption(plan, { ...context, units, width: 700 }) as Record<string, any>
-    expect(thin.series[0].data.length).toBeLessThanOrEqual(1400)
+    expect(thin.series[0].data.length).toBeLessThanOrEqual(1402)
     expect(thin.series[0].data).toContainEqual([start + spike * 86_400_000, 312])
     // the rows are in time order, and none is an average
     const times = thin.series[0].data.map((point: number[]) => point[0])
@@ -101,6 +116,33 @@ describe('every row is drawn, thinned to the width (GH-4664)', () => {
     const all = new Map<number, number>((whole.series[0].data as [number, number][]).map(([at, value]) => [at, value]))
     for (const [at, value] of thin.series[0].data as [number, number][])
       expect(all.get(at)).toBe(value)
+  })
+
+  it('keeps the same x for the lines of one result, so that a hover finds both: the highest and the lowest temperature of 20,000 days', () => {
+    const wave = (index: number) => 9 + 9 * Math.sin(index / 58)
+    const temps = Array.from({ length: 20_000 }, (_, index) => ({ d: new Date(start + index * 86_400_000).toISOString(), max: wave(index) + 5 + (index === 15_000 ? 20 : 0), min: wave(index) - 5 - (index === 12_345 ? 20 : 0) }))
+    const plan = planChart({ columns: ['d', 'max', 'min'], types: ['time', 'number', 'number'], rows: temps, total: temps.length })
+    const option = buildQueryChartOption(plan, { ...context, width: 900 }) as Record<string, any>
+    const [highest, lowest] = option.series.map((item: { data: [number, number][] }) => item.data)
+    expect(highest.length).toBeLessThanOrEqual(1802)
+    // the same x for both lines: the thinning of one is the thinning of the other, so an x that has one line has the other
+    expect(lowest.map((point: number[]) => point[0])).toEqual(highest.map((point: number[]) => point[0]))
+    // and each line keeps what stands out of it
+    expect(highest.map((point: number[]) => point[1])).toContain(wave(15_000) + 25)
+    expect(lowest.map((point: number[]) => point[1])).toContain(wave(12_345) - 25)
+    // the axis tooltip of any x shows both, the rows of the result at that x
+    const html = option.tooltip.formatter(option.series.map((item: { data: [number, number][] }, seriesIndex: number) => ({ seriesIndex, value: item.data[10], color: '#000' })))
+    expect(html).toContain('max')
+    expect(html).toContain('min')
+  })
+
+  it('thins lines that do not share their x each on its own, and the stations of one x together', () => {
+    const rowsOf = (station: string, step: number) => Array.from({ length: 6000 }, (_, index) => ({ station, d: new Date(start + index * step).toISOString(), t: index % 17 }))
+    const plan = planChart({ columns: ['station', 'd', 't'], types: ['text', 'time', 'number'], rows: [...rowsOf('a', 86_400_000), ...rowsOf('b', 86_400_000), ...rowsOf('c', 43_200_000)], total: 18_000 })
+    const option = buildQueryChartOption(plan, { ...context, width: 600 }) as Record<string, any>
+    const [a, b, c] = option.series.map((item: { data: [number, number][] }) => item.data.map(point => point[0]))
+    expect(a).toEqual(b)
+    expect(c).not.toEqual(a)
   })
 
   it('draws a result that has no more rows than pixels as it is, and thins no points', () => {
@@ -160,15 +202,25 @@ describe('the tooltip of a chart (GH-4664)', () => {
     expect(html).toContain('(no value)')
   })
 
-  it('shows a bar by its category, the column and the value with its unit, with a shadow under it', () => {
+  it('shows a bar on a time axis as a line is shown: the day, the column and the value with its unit, with a line under it', () => {
     const plan = planChart({ columns: ['d', 'precipitation_height'], types: ['time', 'number'], rows: [{ d: day(1), precipitation_height: 312 }], total: 1, sums: new Set(['precipitation_height']) })
     const option = buildQueryChartOption(plan, { ...context, units }) as Record<string, any>
-    expect(option.tooltip.axisPointer.type).toBe('shadow')
-    const html = formatterOf(option)([{ seriesIndex: 0, name: '2020-01-01', value: 312, color: '#000' }])
-    expect(html).toContain('2020-01-01')
+    expect(option.tooltip.axisPointer.type).toBe('line')
+    const html = formatterOf(option)([{ seriesIndex: 0, value: [Date.UTC(2020, 0, 1), 312], color: '#000' }])
+    expect(html).toContain('1 Jan 2020')
     expect(html).toContain('precipitation_height')
     expect(html).toContain('312 mm')
-    expect(formatterOf(option)([{ seriesIndex: 0, name: '2020-01-01', value: null, color: '#000' }])).toContain('–')
+    expect(formatterOf(option)([{ seriesIndex: 0, value: [Date.UTC(2020, 0, 1), null], color: '#000' }])).toContain('–')
+  })
+
+  it('shows a bar of a text by its category, the column and the value with its unit, with a shadow under it', () => {
+    const plan = planChart({ columns: ['name', 'precipitation_height'], types: ['text', 'number'], rows: [{ name: 'Potsdam', precipitation_height: 312 }], total: 1 })
+    const option = buildQueryChartOption(plan, { ...context, units }) as Record<string, any>
+    expect(option.tooltip.axisPointer.type).toBe('shadow')
+    const html = formatterOf(option)([{ seriesIndex: 0, name: 'Potsdam', value: 312, color: '#000' }])
+    expect(html).toContain('Potsdam')
+    expect(html).toContain('312 mm')
+    expect(formatterOf(option)([{ seriesIndex: 0, name: 'Potsdam', value: null, color: '#000' }])).toContain('–')
   })
 
   it('shows a point by both of its values with their units, one point at a time', () => {

@@ -38,7 +38,10 @@ describe('the aggregation of a parameter in the catalogue', () => {
     const sums = new Set(parameters.filter(parameter => sumsUp(parameter.aggregation)).map(parameter => parameter.name))
     expect([...sums]).toEqual(['precipitation_height'])
     const rows = [{ t: '2020-01-01T00:00:00.000000+00:00', precipitation_height: 1, temperature_air_mean_2m: 2 }]
-    const plan = (column: string) => planChart({ columns: ['t', column], types: ['time', 'number'], rows, total: 1, sums }).kind
+    const plan = (column: string) => {
+      const drawn = planChart({ columns: ['t', column], types: ['time', 'number'], rows, total: 1, sums })
+      return drawn.kind === 'line' ? drawn.mark : drawn.kind
+    }
     expect(plan('precipitation_height')).toBe('bar')
     expect(plan('temperature_air_mean_2m')).toBe('line')
   })

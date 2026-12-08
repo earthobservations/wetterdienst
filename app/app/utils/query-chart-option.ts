@@ -9,7 +9,8 @@ import { axisName, thinIndices, unitOfColumn } from './query-chart'
 // dark, as the Explorer's charts have it), with no animation, in UTC. Nothing here fetches: the points are those of the plan.
 //
 // Every row of the plan is drawn (GH-4664). Lines and bars over time or numbers are thinned to what the chart's width can show, each pixel
-// column keeping its lowest and highest value (`thinIndices`), so that a peak among 20,000 rows is still there; points are all drawn.
+// column keeping its extremes (`thinIndices`, once for each plan and width: `thinLines`), so that a peak among 20,000 rows is still there;
+// points are all drawn.
 // What has many elements is drawn on canvas (`rendererFor`), the rest as SVG: neither needs `eval`. A hover shows the values of the
 // point under it, the real ones (a thinned row is a row of the result, never an average), in a tooltip whose text is escaped: the names
 // and the values are the reader's SQL's.
@@ -67,13 +68,64 @@ export function rendererFor(option: EChartsCoreOption | null): 'svg' | 'canvas' 
   return elementsOf(option) > CANVAS_ABOVE ? 'canvas' : 'svg'
 }
 
-/** Whether the chart has more rows than pixels to draw them in, so that what is drawn is each pixel column's lowest and highest */
-export function isThinned(plan: ChartPlan, width: number | undefined): boolean {
-  if (!width || plan.kind === 'scatter' || plan.kind === 'none')
+type LinePlan = Extract<ChartPlan, { kind: 'line' }>
+interface Thinned {
+  /** The points of each line, thinned where there are more rows than pixels */
+  data: [number, number | null][][]
+  thinned: boolean
+}
+
+/** The last thinning of each plan, for its width: a resize that ends where it began, and the option and the note, thin once */
+const thinnedLast = new WeakMap<LinePlan, { width: number | undefined, result: Thinned }>()
+
+/**
+ * The points of the lines of a plan as the chart of that width draws them. Lines that share their x (the columns of one result, the
+ * lines of the stations that report at the same times) are thinned together, so that each keeps the same x and a tooltip over an x finds
+ * all of them; bars stand on 0 and keep what stands out of it.
+ */
+export function thinLines(plan: LinePlan, width: number | undefined): Thinned {
+  const last = thinnedLast.get(plan)
+  if (last && last.width === width)
+    return last.result
+  const data = plan.lines.map(line => line.points)
+  let thinned = false
+  if (width && width > 0) {
+    const groups: number[][] = []
+    for (const [index, line] of plan.lines.entries()) {
+      const group = groups.find(members => sameX(plan.lines[members[0]!]!.points, line.points))
+      if (group)
+        group.push(index)
+      else
+        groups.push([index])
+    }
+    for (const members of groups) {
+      const points = plan.lines[members[0]!]!.points
+      const kept = thinIndices(points.map(point => point[0]), members.map(index => plan.lines[index]!.points.map(point => point[1])), width, plan.mark === 'bar' ? 0 : undefined)
+      if (!kept)
+        continue
+      thinned = true
+      for (const index of members)
+        data[index] = kept.map(at => plan.lines[index]!.points[at]!)
+    }
+  }
+  const result = { data, thinned }
+  thinnedLast.set(plan, { width, result })
+  return result
+}
+
+function sameX(a: readonly [number, unknown][], b: readonly [number, unknown][]): boolean {
+  if (a.length !== b.length)
     return false
-  if (plan.kind === 'bar')
-    return thinIndices(plan.series.map(item => item.values), width, 0) !== null
-  return plan.lines.some(line => thinIndices([line.points.map(point => point[1])], width) !== null)
+  for (let index = 0; index < a.length; index++) {
+    if (a[index]![0] !== b[index]![0])
+      return false
+  }
+  return true
+}
+
+/** Whether the chart has more rows than pixels to draw them in, so that what is drawn is each pixel column's extremes */
+export function isThinned(plan: ChartPlan, width: number | undefined): boolean {
+  return plan.kind === 'line' && thinLines(plan, width).thinned
 }
 
 /** The option of a plan that is a chart, or null for one that is none */
@@ -128,6 +180,7 @@ export function buildQueryChartOption(plan: ChartPlan, context: QueryChartContex
     : { show: false }
 
   if (plan.kind === 'line') {
+    const bars = plan.mark === 'bar'
     const several = plan.y.length > 1
     // one number column names the y axis (with its unit); several share an axis the legend names the lines of
     const yName = several ? '' : axisName(plan.y[0]!, units)
@@ -135,6 +188,8 @@ export function buildQueryChartOption(plan: ChartPlan, context: QueryChartContex
     // the time of day is told where any moment has one, else the day alone
     const withTime = plan.x.scale === 'time' && plan.lines.some(line => line.points.some(point => point[0] % DAY !== 0))
     const xLabel = (at: number) => plan.x.scale === 'time' ? momentLabel(at, formatLanguage, withTime) : String(at)
+    const { data } = thinLines(plan, width)
+    const thin = data.some((points, index) => points.length < plan.lines[index]!.points.length)
     return {
       ...base,
       legend: legend(names),
@@ -164,34 +219,40 @@ export function buildQueryChartOption(plan: ChartPlan, context: QueryChartContex
         axisTick: { show: true, lineStyle: { color: theme.axis } },
         splitLine: { show: false },
         // the axis of integers (years) runs from the first to the last of them, so that no year is drawn that the result has no row of
-        ...(plan.x.scale === 'value' ? { scale: true, minInterval: 1, min: 'dataMin', max: 'dataMax' } : {}),
+        // (a bar has half its width of room each side); a time axis of bars has a little room, or the first and last bars are cut
+        ...(plan.x.scale === 'value'
+          ? { scale: true, minInterval: 1, ...(bars ? { min: (extent: { min: number }) => extent.min - 0.5, max: (extent: { max: number }) => extent.max + 0.5 } : { min: 'dataMin', max: 'dataMax' }) }
+          : bars ? { boundaryGap: ['1%', '1%'] } : {}),
         axisLabel: { ...axisLabel, ...(plan.x.scale === 'value' ? { formatter: (value: number) => String(value) } : {}) },
       },
-      yAxis: valueAxis(yName),
-      series: plan.lines.map((line, index) => {
-        // more rows than pixels: the lowest and the highest of each pixel column, which are rows of the line
-        const kept = width ? thinIndices([line.points.map(point => point[1])], width) : null
-        const data = kept ? kept.map(at => line.points[at]!) : line.points
-        return {
-          type: 'line',
-          name: names[index],
-          data,
-          showSymbol: data.length <= 60,
-          symbolSize: 5,
-          lineStyle: { width: 2, color: seriesColour(index, dark) },
-          itemStyle: { color: seriesColour(index, dark) },
-          animation: false,
-        }
-      }),
+      yAxis: bars ? { ...valueAxis(yName), scale: false } : valueAxis(yName),
+      series: plan.lines.map((line, index) => bars
+        ? {
+            type: 'bar',
+            name: names[index],
+            data: data[index],
+            // as many bars as pixels: a bar is a pixel wide at least, or the thin ones are not there
+            ...(thin ? { barMinWidth: 1, barGap: 0 } : {}),
+            itemStyle: { color: seriesColour(index, dark) },
+            animation: false,
+          }
+        : {
+            type: 'line',
+            name: names[index],
+            data: data[index],
+            showSymbol: data[index]!.length <= 60,
+            symbolSize: 5,
+            lineStyle: { width: 2, color: seriesColour(index, dark) },
+            itemStyle: { color: seriesColour(index, dark) },
+            animation: false,
+          }),
     }
   }
   // a number column's name for the legend, with its unit
   const several = plan.series.length > 1
   if (plan.kind === 'bar') {
     const names = plan.series.map(item => axisName(item.column, units))
-    // more rows than pixels: the bar of each pixel column that stands out most (the largest of a rainfall), a row of the result, in its order
-    const kept = width ? thinIndices(plan.series.map(item => item.values), width, 0) : null
-    const categories = kept ? kept.map(at => plan.categories[at]!) : plan.categories
+    const { categories } = plan
     return {
       ...base,
       legend: legend(names),
@@ -226,9 +287,7 @@ export function buildQueryChartOption(plan: ChartPlan, context: QueryChartContex
       series: plan.series.map((item, index) => ({
         type: 'bar',
         name: names[index],
-        data: kept ? kept.map(at => item.values[at]!) : item.values,
-        // as many bars as pixels: a bar is a pixel wide at least, with no gap to its neighbours, or the thin ones are not there
-        ...(categories.length > 200 ? { barMinWidth: 1, barCategoryGap: 0, barGap: 0 } : {}),
+        data: item.values,
         itemStyle: { color: seriesColour(index, dark) },
         animation: false,
       })),

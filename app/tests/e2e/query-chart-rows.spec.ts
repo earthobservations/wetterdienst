@@ -23,7 +23,7 @@ function days(parameter: string, from: number, to: number) {
     const index = Math.round((at - FIRST) / DAY)
     const value = parameter.includes('precipitation')
       ? at === FLOOD ? 312 : (index * 7919) % 17 < 6 ? Math.round(((index * 104729) % 120)) / 10 : 0
-      : Math.round((9 + 9 * Math.sin((at / DAY / 365.25) * 2 * Math.PI - 1.9) + (((index * 7919) % 70) - 35) / 10) * 10) / 10
+      : Math.round((9 + 9 * Math.sin((at / DAY / 365.25) * 2 * Math.PI - 1.9) + (((index * 7919) % 70) - 35) / 10 + (parameter.includes('max') ? 5 : parameter.includes('min') ? -5 : 0)) * 10) / 10
     rows.push({ station_id: '00011', resolution: 'daily', dataset: 'climate_summary', parameter, timestamp: new Date(at).toISOString().replace('Z', '000+00:00'), value, quality_flags: null })
   }
   return rows
@@ -63,10 +63,10 @@ async function write(page: Page, sql: string) {
   await page.keyboard.insertText(sql)
 }
 
-const sqlOf = (column: string) => `SELECT w.timestamp, w.${column} FROM ${WIDE} w WHERE w.station_id = '00011' AND w.timestamp BETWEEN '1971-01-01' AND '2026-12-08' ORDER BY 1`
+const sqlOf = (columns: string[]) => `SELECT w.timestamp, ${columns.map(column => `w.${column}`).join(', ')} FROM ${WIDE} w WHERE w.station_id = '00011' AND w.timestamp BETWEEN '1971-01-01' AND '2026-12-08' ORDER BY 1`
 
-async function chartOf(page: Page, column: string) {
-  await write(page, sqlOf(column))
+async function chartOf(page: Page, column: string | string[]) {
+  await write(page, sqlOf([column].flat()))
   await page.getByTestId('query-run').click()
   await expect(page.getByTestId('query-count')).toHaveText('Rows: 20431', { timeout: 90_000 })
   await page.getByTestId('query-view-chart').click()
@@ -139,6 +139,17 @@ test.describe('the editor of the query page: Tab', () => {
     expect(await focusIsInEditor(page)).toBe(true)
   })
 
+  test('Escape with a selection collapses it and still arms the way out: Escape, then Tab, leaves the editor', async ({ page, baseURL }) => {
+    await open(page, baseURL!)
+    await write(page, 'SELECT 1')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Escape')
+    // the selection is collapsed, and nothing was typed over it
+    await expect(page.locator('.cm-line').first()).toHaveText('SELECT 1')
+    await page.keyboard.press('Tab')
+    expect(await focusIsInEditor(page)).toBe(false)
+  })
+
   test('tells the keys under the field', async ({ page, baseURL }) => {
     await open(page, baseURL!)
     await expect(page.getByText('Tab accepts a suggestion or indents; to leave the editor, press Escape, then Tab.')).toBeVisible()
@@ -158,12 +169,15 @@ test.describe('the chart of the query page draws every row', () => {
     await expect(page.getByTestId('query-chart-type')).toContainText('Bars')
     await expect(page.getByTestId('query-chart-reset')).toHaveCount(0)
     await expect(page.getByTestId('query-chart-notes')).toContainText('each pixel column shows its extreme values')
+    // bars on a time axis, to scale: the days are where they are, and the axis has year ticks as a line chart's has
+    await expect(stage).toContainText('1980')
+    await expect(stage).not.toContainText('1971-01-05')
     // the 312 mm: the tallest bar of the plot, hovered, tells the day and the value
     const tallest = await tallestBar(stage)
     expect(tallest.height).toBeGreaterThan(100)
     await page.mouse.move(tallest.x, tallest.y)
     const tip = stage.locator('.qc-tip')
-    await expect(tip).toContainText('2002-08-12')
+    await expect(tip).toContainText('12 Aug 2002')
     await expect(tip).toContainText('312 mm')
     await expect(tip).toContainText('precipitation_height')
     // Escape closes the tooltip
@@ -184,6 +198,18 @@ test.describe('the chart of the query page draws every row', () => {
     const lines = await chartOf(page, 'temperature_air_mean_2m')
     await expect(lines).toHaveAttribute('data-chart-kind', 'line')
     await expect(lines).toHaveAttribute('data-chart-thinned', 'true')
+    // the highest and the lowest temperature of 20,431 days: two lines that keep the same x, so a hover anywhere shows both
+    const two = await chartOf(page, ['temperature_air_max_2m', 'temperature_air_min_2m'])
+    await expect(two).toHaveAttribute('data-chart-kind', 'line')
+    await expect(two).toHaveAttribute('data-chart-thinned', 'true')
+    const box = (await two.boundingBox())!
+    for (const share of [0.2, 0.37, 0.61, 0.83]) {
+      await page.mouse.move(box.x + box.width * share, box.y + box.height / 2)
+      const tip = two.locator('.qc-tip')
+      await expect(tip).toContainText('temperature_air_max_2m')
+      await expect(tip).toContainText('temperature_air_min_2m')
+      expect(await tip.locator('.qc-tip-row').count()).toBe(2)
+    }
   })
 
   test('a result of more points than a few thousand is drawn on canvas, with every point', async ({ page, baseURL }) => {
@@ -254,6 +280,15 @@ test.describe('screenshots of the editor and the chart', () => {
         const lines = await chartOf(page, 'temperature_air_mean_2m')
         await expect(lines).toHaveAttribute('data-chart-kind', 'line')
         await shot(page, `lines-${scheme}-${size}`, lines)
+        // the highest and the lowest temperature, hovered: both lines in the tooltip
+        if (size === 'desktop') {
+          const two = await chartOf(page, ['temperature_air_max_2m', 'temperature_air_min_2m'])
+          await two.evaluate(element => element.scrollIntoView({ block: 'center' }))
+          const box = (await two.boundingBox())!
+          await page.mouse.move(box.x + box.width * 0.55, box.y + box.height / 2)
+          await expect(two.locator('.qc-tip .qc-tip-row')).toHaveCount(2)
+          await shot(page, `lines-hover-two-${scheme}-${size}`, two)
+        }
         await context.close()
       })
     }

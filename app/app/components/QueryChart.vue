@@ -32,6 +32,9 @@ const formatLanguage = useFormatLanguage()
 const { theme } = useChartTheme()
 const nf = computed(() => new Intl.NumberFormat(formatLanguage.value))
 
+/** How long the width of the chart must stay the same before the chart follows it, ms */
+const RESIZE_DELAY = 150
+
 const root = ref<HTMLElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
 const width = ref(0)
@@ -39,6 +42,7 @@ const failed = ref(false)
 let chart: ECharts | null = null
 let chartRenderer: 'svg' | 'canvas' | null = null
 let observer: ResizeObserver | null = null
+let resizing: ReturnType<typeof setTimeout> | undefined
 let drawing = 0
 
 const height = computed(() => width.value && width.value < 480 ? 300 : 380)
@@ -86,7 +90,7 @@ async function draw() {
     chart.setOption(current, { notMerge: true })
     stage.value.querySelector('svg')?.setAttribute('viewBox', `0 0 ${width.value} ${height.value}`)
     stage.value.dataset.drawn = 'true'
-    stage.value.dataset.chartKind = props.plan.kind
+    stage.value.dataset.chartKind = props.plan.kind === 'line' ? props.plan.mark : props.plan.kind
     stage.value.dataset.chartRenderer = renderer
     stage.value.dataset.chartThinned = String(thinned.value)
     stage.value.dataset.chartScheme = theme.value.dark ? 'dark' : 'light'
@@ -103,7 +107,11 @@ onMounted(() => {
   document.addEventListener('keydown', onKey)
   measure()
   if (typeof ResizeObserver !== 'undefined' && root.value) {
-    observer = new ResizeObserver(() => measure())
+    // a drag of the window ends before the chart is drawn again: the thinning and the drawing are of the width it stops at
+    observer = new ResizeObserver(() => {
+      clearTimeout(resizing)
+      resizing = setTimeout(measure, RESIZE_DELAY)
+    })
     observer.observe(root.value)
   }
   void draw()
@@ -112,6 +120,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKey)
   drawing++
   observer?.disconnect()
+  clearTimeout(resizing)
   dispose()
 })
 
@@ -132,6 +141,8 @@ const splitItems = computed(() => [
 /** What the chart is, in words, for whoever cannot see it: a figure's name, which is its text alternative */
 const alt = computed(() => {
   const plan = props.plan
+  if (plan.kind === 'line' && plan.mark === 'bar')
+    return t('queryPage.chart.altBar', { category: plan.x.column, value: plan.y.join(', ') })
   if (plan.kind === 'line')
     return t('queryPage.chart.altLine', { x: plan.x.column, y: plan.y.join(', '), lines: plan.lines.length })
   if (plan.kind === 'bar')

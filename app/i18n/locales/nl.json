@@ -1877,7 +1877,8 @@
         "shape": "Dit resultaat heeft geen grafiek. Een grafiek heeft een tijd of een datum nodig (of een eerste kolom met hele getallen, zoals een jaar) en getallen, een tekst en een getal, of twee getallen.",
         "no-y": "Kies minstens één kolom met getallen voor de y-as.",
         "x-line": "Lijnen hebben een tijd, een datum of een getal op de x-as nodig, en deze kolom is dat niet. Kies een andere kolom of staven.",
-        "x-scatter": "Punten hebben een getal op de x-as nodig, en deze kolom is dat niet. Kies een andere kolom of een ander soort."
+        "x-scatter": "Punten hebben een getal op de x-as nodig, en deze kolom is dat niet. Kies een andere kolom of een ander soort.",
+        "x-empty": "Geen enkele rij heeft een getal in de kolom van de x-as, dus er zijn geen punten om te tekenen. Kies een andere kolom voor de x-as."
       },
       "altLine": "Lijngrafiek van {y} over {x}, {lines} lijnen",
       "altBar": "Staafgrafiek van {value} voor elke {category}",
