@@ -19,3 +19,7 @@ Udforskeren holder sig til REST API'ets grænser: et svar er som standard højst
 ### Omregner den enheder?
 
 Den følger de enheder, du indstiller i [Indstillinger](/docs/web-app/search-and-settings#settings-and-units).
+
+### Er der tips til brugen?
+
+Skift mellem tilstande, og vælg stationer på kortet eller indtast en manuel placering til interpolation/opsummering. Angiv et datointerval, når det kræves (interpolation, opsummering eller højopløsningsdata). Højfrekvensopløsninger (1/5/10 minutter) producerer mange værdier — begræns datointervallet for at holde forespørgslerne rimelige. Hvis du planlægger at eksportere, så forhåndsvis resultatets størrelse i datafremviseren og reducer stationer/parametre eller interval om nødvendigt. Brug indstillingerne til at styre enhedskonvertering, resultatets form (lang/bred) og interpolations-/opsummeringsmuligheder. Både interpolation og opsummering respekterer afstanden til nærliggende stationer og afstande pr. parameter — juster dem under Avancerede indstillinger for bedre estimater. For detaljerede eksempler og API-ækvivalenter, se dokumentationen eller REST-API-siden.

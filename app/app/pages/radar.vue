@@ -273,18 +273,15 @@ const licenseLink = computed(() => loop.value?.credit?.license ?? null)
 <template>
   <div class="frame">
     <PageHeader :title="t('radar.title')" :lede="t('radar.subtitle')" :about-label="t('radar.aboutButton')">
-      <template #about>
-        <div class="space-y-3 text-muted">
-          <p>{{ t('radar.about1') }}</p>
-          <p>{{ t('radar.about2') }}</p>
-          <p>{{ t('radar.about3') }}</p>
+      <template #about="{ open }">
+        <ToolAbout tool="radar" :open="open">
           <p class="text-sm" data-testid="radar-sources">
             {{ t('radar.aboutSources') }}
             <NuxtLink to="https://www.dwd.de/EN/ourservices/radar_products/radar_products.html" external target="_blank" rel="noopener" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
               {{ t('radar.aboutDwdLink') }}
             </NuxtLink>
           </p>
-        </div>
+        </ToolAbout>
       </template>
     </PageHeader>
 

@@ -30,3 +30,7 @@ Non. Seules les requêtes du plan sont envoyées : quelles stations, quels para
 ### Que ne peut pas faire la requête ?
 
 DuckDB ne charge aucune extension et ne lit aucun fichier ni aucune adresse : il n'y a donc ni Parquet ni fuseau horaire.
+
+### Que montre le plan sous l'éditeur ?
+
+Le plan sous l'éditeur montre ce qui est demandé au serveur et ce que le navigateur fait lui-même. Seuls les paramètres que la requête nomme comme colonnes sont demandés.

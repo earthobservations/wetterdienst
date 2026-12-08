@@ -19,3 +19,7 @@ Keen vun beide. De Weerten sünd Schätten vun'n DWD för de Rasterzell, de den 
 ### Worüm gifft dat nix för mienen Punkt?
 
 Dat Raster vun'n DWD deckt Düütschland un een Rand vun wat so 10 km dorüm af un gifft op See keen Weerten. Söök di een annern Punkt ut.
+
+### Wat sünd Regenhööcht un Regenstärk?
+
+De Regenhööcht is de Regen, de wiel de Duer fallt, in mm (1 mm sünd 1 Liter je Quadratmeter). De Regenstärk is dorsülvige Regen as Rate, in Liter je Sekunn un Hektar. Bi KOSTRA-DWD-2020 gifft de DWD bi elkeen Wert en Toleranz in Prozent an, de de Tabell dorünner wiest; dat öllere 2010R hett blots de Regenhööcht, dorüm warrt sien Regenstärk afleidt un keen Toleranz wiest.

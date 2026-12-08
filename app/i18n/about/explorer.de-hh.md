@@ -19,3 +19,7 @@ De Explorer höllt sik an de Grenzen vun de REST API: Een Antwoort hett standard
 ### Reken he Eenheiten üm?
 
 He folgt de Eenheiten, de du in de [Instellungen](/docs/web-app/search-and-settings#settings-and-units) fastleggst.
+
+### Gifft dat Tipps för dat Bruken?
+
+Wessel twüschen de Modi un söök Stationen op de Kaart ut – oder giff een Oort för Interpolatschoon/Tosamenfaat in. Giff bi Bedarf een Tietruum an (Interpolatschoon, Tosamenfaat oder Daten mit hööge Oplösung). Hööge Oplösungen (1/5/10 Minuten) maakt väl Weerten – grenz den Tietruum in, dormit de Afraag överschaubor blifft. Vör den Export: Kiek di de Ergebnisgrött in de Datenansicht an un nimm bi Bedarf Stationen, Parameter oder Tietruum trüch. Över de Instellungen stüürst du Eenheitenümreken, Ergebnisform (lang/breet) un de Optschonen för Interpolatschoon un Tosamenfaat. Interpolatschoon un Tosamenfaat richt sik na de Entfernen vun nahe Stationen un na parameterspezifische Weerten – ünner „Verwiederte Instellungen“ kannst du doran dreihn un kriggst betere Schätten. Utföhrliche Bispelen un de passenden API-Afropen staht in de Dokumentatschoon un op de REST-API-Siet.

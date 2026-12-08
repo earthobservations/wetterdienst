@@ -19,3 +19,7 @@ Eksplorator podlega limitom API REST: odpowiedź ma domyślnie najwyżej 500 00
 ### Czy przelicza jednostki?
 
 Stosuje jednostki ustawione w [Ustawieniach](/docs/web-app/search-and-settings#settings-and-units).
+
+### Czy są jakieś wskazówki dotyczące korzystania?
+
+Przełączaj się między trybami i wybieraj stacje na mapie lub wprowadź ręczną lokalizację dla interpolacji/podsumowania. Podaj zakres dat, gdy jest wymagany (interpolacja, podsumowanie lub dane o wysokiej rozdzielczości). Rozdzielczości o wysokiej częstotliwości (1/5/10 minut) generują wiele wartości — ogranicz zakres dat, aby zapytania pozostały rozsądne. Jeśli planujesz eksport, podejrzyj rozmiar wyniku w przeglądarce danych i w razie potrzeby zmniejsz liczbę stacji/parametrów lub zakres. Użyj ustawień, aby kontrolować konwersję jednostek, kształt wyniku (długi/szeroki) oraz opcje interpolacji/podsumowania. Zarówno interpolacja, jak i podsumowanie respektują odległość pobliskich stacji oraz odległości per parametr — dostosuj je w Ustawieniach zaawansowanych, aby uzyskać lepsze szacunki. Szczegółowe przykłady i ich odpowiedniki w API znajdziesz w dokumentacji lub na stronie API REST.

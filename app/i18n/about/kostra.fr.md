@@ -19,3 +19,7 @@ La 2020, sauf si un plan, une norme ou une autorisation nomme la 2010R. Les deux
 ### Pourquoi n'y a-t-il rien pour mon point ?
 
 La grille du DWD couvre l'Allemagne et une bordure d'environ 10 km autour, et ne donne aucune valeur en mer. Choisis un autre point.
+
+### Que sont la hauteur de pluie et l'intensité ?
+
+La hauteur de pluie est la pluie qui tombe pendant la durée, en mm (1 mm correspond à 1 litre par mètre carré). L'intensité est la même pluie exprimée en débit, en litres par seconde et par hectare. Pour KOSTRA-DWD-2020, le DWD donne une tolérance en pourcentage avec chaque valeur, que le tableau affiche en dessous ; l'ancienne version 2010R ne donne que la hauteur, son intensité est donc déduite et aucune tolérance n'est affichée.

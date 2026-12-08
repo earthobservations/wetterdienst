@@ -49,13 +49,13 @@ describe('the files', () => {
 describe('each intro', () => {
   const english = (tool: string) => parseIntro(read(tool, INTRO_SOURCE_LANGUAGE))
 
-  it.each(INTRO_TOOLS.flatMap(tool => CODES.map(language => [tool, language] as const)))('%s in %s has a lead, an example and two to four questions that are answered, and parses as Markdown', async (tool, language) => {
+  it.each(INTRO_TOOLS.flatMap(tool => CODES.map(language => [tool, language] as const)))('%s in %s has a lead, an example and two to six questions that are answered, and parses as Markdown', async (tool, language) => {
     const text = read(tool, language)
     const intro = parseIntro(text)
     expect(intro.lead.length).toBeGreaterThan(200)
     expect(intro.example.body).toMatch(/\]\(\//)
     expect(intro.questions.items.length).toBeGreaterThanOrEqual(2)
-    expect(intro.questions.items.length).toBeLessThanOrEqual(4)
+    expect(intro.questions.items.length).toBeLessThanOrEqual(6)
     expect(intro.questions.items.every(item => item.question.endsWith('?') || item.question.endsWith('？'))).toBe(true)
     // the parser that renders the pages reads it, and finds the two sections and the questions in it
     const body = await parseBody(text)
@@ -68,10 +68,10 @@ describe('each intro', () => {
     expect(text).not.toMatch(/\{(?:include|toctree|ref|term|doc)\}/)
   })
 
-  it.each(INTRO_TOOLS)('%s has in English 150 to 320 words (about 300: the links and the code count as words), and every other language the length of it, within half', (tool) => {
+  it.each(INTRO_TOOLS)('%s has in English 150 to 600 words (the links and the code count as words; the About panel shows the intro, GH-4673, and what the old text of the page said that the intro did not), and every other language the length of it, within half', (tool) => {
     const reference = words(read(tool, INTRO_SOURCE_LANGUAGE))
     expect(reference).toBeGreaterThanOrEqual(150)
-    expect(reference).toBeLessThanOrEqual(320)
+    expect(reference).toBeLessThanOrEqual(600)
     for (const language of CODES.filter(code => code !== INTRO_SOURCE_LANGUAGE))
       expect(words(read(tool, language)), `${tool} in ${language}`).toBeGreaterThan(reference * 0.55)
     for (const language of CODES.filter(code => code !== INTRO_SOURCE_LANGUAGE))
@@ -123,7 +123,8 @@ describe('the numbers of a translation', () => {
   // a number is written in the language of the page (TERMS.md, "Numbers, dates and coordinates"): the separators of its locale, which `Intl` knows; the
   // coordinates keep the point, and links and code are as the source has them
   const TAGS: Record<string, string> = { 'de': 'de-DE', 'de-hh': 'de-DE', 'lb': 'de-LU', 'fr': 'fr-FR', 'es': 'es-ES', 'it': 'it-IT', 'pl': 'pl-PL', 'nl': 'nl-NL', 'cs': 'cs-CZ', 'da': 'da-DK' }
-  const prose = (text: string) => text.replace(/```[\s\S]*?```|`[^`\n]+`|\]\([^)]*\)/g, ' ').replace(/\d+\.\d+ ?[NS], ?\d+\.\d+ ?[EWO]/g, ' ')
+  // and the numbers of the sections of the WMO guide (`7.10.4.2`), which are a name and no quantity
+  const prose = (text: string) => text.replace(/```[\s\S]*?```|`[^`\n]+`|\]\([^)]*\)/g, ' ').replace(/\d+\.\d+ ?[NS], ?\d+\.\d+ ?[EWO]/g, ' ').replace(/(?<![\d.,])7\.\d{1,2}(?:\.\d{1,2})*(?!\d)/g, ' ')
   /** The numbers of English prose that are written with a separator or a decimal, as [text, value, decimals]: whole numbers and years are the languages' own */
   const numbersOf = (text: string) => [...prose(text).matchAll(/(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+\.\d+)(?!\d)/g)].map((match) => {
     const written = match[1]!
@@ -139,14 +140,14 @@ describe('the numbers of a translation', () => {
         expect(text, `${tool} in ${language}: ${local}`).toContain(local)
       }
       // what is left of English separators: a decimal point between digits, or a comma that groups thousands
-      expect(text.match(/\d\.\d(?!\d{2}\b)|\d,\d{3}\b/g) ?? [], `${tool} in ${language}`).toEqual([])
+      expect(text.match(/\d\.\d(?!\d{2}\b)|(?<!\d)[1-9]\d{0,2},\d{3}\b/g) ?? [], `${tool} in ${language}`).toEqual([])
     }
   })
 
   it('holds the files to the numbers they have', () => {
     // if an intro gets another, it is held too, and this says which are
     expect(INTRO_TOOLS.flatMap(tool => numbersOf(read(tool, INTRO_SOURCE_LANGUAGE)).map(([written]) => written)).toSorted()).toEqual(
-      ['10,000,000', '130,000', '135.8', '2.6', '26.3', '312.0', '48.9', '500,000', '55.1', '67.9'].toSorted(),
+      ['0.325', '0.325', '10,000,000', '130,000', '135.8', '2.6', '2.6', '26.3', '312.0', '48.9', '500,000', '55.1', '67.9'].toSorted(),
     )
   })
 })

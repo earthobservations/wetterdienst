@@ -19,3 +19,7 @@ Ani jedno. Hodnoty jsou odhady DWD pro buňku sítě, v níž bod leží, statis
 ### Proč pro můj bod nic není?
 
 Síť DWD pokrývá Německo a pás asi 10 km kolem něj a na moři hodnoty nedává. Vyber jiný bod.
+
+### Co jsou úhrn srážek a intenzita?
+
+Úhrn srážek je déšť, který spadne za dobu trvání, v mm (1 mm je 1 litr na metr čtvereční). Intenzita je tentýž déšť jako rychlost, v litrech za sekundu a hektar. U KOSTRA-DWD-2020 DWD uvádí u každé hodnoty toleranci v procentech, kterou tabulka zobrazuje pod ní; starší verze 2010R uvádí jen úhrn, proto se její intenzita odvozuje a tolerance se nezobrazuje.

@@ -19,3 +19,7 @@ Ani jedno, ani drugie. Wartości to oszacowania DWD dla komórki siatki, w któr
 ### Dlaczego nie ma nic dla mojego punktu?
 
 Siatka DWD obejmuje Niemcy i pas około 10 km wokół nich, a na morzu nie podaje wartości. Wybierz inny punkt.
+
+### Czym są wysokość opadu i natężenie?
+
+Wysokość opadu to deszcz, który spada w czasie trwania, w mm (1 mm to 1 litr na metr kwadratowy). Natężenie to ten sam deszcz jako tempo, w litrach na sekundę i hektar. W KOSTRA-DWD-2020 DWD podaje przy każdej wartości tolerancję w procentach, którą tabela pokazuje pod nią; starsza wersja 2010R podaje tylko wysokość opadu, więc jej natężenie jest wyliczane, a tolerancji nie pokazano.

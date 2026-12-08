@@ -1,0 +1,120 @@
+{
+  "_": "The pictures of the tools' About panels (GH-4673): each is a file of Wikimedia Commons under a free licence, downloaded once, resized and served by the app itself, so no visitor's browser asks Wikimedia for anything. `node scripts/about-images.mjs` checks this file against the files and (with --online) against Commons; its header says how a file was made.",
+  "userAgent": "wetterdienst-docs-bot (https://github.com/earthobservations/wetterdienst)",
+  "recipe": "sips -Z <1200|600> -s format jpeg -s formatOptions 95 <original> --out <tmp>.jpg; cwebp -quiet -q 76 -m 6 -metadata none <tmp>.jpg -o <tool>-<width>.webp",
+  "images": {
+    "explorer": {
+      "commons": "https://commons.wikimedia.org/wiki/File:Stevenson_screen_exterior.JPG",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/f/fe/Stevenson_screen_exterior.JPG",
+      "license": "Public domain",
+      "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-user",
+      "author": "CambridgeBayWeather",
+      "credit": "(none)",
+      "originalSize": [
+        1232,
+        1632
+      ],
+      "files": [
+        {
+          "src": "/about/explorer-453.webp",
+          "width": 453,
+          "height": 600,
+          "bytes": 30842,
+          "sha256": "a7e0548af77a9ee83cb2c55a8f7e8e3e9d59ffe22e3f7fa1a389e3c62dc3d47f"
+        },
+        {
+          "src": "/about/explorer-906.webp",
+          "width": 906,
+          "height": 1200,
+          "bytes": 112038,
+          "sha256": "9a3fa117b93bd90e548b0cd92b5ca9cbf416dd6e1fd03bf06c88b9429addc543"
+        }
+      ],
+      "note": "public domain (template PD-user: the file page names the user CambridgeBayWeather, who released it; the Artist field of the API is empty)"
+    },
+    "radar": {
+      "commons": "https://commons.wikimedia.org/wiki/File:Wetterradar_Feldberg_12072015_1.JPG",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/b/be/Wetterradar_Feldberg_12072015_1.JPG",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "author": "Zonk43",
+      "credit": "Own work",
+      "originalSize": [
+        2640,
+        3520
+      ],
+      "files": [
+        {
+          "src": "/about/radar-450.webp",
+          "width": 450,
+          "height": 600,
+          "bytes": 9796,
+          "sha256": "6297ab7bd65bd62b4e0eee9a8b60673e5209dd6c96a6748e9be55e87a784a6bc"
+        },
+        {
+          "src": "/about/radar-900.webp",
+          "width": 900,
+          "height": 1200,
+          "bytes": 30970,
+          "sha256": "2c04b1b0a6e2a2f4a7df2badbad2c31844c3fa966de98364805120aae5dc267f"
+        }
+      ]
+    },
+    "kostra": {
+      "commons": "https://commons.wikimedia.org/wiki/File:Elbehochwasser_Riesa_Strehlaer_Stra%C3%9Fe.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/4/44/Elbehochwasser_Riesa_Strehlaer_Stra%C3%9Fe.jpg",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "author": "Das Robert",
+      "credit": "Own work",
+      "originalSize": [
+        2967,
+        2021
+      ],
+      "files": [
+        {
+          "src": "/about/kostra-600.webp",
+          "width": 600,
+          "height": 408,
+          "bytes": 22868,
+          "sha256": "19cb70503cc1a821c7995c4b99876ed16eae81ed6efc808737e3a462047449ca"
+        },
+        {
+          "src": "/about/kostra-1200.webp",
+          "width": 1200,
+          "height": 817,
+          "bytes": 93818,
+          "sha256": "7ce84ecd9b2def8f87d51c3a392dc039bf2b2868f58789b3b4f5ff9814162bcb"
+        }
+      ]
+    },
+    "history": {
+      "commons": "https://commons.wikimedia.org/wiki/File:Hohenpei%C3%9Fenberg_Observatorium_Wetterwarte.jpg",
+      "original": "https://upload.wikimedia.org/wikipedia/commons/f/f1/Hohenpei%C3%9Fenberg_Observatorium_Wetterwarte.jpg",
+      "license": "Public domain",
+      "licenseUrl": "https://commons.wikimedia.org/wiki/Template:PD-self",
+      "author": "Christoph Radtke",
+      "credit": "Self-photographed",
+      "originalSize": [
+        2304,
+        1728
+      ],
+      "files": [
+        {
+          "src": "/about/history-600.webp",
+          "width": 600,
+          "height": 450,
+          "bytes": 24724,
+          "sha256": "4eca943055dfe5d96dc73108e5699803c2f68434239a0d3d54c040e8ba593001"
+        },
+        {
+          "src": "/about/history-1200.webp",
+          "width": 1200,
+          "height": 900,
+          "bytes": 83052,
+          "sha256": "c543797f75161e6a43c732e05db1ce7548b2245f09a49e65354b72646b29a765"
+        }
+      ]
+    }
+  }
+}

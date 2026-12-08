@@ -19,3 +19,7 @@ Ingen af delene. Værdierne er DWD's skøn for den celle i gitteret, som punktet
 ### Hvorfor er der ingenting for mit punkt?
 
 DWD's gitter dækker Tyskland og en kant på omkring 10 km rundt om det og giver ingen værdier på havet. Vælg et andet punkt.
+
+### Hvad er nedbørsdybden og intensiteten?
+
+Nedbørsdybden er den regn, der falder i løbet af varigheden, i mm (1 mm er 1 liter pr. kvadratmeter). Intensiteten er den samme regn som en rate, i liter pr. sekund og hektar. For KOSTRA-DWD-2020 angiver DWD en tolerance i procent for hver værdi, som tabellen viser under den; den ældre 2010R angiver kun nedbørsdybden, så dens intensitet afledes, og der vises ingen tolerance.

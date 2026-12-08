@@ -47,6 +47,14 @@ Types of changes:
   and every anchor it had lead to the page that has the heading now. Each tool's intro is written
   once, as `i18n/about/<tool>.<language>.md` in the 11 languages (the 10 besides English are
   machine translations), and the tool's page includes the English one. (GH-4672)
+- `[Tools]` The About of every tool is a panel under the header that spans the page, closed until
+  you open it, and shows the tool's intro in your language (the lead, the example, the questions as
+  a FAQ) with a link to its page in the documentation. What the old texts said and the intros did
+  not (the Explorer's tips, the stripes' colours and views, the radar's limits, the map's keyboard,
+  the rainfall's depth and intensity, the query plan) is in the intros now, in all 11 languages.
+  The Explorer, Radar, Heavy rainfall and History show a picture from Wikimedia Commons (public
+  domain or CC BY-SA), served by the app itself, with author, licence and source under it and
+  listed on the About page, so no visitor's browser asks Wikimedia for anything (GH-4673)
 - `[Navigation]` The documentation is listed under Reference too (the header's list and the
   Menu's reference part), with an icon of its own, and still in the footer. Its line now says that
   it covers the web app as well. (GH-4672)

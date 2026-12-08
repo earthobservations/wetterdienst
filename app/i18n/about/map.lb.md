@@ -19,3 +19,7 @@ Jo. D'Adress huet d'Schicht, d'Opléisung, den Datesaz, d'Statioun an d'Positiou
 ### Vu wou kommen d'Warnungen?
 
 Aus den amtleche Warnunge vum DWD, fir ganz Däitschland, all 5 Minutten nei gefrot. Kuck [Wiederwarnungen](/docs/web-app/map#weather-warnings).
+
+### Kann ech d'Kaart mat der Tastatur bedienen?
+
+Mat der Tastatur beweegs du d'Kaart mat de Feilen, zoomst mat Plus a Minus a wiels dann d'Plaz an hirer Mëtt.

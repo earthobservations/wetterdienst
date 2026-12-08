@@ -19,3 +19,7 @@ El Explorador está sujeto a los límites de la REST API: una respuesta tiene co
 ### ¿Convierte unidades?
 
 Sigue las unidades que defines en los [Ajustes](/docs/web-app/search-and-settings#settings-and-units).
+
+### ¿Hay consejos para usarlo?
+
+Cambia entre modos y selecciona estaciones en el mapa o introduce una ubicación manual para la interpolación/el resumen. Indica un rango de fechas cuando sea necesario (interpolación, resumen o datos de alta resolución). Las resoluciones de alta frecuencia (1/5/10 minutos) producen muchos valores: limita el rango de fechas para mantener consultas razonables. Si planeas exportar, previsualiza el tamaño del resultado en el visor de datos y reduce las estaciones/parámetros o el rango si es necesario. Usa los ajustes para controlar la conversión de unidades, la forma del resultado (largo/ancho) y las opciones de interpolación/resumen. Tanto la interpolación como el resumen respetan la distancia de las estaciones cercanas y las distancias por parámetro: ajústalas en Ajustes avanzados para obtener mejores estimaciones. Para ejemplos detallados y sus equivalentes en la API, consulta la documentación o la página de la API REST.

@@ -19,3 +19,7 @@ Tak. Adres zawiera warstwę, rozdzielczość, zbiór danych, stację i położen
 ### Skąd pochodzą ostrzeżenia?
 
 Z oficjalnych ostrzeżeń DWD dla całych Niemiec, pobieranych na nowo co 5 minut. Zobacz [Ostrzeżenia pogodowe](/docs/web-app/map#weather-warnings).
+
+### Czy mogę obsługiwać mapę klawiaturą?
+
+Z klawiatury przesuwaj mapę strzałkami, przybliżaj plusem i minusem, a potem wybierz miejsce w jej środku.

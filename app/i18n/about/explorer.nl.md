@@ -19,3 +19,7 @@ De Verkenner houdt zich aan de grenzen van de REST API: een antwoord telt standa
 ### Rekent hij eenheden om?
 
 Hij volgt de eenheden die je instelt bij de [Instellingen](/docs/web-app/search-and-settings#settings-and-units).
+
+### Zijn er tips voor het gebruik?
+
+Wissel tussen modi en selecteer stations op de kaart of voer een handmatige locatie in voor interpolatie/samenvatting. Geef een datumbereik op wanneer dat vereist is (interpolatie, samenvatting of hogeresolutiegegevens). Hogefrequentieresoluties (1/5/10 minuten) leveren veel waarden op — beperk het datumbereik om de aanvragen redelijk te houden. Als je van plan bent te exporteren, bekijk dan de grootte van het resultaat in de gegevensviewer en verminder zo nodig stations/parameters of het bereik. Gebruik de instellingen om eenheidsconversie, de vorm van het resultaat (lang/breed) en de interpolatie-/samenvattingsopties te beheren. Zowel interpolatie als samenvatting houden rekening met de afstand van nabijgelegen stations en afstanden per parameter — pas deze aan onder Geavanceerde instellingen voor betere schattingen. Zie voor gedetailleerde voorbeelden en API-equivalenten de documentatie of de REST-API-pagina.

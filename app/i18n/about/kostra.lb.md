@@ -19,3 +19,7 @@ Neischt vu béiden. D'Wäerter sinn Schätzunge vum DWD fir d'Rasterzell, déi d
 ### Firwat gëtt et näischt fir mäi Punkt?
 
 D'Raster vum DWD deckt Däitschland an e Rand vun ongeféier 10 km drëms of a gëtt op der See keng Wäerter. Wiel en anere Punkt.
+
+### Wat sinn d'Reenhéicht an d'Intensitéit?
+
+D'Reenhéicht ass de Reen, deen während der Dauer fält, a mm (1 mm ass 1 Liter pro Quadratmeter). D'Intensitéit ass deeselwechte Reen als Rate, a Liter pro Sekonn an Hektar. Bei KOSTRA-DWD-2020 gëtt den DWD bei all Wäert eng Toleranz a Prozent un, déi d'Tabell drënner weist; déi eeler 2010R gëtt just d'Reenhéicht un, dofir gëtt hir Intensitéit ofgeleet a keng Toleranz gewisen.

@@ -788,8 +788,6 @@
     "title": "Weather forecast",
     "subtitle": "DWD MOSMIX forecast — temperature, precipitation and wind",
     "aboutButton": "About the forecast",
-    "aboutText1": "The forecast displays a multi-day weather forecast from DWD MOSMIX, a statistical post-processing product that combines numerical weather prediction model output with station observations to produce calibrated hourly forecasts at over 5000 locations across Germany and worldwide.",
-    "aboutText2": "The chart shows temperature & dew point, wind speed & gusts with meteorological wind barbs, precipitation classified by phase (rain / mixed / snow), cloud cover by altitude, and atmospheric pressure. Day/night bands are derived from the station's geographic location. Select any DWD station by name or ID to load its forecast.",
     "warningsNote": "Weather warnings: Germany only, from DWD",
     "selectStation": "Select station",
     "loading": "Fetching MOSMIX forecast …",
@@ -976,12 +974,6 @@
     "title": "Climate stripes",
     "subtitle": "Visualize long-term climate trends with warming/cooling stripes",
     "aboutButton": "About climate stripes",
-    "aboutText1": "Climate stripes (also known as warming stripes) are a data visualization designed to communicate the long-term increase in temperatures. Each stripe represents the average temperature for a single year, with blue indicating cooler years and red indicating warmer years.",
-    "aboutText2": "The visualization was created by climate scientist Ed Hawkins and has become an iconic representation of climate change. This tool uses data from the German Weather Service (DWD) observation network and, worldwide, from NOAA's GHCN daily.",
-    "aboutGhcn": "Stations of NOAA's GHCN daily, worldwide, have stripes too. Their years are built from the daily values by the WMO rules: a month counts with at most 10 days missing, a year needs all 12 months, and a year that fails the rules is a gap. The temperature of a day is the midrange of its maximum and minimum, which is not a 24-hour mean, and it is used for every day of the record: for the anomalies a steady method matters more than the accuracy of each day, since a constant bias cancels against the station's own reference, where a change of method would show as a false step. Only a station with no day that has both values uses the daily mean (TAVG).",
-    "aboutText3": "How the colours are chosen: the mean of 1971–2000 is the centre of the scale, which spans ±2.6 standard deviations (calculated from 1901–2000) in 16 colours, one for each 0.325 standard deviations (Ed Hawkins' method). Where a station has too few years in one of these periods, its mean or its spread is taken from its whole record instead, which the line under the chart says. The colours are calculated from the station's whole record, not from the years shown, so a year keeps its colour whatever years are shown.",
-    "aboutColumns": "In the table, the class names the 16 colours of the scale, one for each 0.325 standard deviations, in five groups, from much cooler to much warmer (for precipitation, from much drier to much wetter). The anomaly is the distance from the mean, in the unit of the value.",
-    "aboutText4": "Bars draw the same years as bars: the height of each is the year's difference from the mean of the reference, in the colour of its stripe. Bars with scale adds an axis for that difference, in the unit of the values, and a year axis. Table lists every year with its value, anomaly and class and saves them as a CSV file.",
     "type": "Weather element",
     "source": "Data source",
     "sourceDwd": "DWD, annual values",
@@ -1081,19 +1073,6 @@
     "title": "Explorer",
     "subtitle": "Explore stations and observation data interactively",
     "aboutButton": "About Explorer",
-    "aboutIntro": "The Explorer is an interactive UI for discovering weather stations and retrieving observation data without writing code. Use it to visually pick stations on the map, configure which parameters and time ranges you need, and preview the resulting values. It supports three modes: Station (download measurements from selected stations), Interpolation (estimate values for a geographic point), and Summary (aggregated statistics over an area or point).",
-    "workflowTitle": "Basic workflow",
-    "workflow1": "Pick a Provider (data source) and a Network.",
-    "workflow2": "Choose a Resolution and Dataset and select one or more Parameters.",
-    "workflow3": "Switch between modes and select stations on the map or enter a manual location for interpolation/summary.",
-    "workflow4": "Provide a Date Range when required (interpolation, summary or high-resolution data).",
-    "workflow5": "Open the Data Viewer to preview, inspect stats and export results.",
-    "tipsTitle": "Tips & limits",
-    "tip1": "High-frequency resolutions (1/5/10 minutes) produce many values — restrict the date range to keep requests reasonable.",
-    "tip2": "Use Settings to control unit conversion, result shape (long/wide), and interpolation/summary options.",
-    "tip3": "Interpolation and summary both respect nearby station distance and per-parameter distance overrides — adjust them under Advanced Settings for better estimates.",
-    "tip4": "If you plan to export, preview the result size in the Data Viewer and reduce stations/parameters or range if needed.",
-    "aboutFooter": "For detailed examples and API equivalents, see the documentation or the REST API page.",
     "mode": "Mode",
     "modeStation": "Station",
     "modeInterpolation": "Interpolation",
@@ -1334,9 +1313,6 @@
     "title": "Station map",
     "subtitle": "Pick a station or any point on the map for its forecast, climate stripes and measurements.",
     "aboutButton": "About the map",
-    "about1": "The map shows the stations of the German Weather Service (DWD): the points its forecast is made for, or the stations that measure, for the resolution and dataset you choose over the map. Each is a dot; the panel finds a station by its name and lists the ones near the centre of the map.",
-    "about2": "Pick a station, or click any point on the map: the panel shows the forecast and the climate stripes of the nearest station that has them, and opens the measurements in the Explorer and the station history with that station already chosen. By keyboard, move the map with the arrow keys and zoom with plus and minus, then pick the place at its centre.",
-    "about3": "NOAA's GHCN daily is the third layer: more than 130,000 stations worldwide. Its stations have climate stripes and daily values of their own.",
     "panelTitle": "Stations",
     "layers": "Layer",
     "layerForecast": "Forecast stations",
@@ -1403,9 +1379,6 @@
     "title": "Radar",
     "subtitle": "DWD's rain radar over Germany: the last two hours and the forecast for the next two.",
     "aboutButton": "About radar",
-    "about1": "A weather radar sends out pulses of radio waves and listens for the echo that rain, snow or hail sends back. How strong the echo is depends on the size and the number of the drops or flakes, and an empirical formula (the Z–R relation) turns it into a precipitation rate in millimetres per hour. The formula is only good to about a factor of two, because different drop-size distributions can give the same echo (WMO-No. 8, 2024, Vol. III, 7.1.1, 7.9, 7.10.4.2). DWD joins its radars into one picture of Germany every 5 minutes.",
-    "about2": "Radar has limits. Its beam rises with the distance from the radar, so far away it passes over low precipitation and does not measure what reaches the ground; without corrections, WMO calls the readings quantitatively useful only to about 80 km for a radar with a beam 1° wide (7.2.2, 7.9, 7.10.4.1). Buildings, hills and mountains give ground echoes that are not rain and have to be removed (7.5.3, 7.9). Mountains can block the beam, so precipitation behind them is underestimated (7.9). Where snow melts, a layer where ice and water are mixed disturbs the echo (7.10.4.1, 7.10.4.2). The colours are classes of the rate over 5 minutes, not a reading of a rain gauge.",
-    "about3": "The forecast is no weather model. DWD's forecast for 2 hours is calculated by displacement: similar structures in successive radar images are found, their displacement is determined and extrapolated into the future (DWD, radar products). WMO notes that the traditional nowcast of this kind assumes that no echo evolves, and calls the skill of its example very high for the first 20 to 30 minutes (7.10.3). The frames marked as forecast are the extrapolation; the ones marked as observed are what the radar measured.",
     "aboutSources": "Sources: WMO, Guide to Instruments and Methods of Observation (WMO-No. 8), 2024 edition, Volume III, Chapter 7 (Radar measurements), the sections named above; DWD, radar products (the RV and WN composites, with a forecast for 2 hours calculated by displacement).",
     "aboutDwdLink": "DWD: radar products",
     "loopTitle": "The loop",
@@ -1666,9 +1639,6 @@
     "title": "Station history",
     "subtitle": "Retrieve station history like name, operator, devices and parameters.",
     "aboutButton": "About station history",
-    "about1": "Station history captures the administrative and physical changes a weather station has undergone over its lifetime. A station may have been renamed, changed operators, relocated, had its instruments replaced, or experienced periods of missing data — all of which are tracked as timestamped records.",
-    "about2": "History is currently available for the DWD Observation network only. Select a resolution and dataset to filter available stations, then choose one or more stations to retrieve their history.",
-    "about3": "The following history sections are available: name (station and operator name changes), parameter (measured parameters over time), device (instrument and measurement method changes), geography (location and elevation changes), and missing data (gaps in the measurement record).",
     "datasetSelectionTitle": "Dataset selection",
     "datasetHint": "History is available for DWD Observation datasets only",
     "providerLabel": "Provider",
@@ -1719,9 +1689,6 @@
     "title": "Heavy rainfall",
     "subtitle": "DWD's design rainfall (KOSTRA) for a point in Germany: how much rain falls in a given time, and how often",
     "aboutButton": "About heavy rainfall",
-    "about1": "Design rainfall says how much rain a downpour of a given duration brings that comes back, on average, every so many years: a rain of 1 hour with a return period of 100 years is a 100-year rain. Drains, retention basins and culverts are sized with these values.",
-    "about2": "The values are those of KOSTRA-DWD, DWD's statistical analysis of the long rain gauge records of Germany, on a grid of cells: 5 km in the version 2020 (the current one), about 8 km in the older version 2010R. The table is that of the cell that holds the point: an estimate for the area of the cell, not a measurement at the point.",
-    "about3": "The depth is the rain that falls during the duration, in mm (1 mm is 1 litre per square metre). The intensity is the same rain as a rate, in litres per second and hectare. For KOSTRA-DWD-2020 DWD gives a tolerance in percent with every value, which the table shows under it; the older 2010R gives the depth alone, so its intensity is derived and no tolerance is shown.",
     "aboutSources": "Source and method:",
     "aboutDwdLink": "DWD: KOSTRA-DWD grid data",
     "pointTitle": "Choose the point",
@@ -1774,9 +1741,6 @@
     "title": "Query",
     "subtitle": "SQL over the data of every provider. The query runs in your browser; the server sends only the rows it names.",
     "aboutButton": "About this tool",
-    "about1": "Write a SELECT over the tables of the providers, such as wetterdienst.dwd.observation.stations. The page reads from the query which stations, parameters and dates it names, asks the server for exactly those with the same requests the Explorer makes, and runs the rest (joins, groups, calculations) in your browser with DuckDB.",
-    "about2": "A query has to say which stations it wants, by their id, their name, their region or a box of positions, and, for observations, a time window. Without them it is refused: the server is never asked for everything. The plan under the editor shows what is asked of the server and what the browser does by itself.",
-    "about3": "A table is named wetterdienst, then its provider, its network and its table: wetterdienst.dwd.observation.stations are the stations of a network, and wetterdienst.dwd.observation.daily.climate_summary is a dataset, with a column for each parameter. Only the parameters the query names as columns are asked for. Add .long for a row for each value, with its quality flags. Times are in UTC. No SQL is sent to the server, only the requests of the plan.",
     "tablesTitle": "Tables",
     "filterLabel": "Filter tables and parameters",
     "filterPlaceholder": "Filter tables, parameters…",
@@ -1926,5 +1890,31 @@
       "mean": "Mean",
       "std": "Standard deviation"
     }
+  },
+  "toolAbout": {
+    "more": "More in the documentation",
+    "failed": "The introduction could not be loaded.",
+    "publicDomain": "Public domain",
+    "commons": "Wikimedia Commons",
+    "images": {
+      "explorer": {
+        "alt": "A white Stevenson screen with louvred sides, on a stand in open country.",
+        "caption": "A Stevenson screen, the white louvred box in which a station measures the air temperature and humidity."
+      },
+      "radar": {
+        "alt": "A square tower on a grassy summit, with a white dome on its roof, two masts and several dishes.",
+        "caption": "The weather radar on the Feldberg in the Black Forest: the antenna is under the white dome."
+      },
+      "kostra": {
+        "alt": "A street in a small town under floodwater, with houses on both sides.",
+        "caption": "The Strehlaer Straße in Riesa during the Elbe flood of 2002."
+      },
+      "history": {
+        "alt": "A white observatory building with a dome on its roof, with trees and a mast beside it.",
+        "caption": "The meteorological observatory on the Hohenpeißenberg in Bavaria, whose observations begin in 1781."
+      }
+    },
+    "creditsTitle": "Picture credits",
+    "creditsText": "The pictures in the tools' About panels are files of Wikimedia Commons under free licences. They are stored on this site and served by it, so your browser asks no one else for them."
   }
 }

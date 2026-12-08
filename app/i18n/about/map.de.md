@@ -19,3 +19,7 @@ Ja. Die Adresse enthält die Ebene, die Auflösung, den Datensatz, die Station u
 ### Woher kommen die Warnungen?
 
 Aus den amtlichen Warnungen des DWD, für ganz Deutschland, alle 5 Minuten neu abgefragt. Siehe [Wetterwarnungen](/docs/web-app/map#weather-warnings).
+
+### Kann ich die Karte mit der Tastatur bedienen?
+
+Mit der Tastatur bewegst du die Karte mit den Pfeiltasten, zoomst mit Plus und Minus und wählst dann den Ort in ihrer Mitte.

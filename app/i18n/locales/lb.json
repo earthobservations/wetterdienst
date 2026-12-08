@@ -788,8 +788,6 @@
     "title": "Wiederprognos",
     "subtitle": "DWD MOSMIX-Prognos — Temperatur, Néierschlag a Wand",
     "aboutButton": "Iwwer d'Prognos",
-    "aboutText1": "D'Prognos weist eng Méideeg-Wiederprognos vum DWD MOSMIX, engem statistesche Nobeaarbechtungsprodukt, dat d'Resultater vun numeresche Wiederviraussoemodeller mat Statiounsobservatioune kombinéiert, fir kalibréiert Stonneprognose fir iwwer 5000 Plazen an Däitschland a weltwäit ze produzéieren.",
-    "aboutText2": "D'Diagramm weist Temperatur an Daupunkt, Wandgeschwindegkeet a Wandstéiss mat meteorologesche Windfändelcher, Néierschlag no Phas klasséiert (Reen / gemëscht / Schnéi), Bewölkung no Héicht an de Loftdrock. Dag-/Nuetsbänner gi vun der geografescher Lag vun der Statioun ofgeleet. Wiel eng beléiweg DWD-Statioun no Numm oder ID, fir hir Prognos ze lueden.",
     "warningsNote": "Wiederwarnunge: nëmme fir Däitschland, vum DWD",
     "selectStation": "Statioun auswielen",
     "loading": "MOSMIX-Prognos gëtt ofgeruff …",
@@ -976,12 +974,6 @@
     "title": "Klimasträifen",
     "subtitle": "Visualiséier laangfristeg Klimatrends mat Erwiermungs-/Ofkillungssträifen",
     "aboutButton": "Iwwer Klimasträifen",
-    "aboutText1": "Klimasträifen (och bekannt als Erwiermungssträifen) sinn eng Datevisualiséierung, déi entworf gouf, fir den laangfristegen Temperaturustig ze kommunizéieren. All Sträif stellt d'Duerchschnëttstemperatur vun engem eenzege Joer duer, wou blo méi kal Joren a rout méi waarm Joren uweist.",
-    "aboutText2": "D'Visualiséierung gouf vum Klimawëssenschaftler Ed Hawkins erstallt an ass eng ikonesch Duerstellung vum Klimawandel ginn. Dësen Outil benotzt Daten aus dem Observatiounsnetzwierk vum Däitsche Wiederdéngscht (DWD) an, weltwäit, vun NOAA GHCN daily.",
-    "aboutGhcn": "Och Statioune vun NOAA GHCN daily weltwäit hunn Klimasträifen. Hir Joere ginn no de WMO-Reegele aus den Deeswäerter gebaut: E Mount zielt mat héchstens 10 feelenden Deeg, e Joer brauch all 12 Méint, an e Joer, dat d'Reegele net erfëllt, bleift eng Lück. D'Temperatur vun engem Dag ass d'Mëtt aus Héchst- a Minimumwert, kee 24-Stonne-Duerchschnëtt, a si gëtt fir all Dag vun der Reih benotzt: Fir d'Anomalien zielt eng konstant Method méi wéi d'Genauegkeet vum eenzelen Dag, well e konstante Feeler sech géint de Referenzwäert vun der Statioun ausgläicht, während e Methodewiessel als falsche Sprong ze gesinn wier. Nëmmen eng Statioun ouni Dag mat béide Wäerter benotzt den Deeschduerchschnëtt (TAVG).",
-    "aboutText3": "Esou ginn d'Faarwen gewielt: den Duerchschnëtt vun 1971–2000 ass d'Mëtt vun der Skala, déi ±2,6 Standardofwäichunge (berechent aus 1901–2000) a 16 Faarwen ëmfaasst, eng fir all 0,325 Standardofwäichungen (Method vum Ed Hawkins). Huet eng Statioun an enger vun dëse Perioden ze wéineg Joren, gëtt hiren Duerchschnëtt oder hir Standardofwäichung amplaz aus hirer ganzer Rei geholl, wat d'Zeil ënner dem Diagramm seet. D'Faarwen ginn aus der ganzer Rei vun der Statioun berechent, net aus de gewisenen Joren; e Joer behält also seng Faarf, wat fir Joren och gewise ginn.",
-    "aboutColumns": "An der Tabell fasst d'Klass déi 16 Faarwen vun der Skala, eng fir all 0,325 Standardofwäichungen, a fënnef Gruppen zesummen, vu vill méi kéel bis vill méi waarm (beim Nidderschlag vu vill méi dréchen bis vill méi naass). D'Ofwäichung ass den Ofstand vum Duerchschnëtt an der Eenheet vum Wäert.",
-    "aboutText4": "Balken zeechne déiselwecht Joren als Balken: D'Héicht vun all Balken ass d'Ofwäichung vum Joer vum Duerchschnëtt vun der Referenzperiod, an der Faarf vu sengem Sträif. Balken mat Skala setzt eng Achs fir dës Ofwäichung an der Eenheet vun de Wäerter derbäi, an eng Joresachs. Tabell lëscht all Joer mat Wäert, Ofwäichung a Klass op a gëtt als CSV-Datei gespäichert.",
     "type": "Wiederelement",
     "source": "Datequell",
     "sourceDwd": "DWD, Joreswäerter",
@@ -1081,19 +1073,6 @@
     "title": "Explorer",
     "subtitle": "Entdeck Statiounen an Observatiounsdaten interaktiv",
     "aboutButton": "Iwwer den Explorer",
-    "aboutIntro": "Den Explorer ass eng interaktiv Schnëttstell, fir Wiederstatiounen z'entdecken an Observatiounsdaten ofzeruffen, ouni Code ze schreiwen. Benotz en, fir visuell Statiounen op der Kaart auszewielen, ze konfiguréieren, wéi eng Parameteren an Zäitberäicher du brauchs, an déi resultéierend Wäerter virzekucken. Et ënnerstëtzt dräi Modi: Statioun (Miessunge vun ausgewielte Statiounen eroflueden), Interpolatioun (Wäerter fir e geografesche Punkt schätzen) a Resümee (aggregéiert Statistike iwwer e Beräich oder Punkt).",
-    "workflowTitle": "Grondleeënden Oflaf",
-    "workflow1": "Wiel en Ubidder (Datequell) an en Netzwierk.",
-    "workflow2": "Wiel eng Opléisung an en Datesaz a wiel een oder méi Parameteren.",
-    "workflow3": "Wiessel tëschent de Modi a wiel Statiounen op der Kaart oder gëff e manuellen Uert fir Interpolatioun/Resümee an.",
-    "workflow4": "Gëff e Datumberäich un, wann néideg (Interpolatioun, Resümee oder Daten mat héijer Opléisung).",
-    "workflow5": "Maach den Datevisualiséierer op, fir virzekucken, Statistiken z'iwwerpréiwen a Resultater ze exportéieren.",
-    "tipsTitle": "Tipps a Limiten",
-    "tip1": "Héichfrequenz-Opléisungen (1/5/10 Minutten) produzéiere vill Wäerter — limitéier de Datumberäich, fir d'Ufroen verständlech ze halen.",
-    "tip2": "Benotz d'Astellungen, fir Eenheetsëmrechnung, d'Form vum Resultat (laang/breet) an d'Interpolatiouns-/Resümee-Optiounen ze steieren.",
-    "tip3": "Souwuel Interpolatioun wéi Resümee respektéieren d'Distanz vun no Statiounen an d'Distanze pro Parameter — pass se ënner den Avancéierten Astellungen un fir besser Schätzungen.",
-    "tip4": "Wann du plangs z'exportéieren, kuck d'Gréisst vum Resultat am Datevisualiséierer virun a reduzéier d'Statiounen/Parameteren oder de Beräich wann néideg.",
-    "aboutFooter": "Fir detailléiert Beispiller an API-Äquivalenter kuck d'Dokumentatioun oder d'REST-API-Säit.",
     "mode": "Modus",
     "modeStation": "Statioun",
     "modeInterpolation": "Interpolatioun",
@@ -1334,9 +1313,6 @@
     "title": "Statiounskaart",
     "subtitle": "Wiel eng Statioun oder e beléiwege Punkt op der Kaart a kuck d'Prognos, d'Klimasträifen an d'Miessungen derzou.",
     "aboutButton": "Iwwer d'Kaart",
-    "about1": "D'Kaart weist d'Statioune vum Däitsche Wiederdéngscht (DWD): d'Punkten, fir déi en d'Prognos mécht, oder d'Statioune, déi moossen, fir d'Opléisung an den Datesaz, déi du iwwer der Kaart wiels. Jidderee ass e Punkt; de Panel fënnt eng Statioun no hirem Numm a lëscht d'Statioune bei der Mëtt vun der Kaart op.",
-    "about2": "Wiel eng Statioun oder klick op e beléiwege Punkt op der Kaart: De Panel weist d'Prognos an d'Klimasträifen vun der nootster Statioun, déi se huet, an mécht d'Miessungen am Explorer an d'Statioune-Historique op, mat där Statioun scho gewielt. Mat der Tastatur beweegs du d'Kaart mat de Feilen, zoomst mat Plus a Minus a wiels dann d'Plaz an hirer Mëtt.",
-    "about3": "NOAA GHCN daily ass déi drëtt Schicht: méi wéi 130.000 Statioune weltwäit. Hir Statioune hunn eege Klimasträifen an Deeswäerter.",
     "panelTitle": "Statioune",
     "layers": "Schicht",
     "layerForecast": "Prognosstatioune",
@@ -1403,9 +1379,6 @@
     "title": "Radar",
     "subtitle": "Den Nidderschlagsradar vum DWD iwwer Däitschland: déi lescht zwou Stonnen an d'Prognos fir déi nächst zwou.",
     "aboutButton": "Iwwer de Radar",
-    "about1": "E Wieder-Radar schéckt Pulse vu Radiowellen aus a waart op den Echo, deen Reen, Schnéi oder Hagel zeréckgëtt. Wéi staark den Echo ass, hänkt vun der Gréisst an der Zuel vun den Drëpsen oder Flacke of, an eng empiresch Formel (d'Z-R-Bezéiung) mécht dorausser eng Nidderschlagsrate a Millimeter pro Stonn ëm. D'Formel stëmmt just op ongeféier e Facteur zwee, well ënnerschiddlech Verdeelunge vun den Drëpsgréissten deeselwechten Echo kënne ginn (WMO-No. 8, 2024, Band III, 7.1.1, 7.9, 7.10.4.2). Den DWD setzt seng Radaren all 5 Minutten zu engem Bild vun Däitschland zesummen.",
-    "about2": "Radar huet Grenzen. De Strahl klëmmt mat der Distanz vum Radar, sou datt e wäit ewech iwwer niddregem Nidderschlag driwwer geet an net mécht, wat de Buedem erreecht; ouni Korrekturen nennt d'WMO d'Miesswäerter fir e Radar mat engem 1° breede Strahl just bis ongeféier 80 km quantitativ brauchbar (7.2.2, 7.9, 7.10.4.1). Gebaier, Hiwwelen a Bierger ginn Buedemechoen, déi kee Reen sinn a missen ewechgeholl ginn (7.5.3, 7.9). Bierger kënnen de Strahl ofschiermen, sou datt Nidderschlag dohannert ënnerschat gëtt (7.9). Wou Schnéi schmëlzt, stéiert eng Schicht, an där Äis a Waasser gemëscht sinn, den Echo (7.10.4.1, 7.10.4.2). D'Faarwen sinn Klasse vun der Rate iwwer 5 Minutten, keng Miessung vun engem Reenmiesser.",
-    "about3": "D'Prognos ass kee Wiedermodell. D'Prognos vum DWD fir 2 Stonnen gëtt duerch Verréckelung berechent: ähnlech Strukturen a vuneneen folgende Radarbiller gi gesicht, hir Verréckelung gëtt bestëmmt an an d'Zukunft extrapoléiert (DWD, Radarprodukter). D'WMO mierkt un, datt den traditionellen Nowcast vun dëser Aart unhëlt, datt sech keen Echo entwéckelt, an nennt d'Kënnen vu sengem Beispill fir déi éischt 20 bis 30 Minutten ganz héich (7.10.3). D'Biller, déi als Prognos markéiert sinn, sinn d'Extrapolatioun; déi als gemooss markéiert sinn, weisen, wat de Radar gemooss huet.",
     "aboutSources": "Quellen: WMO, Guide to Instruments and Methods of Observation (WMO-No. 8), Ausgab 2024, Band III, Kapitel 7 (Radarmiessungen), déi uewe genannten Abschnitter; DWD, Radarprodukter (d'Kompositer RV a WN, mat enger Prognos fir 2 Stonnen, duerch Verréckelung berechent).",
     "aboutDwdLink": "DWD: Radarprodukter",
     "loopTitle": "D'Schleif",
@@ -1666,9 +1639,6 @@
     "title": "Statioune-Historique",
     "subtitle": "Ruff den Historique vun enger Statioun of, wéi Numm, Bedreiwer, Geräter a Parameteren.",
     "aboutButton": "Iwwer den Statioune-Historique",
-    "about1": "Den Statioune-Historique erfaasst déi administrativ a physesch Ännerungen, déi eng Wiederstatioun während hirer Liewensdauer duerchgemaach huet. Eng Statioun kann ëmbenannt ginn, de Bedreiwer gewiesselt hunn, ëmgesat gi sinn, hir Instrumenter ersat kritt hunn oder Perioden u fehlenden Daten erlieft hunn — alles als Zäitstempelt Anträg festgehalen.",
-    "about2": "Den Historique ass de Moment nëmme fir d'DWD-Observatiounsnetzwierk verfügbar. Wiel eng Opléisung an en Datesaz, fir déi verfügbar Statiounen ze filteren, a wiel da eng oder méi Statiounen, fir hiren Historique ofzeruffen.",
-    "about3": "Déi folgend Historique-Sektioune sinn verfügbar: Numm (Ännerunge vum Statiouns- a Bedreiwernumm), Parameter (iwwer d'Zäit gemoosse Parameteren), Gerät (Ännerunge vun Instrumenter a Moossmethoden), Geografie (Ännerunge vu Lag an Héicht) a fehlend Daten (Lächer am Moossregëster).",
     "datasetSelectionTitle": "Datesazauswiel",
     "datasetHint": "Den Historique ass nëmme fir DWD-Observatiounsdatesätz verfügbar",
     "providerLabel": "Ubidder",
@@ -1719,9 +1689,6 @@
     "title": "Staarkreen",
     "subtitle": "De Bemiessungsniwwerschlag (KOSTRA) vum DWD fir e Punkt an Däitschland: wéi vill Reen an enger bestëmmter Zäit fält a wéi dacks",
     "aboutButton": "Iwwer Staarkreen",
-    "about1": "De Bemiessungsniwwerschlag seet, wéi vill Reen e Schauer vun enger bestëmmter Dauer bréngt, deen am Duerchschnëtt all sou a sou vill Joer erëmkënnt: e Reen vun 1 Stonn mat enger Widderkéierperiod vun 100 Joer ass en 100-järegen Reen. Mat dëse Wäerter ginn Kanäl, Réckhalebasseng an Duerchléss dimensionéiert.",
-    "about2": "D'Wäerter kommen aus KOSTRA-DWD, der statistescher Auswäertung vun de laangen Reemiessreie vun Däitschland duerch den DWD, op engem Raster aus Zellen: 5 km an der Versioun 2020 (der aktueller), ongeféier 8 km an der méi aler Versioun 2010R. D'Tabell gehéiert zur Zell, an där de Punkt läit: eng Schätzung fir d'Fläch vun der Zell, keng Miessung um Punkt.",
-    "about3": "D'Reenhéicht ass de Reen, deen während der Dauer fält, a mm (1 mm ass 1 Liter pro Quadratmeter). D'Intensitéit ass deeselwechte Reen als Rate, a Liter pro Sekonn an Hektar. Bei KOSTRA-DWD-2020 gëtt den DWD bei all Wäert eng Toleranz a Prozent un, déi d'Tabell drënner weist; déi eeler 2010R gëtt just d'Reenhéicht un, dofir gëtt hir Intensitéit ofgeleet a keng Toleranz gewisen.",
     "aboutSources": "Quell a Method:",
     "aboutDwdLink": "DWD: KOSTRA-DWD, Rasterdaten",
     "pointTitle": "De Punkt wielen",
@@ -1774,9 +1741,6 @@
     "title": "Ufro",
     "subtitle": "SQL iwwer d'Daten vun all Ubidder. D'Ufro leeft an dengem Browser; de Server schéckt just d'Zeilen, déi si nennt.",
     "aboutButton": "Iwwer dëst Tool",
-    "about1": "Schreif e SELECT iwwer d'Tabelle vun den Ubidder, zum Beispill wetterdienst.dwd.observation.stations. D'Säit liest aus der Ufro, wéi eng Statiounen, Parameter an Datumer si nennt, freet de Server genee dorno mat deene selwechte Ufroe wéi den Explorer, an féiert de Rescht (Joins, Gruppen, Berechnungen) an dengem Browser mat DuckDB aus.",
-    "about2": "Eng Ufro muss soen, wéi eng Statiounen si wëll: mat hirer Kennung, hirem Numm, hirer Regioun oder engem Rechteck vu Positiounen, a bei Observatioune mat engem Zäitfënster. Ouni dat gëtt si ofgeleent: de Server gëtt ni no allem gefrot. De Plang ënnert dem Editor weist, wat de Server gefrot gëtt a wat de Browser selwer mécht.",
-    "about3": "Eng Tabell heescht wetterdienst, dann hiren Ubidder, hiren Netzwierk an hir Tabell: wetterdienst.dwd.observation.stations sinn d'Statioune vun engem Netzwierk, a wetterdienst.dwd.observation.daily.climate_summary ass en Datesaz mat enger Kolonn fir all Parameter. Gefrot ginn nëmmen d'Parameter, déi d'Ufro als Kolonne nennt. Setz .long derhannert fir eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen. D'Zäite sinn an UTC. Et gëtt kee SQL un de Server geschéckt, nëmmen d'Ufroe vum Plang.",
     "tablesTitle": "Tabellen",
     "filterLabel": "Tabellen a Parameter filteren",
     "filterPlaceholder": "Tabellen, Parameter filteren…",
@@ -1926,5 +1890,31 @@
       "mean": "Mëttelwäert",
       "std": "Standardofwäichung"
     }
+  },
+  "toolAbout": {
+    "more": "Méi an der Dokumentatioun",
+    "failed": "D'Aleedung konnt net gelueden ginn.",
+    "publicDomain": "Gemeinfrei",
+    "commons": "Wikimedia Commons",
+    "images": {
+      "explorer": {
+        "alt": "Eng wäiss Wieder-Hütt mat Lamellen op de Säiten, op engem Gestell am fräie Gelänn.",
+        "caption": "Eng Wieder-Hütt (Stevenson-Hütt): déi wäiss Këscht mat Lamellen, an där eng Statioun d'Lofttemperatur an d'Loftfiichtegkeet mësst."
+      },
+      "radar": {
+        "alt": "En eckegen Tuerm op engem Gras-Gipfel, mat enger wäisser Kuppel um Daach, zwee Mäschter a villen Parabolantennen.",
+        "caption": "De Wieder-Radar um Feldberg am Schwarzwald: d'Antenn sëtzt ënner der wäisser Kuppel."
+      },
+      "kostra": {
+        "alt": "Eng Strooss an enger klenger Stad ënner Waasser, mat Haiser op béide Säiten.",
+        "caption": "D'Strehlaer Straße zu Riesa beim Elbe-Hochwaasser 2002."
+      },
+      "history": {
+        "alt": "E wäisst Observatoire-Gebai mat enger Kuppel um Daach, mat Beem an engem Mast niewendrun.",
+        "caption": "D'Meteorologescht Observatoire um Hohenpeißenberg a Bayern, dem seng Observatioune 1781 ufänken."
+      }
+    },
+    "creditsTitle": "Bildnoweis",
+    "creditsText": "D'Biller an den Info-Panele vun den Tools si Fichieren vu Wikimedia Commons ënner fräie Lizenzen. Si leien op dëser Säit a ginn vun hir ausgeliwwert, sou datt däi Browser kee soss dernoer freet."
   }
 }

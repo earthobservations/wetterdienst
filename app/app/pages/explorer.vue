@@ -763,41 +763,8 @@ function removeParameterDistance(id: string, paramName: string) {
 <template>
   <div class="frame">
     <PageHeader :title="t('explorer.title')" :lede="t('explorer.subtitle')" :about-label="t('explorer.aboutButton')">
-      <template #about>
-        <div class="space-y-3 text-muted">
-          <p>
-            {{ t('explorer.aboutIntro') }}
-          </p>
-
-          <div>
-            <div class="font-semibold">
-              {{ t('explorer.workflowTitle') }}
-            </div>
-            <ol class="list-decimal list-inside ml-4">
-              <li>{{ t('explorer.workflow1') }}</li>
-              <li>{{ t('explorer.workflow2') }}</li>
-              <li>{{ t('explorer.workflow3') }}</li>
-              <li>{{ t('explorer.workflow4') }}</li>
-              <li>{{ t('explorer.workflow5') }}</li>
-            </ol>
-          </div>
-
-          <div>
-            <div class="font-semibold">
-              {{ t('explorer.tipsTitle') }}
-            </div>
-            <ul class="list-disc list-inside ml-4">
-              <li>{{ t('explorer.tip1') }}</li>
-              <li>{{ t('explorer.tip2') }}</li>
-              <li>{{ t('explorer.tip3') }}</li>
-              <li>{{ t('explorer.tip4') }}</li>
-            </ul>
-          </div>
-
-          <p class="text-sm text-gray-500 dark:text-gray-400">
-            {{ t('explorer.aboutFooter') }}
-          </p>
-        </div>
+      <template #about="{ open }">
+        <ToolAbout tool="explorer" :open="open" />
       </template>
       <template #actions>
         <DocsLink :to="DOCS_PAGES.explorer" :label="t('explorer.docsLink')" />

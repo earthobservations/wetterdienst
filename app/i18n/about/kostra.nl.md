@@ -19,3 +19,7 @@ Geen van beide. De waarden zijn schattingen van de DWD voor de rastercel waarin 
 ### Waarom is er niets voor mijn punt?
 
 Het raster van de DWD beslaat Duitsland en een rand van ongeveer 10 km eromheen en geeft geen waarden op zee. Kies een ander punt.
+
+### Wat zijn de regendiepte en de intensiteit?
+
+De regendiepte is de regen die tijdens de duur valt, in mm (1 mm is 1 liter per vierkante meter). De intensiteit is dezelfde regen als snelheid, in liter per seconde en hectare. Bij KOSTRA-DWD-2020 geeft de DWD bij elke waarde een tolerantie in procenten, die de tabel eronder toont; de oudere versie 2010R geeft alleen de regendiepte, dus de intensiteit wordt afgeleid en er wordt geen tolerantie getoond.

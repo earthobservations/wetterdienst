@@ -788,8 +788,6 @@
     "title": "Wettervorhersage",
     "subtitle": "DWD-MOSMIX-Vorhersage – Temperatur, Niederschlag und Wind",
     "aboutButton": "Über die Vorhersage",
-    "aboutText1": "Die Vorhersage zeigt eine mehrtägige Wetterprognose aus DWD MOSMIX – einem statistischen Verfahren, das die Ausgaben numerischer Wettermodelle mit Stationsbeobachtungen kombiniert und so kalibrierte stündliche Vorhersagen für über 5000 Orte in Deutschland und weltweit erzeugt.",
-    "aboutText2": "Das Diagramm zeigt Temperatur und Taupunkt, Windgeschwindigkeit und Böen mit Windfähnchen, nach Phase klassifizierten Niederschlag (Regen / Mix / Schnee), Bewölkung nach Höhe sowie den Luftdruck. Tag-/Nachtbänder ergeben sich aus der geografischen Lage der Station. Wähle eine DWD-Station nach Name oder ID, um die Vorhersage zu laden.",
     "warningsNote": "Wetterwarnungen: nur für Deutschland, vom DWD",
     "selectStation": "Station auswählen",
     "loading": "MOSMIX-Vorhersage wird geladen …",
@@ -976,12 +974,6 @@
     "title": "Klimastreifen",
     "subtitle": "Langfristige Klimatrends als Wärme-/Kältestreifen darstellen",
     "aboutButton": "Über Klimastreifen",
-    "aboutText1": "Klimastreifen (auch Wärmestreifen genannt) sind eine Datenvisualisierung, die den langfristigen Anstieg der Temperaturen vermittelt. Jeder Streifen steht für die Durchschnittstemperatur eines Jahres – Blau für kühlere, Rot für wärmere Jahre.",
-    "aboutText2": "Die Darstellung wurde vom Klimaforscher Ed Hawkins entwickelt und ist zu einem bekannten Sinnbild des Klimawandels geworden. Dieses Werkzeug nutzt Daten des Deutschen Wetterdienstes (DWD) und, weltweit, von NOAA GHCN daily.",
-    "aboutGhcn": "Auch Stationen von NOAA GHCN daily, weltweit, haben Klimastreifen. Die Jahre dieser Stationen werden nach den WMO-Regeln aus den Tageswerten gebildet: Ein Monat zählt mit höchstens 10 fehlenden Tagen, ein Jahr braucht alle 12 Monate, und ein Jahr, das die Regeln nicht erfüllt, bleibt eine Lücke. Die Temperatur eines Tages ist die Mitte aus Höchst- und Tiefstwert, kein 24-Stunden-Mittel, und sie wird für jeden Tag der Zeitreihe verwendet: Für die Anomalien zählt eine gleichbleibende Methode mehr als die Genauigkeit des einzelnen Tages, denn ein gleichbleibender Fehler hebt sich gegen den eigenen Bezugswert der Station auf, während ein Methodenwechsel als falscher Sprung erschiene. Nur eine Station ohne Tag mit beiden Werten nutzt das Tagesmittel (TAVG).",
-    "aboutText3": "So werden die Farben gewählt: Das Mittel von 1971–2000 ist die Mitte der Skala, die ±2,6 Standardabweichungen (berechnet aus 1901–2000) in 16 Farben umfasst, eine für je 0,325 Standardabweichungen (Methode von Ed Hawkins). Hat eine Station in einem dieser Zeiträume zu wenige Jahre, werden ihr Mittel oder ihre Streuung stattdessen aus ihrer gesamten Zeitreihe genommen, was die Zeile unter dem Diagramm sagt. Die Farben werden aus der gesamten Zeitreihe der Station berechnet, nicht aus den gezeigten Jahren; ein Jahr behält also seine Farbe, welche Jahre auch gezeigt werden.",
-    "aboutColumns": "In der Tabelle fasst die Klasse die 16 Farben der Skala, eine je 0,325 Standardabweichungen, in fünf Gruppen zusammen, von viel kühler bis viel wärmer (beim Niederschlag von viel trockener bis viel nasser). Die Abweichung ist der Abstand zum Mittel in der Einheit des Werts.",
-    "aboutText4": "Balken zeichnen dieselben Jahre als Balken: Die Höhe jedes Balkens ist die Abweichung des Jahres vom Mittel der Bezugsperiode, in der Farbe seines Streifens. Balken mit Skala ergänzt eine Achse für diese Abweichung in der Einheit der Werte und eine Jahresachse. Tabelle listet jedes Jahr mit Wert, Abweichung und Klasse auf und speichert sie als CSV-Datei.",
     "type": "Wetterelement",
     "source": "Datenquelle",
     "sourceDwd": "DWD, Jahreswerte",
@@ -1081,19 +1073,6 @@
     "title": "Explorer",
     "subtitle": "Stationen und Messdaten interaktiv erkunden",
     "aboutButton": "Über den Explorer",
-    "aboutIntro": "Der Explorer ist eine interaktive Oberfläche, um Wetterstationen zu entdecken und Messdaten abzurufen – ganz ohne Programmieren. Wähle Stationen auf der Karte, lege Parameter und Zeiträume fest und sieh dir die Ergebnisse in der Vorschau an. Es gibt drei Modi: Station (Messwerte ausgewählter Stationen), Interpolation (Werte für einen Ort schätzen) und Zusammenfassung (aggregierte Statistiken für ein Gebiet oder einen Ort).",
-    "workflowTitle": "Grundlegender Ablauf",
-    "workflow1": "Wähle einen Anbieter (Datenquelle) und ein Netzwerk.",
-    "workflow2": "Wähle Auflösung und Datensatz und anschließend einen oder mehrere Parameter.",
-    "workflow3": "Wechsle zwischen den Modi und wähle Stationen auf der Karte oder gib einen Ort für Interpolation/Zusammenfassung ein.",
-    "workflow4": "Gib bei Bedarf einen Zeitraum an (Interpolation, Zusammenfassung oder hochaufgelöste Daten).",
-    "workflow5": "Öffne die Datenansicht, um Ergebnisse zu prüfen, Statistiken zu sehen und zu exportieren.",
-    "tipsTitle": "Tipps & Grenzen",
-    "tip1": "Hohe Auflösungen (1/5/10 Minuten) erzeugen viele Werte – grenze den Zeitraum ein, damit Abfragen überschaubar bleiben.",
-    "tip2": "Nutze die Einstellungen, um Einheitenumrechnung, Ergebnisform (lang/breit) und Interpolations-/Zusammenfassungs-Optionen zu steuern.",
-    "tip3": "Interpolation und Zusammenfassung berücksichtigen die Entfernung naher Stationen und parameterspezifische Werte – passe diese unter „Erweiterte Einstellungen“ für bessere Schätzungen an.",
-    "tip4": "Vor dem Export: Prüfe die Ergebnisgröße in der Datenansicht und reduziere bei Bedarf Stationen, Parameter oder Zeitraum.",
-    "aboutFooter": "Detaillierte Beispiele und API-Entsprechungen findest du in der Dokumentation oder auf der REST-API-Seite.",
     "mode": "Modus",
     "modeStation": "Station",
     "modeInterpolation": "Interpolation",
@@ -1334,9 +1313,6 @@
     "title": "Stationskarte",
     "subtitle": "Wähle eine Station oder einen beliebigen Punkt auf der Karte und sieh Vorhersage, Klimastreifen und Messwerte dazu.",
     "aboutButton": "Über die Karte",
-    "about1": "Die Karte zeigt die Stationen des Deutschen Wetterdienstes (DWD): die Punkte, für die er vorhersagt, oder die Stationen, die messen, für die Auflösung und den Datensatz, die du über der Karte wählst. Jede ist ein Punkt; das Feld daneben findet eine Station nach ihrem Namen und listet die Stationen in der Mitte der Karte auf.",
-    "about2": "Wähle eine Station oder klicke auf einen beliebigen Punkt der Karte: Das Feld zeigt Vorhersage und Klimastreifen der nächsten Station, die sie hat, und öffnet die Messwerte im Explorer und den Stationsverlauf mit dieser Station schon gewählt. Mit der Tastatur bewegst du die Karte mit den Pfeiltasten, zoomst mit Plus und Minus und wählst dann den Ort in ihrer Mitte.",
-    "about3": "NOAA GHCN daily ist die dritte Ebene: mehr als 130.000 Stationen weltweit. Die Stationen dieser Ebene haben eigene Klimastreifen und Tageswerte.",
     "panelTitle": "Stationen",
     "layers": "Ebene",
     "layerForecast": "Vorhersage-Stationen",
@@ -1403,9 +1379,6 @@
     "title": "Radar",
     "subtitle": "Das Regenradar des DWD über Deutschland: die letzten zwei Stunden und die Vorhersage für die nächsten zwei.",
     "aboutButton": "Über das Radar",
-    "about1": "Ein Wetterradar sendet Funkimpulse aus und wartet auf das Echo, das Regen, Schnee oder Hagel zurückwirft. Wie stark das Echo ist, hängt von Größe und Zahl der Tropfen oder Flocken ab, und eine empirische Formel (die Z-R-Beziehung) macht daraus eine Niederschlagsrate in Millimetern pro Stunde. Sie ist nur auf etwa einen Faktor zwei genau, weil verschiedene Tropfengrößenverteilungen dasselbe Echo geben können (WMO-Nr. 8, 2024, Band III, 7.1.1, 7.9, 7.10.4.2). Der DWD fügt seine Radare alle 5 Minuten zu einem Bild von Deutschland zusammen.",
-    "about2": "Radar hat Grenzen. Sein Strahl steigt mit der Entfernung vom Radar, sodass er weit entfernt über niedrigen Niederschlag hinwegzieht und nicht misst, was den Boden erreicht; ohne Korrekturen nennt die WMO die Messwerte für ein Radar mit 1° breitem Strahl nur bis etwa 80 km quantitativ brauchbar (7.2.2, 7.9, 7.10.4.1). Gebäude, Hügel und Berge geben Bodenechos, die kein Regen sind und entfernt werden müssen (7.5.3, 7.9). Berge können den Strahl abschatten, sodass Niederschlag dahinter unterschätzt wird (7.9). Wo Schnee schmilzt, stört eine Schicht, in der Eis und Wasser gemischt sind, das Echo (7.10.4.1, 7.10.4.2). Die Farben sind Klassen der Rate über 5 Minuten, keine Messung eines Regenmessers.",
-    "about3": "Die Vorhersage ist kein Wettermodell. Die Vorhersage des DWD für 2 Stunden wird durch Verlagerung berechnet: ähnliche Strukturen in aufeinanderfolgenden Radarbildern werden gesucht, ihre Verlagerung wird bestimmt und in die Zukunft extrapoliert (DWD, Radarprodukte). Die WMO merkt an, dass das klassische Nowcasting (Kürzestfristvorhersage) dieser Art annimmt, dass sich die Echos nicht entwickeln, und nennt die Treffsicherheit ihres Beispiels für die ersten 20 bis 30 Minuten sehr hoch (7.10.3). Die als Vorhersage markierten Bilder sind die Extrapolation, die als gemessen markierten zeigen, was das Radar gemessen hat.",
     "aboutSources": "Quellen: WMO, Guide to Instruments and Methods of Observation (WMO-Nr. 8), Ausgabe 2024, Band III, Kapitel 7 (Radarmessungen), die oben genannten Abschnitte; DWD, Radarprodukte (die Komposite RV und WN, mit einer Vorhersage für 2 Stunden, berechnet durch Verlagerung).",
     "aboutDwdLink": "DWD: Radarprodukte",
     "loopTitle": "Die Schleife",
@@ -1666,9 +1639,6 @@
     "title": "Stationsverlauf",
     "subtitle": "Verlauf einer Station abrufen: Name, Betreiber, Geräte und Parameter.",
     "aboutButton": "Über den Stationsverlauf",
-    "about1": "Der Stationsverlauf erfasst die administrativen und physischen Änderungen, die eine Wetterstation im Laufe ihrer Geschichte durchlaufen hat. Eine Station kann umbenannt worden sein, den Betreiber gewechselt, den Standort verlegt, ihre Messgeräte ausgetauscht oder Zeiträume mit fehlenden Daten gehabt haben – alles als Einträge mit Zeitstempel erfasst.",
-    "about2": "Der Verlauf ist derzeit nur für das Netzwerk DWD Observation verfügbar. Wähle Auflösung und Datensatz, um verfügbare Stationen zu filtern, und dann eine oder mehrere Stationen, um deren Verlauf abzurufen.",
-    "about3": "Folgende Verlaufsabschnitte sind verfügbar: Name (Änderungen von Stations- und Betreibernamen), Parameter (gemessene Parameter über die Zeit), Gerät (Änderungen von Instrumenten und Messmethoden), Geografie (Änderungen von Standort und Höhe) sowie fehlende Daten (Lücken im Messverlauf).",
     "datasetSelectionTitle": "Datensatz-Auswahl",
     "datasetHint": "Der Verlauf ist nur für DWD-Observation-Datensätze verfügbar.",
     "providerLabel": "Anbieter",
@@ -1719,9 +1689,6 @@
     "title": "Starkregen",
     "subtitle": "Der Bemessungsniederschlag (KOSTRA) des DWD für einen Punkt in Deutschland: wie viel Regen in einer bestimmten Zeit fällt und wie oft",
     "aboutButton": "Über Starkregen",
-    "about1": "Der Bemessungsniederschlag sagt, wie viel Regen ein Niederschlag einer bestimmten Dauer bringt, der im Mittel alle so und so viele Jahre wiederkehrt: ein Regen von 1 Stunde mit einem Wiederkehrintervall von 100 Jahren ist ein 100-jähriger Regen. Mit diesen Werten werden Kanäle, Rückhaltebecken und Durchlässe bemessen.",
-    "about2": "Die Werte stammen aus KOSTRA-DWD, der statistischen Auswertung der langen Regenmessreihen Deutschlands durch den DWD, auf einem Raster aus Zellen: 5 km in der Version 2020 (der aktuellen), etwa 8 km in der älteren Version 2010R. Die Tabelle gehört zu der Zelle, in der der Punkt liegt: eine Schätzung für die Fläche der Zelle, keine Messung am Punkt.",
-    "about3": "Die Regenhöhe ist der Regen, der während der Dauerstufe fällt, in mm (1 mm sind 1 Liter pro Quadratmeter). Die Regenspende ist derselbe Regen als Rate, in Litern pro Sekunde und Hektar. Beim KOSTRA-DWD-2020 gibt der DWD zu jedem Wert eine Toleranz in Prozent an, die die Tabelle darunter zeigt; das ältere 2010R enthält nur die Regenhöhe, daher wird seine Regenspende abgeleitet und keine Toleranz gezeigt.",
     "aboutSources": "Quelle und Methode:",
     "aboutDwdLink": "DWD: KOSTRA-DWD, Rasterdaten",
     "pointTitle": "Punkt wählen",
@@ -1774,9 +1741,6 @@
     "title": "Abfrage",
     "subtitle": "SQL über die Daten aller Anbieter. Die Abfrage läuft in deinem Browser; der Server schickt nur die Zeilen, die sie nennt.",
     "aboutButton": "Über dieses Werkzeug",
-    "about1": "Schreibe ein SELECT über die Tabellen der Anbieter, etwa wetterdienst.dwd.observation.stations. Die Seite liest aus der Abfrage, welche Stationen, Parameter und Daten sie nennt, fragt den Server genau danach mit denselben Anfragen, die der Explorer stellt, und führt den Rest (Joins, Gruppen, Berechnungen) in deinem Browser mit DuckDB aus.",
-    "about2": "Eine Abfrage muss sagen, welche Stationen sie will: mit ihrer Kennung, ihrem Namen, ihrer Region oder einem Rechteck von Positionen, und bei Beobachtungen ein Zeitfenster. Ohne das wird sie abgelehnt, denn der Server wird nie nach allem gefragt. Der Plan unter dem Editor zeigt, was der Server gefragt wird und was der Browser selbst tut.",
-    "about3": "Eine Tabelle heißt wetterdienst, dann ihr Anbieter, ihr Netzwerk und ihre Tabelle: wetterdienst.dwd.observation.stations sind die Stationen eines Netzwerks, und wetterdienst.dwd.observation.daily.climate_summary ist ein Datensatz mit einer Spalte für jeden Parameter. Abgefragt werden nur die Parameter, die die Abfrage als Spalten nennt. Mit .long dahinter gibt es eine Zeile für jeden Wert, mit seinen Qualitätskennzeichen. Zeiten sind in UTC. Es wird kein SQL an den Server geschickt, nur die Anfragen des Plans.",
     "tablesTitle": "Tabellen",
     "filterLabel": "Tabellen und Parameter filtern",
     "filterPlaceholder": "Tabellen, Parameter filtern …",
@@ -1926,5 +1890,31 @@
       "mean": "Mittelwert",
       "std": "Standardabweichung"
     }
+  },
+  "toolAbout": {
+    "more": "Mehr in der Dokumentation",
+    "failed": "Die Einführung konnte nicht geladen werden.",
+    "publicDomain": "Gemeinfrei",
+    "commons": "Wikimedia Commons",
+    "images": {
+      "explorer": {
+        "alt": "Eine weiße Wetterhütte mit Lamellenwänden auf einem Ständer im freien Gelände.",
+        "caption": "Eine Wetterhütte (Stevenson-Hütte): das weiße Lamellengehäuse, in dem eine Station Lufttemperatur und Luftfeuchte misst."
+      },
+      "radar": {
+        "alt": "Ein eckiger Turm auf einem Grasgipfel mit einer weißen Kuppel auf dem Dach, zwei Masten und mehreren Parabolantennen.",
+        "caption": "Das Wetterradar auf dem Feldberg im Schwarzwald: Die Antenne sitzt unter der weißen Kuppel."
+      },
+      "kostra": {
+        "alt": "Eine Straße in einer Kleinstadt unter Hochwasser, mit Häusern auf beiden Seiten.",
+        "caption": "Die Strehlaer Straße in Riesa beim Elbehochwasser 2002."
+      },
+      "history": {
+        "alt": "Ein weißes Observatoriumsgebäude mit einer Kuppel auf dem Dach, daneben Bäume und ein Mast.",
+        "caption": "Das Meteorologische Observatorium auf dem Hohenpeißenberg in Bayern, dessen Beobachtungen 1781 beginnen."
+      }
+    },
+    "creditsTitle": "Bildnachweise",
+    "creditsText": "Die Bilder in den Erläuterungen der Werkzeuge sind Dateien von Wikimedia Commons unter freien Lizenzen. Die Dateien liegen auf dieser Seite und werden von hier aus ausgeliefert, dein Browser fragt also niemand anderen danach."
   }
 }

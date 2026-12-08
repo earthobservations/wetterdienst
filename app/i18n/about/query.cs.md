@@ -30,3 +30,7 @@ Ne. Posílají se jen požadavky plánu: které stanice, parametry a data dotaz 
 ### Co dotaz neumí?
 
 DuckDB nenačítá žádné rozšíření a nečte žádný soubor ani adresu, takže není Parquet ani časové pásmo.
+
+### Co ukazuje plán pod editorem?
+
+Plán pod editorem ukazuje, co se od serveru žádá a co prohlížeč dělá sám. Žádají se jen parametry, které dotaz jmenuje jako sloupce.

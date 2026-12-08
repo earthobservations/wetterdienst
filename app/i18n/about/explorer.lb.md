@@ -19,3 +19,7 @@ Den Explorer hält sech un d'Limitte vun der REST API: Eng Äntwert huet standar
 ### Rechent hien Eenheeten ëm?
 
 Hie follegt den Eenheeten, déi du an den [Astellungen](/docs/web-app/search-and-settings#settings-and-units) festleegs.
+
+### Gëtt et Tipps fir d'Benotzung?
+
+Wiessel tëschent de Modi a wiel Statiounen op der Kaart oder gëff e manuellen Uert fir Interpolatioun/Resümee an. Gëff e Datumberäich un, wann néideg (Interpolatioun, Resümee oder Daten mat héijer Opléisung). Héichfrequenz-Opléisungen (1/5/10 Minutten) produzéiere vill Wäerter — limitéier de Datumberäich, fir d'Ufroen verständlech ze halen. Wann du plangs z'exportéieren, kuck d'Gréisst vum Resultat am Datevisualiséierer virun a reduzéier d'Statiounen/Parameteren oder de Beräich wann néideg. Benotz d'Astellungen, fir Eenheetsëmrechnung, d'Form vum Resultat (laang/breet) an d'Interpolatiouns-/Resümee-Optiounen ze steieren. Souwuel Interpolatioun wéi Resümee respektéieren d'Distanz vun no Statiounen an d'Distanze pro Parameter — pass se ënner den Avancéierten Astellungen un fir besser Schätzungen. Fir detailléiert Beispiller an API-Äquivalenter kuck d'Dokumentatioun oder d'REST-API-Säit.

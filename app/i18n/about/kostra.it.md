@@ -19,3 +19,7 @@ La 2020, a meno che un piano, una norma o un'autorizzazione non indichi la 2010R
 ### Perché non c'è niente per il mio punto?
 
 La griglia del DWD copre la Germania e un bordo di circa 10 km intorno e non dà valori in mare. Scegli un altro punto.
+
+### Cosa sono l'altezza di pioggia e l'intensità?
+
+L'altezza di pioggia è la pioggia che cade durante la durata, in mm (1 mm è 1 litro per metro quadrato). L'intensità è la stessa pioggia espressa come portata, in litri al secondo per ettaro. Per KOSTRA-DWD-2020 il DWD indica con ogni valore una tolleranza in percentuale, che la tabella mostra sotto di esso; la versione precedente 2010R fornisce solo l'altezza, quindi la sua intensità è dedotta e non viene mostrata alcuna tolleranza.

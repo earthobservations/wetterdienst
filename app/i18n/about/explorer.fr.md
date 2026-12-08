@@ -19,3 +19,7 @@ L'Explorateur est tenu aux limites de la REST API : une réponse compte au plus
 ### Convertit-il les unités ?
 
 Il suit les unités que tu définis dans les [Réglages](/docs/web-app/search-and-settings#settings-and-units).
+
+### Y a-t-il des conseils d'utilisation ?
+
+Bascule entre les modes et sélectionne des stations sur la carte ou saisis un emplacement manuel pour l'interpolation/la synthèse. Indique une plage de dates lorsque c'est requis (interpolation, synthèse ou données à haute résolution). Les résolutions à haute fréquence (1/5/10 minutes) produisent de nombreuses valeurs — limite la plage de dates pour garder des requêtes raisonnables. Si tu prévois d'exporter, prévisualise la taille du résultat dans la visionneuse de données et réduis les stations/paramètres ou la plage si nécessaire. Utilise les réglages pour contrôler la conversion d'unités, la forme du résultat (long/large) et les options d'interpolation/synthèse. L'interpolation et la synthèse respectent toutes deux la distance des stations proches et les distances par paramètre — ajuste-les dans les Réglages avancés pour de meilleures estimations. Pour des exemples détaillés et leurs équivalents API, consulte la documentation ou la page de l'API REST.

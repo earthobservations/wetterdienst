@@ -19,3 +19,7 @@ Neither. The values are DWD's estimates for the grid cell that holds the point, 
 ### Why is there nothing for my point?
 
 DWD's grid covers Germany and a border of about 10 km around it and gives no values at sea. Choose another point.
+
+### What are the depth and the intensity?
+
+The depth is the rain that falls during the duration, in mm (1 mm is 1 litre per square metre). The intensity is the same rain as a rate, in litres per second and hectare. For KOSTRA-DWD-2020 DWD gives a tolerance in percent with every value, which the table shows under it; the older 2010R gives the depth alone, so its intensity is derived and no tolerance is shown.

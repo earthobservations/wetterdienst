@@ -14,8 +14,16 @@ Et år uden værdi efterlades tomt. For en station i GHCN daily tæller en måne
 
 ### Hvilken temperatur bruger striberne fra GHCN daily?
 
-Midtpunktet mellem hver dags højeste og laveste temperatur, for hver dag i rækken, så afvigelserne ikke ændrer sig med metoden. En station uden nogen dag med begge værdier bruger døgnmiddelet (TAVG).
+Dagens temperatur er midtpunktet mellem højeste og laveste temperatur, ikke et 24-timers gennemsnit, og den bruges for hver dag i rækken: For afvigelserne betyder en fast metode mere end nøjagtigheden af den enkelte dag, fordi en fast skævhed udlignes mod stationens egen reference, mens et skift af metode ville vise sig som et falsk spring. Kun en station uden nogen dag med begge værdier bruger døgnmiddelet (TAVG).
 
 ### Kan jeg vise en stations striber i en README eller på en hjemmeside?
 
 Ja, som et billede: `/stripes.svg?station=02290`. Se [Indlejring](/docs/web-app/embedding#climate-stripes-as-an-image).
+
+### Hvordan vælges farverne?
+
+Gennemsnittet af 1971–2000 er skalaens midte, som spænder over ±2,6 standardafvigelser (beregnet ud fra 1901–2000) i 16 farver, én for hver 0,325 standardafvigelse (Ed Hawkins' metode). Har en station for få år i en af disse perioder, tages dens gennemsnit eller dens spredning i stedet fra hele rækken, hvilket linjen under diagrammet siger. Farverne beregnes ud fra stationens hele række og ikke ud fra de viste år, så et år beholder sin farve, uanset hvilke år der vises. I tabellen navngiver klassen skalaens 16 farver, én for hver 0,325 standardafvigelse, i fem grupper, fra meget køligere til meget varmere (for nedbør fra meget tørrere til meget vådere). Afvigelsen er afstanden til gennemsnittet i værdiens enhed.
+
+### Hvad viser søjlerne og tabellen?
+
+Søjler tegner de samme år som søjler: højden af hver er årets afvigelse fra gennemsnittet af referenceperioden, i farven fra dens stribe. Søjler med skala tilføjer en akse for denne afvigelse i værdiernes enhed og en årsakse. Tabel viser hvert år med værdi, afvigelse og klasse og kan gemmes som en CSV-fil.

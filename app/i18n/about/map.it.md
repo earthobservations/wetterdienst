@@ -19,3 +19,7 @@ Sì. L'indirizzo contiene il livello, la risoluzione, il dataset, la stazione e 
 ### Da dove vengono gli avvisi?
 
 Dagli avvisi ufficiali del DWD, per tutta la Germania, richiesti di nuovo ogni 5 minuti. Vedi [Avvisi meteo](/docs/web-app/map#weather-warnings).
+
+### Posso usare la mappa con la tastiera?
+
+Con la tastiera, sposta la mappa con le frecce, ingrandisci con più e meno, poi scegli il luogo al suo centro.

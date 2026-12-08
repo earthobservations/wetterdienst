@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { aboutImageOf } from '~/utils/about-images'
+import { INTRO_TOOLS } from '~/utils/tool-intros'
+
 const { t } = useI18n()
 
 // the title says which page this is: WCAG 2.4.2, and what a screen reader announces after a navigation
@@ -59,6 +62,15 @@ const people = computed(() => [
     ],
   },
 ])
+
+// The pictures of the tools' About panels and what their licences ask to be shown with them (GH-4673): each tool that has one, in the order of
+// the app's tools; the same credit stands under the picture in the panel
+const pictures = computed(() => INTRO_TOOLS.flatMap((tool) => {
+  const image = aboutImageOf(tool)
+  return image
+    ? [{ tool, image, name: t(`nav.${tool === 'forecast' ? 'meteogram' : tool}`), caption: t(`toolAbout.images.${tool}.caption`), license: image.license === 'Public domain' ? t('toolAbout.publicDomain') : image.license }]
+    : []
+}))
 </script>
 
 <template>
@@ -170,6 +182,29 @@ const people = computed(() => [
             {{ t('about.contributorsLink') }}
           </a>
         </p>
+      </UCard>
+
+      <UCard>
+        <template #header>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-ph-image" class="text-primary-600 dark:text-primary-500 shrink-0" />
+            <h2 id="about-pictures" tabindex="-1" class="text-lg font-bold focus-visible:outline-none">
+              {{ t('toolAbout.creditsTitle') }}
+            </h2>
+          </div>
+        </template>
+        <p class="text-gray-600 dark:text-gray-400 mb-4">
+          {{ t('toolAbout.creditsText') }}
+        </p>
+        <ul class="space-y-3 text-gray-600 dark:text-gray-400" data-testid="about-pictures">
+          <li v-for="picture in pictures" :key="picture.tool" :data-tool="picture.tool">
+            <span class="font-semibold text-highlighted">{{ picture.name }}</span>{{ t('common.colon') }}
+            {{ picture.caption }}
+            {{ picture.image.author }},
+            <a :href="picture.image.licenseUrl" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">{{ picture.license }}</a>,
+            <a :href="picture.image.commons" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">{{ t('toolAbout.commons') }}</a>
+          </li>
+        </ul>
       </UCard>
 
       <UCard>

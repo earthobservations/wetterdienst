@@ -401,7 +401,9 @@ describe('the legend, the credit and the note', () => {
     expect(about.text()).toContain('WMO-No. 8')
     expect(about.text()).toContain('Volume III, Chapter 7')
     expect(about.find('a').attributes('href')).toBe('https://www.dwd.de/EN/ourservices/radar_products/radar_products.html')
-    expect(text(wrapper)).toContain('The forecast is no weather model')
+    // and the intro, fetched at the first opening (GH-4673), which holds the sections the sources name
+    await vi.waitFor(() => expect(text(wrapper)).toContain('The forecast is no weather model'))
+    expect(text(wrapper)).toContain('(7.10.4.1, 7.10.4.2)')
   })
 })
 
