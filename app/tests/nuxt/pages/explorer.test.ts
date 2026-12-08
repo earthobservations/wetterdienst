@@ -103,7 +103,7 @@ describe('explorer Page', () => {
     mounted.push(wrapper)
     const link = wrapper.find('[data-testid="docs-link"]')
 
-    expect(link.attributes('href')).toBe('/docs/usage/app#what-is-in-it')
+    expect(link.attributes('href')).toBe('/docs/web-app/explorer')
     expect(link.attributes('target')).toBeUndefined()
     expect(link.text()).toBe('Explorer in the documentation')
   })

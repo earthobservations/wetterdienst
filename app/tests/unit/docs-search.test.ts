@@ -95,6 +95,24 @@ describe('the titles that tell pages apart', () => {
     // and a title nothing shares is left as it is
     expect(named.get('/docs/usage/docker')).toBe('Docker')
   })
+
+  it('have the part of the documentation added to a page with no page above it that shares its title, and to no other (GH-4672)', () => {
+    const radar = [
+      { route: '/docs/web-app/radar', title: 'Radar' },
+      { route: '/docs/data/provider/dwd', title: 'DWD' },
+      { route: '/docs/data/provider/dwd/radar', title: 'Radar' },
+      { route: '/docs/web-app/map', title: 'Map' },
+    ]
+    const above = new Map([['/docs/data/provider/dwd/radar', '/docs/data/provider/dwd']])
+    const sections = new Map([['/docs/web-app/radar', 'Web app'], ['/docs/web-app/map', 'Web app']])
+    const named = qualifiedTitles(radar, above, sections)
+    expect(named.get('/docs/web-app/radar')).toBe('Web app / Radar')
+    expect(named.get('/docs/data/provider/dwd/radar')).toBe('DWD / Radar')
+    // a title nothing shares is its own, whatever its part
+    expect(named.get('/docs/web-app/map')).toBe('Map')
+    // and without the parts a page of the same title is as it was
+    expect(qualifiedTitles(radar, above).get('/docs/web-app/radar')).toBe('Radar')
+  })
 })
 
 describe('the ranking', () => {

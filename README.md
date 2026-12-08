@@ -334,7 +334,7 @@ Documentation: [wetterdienst.eobs.org/docs](https://wetterdienst.eobs.org/docs)
 - **REST API and MCP**: [REST API](https://wetterdienst.eobs.org/docs/usage/restapi),
   [MCP server](https://wetterdienst.eobs.org/docs/usage/mcp).
 - **App**: [wetterdienst.eobs.org](https://wetterdienst.eobs.org/), and
-  [how to run your own](https://wetterdienst.eobs.org/docs/usage/app).
+  [how to run your own](https://wetterdienst.eobs.org/docs/web-app/run-your-own).
 - **The data**: [providers, parameters and licences](https://wetterdienst.eobs.org/docs/data),
   [DWD weather alerts](https://wetterdienst.eobs.org/docs/data/provider/dwd/alerts),
   [DWD storm cells](https://wetterdienst.eobs.org/docs/data/provider/dwd/storm_cells),

@@ -1,0 +1,61 @@
+# Explorer
+
+```{include} ../../app/i18n/about/explorer.en.md
+```
+
+## The page
+
+Pick a provider and network, a resolution, dataset and parameters, then stations on the map. Three modes: **Station** reads the measurements of the stations, **Interpolation** estimates the values of a point (see [Interpolation & Summary](../usage/interpolation.md)), **Summary** takes the nearest station with data at each timestamp.
+
+A data viewer shows the table and a chart and downloads the result as CSV, JSON or GeoJSON.
+
+### Values details
+
+Its **Values Details** give count, min, max, mean and sum of each parameter, one row for each station chosen (named by its name and id, with the unit of the parameter in a column), in the order the stations are listed (a link keeps its order).
+
+A sum is shown only for a parameter that adds up, one whose `aggregation` in the answer is `sum`, `count` or `occurrence` (precipitation, sunshine duration, days with an event); for a temperature, a mean or a reading it is a dash, and so it is for a parameter whose name states a window longer than its rows (`precipitation_amount_last_6h` in hourly rows), whose windows overlap, while a window as long as the row (`_last_1h` hourly) still sums.
+
+Rows the query panel has rewritten get no unit and no sum.
+
+An interpolation or a summary is one series and has no station column.
+
+The downloads do not carry the details.
+
+## Places
+
+In **Interpolation** and **Summary** the point given as coordinates can be found by the name of a place (the field "Find a place"), which fills the coordinates, shows the place with where it lies and says the temperature is not corrected for height (a place has none); the link carries `placeName` and `placeRegion` beside `lat` and `lon` (see [Places in the tools](search-and-settings.md#places-in-the-tools)).
+
+With the point given as coordinates, a field "Find a place" fills the latitude and longitude with the position of the place (four decimals) and shows the place with where it lies. A place has no height: no elevation is taken from it and one that was there is cleared, and the temperature is then not corrected for height, which is said beside the point (an elevation typed after is the reader's own, and the note goes). A coordinate typed over, or a station as the source, ends the place. The link: `lat`, `lon` (as before), `placeName`, `placeRegion`.
+
+## Settings
+
+The Explorer offers the [options](../usage/settings.md#options) of the library as settings of a request, and names the units and the labels of the Settings page in one line with a link to it: see [Request options and the Explorer](search-and-settings.md#request-options-and-the-explorer).
+
+## Large selections
+
+The Explorer asks the REST API, so a request it makes is held to the [limits](../usage/restapi.md#limits) of the backend, and it
+meets them in three ways:
+
+- **It starts a range that fits.** A selection of stations whose whole record is more than 90 % of what the server
+  sends as one answer (500,000 rows by default) starts with the newest window that fits in the date range: at most
+  that 90 %, rounded down to whole days, months or years. A note under the date fields says so ("Default range: the newest data
+  (8 months, about 440,000 rows) ..."). **Clear date range** empties the range and keeps it empty (`range=all` in
+  the link), to ask for everything. Dates you type, apply or share in a link are never replaced, as long as the selection stays within one
+  dataset (another dataset starts over). For the values of stations, a range that is required (1, 5 and 10 minute
+  data) starts with the newest window of at most 100,000 values, which its form accepts, where one day of it fits
+  (otherwise the whole span, which the form asks you to narrow); a range that is required has no button to clear it.
+- **It shows a refusal as a state of the table.** A request the server refuses over its limit (too many rows for one
+  answer, or too many stations for a series of stations) is not a red error: the table area says, in the language of
+  the page, how many rows (or stations) the request comes to against the limit, and what can be narrowed (a shorter
+  date range, fewer parameters, fewer stations; an interpolation or a summary names no stations). For the rows it
+  offers, where one fits, **Show only the newest data (...)**, which applies the newest window that fits to the date
+  range and asks again, and, for the values of stations, **Download everything as CSV**.
+- **It streams a CSV.** The download is the request again as `format=csv`, which the server holds to the higher
+  `stream_rows` limit (10,000,000 by default) instead of `rows`, and it is offered where the rows fit that. The browser
+  saves the file as it arrives, so the app does not hold it in memory, and the app does not read it: whether a refused
+  or a cut download is saved is the browser's decision (Chrome reports both as failed). An interpolation or a summary
+  has no stream and no such button.
+
+Any other answer that is not data (a provider that is down, a limit the page has no wording for) shows what the backend
+answered, and the request can be made again. See [Troubleshooting](../usage/troubleshooting.md) for what the answers mean. To
+get more than a limit allows, see [Getting more than the limit](../usage/large-requests.md#from-the-app).

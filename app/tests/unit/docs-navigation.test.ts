@@ -1,6 +1,6 @@
 import type { DocsNavGroup } from '../../app/utils/docs-navigation'
 import { describe, expect, it } from 'vitest'
-import { asNavigation, DOCS_NAVIGATION_URL, navigationItems, neighbours, openChain, REST_REFERENCE, SERVER_ROUTES, swaggerDeepLink, walkOrder } from '../../app/utils/docs-navigation'
+import { asNavigation, DOCS_NAVIGATION_URL, navigationBlocks, navigationItems, neighbours, openChain, REST_REFERENCE, SERVER_ROUTES, swaggerDeepLink, walkOrder } from '../../app/utils/docs-navigation'
 
 // The navigation of the documentation (GH-3419): the groups of the toctrees' captions, which of them is open for a page, and the pages
 // before and after it in the walk. Swagger UI is a page of the server, not in it.
@@ -138,5 +138,62 @@ describe('an old link to Swagger UI at /docs', () => {
   it('is none for an anchor of a page, or for another page', () => {
     for (const [path, hash] of [['/docs', ''], ['/docs', '#features'], ['/docs', '#'], ['/docs/usage/restapi', '#/default/values'], ['/docs/rest-api/reference', '#/default/values']] as const)
       expect(swaggerDeepLink(path, hash), `${path}${hash}`).toBeNull()
+  })
+})
+
+describe('the blocks of the sidebar', () => {
+  const SECTIONED: DocsNavGroup[] = [
+    { caption: 'Wetterdienst', children: [{ title: 'Wetterdienst', path: '/docs' }] },
+    { caption: 'Overview', section: 'Web app', children: [{ title: 'Overview', path: '/docs/web-app' }] },
+    { caption: 'Tools', section: 'Web app', children: [{ title: 'Forecast', path: '/docs/web-app/forecast' }, { title: 'Map', path: '/docs/web-app/map' }] },
+    { caption: 'Run your own', section: 'Web app', children: [{ title: 'Run your own', path: '/docs/web-app/run-your-own' }] },
+    { caption: 'Get started', section: 'Library & API', children: [{ title: 'Quickstart', path: '/docs/usage/quickstart' }] },
+    { caption: 'Reference', section: 'Library & API', children: [{ title: 'REST API', path: '/docs/usage/restapi' }] },
+    { caption: 'Data', section: 'Data', children: [{ title: 'Data', path: '/docs/data', own: true }, { title: 'Providers', path: '/docs/data/provider', children: [{ title: 'DWD', path: '/docs/data/provider/dwd' }] }] },
+  ]
+
+  it('are the home as a link of its own, a heading over the groups of each section, and a section that is one group of its own name without a heading', () => {
+    const blocks = navigationBlocks(SECTIONED, '/docs')
+    expect(blocks.map(block => [block.heading, block.label, block.items.map(item => item.title)])).toEqual([
+      [undefined, 'Wetterdienst', ['Wetterdienst']],
+      ['Web app', 'Web app', ['Overview', 'Tools', 'Run your own']],
+      ['Library & API', 'Library & API', ['Get started', 'Reference']],
+      [undefined, 'Data', ['Data']],
+    ])
+    // the home is a link and not a group of one link
+    expect(blocks[0]!.items[0]).toEqual({ title: 'Wetterdienst', path: '/docs', exact: true })
+    expect(blocks[0]!.items[0]!.children).toBeUndefined()
+    // a group of one page of its own name inside a section is that page's link too: first and last in the section, with the groups between them
+    expect(blocks[1]!.items[0]).toEqual({ 'title': 'Overview', 'path': '/docs/web-app', 'exact': true, 'aria-label': 'Overview of the web app' })
+    expect(blocks[1]!.items[2]).toEqual({ title: 'Run your own', path: '/docs/web-app/run-your-own', exact: true })
+    expect(blocks[1]!.items[1]!.children!.map(item => item.title)).toEqual(['Forecast', 'Map'])
+  })
+
+  it('name the previous and next link of an overview of a part of what: the walk says "Overview of the web app"', () => {
+    const walk = walkOrder(SECTIONED)
+    expect(walk.find(page => page.path === '/docs/web-app')!.title).toBe('Overview of the web app')
+    expect(neighbours(SECTIONED, '/docs/web-app/forecast')[0]).toEqual({ title: 'Overview of the web app', path: '/docs/web-app' })
+    // the home and a page of another name keep their titles
+    expect(walk.find(page => page.path === '/docs')!.title).toBe('Wetterdienst')
+    expect(walk.find(page => page.path === '/docs/web-app/run-your-own')!.title).toBe('Run your own')
+  })
+
+  it('open the group of the page in its own block only, and the home in none', () => {
+    const open = (path: string) => navigationBlocks(SECTIONED, path).flatMap(block => block.items.filter(item => item.defaultOpen).map(item => item.title))
+    expect(open('/docs/web-app/map')).toEqual(['Tools'])
+    expect(open('/docs/web-app')).toEqual([])
+    expect(open('/docs/web-app/run-your-own')).toEqual([])
+    expect(open('/docs/usage/restapi')).toEqual(['Reference'])
+    expect(open('/docs/data/provider/dwd')).toEqual(['Data'])
+    expect(open('/docs')).toEqual([])
+    expect(open('/docs/nowhere')).toEqual([])
+  })
+
+  it('are one block with no heading where no group has a section, as the sidebar was before there were sections', () => {
+    const blocks = navigationBlocks(GROUPS, '/docs/usage/restapi')
+    expect(blocks).toHaveLength(1)
+    expect(blocks[0]!.heading).toBeUndefined()
+    expect(blocks[0]!.label).toBe('Documentation')
+    expect(blocks[0]!.items).toEqual(navigationItems(GROUPS, '/docs/usage/restapi'))
   })
 })

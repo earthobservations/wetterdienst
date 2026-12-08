@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EXTERNAL, inSection, MAP_TOOL, PROJECT, REFERENCE, sectionOf, SECTIONS, TOOLS } from '../../app/utils/sections'
+import { EXTERNAL, inSection, MAP_TOOL, PROJECT, REFERENCE, REFERENCE_MENU, sectionOf, SECTIONS, TOOLS } from '../../app/utils/sections'
 import { barKeys, DEFAULT_TOOL_ORDER, menuKeys } from '../../app/utils/tab-bar'
 
 // The places of the app as the navigation shows them (GH-3518): one list for the header, the tab bar, the menu sheet,
@@ -54,6 +54,21 @@ describe('the sections', () => {
     // and no longer one of the places elsewhere
     expect(EXTERNAL.map(link => link.key)).toEqual(['github', 'pypi'])
     expect(JSON.stringify([SECTIONS, EXTERNAL])).not.toContain('readthedocs')
+  })
+
+  it('list the documentation under Reference as well as under the project, once each, with an icon of its own (GH-4672)', () => {
+    const docs = PROJECT.find(section => section.key === 'docs')!
+    expect(docs.alsoIn).toEqual(['reference'])
+    // the list of the header's Reference and of the Menu's reference part: the reference group, then the documentation, which is no entry of the group
+    expect(REFERENCE_MENU.map(section => section.key)).toEqual(['providers', 'glossary', 'measurement', 'methods', 'api', 'docs'])
+    expect(REFERENCE_MENU.filter(section => section === docs)).toHaveLength(1)
+    expect(REFERENCE.includes(docs)).toBe(false)
+    expect(SECTIONS.filter(section => section.key === 'docs')).toHaveLength(1)
+    // no other section lists itself elsewhere, and no two sections share an icon (the Glossary's book was the documentation's)
+    expect(SECTIONS.filter(section => section.alsoIn).map(section => section.key)).toEqual(['docs'])
+    const icons = SECTIONS.map(section => section.icon)
+    expect(new Set(icons).size).toBe(icons.length)
+    expect(docs.icon).toBe('i-ph-books')
   })
 
   it('name themselves and say what they are for in the catalog', () => {

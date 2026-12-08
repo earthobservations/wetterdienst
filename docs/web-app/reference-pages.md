@@ -1,0 +1,23 @@
+# Reference pages
+
+Providers, Glossary, Measurement, Methods and API are under **Reference** in the header of the app, where the Documentation (these pages) is listed too.
+
+## Providers
+
+Who publishes the data: the country, the licence and the credit line to cite, and what the networks offer (their resolutions and datasets, shown when you ask for them), with a link into the explorer.
+
+## Glossary
+
+What each parameter measures and the unit it comes back in, searchable by name and quantity (`?q=` starts the field with a search, `#temperature_air_mean_2m` goes to an entry).
+
+## Measurement
+
+**Measurement** (`/measurement`, "How weather is measured") explains how a quantity is measured, how a reading becomes a value, what the number can and cannot tell and where providers differ, one entry for each quantity with an anchor (`/measurement#wind`) and the sources it rests on: the WMO Guide to Instruments and Methods of Observation (WMO-No. 8: Volumes I, II and III of 2024, Volume V of 2023, the current editions) by volume and chapter, the Guide to Hydrological Practices (WMO-No. 168, Volume I) for water level and discharge, and the providers' own files. The entries are air and soil temperature, pressure, humidity and dew point, wind, precipitation, radiation, sunshine duration, visibility, evaporation, soil moisture, present weather and the state of the ground, clouds, snow, automatic weather stations, radar (with a link to the Radar tool), urban stations, road weather stations, how a value is formed (means, sums, maxima and minima), climate normals, water level and discharge, time, observation, forecast and derived data, and data quality (the flags of the sources and the plausibility checks). The Glossary links each parameter it can to its entry ("How is this measured?"), and the entry links back to its parameters (`/glossary?topic=wind`). The texts are written in German and English; in another language an entry is shown in English, with a note (in German for Low German and Luxembourgish).
+
+## Methods
+
+**Methods** (`/methods`, "How the answers are worked out") is the reference page behind **Ask the weather**: one section for each of its questions, with an anchor (`/methods#season`), written from the question's own definition, so a new question appears on it with no edit of the page. A section has the method step by step, the formula where there is one, every period, threshold, statistic and fallback rule with the published work it comes from (the WMO Guide to Instruments and Methods of Observation, WMO-No. 8, Volume I, 2024; the WMO Guidelines on the Calculation of Climate Normals, WMO-No. 1203, 2017; DWD's own pages and dataset descriptions) and the place in it, the data, the terms (linked to "How weather is measured" and the Glossary instead of being written twice) and the limits of the answer. A choice that no published work makes is marked **wetterdienst's own choice**, with the reasoning. The page ends with the list of the works cited, each with what it is, who issues it and what the methods take from it. Under each answer a button, **How was this worked out?** (`aria-expanded`, a region it controls), opens the same in short for that answer: the station and its distance, the period and how many years or days it covers, the thresholds, the provider, dataset and licence with a link that opens the same data in the Explorer, the terms and the limits, and links to the section and the works. The texts are written in German and English, like those of Measurement; the titles of the works stay in their own language.
+
+## API
+
+The endpoints, the formats and the [MCP](../usage/mcp.md) endpoint of the instance, with examples.

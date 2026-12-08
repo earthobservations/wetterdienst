@@ -114,7 +114,7 @@ What the server enforces itself (`docs/usage/restapi.md`, `ui/middleware.py`; `t
   `summarize` the stations are those with a record in the window within the radius, which is bounded (`ui/core.py`, `tests/ui/test_geo_bounds.py`).
 - **Timeout and concurrency:** 60 s (`WD_RESTAPI_TIMEOUT`, a 504), 32 requests at once (`WD_RESTAPI_MAX_CONCURRENT`, a
   503). A timed-out request's thread runs on but keeps its slot, so the cap bounds the threads. There is **no
-  per-client rate limit**; that is the proxy's job (the app has one, `docs/usage/app.md`).
+  per-client rate limit**; that is the proxy's job (the app has one, `docs/web-app/run-your-own.md`).
 - **No charts unless switched on.** A chart is drawn by vl-convert in the server's process, one at a time, and costs it time and memory
   (about 11 s and 1.3 GB for 100,000 points), so the REST API refuses the
   chart formats (`html`, `png`, `jpg`, `svg`, `pdf`) of `stations`, `values`, `interpolate` and `summarize` with
@@ -258,7 +258,7 @@ documents, and keep the headers they had.
 
 The rate limit counts the address of the connection; a header names the client only where the operator sets
 `NUXT_RATE_LIMIT_CLIENT_IP_HEADER`, which is right only if the proxy in front writes it and nothing reaches the app
-without that proxy (`docs/usage/app.md`, `app/tests/unit/rate-limit.test.ts`).
+without that proxy (`docs/web-app/run-your-own.md`, `app/tests/unit/rate-limit.test.ts`).
 
 ### Supply chain
 

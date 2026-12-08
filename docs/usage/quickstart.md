@@ -114,7 +114,7 @@ instance is at [wetterdienst.eobs.org](https://wetterdienst.eobs.org). See [REST
 
 An assistant that speaks the [Model Context Protocol](mcp.md) reads the same data as tools: add
 `https://wetterdienst.eobs.org/mcp/v1` as a server and ask in words how warm it was somewhere. No account is needed. And
-the [web app](app.md) at [wetterdienst.eobs.org](https://wetterdienst.eobs.org) is the same data on a map, with
+the [web app](../web-app/index.md) at [wetterdienst.eobs.org](https://wetterdienst.eobs.org) is the same data on a map, with
 forecasts and climate stripes, for anyone who would rather click.
 
 ## If something fails
@@ -129,7 +129,7 @@ provider that needs a key, a provider that is down, an answer that is empty.
   [Interpolation & Summary](interpolation.md) for a point between stations, [Export](export.md) to files and databases.
 - **Command line**: the [command line interface](cli.md), [Scheduling](scheduling.md) a recurring acquisition.
 - **REST and MCP**: the [REST API](restapi.md), the [MCP server](mcp.md), [Docker](docker.md).
-- **App**: the [web app](app.md), including how to run your own.
+- **App**: the [web app](../web-app/index.md), including how to [run your own](../web-app/run-your-own.md).
 - **The data**: [Data](../data/index.md) for every provider and parameter, the [parameter glossary](../data/parameters.md)
   and what the [quality flags](../data/quality-flags.md) mean. DWD [weather alerts](../data/provider/dwd/alerts/index.md),
   [Station history](station_history.md).

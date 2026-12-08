@@ -40,6 +40,16 @@ Types of changes:
   it, as lines otherwise. Hovering the chart shows the values under the pointer with their units;
   Escape closes it. In the editor Tab accepts an open suggestion or indents (Shift+Tab outdents),
   and Escape, then Tab, leaves it (GH-4664)
+- `[Documentation]` The documentation has two parts under their own headings in the sidebar:
+  **Web app**, a page for each tool and one each for Ask the weather, Search and settings,
+  Reference pages, Embedding and Run your own, and **Library & API**, the rest, with Data shared.
+  The one page of the web app, `/docs/usage/app`, is divided among them; its address, its `.html`
+  and every anchor it had lead to the page that has the heading now. Each tool's intro is written
+  once, as `i18n/about/<tool>.<language>.md` in the 11 languages (the 10 besides English are
+  machine translations), and the tool's page includes the English one. (GH-4672)
+- `[Navigation]` The documentation is listed under Reference too (the header's list and the
+  Menu's reference part), with an icon of its own, and still in the footer. Its line now says that
+  it covers the web app as well. (GH-4672)
 
 ## [0.62.0] - 2026-12-08
 

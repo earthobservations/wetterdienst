@@ -15,6 +15,8 @@ export interface DocsNavNode {
 /** A caption of a root toctree and the pages under it */
 export interface DocsNavGroup {
   caption: string
+  /** The part of the documentation the group belongs to (`Web app`, `Library & API`), which the sidebar puts as a heading over it and the groups after it that name the same (GH-4672); none for the home's own group */
+  section?: string
   children: DocsNavNode[]
 }
 
@@ -62,7 +64,8 @@ function trail(nodes: readonly DocsNavNode[], path: string): DocsNavNode[] | nul
 /**
  * The groups that hold the page at `path` and the chain down to it, as the keys of what is open: the index of its group and the
  * routes of the pages above it that have pages below them. The home of the documentation, which is no entry of a toctree, is in the
- * first group, so that it opens "Get started"; a path the navigation does not have opens nothing.
+ * first group (the group of its own where the toctrees name sections, else that of the first toctree), which is one link and opens nothing;
+ * a path the navigation does not have is none.
  */
 export function openChain(groups: readonly DocsNavGroup[], path: string): { group: number, ancestors: string[] } | null {
   for (const [group, { children }] of groups.entries()) {
@@ -113,6 +116,60 @@ export function navigationItems(groups: readonly DocsNavGroup[], path: string): 
   }))
 }
 
+/**
+ * What a page that is the overview of a part is called where its title "Overview" would not say of what: the link in the sidebar's name for
+ * assistive technology and the previous and next links ("Overview of the web app", as Data's own page is "Overview of Data"). Any other page is its title.
+ */
+function overviewName(group: DocsNavGroup): string {
+  const node = group.children[0]!
+  return group.children.length === 1 && node.title === 'Overview' && group.section ? `Overview of the ${group.section.toLowerCase()}` : node.title
+}
+
+/**
+ * A part of the sidebar (GH-4672): the groups of one `section` under its heading, as a navigation of their own, a group of one page of its own name as that page's link. The home, which belongs to
+ * no section, is a block of one link; a section that is one group of its own name (`Data`) has no heading above that name.
+ */
+export interface DocsNavBlock {
+  /** The heading over the block, which names it for assistive technology as well; none for a block that names itself */
+  heading?: string
+  /** The name of a block with no heading, for the same */
+  label: string
+  items: DocsNavItem[]
+}
+
+/**
+ * The blocks of the sidebar for the page at `path`: the runs of consecutive groups of one section, each as `navigationItems` makes them
+ * (only the group that holds the page is open, in its own block). Groups with no section at all are one block with no heading, as the
+ * sidebar was before there were sections.
+ */
+export function navigationBlocks(groups: readonly DocsNavGroup[], path: string): DocsNavBlock[] {
+  const runs: DocsNavGroup[][] = []
+  for (const group of groups) {
+    const last = runs[runs.length - 1]
+    if (last && last[0]!.section === group.section)
+      last.push(group)
+    else
+      runs.push([group])
+  }
+  return runs.map((run) => {
+    const section = run[0]!.section
+    const [only] = run
+    // a group of one page that has the group's name is that page's link, not a group that opens (the home, `Overview` and `Run your own` of the Web app)
+    const isLink = (group: DocsNavGroup) => group.children.length === 1 && !group.children[0]!.children?.length && group.children[0]!.title === group.caption
+    const alone = run.length === 1 && isLink(only!)
+    const grouped = navigationItems(run, path)
+    const items = grouped.map((item, at) => {
+      const group = run[at]!
+      if (!isLink(group))
+        return item
+      const name = overviewName(group)
+      return { title: group.caption, path: group.children[0]!.path, exact: true as const, ...(name === group.caption ? {} : { 'aria-label': name }) }
+    })
+    const named = section !== undefined && !(run.length === 1 && only!.caption === section)
+    return { ...(named ? { heading: section } : {}), label: section ?? (alone ? only!.caption : 'Documentation'), items }
+  })
+}
+
 /** The pages in the order of the walk: a page, then the pages of its toctree, group after group (the order of the previous and next links) */
 export function walkOrder(groups: readonly DocsNavGroup[]): Array<{ title: string, path: string }> {
   const out: Array<{ title: string, path: string }> = []
@@ -123,8 +180,12 @@ export function walkOrder(groups: readonly DocsNavGroup[]): Array<{ title: strin
         visit(node.children)
     }
   }
-  for (const group of groups)
+  for (const group of groups) {
     visit(group.children)
+    // (the overview of a part is named of what, as its link in the sidebar is: "Overview" alone would say nothing in a "Previous" or "Next")
+    if (group.children.length === 1 && group.children[0]!.title === 'Overview')
+      out[out.length - 1]!.title = overviewName(group)
+  }
   return out
 }
 

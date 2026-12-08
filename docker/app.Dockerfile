@@ -96,7 +96,9 @@ COPY app/icon-scan.ts ./
 # the documentation (GH-3419): the collection of Nuxt Content, and the pages `modules/docs` converts, which it reads from `../docs` of
 # the app (`/docs` here), with the three files of the repository's root that pages include (README, LICENSE, CHANGELOG), and what the
 # stage `docs` above generated, from `../.docs-generated`. WD_DOCS_STRICT: a link, an anchor or a generated page that is not there
-# fails the build of the image (the same check as `docs.yml`) and is not shipped as a page that says so.
+# fails the build of the image (the same check as `docs.yml`) and is not shipped as a page that says so. The pages of the tools include the
+# intros of `app/i18n/about/` (GH-4672) as `../app/i18n/about/` from `/docs`, which is `/app/i18n/about` because `WORKDIR` is `/app` and
+# `COPY app/i18n ./i18n` above puts them there: a different `WORKDIR` or a path for the folder of the docs breaks those includes (a problem, so the build fails).
 COPY app/content.config.ts ./
 COPY docs /docs
 # What the documentation's sitemap dates are made of (GH-4667): the image has no `.git` (`.dockerignore`), so

@@ -20,6 +20,9 @@ on:
       - 'app/shared/utils/docs-*.ts'
       - 'app/app/utils/docs-*.ts'
       - 'app/tests/unit/docs-*.test.ts'
+      - 'app/tests/unit/tool-intros.test.ts'
+      - 'app/i18n/about/**'
+      - 'app/app/utils/tool-intros.ts'
       - 'app/tests/fixtures/docs-outputs.json'
       - 'app/content.config.ts'
       - 'app/pnpm-lock.yaml'
@@ -42,6 +45,9 @@ on:
       - 'app/shared/utils/docs-*.ts'
       - 'app/app/utils/docs-*.ts'
       - 'app/tests/unit/docs-*.test.ts'
+      - 'app/tests/unit/tool-intros.test.ts'
+      - 'app/i18n/about/**'
+      - 'app/app/utils/tool-intros.ts'
       - 'app/tests/fixtures/docs-outputs.json'
       - 'app/content.config.ts'
       - 'app/pnpm-lock.yaml'
@@ -143,7 +149,7 @@ jobs:
         working-directory: app
         env:
           WD_DOCS_STRICT: '1'
-        run: pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts tests/unit/docs-convert.test.ts tests/unit/docs-outputs.test.ts tests/unit/docs-cutover.test.ts
+        run: pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts tests/unit/docs-convert.test.ts tests/unit/docs-outputs.test.ts tests/unit/docs-cutover.test.ts tests/unit/docs-moved.test.ts tests/unit/tool-intros.test.ts
 
   linkcheck:
     name: Check the external links

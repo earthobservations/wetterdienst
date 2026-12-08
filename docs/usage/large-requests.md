@@ -190,7 +190,7 @@ The window comes from the limit: the rows of a day are the readings a day holds 
 parameters, times the stations, and as many whole days as fit under `max_rows` of `GET /api/version` are one call. The
 window is whole days written as dates (`2020-01-01/2020-01-31` is all of both days), so that two windows neither
 overlap nor leave a gap. A server that answers 502, 503 or 504 (or 429, from the web app, see
-[Rate limit](app.md#rate-limit)) says when to ask again in `Retry-After`; a 400 has to be rephrased, and its `detail`
+[Rate limit](../web-app/run-your-own.md#rate-limit)) says when to ask again in `Retry-After`; a 400 has to be rephrased, and its `detail`
 says how. `get()` asks again up to five times and then raises, and a window that was read is a file
 (`slice-2020-01-03.parquet`), so that running the loop again begins where it stopped. A window without readings is a
 200 with no `values`, which writes no file.
@@ -437,7 +437,7 @@ ask for less and to ask in slices:
 ## From the app
 
 The Explorer calls the REST API, so a request it makes is held to the limits of the backend (see the
-[Web app](app.md#large-selections)). It works with them in three ways, and the third is this page's
+[Web app](../web-app/explorer.md#large-selections)). It works with them in three ways, and the third is this page's
 [stream](#stream-it) behind a button:
 
 - A selection of stations whose whole record is more than 90 % of one answer starts with the newest window that fits
@@ -457,5 +457,5 @@ The Explorer calls the REST API, so a request it makes is held to the limits of 
 
 For more than that, leave the app for the data and keep it for finding what to read: the app serves the API of its
 backend under `/api`, so the requests of this page work against the address of the app too
-(`https://wetterdienst.eobs.org/api/...` for the hosted instance), counted by the [rate limit](app.md#rate-limit) of
+(`https://wetterdienst.eobs.org/api/...` for the hosted instance), counted by the [rate limit](../web-app/run-your-own.md#rate-limit) of
 the app.

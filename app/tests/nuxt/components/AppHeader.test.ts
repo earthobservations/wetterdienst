@@ -65,7 +65,7 @@ describe('the tool tabs of the header', () => {
 describe('the reference button', () => {
   const reference = (wrapper: Header) => wrapper.findAll('nav button').find(button => button.text() === 'Reference')!
 
-  it.each(['/providers', '/glossary', '/api'])('is marked on %s', async (path) => {
+  it.each(['/providers', '/glossary', '/api', '/docs', '/docs/web-app/map'])('is marked on %s', async (path) => {
     const button = reference(await mountHeader(path))
     expect(button.attributes('data-current')).toBeDefined()
     expect(button.attributes('aria-current')).toBe('true')

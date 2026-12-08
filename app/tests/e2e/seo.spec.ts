@@ -87,7 +87,14 @@ test.describe('the documentation and the structured data', () => {
 
     expect(locs).toContain(`${HOST}/docs`)
     expect(locs).toContain(`${HOST}/docs/usage/python-api`)
-    expect(locs.filter(loc => loc.startsWith(`${HOST}/docs`)).length).toBeGreaterThan(190)
+    const docs = locs.filter(loc => loc.startsWith(`${HOST}/docs`))
+    expect(docs.length).toBeGreaterThan(200)
+    // the pages the documentation lists in llms.txt, one for each, are the pages of the sitemap: the Web app's among them (GH-4672), and the old one of the web app is not
+    const listed = [...(await (await request.get('/llms.txt')).text()).split('\n## Source')[0]!.matchAll(/^- \[[^\]]+\]\(https?:\/\/[^/]+(\/docs[^)]*?)(?:\.md)?\)/gm)].map(match => match[1]!)
+    expect(docs.map(loc => loc.slice(HOST.length)).toSorted()).toEqual([...new Set(listed)].toSorted())
+    for (const page of ['web-app', 'web-app/forecast', 'web-app/heavy-rainfall', 'web-app/run-your-own'])
+      expect(locs).toContain(`${HOST}/docs/${page}`)
+    expect(locs).not.toContain(`${HOST}/docs/usage/app`)
     expect(new Set(locs).size).toBe(locs.length)
     expect(locs.filter(loc => loc.includes('?') || loc.endsWith('.html') || loc.endsWith('.md'))).toEqual([])
   })
