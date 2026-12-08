@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-08
+
 ### Added
 
 - `[Search engines]` The sitemap lists every page of the documentation (about 200 more URLs), each
@@ -3001,7 +3003,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.62.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.63.0...HEAD
+[0.63.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.62.0...app-v0.63.0
 [0.62.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.61.1...app-v0.62.0
 [0.61.1]: https://github.com/earthobservations/wetterdienst/compare/app-v0.61.0...app-v0.61.1
 [0.61.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.60.0...app-v0.61.0
