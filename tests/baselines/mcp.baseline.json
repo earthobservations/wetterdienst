@@ -23,57 +23,30 @@
           "default": "en"
         },
         "timestamp": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "latitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "longitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "format": {
           "type": "string",
           "enum": [
             "json",
             "geojson",
-            "csv"
+            "csv",
+            "compact"
           ],
-          "default": "json"
+          "default": "compact"
         }
       },
       "required": []
@@ -103,30 +76,24 @@
           "type": "string"
         },
         "resolutions": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "datasets": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "compact"
+          ],
+          "default": "compact"
         }
       },
       "required": [
@@ -138,65 +105,52 @@
       "type": "object",
       "properties": {
         "parameter": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "unit_type": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "angle",
-                "concentration",
-                "conductivity",
-                "degree_day",
-                "degree_hour",
-                "dimensionless",
-                "duration",
-                "energy_per_area",
-                "fraction",
-                "length_day",
-                "length_long",
-                "length_medium",
-                "length_short",
-                "length_tiny",
-                "mass_per_volume",
-                "power_per_area",
-                "precipitation",
-                "precipitation_intensity",
-                "pressure",
-                "significant_weather",
-                "speed",
-                "temperature",
-                "temperature_difference",
-                "time",
-                "turbidity",
-                "volume",
-                "volume_per_time",
-                "wind_scale"
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "string",
+          "enum": [
+            "angle",
+            "concentration",
+            "conductivity",
+            "degree_day",
+            "degree_hour",
+            "dimensionless",
+            "duration",
+            "energy_per_area",
+            "fraction",
+            "length_day",
+            "length_long",
+            "length_medium",
+            "length_short",
+            "length_tiny",
+            "mass_per_volume",
+            "power_per_area",
+            "precipitation",
+            "precipitation_intensity",
+            "pressure",
+            "significant_weather",
+            "speed",
+            "temperature",
+            "temperature_difference",
+            "time",
+            "turbidity",
+            "volume",
+            "volume_per_time",
+            "wind_scale"
           ]
         },
         "limit": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "minimum": 1.0
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "compact"
+          ],
+          "default": "compact"
         }
       },
       "required": []
@@ -211,55 +165,48 @@
           "type": "string"
         },
         "parameters": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "all": {
           "anyOf": [
             {
-              "type": "boolean"
+              "type": "string"
             },
-            {
-              "type": "null"
-            }
-          ],
-          "default": false
-        },
-        "stations": {
-          "anyOf": [
             {
               "items": {
                 "type": "string"
               },
               "type": "array"
+            }
+          ]
+        },
+        "all": {
+          "type": "boolean",
+          "default": false
+        },
+        "stations": {
+          "anyOf": [
+            {
+              "type": "string"
             },
             {
-              "type": "null"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           ]
         },
         "sections": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string",
-                "enum": [
-                  "name",
-                  "parameter",
-                  "device",
-                  "geography",
-                  "missing_data"
-                ]
-              },
-              "type": "array",
-              "uniqueItems": true
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string",
+            "enum": [
+              "name",
+              "parameter",
+              "device",
+              "geography",
+              "missing_data"
+            ]
+          },
+          "type": "array",
+          "uniqueItems": true
         },
         "with_metadata": {
           "type": "boolean",
@@ -268,6 +215,14 @@
         "with_stations": {
           "type": "boolean",
           "default": false
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "compact"
+          ],
+          "default": "compact"
         }
       },
       "required": [
@@ -286,94 +241,52 @@
           "type": "string"
         },
         "parameters": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "periods": {
           "anyOf": [
+            {
+              "type": "string"
+            },
             {
               "items": {
                 "type": "string"
               },
               "type": "array"
-            },
-            {
-              "type": "null"
             }
           ]
+        },
+        "periods": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "timestamp": {
           "type": "string"
         },
         "lead_time": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "short",
-                "long"
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "string",
+          "enum": [
+            "short",
+            "long"
           ]
         },
         "issue": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "station": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "latitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "longitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "elevation": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number"
         },
         "humanize": {
           "type": "boolean",
@@ -384,66 +297,28 @@
           "default": true
         },
         "unit_targets": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         },
         "interpolation_station_distance": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "type": "number",
-                "maximum": 200.0,
-                "minimum": 0.0
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "additionalProperties": {
+            "type": "number",
+            "maximum": 200.0,
+            "minimum": 0.0
+          },
+          "type": "object"
         },
         "interpolation_station_distance_homogeneous": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 200.0,
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 200.0,
+          "minimum": 0.0
         },
         "interpolation_station_distance_heterogeneous": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 200.0,
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "use_nearby_station_distance": {
           "type": "number",
-          "minimum": 0.0,
-          "default": 1.0
-        },
-        "min_gain_of_value_pairs": {
-          "type": "number",
-          "exclusiveMinimum": 0.0,
-          "default": 0.1
+          "maximum": 200.0,
+          "minimum": 0.0
         },
         "num_additional_stations": {
           "type": "integer",
@@ -456,9 +331,10 @@
           "enum": [
             "json",
             "geojson",
-            "csv"
+            "csv",
+            "compact"
           ],
-          "default": "json"
+          "default": "compact"
         },
         "with_metadata": {
           "type": "boolean",
@@ -489,35 +365,29 @@
           "type": "string"
         },
         "dataset": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "icon",
-                "icon_eu",
-                "large",
-                "small",
-                "snow"
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "string",
+          "enum": [
+            "icon",
+            "icon_eu",
+            "large",
+            "small",
+            "snow"
           ]
         },
         "lead_time": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "short",
-                "long"
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "string",
+          "enum": [
+            "short",
+            "long"
           ]
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "compact"
+          ],
+          "default": "compact"
         }
       },
       "required": [
@@ -539,68 +409,63 @@
           "maximum": 180.0,
           "minimum": -180.0
         },
+        "version": {
+          "type": "string",
+          "enum": [
+            "2020",
+            "2010R"
+          ],
+          "default": "2020"
+        },
         "duration": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "enum": [
-                5,
-                10,
-                15,
-                20,
-                30,
-                45,
-                60,
-                90,
-                120,
-                180,
-                240,
-                360,
-                540,
-                720,
-                1080,
-                1440,
-                2880,
-                4320,
-                5760,
-                7200,
-                8640,
-                10080
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "integer",
+          "enum": [
+            5,
+            10,
+            15,
+            20,
+            30,
+            45,
+            60,
+            90,
+            120,
+            180,
+            240,
+            360,
+            540,
+            720,
+            1080,
+            1440,
+            2880,
+            4320,
+            5760,
+            7200,
+            8640,
+            10080
           ]
         },
         "return_period": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "enum": [
-                1,
-                2,
-                3,
-                5,
-                10,
-                20,
-                30,
-                50,
-                100
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3,
+            5,
+            10,
+            20,
+            30,
+            50,
+            100
           ]
         },
         "format": {
           "type": "string",
           "enum": [
             "json",
-            "csv"
+            "csv",
+            "compact"
           ],
-          "default": "json"
+          "default": "compact"
         }
       },
       "required": [
@@ -612,14 +477,15 @@
       "type": "object",
       "properties": {
         "provider": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "compact"
+          ],
+          "default": "compact"
         }
       },
       "required": []
@@ -628,51 +494,37 @@
       "type": "object",
       "properties": {
         "wmo_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "wigos_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "icao_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "network": {
+          "type": "string"
         },
         "format": {
           "type": "string",
           "enum": [
             "json",
-            "csv"
+            "csv",
+            "compact"
           ],
-          "default": "json"
+          "default": "compact"
         }
       },
       "required": []
@@ -687,109 +539,67 @@
           "type": "string"
         },
         "parameters": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "periods": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "all": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": false
-        },
-        "stations": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "wmo_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "wigos_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "icao_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "region": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "name": {
           "anyOf": [
             {
               "type": "string"
             },
             {
-              "type": "null"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           ]
+        },
+        "periods": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "all": {
+          "type": "boolean",
+          "default": false
+        },
+        "stations": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "wmo_id": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "wigos_id": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "icao_id": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "region": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
         },
         "name_threshold": {
           "type": "number",
@@ -798,121 +608,46 @@
           "default": 0.8
         },
         "latitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "longitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "rank": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 1000000.0,
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 1000000.0,
+          "minimum": 1.0
         },
         "distance": {
-          "anyOf": [
-            {
-              "type": "number",
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "minimum": 0.0
         },
         "left": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "bottom": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "right": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "top": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "timestamp": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "station_window_end_buffer": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 3660.0,
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "with_metadata": {
           "type": "boolean",
@@ -924,9 +659,10 @@
             "json",
             "geojson",
             "csv",
-            "ndjson"
+            "ndjson",
+            "compact"
           ],
-          "default": "json"
+          "default": "compact"
         }
       },
       "required": [
@@ -945,206 +681,101 @@
           "type": "string"
         },
         "parameters": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "periods": {
           "items": {
             "type": "string"
           },
           "type": "array"
         },
-        "periods": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "all": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
+          "type": "boolean",
           "default": false
         },
         "stations": {
           "anyOf": [
             {
+              "type": "string"
+            },
+            {
               "items": {
                 "type": "string"
               },
               "type": "array"
-            },
-            {
-              "type": "null"
             }
           ]
         },
         "region": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "latitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "longitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "rank": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 1000000.0,
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 1000000.0,
+          "minimum": 1.0
         },
         "distance": {
-          "anyOf": [
-            {
-              "type": "number",
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "minimum": 0.0
         },
         "timestamp": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "aggregate": {
           "type": "string"
         },
         "by": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "filter": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "year_start": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 12.0,
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 12.0,
+          "minimum": 1.0
         },
         "max_missing": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 10000.0,
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 10000.0,
+          "minimum": 0.0
         },
         "having": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "sort": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "first": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 10000.0,
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 10000.0,
+          "minimum": 1.0
         },
         "per": {
           "type": "string",
@@ -1155,25 +786,19 @@
           "default": "station"
         },
         "max_rows": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 10000.0,
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 10000.0,
+          "minimum": 1.0
         },
         "format": {
           "type": "string",
           "enum": [
             "json",
             "csv",
-            "ndjson"
+            "ndjson",
+            "compact"
           ],
-          "default": "json"
+          "default": "compact"
         }
       },
       "required": [
@@ -1187,109 +812,46 @@
       "type": "object",
       "properties": {
         "timestamp": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "latitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "longitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "distance": {
-          "anyOf": [
-            {
-              "type": "number",
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "minimum": 0.0
         },
         "left": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "bottom": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "right": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "top": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "min_severity": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 3.0,
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 3.0,
+          "minimum": 0.0
         },
         "track": {
           "type": "boolean",
@@ -1308,9 +870,10 @@
           "enum": [
             "json",
             "geojson",
-            "csv"
+            "csv",
+            "compact"
           ],
-          "default": "json"
+          "default": "compact"
         }
       },
       "required": []
@@ -1325,94 +888,52 @@
           "type": "string"
         },
         "parameters": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "periods": {
           "anyOf": [
+            {
+              "type": "string"
+            },
             {
               "items": {
                 "type": "string"
               },
               "type": "array"
-            },
-            {
-              "type": "null"
             }
           ]
+        },
+        "periods": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "timestamp": {
           "type": "string"
         },
         "lead_time": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "short",
-                "long"
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "string",
+          "enum": [
+            "short",
+            "long"
           ]
         },
         "issue": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "station": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "latitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "longitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "elevation": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number"
         },
         "humanize": {
           "type": "boolean",
@@ -1423,61 +944,28 @@
           "default": true
         },
         "unit_targets": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         },
         "summary_station_distance": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "type": "number",
-                "maximum": 200.0,
-                "minimum": 0.0
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "additionalProperties": {
+            "type": "number",
+            "maximum": 200.0,
+            "minimum": 0.0
+          },
+          "type": "object"
         },
         "summary_station_distance_homogeneous": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 200.0,
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 200.0,
+          "minimum": 0.0
         },
         "summary_station_distance_heterogeneous": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 200.0,
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "min_gain_of_value_pairs": {
           "type": "number",
-          "exclusiveMinimum": 0.0,
-          "default": 0.1
+          "maximum": 200.0,
+          "minimum": 0.0
         },
         "num_additional_stations": {
           "type": "integer",
@@ -1490,9 +978,10 @@
           "enum": [
             "json",
             "geojson",
-            "csv"
+            "csv",
+            "compact"
           ],
-          "default": "json"
+          "default": "compact"
         },
         "with_metadata": {
           "type": "boolean",
@@ -1520,133 +1009,77 @@
           "type": "string"
         },
         "parameters": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "periods": {
           "items": {
             "type": "string"
           },
           "type": "array"
         },
-        "periods": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "lead_time": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "short",
-                "long"
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "string",
+          "enum": [
+            "short",
+            "long"
           ]
         },
         "issue": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "all": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
+          "type": "boolean",
           "default": false
         },
         "stations": {
           "anyOf": [
             {
+              "type": "string"
+            },
+            {
               "items": {
                 "type": "string"
               },
               "type": "array"
-            },
-            {
-              "type": "null"
             }
           ]
         },
         "wmo_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "wigos_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "icao_id": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "region": {
-          "anyOf": [
-            {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "name_threshold": {
           "type": "number",
@@ -1655,99 +1088,43 @@
           "default": 0.8
         },
         "latitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "longitude": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "rank": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 1000000.0,
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 1000000.0,
+          "minimum": 1.0
         },
         "distance": {
-          "anyOf": [
-            {
-              "type": "number",
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "minimum": 0.0
         },
         "left": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "bottom": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "right": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 180.0,
-              "minimum": -180.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 180.0,
+          "minimum": -180.0
         },
         "top": {
-          "anyOf": [
-            {
-              "type": "number",
-              "maximum": 90.0,
-              "minimum": -90.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "number",
+          "maximum": 90.0,
+          "minimum": -90.0
         },
         "with_metadata": {
           "type": "boolean",
@@ -1769,14 +1146,7 @@
           "default": "compact"
         },
         "timestamp": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "humanize": {
           "type": "boolean",
@@ -1795,46 +1165,20 @@
           "default": true
         },
         "unit_targets": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "type": "string"
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
         },
         "drop_nulls": {
           "type": "boolean",
           "default": true
         },
-        "station_window_end_buffer": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 3660.0,
-              "minimum": 0.0
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "plausibility": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "soft",
-                "hard"
-              ]
-            },
-            {
-              "type": "null"
-            }
+          "type": "string",
+          "enum": [
+            "soft",
+            "hard"
           ]
         },
         "plausibility_range": {
@@ -1845,160 +1189,24 @@
           ],
           "default": "hard"
         },
-        "plausibility_elevation": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "hard"
-          ],
-          "default": "hard"
-        },
-        "plausibility_stuck": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "hard"
-          ],
-          "default": "soft"
-        },
-        "plausibility_consistency": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "hard"
-          ],
-          "default": "hard"
-        },
-        "plausibility_floor": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "hard"
-          ],
-          "default": "hard"
-        },
-        "plausibility_limits": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "hard"
-          ],
-          "default": "hard"
-        },
-        "plausibility_source": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "hard"
-          ],
-          "default": "soft"
-        },
-        "plausibility_step": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "hard"
-          ],
-          "default": "soft"
-        },
-        "plausibility_relations": {
-          "type": "string",
-          "enum": [
-            "soft",
-            "hard"
-          ],
-          "default": "soft"
-        },
-        "limits": {
-          "anyOf": [
-            {
-              "additionalProperties": {
-                "prefixItems": [
-                  {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                ],
-                "type": "array",
-                "maxItems": 2,
-                "minItems": 2
-              },
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "filter": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "sort": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "first": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 10000.0,
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 10000.0,
+          "minimum": 1.0
         },
         "by": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "string"
         },
         "max_rows": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "maximum": 10000.0,
-              "minimum": 1.0
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "integer",
+          "maximum": 10000.0,
+          "minimum": 1.0
         }
       },
       "required": [
@@ -2008,5 +1216,5 @@
       ]
     }
   },
-  "x-release": "0.203.0"
+  "x-release": "0.204.0"
 }

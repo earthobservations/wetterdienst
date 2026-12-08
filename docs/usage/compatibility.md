@@ -44,7 +44,7 @@ module with a reason, together with a **Breaking** changelog entry; an entry tha
 fails as stale. A baseline is written only in a release commit, with `uv run poe contracts:baseline` (which writes the
 OpenAPI one too), and each says which release it is of (`x-release`), which a test holds to `pyproject.toml`; see
 [Release strategy](https://github.com/earthobservations/wetterdienst/blob/main/.github/RELEASE_STRATEGY.md).
-The baselines are those of 0.203.0 until the next release.
+The baselines are those of 0.204.0 until the next release.
 
 ## What counts as breaking
 
@@ -314,6 +314,11 @@ to `compact` where the REST API's is `json` (see below).
   `tests/baselines/mcp.py` records the input schemas of the tools and not their answers, so a default format is named in
   its `ACCEPTED_BREAKS` only until the baseline is the release that has it (`stations`, `statistics`, `interpolate` and `summarize` since GH-4513, `station_ids`, `kostra`, `alerts` and `storm_cells` since GH-4622,
   `values` since 0.201.0; `coverage`, `glossary`, `history` and `issues` have no entry, their `format` argument being new, an addition): the format of an answer is documented as not frozen in [Compact format](compact.md).
+- The input schemas write an optional argument as its plain type (`"type": "number"`), not as `anyOf` of the type and
+  `null` (GH-4318; **Breaking** in the changelog, a break of `/mcp/v1` made before 1.0.0, in 0.204.0): the server still
+  answers a `null` as a missing argument, but a client that validates its arguments against the schema refuses an
+  explicit `null` before the call, so it leaves the argument out. The baseline of `tests/baselines/mcp.py` records the
+  schemas, so the break was named in its `ACCEPTED_BREAKS` until the baseline was the release that has it.
 - The descriptions of the tools and the instructions the server gives are written for agents and are improved without
   a new version.
 - The endpoint is stateless: it keeps no session. `initialize` returns an `Mcp-Session-Id` that is neither stored nor
