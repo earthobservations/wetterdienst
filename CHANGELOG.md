@@ -329,6 +329,25 @@ Types of changes:
   before the call: leave the option out. REST, its OpenAPI document, the command line and Python
   keep the `anyOf` and the `null` (GH-4318)
 
+- **Breaking**: a `timestamp`, `date`, `start`/`end` bound or `issue` that is a day, month or year
+  with an offset (`2025-07-16+02:00`, `-05:00`, `+0200`, `+02:00:00`) is refused (a 400, a usage
+  error on the command line, `InvalidTimeIntervalError` in Python). A day was read as a time of day
+  (02:00 UTC) and answered empty with no hint; a month, a year and `Z` were refused already. Write
+  `2025-07-16` (read as UTC) or `2025-07-16T00:00+02:00`. It holds for the `timestamp` of `values`,
+  `stations`, `interpolate`, `summarize`, `statistics`, `alerts` and `storm_cells`, the `issue` of
+  `dwd/dmo`, `dwd/mosmix` and `dwd/swsmos`, the `time` and `run` of the radar frames and the library's
+  `start`/`end` of `dwd/radar`; a time with an offset is accepted as before (GH-4553, GH-4565)
+- **Breaking**: `issues` for `dwd/dmo` with `dataset=icon_eu` and `lead_time=long` is refused (a 400,
+  a usage error on the command line, `ParameterNotCarriedError` in Python), as `values` refuses
+  it: `icon_eu` publishes no 168 h run. It answered `[]`, which read as "no runs were issued". Ask
+  for `lead_time=short`, or leave `lead_time` out (GH-4552)
+- **Breaking**: `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every
+  list that holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
+  `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429 among
+  them. It answered `[]` with `network-failed` warnings, which read as no station having the code.
+  Handle the error and ask again later, or add the station's `wmo_id` or `wigos_id` to the search,
+  which is unchanged, as is a search where a list that holds codes answered (GH-4598)
+
 ### Fixed
 
 - `dwd/road` reads the station workbook in either layout DWD has published: `Tabelle1` (again
@@ -341,12 +360,6 @@ Types of changes:
   `DwdRoadStationGroup`. A workbook with no sheet that has either header is a `MetaFileFormatError`,
   an empty sheet is skipped, blanks round an id or a position are no longer part of it, and
   `values` strips the space `FN` pads some station ids with (`' V164'`) (GH-4633, GH-4644)
-- `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every list that
-  holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
-  `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429
-  among them, where it answered an empty list with `network-failed` warnings, which read as no
-  station having the code. With a WMO number or WIGOS identifier in the search, and where a list
-  that holds codes answered, it is unchanged (GH-4598)
 - The "Did you mean" hint of an unknown parameter name no longer answers a statistic with another.
   A name that states one (a leading `min(`, `max(`, `mean(` or `sum(`, as Frost's codes write
   them, or a last token `_min`, `_max`, `_mean` or `_sum`) is answered with a parameter that has
@@ -379,19 +392,6 @@ Types of changes:
   (the Python `Options` description too): for `floor`, `hard` sets the value to 0.0. `elevation`
   (`interpolate`, `summarize`): a station of unknown elevation is left out for a quantity that
   falls with height. The heterogeneous radius is times 1.5 at 6-hourly and subdaily (GH-4535)
-- `issues` for `dwd/dmo` with `dataset=icon_eu` and `lead_time=long` is refused (a 400, a usage
-  error on the command line, `ParameterNotCarriedError` in Python), as `values` refuses it: `icon_eu`
-  publishes no 168 h run. It answered an empty list, which read as "no runs were issued"
-  (GH-4552)
-- A `timestamp`, `date`, `start`/`end` bound or `issue` that is a day, month or year with an offset
-  (`2025-07-16+02:00`, `-05:00`, `+0200`, `+02:00:00`) is refused with what to write instead,
-  `2025-07-16` (read as UTC) or `2025-07-16T00:00+02:00`. A day was read as a time of day (02:00
-  UTC) by `datetime.fromisoformat`, so the answer was empty with no hint; a month and a year with
-  an offset were refused already, and so was `Z`. This holds for the `timestamp` of `values`,
-  `stations`, `interpolate`, `summarize`, `statistics`, `alerts` and `storm_cells`, the `issue` of
-  `dwd/dmo`, `dwd/mosmix` and `dwd/swsmos`, the `time` and `run` of the radar frames and the
-  library's `start`/`end` of `dwd/radar`. A time with an offset is accepted as before; the accepted
-  forms in the refusals now show one (GH-4553, GH-4565)
 
 ### Security
 
