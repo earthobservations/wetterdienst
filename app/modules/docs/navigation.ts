@@ -1,6 +1,8 @@
 // The navigation of the documentation (GH-3419): the toctrees of `docs/` as the groups of the sidebar, as Sphinx reads them. The
 // toctrees of the root, `docs/index.md`, are the groups, each with its `:caption:`; the entries of one are its pages, in the order
-// written; a page's own toctrees are the pages below it. A page's title is its toctree entry's (`Title <path>`) where it has one, else
+// written; a page's own toctrees are the pages below it. A toctree's `:section:` (GH-4672) names the part of the documentation its group
+// belongs to (`Web app`, `Library & API`): it holds for the toctrees after it until another names one, and the sidebar puts it as a heading
+// over its groups. Where any toctree names a section the home stands in a group of its own above them (it belongs to none). A page's title is its toctree entry's (`Title <path>`) where it has one, else
 // its own. The routes stay the file paths. Pure: the pages and their toctrees are handed to it.
 //
 // The home, which no toctree names, is the first page of the first group. A caption with one page that has a toctree of its own is
@@ -56,7 +58,10 @@ export function buildNavigation(
 
   const home = pages.get('index.md')
   const groups: DocsNavGroup[] = []
+  const sectioned = (home?.toctrees ?? []).some(toctree => toctree.section)
+  let section: string | undefined
   for (const toctree of home?.toctrees ?? []) {
+    section = toctree.section ?? section
     if (!toctree.caption)
       problems.push('index.md: a toctree of the root has no :caption:, which the navigation shows as the name of its group')
     const children = entriesOf('index.md', toctree.entries)
@@ -66,6 +71,7 @@ export function buildNavigation(
     // a group of one page that has pages of its own is that page's group: the page first (marked `own`, as the sidebar names it), then what it names
     groups.push({
       caption: toctree.caption ?? home!.title,
+      ...(section ? { section } : {}),
       children: only?.children?.length ? [{ title: only.title, path: only.path, own: true }, ...only.children] : children,
     })
   }
@@ -75,7 +81,9 @@ export function buildNavigation(
     // `planTree` reports these as a problem too; they are still in the navigation, so that no page is lost
     groups.push({ caption: 'Not in a toctree', children: left.map(file => ({ title: pages.get(file)!.title, path: routeOf(file) })) })
   }
-  if (home && groups.length)
+  if (home && sectioned)
+    groups.unshift({ caption: home.title, children: [{ title: home.title, path: routeOf('index.md') }] })
+  else if (home && groups.length)
     groups[0]!.children.unshift({ title: home.title, path: routeOf('index.md') })
   else if (home)
     groups.push({ caption: home.title, children: [{ title: home.title, path: routeOf('index.md') }] })

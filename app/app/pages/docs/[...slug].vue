@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { ContentNavigationItem } from '@nuxt/content'
 import type { ContentSurroundLink } from '@nuxt/ui'
 import { canonicalUrl } from '#shared/utils/seo'
 
@@ -19,8 +18,14 @@ const deepLink = swaggerDeepLink(path.value, route.hash)
 if (deepLink)
   await navigateTo(deepLink, { external: true })
 
-const { data: page } = await useAsyncData(() => `docs:${path.value}`, () => isServerRoute.value ? Promise.resolve(null) : queryCollection('docs').path(path.value).first(), { watch: [path] })
-if (!page.value && !isServerRoute.value)
+// a page that was divided among others (`/docs/usage/app`, GH-4672), and an anchor of it that the page the server sent it to does not have, is led
+// on to the page that has the heading: the server never sees an anchor, so the browser arrives with it at the overview (`shared/utils/docs-moved.ts`)
+const moved = docsMovedAddress(path.value, route.hash)
+if (moved)
+  await navigateTo(moved, { replace: true })
+
+const { data: page } = await useAsyncData(() => `docs:${path.value}`, () => isServerRoute.value || moved ? Promise.resolve(null) : queryCollection('docs').path(path.value).first(), { watch: [path] })
+if (!page.value && !isServerRoute.value && !moved)
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 
 // the file is asked for with the build's id, so that a deploy that changes the toctrees is not served the sidebar of the one before from the
@@ -30,7 +35,7 @@ const { data: groups } = await useAsyncData('docs:navigation', () => $fetch<unkn
 
 // only the group of the current page, and the pages on the way to it, are open; the rest are closed until the reader opens them. A page is
 // a new instance with every address (the sidebar is made anew), so what the reader opened by hand does not outlast the page
-const tree = computed(() => navigationItems(groups.value, path.value) as ContentNavigationItem[])
+const blocks = computed(() => navigationBlocks(groups.value, path.value))
 
 // the previous and next page are those of the walk of the toctrees, with the description of each from the page. The key is the page's own:
 // a page is a new instance with every address, and a fixed key would hand it the entry of the page before (its "Next" would be itself)
@@ -116,7 +121,7 @@ useSeoMeta({
 })
 
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
-const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', navigation: 'Documentation', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
+const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 const toast = useToast()
 const copied = ref(false)
@@ -139,7 +144,7 @@ async function copyMarkdown() {
     <UPage>
       <template #left>
         <UPageAside>
-          <UContentNavigation :navigation="tree" :aria-label="WORDS.navigation" highlight />
+          <DocsSidebar :blocks="blocks" />
         </UPageAside>
       </template>
 
@@ -186,7 +191,7 @@ async function copyMarkdown() {
         <UCollapsible class="mb-6 lg:hidden">
           <UButton color="neutral" variant="outline" block trailing-icon="i-ph-caret-down" :label="WORDS.menu" />
           <template #content>
-            <UContentNavigation :navigation="tree" :aria-label="WORDS.navigation" highlight class="pt-2" />
+            <DocsSidebar :blocks="blocks" class="pt-2" />
           </template>
         </UCollapsible>
         <ContentRenderer :value="page" />

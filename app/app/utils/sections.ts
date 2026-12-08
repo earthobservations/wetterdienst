@@ -20,6 +20,8 @@ export interface Section {
   /** The icon beside its name; for a tool, the glyph on its tile */
   icon: string
   tile?: Tile
+  /** Other groups that list the section as well, which has no entry of its own in them (GH-4672): the documentation is in the project's and under Reference too */
+  alsoIn?: readonly SectionGroup[]
 }
 
 export const TOOLS: Section[] = [
@@ -53,8 +55,15 @@ export const PROJECT: Section[] = [
   { key: 'support', to: '/support', group: 'project', label: 'nav.support', description: 'shell.desc.support', icon: 'i-ph-heart' },
   { key: 'settings', to: '/settings', group: 'project', label: 'common.settings', description: 'settings.subtitle', icon: 'i-ph-gear-six' },
   // the documentation is a place of the app (`/docs`, GH-3419), so it is one of the sections and no longer an outside link
-  { key: 'docs', to: '/docs', group: 'project', label: 'common.documentation', description: 'shell.desc.docs', icon: 'i-ph-book-open-text' },
+  // (it is under Reference as well, for whoever looks for how a quantity or an answer is worked out there: `REFERENCE_MENU`; the icon is its own, the book of the Glossary is another)
+  { key: 'docs', to: '/docs', group: 'project', label: 'common.documentation', description: 'shell.desc.docs', icon: 'i-ph-books', alsoIn: ['reference'] },
 ]
+
+/**
+ * What the Reference list of the header and the reference part of the Menu show: the sections of the reference group, then the sections of
+ * another group that also list themselves there (`alsoIn`). The footer and the search keep the groups as they are, so that nothing is listed twice.
+ */
+export const REFERENCE_MENU: Section[] = [...REFERENCE, ...PROJECT.filter(section => section.alsoIn?.includes('reference'))]
 
 /** The home page, which is no section: the logo leads to it */
 export const HOME: Section = { key: 'home', to: '/', group: 'project', label: 'nav.home', description: 'home.tagline', icon: 'i-ph-house' }

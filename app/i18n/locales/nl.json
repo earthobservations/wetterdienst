@@ -379,7 +379,7 @@
       "support": "Een fout melden, een functie vragen of het project steunen",
       "impressum": "Wie deze site beheert, en hoe je hen bereikt",
       "privacy": "Wat een bezoek vastlegt, en waarom",
-      "docs": "De Python-bibliotheek, de opdrachtregel en de API gebruiken",
+      "docs": "De webapplicatie, de Python-bibliotheek, de opdrachtregel en de API gebruiken",
       "github": "De code, de issues en de pull requests",
       "pypi": "De Python-bibliotheek installeren met pip"
     },

@@ -175,7 +175,7 @@ Object.assign(WIDE_CASES, {
 const ALL_CASES: Record<string, string> = { ...CASES, ...WIDE_CASES }
 
 // What a query that names only a parameter with gaps does not give the same on: its table has the rows at which that parameter has one
-// (documented in docs/usage/app.md), so what counts rows, or tells a missing value by a null, sees fewer of them than the table of all
+// (documented in docs/web-app/query.md), so what counts rows, or tells a missing value by a null, sees fewer of them than the table of all
 // the parameters. Each is held to the number it comes to, and to the same query on the dense column, which gives the same on both.
 const DIVERGING: Record<string, string> = {
   'the times counted with the sparse column named': `SELECT station_id, count(timestamp) AS n, count(${R}) AS r FROM ${W} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY ALL ORDER BY 1`,

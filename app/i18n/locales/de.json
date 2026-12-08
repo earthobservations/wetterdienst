@@ -379,7 +379,7 @@
       "support": "Einen Fehler melden, eine Funktion wünschen oder das Projekt unterstützen",
       "impressum": "Wer diese Seite betreibt und wie du ihn erreichst",
       "privacy": "Was ein Besuch speichert, und warum",
-      "docs": "Die Python-Bibliothek, die Kommandozeile und die API nutzen",
+      "docs": "Die Web-App, die Python-Bibliothek, die Kommandozeile und die API nutzen",
       "github": "Der Code, die Issues und die Pull Requests",
       "pypi": "Die Python-Bibliothek mit pip installieren"
     },

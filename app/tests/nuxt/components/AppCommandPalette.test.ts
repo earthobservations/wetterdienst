@@ -43,7 +43,7 @@ const DOCS_INDEX = buildIndex([
   { kind: 'docs', title: 'Docker', context: 'Scheduling', contextAsText: true, summary: 'Run a job in a container', to: '/docs/usage/scheduling#docker' },
   // pages whose text says the code of an airport and the word `dark`: neither makes the text a word, or a documentation page the first of what the search finds
   { kind: 'docs-page', title: 'Find a station by id', alias: 'station ids', text: 'Hamburg airport is EDDH, Frankfurt EDDF', to: '/docs/usage/station_ids' },
-  { kind: 'docs', title: 'Dark mode', context: 'Web app', contextAsText: true, summary: 'The theme follows the system', to: '/docs/usage/app#dark-mode' },
+  { kind: 'docs', title: 'Dark mode', context: 'Web app', contextAsText: true, summary: 'The theme follows the system', to: '/docs/web-app/search-and-settings' },
   { kind: 'docs-page', title: 'Dew point', alias: 'dew point', summary: 'The temperature at which the air is saturated', to: '/docs/data/dew-point' },
   { kind: 'docs-page', title: 'Compact format', alias: 'compact', summary: 'A text of a header and tables', to: '/docs/usage/compact' },
   { kind: 'docs-page', title: 'Interpolation & Summary', alias: 'interpolation', summary: 'A series for a place between stations', to: '/docs/usage/interpolation' },

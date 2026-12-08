@@ -210,11 +210,13 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   const qualified = qualifiedTitles(
     plan.pages.map(entry => ({ route: entry.route, title: first.get(entry.file)!.title || entry.file.replace(/\.md$/, '').split('/').pop()! })),
     parentsOf(built.groups),
+    sectionsOf(built.groups),
   )
   // the day of the last commit of each page's source and of the files it includes: from git where the build has the whole history of the repository,
   // else from the file a workflow wrote down for it (the image has no `.git`), else none (`dates.mjs`, GH-4667)
   const repository = join(paths.source, '..')
-  const dates = fileDates(paths.source, [paths.source, join(repository, 'README.md'), join(repository, 'LICENSE.md'), join(repository, 'CHANGELOG.md')])
+  // (and the intros of the tools that the pages of the Web app include, `app/i18n/about`, GH-4672)
+  const dates = fileDates(paths.source, [paths.source, join(repository, 'README.md'), join(repository, 'LICENSE.md'), join(repository, 'CHANGELOG.md'), join(repository, 'app', 'i18n', 'about')])
     ?? datesFromFile(paths.dates, repository)
   for (const entry of plan.pages) {
     // what a page reads besides its own file: the files it includes, and text the code generated (which no commit of the page dates)
@@ -277,7 +279,7 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   stats.cellsStale = counting.stats.stale
   stats.cellsFailed = counting.stats.failed
 
-  const titles = qualifiedTitles(pages, parentsOf(built.groups))
+  const titles = qualifiedTitles(pages, parentsOf(built.groups), sectionsOf(built.groups))
   writeFileSync(join(paths.work, 'public', SEARCH_FILE), JSON.stringify(searchIndexOf(indexed.map(page => ({ ...page, title: titles.get(page.route) ?? page.title })))))
   writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex(pages, built.groups))
   writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull(pages))
@@ -338,6 +340,11 @@ export function parentsOf(groups: readonly DocsNavGroup[]): Map<string, string> 
   return parents
 }
 
+/** The part of the documentation (`Web app`, `Library & API`) of each page that stands directly in a group of one (GH-4672), which tells it from a page of another part of the same title */
+export function sectionsOf(groups: readonly DocsNavGroup[]): Map<string, string> {
+  return new Map(groups.filter(group => group.section).flatMap(group => group.children.map(node => [node.path, group.section!] as const)))
+}
+
 /** The address a page's Markdown is served at, below the site's */
 function markdownUrl(site: string, route: string): string {
   return `${site}${route === '/docs' ? '/docs.md' : `${route}.md`}`
@@ -354,7 +361,7 @@ function flatten(nodes: readonly DocsNavNode[]): DocsNavNode[] {
  */
 export function llmsIndex(pages: readonly BuiltPage[], navigation: readonly DocsNavGroup[], site: string = LLMS_SITE): string {
   const byRoute = new Map(pages.map(page => [page.route, page]))
-  const titles = qualifiedTitles(pages, parentsOf(navigation))
+  const titles = qualifiedTitles(pages, parentsOf(navigation), sectionsOf(navigation))
   const lines = [
     '# Wetterdienst',
     '',
@@ -365,7 +372,8 @@ export function llmsIndex(pages: readonly BuiltPage[], navigation: readonly Docs
   ]
   const listed = new Set<string>()
   for (const group of navigation) {
-    lines.push(`## ${group.caption}`, '')
+    // (the part of the documentation a group belongs to is in its heading: `Web app: Tools`, `Library & API: Guides`)
+    lines.push(`## ${group.section && group.section !== group.caption ? `${group.section}: ${group.caption}` : group.caption}`, '')
     for (const node of flatten(group.children)) {
       const page = byRoute.get(node.path)
       if (!page || listed.has(page.route))

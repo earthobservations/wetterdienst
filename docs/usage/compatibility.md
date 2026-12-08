@@ -448,7 +448,7 @@ beyond what its feature needs. The environment variables, defaults and bounds ar
 
 The web app is released on its own, as `app-v0.x` with a changelog of its own (`CHANGELOG_APP.md`). It is not part of
 the 1.0 promise and is not given one: its number stays 0.x. It is a client of the REST API and is paired with a
-backend, as the [app page](app.md) says: run versions of the two that were released together, because an app that is
+backend, as the [app page](../web-app/run-your-own.md) says: run versions of the two that were released together, because an app that is
 older than its backend can fail on a request the backend has since changed, and a newer one on a route the older
 backend lacks. A release of the app that needs a backend change is cut after the backend release that has it.
 

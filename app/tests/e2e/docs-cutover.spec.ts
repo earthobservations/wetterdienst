@@ -31,6 +31,25 @@ test.describe('the old addresses of the documentation', () => {
     await expect(page).toHaveURL(/\/docs\/usage\/migrating#migrating-from-0-139-0$/)
     await expect(page.locator('#migrating-from-01390')).toBeInViewport()
   })
+
+  test('lead the page that was divided, usage/app, and each anchor it had, to the page that has the heading now (GH-4672)', async ({ page, request }) => {
+    // the server sends the page, `.html` or not, to the overview of the Web app
+    for (const path of ['/docs/usage/app', '/docs/usage/app.html']) {
+      const answer = await request.get(path, { maxRedirects: 0 })
+      expect([path, answer.status(), answer.headers().location]).toEqual([path, 301, '/docs/web-app'])
+    }
+    // the fragment never reaches it: the browser keeps it, and the page leads it on to the page with the heading
+    await page.goto('/docs/usage/app.html#rate-limit')
+    await expect(page).toHaveURL(/\/docs\/web-app\/run-your-own#rate-limit$/)
+    await expect(page.locator('#rate-limit')).toBeInViewport()
+    await page.goto('/docs/usage/app#weather-warnings')
+    await expect(page).toHaveURL(/\/docs\/web-app\/map#weather-warnings$/)
+    await expect(page.locator('#weather-warnings')).toBeInViewport()
+    // an anchor the overview has stays on it, and the address alone is the overview
+    await page.goto('/docs/usage/app.html#what-is-in-it')
+    await expect(page).toHaveURL(/\/docs\/web-app\/?#what-is-in-it$/)
+    await expect(page.locator('#what-is-in-it')).toBeInViewport()
+  })
 })
 
 test.describe('llms.txt and llms-full.txt', () => {

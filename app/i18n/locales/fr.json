@@ -379,7 +379,7 @@
       "support": "Signaler un bug, proposer une fonction ou soutenir le projet",
       "impressum": "Qui publie ce site, et comment le joindre",
       "privacy": "Ce qu'une visite enregistre, et pourquoi",
-      "docs": "Utiliser la bibliothèque Python, la ligne de commande et l'API",
+      "docs": "Utiliser l'application web, la bibliothèque Python, la ligne de commande et l'API",
       "github": "Le code, les tickets et les pull requests",
       "pypi": "Installer la bibliothèque Python avec pip"
     },

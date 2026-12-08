@@ -53,7 +53,7 @@ http://localhost:7890/mcp/v1
 ```
 
 `GET /api/version` says whether an instance serves it (`mcp_enabled`) and where (`mcp_path`, `mcp_alias_path`; both
-`null` without the extra). The [Docker image](docker.md) and the [app](app.md)'s `/mcp/v1` have it.
+`null` without the extra). The [Docker image](docker.md) and the [app](../web-app/run-your-own.md)'s `/mcp/v1` have it.
 
 The server holds the provider credentials (`WD_AUTH__AEMET`, `WD_AUTH__KNMI_EDR`, `WD_AUTH__METNO_FROST`,
 `WD_AUTH__CEDA`, see [Settings](settings.md)), not the client: a tool for a network that needs one answers a

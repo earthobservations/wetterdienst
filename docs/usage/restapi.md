@@ -8,13 +8,13 @@ wetterdienst restapi
 
 There's also a hosted version at [wetterdienst.eobs.org](https://wetterdienst.eobs.org).
 
-The REST API is the backend of the [web app](app.md) and of the [MCP server](mcp.md), and the command line renders
+The REST API is the backend of the [web app](../web-app/index.md) and of the [MCP server](mcp.md), and the command line renders
 through the same functions, so what is said here holds for all four. [Troubleshooting](troubleshooting.md) says what
 the failures mean.
 
 ## Web App
 
-The [web app](app.md) is a client of this API, with a map-based explorer, forecasts, climate stripes, the providers
+The [web app](../web-app/index.md) is a client of this API, with a map-based explorer, forecasts, climate stripes, the providers
 and a glossary; its page says what is in it and how to run it.
 
 ## What every endpoint shares
@@ -2355,7 +2355,7 @@ provider is back (or, after a timeout, with what the server has cached by then).
 does not say that an hour's quota ran out, and 600 for a quota that is known to be one's. A 429 of any provider is this
 kind, no longer a 502 `upstream-failed`. The server limits no rate, so
 there is no 429; a proxy in front of it may, and the web app's own server does (a problem of the kind
-`urn:wetterdienst:problem:rate-limited` with `Retry-After`, see [Web app](app.md#rate-limit)). The app's problems are
+`urn:wetterdienst:problem:rate-limited` with `Retry-After`, see [Web app](../web-app/run-your-own.md#rate-limit)). The app's problems are
 not in the table.
 
 The library's exceptions are answered by their class in the hierarchy of

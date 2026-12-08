@@ -1,0 +1,59 @@
+# Web app
+
+The web app is the way into the data for anyone who would rather click than write code: pick a station on a map,
+choose what to read, look at the numbers and download them. It is a single-page app (Nuxt, Vue 3, server-side
+rendering off) that calls the [REST API](../usage/restapi.md) and nothing else, so everything it shows is what the API
+answers, with the same [licence and credit line](../usage/restapi.md#response-metadata) for the data. Its server serves the
+pages, the documentation (`/docs`), Swagger UI (`/docs/rest-api/reference`) and proxies `/api`, `/mcp` and
+`/openapi.json` to the backend, so a browser only ever calls the origin it loaded the page from.
+
+The hosted instance, with the app and the backend, is at [wetterdienst.eobs.org](https://wetterdienst.eobs.org).
+Its pages are shown in the language of the browser or the one chosen in the settings (English, German, French,
+Spanish, Italian, Polish, Dutch, Czech, Danish, Luxembourgish and Hamburgisch).
+
+## The tools
+
+The eight tools are tabs in the header. Each has a page here, which starts with what the tool shows, an example you can open and the answers to a few questions, and goes on with the details.
+
+| Tool | What it does |
+| --- | --- |
+| [Forecast](forecast.md) | See a multi-day forecast for your location. |
+| [Explorer](explorer.md) | Find stations on the map and fetch measurements. |
+| [Climate stripes](climate-stripes.md) | Your region's warming shown as colourful stripes. |
+| [Radar](radar.md) | DWD's rain radar over Germany: the last two hours and the forecast for the next two. |
+| [History](history.md) | Retrieve station history like name, operator, devices and parameters. |
+| [Map](map.md) | Pick a station or any point on the map for its forecast, climate stripes and measurements. |
+| [Heavy rainfall](heavy-rainfall.md) | DWD's design rainfall (KOSTRA) for a point in Germany: how much rain falls in a given time, and how often. |
+| [Query](query.md) | SQL over the data of every provider. The query runs in your browser; the server sends only the rows it names. |
+
+## The other pages
+
+- [Ask the weather](ask-the-weather.md): the home page, which answers five questions from live data.
+- [Search and settings](search-and-settings.md): the search of the header, the places and stations it finds, and the Settings page.
+- [Reference pages](reference-pages.md): Providers, Glossary, Measurement, Methods and API.
+- [Embedding](embedding.md): the forecast as a frame or an image, the climate stripes as an image and the weather warnings as a badge, for another site.
+- [Run your own](run-your-own.md): the Docker images, the settings of the server, search engines, the rate limit, CORS and what the app serves itself.
+
+## What is in it
+
+The eight tools, Forecast, Explorer, Climate stripes, Radar, History, Map, Heavy rainfall and Query, are tabs in the header (the ones that do not fit are under **More**); Providers, Glossary, Measurement, Methods, API and the Documentation are under **Reference**; the project's pages (about, support, the legal notices, the documentation) are in the footer, the same on every page.
+
+### On a narrow screen
+
+On a narrow screen (below 64 rem, 1024 px at the default text size) four of the tools are a tab bar at the foot of the screen (under the header in a window lower than 30 rem, such as a phone on its side) and its **Menu** opens the rest: a bar holds four tools and the Menu. Until you choose, the four are Forecast, Explorer, Climate stripes and Radar, and History, the Map, Heavy rainfall and Query are in the Menu's sheet.
+
+The Menu's tab is marked, as the page you are on, on every page that is in its sheet and has no tab: a tool that is not in your bar, Providers, Glossary, Measurement, Methods and API, About, Support, the Settings and the Documentation. The home page and the legal notices mark nothing, and a tool that is in the bar marks its own tab.
+
+### Arrange tools
+
+**Arrange tools** (a link in the Menu, and a card of the Settings) lets you choose which four, and in which order: a list of all the tools, the four of the bar above a line and the ones that are only in the Menu below it, with a preview of the bar that follows the list.
+
+The Menu lists the tools in that order, the four of the bar first, each with a short line in the bar's blue, then the ones that are only in the Menu, each with a shorter, fainter line.
+
+Drag a tool by its handle, or press the arrow buttons on its row (they do the same, by keyboard, screen reader or single tap, and say what moved); a tool moved into the bar pushes the one at the line out of it, so the bar always has four. The choice stays in the browser.
+
+The header of a wide screen shows the tools as tabs in the same order (the ones that do not fit are under **More**), and there the list is one list of eight, with no bar and no Menu.
+
+### Search
+
+**Search** (the button in the header, or Ctrl+K or ⌘K) goes to any page, to a station by its name or number or to a provider, and sets the theme or the language. See [Search and settings](search-and-settings.md#search).

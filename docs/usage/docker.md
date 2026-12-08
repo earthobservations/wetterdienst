@@ -108,7 +108,7 @@ When a platform defines a health check of its own, it replaces the image's. Wher
 to containers that are healthy or have no health state. `docker run --no-healthcheck` or, in a Compose
 file, `healthcheck: { disable: true }` switches the image's check off.
 
-The app has an image of its own, `ghcr.io/earthobservations/wetterdienst-app`, see [Web app](app.md#run-your-own).
+The app has an image of its own, `ghcr.io/earthobservations/wetterdienst-app`, see [Web app](../web-app/run-your-own.md).
 
 ## Docker Compose
 

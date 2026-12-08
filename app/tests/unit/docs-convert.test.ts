@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captionOf, cellHash, convertMyst, resolvePath, shiftHeadings } from '../../modules/docs/convert'
+import { captionOf, cellHash, convertMyst, resolvePath, sectionOf, shiftHeadings } from '../../modules/docs/convert'
 import { closesFence, fenceOf, headingOf } from '../../modules/docs/lines'
 
 // The conversion of MyST into what the app renders and the `.md` serves (GH-3419), and the ids the link check holds links to. The
@@ -74,9 +74,9 @@ describe('convertMyst', () => {
     ].join('\n')
     const result = convertMyst(source, base)
     expect(result.toctrees).toEqual([
-      { caption: 'Run and fix', entries: ['docker.md', 'Choose your surface <usage/index.md>'] },
-      { caption: null, entries: ['plain.md'] },
-      { caption: 'Quoted: caption', entries: ['other.md'] },
+      { caption: 'Run and fix', section: null, entries: ['docker.md', 'Choose your surface <usage/index.md>'] },
+      { caption: null, section: null, entries: ['plain.md'] },
+      { caption: 'Quoted: caption', section: null, entries: ['other.md'] },
     ])
     // the flat list of every entry is as it was
     expect(result.toctree).toEqual(['docker.md', 'Choose your surface <usage/index.md>', 'plain.md', 'other.md'])
@@ -88,6 +88,15 @@ describe('convertMyst', () => {
     expect(captionOf(['caption: Yaml'])).toBe('Yaml')
     expect(captionOf([':caption:'])).toBeNull()
     expect(captionOf([':hidden:', ':maxdepth: 2'])).toBeNull()
+  })
+
+  it('reads the section of a toctree, the part of the documentation its group belongs to', () => {
+    expect(sectionOf([':hidden:', ':caption: Tools', ':section: Web app'])).toBe('Web app')
+    expect(sectionOf(['section: Library & API'])).toBe('Library & API')
+    expect(sectionOf([':section:'])).toBeNull()
+    expect(sectionOf([':caption: Tools'])).toBeNull()
+    const result = convertMyst('```{toctree}\n:caption: Tools\n:section: Web app\n\nforecast.md\n```\n', base)
+    expect(result.toctrees).toEqual([{ caption: 'Tools', section: 'Web app', entries: ['forecast.md'] }])
   })
 
   it('takes the title from the first line only, not from a comment of a code block', () => {

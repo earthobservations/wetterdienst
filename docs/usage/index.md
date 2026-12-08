@@ -26,7 +26,7 @@ to do.
 | [REST API](restapi.md) | the endpoints, the response metadata, limits, streaming and errors |
 | [Getting more than the limit](large-requests.md) | what to do about a request refused for its size: narrow it, stream it, ask in slices, leave the server |
 | [MCP server](mcp.md) | the same data as tools for an assistant |
-| [Web app](app.md) | the explorer, forecasts, stripes, providers and glossary, and how to run your own |
+| [Web app](../web-app/index.md) | the tools of the web app, one page each, and how to run your own |
 
 ## Upgrading and compatibility
 

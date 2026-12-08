@@ -636,6 +636,51 @@ describe('the dates of the pages where there is no git, or where git has them to
     expect(await lastmodOfHome(top)).toBeUndefined()
   })
 
+  // the page of a tool includes its intro from `app/i18n/about` (GH-4672), which is no file of `docs/`: the date of the page is the later of the two
+  async function lastmodOfTool(top: string): Promise<string | undefined> {
+    await buildDocs({ root: join(top, 'app'), env: { WD_DOCS_GENERATED: join(top, 'none') } })
+    const entries = docsPagesOf(JSON.parse(readFileSync(join(top, 'app', '.docs-build', 'llms', DOCS_PAGES_FILE), 'utf8')))
+    return entries.find(page => page.route === '/docs/web-app/forecast')!.lastmod
+  }
+
+  function toolLayout(): string {
+    const top = layout()
+    mkdirSync(join(top, 'docs', 'web-app'), { recursive: true })
+    mkdirSync(join(top, 'app', 'i18n', 'about'), { recursive: true })
+    writeFileSync(join(top, 'docs', 'index.md'), '# Home\n\nThe home.\n\n```{toctree}\n:hidden:\n\nweb-app/forecast.md\n```\n')
+    writeFileSync(join(top, 'docs', 'web-app', 'forecast.md'), '# Forecast\n\n```{include} ../../app/i18n/about/forecast.en.md\n```\n\n## The page\n\nThe details.\n')
+    writeFileSync(join(top, 'app', 'i18n', 'about', 'forecast.en.md'), 'The forecast of a station.\n\n## Example\n\nHere.\n\n## Questions\n\n### Why?\n\nSo.\n')
+    return top
+  }
+
+  it('dates the page of a tool by its source and its intro, from the file of dates', async () => {
+    const top = toolLayout()
+    const dates = { 'docs/index.md': '2026-02-03', 'docs/web-app/forecast.md': '2026-02-03' }
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates: { ...dates, 'app/i18n/about/forecast.en.md': '2026-05-06' } }))
+    expect(await lastmodOfTool(top)).toBe('2026-05-06')
+    // the intro dated earlier than the page: the page's day; and none where the file has no day for the intro (a page one of whose files has none has none)
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates: { ...dates, 'app/i18n/about/forecast.en.md': '2026-01-01' } }))
+    expect(await lastmodOfTool(top)).toBe('2026-02-03')
+    writeFileSync(join(top, '.docs-dates.json'), JSON.stringify({ version: 1, dates }))
+    expect(await lastmodOfTool(top)).toBeUndefined()
+  })
+
+  it('dates the page of a tool from git by the later of its source and its intro, and by the intro alone where only that changed', async () => {
+    const top = toolLayout()
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.org', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.org' }
+    const commit = (what: string[], date: string) => {
+      execFileSync('git', ['-C', top, 'add', ...what], { env })
+      execFileSync('git', ['-C', top, '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', what.join(' ')], { env: { ...env, GIT_AUTHOR_DATE: `${date}T12:00:00+00:00`, GIT_COMMITTER_DATE: `${date}T12:00:00+00:00` } })
+    }
+    execFileSync('git', ['-C', top, 'init', '-q', '-b', 'main'], { env })
+    commit(['docs'], '2026-01-10')
+    commit(['app/i18n/about'], '2026-03-04')
+    expect(await lastmodOfTool(top)).toBe('2026-03-04')
+    // an intro changed and not committed has no day git can back: the page has none
+    writeFileSync(join(top, 'app', 'i18n', 'about', 'forecast.en.md'), 'Changed.\n\n## Example\n\nHere.\n\n## Questions\n\n### Why?\n\nSo.\n')
+    expect(await lastmodOfTool(top)).toBeUndefined()
+  })
+
   it('lets git win where both are there, and reads the same file from a path with the system\'s separators', async () => {
     const top = layout()
     const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.org', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.org' }
@@ -660,6 +705,8 @@ describe('the dates of the pages where there is no git, or where git has them to
       const written = JSON.parse(readFileSync(join(out, 'dates.json'), 'utf8'))
       expect(written.version).toBe(1)
       expect(Object.keys(written.dates)).toContain('docs/index.md')
+      // the intros the pages of the tools include are dated as well
+      expect(Object.keys(written.dates).some(name => name.startsWith('app/i18n/about/') && name.endsWith('.en.md'))).toBe(true)
       expect(Object.values(written.dates).every(day => /^\d{4}-\d{2}-\d{2}$/.test(day as string))).toBe(true)
       // and the build reads it: the same dates as git gives it
       const read = datesFromFile(join(out, 'dates.json'), join(APP, '..'))!

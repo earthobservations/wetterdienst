@@ -46,9 +46,13 @@ export interface ConvertOptions {
   target?: Target
 }
 
-/** One `{toctree}` block: its `:caption:` (null where it has none) and its entries as written (`path` or `Title <path>`), in order */
+/**
+ * One `{toctree}` block: its `:caption:` (null where it has none), its `:section:` (null where it has none: the heading the sidebar puts over
+ * the groups of the consecutive toctrees that name it, `navigation.ts`) and its entries as written (`path` or `Title <path>`), in order
+ */
 export interface Toctree {
   caption: string | null
+  section: string | null
   entries: string[]
 }
 
@@ -69,7 +73,7 @@ export interface ConvertResult {
 const REPOSITORY = 'https://github.com/earthobservations/wetterdienst/blob/main/'
 /** The images of `docs/assets`, as the README names them for GitHub: the pages serve their own copy, which loads from no other host */
 const RAW_ASSETS = 'https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/'
-/** The images of the app's own site, which the hosted instance may load (the pages are on it): the examples of `usage/app.md` */
+/** The images of the app's own site, which the hosted instance may load (the pages are on it): the examples of `web-app/embedding.md` */
 const OWN_IMAGES = 'https://wetterdienst.eobs.org/'
 
 function isForeign(src: string): boolean {
@@ -183,14 +187,24 @@ function readBlock(lines: string[], start: number): { block: Block, next: number
   return { block, next: Math.min(end + 1, lines.length), indent: open.indent }
 }
 
-/** The `:caption:` of a toctree from its options (`:caption: Text`, or `caption: Text` in a YAML block), or null where there is none or it is empty */
-export function captionOf(options: readonly string[]): string | null {
+/** The value of a toctree option (`:caption: Text`, or `caption: Text` in a YAML block), or null where there is none or it is empty */
+function toctreeOption(options: readonly string[], name: string): string | null {
   for (const option of options) {
-    const match = /^:?caption:(.*)$/.exec(option.trim())
+    const match = new RegExp(`^:?${name}:(.*)$`).exec(option.trim())
     if (match)
       return match[1]!.trim().replace(/^(["'])(.*)\1$/, '$2') || null
   }
   return null
+}
+
+/** The `:caption:` of a toctree, the name of its group in the sidebar */
+export function captionOf(options: readonly string[]): string | null {
+  return toctreeOption(options, 'caption')
+}
+
+/** The `:section:` of a toctree: the heading the sidebar puts over its group and over the groups of the toctrees after it that name none (an option of this app, not of Sphinx, GH-4672) */
+export function sectionOf(options: readonly string[]): string | null {
+  return toctreeOption(options, 'section')
 }
 
 /** `{name} argument` of the line that opens a directive */
@@ -546,7 +560,7 @@ function convertLines(text: string, ctx: Context, startLevel: number): string[] 
             entries.push(entry.trim())
         }
         ctx.toctree.push(...entries)
-        ctx.toctrees.push({ caption: captionOf(block.options), entries })
+        ctx.toctrees.push({ caption: captionOf(block.options), section: sectionOf(block.options), entries })
         continue
       }
       if (name in ADMONITIONS) {
