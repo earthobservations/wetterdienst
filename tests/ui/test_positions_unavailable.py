@@ -99,7 +99,9 @@ def test_the_library_tells_a_search_by_place_that_the_stations_have_no_position(
     assert "filter_by_station_id" in message
 
 
-@pytest.mark.parametrize("search", BY_NAME_OR_ID)
+@pytest.mark.parametrize(
+    "search", [pytest.param(name, marks=pytest.mark.sql) if name == "sql" else name for name in BY_NAME_OR_ID]
+)
 def test_the_library_tells_nothing_to_a_search_by_name_or_id(search: str) -> None:
     """The stations are found by name, id and SQL, and listed by `all()`: no warning, as they are not left out."""
     _library(_request(), BY_NAME_OR_ID[search])

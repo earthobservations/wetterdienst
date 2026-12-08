@@ -34,6 +34,7 @@ def _leaves_untouched(path: Path) -> Iterator[None]:
 
 
 @pytest.mark.remote
+@pytest.mark.sql
 @pytest.mark.xfail(IS_CI and IS_WINDOWS, reason="fails on Windows in CI")
 @pytest.mark.cflake
 def test_examples() -> None:
@@ -124,6 +125,7 @@ def test_radar_examples() -> None:
 
 @pytest.mark.remote
 @pytest.mark.cflake
+@pytest.mark.sql
 def test_the_duckdb_example_writes_outside_the_repository_under_pytest() -> None:
     """Running the examples must not write the dump into the repository.
 
@@ -138,6 +140,7 @@ def test_the_duckdb_example_writes_outside_the_repository_under_pytest() -> None
         assert dwd_obs_climate_summary_duckdb_dump.main() is None
 
 
+@pytest.mark.sql
 @pytest.mark.parametrize(
     "path",
     [

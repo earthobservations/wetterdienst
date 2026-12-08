@@ -4,6 +4,7 @@
 
 import errno
 import faulthandler
+import importlib.util
 import ipaddress
 import os
 import platform
@@ -706,6 +707,26 @@ def pytest_configure(config: pytest.Config) -> None:  # noqa: ARG001
         _REAL_STDERR = open(os.dup(2), "w", encoding="utf-8", closefd=True)  # noqa: PTH123, SIM115
     except OSError:  # no stderr to keep: the stacks then go where the capture sends them
         _REAL_STDERR = None
+
+
+def pytest_runtest_setup(item: pytest.Item) -> None:
+    """Skip a test marked `sql` where DuckDB is not installed, which is where the `sql` extra is not (GH-4651).
+
+    The marker says the test needs DuckDB. Without this a run of the offline selection in an environment
+    without the extra failed every one of them with "Filtering with SQL requires duckdb, which is not
+    installed".
+
+    Not while the frame snapshot is written (`WD_FRAMES_SNAPSHOT`, `poe frames:snapshot`): a skipped test
+    records no frames, so the file would be written without its entries and CI would fail on them. The test
+    fails there instead, saying why.
+    """
+    if item.get_closest_marker("sql") is None or importlib.util.find_spec("duckdb") is not None:
+        return
+    from tests.provider import frames  # noqa: PLC0415
+
+    if frames.writing():
+        pytest.fail("writing the frame snapshot needs the `sql` extra (DuckDB): this test records frames for it")
+    pytest.skip("needs duckdb (the `sql` extra)")
 
 
 class HungTestError(Exception):

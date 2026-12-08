@@ -3427,6 +3427,7 @@ def test_the_refusal_types_keep_the_type_they_were_raised_as() -> None:
     assert issubclass(IssueNotFoundError, IndexError)
 
 
+@pytest.mark.sql
 def test_values_a_duckdb_failure_that_is_not_about_the_statement_is_a_500(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,

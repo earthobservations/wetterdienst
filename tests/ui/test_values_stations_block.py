@@ -150,6 +150,7 @@ def test_rest_without_with_stations_has_no_block(client: TestClient, monkeypatch
     assert list(answer) == ["metadata", "values"]
 
 
+@pytest.mark.sql
 def test_the_command_line_lists_the_stations_that_returned_values(monkeypatch: pytest.MonkeyPatch) -> None:
     """`--with-stations` goes through the same renderer, so it lists what REST does."""
     _serve(monkeypatch, {"00001": [DAY_ONE, DAY_TWO], "00002": [DAY_TWO]})

@@ -136,6 +136,7 @@ def test_a_search_without_a_window_looks_among_the_whole_list(monkeypatch: pytes
     assert {"SN18700", "SN18702"} <= set(_ids(request.filter_by_bbox(10.0, 59.0, 11.0, 60.5)))
 
 
+@pytest.mark.sql
 def test_a_search_by_id_or_sql_keeps_the_closed_stations_whatever_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that the stations asked for by id or by SQL are found though they closed before the window."""
     Upstream(monkeypatch)

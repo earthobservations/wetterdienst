@@ -127,6 +127,7 @@ def test_filtered_by_date_lists_the_stations_of_the_rows_left(make, whole: list[
     assert cut.df_stations.get_column("station_id").to_list() == first_day
 
 
+@pytest.mark.sql
 @pytest.mark.parametrize(("make", "whole", "first_day"), _kinds())
 def test_filtered_by_sql_lists_the_stations_of_the_rows_left(make, whole: list[str], first_day: list[str]) -> None:  # noqa: ANN001, ARG001
     """The same for a WHERE clause."""
@@ -136,6 +137,7 @@ def test_filtered_by_sql_lists_the_stations_of_the_rows_left(make, whole: list[s
     assert _listed(cut) == first_day
 
 
+@pytest.mark.sql
 @pytest.mark.parametrize(("make", "whole", "first_day"), _kinds())
 def test_a_result_cut_to_nothing_lists_no_station(make, whole: list[str], first_day: list[str]) -> None:  # noqa: ANN001, ARG001
     """An empty result lists no station, where it listed all of them."""

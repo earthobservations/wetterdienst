@@ -24,6 +24,10 @@ Types of changes:
   `Documentation`; the `Homepage` is the app. The PDF of the documentation is no longer built:
   every page is at `/docs/<page>.md` and the whole set at `/llms-full.txt` (GH-3419)
 
+### Fixed
+
+- The compatibility page said the MCP server has 14 tools; it has 15 (GH-4652)
+
 ## [0.204.0] - 2026-12-08
 
 ### Added

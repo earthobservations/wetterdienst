@@ -693,6 +693,7 @@ def test_a_search_by_place_tells_the_stations_it_could_never_find() -> None:
         assert [warning["stations"] for warning in _step_warnings()] == [["unmapped"]]
 
 
+@pytest.mark.sql
 @pytest.mark.usefixtures("hubeau_network")
 def test_a_selection_by_name_or_sql_is_told_as_the_whole_list_is() -> None:
     """Test that a name or an SQL filter, which can never hold the stations left out either, carries the warning."""
@@ -720,6 +721,7 @@ def test_a_selection_by_id_is_not_told_of_the_network() -> None:
     assert [warning["code"] for warning in recorded_warnings()] == []
 
 
+@pytest.mark.sql
 @pytest.mark.usefixtures("hubeau_network")
 def test_an_id_that_was_left_out_for_its_step_is_told_why_it_is_not_found() -> None:
     """Test that the id of a station left out gets the warning with its step, beside `unknown-station`."""

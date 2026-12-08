@@ -30,9 +30,9 @@
 <!-- docs-app-start -->
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/readme-stripes.png" alt="Warming stripes for Hohenpeißenberg, Germany: one stripe per year from 1781 to 2025, blue for cold years and red for warm ones" width="640" height="80"/>
+  <img src="https://wetterdienst.eobs.org/stripes.svg?station=02290&amp;start_year=1781" alt="Warming stripes for Hohenpeißenberg, Germany: one stripe per year from 1781 to the last complete year, blue for cold years and red for warm ones" width="640" height="80"/>
   <br/>
-  <sub>Hohenpeißenberg, Germany, 1781 to 2025: the mean air temperature of each year. Draw the stripes of a DWD or NOAA station with the <a href="https://wetterdienst.eobs.org/stripes">climate stripes of the web app</a>.</sub>
+  <sub>Hohenpeißenberg, Germany, 1781 to the last complete year: the mean air temperature of each year. Draw the stripes of a DWD or NOAA station with the <a href="https://wetterdienst.eobs.org/stripes">climate stripes of the web app</a>.</sub>
   <br/>
   <strong>Global warming is not an opinion.</strong> <em>Erderwärmung ist keine Meinung.</em>
 </p>

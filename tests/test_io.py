@@ -1641,6 +1641,7 @@ def test_export_cratedb(
 
 
 @pytest.mark.remote
+@pytest.mark.sql
 def test_export_duckdb(options_convert_units_false: Options, tmp_path: Path) -> None:
     """Test export of DataFrame to duckdb."""
     import duckdb  # noqa: PLC0415
@@ -4699,6 +4700,8 @@ def test_influxdb_refuses_a_stations_frame_by_saying_it_has_no_readings(target: 
 
     Refused before the client is built, so nothing connects.
     """
+    for client in ("influxdb", "influxdb_client", "influxdb_client_3"):  # `mock.patch` imports them (GH-4651)
+        pytest.importorskip(client)
     stations = ExportMixin(
         df=pl.DataFrame(
             {
