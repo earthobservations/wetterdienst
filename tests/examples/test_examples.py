@@ -34,6 +34,7 @@ def _leaves_untouched(path: Path) -> Iterator[None]:
 
 
 @pytest.mark.remote
+@pytest.mark.sql
 @pytest.mark.xfail(IS_CI and IS_WINDOWS, reason="fails on Windows in CI")
 @pytest.mark.cflake
 def test_examples() -> None:

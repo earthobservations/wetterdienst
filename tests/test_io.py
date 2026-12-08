@@ -1641,6 +1641,7 @@ def test_export_cratedb(
 
 
 @pytest.mark.remote
+@pytest.mark.sql
 def test_export_duckdb(options_convert_units_false: Options, tmp_path: Path) -> None:
     """Test export of DataFrame to duckdb."""
     import duckdb  # noqa: PLC0415

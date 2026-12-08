@@ -718,36 +718,47 @@ def test_a_refusal_is_told_by_its_class_and_not_by_the_class_it_also_is() -> Non
     assert not core._is_caller_refusal(CredentialRejectedError("x"), request)  # noqa: SLF001
 
 
-def _duckdb_refusals() -> list[Any]:
-    """Give the refusals of the connection of the SQL filter, by what they are about, as DuckDB raises them."""
+_DUCKDB_REFUSALS = ["file", "memory", "extension", "not-implemented"]
+
+
+def _duckdb_refusal(kind: str) -> Exception:
+    """Give the refusal of the connection of the SQL filter of that kind, as DuckDB raises it.
+
+    Built in the test, not where the cases are listed: DuckDB is imported here, so a run without it skips
+    these tests alone and not the whole module (GH-4651).
+    """
     duckdb = pytest.importorskip("duckdb")
-    return [
-        pytest.param(duckdb.PermissionException("file system operations are disabled"), id="file"),
-        pytest.param(duckdb.OutOfMemoryException("could not allocate block"), id="memory"),
+    return {
+        "file": duckdb.PermissionException("file system operations are disabled"),
+        "memory": duckdb.OutOfMemoryException("could not allocate block"),
         # an extension DuckDB would install on the fly is refused with the bare class, every other derives from it
-        pytest.param(duckdb.Error("Extension is not installed, and cannot be installed on the fly"), id="extension"),
-        pytest.param(duckdb.NotSupportedError("not implemented"), id="not-implemented"),
-    ]
+        "extension": duckdb.Error("Extension is not installed, and cannot be installed on the fly"),
+        "not-implemented": duckdb.NotSupportedError("not implemented"),
+    }[kind]
 
 
-@pytest.mark.parametrize("error", _duckdb_refusals())
+@pytest.mark.sql
+@pytest.mark.parametrize("kind", _DUCKDB_REFUSALS)
 @pytest.mark.parametrize("clause", [{"sql": "value > 1"}, {"sql_values": "value > 1"}])
 def test_a_refusal_of_the_sql_connection_is_the_callers_where_the_request_carries_a_clause(
-    error: Exception, clause: dict[str, str]
+    kind: str, clause: dict[str, str]
 ) -> None:
     """The command line's own clause is what the connection refused: a 400, which the command line tells as usage."""
+    error = _duckdb_refusal(kind)
     request = SimpleNamespace(**clause)
 
     assert core._caller_refusal_status(error, request) == 400  # noqa: SLF001
     assert core._is_caller_refusal(error, request)  # noqa: SLF001
 
 
-@pytest.mark.parametrize("error", _duckdb_refusals())
+@pytest.mark.sql
+@pytest.mark.parametrize("kind", _DUCKDB_REFUSALS)
 @pytest.mark.parametrize(
     "request_", [SimpleNamespace(), SimpleNamespace(sql=None, sql_values=None), SimpleNamespace(sql="")]
 )
-def test_a_refusal_of_the_sql_connection_is_no_refusal_without_a_clause(error: Exception, request_: object) -> None:
+def test_a_refusal_of_the_sql_connection_is_no_refusal_without_a_clause(kind: str, request_: object) -> None:
     """DuckDB failing for a request that has no clause is not the caller's doing, so it stays what it is."""
+    error = _duckdb_refusal(kind)
     assert core._caller_refusal_status(error, request_) is None  # noqa: SLF001
 
 

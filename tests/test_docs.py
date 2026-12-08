@@ -2080,7 +2080,7 @@ def test_docs_compatibility_page_counts_the_tool_names() -> None:
     text = " ".join((DOCS / "usage" / "compatibility.md").read_text(encoding="utf8").split())
     match = re.search(r"The (\d+) names of the tools \(`_TOOL_NAMES`", text)
     assert match, "the compatibility page no longer states the number of tool names"
-    assert int(match.group(1)) == len(_TOOL_NAMES)
+    assert int(match.group(1)) == len(set(_TOOL_NAMES.values()))
 
 
 def test_docs_quickstart_lists_every_extra() -> None:
