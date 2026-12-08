@@ -201,7 +201,7 @@ what the answer is missing:
       "name": "wetterdienst",
       "version": "0.156.0",
       "repository": "https://github.com/earthobservations/wetterdienst",
-      "documentation": "https://wetterdienst.readthedocs.io",
+      "documentation": "https://wetterdienst.eobs.org/docs",
       "doi": "10.5281/zenodo.3960624"
     },
     "processing_note": "Processed by wetterdienst: the provider's data was reshaped into a uniform table, and its units converted where they differ.",

@@ -1733,7 +1733,7 @@ def _prose_files() -> list[Path]:
     """Give the hand-written pages of the documentation and the README.
 
     Not the changelog, which records variables and options that no longer exist, nor ``apidocs`` and
-    ``_build``, which Sphinx writes.
+    ``_build``, which the Sphinx build wrote (a checkout that ran it may still have them).
     """
     return [
         README,
@@ -2141,10 +2141,13 @@ def test_docs_table_rows_have_as_many_cells_as_their_header(tmp_path: Path) -> N
     assert not errors, "\n".join(_capped(errors, 40, "the report"))
 
 
-#: a link to the published documentation, as the README, the code and the app write it
+#: a link to the published documentation (the app's `/docs`), as the README and the code write it
 _PUBLISHED = re.compile(
-    r"https://wetterdienst\.readthedocs\.io/en/latest/(?P<path>[\w./-]*?)(?:#(?P<anchor>[\w-]+))?(?=[\s)\"'>`,]|$)"
+    r"https://wetterdienst\.eobs\.org/docs(?:/(?P<path>[\w./-]*?))?(?:#(?P<anchor>[\w-]+))?(?=[\s)\"'>`,]|$)"
 )
+
+#: the routes under `/docs` that are no page of `docs/`: Swagger UI, which is the REST API's own
+_NOT_PAGES = ("rest-api/",)
 
 
 def _anchor(heading: str) -> str:
@@ -2154,11 +2157,11 @@ def _anchor(heading: str) -> str:
 
 
 def test_links_to_the_published_documentation_name_a_page_and_a_heading_that_exist() -> None:
-    """Test that a link to wetterdienst.readthedocs.io in the README, the code or the app is a page of `docs/`.
+    """Test that a link to wetterdienst.eobs.org/docs in the README, the code or the app is a page of `docs/`.
 
-    These links are external to the build, so neither Sphinx nor the link check of a pull request finds one that a
-    renamed page or heading broke: it is a 404, or a page that opens at its top, until someone follows it. A link is
-    checked against the file of its page, and a fragment against the headings of that file.
+    These links are external to the conversion, so neither the converter nor the link check of the schedule finds one
+    that a renamed page or heading broke: it is a 404, or a page that opens at its top, until someone follows it. A link
+    is checked against the file of its page, and a fragment against the headings of that file.
     """
     sources = [
         README,
@@ -2170,16 +2173,15 @@ def test_links_to_the_published_documentation_name_a_page_and_a_heading_that_exi
     assert len(found) >= 20, "the pattern finds the links of the README and the code"
     wrong = []
     for path, match in found:
-        where, target, anchor = path.relative_to(ROOT), match["path"], match["anchor"]
-        if target in {"", "index.html"}:
-            page = DOCS / "index.md"
-        elif target.endswith("/"):
-            page = DOCS / target / "index.md"
-        elif target.endswith(".html"):
-            page = (DOCS / target).with_suffix(".md")
-        else:
-            wrong.append(f"{where}: {match[0]} is no page")
+        where, target, anchor = path.relative_to(ROOT), (match["path"] or "").strip("/"), match["anchor"]
+        if target.startswith(_NOT_PAGES):
             continue
+        if target.endswith(".html"):
+            wrong.append(f"{where}: {match[0]} has an address of Read the Docs, the app's has no `.html`")
+            continue
+        page = DOCS / f"{target}.md" if target else DOCS / "index.md"
+        if not page.is_file():
+            page = DOCS / target / "index.md"
         if not page.is_file():
             wrong.append(f"{where}: {match[0]} has no source {page.relative_to(ROOT)}")
         elif anchor:

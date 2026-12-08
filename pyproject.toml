@@ -272,7 +272,8 @@ mcp = [
 ]
 
 [project.urls]
-Homepage = "https://wetterdienst.readthedocs.io/"
+Homepage = "https://wetterdienst.eobs.org/"
+Documentation = "https://wetterdienst.eobs.org/docs"
 Issues = "https://github.com/earthobservations/wetterdienst/issues"
 Releases = "https://github.com/earthobservations/wetterdienst/releases"
 Repository = "https://github.com/earthobservations/wetterdienst"
@@ -317,14 +318,6 @@ dev = [
 docs = [
     # reads the source statically for the API reference of the app (docs/_gen/api_reference.py, GH-3419)
     "griffe>=2.4.1",
-    "myst-nb-json>=0.1.3",
-    "myst-nb>=1.2.0",
-    "myst-parser>=4.0.1",
-    "sphinx-autobuild>=2024.10.3",
-    "sphinx-autodoc2>=0.5.0",
-    "sphinx-book-theme>=1.1.4",
-    "sphinx-copybutton>=0.5.2",
-    "sphinx>=8.1.3",
 ]
 
 [tool.poe.tasks]
@@ -338,15 +331,9 @@ lint = ["lint:fmt", "lint:lint"]
 unused = "uv run deptry src/wetterdienst"
 vulnerable = "uv audit"
 zizmor = "uv run zizmor ."
-# docs -- the same build Read the Docs runs, which is sphinx against docs/conf.py. There is no
-# Makefile in docs/, so `make html` had nothing to make
-docs = "uv run --group docs sphinx-build --builder html docs docs/_build/html"
-# the external links of the pages, with the notebooks not executed. Needs the internet, so it is not part of any test
-"docs:linkcheck" = "uv run --group docs sphinx-build --builder linkcheck -D nb_execution_mode=off docs docs/_build/linkcheck"
 # the pages of the documentation that the code makes (the API reference, the parameter glossary, the tables of the
 # extensions), as Markdown for the app, in .docs-generated/ (git-ignored). Needs no network (GH-3419)
 "docs:generate" = "uv run --group docs python docs/_gen/generate.py"
-"docs:clean" = "uv run python -c \"import shutil; shutil.rmtree('docs/_build', ignore_errors=True)\""
 "test:parallel" = "uv run pytest -vvv --numprocesses=auto -m 'not (explorer or cflake)'"
 "test:cflakes" = "uv run pytest -vvv -m cflake"
 # The offline selection, which `tests/conftest.py` holds to being offline by refusing non-local
@@ -584,9 +571,3 @@ omit = [
 # Cooldown: ignore releases younger than this, so freshly published (and possibly
 # yanked or broken) versions never enter the lockfile.
 exclude-newer = "3 days"
-
-# The docs build needs Python 3.11.5 or later: every soupsieve release that fixes its advisories
-# (GHSA-7g44-g9rc-x53w, GHSA-6655-6qjp-jx7x, GHSA-mmhr-3c5m-f64f) does, and the package itself
-# stays on `>=3.11` (GH-4130)
-[tool.uv.dependency-groups]
-docs = { requires-python = ">=3.11.5" }

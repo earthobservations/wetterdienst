@@ -122,7 +122,7 @@ class Info:
         self.version = __version__
         self.authors = _read_authors(__appname__)
         self.repository = "https://github.com/earthobservations/wetterdienst"
-        self.documentation = "https://wetterdienst.readthedocs.io"
+        self.documentation = "https://wetterdienst.eobs.org/docs"
 
     @property
     def cache_dir(self) -> Path:
