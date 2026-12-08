@@ -229,6 +229,12 @@ Types of changes:
   only repeated the name): 44,288 characters in all where they were 47,966. No type, default,
   bound or description changed. REST and its OpenAPI document keep them
   (GH-4318)
+- The `timestamp` of the MCP tools `values`, `statistics`, `interpolate`, `summarize` and
+  `stations` says the window in 206 characters, not 373: the ISO 8601 forms, that a date covers all
+  it names and a day all its readings, and UTC unless an offset is given. It no longer says that
+  each end of a range may carry its own offset or that the window of a day, month or year is the
+  UTC one. The tools' input schemas are 40,309 characters in all, not 41,144; no type, default or
+  validation changed. REST and its OpenAPI document keep the text (GH-4318)
 - `interpolate` and `summarize` in the library rank and count only the stations whose list record
   reaches the window, as REST and MCP did: a station in reach whose list ends before the window (by
   more than the request's `station_window_end_buffer`, 2 days up to daily) no longer counts as

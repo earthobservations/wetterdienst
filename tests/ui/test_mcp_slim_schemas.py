@@ -1455,10 +1455,13 @@ def test_the_titles_are_taken_out_of_every_schema_but_not_out_of_names_or_data()
 
 
 def test_the_input_schemas_of_the_tools_have_the_size_measured() -> None:
-    """The input schemas as compact JSON: 44,288 characters without titles, 41,144 without the `null` members too."""
+    """The input schemas as compact JSON: 44,288 characters without titles, 41,144 without the `null` members too.
+
+    40,309 once the `timestamp` of five tools is the short text (GH-4318).
+    """
     sizes = {
         name: len(json.dumps(tool.input_schema, separators=(",", ":"), ensure_ascii=False))
         for name, tool in _tools().items()
     }
     # a change is a text or an option added or removed: read it, and measure again
-    assert sum(sizes.values()) == 41_144, sizes
+    assert sum(sizes.values()) == 40_309, sizes
