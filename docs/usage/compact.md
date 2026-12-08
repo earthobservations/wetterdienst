@@ -1316,12 +1316,12 @@ every free field (an id, a code, a label, a licence, a warning) come back as the
 
 | Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| a scan with no cell (`KONRAD3D_20261115T222000.xml`) | 1,514 | 886 | -41 % |
-| 1 cell (`real_cells_scan(1)`) | 5,351 | 3,155 | -41 % |
-| 2 cells (`real_cells_scan(2)`: the two real cells, ids 1 and 2) | 9,367 | 5,062 | -46 % |
-| 20 cells (`real_cells_scan(20)`) | 80,065 | 38,038 | -52 % |
-| 100 cells | 394,307 | 185,012 | -53 % |
-| 20 cells with `track=false` | 37,395 | 24,163 | -35 % |
+| a scan with no cell (`KONRAD3D_20261115T222000.xml`) | 1,513 | 886 | -41 % |
+| 1 cell (`real_cells_scan(1)`) | 5,350 | 3,155 | -41 % |
+| 2 cells (`real_cells_scan(2)`: the two real cells, ids 1 and 2) | 9,366 | 5,062 | -46 % |
+| 20 cells (`real_cells_scan(20)`) | 80,064 | 38,038 | -52 % |
+| 100 cells | 394,306 | 185,012 | -53 % |
+| 20 cells with `track=false` | 37,394 | 24,163 | -35 % |
 | 20 cells with `track=false` and `geometry=centroid` | 15,315 | 4,188 | -73 % |
 | a place that has no cell (`no-storm-cells-for-place`) | 1,723 | 1,067 | -38 % |
 
@@ -1422,14 +1422,14 @@ same bytes, the warnings of the call included.
 
 | Call (a stub of the listing of DWD, every 6 hours) | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| no run | 1,254 | 656 | -48 % |
-| 8 runs (the case `issues-mosmix-hamburg` of the benchmark) | 1,533 | 808 | -47 % |
-| 24 runs | 2,094 | 1,114 | -47 % |
-| 100 runs | 4,755 | 2,560 | -46 % |
-| 1,000 runs | 36,256 | 19,662 | -46 % |
+| no run | 1,253 | 656 | -48 % |
+| 8 runs (the case `issues-mosmix-hamburg` of the benchmark) | 1,532 | 808 | -47 % |
+| 24 runs | 2,093 | 1,114 | -47 % |
+| 100 runs | 4,754 | 2,560 | -46 % |
+| 1,000 runs | 36,255 | 19,662 | -46 % |
 
 (characters, as a tool's structured content has them: `{"result": <the JSON>}` and `{"result": <text>}`. The header is most of a
-short answer: with no run the JSON, which is its `metadata` block, is 1,254 characters and the text 656.)
+short answer: with no run the JSON, which is its `metadata` block, is 1,253 characters and the text 656.)
 
 ## Reading it
 
