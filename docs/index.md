@@ -2,7 +2,7 @@
 
 Wetterdienst gives you weather, climate and hydrology data from 22 national services through one request
 model. Use it from Python, on the command line, over REST and MCP, or in the
-[web app](https://wetterdienst.eobs.org/). One way to find a station, one way to ask for values, one shape of
+[web app](web-app/index.md). One way to find a station, one way to ask for values, one shape of
 result.
 
 ![Warming stripes for Hohenpeißenberg, Germany: one stripe per year from 1781 to 2025, blue for cold years and red for warm ones](assets/readme-stripes.png)
@@ -11,6 +11,13 @@ Hohenpeißenberg, Germany, 1781 to 2025: the mean air temperature of each year. 
 station with the [climate stripes of the web app](https://wetterdienst.eobs.org/stripes).
 
 **Global warming is not an opinion.** *Erderwärmung ist keine Meinung.*
+
+## Two ways in
+
+- **[Web app](web-app/index.md)**: pick a station on a map, read a forecast, draw climate stripes and download data at
+  [wetterdienst.eobs.org](https://wetterdienst.eobs.org/), with no code. One page for each tool, and how to run your own.
+- **[Library & API](usage/quickstart.md)**: the same data from Python, the command line, REST and MCP. It starts with
+  an install and a first request, below.
 
 ## Install and make a first request
 
@@ -114,7 +121,35 @@ and whom we thank in the [README](https://github.com/earthobservations/wetterdie
 
 ```{toctree}
 :hidden:
+:caption: Tools
+:section: Web app
+
+web-app/forecast.md
+web-app/explorer.md
+web-app/climate-stripes.md
+web-app/radar.md
+web-app/history.md
+web-app/map.md
+web-app/heavy-rainfall.md
+web-app/query.md
+```
+
+```{toctree}
+:hidden:
+:caption: The app
+
+Overview <web-app/index.md>
+web-app/ask-the-weather.md
+web-app/search-and-settings.md
+web-app/reference-pages.md
+web-app/embedding.md
+web-app/run-your-own.md
+```
+
+```{toctree}
+:hidden:
 :caption: Get started
+:section: Library & API
 
 usage/quickstart.md
 usage/concepts.md
@@ -132,7 +167,6 @@ usage/station_ids.md
 usage/units.md
 usage/export.md
 usage/large-requests.md
-usage/app.md
 ```
 
 ```{toctree}
@@ -146,13 +180,6 @@ usage/restapi.md
 usage/mcp.md
 usage/settings.md
 usage/compact.md
-```
-
-```{toctree}
-:hidden:
-:caption: Data
-
-data/index.md
 ```
 
 ```{toctree}
@@ -174,4 +201,12 @@ usage/migrating.md
 changelog.md
 contribution/index.md
 license.md
+```
+
+```{toctree}
+:hidden:
+:caption: Data
+:section: Data
+
+data/index.md
 ```

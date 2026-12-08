@@ -22,6 +22,25 @@ describe('the old addresses of the documentation', () => {
     expect(docsRedirect(path)).toBe(to)
   })
 
+  // the one page of the web app was divided among the pages of the Web app section (GH-4672): its address, as Read the Docs sent it and as the
+  // app had it, is the overview, which leads an old anchor on to the page that has the heading now (`docs-moved.test.ts`)
+  it.each([
+    ['/docs/usage/app', '/docs/web-app'],
+    ['/docs/usage/app.html', '/docs/web-app'],
+    ['/docs/usage/app.html?highlight=cors', '/docs/web-app'],
+    ['/docs/usage/app.md', '/docs/web-app.md'],
+  ])('sends the page that was divided, %s, to %s', (path, to) => {
+    expect(docsRedirect(path)).toBe(to)
+  })
+
+  it.each([
+    '/docs/usage/application',
+    '/docs/usage/app/extra',
+    '/docs/web-app',
+  ])('leaves %s alone, which is not that page', (path) => {
+    expect(docsRedirect(path)).toBeNull()
+  })
+
   it.each([
     '/docs/genindex.html',
     '/docs/search.html',

@@ -8,6 +8,7 @@ import { isSearchIndex, searchDocs } from '../../app/utils/docs-search'
 import { buildDocs } from '../../modules/docs/build'
 import { docsPaths } from '../../modules/docs/paths'
 import { LLMS_SITE } from '../../shared/utils/docs-llms'
+import { docsMovedAddress, MOVED_PAGES } from '../../shared/utils/docs-moved'
 import { docsRedirect } from '../../shared/utils/docs-redirects'
 
 // What the documentation needs to stand alone (GH-3419), held to the real `docs/`: the search's index of its sections and what the queries people
@@ -40,6 +41,58 @@ describe('the old addresses', () => {
   })
 })
 
+// `docs/usage/app.md` was divided among the pages of the Web app section (GH-4672). Its headings, with the ids the page gave them (the ids Sphinx gave
+// them are the same: none differs, so there is no alias), as the last version of the page had them; the server sends the page to the overview, and the
+// page of the documentation leads each anchor on to the page that has the heading now
+const OLD_APP_IDS = [
+  'web-app',
+  'what-is-in-it',
+  'weather-warnings',
+  'large-selections',
+  'embed-the-forecast-on-another-site',
+  'the-forecast-in-a-frame',
+  'the-forecast-as-an-image',
+  'run-your-own',
+  'search-engines',
+  'rate-limit',
+  'who-the-client-is',
+  'other-origins-cors',
+  'what-the-app-serves-itself',
+]
+
+describe('the page that was divided, usage/app', () => {
+  const idsOf = (route: string) => new Set(result.pages.find(page => page.route === route)?.ids)
+
+  it('is gone as a page, and its address and `.html` are the overview, whose `.md` the server has', () => {
+    expect(result.pages.some(page => page.route === '/docs/usage/app')).toBe(false)
+    expect(docsRedirect('/docs/usage/app')).toBe('/docs/web-app')
+    expect(docsRedirect('/docs/usage/app.html')).toBe('/docs/web-app')
+    expect(existsSync(join(site, 'public', 'docs', 'web-app.md'))).toBe(true)
+  })
+
+  it.each(OLD_APP_IDS)('leads #%s to a heading that a page has, from the address the server sent it to and from the old one', (id) => {
+    for (const path of ['/docs/usage/app', '/docs/web-app']) {
+      const address = docsMovedAddress(path, `#${id}`)
+      // an anchor that the overview has itself stays on it: no address is made for it from there
+      const [route, anchor] = (address ?? `/docs/web-app#${id}`).split('#') as [string, string | undefined]
+      expect(idsOf(route).size, `${path}#${id} -> ${address}`).toBeGreaterThan(0)
+      if (anchor !== undefined)
+        expect(idsOf(route).has(anchor), `${path}#${id} -> ${address}`).toBe(true)
+    }
+  })
+
+  it('has every anchor of the table as an id of the old page, and none that the overview has itself', () => {
+    for (const moved of MOVED_PAGES) {
+      expect(Object.keys(moved.anchors).filter(id => !OLD_APP_IDS.includes(id))).toEqual([])
+      expect(Object.keys(moved.anchors).filter(id => idsOf(moved.to).has(id)), moved.from).toEqual([])
+    }
+  })
+
+  it('keeps every id of the old page that the overview still has', () => {
+    expect(OLD_APP_IDS.filter(id => !idsOf('/docs/web-app').has(id) && docsMovedAddress('/docs/web-app', `#${id}`) === null)).toEqual([])
+  })
+})
+
 describe('llms.txt', () => {
   // the pages, which are the lines before the section that names the repository
   const links = () => [...read('llms', 'llms.txt').split('\n## Source')[0]!.matchAll(/^- \[([^\]]+)\]\(([^)]+)\)/gm)].map(match => ({ title: match[1]!, url: match[2]! }))
@@ -67,7 +120,8 @@ describe('llms.txt', () => {
   it('is grouped as the sidebar is, with a one-line description for the pages that have one', () => {
     const text = read('llms', 'llms.txt')
     const groups = [...text.matchAll(/^## (.+)$/gm)].map(match => match[1])
-    expect(groups).toEqual([...result.navigation.map(group => group.caption), 'Source'])
+    // (a group of a part of the documentation is `Web app: Tools`)
+    expect(groups).toEqual([...result.navigation.map(group => group.section && group.section !== group.caption ? `${group.section}: ${group.caption}` : group.caption), 'Source'])
     expect(text).toContain(`[Docker](${LLMS_SITE}/docs/usage/docker.md): `)
   })
 
@@ -121,8 +175,8 @@ describe('the index of the sections', () => {
     ['station ids', '/docs/usage/station_ids'],
     ...(generated ? [['frost days', '/docs/data/parameters#count_days_frost'] as [string, string]] : []),
     ['mcp', '/docs/usage/mcp'],
-    ['rate limit', '/docs/usage/app#rate-limit'],
-    ['cors', '/docs/usage/app#other-origins-cors'],
+    ['rate limit', '/docs/web-app/run-your-own#rate-limit'],
+    ['cors', '/docs/web-app/run-your-own#other-origins-cors'],
     ['migrating', '/docs/usage/migrating'],
   ])('finds %s first at %s', (query, first) => {
     const loaded = index()

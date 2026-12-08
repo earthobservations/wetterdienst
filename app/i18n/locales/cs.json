@@ -378,7 +378,7 @@
       "support": "Nahlásit chybu, navrhnout funkci nebo podpořit projekt",
       "impressum": "Kdo tento web provozuje a jak ho kontaktovat",
       "privacy": "Co návštěva zaznamenává a proč",
-      "docs": "Jak používat knihovnu pro Python, příkazový řádek a API",
+      "docs": "Jak používat webovou aplikaci, knihovnu pro Python, příkazový řádek a API",
       "github": "Kód, hlášení chyb a pull requesty",
       "pypi": "Nainstalovat knihovnu pro Python pomocí pip"
     },

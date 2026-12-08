@@ -71,11 +71,15 @@ describe('the tab bar of the narrow layout', () => {
       expect(tools.map(link => link.getAttribute('href'))).toEqual(['/', '/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query', '/settings#bar'])
     })
 
-    it('has the documentation in the project\'s section as a page of the app, the code and the package as outside links (GH-3419)', async () => {
+    it('has the documentation in the reference part, once, as a page of the app, and the code and the package as outside links in the project\'s (GH-3419, GH-4672)', async () => {
       const sheet = await openSheet()
-      const project = [...sheet.querySelectorAll('section')[2]!.querySelectorAll('a')]
-      expect(project.map(link => link.getAttribute('href'))).toEqual(['/about', '/support', '/settings', '/docs', 'https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst'])
-      const docs = project.find(link => link.getAttribute('href') === '/docs')!
+      const sections = [...sheet.querySelectorAll('section')]
+      const reference = [...sections[1]!.querySelectorAll('a')]
+      expect(reference.map(link => link.getAttribute('href'))).toEqual(['/providers', '/glossary', '/measurement', '/methods', '/api', '/docs'])
+      const project = [...sections[2]!.querySelectorAll('a')]
+      expect(project.map(link => link.getAttribute('href'))).toEqual(['/about', '/support', '/settings', 'https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst'])
+      expect([...sheet.querySelectorAll('a')].filter(link => link.getAttribute('href') === '/docs')).toHaveLength(1)
+      const docs = reference.find(link => link.getAttribute('href') === '/docs')!
       expect(docs.textContent!.trim()).toBe('Documentation')
       // a page of the app: it opens in the tab, with no arrow of a link that leaves
       expect(docs.getAttribute('target')).toBeNull()

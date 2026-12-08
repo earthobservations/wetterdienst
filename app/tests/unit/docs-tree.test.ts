@@ -140,33 +140,56 @@ describe('all of docs/', () => {
         expect(foreign.map(match => `${page.file}: ${match[1] ?? match[2]}`)).toEqual([])
       }
       expect(existsSync(join(root, '.docs-build', 'llms', 'llms-full.txt'))).toBe(true)
-      // the sidebar is the toctrees' captions: the six groups, every page of the collection once, the file the server publishes the same
-      expect(navigation.map(group => group.caption)).toEqual(['Get started', 'Guides', 'Reference', 'Data', 'Run and fix', 'Project'])
+      // the sidebar is the toctrees' captions: the home's own group, the two groups of the Web app, the five of the Library & API and Data, every page of
+      // the collection once, the file the server publishes the same (the sections are what the sidebar puts its headings over, GH-4672)
+      expect(navigation.map(group => group.caption)).toEqual(['Wetterdienst', 'Tools', 'The app', 'Get started', 'Guides', 'Reference', 'Run and fix', 'Project', 'Data'])
+      expect(navigation.map(group => group.section)).toEqual([undefined, 'Web app', 'Web app', ...Array.from({ length: 5 }).fill('Library & API'), 'Data'])
       const listed = walkOrder(navigation).map(page => page.path)
       expect(new Set(listed).size).toBe(listed.length)
       expect(listed.toSorted()).toEqual(pages.map(page => page.route).toSorted())
       expect(JSON.parse(readFileSync(join(root, '.docs-build', 'public', 'docs-navigation.json'), 'utf8'))).toEqual(navigation)
-      expect(navigation[0]!.children.map(node => [node.title, node.path])).toEqual([
-        ['Wetterdienst', '/docs'],
+      const titles = (caption: string) => navigation.find(group => group.caption === caption)!.children.map(node => [node.title, node.path])
+      expect(titles('Wetterdienst')).toEqual([['Wetterdienst', '/docs']])
+      expect(titles('Get started')).toEqual([
         ['Quickstart', '/docs/usage/quickstart'],
         ['Concepts', '/docs/usage/concepts'],
         ['Choose your surface', '/docs/usage'],
       ])
-      // the placement the toctrees give: the web app a guide, the library's index "Generated reference", the data overview "Providers at a glance",
+      // the Web app: a page for each tool, then the pages of the app that are none, the overview first under the title "Overview"; the old page `usage/app` is gone from the Guides
+      expect(titles('Tools')).toEqual([
+        ['Forecast', '/docs/web-app/forecast'],
+        ['Explorer', '/docs/web-app/explorer'],
+        ['Climate stripes', '/docs/web-app/climate-stripes'],
+        ['Radar', '/docs/web-app/radar'],
+        ['History', '/docs/web-app/history'],
+        ['Map', '/docs/web-app/map'],
+        ['Heavy rainfall', '/docs/web-app/heavy-rainfall'],
+        ['Query', '/docs/web-app/query'],
+      ])
+      expect(titles('The app')).toEqual([
+        ['Overview', '/docs/web-app'],
+        ['Ask the weather', '/docs/web-app/ask-the-weather'],
+        ['Search and settings', '/docs/web-app/search-and-settings'],
+        ['Reference pages', '/docs/web-app/reference-pages'],
+        ['Embedding', '/docs/web-app/embedding'],
+        ['Run your own', '/docs/web-app/run-your-own'],
+      ])
+      expect(pages.some(page => page.route === '/docs/usage/app')).toBe(false)
+      expect(titles('Guides').map(([, path]) => path)).not.toContain('/docs/usage/app')
+      // the placement the toctrees give: the library's index "Generated reference", the data overview "Providers at a glance",
       // and Data's own page first in its group, marked as such so that the sidebar can name it "Overview"
-      const titles = (caption: string) => navigation.find(group => group.caption === caption)!.children.map(node => [node.title, node.path])
-      expect(titles('Guides')).toContainEqual(['Web app', '/docs/usage/app'])
-      expect(titles('Reference')).not.toContainEqual(['Web app', '/docs/usage/app'])
       expect(titles('Reference')).toContainEqual(['Generated reference', '/docs/library'])
-      expect(navigation[3]!.children.slice(0, 2)).toEqual([{ title: 'Data', path: '/docs/data', own: true }, { title: 'Providers at a glance', path: '/docs/data/overview' }])
+      expect(navigation[8]!.children.slice(0, 2)).toEqual([{ title: 'Data', path: '/docs/data', own: true }, { title: 'Providers at a glance', path: '/docs/data/overview' }])
       // the group that is open for the home, a page of usage, a network and a resolution
       const chain = (path: string) => openChain(navigation, path)
       expect(chain('/docs')).toEqual({ group: 0, ancestors: [] })
-      expect(chain('/docs/usage/restapi')).toEqual({ group: 2, ancestors: [] })
-      expect(chain('/docs/usage/docker')).toEqual({ group: 4, ancestors: [] })
-      expect(chain('/docs/data/provider/dwd/observation')).toEqual({ group: 3, ancestors: ['/docs/data/provider', '/docs/data/provider/dwd'] })
+      expect(chain('/docs/web-app/map')).toEqual({ group: 1, ancestors: [] })
+      expect(chain('/docs/web-app')).toEqual({ group: 2, ancestors: [] })
+      expect(chain('/docs/usage/restapi')).toEqual({ group: 5, ancestors: [] })
+      expect(chain('/docs/usage/docker')).toEqual({ group: 6, ancestors: [] })
+      expect(chain('/docs/data/provider/dwd/observation')).toEqual({ group: 8, ancestors: ['/docs/data/provider', '/docs/data/provider/dwd'] })
       expect(chain('/docs/data/provider/dwd/observation/daily')).toEqual({
-        group: 3,
+        group: 8,
         ancestors: ['/docs/data/provider', '/docs/data/provider/dwd', '/docs/data/provider/dwd/observation'],
       })
       // each id Sphinx gave a heading of these pages is one the app page has, or an alias that leads to one: a deep link out there lands

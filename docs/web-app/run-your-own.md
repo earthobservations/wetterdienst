@@ -1,0 +1,172 @@
+# Run your own
+
+The app needs a backend. The simplest is the Docker image of each, from the registry of the project, on a network
+of their own so that the app can reach the backend by its name:
+
+```bash
+docker network create wetterdienst
+docker run -d --network wetterdienst --name backend ghcr.io/earthobservations/wetterdienst
+docker run -d --network wetterdienst --name app --publish=4000:4000 \
+    --env NUXT_API_BASE=http://backend:7890/api \
+    ghcr.io/earthobservations/wetterdienst-app
+```
+
+The app is then at <http://localhost:4000>. `NUXT_API_BASE` is the backend's `/api` (or `/api/v1`) URL, as the
+app's server reaches it: only the server reads it (no page carries it), the browser only talks to the app, which
+proxies `/api`, `/openapi.json` and the [MCP endpoint](../usage/mcp.md) `/mcp/v1` to the backend (the interactive API reference,
+at `/docs/rest-api/reference`, is a page of the app that reads the `/openapi.json`).
+The image of the backend listens on port 7890, see [Docker](../usage/docker.md). Every other option below is an environment
+variable too, read when the server starts: no rebuild.
+
+```{note}
+`NUXT_API_BASE` was `NUXT_PUBLIC_API_BASE` before the backend URL became private. The old name is still read when
+`NUXT_API_BASE` is not set, and the server logs a warning when it starts; it will be removed in a future release.
+Rename the variable in your deployment, the value stays the same.
+```
+
+From a checkout of the repository, Docker Compose builds both and reloads them when the sources change:
+
+```bash
+docker compose --profile full up       # backend on port 7890 and app on port 4000
+docker compose --profile backend up    # the backend alone
+docker compose --profile app up        # the app alone
+```
+
+The ports are published on `127.0.0.1`; `WETTERDIENST_BIND_HOST=0.0.0.0` in front of the command
+opens them to the network, see [Docker](../usage/docker.md#docker-compose).
+
+Without Docker, the backend is `wetterdienst restapi` (it listens on port 7890) and the app is run with Node 26 and
+pnpm from the `app` directory (`pnpm install`, then `pnpm dev` for a development server or `pnpm build` and
+`pnpm preview`):
+
+```bash
+cd app
+pnpm install
+pnpm dev    # port 4000 on localhost, looking for the backend at http://localhost:7890/api
+```
+
+The app is written against TypeScript 7 (`pnpm typecheck` runs `tsc` on the `.ts` code), but TypeScript 7 has no
+classic JavaScript API, which `vue-tsc`, typescript-eslint and `openapi-typescript` still load. Each of them gets
+TypeScript 6.0.3 as a dependency of its own (`app/.pnpmfile.cjs`), and `pnpm typecheck` checks the `.vue` files with
+`vue-tsc` on that copy. An editor's Vue language server needs the classic API too: point its TypeScript at the 6.0.3
+copy (in VS Code, `typescript.tsdk` set to `app/node_modules/.pnpm/vue-tsc@<version>/node_modules/typescript/lib`),
+not at the workspace's TypeScript 7.
+
+The app looks for the backend at `http://localhost:7890/api` unless `NUXT_API_BASE` says otherwise.
+The development server (with Nuxt DevTools) listens on `localhost`; `HOST=0.0.0.0 pnpm dev` opens it to the network.
+
+The app is released on its own, with its own [changelog](https://github.com/earthobservations/wetterdienst/blob/main/CHANGELOG_APP.md),
+as a pair with the backend: run versions of the two that were released together, as an app that is older than its
+backend can fail on a request the backend has since changed.
+
+## Search engines
+
+The pages are drawn by script, so the server writes what a crawler or a link preview that runs none needs into the
+HTML it sends: the title, the description, the canonical link and the `og:` and `twitter:` tags of the path, and a
+`<noscript>` text with links to the pages, and `<html lang>`. The server writes them in the language the page will
+show: it picks it as the app does at startup, the language of the `wd_lang` cookie if the visitor chose one, else
+the first language of the `Accept-Language` header that the app has, else German. A request with no
+`Accept-Language` at all, as a crawler sends (a browser always sends one), gets English, the language of the page a
+crawler renders. One URL has one language for the HTML and for the page. `/sitemap.xml` lists
+the pages worth finding (the explorer, the forecast, the climate stripes, the API, the providers, the glossary, the measurement page, the
+project and legal pages, and the page of each provider) and `/robots.txt` names it; `/llms.txt` lists the pages of the documentation with a line
+each and `/llms-full.txt` holds them all as Markdown, both with this instance's own address (`NUXT_PUBLIC_SITE_URL`); the 4 MB of the second are sent as brotli or gzip to a client that accepts them. The page of a provider
+(`/providers/dwd`) has its own title and description; the server reads the list of providers from the backend's
+`/api/providers` and keeps it for an hour. While the backend cannot be reached it goes on with the list it read last;
+only a server that has read none since it started writes the generic head and lists the fixed pages only.
+`/widget` and `/settings` ask not to be indexed, and a path
+that ends in `.xml` or `.txt` and is none of the app's files is a 404. The addresses the documentation had at Read the Docs answer a 301:
+`/docs/usage/restapi.html` leads to `/docs/usage/restapi` (and `/docs/usage/index.html` to `/docs/usage`, the fragment kept by the browser),
+and what Sphinx published that the app has no page for (`genindex.html`, `search.html`, `py-modindex.html`, `_sources/`, `apidocs/`, `_static/`, `objects.inv`) leads to `/docs`.
+
+Both files, and the canonical links, use the address that `NUXT_PUBLIC_SITE_URL` gives, which is
+`https://wetterdienst.eobs.org` unless you set it. Set it to the address your instance is reached at
+(`https://weather.example.org`, no path) if it is open to search engines; the variable is read when the server
+starts, no rebuild.
+
+To verify the site in Google Search Console with the HTML-file method, set `NUXT_GOOGLE_SITE_VERIFICATION` to the
+name Google gives for the file (`google54ae9a07758f51bd`; a trailing `.html` is accepted). The server then answers
+`/google54ae9a07758f51bd.html` with the one line Google looks for, and nothing else; any other path, and every
+path while the variable is empty (the default), is answered as before. A value that is not `google` and lower-case
+hex is ignored, and the server logs a warning when it starts. The variable is read when the server starts, no
+rebuild. It is a setting and not a file of the build so that an instance does not serve the token of another's
+Google account.
+
+## Rate limit
+
+The server limits what costs something, per client. It counts the requests to
+
+- `/api/values`, `/api/stations`, `/api/interpolate`, `/api/summarize` and `/api/history`,
+  and any other route under `/api` that is not one of the catalogue routes below,
+- `/mcp` (a session is many small calls), and
+- `/_ghcn/*`, the app's own routes for NOAA's GHCN daily (the list of its stations for the map, which costs the
+  backend a 44 MB answer the first time, and the climate stripes' annual values and station lists, see below),
+- `/_search/*`, the stations and places the search finds by name (`GET /_search/stations`, matched in the GHCN and DWD measuring station lists the server keeps,
+  and `GET /_search/places`, which asks Photon; a key of the search is a request, so it is counted with the others),
+
+and answers the one past the limit with `429 Too Many Requests` and a problem of the kind
+`urn:wetterdienst:problem:rate-limited`, with `Retry-After` (seconds). It does not count the pages, the assets,
+`/docs` (the interactive API reference included) and `/openapi.json`, nor the catalogue routes that every page asks for: `/api/version`, `/api/settings`,
+`/api/providers`, `/api/coverage`, `/api/glossary`, `/api/auth` and `/api/health`. The routes count together, one
+limit for a client. The images of the Radar tool's frames (`/api/radar/frame`) are the exception: they are counted in a bucket
+of their own, in the same window, with a larger limit (`NUXT_RATE_LIMIT_FRAME_TOKENS`), since one page of the tool asks for 49 of them and
+the browser keeps them for an hour; the list of the frames (`/api/radar/frames`) is counted with the others.
+
+Every counted answer carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (when the window
+ends, in seconds since the epoch).
+
+| Variable | Default | |
+|---|---|---|
+| `NUXT_RATE_LIMIT_TOKENS` | `300` | Requests per client in a window |
+| `NUXT_RATE_LIMIT_WINDOW_SECONDS` | `300` | The window: 300 in 300 seconds is 60 a minute |
+| `NUXT_RATE_LIMIT_FRAME_TOKENS` | `1000` | Requests per client in a window for the radar's frame images, a bucket of their own |
+| `NUXT_RATE_LIMIT_ENABLED` | `true` | `false` switches the limit off |
+| `NUXT_RATE_LIMIT_CLIENT_IP_HEADER` | empty | See below |
+
+The count is kept in the memory of the server process: a restart resets it, and several instances count
+separately.
+
+### Who the client is
+
+By default the client is the **address of the connection**, the one thing a client cannot choose. That is right when
+users reach the app directly; behind a reverse proxy or a load balancer (and on some container networks) it
+is the proxy's address, and all users share one count.
+
+Name the header your proxy sets with `NUXT_RATE_LIMIT_CLIENT_IP_HEADER` (for instance `x-forwarded-for`,
+`x-real-ip`, `cf-connecting-ip`) and the app reads the client from it instead. **Only do so when every request
+reaches the app through that proxy, and the proxy sets the header itself.** Any client can write any header: if the
+app can be reached without the proxy, or the proxy passes on what the client sent, a client picks its own address
+and the limit is gone. A list (`x-forwarded-for: a, b, c`) is read from its end, the address the nearest proxy saw,
+so a proxy that appends is as good as one that overwrites, but one proxy only: with more in a chain, name the header
+the outermost one sets alone. A request without the header is counted under the address of the connection.
+
+A limit in the proxy in front of the app and the backend is the real protection: the app limits what passes through
+it, and a backend that is also reachable directly has no limit of its own.
+
+## Other origins (CORS)
+
+The app answers **no** `Access-Control-Allow-Origin` unless told to: only its own pages can read it. The app used to
+answer `*` on everything, which let any web page read the API through the app, and a local instance be read by every
+page its user visited.
+
+`NUXT_CORS_ALLOWED_ORIGINS` lists the origins whose pages may read the app, separated by commas
+(`https://dashboard.example,https://other.example`), and the app then answers them and their preflights. `*` is the
+old behaviour. **If a page of another origin reads your instance, set it, or that page gets a CORS error after the
+update.**
+
+## What the app serves itself
+
+Nothing the browser runs comes from a CDN. The query panel's DuckDB-wasm (about 35 MB, about 5 MB over the wire)
+and Swagger UI (about 1.6 MB) at `/docs/rest-api/reference` are files of the app (`/_nuxt/` and `/_swagger-ui/`), so the Content
+Security Policy allows no script or worker from any other origin, and no `'unsafe-eval'`. The icons are the app's
+own too (`/_nuxt_icon`), and so are the map's marker images (Leaflet's own). The app calls OpenStreetMap for map tiles
+and GitHub for the avatars on the About page, nothing else.
+
+The licences of the packages the browser is served (the copyright notices their MIT, BSD, ISC and Apache terms ask to
+go with the code) are one file, `/third-party-licenses.txt`, linked from the footer. The production build writes it
+from the packages the bundle holds, so it is in the Docker image and in the release tarball, and the development server
+answers a note in its place.
+
+The app does not forward the cookies or the `Authorization` of a client to the backend, on `/api` or on `/mcp`.
+The `/api` and `/mcp` proxies are for their own path of the backend and nothing else: a request whose path resolves
+to somewhere else (`/api/../health`, `/mcp/../health`) is a `404`, and the backend is not asked.

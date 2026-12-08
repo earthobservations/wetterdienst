@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EXTERNAL, inSection, PROJECT, REFERENCE } from '~/utils/sections'
+import { EXTERNAL, inSection, PROJECT, REFERENCE_MENU } from '~/utils/sections'
 
 // The navigation of the narrow layout (GH-3518): four tools as tabs at the foot of the window, where a thumb
 // reaches them, and a fifth that opens the rest (the home page, the tools, the reference, the project,
@@ -62,7 +62,9 @@ const sheetTools = computed(() => [
 ])
 // the page is one that has no tab and is found in the sheet: a tool that is not in the bar, the reference, the project
 // and the settings. The home page and the legal pages are not among them.
-const inSheet = computed(() => [...menuTools.value, ...REFERENCE, ...PROJECT].some(section => isCurrent(section.to)))
+// (a section that is under Reference too is listed there and not again under the project: the sheet lists it once)
+const projectSections = PROJECT.filter(section => !section.alsoIn?.includes('reference'))
+const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJECT].some(section => isCurrent(section.to)))
 </script>
 
 <template>
@@ -144,7 +146,7 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE, ...PROJECT].so
             {{ t('shell.reference') }}
           </h2>
           <ul class="grid grid-cols-1 gap-0.5">
-            <li v-for="section in REFERENCE" :key="section.key">
+            <li v-for="section in REFERENCE_MENU" :key="section.key">
               <NuxtLink :to="section.to" class="sheet-link" :aria-current="isCurrent(section.to) ? 'page' : undefined" @click="open = false">
                 <UIcon :name="section.icon" class="size-5 shrink-0 text-muted" />
                 {{ t(section.label) }}
@@ -157,7 +159,7 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE, ...PROJECT].so
             {{ t('shell.project') }}
           </h2>
           <ul class="grid grid-cols-1 gap-0.5">
-            <li v-for="section in PROJECT" :key="section.key">
+            <li v-for="section in projectSections" :key="section.key">
               <NuxtLink :to="section.to" class="sheet-link" :aria-current="isCurrent(section.to) ? 'page' : undefined" @click="open = false">
                 <UIcon :name="section.icon" class="size-5 shrink-0 text-muted" />
                 {{ t(section.label) }}

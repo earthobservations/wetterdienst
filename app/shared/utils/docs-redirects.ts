@@ -15,6 +15,11 @@
 // `Location` has none (RFC 9110, 10.2.2), and the page follows the ids Sphinx gave the headings (`aliases`).
 //
 // A path that is a page of Sphinx's and none of the app's (a page that was never there) gets the app's own 404 page at its address.
+//
+// A page that was divided among others (`docs-moved.ts`, GH-4672: `usage/app`) leads to the page that stands for it, with or without `.html`, and its `.md` to
+// that page's `.md`; the anchors it had are led on from there by the page of the documentation, since the server never sees them.
+
+import { MOVED_PAGES } from './docs-moved'
 
 /** The images of `docs/assets` that Sphinx published (`_images/` and `_static/`), which the app serves at `/_doc-assets/` */
 export const DOC_IMAGES: readonly string[] = ['interpolation.png', 'readme-stripes.png', 'summary.png', 'icon.svg']
@@ -28,8 +33,18 @@ interface Rule {
   to: (match: RegExpExecArray) => string
 }
 
+/** The pages that were divided among others: the page's address, `.html` and `.md` alike, is the page that stands for it */
+const MOVED_RULES: readonly Rule[] = MOVED_PAGES.flatMap((moved) => {
+  const below = moved.from.slice('/docs/'.length).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return [
+    { pattern: new RegExp(`^${below}(?:\\.html)?$`), to: () => moved.to },
+    { pattern: new RegExp(`^${below}\\.md$`), to: () => `${moved.to}.md` },
+  ]
+})
+
 /** In order: the first rule that matches decides */
 const RULES: readonly Rule[] = [
+  ...MOVED_RULES,
   // files of Sphinx with no counterpart
   { pattern: /^(?:genindex|search|py-modindex|404)\.html$/, to: () => HOME },
   { pattern: /^(?:objects\.inv|searchindex\.js|\.buildinfo)$/, to: () => HOME },

@@ -23,6 +23,19 @@ Types of changes:
   since only the position counts). Where the search of places fails or is off, the stations still
   answer, with a note that places are unavailable, instead of only the failure. (GH-4663)
 
+### Changed
+
+- `[Documentation]` The documentation has two parts under their own headings in the sidebar:
+  **Web app**, a page for each tool and one each for Ask the weather, Search and settings,
+  Reference pages, Embedding and Run your own, and **Library & API**, the rest, with Data shared.
+  The one page of the web app, `/docs/usage/app`, is divided among them; its address, its `.html`
+  and every anchor it had lead to the page that has the heading now. Each tool's intro is written
+  once, as `i18n/about/<tool>.<language>.md` in the 11 languages (the 10 besides English are
+  machine translations), and the tool's page includes the English one. (GH-4672)
+- `[Navigation]` The documentation is listed under Reference too (the header's list and the
+  Menu's reference part), with an icon of its own, and still in the footer. Its line now says that
+  it covers the web app as well. (GH-4672)
+
 ## [0.62.0] - 2026-12-08
 
 Paired with backend 0.204.0, which it needs for the Heavy-rainfall tool's choice of KOSTRA version

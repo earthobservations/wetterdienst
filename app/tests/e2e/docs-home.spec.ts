@@ -56,31 +56,50 @@ test.describe('the home of the documentation', () => {
   })
 })
 
-// The sidebar follows the toctrees of `docs/` (GH-3419): six groups named by their captions, each a button that opens and closes it, and only
-// the group of the page, with the pages on the way to it, is open
+// The sidebar follows the toctrees of `docs/` (GH-3419, GH-4672): the home, then the groups under the headings of their sections (Web app, Library & API,
+// Data), each group a button that opens and closes it, and only the group of the page, with the pages on the way to it, is open
 test.describe('the sidebar of the documentation', () => {
-  const GROUPS = ['Get started', 'Guides', 'Reference', 'Data', 'Run and fix', 'Project']
-  const SIDEBAR = 'aside nav[aria-label="Documentation"]'
-  /** The buttons that are the groups of the first level: the items with items below them of Nuxt UI's navigation, at its top */
-  const groupButtons = (page: Page) => page.locator(`${SIDEBAR} > ul > li[data-slot="itemWithChildren"] > button`)
+  const GROUPS = ['Tools', 'The app', 'Get started', 'Guides', 'Reference', 'Run and fix', 'Project', 'Data']
+  const SIDEBAR = 'aside [data-testid="docs-sidebar"]'
+  /** The buttons that are the groups of the first level: the items with items below them of Nuxt UI's navigation, at the top of each block */
+  const groupButtons = (page: Page) => page.locator(`${SIDEBAR} nav > ul > li[data-slot="itemWithChildren"] > button`)
 
-  test('has the six groups, in order, and opens "Get started" on the home', async ({ page }) => {
+  test('has the home, the groups in order under the headings of the Web app and the Library & API, and nothing open on the home', async ({ page }) => {
     await page.goto('/docs')
     const nav = page.locator(SIDEBAR)
 
     await expect(groupButtons(page)).toHaveText(GROUPS)
+    await expect(nav.locator('p')).toHaveText(['Web app', 'Library & API'])
     for (const group of GROUPS)
-      await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', group === 'Get started' ? 'true' : 'false')
-    await expect(nav.getByRole('link', { name: 'Choose your surface', exact: true })).toHaveAttribute('href', '/docs/usage')
+      await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', 'false')
     await expect(nav.getByRole('link', { name: 'Wetterdienst', exact: true })).toHaveAttribute('aria-current', 'page')
-    // the pages of the other groups are not in the page until their group is opened
+    // the pages of the groups are not in the page until their group is opened
     await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveCount(0)
+    await expect(nav.getByRole('link', { name: 'Forecast', exact: true })).toHaveCount(0)
+    await nav.getByRole('button', { name: 'Tools', exact: true }).click()
+    await expect(nav.getByRole('link', { name: 'Forecast', exact: true })).toHaveAttribute('href', '/docs/web-app/forecast')
+    await nav.getByRole('button', { name: 'Get started', exact: true }).click()
+    await expect(nav.getByRole('link', { name: 'Choose your surface', exact: true })).toHaveAttribute('href', '/docs/usage')
   })
 
-  test('names the sidebar and the table of contents, which are two navigations of the page', async ({ page }) => {
+  test('opens the group of a page of the Web app, and none of the Library & API', async ({ page }) => {
+    await page.goto('/docs/web-app/map')
+    const nav = page.locator(SIDEBAR)
+
+    for (const group of GROUPS)
+      await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', group === 'Tools' ? 'true' : 'false')
+    await expect(nav.getByRole('link', { name: 'Map', exact: true })).toHaveAttribute('aria-current', 'page')
+    // an old address of the web app's one page leads to the page that has the heading
+    await page.goto('/docs/usage/app#rate-limit')
+    await expect(page).toHaveURL(/\/docs\/web-app\/run-your-own#rate-limit$/)
+    await expect(nav.getByRole('button', { name: 'The app', exact: true })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('names a navigation for each part of the sidebar, and the table of contents, which are navigations of the page', async ({ page }) => {
     await page.goto('/docs/usage/restapi')
 
-    await expect(page.getByRole('navigation', { name: 'Documentation', exact: true })).toHaveCount(1)
+    for (const name of ['Wetterdienst', 'Web app', 'Library & API', 'Data'])
+      await expect(page.getByRole('navigation', { name, exact: true }), name).toHaveCount(1)
     await expect(page.getByRole('navigation', { name: 'On this page', exact: true })).toHaveCount(1)
   })
 
@@ -131,6 +150,7 @@ test.describe('the sidebar of the documentation', () => {
     await page.goto('/docs')
     const nav = page.locator(SIDEBAR)
 
+    await nav.getByRole('button', { name: 'Get started', exact: true }).click()
     await nav.getByRole('button', { name: 'Reference', exact: true }).click()
     await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
     await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'true')
@@ -224,7 +244,7 @@ test.describe('the page of a network', () => {
 
 test.describe('the app\'s pages link to their page of the documentation', () => {
   const cases: Array<[string, string]> = [
-    ['/explorer', '/docs/usage/app#what-is-in-it'],
+    ['/explorer', '/docs/web-app/explorer'],
     ['/glossary', '/docs/data/parameters'],
     ['/providers', '/docs/data/provider'],
     ['/providers/dwd', '/docs/data/provider/dwd'],

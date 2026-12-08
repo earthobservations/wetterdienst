@@ -285,7 +285,8 @@ export function llmsIndex(pages: readonly BuiltPage[], navigation: readonly Docs
   ]
   const listed = new Set<string>()
   for (const group of navigation) {
-    lines.push(`## ${group.caption}`, '')
+    // (the part of the documentation a group belongs to is in its heading: `Web app: Tools`, `Library & API: Guides`)
+    lines.push(`## ${group.section && group.section !== group.caption ? `${group.section}: ${group.caption}` : group.caption}`, '')
     for (const node of flatten(group.children)) {
       const page = byRoute.get(node.path)
       if (!page || listed.has(page.route))

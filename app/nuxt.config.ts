@@ -164,7 +164,7 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     // The rate limit of the server (`server/middleware/rate-limit.ts`, GH-3093). Every key is set at run time,
-    // by `NUXT_RATE_LIMIT_<KEY>` (see docs/usage/app.md): the limit and its window, which count the requests
+    // by `NUXT_RATE_LIMIT_<KEY>` (see docs/web-app/run-your-own.md): the limit and its window, which count the requests
     // that cost something (not the pages or the catalogue routes), and the header to read a client's address
     // from, which is none: the address of the connection, the only one a client cannot choose.
     rateLimit: {
@@ -204,7 +204,7 @@ export default defineNuxtConfig({
     public: {
       // The address the app is reached at, for what names the pages to the outside: the canonical link and `og:url` of
       // each page, the sitemap and `robots.txt` (`shared/utils/seo.ts`, GH-3497). Public, because the page writes the
-      // canonical link itself. The hosted instance's; an instance of its own sets `NUXT_PUBLIC_SITE_URL` (docs/usage/app.md).
+      // canonical link itself. The hosted instance's; an instance of its own sets `NUXT_PUBLIC_SITE_URL` (docs/web-app/run-your-own.md).
       siteUrl: DEFAULT_SITE_URL,
     },
   },

@@ -35,8 +35,8 @@ export function explorerForDocsPath(path: string, providers: readonly Provider[]
 
 /** The page of the documentation for each page of the app that has one */
 export const DOCS_PAGES = {
-  // the web app's page, at the heading under which its tools are described (the explorer is a row of that section's table)
-  explorer: '/docs/usage/app#what-is-in-it',
+  // the Explorer's page of the Web app section (its tool pages are `/docs/web-app/<tool>`)
+  explorer: '/docs/web-app/explorer',
   glossary: '/docs/data/parameters',
   providers: '/docs/data/provider',
 } as const

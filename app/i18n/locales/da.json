@@ -378,7 +378,7 @@
       "support": "Meld en fejl, ønsk en funktion eller støt projektet",
       "impressum": "Hvem der driver siden, og hvordan du kontakter dem",
       "privacy": "Hvad et besøg registrerer, og hvorfor",
-      "docs": "Brug Python-biblioteket, kommandolinjen og API'et",
+      "docs": "Brug webapplikationen, Python-biblioteket, kommandolinjen og API'et",
       "github": "Koden, issues og pull requests",
       "pypi": "Installer Python-biblioteket med pip"
     },

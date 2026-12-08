@@ -378,7 +378,7 @@
       "support": "Report a bug, ask for a feature or support the project",
       "impressum": "Who runs this site, and how to reach them",
       "privacy": "What a visit records, and why",
-      "docs": "How to use the Python library, the command line and the API",
+      "docs": "How to use the web app, the Python library, the command line and the API",
       "github": "The code, the issues and the pull requests",
       "pypi": "Install the Python library with pip"
     },

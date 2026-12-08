@@ -369,7 +369,7 @@ released after step 3, never in the same PR as the backend.
   `gh release create app-vX.Y.Z --title "App vX.Y.Z" --notes-file <scratch file>` (starts `app-release.yml`, which
   attaches `app-vX.Y.Z.tar.gz`). The notes say it is paired with backend 1.0.0.
 - [ ] `ghcr.io/earthobservations/wetterdienst-app:X.Y.Z` and `:X.Y` exist, and `compose.yml --profile full` (or the
-  `docker run` pair in `docs/usage/app.md`) starts the two images against each other.
+  `docker run` pair in `docs/web-app/run-your-own.md`) starts the two images against each other.
 - [ ] The app image is attested: `gh attestation verify oci://ghcr.io/earthobservations/wetterdienst-app:X.Y.Z
   --repo earthobservations/wetterdienst` succeeds.
 - [ ] Railway deploys from `main` by itself (see "Railway Deployment"); check that `https://wetterdienst.eobs.org`

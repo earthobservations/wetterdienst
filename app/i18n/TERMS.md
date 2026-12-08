@@ -260,6 +260,21 @@ meant to be understood, not to be the last word, and **a review by a native spea
   (`Oorten sünd jüst nich verfögbor.`), `Stationen warrt söcht …`, `Oorten warrt söcht …` (`ask.placeSearching`, which was `Öörd warrt söcht …` and now
   agrees with `shell.placesGroup`) and `Stationen leten sik jüst nich söken.`; `lb` `Statioune gi gesicht …` and `wat s de wiels`; `pl` and `cs` the
   group `Stacje DWD` / `Stanice DWD` and the line `Stacja {id}` / `Stanice {id}` that has no "DWD" or "ID" in it.
+- **Machine-made**: the intro of each of the eight tools (`i18n/about/<tool>.<locale>.md`, 88 files, GH-4672: what the tool shows, an
+  example and two to four questions, loaded by `utils/tool-intros.ts`) was written in English by Claude from the About texts of the app
+  and the documentation, and translated by a language model (Claude) into **all ten locales besides `en`**, `de` included, and no person
+  has read them. `tests/unit/tool-intros.test.ts` holds each to the English one for its links, its code and its number of questions, not
+  for its words. Least certain: in every language the words for the radar's "skill" of a nowcast (`radar.*`: `Güte`, `destreza`, `abilità`,
+  `zdatnost`, `dygtigheden`), for a forecast "run" (`forecast.*`: `cycle`, `ciclo`, `běh`, `kørsel`, `Modelllaaf`, `przebieg`; `nl` leaves
+  `run`) and for the chip of the map; `de` `Bemessungsregen` and `Datenbetrachter`, `Starkregen gibt … an`; `fr` `précipitation de projet`,
+  `Les Fortes pluies donnent …`, `barbules`; `es` `desviaciones típicas`, `balsas de retención`; `it` `fognature`, `Incorporare` (the link
+  text of Embedding); `pl` `opad miarodajny`, `deszcz 100-letni`, `Duże wybory` and `cs` `Velké výběry` (the link text of the Explorer's
+  Large selections), `cs` `V Berlin` (the place name is not declined), `cs` `Sumarizace`; `nl` `de Verwachting` for the tool; `da` `Udsigt`
+  and `dimensioneringsnedbør`; `de-hh` `Datenwieser`, `Weertendetails`, `Slöög` (a loop), `Sietstweert`, `Seekerheitstoslag`, `Reedschap`
+  and `nich inbuut` (not implemented); `lb` `Datebetrachter`, `Schleef`, `Widderkéierperiod`, `Sécherheetszuschlag`, `Androg`, `Ufro-Säit`.
+  The headings of the example (`Beispiel`, `Bispill`, `Beispill`) are in none of the catalogs.
+  The line of the documentation (`shell.desc.docs`) now names the web app first ("How to use the web app, the Python library, …"), written by the same model in
+  all ten locales: least certain `de` and `de-hh` `Web-App`, `it` `app web` and `pl` `aplikacji internetowej`, which the catalogs have no word for.
 - **Machine-made**: the sentences every tool shows where its result will be (`toolPlaceholder.*`, `history.noneFound`) and the
   titles of the setup cards (`cardTitle.*`, `parameterSelection.title`, GH-3850) were written by a language model (Claude)
   in **all ten locales besides `en`**, `de` included, and no person has read them. Least certain: `de-hh` `Oort un Tietruum`

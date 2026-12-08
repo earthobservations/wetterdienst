@@ -134,7 +134,7 @@ without an account. What that means for the data:
   downloaded once per lifetime however many ask; WSV's values and EA's station lookups are downloaded for each question.
   The server sends no `Cache-Control` for values and stations; see [Caching](../../usage/restapi.md#caching).
 - **It limits what costs something.** The web app counts requests per client (300 in 300 seconds by default, see
-  [Rate limit](../../usage/app.md#rate-limit)); there is no limit that follows a provider's own limit.
+  [Rate limit](../../web-app/run-your-own.md#rate-limit)); there is no limit that follows a provider's own limit.
 - **It holds the keys of the four providers that need one**, and keeps serving them. Read from its public
   `/api/coverage` on 2026-11-06 (that list is `/api/providers` now), `aemet`, `knmi`, `metoffice` and `metno` report `configured: true` there. Whether that
   is within their terms was put to KNMI and CEDA in November 2026: KNMI answered on 2026-11-09 that the instance's use

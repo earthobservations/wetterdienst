@@ -378,7 +378,7 @@
       "support": "Informar de un error, pedir una función o apoyar el proyecto",
       "impressum": "Quién gestiona este sitio y cómo contactar",
       "privacy": "Qué registra una visita y por qué",
-      "docs": "Cómo usar la biblioteca de Python, la línea de comandos y la API",
+      "docs": "Cómo usar la aplicación web, la biblioteca de Python, la línea de comandos y la API",
       "github": "El código, las incidencias y las pull requests",
       "pypi": "Instalar la biblioteca de Python con pip"
     },

@@ -1,5 +1,5 @@
 // Who may frame the widget (GH-2607). `/widget` is the one page meant to sit in a frame of another site
-// (`/widget?station=...`, docs/usage/app.md): it reads weather data and has no control that does more. Every other
+// (`/widget?station=...`, docs/web-app/embedding.md): it reads weather data and has no control that does more. Every other
 // page keeps `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`.
 //
 // It is not a route rule, because a rule is matched on the decoded path (`/%77idget` is `/widget` to it), while

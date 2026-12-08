@@ -67,7 +67,7 @@ test.describe('the search of the documentation', () => {
     await expect(option).toContainText('Rate limit')
     await option.click()
 
-    await expect(page).toHaveURL(/\/docs\/usage\/app#rate-limit$/)
+    await expect(page).toHaveURL(/\/docs\/web-app\/run-your-own#rate-limit$/)
     await expect(page.locator('#rate-limit')).toBeInViewport()
   })
 

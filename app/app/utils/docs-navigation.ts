@@ -15,6 +15,8 @@ export interface DocsNavNode {
 /** A caption of a root toctree and the pages under it */
 export interface DocsNavGroup {
   caption: string
+  /** The part of the documentation the group belongs to (`Web app`, `Library & API`), which the sidebar puts as a heading over it and the groups after it that name the same (GH-4672); none for the home's own group */
+  section?: string
   children: DocsNavNode[]
 }
 
@@ -111,6 +113,43 @@ export function navigationItems(groups: readonly DocsNavGroup[], path: string): 
     defaultOpen: index === open,
     children: group.children.map(node => itemOf(node, path, group.caption)),
   }))
+}
+
+/**
+ * A part of the sidebar (GH-4672): the groups of one `section` under its heading, as a navigation of their own. The home, which belongs to
+ * no section, is a block of one link; a section that is one group of its own name (`Data`) has no heading above that name.
+ */
+export interface DocsNavBlock {
+  /** The heading over the block, which names it for assistive technology as well; none for a block that names itself */
+  heading?: string
+  /** The name of a block with no heading, for the same */
+  label: string
+  items: DocsNavItem[]
+}
+
+/**
+ * The blocks of the sidebar for the page at `path`: the runs of consecutive groups of one section, each as `navigationItems` makes them
+ * (only the group that holds the page is open, in its own block). Groups with no section at all are one block with no heading, as the
+ * sidebar was before there were sections.
+ */
+export function navigationBlocks(groups: readonly DocsNavGroup[], path: string): DocsNavBlock[] {
+  const runs: DocsNavGroup[][] = []
+  for (const group of groups) {
+    const last = runs[runs.length - 1]
+    if (last && last[0]!.section === group.section)
+      last.push(group)
+    else
+      runs.push([group])
+  }
+  return runs.map((run) => {
+    const section = run[0]!.section
+    const [only] = run
+    // the home: a group of one link that has the group's name is that link
+    const alone = run.length === 1 && only!.children.length === 1 && !only!.children[0]!.children?.length && only!.children[0]!.title === only!.caption
+    const items = alone ? [{ title: only!.caption, path: only!.children[0]!.path, exact: true as const }] : navigationItems(run, path)
+    const named = section !== undefined && !(run.length === 1 && only!.caption === section)
+    return { ...(named ? { heading: section } : {}), label: section ?? (alone ? only!.caption : 'Documentation'), items }
+  })
 }
 
 /** The pages in the order of the walk: a page, then the pages of its toctree, group after group (the order of the previous and next links) */

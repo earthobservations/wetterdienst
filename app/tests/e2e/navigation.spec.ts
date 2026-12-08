@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { REFERENCE } from '../../app/utils/sections'
+import { REFERENCE_MENU } from '../../app/utils/sections'
 import { mockBackend } from './accessibility/mock-backend'
 
 // The shell of the app (GH-3518): the header with the eight tools and the reference, the search, the tab bar and the
@@ -55,13 +55,28 @@ test.describe('the wide header', () => {
     await page.keyboard.press('Enter')
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const panel = page.locator(`[id="${await trigger.getAttribute('aria-controls')}"]`)
-    await expect(panel.getByRole('link')).toHaveCount(REFERENCE.length)
+    await expect(panel.getByRole('link')).toHaveCount(REFERENCE_MENU.length)
     // Tab walks into it, in the order it shows
     await page.keyboard.press('Tab')
     await expect(panel.getByRole('link').first()).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(panel).toBeHidden()
     await expect(trigger).toBeFocused()
+  })
+
+  test('lists the documentation last under the reference, with the line of the documentation, and opens it (GH-4672)', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/')
+    const trigger = page.getByRole('button', { name: en.shell.reference, exact: true })
+    await trigger.click()
+    const panel = page.locator(`[id="${await trigger.getAttribute('aria-controls')}"]`)
+    const docs = panel.getByRole('link').last()
+    await expect(docs).toContainText(en.common.documentation)
+    await expect(docs).toContainText(en.shell.desc.docs)
+    await expect(docs).toHaveAttribute('href', '/docs')
+    await docs.click()
+    await expect(page).toHaveURL(/\/docs$/)
+    // and the reference is marked as the tab of the page, which a page of the documentation is
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: en.shell.reference, exact: true })).toHaveAttribute('aria-current', 'true')
   })
 
   test('keeps the reference open on a click on its padding, which Escape then closes', async ({ page, baseURL }) => {
@@ -110,7 +125,7 @@ test.describe('the wide header', () => {
 
     await trigger.click()
     // the trigger, then each link of the reference, then the next thing on the page
-    for (let stop = 0; stop < REFERENCE.length + 1; stop++)
+    for (let stop = 0; stop < REFERENCE_MENU.length + 1; stop++)
       await page.keyboard.press('Tab')
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })

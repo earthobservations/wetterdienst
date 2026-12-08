@@ -5,7 +5,7 @@ import { entryTitle } from '../../modules/docs/tree'
 // The groups of the sidebar from the toctrees' captions (GH-3419): the root's toctrees are the groups, a page's own toctree its children,
 // a toctree entry's title the page's title there. Pure: the pages and their toctrees are handed to it.
 
-const page = (title: string, ...toctrees: Array<{ caption?: string, entries: string[] }>) => ({ title, toctrees: toctrees.map(toctree => ({ caption: toctree.caption ?? null, entries: toctree.entries })) })
+const page = (title: string, ...toctrees: Array<{ caption?: string, section?: string, entries: string[] }>) => ({ title, toctrees: toctrees.map(toctree => ({ caption: toctree.caption ?? null, section: toctree.section ?? null, entries: toctree.entries })) })
 const route = (file: string) => file === 'index.md' ? '/docs' : `/docs/${file.replace(/\.md$/, '').replace(/\/index$/, '')}`
 
 const PAGES = new Map([
@@ -105,5 +105,29 @@ describe('buildNavigation', () => {
     pages.set('index.md', page('Overview', { caption: 'Get started', entries: ['GitHub <https://github.com>', 'gone.md', 'usage/quickstart.md'] }))
     const result = buildNavigation(pages, route)
     expect(result.groups[0]!.children.map(node => node.path)).toEqual(['/docs', '/docs/usage/quickstart'])
+  })
+
+  it('gives a group the section of its toctree and of the toctrees after it that name none, and the home a group of its own where there are sections', () => {
+    const pages = new Map(PAGES)
+    pages.set('index.md', {
+      title: 'Overview',
+      toctrees: [
+        { caption: 'Tools', section: 'Web app', entries: ['usage/quickstart.md'] },
+        { caption: 'The app', section: null, entries: ['usage/restapi.md'] },
+        { caption: 'Reference', section: 'Library & API', entries: ['library/index.md'] },
+        { caption: 'Data', section: 'Data', entries: ['data/index.md'] },
+      ],
+    })
+    const result = buildNavigation(pages, route)
+    expect(result.problems).toEqual([])
+    // (the pages that no toctree of the fixture names are a last group, which has no section)
+    expect(result.groups.slice(0, 5).map(group => [group.caption, group.section])).toEqual([
+      ['Overview', undefined],
+      ['Tools', 'Web app'],
+      ['The app', 'Web app'],
+      ['Reference', 'Library & API'],
+      ['Data', 'Data'],
+    ])
+    expect(result.groups[0]!.children).toEqual([{ title: 'Overview', path: '/docs' }])
   })
 })
