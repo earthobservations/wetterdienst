@@ -325,6 +325,8 @@ describe('the route of sitemap.xml', () => {
     const headers: Record<string, string> = {}
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    // no page of the documentation: its list is tests/unit/seo-docs.test.ts
+    vi.stubGlobal('useStorage', () => ({ getItem: async () => null }))
     vi.stubGlobal('useRuntimeConfig', () => ({ public: { siteUrl: 'https://weather.example.org' }, apiBase: 'http://backend.test/api' }))
     vi.stubGlobal('setResponseHeader', (_event: unknown, name: string, value: string) => {
       headers[name] = value

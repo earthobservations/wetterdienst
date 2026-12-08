@@ -285,6 +285,7 @@
     "title": "Wetterdienst – dati meteorologici e climatici aperti dei servizi meteorologici nazionali",
     "description": "Dati meteorologici e climatici aperti dei servizi meteorologici nazionali, in un unico formato: esploratore, previsioni, strisce climatiche, API REST e server MCP. Open source e gratuito.",
     "noscript": "Wetterdienst ha bisogno di JavaScript per mostrare i dati.",
+    "imageAlt": "Logo di Wetterdienst: sole, pioggia, vento e termometro",
     "providerDescription": "{provider} su Wetterdienst: {kinds}, con licenza e attribuzione. Aprilo nell'Esploratore o tramite l'API REST.",
     "kinds": {
       "observation": "misurazioni",

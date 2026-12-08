@@ -6,18 +6,22 @@
 //                   and the navigation, the groups of the sidebar from the toctrees' captions (`navigation.ts`), as `/docs-navigation.json`
 //                   and the index of the sections for the search of the header, as `/docs-search.json` (`search.ts`)
 //   llms/           `llms.txt` and `llms-full.txt`, which the server answers at `/llms.txt` and `/llms-full.txt` (`server/routes/`), with the address of the
-//                   instance in the place of the stand-in the build writes (`shared/utils/docs-llms.ts`)
+//                   instance in the place of the stand-in the build writes (`shared/utils/docs-llms.ts`), and `docs-pages.json`, the list of the
+//                   pages for the sitemap and the head of each (`shared/utils/docs-pages.ts`, GH-4667)
 //   assets/         the images of `docs/assets`, which the pages show (`/_doc-assets/<image>`)
 // All of it is a build output (git-ignored). `modules/docs/index.ts` runs this when Nuxt starts; `tests/unit/docs-tree.test.ts`
 // runs it over the real tree, which is the check of the links, the anchors, the `{term}` and `{ref}` of the pages.
 
 import type { DocsNavGroup, DocsNavNode } from '../../app/utils/docs-navigation'
+import type { SeoDocsPage } from '../../shared/utils/docs-pages'
 import type { IndexedPage } from './search'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { LLMS_SITE } from '../../shared/utils/docs-llms'
+import { cutAtWord, DOCS_PAGES_FILE } from '../../shared/utils/docs-pages'
 import { convertMyst } from './convert'
+import { fileDates, latestDay } from './dates'
 import { aliasesOf, headingsIn, headingsOf, parseBody } from './ids'
 import { fenceOf, headingOf } from './lines'
 import { buildNavigation } from './navigation'
@@ -43,6 +47,12 @@ export interface BuiltPage {
   ids: string[]
   /** The ids Sphinx gave its headings that the page does not have, to the id of the heading each names */
   aliases: Record<string, string>
+  /** The day the page's Markdown and what it includes was last committed (`dates.ts`); none where git cannot say, or the page holds generated text */
+  lastmod?: string
+  /** The title the document has: the page's, told from every other page's by the pages above it (`qualifiedTitles`), `Documentation` for the home */
+  seoTitle?: string
+  /** The description the document has: the page's first paragraph, else the text before its first heading, else its title, cut to a line or two */
+  seoDescription?: string
 }
 
 export interface BuildResult {
@@ -113,12 +123,13 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   if (!existsSync(paths.source)) {
     // an image of the app that has no `docs/` (the Docker build copies it): one page that says so, and no more
     const body = 'The documentation is not part of this build.\n'
-    const page = { file: 'index.md', route: '/docs', title: 'Documentation', description: '', body, problems: [], ids: [], aliases: {} }
+    const page = { file: 'index.md', route: '/docs', title: 'Documentation', seoTitle: 'Documentation', seoDescription: 'Documentation of Wetterdienst.', description: '', body, problems: [], ids: [], aliases: {} }
     writeFileSync(join(paths.work, 'content', '000.index.md'), `${frontmatter({ title: page.title, description: '', source: 'docs/index.md' })}${body}`)
     writeFileSync(join(paths.work, 'public', 'docs.md'), `# ${page.title}\n\n${body}`)
     const navigation = [{ caption: page.title, children: [{ title: page.title, path: page.route }] }]
     writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex([page], navigation))
     writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull([page]))
+    writeFileSync(join(paths.work, 'llms', DOCS_PAGES_FILE), `${JSON.stringify(docsPageEntries([page], navigation))}\n`)
     writeFileSync(join(paths.work, 'public', SEARCH_FILE), JSON.stringify(searchIndexOf([{ route: page.route, title: page.title, description: '', lead: body.trim(), sections: [] }])))
     writeFileSync(join(paths.work, 'public', NAVIGATION_FILE), `${JSON.stringify(navigation)}\n`)
     problems.push(`${paths.source} is not there: the build has no documentation`)
@@ -195,21 +206,52 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
 
   const pages: BuiltPage[] = []
   const indexed: IndexedPage[] = []
+  // the title of each page for the document (`<title>`), told from every other's: `hourly` is the title of 25 pages
+  const qualified = qualifiedTitles(
+    plan.pages.map(entry => ({ route: entry.route, title: first.get(entry.file)!.title || entry.file.replace(/\.md$/, '').split('/').pop()! })),
+    parentsOf(built.groups),
+  )
+  // the day each page was last changed, from git where the build has the whole history of the repository (`dates.ts`)
+  const dates = fileDates(paths.source, [paths.source, join(paths.source, '..', 'README.md'), join(paths.source, '..', 'LICENSE.md'), join(paths.source, '..', 'CHANGELOG.md')])
   for (const entry of plan.pages) {
-    const settings = { ...common, labels, file: entry.file, includeSections: options.includeSections?.[entry.file], routeOf: (file: string) => routes.get(file), anchorsOf: (file: string) => anchors.get(file) }
+    // what a page reads besides its own file: the files it includes, and text the code generated (which no commit of the page dates)
+    const read = { files: [] as string[], generated: false }
+    const settings = {
+      ...common,
+      include: (path: string) => {
+        const text = include(path)
+        if (text !== undefined)
+          read.files.push(join(paths.source, path))
+        return text
+      },
+      generated: (name: string, argument: string) => {
+        const text = generated(name, argument)
+        if (text !== undefined)
+          read.generated = true
+        return text
+      },
+      labels,
+      file: entry.file,
+      includeSections: options.includeSections?.[entry.file],
+      routeOf: (file: string) => routes.get(file),
+      anchorsOf: (file: string) => anchors.get(file),
+    }
     const mdc = convertMyst(sources.get(entry.file)!, { ...settings, cellOutput: counting, target: 'mdc' })
     const gfm = convertMyst(sources.get(entry.file)!, { ...settings, target: 'gfm' })
     const title = mdc.title || entry.file.replace(/\.md$/, '').split('/').pop()!
     // (the title is a section for Sphinx as well: `usage/migrating.html#migrating-from-0-139-0`)
     const aliases = aliasesOf([{ id: titleIds.get(entry.file)!, text: title, depth: 1 }, ...headings.get(entry.file)!], entry.file === 'data/parameters.md' ? terms : undefined)
-    const page: BuiltPage = { file: entry.file, route: entry.route, title, description: mdc.description, body: gfm.body, problems: mdc.problems, ids: anchors.get(entry.file)!, aliases }
+    const seoTitle = entry.route === '/docs' ? 'Documentation' : (qualified.get(entry.route) ?? title)
+    const lastmod = dates && !read.generated ? latestDay([join(paths.source, entry.file), ...read.files].map(file => dates.of(file))) : undefined
+    const seoDescription = seoDescriptionOf(entry.route, seoTitle, mdc.description, readSections.get(entry.file)!)
+    const page: BuiltPage = { file: entry.file, route: entry.route, title, description: mdc.description, body: gfm.body, problems: mdc.problems, ids: anchors.get(entry.file)!, aliases, seoTitle, seoDescription, lastmod }
     problems.push(...mdc.problems)
     indexed.push({ route: entry.route, title, description: mdc.description, ...readSections.get(entry.file)! })
 
     const path = join(paths.work, 'content', entry.tree)
     mkdirSync(dirname(path), { recursive: true })
     // a page of hundreds of entries (the glossary, the API reference) lists its sections in its table of contents, not its entries
-    const fields: Record<string, unknown> = { title, titleId: titleIds.get(entry.file), description: mdc.description, source: `docs/${entry.file}` }
+    const fields: Record<string, unknown> = { title, seoTitle, seoDescription, titleId: titleIds.get(entry.file), description: mdc.description, source: `docs/${entry.file}` }
     if (countHeadings(mdc.body, 3) > 30)
       fields.tocDepth = 2
     // the ids Sphinx gave the headings, which a link out there names, and the page does not have: the page follows them to the heading
@@ -236,7 +278,42 @@ export async function buildDocs(options: BuildOptions = {}): Promise<BuildResult
   writeFileSync(join(paths.work, 'public', SEARCH_FILE), JSON.stringify(searchIndexOf(indexed.map(page => ({ ...page, title: titles.get(page.route) ?? page.title })))))
   writeFileSync(join(paths.work, 'llms', 'llms.txt'), llmsIndex(pages, built.groups))
   writeFileSync(join(paths.work, 'llms', 'llms-full.txt'), llmsFull(pages))
+  writeFileSync(join(paths.work, 'llms', DOCS_PAGES_FILE), `${JSON.stringify(docsPageEntries(pages, built.groups))}\n`)
+  if (!dates)
+    console.warn('[docs] no git history of the pages here (no checkout, or a shallow one): the sitemap has no lastmod for the documentation')
   return { pages, navigation: built.groups, problems, stats }
+}
+
+/**
+ * The description a page's document has: its first paragraph, else the text before its first heading, else the text of its first section; the
+ * pages of a provider's network, which are tables from their title on, are told by what they list. Cut to the line or two a result shows.
+ */
+export function seoDescriptionOf(route: string, title: string, description: string, read: { lead: string, sections: ReadonlyArray<{ text: string }> }): string {
+  const own = description || read.lead || (route.startsWith('/docs/data/provider/') ? '' : read.sections.find(section => section.text)?.text)
+  return cutAtWord(own || `${title}: the datasets, parameters and units Wetterdienst returns for it, with their original names and what they mean.`)
+}
+
+/**
+ * The list of the pages the server reads for the sitemap and the head of each page (`docs-pages.json`, GH-4667). The title of the
+ * document is the page's, told from every other's by the pages above it (`qualifiedTitles`, as the search shows them); the home of the
+ * documentation, whose own title is the site's name, is "Documentation". A page with no paragraph of its own is described by the
+ * text before its first heading, and none that has neither by its title, so no page has a tag with no text.
+ */
+export function docsPageEntries(pages: readonly BuiltPage[], navigation: readonly DocsNavGroup[]): SeoDocsPage[] {
+  const parents = parentsOf(navigation)
+  return pages.map((page) => {
+    const title = page.route === '/docs' ? 'Documentation' : page.title
+    const seoTitle = page.seoTitle ?? title
+    const parent = parents.get(page.route)
+    return {
+      route: page.route,
+      title,
+      seoTitle,
+      description: page.seoDescription ?? cutAtWord(page.description || title),
+      ...(parent ? { parent } : {}),
+      ...(page.lastmod ? { lastmod: page.lastmod } : {}),
+    }
+  })
 }
 
 /** The `.md` of a page, as a path below the folder the server reads them from: `/docs/usage/restapi` is `usage/restapi.md`, `/docs/usage` is `usage.md`, `/docs` is `index.md` */

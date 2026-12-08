@@ -285,6 +285,7 @@
     "title": "Wetterdienst – open weer- en klimaatdata van nationale weerdiensten",
     "description": "Open weer- en klimaatdata van nationale weerdiensten in één formaat: verkenner, weersverwachting, klimaatstrepen, REST-API en MCP-server. Open source en gratis.",
     "noscript": "Wetterdienst heeft JavaScript nodig om data te tonen.",
+    "imageAlt": "Logo van Wetterdienst: zon, regen, wind en thermometer",
     "providerDescription": "{provider} in Wetterdienst: {kinds}, met licentie en bronvermelding. Open in de Verkenner of via de REST API.",
     "kinds": {
       "observation": "metingen",

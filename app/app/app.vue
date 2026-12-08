@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, siteOrigin } from '#shared/utils/seo'
+import { canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
 import { TOAST_VIEWPORT_CLASS } from '~/composables/useToastInset'
 
 const { t, locale, localeProperties } = useI18n()
@@ -22,7 +22,9 @@ const seoTitle = computed(() => seoRoute.value && seoRoute.value.title !== HOME_
   : homeTitle.value)
 const seoDescription = computed(() => t(seoRoute.value?.description ?? 'seo.description'))
 const canonical = computed(() => seoRoute.value ? canonicalUrl(config.public.siteUrl, seoRoute.value.path) : undefined)
-const iconUrl = computed(() => `${siteOrigin(config.public.siteUrl)}/apple-touch-icon.png`)
+// the image of a link preview: 1200 x 630 px (`public/og-image.png`, `scripts/gen-og-image.mjs`, GH-4667)
+const imageUrl = computed(() => `${siteOrigin(config.public.siteUrl)}${OG_IMAGE.path}`)
+const imageAlt = computed(() => t(OG_IMAGE_ALT_KEY))
 
 // Keep <html lang> in sync with the active locale.
 useHead({
@@ -44,11 +46,16 @@ useSeoMeta({
   ogUrl: canonical,
   // `de-DE` of the locale, written the way Open Graph wants it (`de_DE`)
   ogLocale: () => localeProperties.value.language?.replace('-', '_'),
-  ogImage: iconUrl,
-  twitterCard: 'summary',
+  ogImage: imageUrl,
+  ogImageType: 'image/png',
+  ogImageWidth: OG_IMAGE.width,
+  ogImageHeight: OG_IMAGE.height,
+  ogImageAlt: imageAlt,
+  twitterCard: 'summary_large_image',
   twitterTitle: seoTitle,
   twitterDescription: seoDescription,
-  twitterImage: iconUrl,
+  twitterImage: imageUrl,
+  twitterImageAlt: imageAlt,
 })
 
 // UApp is given no `locale`: Nuxt UI's `ui-i18n` plugin follows the @nuxtjs/i18n locale and gives its components'

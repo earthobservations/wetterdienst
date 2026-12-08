@@ -8,6 +8,8 @@
 // The head is written in the language the app will render for the request (GH-4106): the rule that picks it is the
 // app's own (`shared/utils/language.ts`), over the same locales (`shared/utils/locales.ts`) and catalogs, so the
 // shell and the page agree about the language of one URL.
+import type { SeoDocsPage } from '../../shared/utils/docs-pages'
+import type { Crumb } from '../../shared/utils/json-ld'
 import type { LocaleCode } from '../../shared/utils/locales'
 import type { SeoProvider } from '../../shared/utils/seo'
 import cs from '../../i18n/locales/cs.json'
@@ -21,8 +23,9 @@ import it from '../../i18n/locales/it.json'
 import lb from '../../i18n/locales/lb.json'
 import nl from '../../i18n/locales/nl.json'
 import pl from '../../i18n/locales/pl.json'
+import { breadcrumbLd, graphLd, jsonLdScript, siteLd } from '../../shared/utils/json-ld'
 import { LOCALES } from '../../shared/utils/locales'
-import { canonicalUrl, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, providerPath, providerSeoText, SEO_ROUTES, siteOrigin } from '../../shared/utils/seo'
+import { canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerPath, providerSeoText, SEO_ROUTES, siteOrigin } from '../../shared/utils/seo'
 
 export type SeoLocale = LocaleCode
 
@@ -66,9 +69,13 @@ export function escapeHtml(text: string): string {
  * @param locale The language
  * @param path The path of the page
  * @param providers The providers of the backend, whose pages are named by their provider
+ * @param docs The pages of the documentation, each titled by its own title (told from the others', GH-4667)
  * @returns The text of `<title>`
  */
-export function pageTitle(locale: SeoLocale, path: string, providers: readonly SeoProvider[] = []): string {
+export function pageTitle(locale: SeoLocale, path: string, providers: readonly SeoProvider[] = [], docs: readonly SeoDocsPage[] = []): string {
+  const page = findDocsPage(path, docs)
+  if (page)
+    return `${page.seoTitle} - ${SITE_NAME}`
   const provider = findProvider(path, providers)
   if (provider)
     return providerSeoText(provider, locale, (key, values) => translate(locale, key, values)).title
@@ -85,6 +92,8 @@ export interface SeoHead {
   title: string
   /** The tags to put in `<head>` (not the title) */
   tags: string
+  /** The structured data (`<script type="application/ld+json">`) of the page, or an empty text where the page has none */
+  jsonLd: string
   /** The `<noscript>` block to put in `<body>` */
   noscript: string
   /** Whether the page asks to be left out of the index */
@@ -98,21 +107,23 @@ export interface SeoHead {
  * @param locale The language
  * @param siteUrl The `siteUrl` of the runtime configuration
  * @param providers The providers of the backend (`server/utils/seoProviders.ts`), none if its list is not known
+ * @param docs The pages of the documentation (`server/utils/seoDocs.ts`), none if the build has none: such a path is then told as the site
  * @returns The title, the tags and the text. The page of a provider of the list is told by its provider (GH-4119). A
  * path that is no page of the index (the page of an id the list does not have, a path the router does not know) is
  * told as the site: its own page tells more once the script has run, and a canonical link that named the home page
  * for a path that is not would be wrong.
  */
-export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, providers: readonly SeoProvider[] = []): SeoHead {
+export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, providers: readonly SeoProvider[] = [], docs: readonly SeoDocsPage[] = []): SeoHead {
   const provider = findProvider(path, providers)
   const route = findSeoRoute(path)
+  const docsPage = findDocsPage(path, docs)
   const noindex = isNotIndexed(path)
   const providerText = provider ? providerSeoText(provider, locale, (key, values) => translate(locale, key, values)) : undefined
-  const description = providerText?.description ?? message(locale, route?.description ?? 'seo.description')
-  const title = providerText?.title ?? pageTitle(locale, path)
-  const canonicalPath = provider ? providerPath(provider.provider) : route?.path
+  const description = docsPage?.description ?? providerText?.description ?? message(locale, route?.description ?? 'seo.description')
+  const title = docsPage ? pageTitle(locale, path, [], docs) : (providerText?.title ?? pageTitle(locale, path))
+  const canonicalPath = docsPage?.route ?? (provider ? providerPath(provider.provider) : route?.path)
   const origin = siteOrigin(siteUrl)
-  const image = `${origin}/apple-touch-icon.png`
+  const image = `${origin}${OG_IMAGE.path}`
   const meta = (attribute: 'name' | 'property', name: string, content: string) =>
     `<meta ${attribute}="${name}" content="${escapeHtml(content)}">`
 
@@ -127,11 +138,33 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
     ...(canonicalPath ? [meta('property', 'og:url', canonicalUrl(siteUrl, canonicalPath))] : []),
     meta('property', 'og:locale', ogLocale(locale)),
     meta('property', 'og:image', image),
-    meta('name', 'twitter:card', 'summary'),
+    meta('property', 'og:image:type', 'image/png'),
+    meta('property', 'og:image:width', String(OG_IMAGE.width)),
+    meta('property', 'og:image:height', String(OG_IMAGE.height)),
+    meta('property', 'og:image:alt', message(locale, OG_IMAGE_ALT_KEY)),
+    meta('name', 'twitter:card', 'summary_large_image'),
     meta('name', 'twitter:title', title),
     meta('name', 'twitter:description', description),
     meta('name', 'twitter:image', image),
+    meta('name', 'twitter:image:alt', message(locale, OG_IMAGE_ALT_KEY)),
   ].join('')
+
+  // the structured data: what the site is on the home page, and the place in the site of every other page that is in the index
+  const crumb = (name: string, canonical: string): Crumb => ({ name, url: canonicalUrl(siteUrl, canonical) })
+  const home = crumb(message(locale, 'nav.home'), '/')
+  let nodes: unknown[] = []
+  if (!noindex && docsPage) {
+    nodes = [breadcrumbLd([home, ...docsTrail(docsPage, docs).map(page => crumb(page.title, page.route))])]
+  }
+  else if (!noindex && provider) {
+    nodes = [breadcrumbLd([home, crumb(message(locale, 'providers.title'), '/providers'), crumb(provider.name_english, providerPath(provider.provider))])]
+  }
+  else if (!noindex && route) {
+    nodes = route.path === '/'
+      ? siteLd({ origin, name: SITE_NAME, description: message(locale, 'seo.description'), language: (LOCALES.find(entry => entry.code === locale)?.language ?? 'de-DE') })
+      : [breadcrumbLd([home, crumb(message(locale, route.title), route.path)])]
+  }
+  const jsonLd = nodes.length > 0 ? jsonLdScript(graphLd(nodes)) : ''
 
   const links = SEO_ROUTES.map(page =>
     `<li><a href="${escapeHtml(page.path)}">${escapeHtml(message(locale, page.title === HOME_TITLE_KEY ? 'nav.home' : page.title))}</a></li>`,
@@ -141,7 +174,7 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
     + `<li><a href="/docs.md">${escapeHtml(message(locale, 'common.documentation'))}</a></li>`
     + `</ul></nav></noscript>`
 
-  return { lang: locale, title, tags, noscript, noindex }
+  return { lang: locale, title, tags, jsonLd, noscript, noindex }
 }
 
 /**
@@ -163,6 +196,9 @@ export function applySeoHead(
   if (!replaced.some(part => part.includes(title)))
     sections.head.push(title)
   sections.head.push(head.tags)
+  // a head element of its own: nuxt-security reads each element for its tags to put the nonce on, which stays out of the page's tags
+  if (head.jsonLd)
+    sections.head.push(head.jsonLd)
   sections.bodyPrepend.push(head.noscript)
   if (!sections.htmlAttrs.some(part => /\blang=/.test(part)))
     sections.htmlAttrs.push(`lang="${head.lang}"`)

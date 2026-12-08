@@ -95,7 +95,8 @@ describe('the sitemap', () => {
 
   it('lists neither the widget, nor the settings, nor an alias, nor a path of the API, of its reference or of the documentation', () => {
     const urls = locs(sitemapXml(DEFAULT_SITE_URL)).join('\n')
-    // (`/docs` is the home of the documentation, GH-3419; its pages are not in the sitemap yet)
+    // (`/docs` is the home of the documentation, GH-3419: its pages are in the sitemap when the build's list of them is given, GH-4667,
+    // tests/unit/seo-docs.test.ts; without one, here, there are none)
     for (const path of ['/widget', '/settings', '/privacy', '/docs', '/_swagger-ui', '/api/', '/mcp', '/openapi.json'])
       expect(urls, path).not.toContain(path)
     // `/api` is the page of the API's documentation, not an endpoint
@@ -189,8 +190,12 @@ describe('the tags of the shell', () => {
     expect(tag(head.tags, /<meta property="og:url" content="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/about')
     expect(tag(head.tags, /<meta property="og:title" content="([^"]*)">/)).toBe('Über uns - Wetterdienst')
     expect(tag(head.tags, /<meta property="og:locale" content="([^"]*)">/)).toBe('de_DE')
-    expect(tag(head.tags, /<meta property="og:image" content="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/apple-touch-icon.png')
-    expect(tag(head.tags, /<meta name="twitter:card" content="([^"]*)">/)).toBe('summary')
+    expect(tag(head.tags, /<meta property="og:image" content="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/og-image.png')
+    expect(tag(head.tags, /<meta property="og:image:width" content="([^"]*)">/)).toBe('1200')
+    expect(tag(head.tags, /<meta property="og:image:height" content="([^"]*)">/)).toBe('630')
+    expect(tag(head.tags, /<meta property="og:image:alt" content="([^"]*)">/)).toBe(message('de', 'seo.imageAlt'))
+    expect(tag(head.tags, /<meta name="twitter:card" content="([^"]*)">/)).toBe('summary_large_image')
+    expect(tag(head.tags, /<meta name="twitter:image" content="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/og-image.png')
     expect(tag(head.tags, /<meta name="twitter:title" content="([^"]*)">/)).toBe('Über uns - Wetterdienst')
     expect(tag(head.tags, /<meta name="twitter:description" content="([^"]*)">/)).toBe(message('de', 'seo.pages.about'))
     expect(head.tags).not.toContain('noindex')
@@ -241,7 +246,7 @@ describe('the tags of the shell', () => {
     const written = sections.head.join('')
     expect(written).toContain('<link rel="canonical" href="https://a&quot;b&amp;c.example/about">')
     expect(written).toContain('<meta property="og:url" content="https://a&quot;b&amp;c.example/about">')
-    expect(written).toContain('<meta property="og:image" content="https://a&quot;b&amp;c.example/apple-touch-icon.png">')
+    expect(written).toContain('<meta property="og:image" content="https://a&quot;b&amp;c.example/og-image.png">')
     // the host closes no attribute early: every quotation mark of the tags is one of a tag's own
     expect(written).not.toContain('a"b')
   })
@@ -446,6 +451,8 @@ describe('the routes of sitemap.xml and robots.txt', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('fetch failed'))))
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    // no page of the documentation here (tests/unit/seo-docs.test.ts)
+    vi.stubGlobal('useStorage', () => ({ getItem: async () => null }))
     vi.stubGlobal('useRuntimeConfig', () => ({ public: { siteUrl } }))
     vi.stubGlobal('setResponseHeader', recordHeaders(headers))
     const { default: handler } = await import(module)

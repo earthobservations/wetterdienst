@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { OG_IMAGE } from '../../shared/utils/seo'
 
 // nuxt.config.ts relies on the `defineNuxtConfig` auto-import and imports the tailwind vite plugin: stub both so
 // the raw config object can be imported in a plain node environment (as security-headers.test.ts does).
@@ -93,6 +94,12 @@ describe('the icon of the app (GH-3431)', () => {
       expect(declared, link.href).toHaveLength(1)
       expect(pngSize(readFileSync(join(APP, 'public', link.href.slice(1)))), link.href).toEqual(declared[0])
     }
+  })
+
+  it('has the image of a link preview, a PNG of the 1200 x 630 px the tags declare (GH-4667)', () => {
+    expect(isFileOfPublic(OG_IMAGE.path)).toBe(true)
+    expect(pngSize(readFileSync(join(APP, 'public', OG_IMAGE.path.slice(1))))).toEqual([OG_IMAGE.width, OG_IMAGE.height])
+    expect([OG_IMAGE.width, OG_IMAGE.height]).toEqual([1200, 630])
   })
 
   it('has an ICO that holds the sizes its link declares (GH-4619)', async () => {

@@ -285,6 +285,7 @@
     "title": "Wetterdienst – oppen Wieder- a Klimadaten vun nationale Wiederdéngschter",
     "description": "Oppen Wieder- a Klimadaten vun nationale Wiederdéngschter an engem eenzege Format: Explorer, Wiederprognos, Klimasträifen, REST-API an MCP-Server. Open Source a gratis.",
     "noscript": "Wetterdienst brauch JavaScript fir Daten unzeweisen.",
+    "imageAlt": "Wetterdienst-Logo: Sonn, Reen, Wand an Thermometer",
     "providerDescription": "{provider} bei Wetterdienst: {kinds}, mat Lizenz an Nennung vun der Quell. Am Explorer oder iwwer REST-API opmaachen.",
     "kinds": {
       "observation": "Miessungen",

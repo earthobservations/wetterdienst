@@ -12,6 +12,10 @@ export default defineContentConfig({
       schema: z.object({
         source: z.string(),
         tocDepth: z.number().optional(),
+        // the title of the document, told from every other page's by the pages above it (`<title>`, GH-4667)
+        seoTitle: z.string().optional(),
+        // the description of the document: the first paragraph, or the text before the first heading, cut to a line or two
+        seoDescription: z.string().optional(),
         // the id the page gives its own title, which a link to `#<title>` names
         titleId: z.string().optional(),
         // the ids Sphinx gave the page's headings that the page does not have, to the id of the heading: a deep link to the old address is followed

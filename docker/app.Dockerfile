@@ -100,6 +100,9 @@ COPY app/icon-scan.ts ./
 COPY app/content.config.ts ./
 COPY docs /docs
 COPY README.md LICENSE.md CHANGELOG.md /
+# the day of the app release the build is of, for the `<lastmod>` of the app's pages in the sitemap (GH-4667, `modules/app-release.ts`); the image
+# has no `.git`, so the pages of the documentation have no `lastmod` here, only the app's own
+COPY CHANGELOG_APP.md /
 COPY --from=docs /w/.docs-generated /.docs-generated
 ENV WD_DOCS_STRICT=1
 
