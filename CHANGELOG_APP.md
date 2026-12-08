@@ -18,6 +18,18 @@ Types of changes:
 
 ### Added
 
+- `[Documentation]` The documentation is read in the app: `/docs` is its home, every page is at
+  `/docs/<page>` and as Markdown at `/docs/<page>.md`, with the API reference, the parameter
+  glossary and the changelog. The menu, the footer, About, the API page's MCP link, the page for
+  browsers without JavaScript and the links of the documentation's own pages to Read the Docs
+  lead there instead, which stays online until the cut-over. The page of a provider's network
+  has an "Open in explorer" button, and the explorer, the glossary and the providers each link to
+  their page. The sidebar is grouped like the documentation's chapters (Get started, Guides,
+  Reference, Data, Run and fix, Project) and opens only the group of the page you are on and the
+  pages on the way to it, with that page in view; the previous and next links follow the same
+  order. The home is the documentation's own page: install, a first request on every surface, and
+  links grouped by what you want to do, no longer the README. `/llms.txt` and `/llms-full.txt` are
+  not served yet (GH-3419)
 - `[Places]` Up to ten saved places, which every station picker (forecast, explorer, station history,
   climate stripes) and "Ask the weather" offer as a dropdown: save the station or town shown, rename,
   reorder, choose the default and remove entries. A saved station of the tool's own network is picked
@@ -72,9 +84,15 @@ Types of changes:
   values counted, integers with no thousands separator), and downloads as CSV with the credit. Suggestions offer the names of the tables, their
   columns with units, and the names of the stations. DuckDB loads no extension, so there is no
   Parquet. (GH-4554)
+- `[Icon]` PNG icons of 48, 96 and 192 px are linked beside the favicon, for search engines that
+  skip an SVG or an icon that is too small, and `favicon.ico` holds 16, 32 and 48 px (GH-4619)
 
 ### Changed
 
+- `[REST API]` Swagger UI is at `/docs/rest-api/reference`, which the home page's "REST API" link
+  and a button on the documentation's home open. `/docs` no longer serves it: it is the
+  documentation's home, so a link or bookmark to Swagger UI at `/docs` lands there (an operation's
+  `#/...` link is forwarded to the reference); use the new address (GH-3419)
 - `[Ask the weather]` The place chosen on the home page (in its place search or the command palette),
   or named by a link, is no longer kept in the browser by itself: the place the page starts at is the
   default of the saved places, and a place that is to stay is saved to the list with the dropdown.

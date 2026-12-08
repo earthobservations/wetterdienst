@@ -1,5 +1,6 @@
-// Swagger UI on this origin: the page of the REST API's reference, which reads `/openapi.json` (proxied from the
-// backend, see ~/server/routes/openapi.json). The page and the two files it loads are the app's own
+// Swagger UI on this origin, at `/docs/rest-api/reference` (GH-3419: the documentation is the pages below `/docs`, and the reference of
+// the REST API is one of them; `/docs` itself is the home of the documentation, a page of the app): the page of the REST API's reference,
+// which reads `/openapi.json` (proxied from the backend, see ~/server/routes/openapi.json). The page and the two files it loads are the app's own
 // (`modules/swagger-ui.ts`), so the page runs no script from anywhere else (GH-3094); it was the backend's page,
 // proxied, which loaded Swagger UI from a CDN.
 const PAGE = `<!DOCTYPE html>
@@ -9,7 +10,7 @@ const PAGE = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wetterdienst REST API</title>
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
-<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="stylesheet" href="/_swagger-ui/swagger-ui.css">
 </head>
 <body>

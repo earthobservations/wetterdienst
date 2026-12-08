@@ -326,6 +326,16 @@ Types of changes:
 
 ### Fixed
 
+- `dwd/road` reads the station workbook in either layout DWD has published: `Tabelle1` (again
+  since 2026-12-07) and the seven-sheet workbook of 2026-12-04 (its sheet `Gesamt`; the sheet is
+  found by its header, not by its name). `Tabelle1` has each station's group; with the 2026-12-04
+  workbook `stations` needs the `bufr` extra, takes the group from the reports of each group
+  directory and lists the stations that reported in the last 3 hours of reports of their group,
+  `road_sector` and `road_surroundings_type` are null and stations out of operation are not
+  filtered. The groups `JO`, `KA`, `LV`, `MK`, `NI`, `RP`, `SD` and `SH` are members of
+  `DwdRoadStationGroup`. A workbook with no sheet that has either header is a `MetaFileFormatError`,
+  an empty sheet is skipped, blanks round an id or a position are no longer part of it, and
+  `values` strips the space `FN` pads some station ids with (`' V164'`) (GH-4633, GH-4644)
 - `station_ids` of `icao_id` alone (no `wmo_id` or `wigos_id`) is an error where every list that
   holds ICAO codes failed (DWD's `mosmix`, `dmo` and `poi`, FMI's `observation`): an
   `UpstreamError` (a 502) that names them, or the `ProviderRateLimitError` (a 503) with a 429

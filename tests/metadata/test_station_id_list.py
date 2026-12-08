@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.provider.station_catalogue_stubs import STUBS, Stub
+from tests.provider.station_catalogue_stubs import STUBS, Stub, stub_params
 from wetterdienst import Wetterdienst
 from wetterdienst.model.metadata import StationIdList, build_metadata_model
 from wetterdienst.provider.rmi.observation.metadata import _RmiObservationMetadataSpec
@@ -94,7 +94,7 @@ def test_a_declared_list_has_a_stub_that_fills_exactly_its_columns(name: str, mo
         )
 
 
-@pytest.mark.parametrize("stub", STUBS, ids=lambda stub: stub.catalogue)
+@pytest.mark.parametrize("stub", stub_params())
 def test_a_network_that_fills_an_id_declares_it(stub: Stub, monkeypatch: pytest.MonkeyPatch) -> None:
     """A network no search asks has no id on the stations of its stubs, whichever list; a declared one fills its own."""
     network, label = _split(stub)

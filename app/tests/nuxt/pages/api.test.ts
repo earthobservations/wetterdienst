@@ -74,6 +74,11 @@ describe('aPI Page', () => {
     // and the config snippet a user pastes carries that same URL
     expect(text).toContain('mcpServers')
     expect(text).toContain(`"url": "${window.location.origin}/mcp/v1"`)
+    // its documentation is the page of the app (GH-3419), at the heading the page has
+    const docs = wrapper.find('a[href="/docs/usage/restapi#mcp-endpoint"]')
+    expect(docs.exists()).toBe(true)
+    expect(docs.attributes('target')).toBeUndefined()
+    expect(wrapper.html()).not.toContain('readthedocs')
   })
 
   it('points an older backend, which reports no versioned path, at /mcp', async () => {

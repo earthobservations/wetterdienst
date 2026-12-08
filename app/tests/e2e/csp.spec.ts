@@ -53,7 +53,7 @@ test.describe('who may frame a page', () => {
   })
 
   test('no other page may be framed by another origin, not even by a path that reads as the widget once decoded', async ({ request }) => {
-    const paths = ['/', '/meteogram', '/explorer', '/docs', '/widgets', '/widgetx', '/Widget', '/%77idget', '/widge%74', '/%57idget', '/widget//', '/api/version']
+    const paths = ['/', '/meteogram', '/explorer', '/docs', '/docs/rest-api/reference', '/docs/usage/restapi', '/widgets', '/widgetx', '/Widget', '/%77idget', '/widge%74', '/%57idget', '/widget//', '/api/version']
     for (const path of paths) {
       const headers = (await request.get(path)).headers()
       expect(headers['x-frame-options'], path).toBe('SAMEORIGIN')

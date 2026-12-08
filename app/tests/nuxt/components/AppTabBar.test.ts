@@ -71,6 +71,19 @@ describe('the tab bar of the narrow layout', () => {
       expect(tools.map(link => link.getAttribute('href'))).toEqual(['/', '/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query', '/settings#bar'])
     })
 
+    it('has the documentation in the project\'s section as a page of the app, the code and the package as outside links (GH-3419)', async () => {
+      const sheet = await openSheet()
+      const project = [...sheet.querySelectorAll('section')[2]!.querySelectorAll('a')]
+      expect(project.map(link => link.getAttribute('href'))).toEqual(['/about', '/support', '/settings', '/docs', 'https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst'])
+      const docs = project.find(link => link.getAttribute('href') === '/docs')!
+      expect(docs.textContent!.trim()).toBe('Documentation')
+      // a page of the app: it opens in the tab, with no arrow of a link that leaves
+      expect(docs.getAttribute('target')).toBeNull()
+      expect(docs.querySelector('.i-ph-arrow-up-right, [class*="arrow-up-right"]')).toBeNull()
+      for (const link of project.filter(link => link.getAttribute('href')!.startsWith('https:')))
+        expect(link.getAttribute('target')).toBe('_blank')
+    })
+
     it('lists the tools in the order the reader chose, the four of the bar first, then the others', async () => {
       const sheet = await openSheet(['radar', 'history', 'forecast', 'explorer', 'stripes'])
       expect(toolItems(sheet).map(item => item.dataset.tool)).toEqual(['radar', 'history', 'forecast', 'explorer', 'stripes', 'map', 'kostra', 'query'])
@@ -141,6 +154,8 @@ describe('the tab bar of the narrow layout', () => {
       ['/support', null],
       ['/settings', null],
       ['/settings#bar', null],
+      ['/docs', null],
+      ['/docs/usage/restapi', null],
       // the home page and the legal pages: nothing
       ['/', undefined],
       ['/impressum', undefined],

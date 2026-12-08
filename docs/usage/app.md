@@ -4,8 +4,8 @@ The web app is the way into the data for anyone who would rather click than writ
 choose what to read, look at the numbers and download them. It is a single-page app (Nuxt, Vue 3, server-side
 rendering off) that calls the [REST API](restapi.md) and nothing else, so everything it shows is what the API
 answers, with the same [licence and credit line](restapi.md#response-metadata) for the data. Its server serves the
-pages and proxies `/api`, `/mcp`, `/docs` and `/openapi.json` to the backend, so a browser only ever calls the
-origin it loaded the page from.
+pages, the documentation (`/docs`), Swagger UI (`/docs/rest-api/reference`) and proxies `/api`, `/mcp` and
+`/openapi.json` to the backend, so a browser only ever calls the origin it loaded the page from.
 
 The hosted instance, with the app and the backend, is at [wetterdienst.eobs.org](https://wetterdienst.eobs.org).
 Its pages are shown in the language of the browser or the one chosen in the settings (English, German, French,
@@ -25,10 +25,10 @@ The Menu lists the tools in that order, the four of the bar first, each with a s
 ones that are only in the Menu, each with a shorter, fainter line.
 Drag a tool by its handle, or press the arrow buttons on its row (they do the same, by keyboard, screen reader or
 single tap, and say what moved); a tool moved into the bar pushes the one at the line out of it, so the bar always has
-four. The choice stays in the browser. The header of a wide screen shows all six tools as tabs in the same order, and there the
-list is one list of six, with no bar and no Menu. The
+four. The choice stays in the browser. The header of a wide screen shows the tools as tabs in the same order (the
+ones that do not fit are under **More**), and there the list is one list of eight, with no bar and no Menu. The
 Menu's tab is marked, as the page you are on, on every page that is in its sheet and has no tab: a tool that is not in
-your bar, Providers, Glossary, Measurement, Methods and API, About, Support and the Settings. The home page and the legal notices mark
+your bar, Providers, Glossary, Measurement, Methods and API, About, Support, the Settings and the Documentation. The home page and the legal notices mark
 nothing, and a tool that is in the bar marks its own tab. **Search** (the button in the header, or Ctrl+K
 or ⌘K) goes to any page, to a station by its name or number or to a provider,
 and sets the theme or the language. It also finds the app's own words, in the language you read it in and in English,
@@ -390,8 +390,8 @@ docker run -d --network wetterdienst --name app --publish=4000:4000 \
 
 The app is then at <http://localhost:4000>. `NUXT_API_BASE` is the backend's `/api` (or `/api/v1`) URL, as the
 app's server reaches it: only the server reads it (no page carries it), the browser only talks to the app, which
-proxies `/api`, the interactive API reference at `/docs` and `/openapi.json`, and the [MCP endpoint](mcp.md)
-`/mcp/v1` to the backend.
+proxies `/api`, `/openapi.json` and the [MCP endpoint](mcp.md) `/mcp/v1` to the backend (the interactive API reference,
+at `/docs/rest-api/reference`, is a page of the app that reads the `/openapi.json`).
 The image of the backend listens on port 7890, see [Docker](docker.md). Every other option below is an environment
 variable too, read when the server starts: no rebuild.
 
@@ -480,7 +480,7 @@ The server limits what costs something, per client. It counts the requests to
 
 and answers the one past the limit with `429 Too Many Requests` and a problem of the kind
 `urn:wetterdienst:problem:rate-limited`, with `Retry-After` (seconds). It does not count the pages, the assets,
-`/docs` and `/openapi.json`, nor the catalogue routes that every page asks for: `/api/version`, `/api/settings`,
+`/docs` (the interactive API reference included) and `/openapi.json`, nor the catalogue routes that every page asks for: `/api/version`, `/api/settings`,
 `/api/providers`, `/api/coverage`, `/api/glossary`, `/api/auth` and `/api/health`. The routes count together, one
 limit for a client. The images of the Radar tool's frames (`/api/radar/frame`) are the exception: they are counted in a bucket
 of their own, in the same window, with a larger limit (`NUXT_RATE_LIMIT_FRAME_TOKENS`), since one page of the tool asks for 49 of them and
@@ -531,7 +531,7 @@ update.**
 ## What the app serves itself
 
 Nothing the browser runs comes from a CDN. The query panel's DuckDB-wasm (about 35 MB, about 5 MB over the wire)
-and Swagger UI (about 1.6 MB) at `/docs` are files of the app (`/_nuxt/` and `/_swagger-ui/`), so the Content
+and Swagger UI (about 1.6 MB) at `/docs/rest-api/reference` are files of the app (`/_nuxt/` and `/_swagger-ui/`), so the Content
 Security Policy allows no script or worker from any other origin, and no `'unsafe-eval'`. The icons are the app's
 own too (`/_nuxt_icon`), and so are the map's marker images (Leaflet's own). The app calls OpenStreetMap for map tiles
 and GitHub for the avatars on the About page, nothing else.

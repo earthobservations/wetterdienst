@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest'
+import { captionOf, cellHash, convertMyst, resolvePath, shiftHeadings } from '../../modules/docs/convert'
+import { closesFence, fenceOf, headingOf } from '../../modules/docs/lines'
+
+// The conversion of MyST into what the app renders and the `.md` serves (GH-3419), and the ids the link check holds links to. The
+// converter is pure, so each rule is a few lines of Markdown.
+
+const ROUTES: Record<string, string> = {
+  'usage/restapi.md': '/docs/usage/restapi',
+  'data/parameters.md': '/docs/data/parameters',
+  'library/core.md': '/docs/library/core',
+}
+const base = {
+  file: 'usage/page.md',
+  routeOf: (file: string) => ROUTES[file],
+}
+
+describe('fenceOf and headingOf', () => {
+  it('reads the opening and the closing line of a fence', () => {
+    const open = fenceOf('  ```{note} text')!
+    expect(open).toMatchObject({ indent: '  ', char: '`', length: 3, info: '{note} text' })
+    expect(closesFence('  ```', open)).toBe(true)
+    expect(closesFence('````', open)).toBe(true)
+    expect(closesFence('``', open)).toBe(false)
+    expect(closesFence('```python', open)).toBe(false)
+    expect(closesFence(':::', open)).toBe(false)
+    expect(fenceOf('``not a fence``')).toBeNull()
+  })
+
+  it('reads an ATX heading, without its closing hashes', () => {
+    expect(headingOf('## Title ##')).toEqual({ level: 2, text: 'Title' })
+    expect(headingOf('### C# language')).toEqual({ level: 3, text: 'C# language' })
+    expect(headingOf('#nospace')).toBeNull()
+    expect(headingOf('####### seven')).toBeNull()
+    expect(headingOf('text')).toBeNull()
+  })
+})
+
+describe('convertMyst', () => {
+  it('removes a toctree and keeps its entries', () => {
+    const result = convertMyst('# T\n\n```{toctree}\n:hidden:\n\na.md\nb.md\n```\n\nText\n', base)
+    expect(result.body).not.toContain('toctree')
+    expect(result.toctree).toEqual(['a.md', 'b.md'])
+    expect(result.title).toBe('T')
+    expect(result.body.trim()).toBe('Text')
+  })
+
+  it('keeps the caption of each toctree with its entries, in order, a `Title <path>` entry as written, and none where there is none', () => {
+    const source = [
+      '# T',
+      '',
+      '```{toctree}',
+      ':hidden:',
+      ':caption: Run and fix',
+      '',
+      'docker.md',
+      'Choose your surface <usage/index.md>',
+      '```',
+      '',
+      '```{toctree}',
+      ':hidden:',
+      '',
+      'plain.md',
+      '```',
+      '',
+      '```{toctree}',
+      '---',
+      'caption: "Quoted: caption"',
+      'maxdepth: 1',
+      '---',
+      'other.md',
+      '```',
+      '',
+    ].join('\n')
+    const result = convertMyst(source, base)
+    expect(result.toctrees).toEqual([
+      { caption: 'Run and fix', entries: ['docker.md', 'Choose your surface <usage/index.md>'] },
+      { caption: null, entries: ['plain.md'] },
+      { caption: 'Quoted: caption', entries: ['other.md'] },
+    ])
+    // the flat list of every entry is as it was
+    expect(result.toctree).toEqual(['docker.md', 'Choose your surface <usage/index.md>', 'plain.md', 'other.md'])
+  })
+
+  it('reads a caption from the options of a toctree', () => {
+    expect(captionOf([':hidden:', ':caption: Get started'])).toBe('Get started')
+    expect(captionOf([':caption:   Spaced out  '])).toBe('Spaced out')
+    expect(captionOf(['caption: Yaml'])).toBe('Yaml')
+    expect(captionOf([':caption:'])).toBeNull()
+    expect(captionOf([':hidden:', ':maxdepth: 2'])).toBeNull()
+  })
+
+  it('takes the title from the first line only, not from a comment of a code block', () => {
+    expect(convertMyst('Text\n\n```bash\n# a comment\n```\n', base).title).toBe('')
+    expect(convertMyst('# Title\n\n## S\n', base).title).toBe('Title')
+  })
+
+  it('makes a callout of an admonition: MDC for the page, a quote for the .md', () => {
+    const source = '# T\n\n```{note}\nSomething `code`.\n```\n\n```{warning}\nCareful.\n```\n\n::::{note}\nColons.\n::::\n'
+    expect(convertMyst(source, base).body).toBe('::note\nSomething `code`.\n::\n\n::warning\nCareful.\n::\n\n::note\nColons.\n::\n')
+    expect(convertMyst(source, { ...base, target: 'gfm' }).body).toContain('> **Note**\n>\n> Something `code`.')
+  })
+
+  it('makes a callout of a GitHub alert, as the README writes them', () => {
+    const source = '> [!WARNING]\n> This is a work in progress!\n> Pin the version.\n\nAfter.\n'
+    expect(convertMyst(source, base).body).toBe('::warning\nThis is a work in progress!\nPin the version.\n::\n\nAfter.\n')
+    expect(convertMyst('> a quote\n> [!NOTE] inside\n', base).body).toBe('> a quote\n> [!NOTE] inside\n')
+  })
+
+  it('turns a code cell into a block of its language and drops its options', () => {
+    const source = '# T\n\n```{code-cell} ipython3\n---\nmystnb:\n  number_source_lines: true\n---\nprint(1)\n```\n\n```{code-cell} bash\nls\n```\n'
+    expect(convertMyst(source, base).body).toBe('```python\nprint(1)\n```\n\n```bash\nls\n```\n')
+  })
+
+  it('leaves a plain code block and what is in a code span alone', () => {
+    const source = '# T\n\n```bash\n{term}`x` [a](b.md)\n```\n\nand `{term}` `x` in code\n'
+    expect(convertMyst(source, base).body).toContain('{term}`x` [a](b.md)')
+    expect(convertMyst(source, base).body).toContain('and `{term}` `x` in code')
+  })
+
+  it('keeps the blank lines of a code block', () => {
+    expect(convertMyst('```python\na = 1\n\n\nb = 2\n```\n', base).body).toBe('```python\na = 1\n\n\nb = 2\n```\n')
+  })
+
+  it('links a term to its entry of the glossary page, and reports one that has none', () => {
+    const terms = new Set(['wind_speed_mean'])
+    const ok = convertMyst('| {term}`wind_speed_mean` |\n', { ...base, terms })
+    expect(ok.body).toContain('[`wind_speed_mean`](/docs/data/parameters#wind_speed_mean)')
+    expect(ok.problems).toEqual([])
+    const bad = convertMyst('{term}`nothing`\n', { ...base, terms })
+    expect(bad.problems).toEqual(['usage/page.md: {term}`nothing` is no entry of the glossary'])
+  })
+
+  it('resolves a link to a page of the app, to the repository, and to Read the Docs where the page is not served', () => {
+    const anchors = new Map([['usage/restapi.md', ['errors']], ['usage/other.md', []], ['usage/page.md', ['here']]])
+    const result = convertMyst(
+      '[a](restapi.md#errors) [b](../../README.md) [c](other.md) [d](#here) [e](https://example.org/x.md)\n',
+      { ...base, anchorsOf: file => anchors.get(file) },
+    )
+    expect(result.body).toBe('[a](/docs/usage/restapi#errors) [b](https://github.com/earthobservations/wetterdienst/blob/main/README.md) [c](https://wetterdienst.readthedocs.io/en/latest/usage/other.html) [d](#here) [e](https://example.org/x.md)\n')
+    expect(result.problems).toEqual([])
+  })
+
+  it('keeps a link to a page of Read the Docs in the app, where the app has the page (the README that the home page includes links there)', () => {
+    const routes: Record<string, string> = { ...ROUTES, 'index.md': '/docs', 'usage/quickstart.md': '/docs/usage/quickstart', 'contribution/index.md': '/docs/contribution', 'data/provider/dwd/alerts/index.md': '/docs/data/provider/dwd/alerts' }
+    const convert = (href: string) => convertMyst(`[x](${href})\n`, { ...base, routeOf: file => routes[file] }).body
+    // a page, with and without its anchor, of the latest and the stable version
+    expect(convert('https://wetterdienst.readthedocs.io/en/latest/usage/quickstart.html')).toBe('[x](/docs/usage/quickstart)\n')
+    expect(convert('https://wetterdienst.readthedocs.io/en/stable/usage/restapi.html#mcp-endpoint')).toBe('[x](/docs/usage/restapi#mcp-endpoint)\n')
+    // a folder, by its index and by its address, and the root
+    expect(convert('https://wetterdienst.readthedocs.io/en/latest/data/provider/dwd/alerts/index.html')).toBe('[x](/docs/data/provider/dwd/alerts)\n')
+    expect(convert('https://wetterdienst.readthedocs.io/en/latest/contribution/')).toBe('[x](/docs/contribution)\n')
+    expect(convert('https://wetterdienst.readthedocs.io/en/latest/')).toBe('[x](/docs)\n')
+    expect(convert('https://wetterdienst.readthedocs.io/')).toBe('[x](/docs)\n')
+    expect(convert('http://wetterdienst.readthedocs.io/en/latest/usage/quickstart.html')).toBe('[x](/docs/usage/quickstart)\n')
+    // not a page the app has, not a page at all, another host or another project of Read the Docs: left as written
+    for (const href of [
+      'https://wetterdienst.readthedocs.io/en/latest/usage/missing.html',
+      'https://wetterdienst.readthedocs.io/en/latest/_static/x.css',
+      'https://wetterdienst.readthedocs.io/en/latest/?badge=latest',
+      'https://wetterdienst.readthedocs.io/en/latest',
+      'https://wetterdienst.readthedocs.io/de/latest/usage/quickstart.html',
+      'https://other.readthedocs.io/en/latest/usage/quickstart.html',
+      'https://notwetterdienst.readthedocs.io/en/latest/usage/quickstart.html',
+    ])
+      expect(convert(href), href).toBe(`[x](${href})\n`)
+  })
+
+  it('reads `docs:` as a link from the root of docs/, which is how the generator names a page', () => {
+    const anchors = new Map([['library/core.md', ['wetterdienstcoreinterpolate']]])
+    const ok = convertMyst('see [`interpolate`](docs:library/core.md#wetterdienstcoreinterpolate)\n', { ...base, anchorsOf: file => anchors.get(file) })
+    expect(ok.body).toBe('see [`interpolate`](/docs/library/core#wetterdienstcoreinterpolate)\n')
+    expect(ok.problems).toEqual([])
+    const bad = convertMyst('[x](docs:library/core.md#nowhere)\n', { ...base, anchorsOf: file => anchors.get(file) })
+    expect(bad.problems).toEqual(['usage/page.md: docs:library/core.md#nowhere names a heading that is not there'])
+  })
+
+  it('fails the check for a page, a heading or an anchor that is not there', () => {
+    const anchors = new Map([['usage/restapi.md', ['errors']], ['usage/page.md', ['here']]])
+    const result = convertMyst('[a](restapi.md#nowhere) [b](missing.md) [c](#gone)\n', { ...base, anchorsOf: file => anchors.get(file) })
+    expect(result.problems).toEqual([
+      'usage/page.md: restapi.md#nowhere names a heading that is not there',
+      'usage/page.md: missing.md names a page that is not there',
+      'usage/page.md: #gone is no heading of the page',
+    ])
+  })
+
+  it('serves the images of docs/assets itself, and the README\'s copies of them for GitHub too', () => {
+    const result = convertMyst('![a](../assets/summary.png)\n\n<img src="https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/readme-stripes.png" alt="x"/>\n\n![e](https://example.org/e.png)\n', base)
+    expect(result.body).toBe('![a](/_doc-assets/summary.png)\n\n<img src="/_doc-assets/readme-stripes.png" alt="x"/>\n\n[e](https://example.org/e.png)\n')
+  })
+
+  it('loads no image of another host: a badge is its alt text, a lone image a link', () => {
+    const result = convertMyst('[![DOI](https://zenodo.org/badge/1.svg)](https://zenodo.org/badge/latestdoi/1) and ![chart](https://example.org/c.png)\n', base)
+    expect(result.body).toBe('[DOI](https://zenodo.org/badge/latestdoi/1) and [chart](https://example.org/c.png)\n')
+    const html = '<a href="https://jb.gg/x"><img src="https://resources.jetbrains.com/j.svg" alt="JetBrains logo" width="224"/></a> <img src="https://wetterdienst.eobs.org/stripes.svg" alt="own"/> <img src="/_doc-assets/a.png" alt="local"/>\n'
+    expect(convertMyst(html, base).body).toBe('<a href="https://jb.gg/x">JetBrains logo</a> <img src="https://wetterdienst.eobs.org/stripes.svg" alt="own"/> <img src="/_doc-assets/a.png" alt="local"/>\n')
+  })
+
+  it('includes a file from the marker the app starts at, else from `:start-after:`, and from a line', () => {
+    const files: Record<string, string> = {
+      '../README.md': 'before\n<!-- docs-start -->\nbadge\n<!-- docs-app-start -->\n\nafter\n',
+      '../LICENSE.md': '# MIT License\n\ntext\n',
+    }
+    const include = (path: string) => files[path]
+    const start = '```{include} ../README.md\n:start-after: <!-- docs-start -->\n```\n'
+    expect(convertMyst(start, { ...base, file: 'index.md', include }).body).toBe('after\n')
+    expect(convertMyst('```{include} ../README.md\n:start-after: <!-- docs-start -->\n```\n', { ...base, file: 'index.md', include: () => 'x\n<!-- docs-start -->\nbadge\nbody\n' }).body).toBe('badge\nbody\n')
+    expect(convertMyst('```{include} ../LICENSE.md\n:start-line: 2\n```\n', { ...base, file: 'license.md', include }).body).toBe('text\n')
+  })
+
+  it('reads the links of an included file from the folder `docs/` with `:relative-docs:`', () => {
+    const include = () => 'see [a](docs/usage/restapi.md) and <a href="docs/usage/restapi.md">b</a>\n'
+    const result = convertMyst('```{include} ../README.md\n:relative-docs: docs/\n```\n', { ...base, file: 'index.md', include, anchorsOf: file => file === 'usage/restapi.md' ? [] : undefined })
+    expect(result.body).toBe('see [a](/docs/usage/restapi) and <a href="usage/restapi.md">b</a>\n')
+  })
+
+  it('keeps the first sections of an included file', () => {
+    const include = () => '# Changelog\n\n## [1]\n\none\n\n```bash\n## not a section\n```\n\n## [2]\n\ntwo\n\n## [3]\n\nthree\n'
+    const limited = convertMyst('```{include} ../CHANGELOG.md\n```\n', { ...base, file: 'changelog.md', include, includeSections: 2 })
+    expect(limited.body).toContain('two')
+    expect(limited.body).toContain('## not a section')
+    expect(limited.body).not.toContain('three')
+  })
+
+  it('takes the text of a generated directive from the generator, and reports one it has none for', () => {
+    const made = convertMyst('```{parameter-glossary}\n```\n', { ...base, generated: name => name === 'parameter-glossary' ? '### a\n\ntext {term}`x`\n' : undefined, terms: new Set(['x']) })
+    expect(made.body).toBe('### a\n\ntext [`x`](/docs/data/parameters#x)\n')
+    const missing = convertMyst('```{autodoc2-object} wetterdienst.x\nrender_plugin = "myst"\n```\n', { ...base, generated: () => undefined })
+    expect(missing.problems).toEqual(['usage/page.md: {autodoc2-object} wetterdienst.x has no generated page'])
+  })
+
+  it('puts the headings of a generated object below the heading it stands under', () => {
+    const generated = () => '## wetterdienst.x\n\n### wetterdienst.x.f\n\n```python\n## a comment\n```\n'
+    const under = (heading: string) => convertMyst(`${heading}\n\n\`\`\`{autodoc2-object} wetterdienst.x\n\`\`\`\n`, { ...base, generated }).body
+    expect(under('# Core')).toContain('## wetterdienst.x\n\n### wetterdienst.x.f\n')
+    expect(under('### Observation')).toContain('\n#### wetterdienst.x\n\n##### wetterdienst.x.f\n')
+    expect(under('##### Deep')).toContain('\n###### wetterdienst.x\n\n###### wetterdienst.x.f\n')
+    expect(under('### Observation')).toContain('## a comment')
+    expect(shiftHeadings('## a\n', 0)).toBe('## a\n')
+  })
+
+  it('says how many headings of the body come before each label, the title not counted, and takes the marks out', () => {
+    const result = convertMyst('# Title\n\n## One\n\n(first)=\n## Two\n\n```bash\n# not a heading\n```\n\n(second)=\n### Three\n', base)
+    expect(result.labels).toEqual([{ name: 'first', before: 1 }, { name: 'second', before: 2 }])
+    expect(result.body).toBe('## One\n\n## Two\n\n```bash\n# not a heading\n```\n\n### Three\n')
+  })
+
+  it('resolves a {ref} through the label that stands before a heading', () => {
+    const labels = new Map([['the-label', { file: 'usage/restapi.md', anchor: 'errors' }]])
+    const result = convertMyst('see {ref}`text <the-label>` and\n\n(the-label)=\n', { ...base, labels })
+    expect(result.body).toContain('see [text](/docs/usage/restapi#errors) and')
+    expect(result.body).not.toContain('(the-label)=')
+  })
+
+  it('describes a page by its first paragraph before the first section, not by a callout', () => {
+    expect(convertMyst('# T\n\nThe [first](restapi.md) `one`.\nStill it.\n\nSecond.\n\n## S\n\nNo.\n', base).description).toBe('The first one. Still it.')
+    expect(convertMyst('# T\n\n```{warning}\nCareful.\n```\n\nThe text.\n', base).description).toBe('The text.')
+    expect(convertMyst('# T\n\n## S\n\nNo.\n', base).description).toBe('')
+  })
+})
+
+describe('resolvePath', () => {
+  it('resolves against the page and keeps the `..` that leaves docs/', () => {
+    expect(resolvePath('usage/restapi.md', '../data/parameters.md')).toBe('data/parameters.md')
+    expect(resolvePath('index.md', '../README.md')).toBe('../README.md')
+    expect(resolvePath('usage/a.md', '../../CHANGELOG.md')).toBe('../CHANGELOG.md')
+    expect(resolvePath('a.md', '../../x.md')).toBe('../../x.md')
+  })
+})
+
+describe('cellHash', () => {
+  it('ignores the space at the ends of the lines and around the code', () => {
+    expect(cellHash(['', 'a = 1  ', 'b = 2', ''])).toBe(cellHash(['a = 1', 'b = 2']))
+    expect(cellHash(['a = 1', 'b = 2'])).not.toBe(cellHash(['a = 1', 'b = 3']))
+  })
+
+  it('is the hash tests/test_docs_samples.py makes of the same code', () => {
+    expect(cellHash(['print(1)'])).toBe('d287bb7f9d15abdc')
+  })
+})

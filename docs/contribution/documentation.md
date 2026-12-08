@@ -4,19 +4,25 @@ How the pages are organised, what is checked by a test, and the conventions that
 
 ## Where a page goes
 
-| Section | What is in it | Audience |
+| Group (the `:caption:` of a toctree in `index.md`) | What is in it | Audience |
 | --- | --- | --- |
-| Get started (`usage/quickstart.md`, `concepts.md`, `troubleshooting.md`) | the shortest path to a first call on every surface, the words, what a failure means | a new user |
-| Usage (`usage/`) | how to do something: one page per task or surface (Python, command line, REST API, MCP, app, export, scheduling, Docker) | a user |
-| Data (`data/`) | what is served: the overview, the parameter glossary, the quality flags, the time zones, one page per provider and network | a user choosing data |
-| Reference (`library/`, `changelog.md`, `known_issues.md`) | the API generated from the docstrings, the history, problems of one machine | a user looking something up |
-| Project (`contribution/`) | how to work on the code, add a provider, write these pages | a contributor |
+| Get started | the shortest path to a first call on every surface (`usage/quickstart.md`), the words (`usage/concepts.md`), and the page that says which surface to choose (`usage/index.md`) | a new user |
+| Guides | how to do one thing: a page per task (the Python examples, interpolation, station history, station ids, units, export, large requests) and the web app's page | a user |
+| Reference | what holds for one surface or format, to look up: the Python API, the generated API reference (`library/`), the command line, the REST API, the MCP server, the settings and options, the compact format | a user looking something up |
+| Data | what is served: the overview, the parameter glossary, the quality flags, the time zones, one page per provider and network (`data/`) | a user choosing data |
+| Run and fix | running it yourself and what to do when it fails: Docker, scheduling, troubleshooting, known issues (problems of one machine) | an operator |
+| Project | compatibility and migrating, the changelog, how to work on the code, add a provider and write these pages (`contribution/`), the licence | a contributor, or a user upgrading |
+
+The groups are the root `index.md`'s toctrees, whose captions Sphinx and the app show as the headings of the sidebar; a
+page is in exactly one toctree. The files stay where they are (most of the pages of the first four groups are in
+`usage/`), so a group says what a page is for, not where its file is.
 
 A page is a tutorial, a how-to, a reference or an explanation, and says which by what it opens with; do not mix them
 within a page where a link will do. A fact is told once and linked from the other places: the REST page owns the
-problem types and the limits, the settings page the settings and options, the CLI page (generated from the help) the
-options. A page that moves leaves a heading behind, so that the links to its sections still land somewhere: the app
-links to `restapi.html#mcp-endpoint`, and the README and PyPI to the pages by name.
+problem types and the limits, the settings page the settings and options, the CLI page the options that hold for
+every command (the options of one command are `wetterdienst <command> --help`). A page that moves leaves a heading
+behind, so that the links to its sections still land somewhere: the app links to `restapi.html#mcp-endpoint`, and the
+README and PyPI to the pages by name.
 
 ## Samples
 
@@ -110,6 +116,25 @@ uv run poe "docs:clean"
 uv run pytest tests/test_docs.py tests/test_docs_samples.py            # offline
 uv run pytest -m remote tests/test_docs_samples.py                     # runs the Python samples
 ```
+
+### The pages in the app
+
+The app converts the same Markdown (GH-3419; the pages are at Read the Docs until its documentation takes over). Nothing it
+reads is committed:
+
+```bash
+uv run poe "docs:generate"   # the API reference, the parameter glossary and the tables, into .docs-generated/
+cd app && pnpm install && pnpm dev    # the pages are at http://localhost:4000/docs/usage/restapi
+```
+
+An edit of a page needs a restart of `pnpm dev`. Where `.docs-generated/` is not there (a local `pnpm dev` that did not run the generator), the pages that need it say so; the app image (`prod` target) never lacks it: its `docs` stage (`docker/app.Dockerfile`, Python in a build stage only, the `docs` group without extras) runs the generator and fails the image build where a page is missing. The `dev` target of `compose.yml` has no docs stage and no `docs/` (its pages are the one that says the documentation is not part of the build), so read the pages with `pnpm dev` from a checkout. Every
+link, anchor, `{term}`, `{ref}` and generated page of every page is checked, as Sphinx's build does, by
+`pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts` (with `WD_DOCS_STRICT=1`, as `docs.yml` runs it, a page that
+asks for a generated page that is not there fails it too). A link to another page is a relative path of the file, as above;
+the generator writes `docs:library/core.md#anchor` for the objects of the API reference, which is the same from the root of
+`docs/`. The outputs of the `{code-cell}` blocks are what `WD_DOCS_RECORD=.docs-generated/outputs.json uv run pytest -m remote
+tests/test_docs_samples.py -k record` writes (release and weekly); the app shows the recorded output where the cell's code is
+still the code that printed it.
 
 ## Changelog
 

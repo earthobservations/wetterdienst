@@ -596,7 +596,7 @@ def test_the_values_tool_describes_the_text_in_a_sentence_and_the_instructions_s
     # `stations` answers compact too since GH-4513
     assert tools["stations"].input_schema["properties"]["format"]["default"] == "compact"
     assert "All tools but `auth` answer compact" in INSTRUCTIONS
-    assert 'format="json"' in INSTRUCTIONS
+    assert "Other `format` only if needed" in INSTRUCTIONS
     assert INSTRUCTIONS.count("compact") == 1
     assert len(INSTRUCTIONS) < MAX_INSTRUCTIONS_CHARACTERS
     # a model is never offered a chart, the charts being REST's alone

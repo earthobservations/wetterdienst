@@ -38,6 +38,15 @@ describe('providers Page', () => {
     expect(queries).toEqual([{}])
   })
 
+  it('links to the page of the documentation about the providers, in the app', async () => {
+    const wrapper = await mountProviders()
+    const link = wrapper.find('[data-testid="docs-link"]')
+
+    expect(link.attributes('href')).toBe('/docs/data/provider')
+    expect(link.attributes('target')).toBeUndefined()
+    expect(link.text()).toBe('Providers in the documentation')
+  })
+
   it('lists each provider by name, with its country and a link to its page', async () => {
     const wrapper = await mountProviders()
     const text = wrapper.text()

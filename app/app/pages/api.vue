@@ -142,8 +142,7 @@ const examples = [
           {{ t('api.mcpNoAuth') }}
         </p>
         <UButton
-          to="https://wetterdienst.readthedocs.io/en/latest/usage/restapi.html#mcp-endpoint"
-          target="_blank"
+          to="/docs/usage/restapi#mcp-endpoint"
           size="sm"
           variant="link"
           icon="i-ph-book-open-text"

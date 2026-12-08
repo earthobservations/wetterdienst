@@ -1760,6 +1760,9 @@ def _environment_variables() -> set[str]:
 _MISSPELT_ON_PURPOSE = {"WD_CACHE_DIABLE"}
 # a setting that was removed, which a page names to say so (`removed_settings` in `settings.py`)
 _REMOVED = {"WD_RESTAPI_SQL"}
+# read by the build of the pages (`app/modules/docs`) and the run that records the outputs of their cells
+# (`tests/test_docs_samples.py`), not by the library (GH-3419)
+_DOCS_BUILD = {"WD_DOCS_DIR", "WD_DOCS_GENERATED", "WD_DOCS_OUTPUTS", "WD_DOCS_RECORD", "WD_DOCS_STRICT"}
 
 
 def test_docs_name_only_environment_variables_that_exist() -> None:
@@ -1774,7 +1777,13 @@ def test_docs_name_only_environment_variables_that_exist() -> None:
     for path in _prose_files():
         for token in set(re.findall(r"(?<![A-Za-z0-9_])WD_[A-Z0-9_]+", path.read_text(encoding="utf8"))):
             name = token if token.startswith("WD_AUTH__") else token.split("__")[0]
-            if token.endswith("_") or name in variables or token in _MISSPELT_ON_PURPOSE or token in _REMOVED:
+            if (
+                token.endswith("_")
+                or name in variables
+                or token in _MISSPELT_ON_PURPOSE
+                or token in _REMOVED
+                or token in _DOCS_BUILD
+            ):
                 continue
             errors.append(f"{path.relative_to(ROOT)}: {token} is not a setting or an option")
     assert not errors, "\n".join(errors)
@@ -1832,6 +1841,15 @@ def test_readme_counts_the_providers() -> None:
 
     match = re.search(r"from (\d+) national services", README.read_text(encoding="utf8"))
     assert match, "the README no longer states how many services it covers"
+    assert int(match.group(1)) == len(Wetterdienst.discover())
+
+
+def test_docs_home_counts_the_providers() -> None:
+    """Test that the number of services the home page of the documentation opens with is the number of providers."""
+    from wetterdienst import Wetterdienst  # noqa: PLC0415
+
+    match = re.search(r"from (\d+) national services", (DOCS / "index.md").read_text(encoding="utf8"))
+    assert match, "the home page no longer states how many services it covers"
     assert int(match.group(1)) == len(Wetterdienst.discover())
 
 

@@ -42,6 +42,16 @@ describe('glossary Page', () => {
     expect(wrapper.exists()).toBe(true)
   })
 
+  it('links to the page of the documentation about the parameters, in the app', async () => {
+    served = entries
+    const wrapper = await mountGlossary()
+    const link = wrapper.find('[data-testid="docs-link"]')
+
+    expect(link.attributes('href')).toBe('/docs/data/parameters')
+    expect(link.attributes('target')).toBeUndefined()
+    expect(link.text()).toBe('Glossary in the documentation')
+  })
+
   it('displays the glossary heading', async () => {
     served = entries
     const wrapper = await mountGlossary()

@@ -1858,7 +1858,7 @@ class StatisticsResult:
             kept = pl.concat(ranks).sort("rank", "_p", "_s").head(groups) if ranks else None
             frames = (
                 [
-                    s.frame.filter(pl.col("rank").is_in(kept.filter(pl.col("_s") == n).get_column("rank")))
+                    s.frame.filter(pl.col("rank").is_in(kept.filter(pl.col("_s") == n).get_column("rank").implode()))
                     for n, s in enumerate(self.series)
                 ]
                 if kept is not None

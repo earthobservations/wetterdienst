@@ -192,8 +192,7 @@ const people = computed(() => [
             {{ t('about.linkSource') }}
           </UButton>
           <UButton
-            to="https://wetterdienst.readthedocs.io/"
-            target="_blank"
+            to="/docs"
             size="sm"
             variant="outline"
             icon="i-ph-book-open-text"

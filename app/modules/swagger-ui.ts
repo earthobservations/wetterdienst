@@ -3,11 +3,11 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { defineNuxtModule } from 'nuxt/kit'
 
-// Serves Swagger UI from this origin (GH-3094). `/docs` used to be the backend's page, which loads
+// Serves Swagger UI from this origin (GH-3094). `/docs` was the backend's page, which loads
 // `swagger-ui-dist@5` from jsdelivr without a hash, as a script of this origin. The two files the page needs
 // are copied out of the installed package into the build directory (not the package's 12 MB of bundles,
 // presets and source maps) and published under `/_swagger-ui/`, in the development server as in the build.
-// `server/routes/docs.ts` is the page that loads them.
+// `server/routes/docs/rest-api/reference.ts` is the page that loads them (`/docs/rest-api/reference`).
 const FILES = ['swagger-ui-bundle.js', 'swagger-ui.css']
 const BASE_URL = '/_swagger-ui'
 

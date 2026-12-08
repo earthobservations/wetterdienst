@@ -57,7 +57,7 @@ const WSV_HELP = 'https://pegelonline.wsv.de/gast/hilfe'
 const EA_HYDROLOGY = 'https://environment.data.gov.uk/hydrology/doc/reference'
 const HUBEAU_HYDROMETRY = 'https://hubeau.eaufrance.fr/page/api-hydrometrie'
 const IMGW_HYDROLOGY = 'https://danepubliczne.imgw.pl/data/dane_pomiarowo_obserwacyjne/dane_hydrologiczne/'
-const WETTERDIENST_DOCS = 'https://wetterdienst.readthedocs.io/en/latest/data/'
+const WETTERDIENST_DOCS = '/docs/data/'
 const KNMI_DAILY = 'https://www.knmi.nl/nederland-nu/klimatologie/daggegevens'
 const NOAA_GHCN_DAILY = 'https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt'
 
@@ -951,7 +951,7 @@ export const measurement: MeasurementTexts = {
       {
         plain: 'The documentation of the library wetterdienst describes the radar products as the library serves them, and how the Radar tool of this app turns the RV composite into the classes of its legend.',
         citation: 'Wetterdienst documentation, the pages "Radar" (dwd/radar, with the section "Radar frames on the REST API") and "Python examples" (the radar sites of EUMETNET OPERA).',
-        href: `${WETTERDIENST_DOCS}provider/dwd/radar/index.html`,
+        href: `${WETTERDIENST_DOCS}provider/dwd/radar`,
       },
     ],
   },
@@ -1071,7 +1071,7 @@ export const measurement: MeasurementTexts = {
       {
         plain: 'The documentation of the library wetterdienst describes the road weather data as the library gives them, with the averaging period that the files of each group of stations name and the sensor heights that they state.',
         citation: 'Wetterdienst documentation, the pages "Road: 15_minutes" (dwd/road) and "SWSMOS: hourly" (dwd/swsmos).',
-        href: `${WETTERDIENST_DOCS}provider/dwd/road/15_minutes.html`,
+        href: `${WETTERDIENST_DOCS}provider/dwd/road/15_minutes`,
       },
     ],
   },
@@ -1136,7 +1136,7 @@ export const measurement: MeasurementTexts = {
       {
         plain: 'The documentation of the library wetterdienst says what its field aggregation states about a value: whether it is a reading or a statistic.',
         citation: 'Wetterdienst documentation, "Parameters", section "Aggregation and timestamp position in the answers".',
-        href: `${WETTERDIENST_DOCS}parameters.html`,
+        href: `${WETTERDIENST_DOCS}parameters`,
       },
     ],
   },
@@ -1260,7 +1260,7 @@ export const measurement: MeasurementTexts = {
       {
         plain: 'The documentation of the library wetterdienst describes the four hydrology networks as the library serves them: the units, the gauge zeros and their datums, the intervals and the steps in some level series.',
         citation: 'Wetterdienst documentation, the pages "Pegel" (wsv/pegel), "Hydrology" (ea/hydrology, imgw/hydrology) and "Hubeau" (eaufrance/hubeau).',
-        href: `${WETTERDIENST_DOCS}provider/wsv/pegel/index.html`,
+        href: `${WETTERDIENST_DOCS}provider/wsv/pegel`,
       },
     ],
   },
@@ -1304,7 +1304,7 @@ export const measurement: MeasurementTexts = {
       {
         plain: 'The documentation of the library wetterdienst lists, for every provider, which clock it uses, which part of an interval its stamp marks, and where the provider says so.',
         citation: 'Wetterdienst documentation, "Time zones and reference times".',
-        href: 'https://wetterdienst.readthedocs.io/en/latest/data/time_reference.html',
+        href: `${WETTERDIENST_DOCS}time_reference`,
       },
       wmoGuide(
         'Volume I, Chapter 6 on precipitation is where this entry takes the rule that daily precipitation is read at fixed times that are the same for the whole network.',
@@ -1407,7 +1407,7 @@ export const measurement: MeasurementTexts = {
       {
         plain: 'The documentation of the library wetterdienst lists the nine checks, the limits they apply with the sources the limits rest on, the modes, and the flags and the verdicts of each provider. This entry takes what the checks do and how they are set from it.',
         citation: 'Wetterdienst documentation, the pages "Plausibility checks" (data/plausibility.md) and "Quality flags" (data/quality-flags.md), and the modules wetterdienst.model.quality_flags and wetterdienst.model.plausibility_ranges.',
-        href: `${WETTERDIENST_DOCS}plausibility.html`,
+        href: `${WETTERDIENST_DOCS}plausibility`,
       },
       wmoGuide(
         'Volume III, Chapter 1 on measurements at automatic weather stations lists the quality control that such a station should make, and what happens without it.',

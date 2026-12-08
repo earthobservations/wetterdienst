@@ -106,7 +106,7 @@ test.describe('API proxy', () => {
 test.describe('CORS', () => {
   // GH-3095: the app answered `access-control-allow-origin: *` on everything, so any web page could read the API
   // through it. Without `NUXT_CORS_ALLOWED_ORIGINS` it answers no page of another origin.
-  for (const path of ['/api/providers', '/', '/docs']) {
+  for (const path of ['/api/providers', '/', '/docs', '/docs/rest-api/reference', '/docs/usage/restapi.md']) {
     test(`answers no access-control-allow-origin on ${path}, to a page of another origin or to none`, async ({ request }) => {
       const pages: Record<string, string>[] = [{}, { origin: 'https://some-page.example' }]
       for (const headers of pages) {
@@ -119,8 +119,9 @@ test.describe('CORS', () => {
 })
 
 test.describe('OpenAPI proxy', () => {
-  test('serves Swagger UI on this origin, from the app\'s own files', async ({ request }) => {
-    const response = await request.get('/docs')
+  // Swagger UI is at `/docs/rest-api/reference`; `/docs` is the home of the documentation, a page of the app (GH-3419)
+  test('serves Swagger UI on this origin at /docs/rest-api/reference, from the app\'s own files', async ({ request }) => {
+    const response = await request.get('/docs/rest-api/reference')
 
     expect(response.status()).toBe(200)
     // the app's own shell answers with a Nuxt document, so assert on what only Swagger sends
@@ -128,6 +129,13 @@ test.describe('OpenAPI proxy', () => {
     expect(page).toContain('swagger-ui')
     expect(page).not.toContain('jsdelivr')
     expect((await request.get('/_swagger-ui/swagger-ui-bundle.js')).status()).toBe(200)
+  })
+
+  test('does not serve Swagger UI at /docs, which is the app\'s own page', async ({ request }) => {
+    const page = await (await request.get('/docs')).text()
+
+    expect(page).not.toContain('swagger-ui')
+    expect(page).toContain('/_nuxt/')
   })
 
   test('serves the schema Swagger UI fetches', async ({ request }) => {

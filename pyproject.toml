@@ -306,6 +306,8 @@ dev = [
 ]
 
 docs = [
+    # reads the source statically for the API reference of the app (docs/_gen/api_reference.py, GH-3419)
+    "griffe>=2.4.1",
     "myst-nb-json>=0.1.3",
     "myst-nb>=1.2.0",
     "myst-parser>=4.0.1",
@@ -332,6 +334,9 @@ zizmor = "uv run zizmor ."
 docs = "uv run --group docs sphinx-build --builder html docs docs/_build/html"
 # the external links of the pages, with the notebooks not executed. Needs the internet, so it is not part of any test
 "docs:linkcheck" = "uv run --group docs sphinx-build --builder linkcheck -D nb_execution_mode=off docs docs/_build/linkcheck"
+# the pages of the documentation that the code makes (the API reference, the parameter glossary, the tables of the
+# extensions), as Markdown for the app, in .docs-generated/ (git-ignored). Needs no network (GH-3419)
+"docs:generate" = "uv run --group docs python docs/_gen/generate.py"
 "docs:clean" = "uv run python -c \"import shutil; shutil.rmtree('docs/_build', ignore_errors=True)\""
 "test:parallel" = "uv run pytest -vvv --numprocesses=auto -m 'not (explorer or cflake)'"
 "test:cflakes" = "uv run pytest -vvv -m cflake"

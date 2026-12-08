@@ -40,7 +40,7 @@ Frost states that `-1` of the daily precipitation sum is 0.0 mm. It is returned 
 weekly reader, and its `-1` marks a day nobody read the gauge on (the week's rain is in the next reading), so it is `null` with
 `raw:-1` (no row at the default `drop_nulls`). Filter on `raw:-1` to find both
 ([#3820](https://github.com/earthobservations/wetterdienst/issues/3820)). The monthly sum and the other elements keep their
-`-1` as they were. See the section [The daily `-1` and the weekly reader](index.md#the-daily--1-and-the-weekly-reader) of the
+`-1` as they were. See the section [The daily minus one and the weekly reader](index.md#the-daily-minus-one-and-the-weekly-reader) of the
 Frost page.
 
 The `-1` of `snow_depth` ("Zero snowdepth or partial snow cover") is `0.0` with `raw:-1`, a `0` ("Snowdepth less than 0.5

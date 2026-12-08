@@ -102,6 +102,20 @@ describe('the notice of a package', () => {
     // the first line of a text keeps its indentation
     expect(inside).toContain('---- duckdb/duckdb@v1.5.4 third_party/ska_sort/LICENSE ----\n\n          Copyright Malte Skarupke 2016.')
 
+    // @sqlite.org/sqlite-wasm (the documentation's browser database, GH-3419) declares Apache-2.0 and ships no text: the repository's, which says the
+    // bundled SQLite is public domain, and the blessing SQLite puts in place of a notice, which is inside the package's own file
+    const sqlite = readNotice(makePackage(join(root, 'sqlite'), { name: '@sqlite.org/sqlite-wasm', version: '3', license: 'Apache-2.0' }, {}))
+    expect(sqlite.texts.map(entry => entry.file)).toEqual([expect.stringContaining('sqlite-wasm.LICENSE (the repository\'s, the package ships none)')])
+    expect(sqlite.texts[0]!.text).toContain('dedicated to the public domain')
+    expect(sqlite.texts[0]!.text).toContain('Apache License')
+    const blessed = join(root, 'sqlite-2')
+    makePackage(blessed, { name: '@sqlite.org/sqlite-wasm', version: '3', license: 'Apache-2.0' }, {})
+    mkdirSync(join(blessed, 'dist'))
+    writeFileSync(join(blessed, 'dist', 'index.mjs'), 'code\n/*\n** The author disclaims copyright to this source code.  In place of a\n** legal notice, here is a blessing:\n** *   May you do good and not evil.\n*/\nmore code\n')
+    const withBlessing = readNotice(blessed)
+    expect(withBlessing.texts.map(entry => entry.file)).toContain('SQLite\'s blessing in place of a notice, embedded in dist/index.mjs')
+    expect(withBlessing.texts.at(-1)!.text).toContain('May you do good and not evil.')
+
     const shipped = readNotice(makePackage(join(root, 'vaul-vue-2'), { name: 'vaul-vue', version: '9', license: 'ISC' }, { LICENSE: 'Their own text' }))
     expect(shipped.license).toBe('ISC')
     expect(shipped.texts.map(entry => entry.text)).toEqual(['Their own text', expect.stringContaining('Emil Kowalski')])

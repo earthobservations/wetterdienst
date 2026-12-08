@@ -799,6 +799,9 @@ function removeParameterDistance(id: string, paramName: string) {
           </p>
         </div>
       </template>
+      <template #actions>
+        <DocsLink :to="DOCS_PAGES.explorer" :label="t('explorer.docsLink')" />
+      </template>
     </PageHeader>
     <div class="page-body">
       <ToolWorkbench>

@@ -55,11 +55,15 @@ def test_a_cell_in_the_north_sea_has_no_values() -> None:
 
 @pytest.mark.remote
 def test_the_worksheet_of_kostra_dwd_2010r_names_the_cell_and_the_table_has_its_depth() -> None:
-    """DWD's worksheet gives 68024 for 50 N, 8.7 E; the table of 2010R, March 2020, holds the depth alone."""
+    """DWD's worksheet gives 68024 for 50 N, 8.7 E; the table of 2010R, March 2020, holds the depth alone.
+
+    The intensity is derived from it (depth / 60 min, in l/(s ha), to 0.1: 15.6 mm is 43.3) and the uncertainty is null.
+    """
     result = DwdKostraRequest(latitude=50.0, longitude=8.7, duration=60, version="2010R").query()
 
     assert result.cell.index_rc == "68024"
     assert result.df["depth_mm"].to_list() == [15.6, 21.4, 24.8, 29.1, 34.8, 40.6, 44.0, 48.3, 54.1]
-    assert result.df["intensity_l_s_ha"].null_count() == result.df.height
+    assert result.df["intensity_l_s_ha"].to_list() == [43.3, 59.4, 68.9, 80.8, 96.7, 112.8, 122.2, 134.2, 150.3]
+    assert result.df["uncertainty_percent"].null_count() == result.df.height
     assert result.data_updated_at is not None
     assert result.data_updated_at < dt.datetime(2021, 1, 1, tzinfo=dt.UTC)

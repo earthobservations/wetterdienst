@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
 
-// Nothing the app runs comes from another origin (GH-3094): the SQL panel's DuckDB-wasm and the `/docs` page's
-// Swagger UI are files of the app, and the Content Security Policy allows no CDN. Both are used here for real,
+// Nothing the app runs comes from another origin (GH-3094): the SQL panel's DuckDB-wasm and the page of
+// Swagger UI (`/docs/rest-api/reference`) are files of the app, and the Content Security Policy allows no CDN. Both are used here for real,
 // in a browser that holds the app to its policy, and every request that leaves the origin is a failure.
 
 /** What a page asks for beyond its own origin, and what its Content Security Policy refused */
@@ -29,10 +29,10 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test.describe('Swagger UI on /docs', () => {
+test.describe('Swagger UI on /docs/rest-api/reference', () => {
   test('lists the API from the app\'s own files, with no request to another origin', async ({ page, baseURL }) => {
     const seen = watch(page, new URL(baseURL!).origin)
-    await page.goto('/docs')
+    await page.goto('/docs/rest-api/reference')
 
     await expect(page.locator('.swagger-ui .opblock').first()).toBeVisible()
     expect(await page.locator('.swagger-ui .opblock').count()).toBeGreaterThan(5)
@@ -41,7 +41,7 @@ test.describe('Swagger UI on /docs', () => {
   })
 
   test('answers the page with a policy of its own', async ({ request }) => {
-    const response = await request.get('/docs')
+    const response = await request.get('/docs/rest-api/reference')
     const policy = response.headers()['content-security-policy']
 
     expect(policy).toContain('default-src \'none\'')

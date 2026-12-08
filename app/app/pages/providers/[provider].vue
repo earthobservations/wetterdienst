@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { NetworkKind, ProviderNetwork } from '#shared/types/api'
+import type { ProviderNetwork } from '#shared/types/api'
 import { canonicalUrl, providerPath, providerSeoText } from '#shared/utils/seo'
 
 const { t, locale } = useI18n()
@@ -33,11 +33,7 @@ useSeoMeta({
 })
 
 // the networks that have stations and values, which the explorer can be opened on
-const TIMESERIES: NetworkKind[] = ['observation', 'forecast', 'derived']
-
-function explorerLink(network: ProviderNetwork): string {
-  return `/explorer?provider=${encodeURIComponent(id.value)}&network=${encodeURIComponent(network.network)}`
-}
+const TIMESERIES = EXPLORER_KINDS
 
 // the station history is a DWD observation page (it restricts itself to the network)
 function hasHistory(network: ProviderNetwork): boolean {
@@ -106,6 +102,9 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
           {{ provider.country_code === null ? t('providers.multinational') : provider.country }}
           ·
           <code>{{ provider.provider }}</code>
+        </template>
+        <template #actions>
+          <DocsLink :to="docsPageOfProvider(provider.provider)" :label="t('providers.docsProviderLink')" />
         </template>
       </PageHeader>
 
@@ -223,7 +222,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
               <div class="flex flex-wrap gap-2">
                 <UButton
                   v-if="TIMESERIES.includes(network.kind)"
-                  :to="explorerLink(network)"
+                  :to="explorerAddress(id, network.network)"
                   icon="i-ph-compass"
                   :label="t('providers.openExplorer')"
                   size="sm"

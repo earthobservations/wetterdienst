@@ -383,7 +383,7 @@ releases (dwd/observation, dwd/derived, dwd/phenology: "recent" is roughly the l
 
 ## Reading results
 - All tools but `auth` answer compact: `key: value` header (warnings too), tables, empty cell = null, unit in \
-column line. format="json" only if needed; NEVER re-ask in another format.
+column line. Other `format` only if needed; NEVER re-ask in another format.
 - Always give `values` a `timestamp` window and one "resolution/dataset/parameter": a tool answer is \
 cut to 40,000 characters (`answer-truncated`, which names the next `timestamp`). Name the hour \
 (timestamp="2026-07-25T12") for one reading. A station's latest day is its `end_timestamp` from \
