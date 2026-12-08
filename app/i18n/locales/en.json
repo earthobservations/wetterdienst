@@ -1224,6 +1224,8 @@
     "fieldLabel": "Find a place",
     "fieldHelp": "Type the name of a town, region, mountain or airport; its position fills in the coordinates.",
     "fieldPlaceholder": "The name of a place …",
+    "fieldPlaceholderStations": "The name of a place or a DWD station …",
+    "fieldHelpStations": "Type the name of a town, region, mountain, airport or DWD station; choosing one sets the point.",
     "searchOff": "The search of places is switched off on this server.",
     "typeHint": "Type at least three letters of a name.",
     "stationsGroup": "DWD stations",

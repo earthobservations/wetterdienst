@@ -1224,6 +1224,8 @@
     "fieldLabel": "Cerca un luogo",
     "fieldHelp": "Scrivi il nome di una città, regione, montagna o aeroporto; la sua posizione compila le coordinate.",
     "fieldPlaceholder": "Il nome di un luogo …",
+    "fieldPlaceholderStations": "Il nome di un luogo o di una stazione DWD …",
+    "fieldHelpStations": "Scrivi il nome di una città, regione, montagna, aeroporto o stazione DWD; la tua scelta imposta il punto.",
     "searchOff": "La ricerca di luoghi è disattivata su questo server.",
     "typeHint": "Scrivi almeno tre lettere di un nome.",
     "stationsGroup": "Stazioni DWD",

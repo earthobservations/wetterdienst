@@ -1224,6 +1224,8 @@
     "fieldLabel": "Find et sted",
     "fieldHelp": "Skriv navnet på en by, region, bjerg eller lufthavn; dens position udfylder koordinaterne.",
     "fieldPlaceholder": "Navnet på et sted …",
+    "fieldPlaceholderStations": "Navnet på et sted eller en DWD-station …",
+    "fieldHelpStations": "Skriv navnet på en by, region, bjerg, lufthavn eller DWD-station; dit valg fastlægger punktet.",
     "searchOff": "Stedsøgningen er slået fra på denne server.",
     "typeHint": "Skriv mindst tre bogstaver af et navn.",
     "stationsGroup": "DWD-stationer",

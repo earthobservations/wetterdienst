@@ -1224,6 +1224,8 @@
     "fieldLabel": "Znajdź miejsce",
     "fieldHelp": "Wpisz nazwę miasta, regionu, góry lub lotniska; jego położenie wypełni współrzędne.",
     "fieldPlaceholder": "Nazwa miejsca …",
+    "fieldPlaceholderStations": "Nazwa miejsca lub stacji DWD …",
+    "fieldHelpStations": "Wpisz nazwę miasta, regionu, góry, lotniska lub stacji DWD; wybór ustawia punkt.",
     "searchOff": "Wyszukiwanie miejsc jest wyłączone na tym serwerze.",
     "typeHint": "Wpisz co najmniej trzy litery nazwy.",
     "stationsGroup": "Stacje DWD",

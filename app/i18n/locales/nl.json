@@ -1224,6 +1224,8 @@
     "fieldLabel": "Zoek een plaats",
     "fieldHelp": "Typ de naam van een stad, regio, berg of luchthaven; de positie vult de coördinaten in.",
     "fieldPlaceholder": "De naam van een plaats …",
+    "fieldPlaceholderStations": "De naam van een plaats of een DWD-station …",
+    "fieldHelpStations": "Typ de naam van een stad, regio, berg, luchthaven of DWD-station; je keuze bepaalt het punt.",
     "searchOff": "Het zoeken naar plaatsen is op deze server uitgeschakeld.",
     "typeHint": "Typ minstens drie letters van een naam.",
     "stationsGroup": "DWD-stations",

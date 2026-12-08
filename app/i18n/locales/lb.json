@@ -1224,6 +1224,8 @@
     "fieldLabel": "Eng Plaz sichen",
     "fieldHelp": "Schreif den Numm vun enger Stad, Regioun, engem Bierg oder Fluchhafen; seng Positioun fëllt d'Koordinaten aus.",
     "fieldPlaceholder": "Den Numm vun enger Plaz …",
+    "fieldPlaceholderStations": "Den Numm vun enger Plaz oder enger DWD-Statioun …",
+    "fieldHelpStations": "Schreif den Numm vun enger Stad, Regioun, engem Bierg, Fluchhafen oder enger DWD-Statioun; wat s de wiels, setzt de Punkt.",
     "searchOff": "D'Sich no Plazen ass op dësem Server ausgeschalt.",
     "typeHint": "Schreif op d'mannst dräi Buschtawen vun engem Numm.",
     "stationsGroup": "DWD-Statioune",

@@ -1224,6 +1224,8 @@
     "fieldLabel": "Ort suchen",
     "fieldHelp": "Tippe den Namen einer Stadt, Region, eines Bergs oder Flughafens; seine Position füllt die Koordinaten aus.",
     "fieldPlaceholder": "Der Name eines Ortes …",
+    "fieldPlaceholderStations": "Der Name eines Ortes oder einer DWD-Station …",
+    "fieldHelpStations": "Tippe den Namen einer Stadt, Region, eines Bergs, Flughafens oder einer DWD-Station; die Auswahl legt den Punkt fest.",
     "searchOff": "Die Ortssuche ist auf diesem Server ausgeschaltet.",
     "typeHint": "Tippe mindestens drei Buchstaben eines Namens.",
     "stationsGroup": "DWD-Stationen",

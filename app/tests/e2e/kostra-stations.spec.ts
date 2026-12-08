@@ -24,14 +24,24 @@ const PRECIPITATION_STATIONS: Station[] = [
 /** What the backend is asked for the stations by their name: the precipitation stations whose name holds the first word of the text */
 const stationRequests: Array<Record<string, string>> = []
 
-async function open(page: Page, baseURL: string, places: 'photon' | 'failing' | 'slow' = 'photon') {
+/** A gate: the answer of Photon that is held until the test lets it go (a timer is no way to order two answers) */
+function gate() {
+  let open!: () => void
+  const promise = new Promise<void>((resolve) => {
+    open = resolve
+  })
+  return { promise, open }
+}
+
+/** `places`: what Photon does (the stand-in answers, the search fails as it does after its 4 seconds) or, with a `held` gate, answers where the test lets it */
+async function open(page: Page, baseURL: string, places: 'photon' | 'failing' | { held: Promise<void> } = 'photon') {
   await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
-  await mockBackend(page, baseURL, {
+  const backend = await mockBackend(page, baseURL, {
     '_search/places': places === 'failing'
       ? () => new ApiFailure(504, 'The place search did not answer within 4 seconds.')
       : async (_url, route) => {
-        if (places === 'slow')
-          await new Promise(resolve => setTimeout(resolve, 2500))
+        if (typeof places === 'object')
+          await places.held
         return (await route.fetch()).json()
       },
     'stations': (url) => {
@@ -42,6 +52,7 @@ async function open(page: Page, baseURL: string, places: 'photon' | 'failing' | 
   })
   await page.goto('/kostra')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.kostra.title)
+  return backend
 }
 
 test.describe('the heavy rainfall finds a DWD station by its name', () => {
@@ -68,19 +79,61 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
     await expect(page.getByTestId('kostra-table')).toBeVisible()
   })
 
-  test('is a combobox that the keyboard alone operates, a station too', async ({ page, baseURL }) => {
+  test('is a combobox that the keyboard alone operates: type, wait, Enter takes the first place; the arrow key goes on to the first station', async ({ page, baseURL }) => {
     await open(page, baseURL!)
     await page.getByTestId('place-field').focus()
     await page.keyboard.press('Enter')
     await page.keyboard.type('hamburg', { delay: 20 })
     await expect(page.getByRole('option', { name: /Hamburg-Ohlsdorf/ })).toBeVisible()
     await expect(page.getByRole('option', { name: /City/ })).toBeVisible()
-    // the arrow keys move through both groups (the place first, the stations after it), and Enter takes the option the focus is on
+    // the first result is highlighted, as in the field of the places alone: the place
+    await expect(page.getByRole('option', { name: /City/ })).toHaveAttribute('data-highlighted', '')
     await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })).toHaveAttribute('data-highlighted', '')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('kostra-point')).toHaveText('Chosen point: DWD station Hamburg-Fuhlsbüttel, Hamburg, ID 01975 (53.6332, 9.9881)')
+  })
+
+  test('takes the first place with Enter', async ({ page, baseURL }) => {
+    await open(page, baseURL!)
+    await page.getByTestId('place-field').focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('hamburg', { delay: 20 })
+    await expect(page.getByRole('option', { name: /Hamburg-Ohlsdorf/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /City/ })).toHaveAttribute('data-highlighted', '')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('kostra-point')).toHaveText(/^Chosen point: Hamburg, .*\(\d+\.\d{4}, \d+\.\d{4}\)$/)
+    await expect(page.getByTestId('kostra-point')).not.toContainText('DWD station')
+  })
+
+  test('takes the first station with Enter where the places are unavailable, and never the row that says so', async ({ page, baseURL }) => {
+    await open(page, baseURL!, 'failing')
+    await page.getByTestId('place-field').focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('hamburg', { delay: 20 })
+    await expect(page.getByRole('option', { name: en.place.placesUnavailable })).toBeVisible()
+    await expect(page.getByRole('option', { name: /Hamburg-Ohlsdorf/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })).toHaveAttribute('data-highlighted', '')
+    await expect(page.getByRole('option', { name: en.place.placesUnavailable })).not.toHaveAttribute('data-highlighted', '')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('kostra-point')).toContainText('DWD station Hamburg-Fuhlsbüttel')
+  })
+
+  test('takes nothing with Enter where every row says "looking" or "nothing found"', async ({ page, baseURL }) => {
+    const held = gate()
+    await open(page, baseURL!, { held: held.promise })
+    await page.getByTestId('place-field').focus()
+    await page.keyboard.press('Enter')
+    // a text no station has, with Photon not yet answering: the rows are two that cannot be chosen
+    await page.keyboard.type('zzzzz', { delay: 20 })
+    await expect(page.getByRole('option', { name: en.place.searchingStations })).toHaveCount(0)
+    await expect(page.getByRole('option', { name: en.ask.placeSearching })).toBeVisible()
+    await expect(page.getByRole('option', { name: en.shell.searchEmpty })).toBeVisible()
+    await page.keyboard.press('Enter')
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
-    await expect(page.getByTestId('kostra-point')).toContainText(/Chosen point: DWD station Hamburg-\w+, Hamburg, ID 019\d\d/)
+    await expect(page.getByTestId('kostra-point')).toHaveCount(0)
+    held.open()
   })
 
   test('lists the stations alone and says the places are unavailable, where the places fail', async ({ page, baseURL }) => {
@@ -98,17 +151,28 @@ test.describe('the list does not move', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
   test('has the first station where it is while Photon is asked, once it has answered and where it fails', async ({ page, baseURL }) => {
-    // Photon answers after a pause, so that the list is read while the places are looked for
-    await open(page, baseURL!, 'slow')
-    await page.getByTestId('place-field').click()
+    const held = gate()
+    const backend = await open(page, baseURL!, { held: held.promise })
+    const field = page.getByTestId('place-field')
+    await field.click()
     await page.keyboard.type('hamburg', { delay: 20 })
     const places = page.getByRole('group', { name: en.shell.placesGroup })
     const first = page.getByRole('option', { name: /Hamburg-Fuhlsbüttel/ })
+    // Photon is asked and has not answered: the places have their row, and the stations are in their place
     await expect(places.getByRole('option')).toHaveText(en.ask.placeSearching)
     await expect(first).toBeVisible()
     const whileAsked = (await first.boundingBox())!.y
+    held.open()
     await expect(places.getByRole('option')).toContainText('Hamburg')
     await expect(places.getByRole('option')).not.toHaveText(en.ask.placeSearching)
+    expect((await first.boundingBox())!.y).toBe(whileAsked)
+
+    // and where Photon fails, for another text: the row of the places says so, in the same place
+    backend.handlers['_search/places'] = () => new ApiFailure(504, 'The place search did not answer within 4 seconds.')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('hamburg x', { delay: 20 })
+    await expect(places.getByRole('option')).toHaveText(en.place.placesUnavailable)
+    await expect(first).toBeVisible()
     expect((await first.boundingBox())!.y).toBe(whileAsked)
   })
 })

@@ -1224,6 +1224,8 @@
     "fieldLabel": "Trouver un lieu",
     "fieldHelp": "Tape le nom d'une ville, d'une région, d'une montagne ou d'un aéroport ; sa position remplit les coordonnées.",
     "fieldPlaceholder": "Le nom d'un lieu …",
+    "fieldPlaceholderStations": "Le nom d'un lieu ou d'une station DWD …",
+    "fieldHelpStations": "Tape le nom d'une ville, d'une région, d'une montagne, d'un aéroport ou d'une station DWD ; ton choix fixe le point.",
     "searchOff": "La recherche de lieux est désactivée sur ce serveur.",
     "typeHint": "Tape au moins trois lettres d'un nom.",
     "stationsGroup": "Stations DWD",

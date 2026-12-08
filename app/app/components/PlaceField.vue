@@ -13,8 +13,8 @@ import { yearOf } from '~/utils/map-tool'
 //
 // With `stations` (GH-4663: the heavy rainfall, which is for Germany) the list has a second group, DWD's precipitation stations whose name matches
 // (`useStationNameSearch`, the backend's own search by name, closed stations too: only the position matters), and a station chosen is handed over
-// (`pickStation`). The two are asked for apart: where the search of places fails, times out or is switched off, the stations still answer and a note
-// under the list says so, instead of the whole list being the failure.
+// (`pickStation`). The two are asked for apart: where the search of places fails, times out or is switched off, the stations still answer and the row
+// of the places says so (and the polite status), instead of the whole list being the failure.
 const props = defineProps<{
   /** The visible label of the field */
   label: string
@@ -29,6 +29,7 @@ const { places, failed, pending, off } = usePlacesSearch(term)
 const { stations: stationsFound, failed: stationsFailed, pending: stationsPending } = useStationNameSearch(term, { enabled: () => !!props.stations })
 
 const typed = computed(() => term.value.trim())
+const placeholder = computed(() => t(props.stations ? 'place.fieldPlaceholderStations' : 'place.fieldPlaceholder'))
 const STATION_PREFIX = 'station:'
 /** A station whose record ended more than a year ago has stopped: the list lags a running station by days, up to two months */
 const YEAR_MS = 365 * 86_400_000
@@ -69,10 +70,11 @@ const statusRow = (label: string, icon: string) => ({ label, value: '', icon, di
 const placesRows = computed(() => {
   if (placeItems.value.length)
     return placeItems.value
-  if (placesBusy.value)
-    return [statusRow(t('ask.placeSearching'), 'i-ph-circle-notch')]
+  // switched off is told before looking: a search that is not made is never "looking for places"
   if (off.value)
     return [statusRow(t('place.searchOff'), 'i-ph-prohibit')]
+  if (placesBusy.value)
+    return [statusRow(t('ask.placeSearching'), 'i-ph-circle-notch')]
   return [failed.value ? statusRow(t('place.placesUnavailable'), 'i-ph-warning') : statusRow(t('shell.searchEmpty'), 'i-ph-magnifying-glass')]
 })
 const stationsRows = computed(() => {
@@ -107,15 +109,16 @@ const model = computed({
   },
 })
 
-const asking = computed(() => pending.value || (!!props.stations && stationsPending.value))
-/** Where there are stations, why places are not in the list: said in the polite status (the group of the places has it as its row) */
-const note = computed(() => {
-  if (!props.stations || !isPlaceQuery(typed.value) || asking.value)
+/** Where there are stations, why places are not in the list: the row of the places has it, and the polite status says it too (once the places are asked) */
+const placesNote = computed(() => {
+  if (!wantsName.value || placesBusy.value)
     return ''
   if (off.value)
     return t('place.searchOff')
   return failed.value ? t('place.placesUnavailable') : ''
 })
+/** That the stations could not be searched, said in the polite status where they are no longer asked */
+const stationsNote = computed(() => wantsName.value && !stationsBusy.value && stationsFailed.value ? t('place.searchFailed') : '')
 /** Why the list is empty, in the words of the list */
 const emptyText = computed(() => {
   // with stations the groups say the rest themselves: the list is empty only where the text cannot be a name
@@ -139,25 +142,46 @@ const emptyText = computed(() => {
 const menuUi = computed(() => props.stations ? { content: 'max-h-[min(36rem,var(--reka-combobox-content-available-height,36rem))]' } : undefined)
 
 const count = computed(() => placeItems.value.length + stationItems.value.length)
-// what a screen reader is told: how many places and stations the text has, and the note where the places could not be asked, a moment after the last key
+// what a screen reader is told, a moment after the last key. With stations: how many places and stations the text has, once the places are asked (they are the slow
+// ones, so a station search that is still on does not hold the count back), and which of the two could not be searched; where nothing was found because one of them
+// could not be searched, no count is told, which would sound like "0 results"
 const announced = refDebounced(computed(() => {
-  if (!isPlaceQuery(typed.value) || asking.value)
+  if (!isPlaceQuery(typed.value))
     return ''
-  if (props.stations)
-    return note.value ? `${t('shell.resultsCount', count.value)}. ${note.value}` : t('shell.resultsCount', count.value)
-  return failed.value ? t('shell.placesFailed') : t('shell.resultsCount', places.value.length)
+  if (!props.stations)
+    return pending.value ? '' : failed.value ? t('shell.placesFailed') : t('shell.resultsCount', places.value.length)
+  if (placesBusy.value)
+    return ''
+  const notes = [placesNote.value, stationsNote.value].filter(Boolean)
+  // the notes are sentences: the count, where it is told, is one too
+  return [count.value > 0 || !notes.length ? `${t('shell.resultsCount', count.value)}${notes.length ? '.' : ''}` : '', ...notes].filter(Boolean).join(' ')
 }), 600)
+
+// The first result is the one Enter takes, as in the field of the places alone: Reka highlights the first item when the list goes from none to some, but here the
+// rows that say "looking" or "unavailable" are items too (they cannot be chosen, and the arrow keys and Enter skip them), so the list is never none. Where a result
+// comes that can be chosen, the first one is highlighted by the key that does it (Home, which the search box of the menu answers by highlighting the first item that is not disabled), sent to the search box, which is public behaviour of the menu.
+const menu = useTemplateRef<{ viewportRef?: HTMLElement | { $el: HTMLElement } | null }>('menu')
+const choices = computed(() => props.stations ? items.value.flat().map(item => 'value' in item ? item.value : '').filter(Boolean).join('\n') : '')
+watch(choices, async (now) => {
+  if (!now)
+    return
+  await nextTick()
+  const viewport = menu.value?.viewportRef
+  const element = viewport && '$el' in viewport ? viewport.$el : viewport
+  element?.closest('[data-slot="content"]')?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+}, { flush: 'post' })
 </script>
 
 <template>
-  <UFormField :label="label" :help="t('place.fieldHelp')">
+  <UFormField :label="label" :help="t(stations ? 'place.fieldHelpStations' : 'place.fieldHelp')">
     <USelectMenu
+      ref="menu"
       v-model="model"
       v-model:search-term="term"
       :items="items"
       :ignore-filter="true"
-      :search-input="{ placeholder: t('place.fieldPlaceholder') }"
-      :placeholder="t('place.fieldPlaceholder')"
+      :search-input="{ placeholder }"
+      :placeholder="placeholder"
       :ui="menuUi"
       color="primary"
       class="w-full"

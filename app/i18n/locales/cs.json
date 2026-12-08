@@ -1224,6 +1224,8 @@
     "fieldLabel": "Najít místo",
     "fieldHelp": "Napiš název města, oblasti, hory nebo letiště; jeho poloha vyplní souřadnice.",
     "fieldPlaceholder": "Název místa …",
+    "fieldPlaceholderStations": "Název místa nebo stanice DWD …",
+    "fieldHelpStations": "Napiš název města, oblasti, hory, letiště nebo stanice DWD; výběr nastaví bod.",
     "searchOff": "Hledání míst je na tomto serveru vypnuté.",
     "typeHint": "Napiš alespoň tři písmena názvu.",
     "stationsGroup": "Stanice DWD",
