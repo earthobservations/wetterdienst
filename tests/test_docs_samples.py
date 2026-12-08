@@ -1331,8 +1331,8 @@ def test_record_the_outputs_of_the_code_cells(tmp_path: Path, monkeypatch: pytes
 
     The file is what the build of the app's pages reads (``.docs-generated/outputs.json``, never committed). A cell
     that fails stays in the file with its error and no output, and fails this test, as it fails
-    ``test_python_samples_run``: the job that records is the job that holds the samples (the outage rule of
-    ``docs/_ext/notebook_errors.py`` is that job's to apply).
+    ``test_python_samples_run``, an outage of a provider included: it is a red run of the remote tests, which is read
+    and rerun, and there is no rule here that excuses it.
     """
     monkeypatch.chdir(tmp_path)
     target = Path(os.environ["WD_DOCS_RECORD"]).resolve()

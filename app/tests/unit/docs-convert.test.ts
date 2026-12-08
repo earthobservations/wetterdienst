@@ -175,6 +175,7 @@ describe('convertMyst', () => {
     expect(convert('https://wetterdienst.eobs.org/docs/data/provider/dwd/alerts')).toBe('[x](/docs/data/provider/dwd/alerts)\n')
     expect(convert('https://wetterdienst.eobs.org/docs/contribution/')).toBe('[x](/docs/contribution)\n')
     expect(convert('https://wetterdienst.eobs.org/docs')).toBe('[x](/docs)\n')
+    expect(convert('http://wetterdienst.eobs.org/docs/usage/quickstart#a')).toBe('[x](/docs/usage/quickstart#a)\n')
     // not a page of docs/ (Swagger UI is the REST API's own), not a page at all, or another host: left as written
     for (const href of [
       'https://wetterdienst.eobs.org/docs/rest-api/reference',

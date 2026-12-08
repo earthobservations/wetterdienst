@@ -375,12 +375,12 @@ function readTheDocsRoute(href: string, opts: ConvertOptions): string | undefine
 }
 
 /**
- * The page of the app that an address of the documentation names (`https://wetterdienst.eobs.org/docs/usage/cli#x`, `/docs`): the README, which
+ * The page of the app that an address of the documentation names (`https://wetterdienst.eobs.org/docs/usage/cli#x`, `/docs`; `http://` as well): the README, which
  * the home page includes, links to the documentation by its address, and a link in the app stays in the app. Only where the path is a page of
  * `docs/` (`rest-api/reference` is not); any other address is left as written.
  */
 function ownDocsRoute(href: string, opts: ConvertOptions): string | undefined {
-  const match = /^https:\/\/wetterdienst\.eobs\.org\/docs(?:\/([^?#]*))?(?:#([^?]*))?$/.exec(href)
+  const match = /^https?:\/\/wetterdienst\.eobs\.org\/docs(?:\/([^?#]*))?(?:#([^?]*))?$/.exec(href)
   if (!match)
     return undefined
   const [, path = '', anchor] = match

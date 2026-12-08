@@ -120,7 +120,7 @@ def test_the_licence_label_is_the_spdx_identifier_or_else_the_name() -> None:
 
 
 def test_the_table_has_every_licence_link_and_every_credit_line() -> None:
-    """The licence URLs are links of the page, so the link check reaches them; the credit lines are text."""
+    """The licence URLs are links of the generated page, which the link check reads; the credit lines are text."""
     text = provider_licenses.provider_licenses_markdown()
 
     for provider, network in _networks():

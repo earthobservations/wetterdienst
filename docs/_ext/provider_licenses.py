@@ -14,7 +14,8 @@ which have no metadata model, are read from their ``ProviderTerms``. A network t
 provider left out of the page quietly would be a worse page than none.
 
 The licence column links the page of the licence, or of the provider's own terms where it has no licence of its own,
-so the link check of the docs (lychee, ``docs.yml``) reaches each of them.
+so the link check of the docs (lychee, ``docs.yml``, which reads the page this writes to ``.docs-generated/``) reaches
+each of them.
 """
 
 from __future__ import annotations

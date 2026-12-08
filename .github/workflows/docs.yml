@@ -159,17 +159,34 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+        with:
+          python-version: ${{ env.PYTHON }}
+
+      - name: Install project and the docs group
+        run: uv sync --group docs
+
+      # the pages the code makes (the licence links of the table, the links of the docstrings, the glossary, the MOSMIX
+      # table) are written to .docs-generated/, which the links of docs/ do not hold
+      - name: Generate the pages the code makes
+        run: uv run poe docs:generate
+
       # Only http(s) links are checked (a relative link is held by the converter job), and not the ones that cannot
       # answer here: the address of the reader's own machine, the hosts of the examples, a site that refuses a client
       # that is no browser (Wikipedia: "Please respect our robot policy") and a form that answers 400 without its
       # session (Frost's request for credentials, which the site's own howto links). A 429 is a rate limit, not a
       # broken link. The changelog is no page of the set: `docs/changelog.md` only includes it, and its thousands of
-      # GitHub links are rate-limited and a record of the past.
+      # GitHub links are rate-limited and a record of the past. The client says it is a browser, as Sphinx's did.
+      # lychee reads the URLs that stand in the text as well as the links, which Sphinx's check did not. Anchors are not
+      # checked (no `--include-fragments`): `https://host/page#section` is only held to the page being there, which
+      # Sphinx's check held to the anchor as well, except for the pages that make theirs by script.
+      # `--hidden`: .docs-generated/ starts with a dot.
       - name: Check the links
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: >-
-            --no-progress
+            --no-progress --hidden
+            --user-agent 'Mozilla/5.0 (X11; Linux x86_64; rv:100.0) Gecko/20100101 Firefox/100.0'
             --scheme https --scheme http
             --accept '200..=299,429'
             --timeout 60 --max-retries 2 --retry-wait-time 10 --max-concurrency 8
@@ -180,4 +197,4 @@ jobs:
             --exclude '^https?://([a-z0-9-]+\.)*example(\.[a-z]+)?(/|$)'
             --exclude '^https://en\.wikipedia\.org/'
             --exclude '^https://frost\.met\.no/auth/requestCredentials\.html'
-            'docs/**/*.md' 'README.md'
+            'docs/**/*.md' '.docs-generated/**/*.md' 'README.md'

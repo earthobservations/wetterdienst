@@ -71,11 +71,13 @@ page, so a broken link to a page or an anchor, or an unreadable directive, is a 
 ## Cells that fail
 
 The app does not execute a cell: it shows the output that was recorded for it, where the cell's code is still the code
-that printed it. The outputs are recorded by `tests/test_docs_samples.py` (`WD_DOCS_RECORD=<file> pytest -m remote
-tests/test_docs_samples.py -k record`, run at release and weekly), which runs every Python block of every page, in order
-and in one namespace. A block that raises fails the test, an outage of a provider included, and stays in the file with
-its error and no output. A statement that is meant to fail says so in the comment before it
-(`# raises InvalidParameterError`) and is not a failure.
+that printed it, and none where nothing was recorded. No workflow records the outputs: a person runs
+`WD_DOCS_RECORD=<file> pytest -m remote tests/test_docs_samples.py -k record` (the file is read from
+`.docs-generated/outputs.json` unless `WD_DOCS_OUTPUTS` says otherwise). Every Python block of every page is also run,
+in order and in one namespace, by `test_python_samples_run` of the same file, which the nightly remote run of `tests.yml`
+starts (its matrix is `continue-on-error`, so a red run is read, not blocking). In both a block that raises fails the
+test, an outage of a provider included; the recording keeps it in the file with its error and no output. A statement
+that is meant to fail says so in the comment before it (`# raises InvalidParameterError`) and is not a failure.
 
 ## Building
 
@@ -100,7 +102,7 @@ link, anchor, `{term}`, `{ref}` and generated page of every page is checked by
 asks for a generated page that is not there fails it too). A link to another page is a relative path of the file, as above;
 the generator writes `docs:library/core.md#anchor` for the objects of the API reference, which is the same from the root of
 `docs/`. The outputs of the `{code-cell}` blocks are what `WD_DOCS_RECORD=.docs-generated/outputs.json uv run pytest -m remote
-tests/test_docs_samples.py -k record` writes (release and weekly); the app shows the recorded output where the cell's code is
+tests/test_docs_samples.py -k record` writes, by hand (no workflow does); the app shows the recorded output where the cell's code is
 still the code that printed it.
 
 ## Changelog

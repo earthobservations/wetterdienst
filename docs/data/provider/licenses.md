@@ -62,6 +62,6 @@ own words, next to the credit line.
 ## Keeping it true
 
 The licence links of the table are external links of these docs, so the link check of the `Docs` workflow (lychee,
-run weekly) fails on one that is dead. A provider changing its terms without moving the page is not noticed by a
+run weekly, over the page that `docs:generate` writes from the metadata) fails on one that is dead. A provider changing its terms without moving the page is not noticed by a
 machine, so a [report of a provider whose terms differ from what is stated here](https://github.com/earthobservations/wetterdienst/issues)
 is welcome.

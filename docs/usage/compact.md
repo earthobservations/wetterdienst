@@ -992,19 +992,19 @@ as in every tool. The rest is in the text.
 
 | Call | tool JSON | tool compact | |
 | --- | --- | --- | --- |
-| Hamburg, `duration=60&return_period=100` (1 row; the case `kostra-hamburg-100-year-hour` of the benchmark) | 2,045 | 1,488 | -27 % |
-| Berlin, `duration=60` (9 rows) | 2,978 | 1,645 | -45 % |
-| Berlin, `return_period=100` (22 rows) | 4,540 | 1,956 | -57 % |
-| Berlin, the whole table (198 rows) | 25,032 | 5,477 | -78 % |
-| Munich, `version=2010R`, the whole table (162 rows, no uncertainty) | 21,107 | 4,486 | -79 % |
+| Hamburg, `duration=60&return_period=100` (1 row; the case `kostra-hamburg-100-year-hour` of the benchmark) | 2,044 | 1,488 | -27 % |
+| Berlin, `duration=60` (9 rows) | 2,977 | 1,645 | -45 % |
+| Berlin, `return_period=100` (22 rows) | 4,539 | 1,956 | -57 % |
+| Berlin, the whole table (198 rows) | 25,031 | 5,477 | -78 % |
+| Munich, `version=2010R`, the whole table (162 rows, no uncertainty) | 21,106 | 4,486 | -79 % |
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands
 it on, without the spaces the REST API writes. Measured over the stub tables of `tests/provider/dwd/kostra/stubs.py`, whose
 rows are DWD's own for Hamburg, Berlin and Munich. A single value saves the least: the header, the licence, the
 notice of the version and the note of what wetterdienst did, about 1,300 characters, are most of it.)
 
-**A tool's answer is not cut.** The whole table of a cell, which a call without a `duration` reads, is 25,032 characters
-of JSON for the 198 rows of 2020 (21,107 for the 162 of 2010R), so it fits [the budget](mcp.md#the-size-of-an-answer) of
+**A tool's answer is not cut.** The whole table of a cell, which a call without a `duration` reads, is 25,031 characters
+of JSON for the 198 rows of 2020 (21,106 for the 162 of 2010R), so it fits [the budget](mcp.md#the-size-of-an-answer) of
 40,000 characters in either format as it is; `tests/ui/test_compact_kostra.py` holds that.
 
 ## Glossary
@@ -1322,8 +1322,8 @@ every free field (an id, a code, a label, a licence, a warning) come back as the
 | 20 cells (`real_cells_scan(20)`) | 80,064 | 38,038 | -52 % |
 | 100 cells | 394,306 | 185,012 | -53 % |
 | 20 cells with `track=false` | 37,394 | 24,163 | -35 % |
-| 20 cells with `track=false` and `geometry=centroid` | 15,315 | 4,188 | -73 % |
-| a place that has no cell (`no-storm-cells-for-place`) | 1,723 | 1,067 | -38 % |
+| 20 cells with `track=false` and `geometry=centroid` | 15,314 | 4,188 | -73 % |
+| a place that has no cell (`no-storm-cells-for-place`) | 1,722 | 1,067 | -38 % |
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the stubs of `tests/provider/dwd/storm_cells/stubs.py` served in place
