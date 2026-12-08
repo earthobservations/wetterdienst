@@ -14,4 +14,4 @@ is public domain, "Made with Natural Earth. Free vector and raster map data at
 
 Cite us with
 
-[![DOI](https://zenodo.org/badge/160953150.svg)](https://zenodo.org/badge/latestdoi/160953150)
+[![DOI](https://zenodo.org/badge/160953150.svg)](https://doi.org/10.5281/zenodo.3960624)
