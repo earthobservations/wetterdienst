@@ -39,7 +39,10 @@ The documentation is a group of its own: a page, or a `##` or `###` section of i
 the language you read the app in, so `interpolate` finds the Interpolation page and `rate limit` the section of that name), which opens at the heading.
 A position typed in (`52.52, 13.40`, `-33.87 151.21`, `52°31'N 13°24'E`; the hemisphere letters of your language, so `O` is east in German and
 west in French, `V` is west in Danish and Czech has `S J V Z`; two whole numbers are no position, so `1,5` and `10384 10147` are not) is a place that opens the map at that point, and picks the station for it as a click on the map would
-(`/map?lat=52.5200&lon=13.4000`). The results are in groups, a point first, then the places, then stations, then the rest; a group shows
+(`/map?lat=52.5200&lon=13.4000`). The results are in groups, the group with the best match first: a point, then the places, are always first; what a text
+names exactly (`dark`, `deutsch`, `language`) comes before anything that only mentions it, and an entry whose title is the text
+(`docker`, the Docker page) before a station whose name starts with it; groups that match alike keep a fixed order (stations,
+pages, the words of the app, the documentation, the settings, the theme and the language). A group shows
 a few results and, where its page has more, a last option ("5 more in Glossary") that opens the page (the glossary with
 your words in its own field). A result leads to its anchor: an entry (`/measurement#wind`), a glossary parameter
 (`/glossary#temperature_air_mean_2m`), a setting (`/settings#settings-friendly-labels`). The index of the pages is built from the
