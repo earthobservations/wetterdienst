@@ -209,6 +209,29 @@ describe('choosing a point', () => {
     expect(stage.props.goTo).toMatchObject({ latitude: 51.0493286, longitude: 13.7381437, zoom: 11 })
   })
 
+  it('has the DWD stations group in its place field, which no other user of the field has', async () => {
+    const wrapper = await mountKostra()
+    expect(wrapper.findComponent(PlaceField).props('stations')).toBe(true)
+  })
+
+  it('by the name of a DWD precipitation station: its position goes to the link, the map goes to it, and the panel says the station, with its name and number', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pickStation', { station_id: '01971', name: 'Hamburg-Altona', region: 'Hamburg', latitude: 53.577, longitude: 9.903, elevation: 44, start_timestamp: null, end_timestamp: '1999-12-31T00:00:00+00:00' })
+    await vi.waitFor(() => expect(queryOfRoute()).toMatchObject({ lat: '53.577', lon: '9.903' }))
+    await shown(wrapper)
+    expect(asked).toEqual([{ latitude: '53.577', longitude: '9.903' }])
+    expect(byId(wrapper, 'kostra-point').text()).toBe('Chosen point: DWD station Hamburg-Altona, Hamburg, ID 01971 (53.5770, 9.9030)')
+    expect(stage.props.goTo).toMatchObject({ latitude: 53.577, longitude: 9.903, zoom: 11 })
+  })
+
+  it('by a place after a station: the panel says the place, and not the station', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pickStation', { station_id: '01971', name: 'Hamburg-Altona', region: 'Hamburg', latitude: 53.577, longitude: 9.903 })
+    await shown(wrapper)
+    wrapper.findComponent(PlaceField).vm.$emit('pick', { id: 'N1', name: 'Dresden', kind: 'city', region: null, latitude: 51.0493, longitude: 13.7381 })
+    await vi.waitFor(() => expect(byId(wrapper, 'kostra-point').text()).toBe('Chosen point: Dresden (51.0493, 13.7381)'))
+  })
+
   it('by "Use my location": the position (rounded by the browser) is the point, the map goes to it, the status says so, and the link does not hold it', async () => {
     const wrapper = await mountKostra()
     wrapper.findComponent(UseMyLocation).vm.$emit('position', { latitude: 50.73, longitude: 13.75 })
