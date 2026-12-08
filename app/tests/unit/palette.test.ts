@@ -1,7 +1,7 @@
 import type { PaletteGroup } from '../../app/utils/palette'
 import type { Hit } from '../../app/utils/search-index'
 import { describe, expect, it } from 'vitest'
-import { countsByGroup, filterGroups, fold, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, scoreOf } from '../../app/utils/palette'
+import { countsByGroup, filterGroups, fold, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '../../app/utils/palette'
 
 // What the search finds (GH-3518, AppCommandPalette.vue)
 
@@ -54,13 +54,114 @@ describe('the order of the groups', () => {
   const group = (id: string, ...labels: string[]): PaletteGroup => ({ id, label: id, items: labels.map(label => item(label)) })
 
   it('puts a point first, then the places of OpenStreetMap, then the stations, then the pages, then the words of the app, then the actions', () => {
-    const shuffled = [group('language', 'x'), group('glossary', 'x'), group('project', 'x'), group('station-ids', 'x'), group('station-ids-icao', 'x'), group('place', 'x'), group('places-osm', 'x'), group('settings', 'x'), group('tools', 'x'), group('stations-ghcn', 'x'), group('stations-forecast', 'x'), group('stations-measured', 'x'), group('questions', 'x'), group('measurement', 'x'), group('method', 'x'), group('reference', 'x'), group('providers', 'x'), group('theme', 'x')]
+    const shuffled = [group('language', 'x'), group('glossary', 'x'), group('docs', 'x'), group('project', 'x'), group('station-ids', 'x'), group('station-ids-icao', 'x'), group('place', 'x'), group('places-osm', 'x'), group('settings', 'x'), group('tools', 'x'), group('stations-ghcn', 'x'), group('stations-forecast', 'x'), group('stations-measured', 'x'), group('questions', 'x'), group('measurement', 'x'), group('method', 'x'), group('reference', 'x'), group('providers', 'x'), group('theme', 'x')]
     expect(orderGroups(shuffled).map(entry => entry.id)).toEqual([...GROUP_ORDER])
   })
 
   it('leaves out a group with no items, and puts one that is not named last, keeping the order of those it does not know', () => {
     const ordered = orderGroups([group('other-b', 'x'), group('empty'), group('tools', 'x'), group('other-a', 'x'), group('place', 'x')])
     expect(ordered.map(entry => entry.id)).toEqual(['place', 'tools', 'other-b', 'other-a'])
+  })
+})
+
+// The groups best first (GH-3419): by the rank of the best item, ties in GROUP_ORDER, what the text names exactly above all of it
+describe('the groups best first', () => {
+  const group = (id: string, rank: number | undefined, ...labels: string[]): PaletteGroup => ({ id, label: id, rank, items: labels.map(label => item(label)) })
+
+  it('puts the group with the best match first, and keeps GROUP_ORDER for groups that rank alike and for all of them where nothing is typed', () => {
+    const ordered = orderGroups([group('theme', 0.3, 'x'), group('docs', 0.8, 'x'), group('glossary', 0.8, 'x'), group('tools', 0.3, 'x'), group('stations-forecast', 1.2, 'x')])
+    expect(ordered.map(entry => entry.id)).toEqual(['stations-forecast', 'glossary', 'docs', 'tools', 'theme'])
+    expect(orderGroups([group('theme', undefined, 'x'), group('docs', undefined, 'x'), group('tools', undefined, 'x')]).map(entry => entry.id)).toEqual(['tools', 'docs', 'theme'])
+  })
+
+  it('keeps the items of a group as they are', () => {
+    const [first] = orderGroups([group('docs', 0.9, 'b', 'a', 'c')])
+    expect(first!.items.map(entry => entry.label)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('ranks the hits of an index by the best of them over the most a hit could have, so that a title of every word is 1', () => {
+    expect(rankOfHits([{ score: 10 }, { score: 3 }], 1)).toBe(1)
+    expect(rankOfHits([{ score: 20 }], 2)).toBe(1)
+    expect(rankOfHits([{ score: 13 }], 2)).toBeCloseTo(0.65)
+    expect(rankOfHits([], 1)).toBe(0)
+    expect(rankOfHits([{ score: 30 }], 1)).toBe(1)
+  })
+
+  it('ranks the items of the pages and actions by how their name answers, below what the text names exactly', () => {
+    expect([0, 1, 2, 3].map(rankOfScore)).toEqual([0.3, 0.5, 0.7, 0.9])
+    // an entry whose title is the text (1) is above an item whose name only starts with it, which `docker` is for the station `DOCKER RIVER`; a text only in a description is below the stations the server found
+    expect(rankOfScore(3)).toBeLessThan(rankOfHits([{ score: 10 }], 1))
+    expect(rankOfScore(0)).toBeLessThan(STATION_FLOOR)
+    expect(RANK.exact).toBeGreaterThan(rankOfScore(3))
+    expect(RANK.idOffer).toBeLessThan(STATION_FLOOR)
+    expect(RANK.idOffer).toBeGreaterThan(rankOfScore(0) - 0.01)
+    expect(RANK.idOfferWord).toBeLessThan(rankOfScore(0))
+  })
+
+  const themes: PaletteGroup = { id: 'theme', label: 'Appearance', names: ['Appearance', 'theme'], items: [item('System', undefined, 'Appearance theme'), item('Light', undefined, 'Appearance theme'), item('Dark', undefined, 'Appearance theme')] }
+  const languages: PaletteGroup = { id: 'language', label: 'Language', names: ['Language', 'language'], items: [item('English', undefined, 'en Language'), item('Deutsch', undefined, 'de Language')] }
+
+  it('ranks an action the text names, or the group it is in by its title, above everything that can be found', () => {
+    for (const [query, group] of [['dark', themes], ['Dark', themes], ['light', themes], ['theme', themes], ['appearance', themes], ['deutsch', languages], ['english', languages], ['language', languages]] as const)
+      expect(filterGroups([group], query)[0]!.rank, query).toBe(RANK.exact)
+    // and it is the first of its group, which is what Enter runs
+    expect(filterGroups([themes], 'dark')[0]!.items[0]!.label).toBe('Dark')
+    expect(filterGroups([languages], 'deutsch')[0]!.items[0]!.label).toBe('Deutsch')
+  })
+
+  it('ranks an action by its score where the text only starts or holds its name', () => {
+    expect(filterGroups([themes], 'dar')[0]!.rank).toBe(rankOfScore(3))
+    expect(filterGroups([themes], 'ark')[0]!.rank).toBe(rankOfScore(1))
+    expect(rankOfItems(themes, 'zzz')).toBe(rankOfScore(0))
+  })
+
+  it('puts the named action above a documentation hit whatever it scores, and a title that is the text above a name that starts with it', () => {
+    const docs: PaletteGroup = { id: 'docs', label: 'Documentation', rank: rankOfHits([{ score: 10 }], 1), items: [item('Dark mode')] }
+    const tools: PaletteGroup = { id: 'tools', label: 'Tools', rank: rankOfScore(3), items: [item('Darkroom')] }
+    const ordered = orderGroups([docs, tools, ...filterGroups([themes, languages], 'dark')])
+    expect(ordered.map(entry => entry.id)).toEqual(['theme', 'docs', 'tools'])
+    expect(ordered[0]!.items[0]!.label).toBe('Dark')
+  })
+
+  it('gives no rank where nothing is typed', () => {
+    expect(filterGroups([themes], '  ')[0]!.rank).toBeUndefined()
+  })
+})
+
+// The places of OpenStreetMap on the same scale (GH-3419): the live Photon answers almost any word, so a place is no longer above everything
+describe('the rank of a place', () => {
+  const place = (name: string, kind: string) => ({ name, kind: kind as 'city' })
+
+  it('is 1 for a settlement or an area whose name is the text, folded, which ties with a title of the documentation', () => {
+    for (const kind of ['city', 'town', 'village', 'hamlet', 'district', 'county', 'region', 'country'])
+      expect(rankOfPlace(place('Hamburg', kind), 'hamburg'), kind).toBe(1)
+    expect(rankOfPlace(place('München', 'city'), 'munchen')).toBe(1)
+    expect(rankOfPlace(place('Bad Tölz', 'town'), '  BAD  tolz ')).toBe(1)
+    expect(rankOfPlace(place('Docker', 'district'), 'docker')).toBe(rankOfHits([{ score: 10 }], 1))
+  })
+
+  it('is 0.9 where the name starts with the text, and 0.3 for any other settlement or area', () => {
+    expect(rankOfPlace(place('Hamburg-Altona', 'district'), 'hamburg')).toBe(0.9)
+    expect(rankOfPlace(place('Landkreis Bad Tölz', 'county'), 'bad tölz')).toBe(0.3)
+    expect(rankOfPlace(place('Neu Hamburg', 'town'), 'hamburg')).toBe(0.3)
+  })
+
+  it('is 0.3 at most for any other kind of place, a name that is the text included, so that it never beats a page of the documentation', () => {
+    for (const kind of ['island', 'mountain', 'water', 'airport'])
+      expect(rankOfPlace(place('Docker', kind), 'docker'), kind).toBe(0.3)
+    expect(rankOfPlace(place('Docker River', 'water'), 'docker')).toBeLessThan(rankOfHits([{ score: 10 }], 1))
+  })
+
+  it('is the best of the places for a group, and none for none', () => {
+    expect(rankOfPlaces([place('Docker River', 'water'), place('Docker', 'district')], 'docker')).toBe(1)
+    expect(rankOfPlaces([place('Docker River', 'water')], 'docker')).toBe(0.3)
+    expect(rankOfPlaces([], 'docker')).toBe(0)
+  })
+
+  it('puts a place whose name is the text first among groups that rank 1, and below a page that the text names and the place does not', () => {
+    const group = (id: string, rank: number): PaletteGroup => ({ id, label: id, rank, items: [item('x')] })
+    expect(orderGroups([group('docs', 1), group('places-osm', 1), group('glossary', 1)]).map(entry => entry.id)).toEqual(['places-osm', 'glossary', 'docs'])
+    expect(orderGroups([group('places-osm', 0.3), group('docs', 1)]).map(entry => entry.id)).toEqual(['docs', 'places-osm'])
   })
 })
 

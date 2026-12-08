@@ -89,6 +89,7 @@ The [Quickstart](usage/quickstart.md) takes you through it step by step, with th
 - [REST API](usage/restapi.md): the endpoints, the response metadata, limits and [errors](usage/restapi.md#errors); the
   [OpenAPI document](usage/restapi.md#the-openapi-document) and the interactive reference are described there.
 - [MCP server](usage/mcp.md): the same data as tools for an assistant.
+- [For an assistant that reads](usage/mcp.md#use-the-hosted-endpoint): every page as `.md`, `/llms.txt` and `/llms-full.txt`.
 - [Settings and options](usage/settings.md): the host's settings and a request's options.
 - [Parameters](data/parameters.md): what each quantity is, and its unit.
 - [Providers at a glance](data/overview.md): who serves what, and where.

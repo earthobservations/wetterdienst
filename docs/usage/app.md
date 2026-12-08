@@ -35,14 +35,22 @@ and sets the theme or the language. It also finds the app's own words, in the la
 folding case and accents (`taupunkt` finds "Taupunkt", `munchen` "München"): the entries of "How weather is measured" and the sections
 and works of the methods, the glossary (by the label you see, the English one, the parameter's name and its description), the cards of About and Support, each
 setting (the units, plain-language labels, the tab bar) and the questions of Ask the weather, which open on the home page.
+The documentation is a group of its own: a page, or a `##` or `###` section of it, by its heading (the documentation is English whatever
+the language you read the app in, so `interpolate` finds the Interpolation page and `rate limit` the section of that name), which opens at the heading.
 A position typed in (`52.52, 13.40`, `-33.87 151.21`, `52°31'N 13°24'E`; the hemisphere letters of your language, so `O` is east in German and
 west in French, `V` is west in Danish and Czech has `S J V Z`; two whole numbers are no position, so `1,5` and `10384 10147` are not) is a place that opens the map at that point, and picks the station for it as a click on the map would
-(`/map?lat=52.5200&lon=13.4000`). The results are in groups, a point first, then the places, then stations, then the rest; a group shows
+(`/map?lat=52.5200&lon=13.4000`). The results are in groups, the group with the best match first: a point typed in is always first; what a text
+names exactly (`dark`, `deutsch`, `language`; the English words for the theme and the languages work in every language of the interface, as do the names it has for them: `dunkel`, `sprache`) comes before anything that only mentions it, and an entry whose title is the text
+(`docker`, the Docker page) before a station whose name starts with it. A place of OpenStreetMap is ranked by its name and its kind: a
+town, a county or another settlement or area named as the text is as good as a page of that title (and a tie puts the places first), one whose name starts with it a
+little less, anything else (a mountain, a river) is below a page. Groups that match alike keep a fixed order (places, stations,
+pages, the words of the app, the documentation, the settings, the theme and the language). A group shows
 a few results and, where its page has more, a last option ("5 more in Glossary") that opens the page (the glossary with
 your words in its own field). A result leads to its anchor: an entry (`/measurement#wind`), a glossary parameter
 (`/glossary#temperature_air_mean_2m`), a setting (`/settings#settings-friendly-labels`). The index of the pages is built from the
 sources when the app is built, one file for each language, and loaded the first time the search is opened, not with the page; the glossary
-is the one the glossary page loads, asked for at that moment; nothing is sent anywhere else.
+is the one the glossary page loads, asked for at that moment; the index of the documentation's sections is one file for all languages
+(`/docs-search.json`, about 215 kB compressed), loaded then too; nothing is sent anywhere else.
 
 **Stations in the search** (from three letters on, a moment after the last key) looks in the lists that you choose in the settings, under
 "Stations in the search" (kept in the browser like the other settings): the forecast's points (DWD MOSMIX), DWD's measuring stations (the daily
@@ -446,12 +454,15 @@ the first language of the `Accept-Language` header that the app has, else German
 `Accept-Language` at all, as a crawler sends (a browser always sends one), gets English, the language of the page a
 crawler renders. One URL has one language for the HTML and for the page. `/sitemap.xml` lists
 the pages worth finding (the explorer, the forecast, the climate stripes, the API, the providers, the glossary, the measurement page, the
-project and legal pages, and the page of each provider) and `/robots.txt` names it. The page of a provider
+project and legal pages, and the page of each provider) and `/robots.txt` names it; `/llms.txt` lists the pages of the documentation with a line
+each and `/llms-full.txt` holds them all as Markdown, both with this instance's own address (`NUXT_PUBLIC_SITE_URL`); the 4 MB of the second are sent as brotli or gzip to a client that accepts them. The page of a provider
 (`/providers/dwd`) has its own title and description; the server reads the list of providers from the backend's
 `/api/providers` and keeps it for an hour. While the backend cannot be reached it goes on with the list it read last;
 only a server that has read none since it started writes the generic head and lists the fixed pages only.
 `/widget` and `/settings` ask not to be indexed, and a path
-that ends in `.xml` or `.txt` and is none of the app's files is a 404.
+that ends in `.xml` or `.txt` and is none of the app's files is a 404. The addresses the documentation had at Read the Docs answer a 301:
+`/docs/usage/restapi.html` leads to `/docs/usage/restapi` (and `/docs/usage/index.html` to `/docs/usage`, the fragment kept by the browser),
+and what Sphinx published that the app has no page for (`genindex.html`, `search.html`, `py-modindex.html`, `_sources/`, `apidocs/`, `_static/`, `objects.inv`) leads to `/docs`.
 
 Both files, and the canonical links, use the address that `NUXT_PUBLIC_SITE_URL` gives, which is
 `https://wetterdienst.eobs.org` unless you set it. Set it to the address your instance is reached at

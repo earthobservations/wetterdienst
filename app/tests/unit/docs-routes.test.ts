@@ -1,5 +1,9 @@
+import { Buffer } from 'node:buffer'
 import { existsSync } from 'node:fs'
+import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { acceptedEncoding } from '../../server/utils/docsLlms'
+import { LLMS_SITE, withSite } from '../../shared/utils/docs-llms'
 
 // The server's routes of the documentation (GH-3419): Nuxt Content's query route is not answered, and Swagger UI is at
 // `/docs/rest-api/reference`; `/docs` is the documentation's home, a page of the app, not a route of the server.
@@ -67,5 +71,79 @@ describe('swagger UI', () => {
     expect(page).toContain('<div id="swagger-ui">')
     expect(page).toContain('/_swagger-ui/swagger-ui-bundle.js')
     expect(setHeader).toHaveBeenCalledWith({}, 'content-type', 'text/html; charset=utf-8')
+  })
+})
+
+describe('llms.txt and llms-full.txt', () => {
+  function stubServer(files: Record<string, string | Uint8Array | undefined>, siteUrl: string, acceptEncoding?: string) {
+    stubNitro()
+    vi.stubGlobal('getRequestHeader', (_event: unknown, name: string) => name === 'accept-encoding' ? acceptEncoding : undefined)
+    const headers: Record<string, string> = {}
+    vi.stubGlobal('setResponseHeader', (_event: unknown, name: string, value: string) => {
+      headers[name] = value
+    })
+    vi.stubGlobal('useRuntimeConfig', () => ({ public: { siteUrl } }))
+    vi.stubGlobal('useStorage', () => ({ getItem: async (name: string) => files[name] }))
+    return headers
+  }
+
+  it('answers the file of the build as plain text, with the address of the instance where the build wrote its stand-in', async () => {
+    const headers = stubServer({ 'llms.txt': `- [A](${LLMS_SITE}/docs/a.md)\nsee ${LLMS_SITE}/llms-full.txt\n` }, 'https://weather.example/')
+    const { default: handler } = await import('../../server/routes/llms.txt')
+    expect(await (handler as unknown as Handler)({})).toBe('- [A](https://weather.example/docs/a.md)\nsee https://weather.example/llms-full.txt\n')
+    expect(headers['content-type']).toBe('text/plain; charset=utf-8')
+    expect(headers['cache-control']).toBe('public, max-age=3600')
+    // it varies with the encoding the client accepts, and this one accepted none
+    expect(headers.vary).toBe('Accept-Encoding')
+    expect(headers['content-encoding']).toBeUndefined()
+  })
+
+  it('puts an address in the files as it is written, whatever a replacement pattern would make of it', async () => {
+    stubServer({ 'llms.txt': `see ${LLMS_SITE}/docs.md\n` }, 'https://weather.example')
+    const { default: handler } = await import('../../server/routes/llms.txt')
+    expect(await (handler as unknown as Handler)({})).toBe('see https://weather.example/docs.md\n')
+    expect(withSite(`a ${LLMS_SITE} b`, 'https://x.example/$&/$1/$`')).toBe('a https://x.example/$&/$1/$` b')
+  })
+
+  it.each([
+    ['br, gzip', 'br', brotliDecompressSync],
+    ['gzip', 'gzip', gunzipSync],
+    ['gzip;q=0.5, deflate', 'gzip', gunzipSync],
+    ['*', 'br', brotliDecompressSync],
+  ])('sends the file as %s compressed once for the address, with the headers that say so', async (accept, encoding, decompress) => {
+    const headers = stubServer({ 'llms-full.txt': `<!-- ${LLMS_SITE}/docs.md -->\n${'a page of the documentation\n'.repeat(500)}` }, 'https://weather.example', accept)
+    const { default: handler } = await import('../../server/routes/llms-full.txt')
+    const body = await (handler as unknown as Handler)({}) as Buffer
+    expect(Buffer.isBuffer(body)).toBe(true)
+    expect(headers['content-encoding']).toBe(encoding)
+    expect(headers.vary).toBe('Accept-Encoding')
+    expect(headers['content-type']).toBe('text/plain; charset=utf-8')
+    expect(decompress(body).toString('utf8').startsWith('<!-- https://weather.example/docs.md -->')).toBe(true)
+    // kept: the second request is sent the same bytes
+    expect(await (handler as unknown as Handler)({})).toBe(body)
+  })
+
+  it.each(['identity', 'gzip;q=0, br;q=0', 'deflate', ''])('sends no encoding to a client whose Accept-Encoding is "%s"', async (accept) => {
+    const headers = stubServer({ 'llms.txt': 'plain' }, 'https://weather.example', accept)
+    const { default: handler } = await import('../../server/routes/llms.txt')
+    expect(await (handler as unknown as Handler)({})).toBe('plain')
+    expect(headers['content-encoding']).toBeUndefined()
+    expect(acceptedEncoding(accept)).toBeNull()
+  })
+
+  it('answers the hosted instance\'s address where the setting is empty, llms-full.txt from the bytes of the asset, and leaves an address the pages name as it is', async () => {
+    stubServer({ 'llms-full.txt': new TextEncoder().encode(`<!-- ${LLMS_SITE}/docs.md -->\nhttps://wetterdienst.eobs.org/docs is where it runs`) }, '')
+    const { default: handler } = await import('../../server/routes/llms-full.txt')
+    expect(await (handler as unknown as Handler)({})).toBe('<!-- https://wetterdienst.eobs.org/docs.md -->\nhttps://wetterdienst.eobs.org/docs is where it runs')
+  })
+
+  it('answers a 404 where the server has no such file', async () => {
+    const headers = stubServer({}, 'https://weather.example', 'br, gzip')
+    const { default: handler } = await import('../../server/routes/llms.txt')
+    await expect((handler as unknown as Handler)({})).rejects.toMatchObject({ statusCode: 404 })
+    // and it is no answer to keep for an hour, nor one that is encoded
+    expect(headers['cache-control']).toBeUndefined()
+    expect(headers['content-encoding']).toBeUndefined()
+    expect(headers['content-type']).toBeUndefined()
   })
 })

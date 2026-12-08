@@ -19,6 +19,8 @@ on:
       - 'tests/test_docs_samples.py'
       - 'tests/conftest.py'
       - 'app/modules/docs/**'
+      - 'app/shared/utils/docs-*.ts'
+      - 'app/app/utils/docs-*.ts'
       - 'app/tests/unit/docs-*.test.ts'
       - 'app/tests/fixtures/docs-outputs.json'
       - 'app/content.config.ts'
@@ -40,6 +42,8 @@ on:
       - 'tests/test_docs_samples.py'
       - 'tests/conftest.py'
       - 'app/modules/docs/**'
+      - 'app/shared/utils/docs-*.ts'
+      - 'app/app/utils/docs-*.ts'
       - 'app/tests/unit/docs-*.test.ts'
       - 'app/tests/fixtures/docs-outputs.json'
       - 'app/content.config.ts'
@@ -157,7 +161,7 @@ jobs:
         working-directory: app
         env:
           WD_DOCS_STRICT: '1'
-        run: pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts tests/unit/docs-convert.test.ts tests/unit/docs-outputs.test.ts
+        run: pnpm exec vitest run --project unit tests/unit/docs-tree.test.ts tests/unit/docs-convert.test.ts tests/unit/docs-outputs.test.ts tests/unit/docs-cutover.test.ts
 
   linkcheck:
     name: Check the external links

@@ -19,6 +19,10 @@ export interface SearchDoc {
   title: string
   /** A line before the summary that says where in the page it is (the name of the part); indexed as a title, shown as small print */
   context?: string
+  /** More words the title is also known by (a page's file name, which says `station_ids` where its title says "Find a station by WMO, WIGOS or ICAO id"): indexed as a title, not shown */
+  alias?: string
+  /** The context is indexed with the text, not as a title: a section of a long page is found by its own heading, and not by the title of the page it is in (the documentation, GH-3419) */
+  contextAsText?: boolean
   /** A sentence under the title: indexed with the text, and shown */
   summary?: string
   /** What is only searched, and neither shown nor kept in the index */
@@ -56,6 +60,11 @@ export interface Hit {
 /** The words of a text, folded; words of one letter are left out (a number of one digit is kept) */
 export function tokenize(text: string): string[] {
   return fold(text).split(/[^\p{L}\p{N}]+/u).filter(word => word.length > 1 || /\d/.test(word))
+}
+
+/** How many different words a text has, as `searchIndex` counts the words of a query: `rate rate` is one */
+export function wordCount(text: string): number {
+  return new Set(tokenize(text)).size
 }
 
 /**
@@ -99,9 +108,9 @@ export function buildIndex(documents: readonly SearchDoc[]): SearchIndex {
     docs.set(doc, Math.max(docs.get(doc) ?? 0, title) as 0 | 1)
   }
   documents.forEach((doc, index) => {
-    for (const term of tokenize(`${plain(doc.title)} ${plain(doc.context)}`))
+    for (const term of tokenize(`${plain(doc.title)} ${plain(doc.alias)} ${doc.contextAsText ? '' : plain(doc.context)}`))
       note(term, index, 1)
-    for (const term of tokenize(`${plain(doc.summary)} ${plain(doc.text)} ${plain(doc.keywords)}`))
+    for (const term of tokenize(`${doc.contextAsText ? plain(doc.context) : ''} ${plain(doc.summary)} ${plain(doc.text)} ${plain(doc.keywords)}`))
       note(term, index, 0)
   })
   const terms = [...found.keys()].sort()
@@ -128,24 +137,33 @@ function weigh(term: string, word: string, inTitle: boolean): number {
   return inTitle ? 4 + position * 2 : position
 }
 
+/** How well a term that starts with the other spelling of a word answers: as one that starts with the word itself, never as one that is it */
+function weighStem(inTitle: boolean): number {
+  return inTitle ? 8 : 2
+}
+
 /**
  * The documents that answer a query, best first; none for a query with no word of two letters (or a digit). Every word
  * has to be in the document, in a term that holds it. A document is scored by the best term for each word, a title's
- * above the text's, summed over the words; documents that score alike keep the order they were built in.
+ * above the text's, summed over the words; documents that score alike keep the order they were built in. `expand` gives a word its other spelling
+ * (a stem), which a term that starts with it answers as it answers the word's own start.
  */
-export function searchIndex(index: SearchIndex, query: string): Hit[] {
+export function searchIndex(index: SearchIndex, query: string, expand?: (word: string) => string | null): Hit[] {
   const words = [...new Set(tokenize(query))]
   if (!words.length)
     return []
   let scores: Map<number, number> | null = null
   for (const word of words) {
     const best = new Map<number, number>()
+    const other = expand?.(word) ?? null
     index.terms.forEach((term, at) => {
-      if (!term.includes(word))
+      const direct = term.includes(word)
+      // the other spelling of the word (`interpolat` for `interpolate`) is held by a term that starts with it, and answers as a term that starts with the word does
+      if (!direct && !(other !== null && term.startsWith(other)))
         return
       for (const posting of postingsOf(index.postings[at]!)) {
         const doc = posting >> 1
-        const weight = weigh(term, word, (posting & 1) === 1)
+        const weight = direct ? weigh(term, word, (posting & 1) === 1) : weighStem((posting & 1) === 1)
         if (weight > (best.get(doc) ?? 0))
           best.set(doc, weight)
       }

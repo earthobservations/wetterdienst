@@ -35,6 +35,10 @@ claude mcp add --transport http wetterdienst https://wetterdienst.eobs.org/mcp/v
 Then ask in words: "How warm was it in Kiel on 26 December 2025?" The assistant calls `stations` with the name and
 `values` with the station it got.
 
+The documentation is for an assistant to read as well. Every page is served as Markdown (append `.md` to its address),
+`https://wetterdienst.eobs.org/llms.txt` lists the pages with a line each, and `https://wetterdienst.eobs.org/llms-full.txt`
+holds all of them in one file. An instance of your own serves the same two files at its own address.
+
 ## Run your own
 
 Install the extra and start the REST API; the endpoint is served next to it:

@@ -12,7 +12,9 @@ import { isPlaceQuery } from '#shared/utils/places'
 import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
-import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups } from '~/utils/palette'
+import { rankOfDocs } from '~/utils/docs-search'
+import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
+import { wordCount } from '~/utils/search-index'
 import { EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
 import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
 
@@ -46,7 +48,7 @@ import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdR
 //
 // The words of the app (GH-3790) are matched here too, in the browser: a full-text index of the pages built with the app
 // (`modules/search-index`), the glossary the backend gives, the questions of "Ask the weather" and a position typed in
-// (`utils/coordinates.ts`). All of it is loaded when the search is opened, not before (`useSiteSearch`). Each kind is a
+// (`utils/coordinates.ts`) and the documentation's pages and sections (an index the docs build writes, GH-3419). All of it is loaded when the search is opened, not before (`useSiteSearch`). Each kind is a
 // group that shows a few results and, where its page has more, a last option that opens the page. The order of the groups
 // is `GROUP_ORDER` of utils/palette.ts: a point, the stations, the rest.
 //
@@ -290,12 +292,15 @@ function choosePlace(place: Place) {
 
 /** What is typed, for the words of the app */
 const text = computed(() => query.value.trim())
+/** How many words the text has, which the rank of an index's hit is measured by */
+const textWords = computed(() => wordCount(text.value))
 /** A position typed in, with the letters this language writes the hemispheres with */
 const point = computed(() => text.value ? parseCoordinates(text.value, hemispheresOf(locale.value)) : null)
 
 const placeGroup = computed<PaletteGroup[]>(() => point.value
   ? [{
       id: 'place',
+      rank: RANK.point,
       label: t('shell.placeGroup'),
       items: [{
         id: 'place-point',
@@ -315,10 +320,14 @@ const placeGroup = computed<PaletteGroup[]>(() => point.value
 const osmPlacesGroup = computed<PaletteGroup[]>(() => {
   if (placesOff.value || !places.value.length || !isPlaceQuery(text.value))
     return []
+  // the search lists them by how well they answer, so that the place that earned the group its rank is the first, which Enter takes (a stable sort: Photon's order is the tie's);
+  // the place mode of the questions keeps Photon's order
+  const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
   return [{
     id: 'places-osm',
+    rank: rankOfPlaces(places.value, text.value),
     label: t('shell.placesGroup'),
-    items: places.value.map(place => ({
+    items: listed.map(place => ({
       id: `place-osm-${place.id}`,
       label: place.name,
       description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
@@ -333,6 +342,7 @@ const HIT_ICONS: Record<string, string> = {
   measurement: 'i-ph-ruler',
   method: 'i-ph-seal-check',
   glossary: 'i-ph-book-open-text',
+  docs: 'i-ph-book-open',
   settings: 'i-ph-gear-six',
   about: 'i-ph-info',
   support: 'i-ph-heart',
@@ -345,7 +355,7 @@ function moreItem(id: string, page: string, to: string) {
 
 /** The few results of a kind, from the entries of the pages (`useSiteSearch`) */
 function wordGroup(id: string, label: string, hits: Hit[], more: (hidden: number) => PaletteItem): PaletteGroup {
-  return { id, label, items: limitItems(hits.map(hit => itemOfHit(hit, HIT_ICONS[hit.kind] ?? 'i-ph-arrow-right')), GROUP_LIMITS[id] ?? 3, more) }
+  return { id, label, rank: rankOfHits(hits, textWords.value), items: limitItems(hits.map(hit => itemOfHit(hit, HIT_ICONS[hit.kind] ?? 'i-ph-arrow-right')), GROUP_LIMITS[id] ?? 3, more) }
 }
 
 /** The words of the app that answer what is typed: the entries and methods, the glossary, the settings; none before a word is typed */
@@ -354,10 +364,14 @@ const wordGroups = computed<PaletteGroup[]>(() => {
     return []
   const pages = site.findPages(text.value)
   const of = (...kinds: string[]) => pages.filter(hit => kinds.includes(hit.kind))
+  const docHits = site.findDocs(text.value)
   return [
     wordGroup('measurement', t('measurement.title'), of('measurement'), moreItem('measurement', t('measurement.title'), '/measurement')),
     wordGroup('method', t('methods.title'), of('method'), moreItem('method', t('methods.title'), '/methods')),
     wordGroup('glossary', t('glossary.title'), site.findGlossary(text.value), moreItem('glossary', t('glossary.title'), `/glossary?q=${encodeURIComponent(text.value)}`)),
+    // the documentation's pages and sections (GH-3419): English whatever the language of the interface, so its words are marked as that language; no "more" option, the
+    // documentation has no page that lists a search's results
+    { id: 'docs', label: t('common.documentation'), rank: rankOfDocs(docHits, textWords.value), items: limitItems(docHits.map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
     wordGroup('settings', t('common.settings'), of('settings'), moreItem('settings', t('common.settings'), '/settings')),
   ]
 })
@@ -407,10 +421,12 @@ const pageGroups = computed<PaletteGroup[]>(() => {
     {
       id: 'theme',
       label: t('settings.theme'),
+      // `theme` names the group in every language, as the word of the interface's own does
+      names: [t('settings.theme'), 'theme'],
       items: THEMES.map(theme => ({
         id: `theme-${theme.value}`,
         label: t(theme.label),
-        keywords: t('settings.theme'),
+        keywords: `${t('settings.theme')} theme`,
         icon: theme.icon,
         current: colorMode.preference === theme.value,
         run: () => {
@@ -421,10 +437,11 @@ const pageGroups = computed<PaletteGroup[]>(() => {
     {
       id: 'language',
       label: t('settings.language'),
+      names: [t('settings.language'), 'language'],
       items: LANGUAGES.map(language => ({
         id: `language-${language.value}`,
         label: language.name,
-        keywords: `${language.value} ${t('settings.language')}`,
+        keywords: `${language.value} ${t('settings.language')} language`,
         icon: 'i-ph-translate',
         current: locale.value === language.value,
         run: () => {
@@ -464,7 +481,10 @@ const stationGroups = computed<PaletteGroup[]>(() => {
     })
     // the backend's search by name gives its best five and no count: they are all shown, and the map's own search has the rest
     const shown = found.network === 'forecast' ? items : limitCounted(items, found.total, GROUP_LIMITS.stations!, more)
-    return { id: info.group, label: t(STATION_HEADINGS[found.network]), items: shown }
+    // what the server matched by name is worth what its best line says of the text, and at least `STATION_FLOOR`: a line that holds the name is a name
+    // (of the lines that are shown: the one that opens the map's own search is none)
+    const rank = Math.max(STATION_FLOOR, ...shown.filter(item => !item.more).map(item => rankOfScore(scoreOf(item, text.value) ?? 0)))
+    return { id: info.group, label: t(STATION_HEADINGS[found.network]), rank, items: shown }
   })
 })
 
@@ -510,8 +530,9 @@ watch(typedId, (typed) => {
  *
  * @param others - How many results the text has apart from this group
  * @param settled - Whether the stations and the words of the text have been looked for
+ * @param wordRank - The rank of the offer for four letters, which is below that of every group that answers
  */
-function idGroupsFor(others: number, settled: boolean): PaletteGroup[] {
+function idGroupsFor(others: number, settled: boolean, wordRank: number): PaletteGroup[] {
   const typed = typedId.value
   if (!typed)
     return []
@@ -524,6 +545,7 @@ function idGroupsFor(others: number, settled: boolean): PaletteGroup[] {
     const words = (provider: string) => ({ provider: providers.get(provider) ?? provider.toUpperCase(), network: stationWords.value.network, opensExplorer: t('shell.opensExplorer') })
     return [{
       id: 'station-ids',
+      rank: RANK.idOffer,
       label,
       items: search.rows.map(row => itemOfIdRow(row, words(row.provider), { map: MAP_TOOL.icon, explorer: explorerTool?.icon ?? 'i-ph-arrow-right' })),
     }]
@@ -535,6 +557,7 @@ function idGroupsFor(others: number, settled: boolean): PaletteGroup[] {
       : search.status === 'failed' ? t('shell.allNetworksFailed') : t('shell.allNetworksNone', { id: typed.id })
   return [{
     id: typed.kind === 'icao' ? 'station-ids-icao' : 'station-ids',
+    rank: typed.kind === 'icao' ? wordRank : RANK.idOffer,
     // what it is, until it has found stations: a group of one option that asks every network
     label: t('shell.allNetworksGroup'),
     items: [{
@@ -569,36 +592,64 @@ const shown = computed<PaletteGroup[]>(() => {
     return [...osmPlacesGroup.value, placesGroup.value].filter(group => group.items.length)
   const matched = filterGroups(pageGroups.value, query.value)
   // the cards of About and Support, found by their words, are with the pages of the project
-  const cards = site && text.value ? site.findPages(text.value).filter(hit => hit.kind === 'about' || hit.kind === 'support').map(hit => itemOfHit(hit, HIT_ICONS[hit.kind]!)) : []
+  const cardHits = site && text.value ? site.findPages(text.value).filter(hit => hit.kind === 'about' || hit.kind === 'support') : []
+  const cards = cardHits.map(hit => itemOfHit(hit, HIT_ICONS[hit.kind]!))
   if (cards.length) {
     const project = matched.find(group => group.id === 'project')
     const items = limitItems(cards, GROUP_LIMITS.project!)
-    if (project)
+    // the cards rank as the other hits of the pages do
+    const rank = rankOfHits(cardHits, textWords.value)
+    if (project) {
       project.items = [...project.items, ...items]
-    else
-      matched.push({ id: 'project', label: t('shell.project'), items })
+      project.rank = Math.max(project.rank ?? 0, rank)
+    }
+    else {
+      matched.push({ id: 'project', label: t('shell.project'), rank, items })
+    }
   }
   const found = [...placeGroup.value, ...osmPlacesGroup.value, ...stationGroups.value, ...matched, ...wordGroups.value]
   const settled = !stationsPending.value && !site?.loading.value && !stationAnswer.value?.pending.length
-  return orderGroups([...found, ...idGroupsFor(found.reduce((sum, group) => sum + group.items.length, 0), settled)])
+  // the documentation's sections are no answer that makes four letters a word: `eddh` is in the text of two pages, and is still an ICAO code
+  const others = found.filter(group => group.id !== 'docs').reduce((sum, group) => sum + group.items.length, 0)
+  // the offer for four letters is below every group that answers, which is how Enter is never taken for it
+  const below = Math.min(RANK.idOfferWord, ...found.map(group => (group.rank ?? 0) - 0.01))
+  return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
 const flat = computed(() => shown.value.flatMap(group => group.items))
 const optionId = (item: PaletteItem) => `${listId}-${item.id}`
 const active = computed(() => flat.value[Math.min(activeIndex.value, flat.value.length - 1)])
 const activeId = computed(() => active.value ? optionId(active.value) : undefined)
 
+/** Whether the reader has moved the highlight for the text that is typed: an arrow key, a page key, the pointer over an option */
+let moved = false
 watch(query, () => {
   activeIndex.value = 0
+  moved = false
 })
-// The places come after a pause and an answer, and lead the list: the option the reader is on stays that option (under them) where only places were added or
-// changed, so that an Enter pressed as they arrive takes what was under the highlight and not the place that pushed it down.
+// The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option): results that arrive after the
+// first (the places after a pause, the stations of a list that was being read, the documentation's index when the search is first opened) may rank above it, and the
+// best match is what Enter takes while the reader waits. Once the reader has chosen, the highlight stays on that option, by its id, whatever arrives in front of it.
+// A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters never holds it.
+let highlightedFor = ''
 watch(flat, (list, old) => {
-  const isPlace = (item: PaletteItem) => item.id.startsWith('place-osm-')
-  const others = (items: PaletteItem[]) => items.filter(item => !isPlace(item)).map(item => item.id).join('\n')
-  if (!old.length || others(list) !== others(old))
+  const sameText = highlightedFor === text.value
+  highlightedFor = text.value
+  if (!sameText) {
+    moved = false
     return
+  }
+  if (!old.length)
+    return
+  if (!moved) {
+    activeIndex.value = 0
+    return
+  }
   const previous = old[Math.min(activeIndex.value, old.length - 1)]
-  const at = previous ? list.findIndex(item => item.id === previous.id) : -1
+  // not the offer of the search of every network for four letters, which was the only result when it was shown and is below every group that answers once there is one:
+  // Enter is never taken for it (the highlight then is the first result)
+  if (!previous || (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao'))
+    return
+  const at = list.findIndex(item => item.id === previous.id)
   if (at !== -1)
     activeIndex.value = at
 })
@@ -608,8 +659,11 @@ watch(idSearch, async (search) => {
     return
   await nextTick()
   const first = flat.value.findIndex(item => item.id.startsWith('station-id-'))
-  if (first !== -1)
+  if (first !== -1) {
     activeIndex.value = first
+    // the stations the reader asked for are the highlight, and results that arrive later are not above it
+    moved = true
+  }
 })
 watch(activeId, async (id) => {
   await nextTick()
@@ -670,15 +724,25 @@ function choose(item: PaletteItem | undefined) {
     void navigateTo(item.to)
 }
 
+/** The pointer is over an option: it is the highlight, and the reader's choice */
+function moveTo(item: PaletteItem) {
+  const at = flat.value.indexOf(item)
+  if (at !== activeIndex.value)
+    moved = true
+  activeIndex.value = at
+}
+
 function onKeydown(event: KeyboardEvent) {
   const count = flat.value.length
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
+    moved = true
     if (count)
       activeIndex.value = (activeIndex.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
   }
   else if (event.key === 'PageDown' || event.key === 'PageUp') {
     event.preventDefault()
+    moved = true
     if (count)
       activeIndex.value = Math.max(0, Math.min(count - 1, activeIndex.value + (event.key === 'PageDown' ? 5 : -5)))
   }
@@ -744,7 +808,7 @@ function onKeydown(event: KeyboardEvent) {
           role="option"
           :aria-selected="item === active"
           class="palette-option"
-          @pointermove="activeIndex = flat.indexOf(item)"
+          @pointermove="moveTo(item)"
           @click="choose(item)"
         >
           <ToolTile v-if="item.tile" :tile="item.tile as Tile" :icon="item.icon ?? ''" size="2rem" />
@@ -752,8 +816,8 @@ function onKeydown(event: KeyboardEvent) {
             <UIcon :name="item.icon ?? 'i-ph-arrow-right'" class="size-[1.125rem] text-toned" />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block truncate font-semibold text-highlighted">{{ item.label }}</span>
-            <span v-if="item.description" class="block truncate text-sm text-muted">{{ item.description }}</span>
+            <span :lang="item.lang" class="block truncate font-semibold text-highlighted">{{ item.label }}</span>
+            <span v-if="item.description" :lang="item.lang" class="block truncate text-sm text-muted">{{ item.description }}</span>
           </span>
           <UIcon v-if="item.current" name="i-ph-check-bold" class="size-4 shrink-0 text-primary" />
           <UIcon v-else-if="item.external" name="i-ph-arrow-up-right" class="size-4 shrink-0 text-muted" />

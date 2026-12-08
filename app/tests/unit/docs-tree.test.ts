@@ -81,15 +81,19 @@ describe('the files of a build', () => {
     expect(mdFileOfRoute('/docs/usage/restapi')).toBe('usage/restapi.md')
   })
 
-  it('writes llms.txt as an index with one line a page under its section, and llms-full.txt as the pages one after the other', () => {
+  it('writes llms.txt as an index with one line a page under the groups of the sidebar, and llms-full.txt as the pages one after the other', () => {
     const pages = [
       { file: 'index.md', route: '/docs', title: 'Overview', description: '', body: 'Home.\n', problems: [], ids: [], aliases: {} },
       { file: 'usage/index.md', route: '/docs/usage', title: 'Usage', description: 'How.', body: 'Body.\n', problems: [], ids: [], aliases: {} },
       { file: 'usage/a.md', route: '/docs/usage/a', title: 'A', description: 'About a.', body: 'Body a.\n', problems: [], ids: [], aliases: {} },
     ]
-    const index = llmsIndex(pages, 'https://x.test')
+    const navigation = [
+      { caption: 'Get started', children: [{ title: 'Overview', path: '/docs' }] },
+      { caption: 'Guides', children: [{ title: 'Usage', path: '/docs/usage', children: [{ title: 'A', path: '/docs/usage/a' }] }] },
+    ]
+    const index = llmsIndex(pages, navigation, 'https://x.test')
     expect(index).toMatch(/^# Wetterdienst\n\n> /)
-    expect(index).toContain('## Overview\n\n- [Overview](https://x.test/docs.md)\n\n## Usage\n\n- [Usage](https://x.test/docs/usage.md): How.\n- [A](https://x.test/docs/usage/a.md): About a.\n')
+    expect(index).toContain('## Get started\n\n- [Overview](https://x.test/docs.md)\n\n## Guides\n\n- [Usage](https://x.test/docs/usage.md): How.\n- [A](https://x.test/docs/usage/a.md): About a.\n')
     expect(llmsFull(pages, 'https://x.test')).toBe('<!-- https://x.test/docs.md -->\n\n# Overview\n\nHome.\n\n\n---\n\n<!-- https://x.test/docs/usage.md -->\n\n# Usage\n\nBody.\n\n\n---\n\n<!-- https://x.test/docs/usage/a.md -->\n\n# A\n\nBody a.\n')
   })
 

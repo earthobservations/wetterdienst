@@ -334,7 +334,8 @@ test.describe('the search', () => {
     const dialog = page.getByRole('dialog', { name: en.shell.search })
     await expect(dialog.getByRole('combobox', { name: en.shell.search })).toBeFocused()
     await page.keyboard.type('Dark')
-    await expect(dialog.getByRole('option', { name: en.settings.themeDark })).toBeVisible()
+    // exact: the documentation has sections that say "dark", which are options of their own
+    await expect(dialog.getByRole('option', { name: en.settings.themeDark, exact: true })).toBeVisible()
     await expect(dialog.getByRole('option', { name: /Search all networks/ })).toHaveCount(0)
     await dialog.getByRole('combobox').fill('EDDH')
     await expect(dialog.getByRole('option', { name: /Search all networks for EDDH/ })).toBeVisible()
