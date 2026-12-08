@@ -620,23 +620,33 @@ const optionId = (item: PaletteItem) => `${listId}-${item.id}`
 const active = computed(() => flat.value[Math.min(activeIndex.value, flat.value.length - 1)])
 const activeId = computed(() => active.value ? optionId(active.value) : undefined)
 
+/** Whether the reader has moved the highlight for the text that is typed: an arrow key, a page key, the pointer over an option */
+let moved = false
 watch(query, () => {
   activeIndex.value = 0
+  moved = false
 })
-// The places come after a pause and an answer, and lead the list: the option the reader is on stays that option (under them) where only places were added or
-// changed, so that an Enter pressed as they arrive takes what was under the highlight and not the place that pushed it down.
-// What the reader is on stays the option they are on when results arrive after the first (the places after a pause, the stations of a list that was being read, the
-// documentation's index when the search is first opened), whatever they are in front of or among: an Enter pressed then takes what was shown highlighted. A new text
-// starts at the first result again (the watch of the query above), and the option that is gone leaves the position as it was.
+// The highlight follows the first option, the best match, until the reader moves it (an arrow key, a page key, the pointer over an option): results that arrive after the
+// first (the places after a pause, the stations of a list that was being read, the documentation's index when the search is first opened) may rank above it, and the
+// best match is what Enter takes while the reader waits. Once the reader has chosen, the highlight stays on that option, by its id, whatever arrives in front of it.
+// A new text starts at the first result again and is not moved (the watch of the query above); the offer of the search of every network for four letters never holds it.
 let highlightedFor = ''
 watch(flat, (list, old) => {
   const sameText = highlightedFor === text.value
   highlightedFor = text.value
-  if (!sameText || !old.length)
+  if (!sameText) {
+    moved = false
     return
+  }
+  if (!old.length)
+    return
+  if (!moved) {
+    activeIndex.value = 0
+    return
+  }
   const previous = old[Math.min(activeIndex.value, old.length - 1)]
   // not the offer of the search of every network for four letters, which was the only result when it was shown and is below every group that answers once there is one:
-  // Enter is never taken for it (the highlight then is the first result, as it is where the letters are typed with what they find)
+  // Enter is never taken for it (the highlight then is the first result)
   if (!previous || (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao'))
     return
   const at = list.findIndex(item => item.id === previous.id)
@@ -649,8 +659,11 @@ watch(idSearch, async (search) => {
     return
   await nextTick()
   const first = flat.value.findIndex(item => item.id.startsWith('station-id-'))
-  if (first !== -1)
+  if (first !== -1) {
     activeIndex.value = first
+    // the stations the reader asked for are the highlight, and results that arrive later are not above it
+    moved = true
+  }
 })
 watch(activeId, async (id) => {
   await nextTick()
@@ -711,15 +724,25 @@ function choose(item: PaletteItem | undefined) {
     void navigateTo(item.to)
 }
 
+/** The pointer is over an option: it is the highlight, and the reader's choice */
+function moveTo(item: PaletteItem) {
+  const at = flat.value.indexOf(item)
+  if (at !== activeIndex.value)
+    moved = true
+  activeIndex.value = at
+}
+
 function onKeydown(event: KeyboardEvent) {
   const count = flat.value.length
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
+    moved = true
     if (count)
       activeIndex.value = (activeIndex.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
   }
   else if (event.key === 'PageDown' || event.key === 'PageUp') {
     event.preventDefault()
+    moved = true
     if (count)
       activeIndex.value = Math.max(0, Math.min(count - 1, activeIndex.value + (event.key === 'PageDown' ? 5 : -5)))
   }
@@ -785,7 +808,7 @@ function onKeydown(event: KeyboardEvent) {
           role="option"
           :aria-selected="item === active"
           class="palette-option"
-          @pointermove="activeIndex = flat.indexOf(item)"
+          @pointermove="moveTo(item)"
           @click="choose(item)"
         >
           <ToolTile v-if="item.tile" :tile="item.tile as Tile" :icon="item.icon ?? ''" size="2rem" />

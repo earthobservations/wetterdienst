@@ -44,6 +44,7 @@ const DOCS_INDEX = buildIndex([
   // pages whose text says the code of an airport and the word `dark`: neither makes the text a word, or a documentation page the first of what the search finds
   { kind: 'docs-page', title: 'Find a station by id', alias: 'station ids', text: 'Hamburg airport is EDDH, Frankfurt EDDF', to: '/docs/usage/station_ids' },
   { kind: 'docs', title: 'Dark mode', context: 'Web app', contextAsText: true, summary: 'The theme follows the system', to: '/docs/usage/app#dark-mode' },
+  { kind: 'docs-page', title: 'Dew point', alias: 'dew point', summary: 'The temperature at which the air is saturated', to: '/docs/data/dew-point' },
   { kind: 'docs-page', title: 'Compact format', alias: 'compact', summary: 'A text of a header and tables', to: '/docs/usage/compact' },
   { kind: 'docs-page', title: 'Interpolation & Summary', alias: 'interpolation', summary: 'A series for a place between stations', to: '/docs/usage/interpolation' },
 ])
@@ -646,22 +647,43 @@ describe('the command palette finding the words of the app', () => {
     expect(wrapper.find('[role="option"]').text()).not.toContain('Search all networks')
   })
 
-  it('keeps the option the reader is on where the index of the documentation arrives after the first results, and puts its group in front', async () => {
+  it('gives the highlight to the best match where the index of the documentation arrives after the first results and the reader has not moved it', async () => {
     docsIndexHeld = true
     const wrapper = await mountPalette()
     await vi.waitFor(() => expect(docsIndexRequests).toBeGreaterThan(0))
     await wrapper.find('input[role="combobox"]').setValue('interpolate')
     // the entries of the pages of the app answer without it, and the first is the one on which the highlight is
     await vi.waitFor(() => expect(wrapper.findAll('[role="option"]').length).toBeGreaterThan(0))
-    const first = wrapper.find('[role="option"][aria-selected="true"]')
-    const before = first.attributes('id')
+    const before = wrapper.find('[role="option"][aria-selected="true"]').attributes('id')
     expect(headings(wrapper)).not.toContain('Documentation')
     releaseDocsIndex?.()
-    // the page of the documentation is the best match and its group is first, and the highlight is not under it
+    // the page of the documentation is the best match: its group is first, and it is the highlight, which is what Enter takes
     await vi.waitFor(() => expect(headings(wrapper)[0]).toBe('Documentation'))
-    expect(wrapper.find('[role="option"][aria-selected="true"]').attributes('id')).toBe(before)
+    const first = wrapper.find('[role="option"]')
+    expect(first.attributes('id')).not.toBe(before)
+    expect(first.text()).toContain('Interpolation & Summary')
+    expect(first.attributes('aria-selected')).toBe('true')
+    expect(wrapper.findAll('[role="option"][aria-selected="true"]')).toHaveLength(1)
+    expect(wrapper.find('input[role="combobox"]').attributes('aria-activedescendant')).toBe(first.attributes('id'))
+  })
+
+  it('keeps the option the reader has moved to where the index of the documentation arrives after it, and puts its group in front', async () => {
+    docsIndexHeld = true
+    const wrapper = await mountPalette()
+    await vi.waitFor(() => expect(docsIndexRequests).toBeGreaterThan(0))
+    const input = wrapper.find('input[role="combobox"]')
+    // a text with several options without the index: the glossary and the entry of "How weather is measured"
+    await input.setValue('dew point')
+    await vi.waitFor(() => expect(wrapper.findAll('[role="option"]').length).toBeGreaterThan(1))
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    const chosen = wrapper.find('[role="option"][aria-selected="true"]')
+    const before = chosen.attributes('id')
     expect(wrapper.find('[role="option"]').attributes('id')).not.toBe(before)
-    expect(wrapper.find('input[role="combobox"]').attributes('aria-activedescendant')).toBe(before)
+    releaseDocsIndex?.()
+    await vi.waitFor(() => expect(headings(wrapper)).toContain('Documentation'))
+    // the documentation is there (and, a page whose title is the text, may rank first), and the highlight is where the reader put it
+    expect(wrapper.find('[role="option"][aria-selected="true"]').attributes('id')).toBe(before)
+    expect(input.attributes('aria-activedescendant')).toBe(before)
   })
 
   it('starts at the first result again for a new text, whatever was highlighted for the one before', async () => {
@@ -1108,25 +1130,40 @@ describe('the command palette finding places by name', () => {
     await vi.waitFor(() => expect(placeQueries).toEqual([{ q: 'Saint-Étienne', lang: 'en' }]))
   }, 20_000)
 
-  it('keeps the option the reader is on where the places arrive above it, so that an Enter pressed as they come takes what was highlighted', async () => {
+  it('gives the highlight to the place that arrives above the stations, the best match, where the reader has not moved it: Enter takes it', async () => {
     placesMode = 'slow-first'
     const wrapper = await mountPalette()
     await wrapper.find('input[role="combobox"]').setValue('bad tölz')
     await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
-    const first = wrapper.find('[role="option"][aria-selected="true"]')
-    const before = first.text()
-    expect(before).toContain('BERLIN-TEMPELHOF')
-    // the places are asked for after the stations, and arrive after them: they lead the list
+    expect(wrapper.find('[role="option"][aria-selected="true"]').text()).toContain('BERLIN-TEMPELHOF')
+    // the places are asked for after the stations, and arrive after them: they lead the list, and are the best match
+    await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
+    releasePlaces!()
+    await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz'))
+    const selected = wrapper.findAll('[role="option"]').filter(option => option.attributes('aria-selected') === 'true')
+    expect(selected).toHaveLength(1)
+    expect(selected[0]!.text()).toContain('Bad Tölz')
+    expect(wrapper.find('input[role="combobox"]').attributes('aria-activedescendant')).toBe(selected[0]!.attributes('id'))
+    await wrapper.find('input[role="combobox"]').trigger('keydown', { key: 'Enter' })
+    expect(navigateTo).toHaveBeenCalledWith(expect.stringContaining('lat=47.7614'))
+  })
+
+  it('keeps the option the reader has moved to where the places arrive above it, so that an Enter pressed as they come takes what was highlighted', async () => {
+    placesMode = 'slow-first'
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-TEMPELHOF'))
+    await vi.waitFor(() => expect(wrapper.findAll('[role="option"]').length).toBeGreaterThan(1))
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    const before = wrapper.find('[role="option"][aria-selected="true"]').text()
     await vi.waitFor(() => expect(releasePlaces).not.toBeNull())
     releasePlaces!()
     await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Bad Tölz'))
     const selected = wrapper.findAll('[role="option"]').filter(option => option.attributes('aria-selected') === 'true')
     expect(selected).toHaveLength(1)
     expect(selected[0]!.text()).toBe(before)
-    expect(wrapper.find('input[role="combobox"]').attributes('aria-activedescendant')).toBe(selected[0]!.attributes('id'))
-    // Enter takes it
-    await wrapper.find('input[role="combobox"]').trigger('keydown', { key: 'Enter' })
-    expect(navigateTo).toHaveBeenCalledWith('/map?station=10384')
+    expect(input.attributes('aria-activedescendant')).toBe(selected[0]!.attributes('id'))
   })
 
   it('does not show the answer for a text that a newer one has taken the place of, which arrives late', async () => {
