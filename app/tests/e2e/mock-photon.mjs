@@ -6,7 +6,7 @@
 //   DELETE /__requests          forgets them
 //   GET /__health               for Playwright's wait
 //
-// The texts: "bad tölz" and "paris" answer places (real answers, see below); "gedrosselt" answers a 429, "kaputt" a 500, "nichts" no hit. Run by hand: `node tests/e2e/mock-photon.mjs 4100`.
+// The texts: "bad tölz" and "paris" answer places (real answers, see below), the words of the documentation (`docker`, `statistics`, ...) what the live server answers to them, and "hamburg" the city; "gedrosselt" answers a 429, "kaputt" a 500, "nichts" no hit. Run by hand: `node tests/e2e/mock-photon.mjs 4100`.
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import process from 'node:process'
@@ -31,6 +31,32 @@ function inLanguage(body, lang) {
       hit.properties.country = names[lang]
   }
   return body
+}
+
+// What the live Photon answers to words that are no place (GH-3419: the search of the documentation, which people type words into): it answers almost any word
+// with something, a street, an office, a shop, a district or a county of that name. The shapes are those of komoot's answers (osm_key, osm_value and
+// type; the app's server keeps the settlements, the areas and the like and leaves the rest out), for the words the tests of the search's order type.
+function hit(name, osm_key, osm_value, type, extra = {}) {
+  return {
+    type: 'Feature',
+    properties: { osm_type: 'N', osm_id: 1000 + name.length, osm_key, osm_value, type, name, countrycode: 'DE', country: 'Germany', ...extra },
+    geometry: { type: 'Point', coordinates: [10, 53.5] },
+  }
+}
+const collection = features => ({ type: 'FeatureCollection', features })
+const FUZZY = {
+  'interpolate': collection([hit('Interpolate Street', 'highway', 'residential', 'street', { countrycode: 'US', country: 'United States' }), hit('Interrelate', 'shop', 'books', 'house')]),
+  'statistics': collection([hit('Statistics', 'office', 'government', 'house'), hit('Statistics', 'building', 'detached', 'house')]),
+  'docker': collection([
+    hit('Docker', 'boundary', 'administrative', 'district', { osm_type: 'R', osm_id: 1, state: 'Hessen' }),
+    hit('Docker', 'boundary', 'administrative', 'district', { osm_type: 'R', osm_id: 2, state: 'Bayern' }),
+    hit('Docker River', 'waterway', 'river', 'other', { countrycode: 'AU', country: 'Australia' }),
+  ]),
+  'mcp': collection([hit('MCP', 'building', 'window_construction', 'house'), hit('McPherson', 'boundary', 'administrative', 'county', { osm_type: 'R', osm_id: 3, state: 'Kansas', countrycode: 'US', country: 'United States' })]),
+  'compact': collection([hit('Compact', 'shop', 'convenience', 'house'), hit('Compact', 'office', 'company', 'house')]),
+  'station ids': collection([hit('Station IDS', 'amenity', 'fuel', 'house')]),
+  'frost days': collection([hit('Frost Days', 'leisure', 'common', 'house'), hit('Frost Days', 'amenity', 'cafe', 'house')]),
+  'hamburg': collection([hit('Hamburg', 'place', 'city', 'city', { osm_type: 'R', osm_id: 62782, state: 'Hamburg' })]),
 }
 
 const server = createServer((request, response) => {
@@ -63,6 +89,8 @@ const server = createServer((request, response) => {
     return json(200, inLanguage(fixture('photon-badtoelz'), lang))
   if (q.startsWith('paris'))
     return json(200, inLanguage(fixture('photon-paris'), lang))
+  if (FUZZY[q])
+    return json(200, inLanguage(FUZZY[q], lang))
   return json(200, { type: 'FeatureCollection', features: [] })
 })
 

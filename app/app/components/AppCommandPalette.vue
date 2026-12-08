@@ -12,7 +12,7 @@ import { isPlaceQuery } from '#shared/utils/places'
 import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
-import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
+import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
 import { tokenize } from '~/utils/search-index'
 import { EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
 import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
@@ -321,7 +321,7 @@ const osmPlacesGroup = computed<PaletteGroup[]>(() => {
     return []
   return [{
     id: 'places-osm',
-    rank: RANK.places,
+    rank: rankOfPlaces(places.value, text.value),
     label: t('shell.placesGroup'),
     items: places.value.map(place => ({
       id: `place-osm-${place.id}`,

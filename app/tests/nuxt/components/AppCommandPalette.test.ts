@@ -41,6 +41,7 @@ const DOCS_INDEX = buildIndex([
   // pages whose text says the code of an airport and the word `dark`: neither makes the text a word, or a documentation page the first of what the search finds
   { kind: 'docs-page', title: 'Find a station by id', alias: 'station ids', text: 'Hamburg airport is EDDH, Frankfurt EDDF', to: '/docs/usage/station_ids' },
   { kind: 'docs', title: 'Dark mode', context: 'Web app', contextAsText: true, summary: 'The theme follows the system', to: '/docs/usage/app#dark-mode' },
+  { kind: 'docs-page', title: 'Compact format', alias: 'compact', summary: 'A text of a header and tables', to: '/docs/usage/compact' },
   { kind: 'docs-page', title: 'Interpolation & Summary', alias: 'interpolation', summary: 'A series for a place between stations', to: '/docs/usage/interpolation' },
 ])
 registerEndpoint('/docs-search.json', () => {
@@ -136,6 +137,9 @@ let releasePlaces: (() => void) | null = null
 const osmPlace = (id: string, name: string, kind: string, region: string | null, latitude: number, longitude: number) => ({ id, name, kind, region, latitude, longitude })
 const PLACES: Record<string, ReturnType<typeof osmPlace>[]> = {
   'bad t': [osmPlace('N240109189', 'Bad Tölz', 'town', 'Bayern, Deutschland', 47.7614, 11.5583), osmPlace('R2145290', 'Landkreis Bad Tölz-Wolfratshausen', 'county', 'Bayern, Deutschland', 47.78, 11.5)],
+  // what the live Photon answers to a word of the documentation (the app's server leaves the streets and the shops out): a district and a river, a mountain
+  'docker': [osmPlace('R1', 'Docker', 'district', 'Hessen, Deutschland', 50, 9), osmPlace('N2', 'Docker River', 'water', 'Australia', -24, 129)],
+  'compact': [osmPlace('N3', 'Compact', 'mountain', 'Deutschland', 50, 9)],
   'paris': [osmPlace('N17807753', 'Paris', 'city', 'Île-de-France, France', 48.8566, 2.3522), osmPlace('N118', 'Paris', 'city', 'Texas, United States', 33.6609, -95.5555)],
 }
 registerEndpoint('/_search/places', async (event) => {
@@ -559,6 +563,18 @@ describe('the command palette finding the words of the app', () => {
     expect(options[1]!.findAll('[lang="en"]').length).toBeGreaterThan(0)
     await options[1]!.trigger('click')
     expect(navigateTo).toHaveBeenCalledWith('/docs/usage/docker#docker-compose')
+  })
+
+  it('ranks a place on the same scale as the rest: one named as the text ties with the page and is first, one of another kind is below it', async () => {
+    const wrapper = await mountPalette()
+    await typed(wrapper, 'docker', 'Docker Compose')
+    await vi.waitFor(() => expect(headings(wrapper)).toContain('Places'))
+    // the district `Docker` is as good a match as the page `Docker` (1), and a tie is the order of the groups, which has places first
+    expect(headings(wrapper).slice(0, 2)).toEqual(['Places', 'Documentation'])
+    await wrapper.find('input[role="combobox"]').setValue('compact')
+    await vi.waitFor(() => expect(headings(wrapper)).toContain('Places'))
+    // a mountain of that name is no better than 0.3: the documentation, which has no page of the name, still has the place after it
+    expect(headings(wrapper).indexOf('Places')).toBeGreaterThan(headings(wrapper).indexOf('Documentation'))
   })
 
   it('asks for the index once for the visit, and does not hold the rest of the search for it', async () => {

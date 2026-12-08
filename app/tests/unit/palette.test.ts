@@ -1,7 +1,7 @@
 import type { PaletteGroup } from '../../app/utils/palette'
 import type { Hit } from '../../app/utils/search-index'
 import { describe, expect, it } from 'vitest'
-import { countsByGroup, filterGroups, fold, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfScore, scoreOf, STATION_FLOOR } from '../../app/utils/palette'
+import { countsByGroup, filterGroups, fold, GROUP_LIMITS, GROUP_ORDER, hitDescription, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfItems, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '../../app/utils/palette'
 
 // What the search finds (GH-3518, AppCommandPalette.vue)
 
@@ -125,6 +125,43 @@ describe('the groups best first', () => {
 
   it('gives no rank where nothing is typed', () => {
     expect(filterGroups([themes], '  ')[0]!.rank).toBeUndefined()
+  })
+})
+
+// The places of OpenStreetMap on the same scale (GH-3419): the live Photon answers almost any word, so a place is no longer above everything
+describe('the rank of a place', () => {
+  const place = (name: string, kind: string) => ({ name, kind: kind as 'city' })
+
+  it('is 1 for a settlement or an area whose name is the text, folded, which ties with a title of the documentation', () => {
+    for (const kind of ['city', 'town', 'village', 'hamlet', 'district', 'county', 'region', 'country'])
+      expect(rankOfPlace(place('Hamburg', kind), 'hamburg'), kind).toBe(1)
+    expect(rankOfPlace(place('München', 'city'), 'munchen')).toBe(1)
+    expect(rankOfPlace(place('Bad Tölz', 'town'), '  BAD  tolz ')).toBe(1)
+    expect(rankOfPlace(place('Docker', 'district'), 'docker')).toBe(rankOfHits([{ score: 10 }], 1))
+  })
+
+  it('is 0.9 where the name starts with the text, and 0.3 for any other settlement or area', () => {
+    expect(rankOfPlace(place('Hamburg-Altona', 'district'), 'hamburg')).toBe(0.9)
+    expect(rankOfPlace(place('Landkreis Bad Tölz', 'county'), 'bad tölz')).toBe(0.3)
+    expect(rankOfPlace(place('Neu Hamburg', 'town'), 'hamburg')).toBe(0.3)
+  })
+
+  it('is 0.3 at most for any other kind of place, a name that is the text included, so that it never beats a page of the documentation', () => {
+    for (const kind of ['island', 'mountain', 'water', 'airport'])
+      expect(rankOfPlace(place('Docker', kind), 'docker'), kind).toBe(0.3)
+    expect(rankOfPlace(place('Docker River', 'water'), 'docker')).toBeLessThan(rankOfHits([{ score: 10 }], 1))
+  })
+
+  it('is the best of the places for a group, and none for none', () => {
+    expect(rankOfPlaces([place('Docker River', 'water'), place('Docker', 'district')], 'docker')).toBe(1)
+    expect(rankOfPlaces([place('Docker River', 'water')], 'docker')).toBe(0.3)
+    expect(rankOfPlaces([], 'docker')).toBe(0)
+  })
+
+  it('puts a place whose name is the text first among groups that rank 1, and below a page that the text names and the place does not', () => {
+    const group = (id: string, rank: number): PaletteGroup => ({ id, label: id, rank, items: [item('x')] })
+    expect(orderGroups([group('docs', 1), group('places-osm', 1), group('glossary', 1)]).map(entry => entry.id)).toEqual(['places-osm', 'glossary', 'docs'])
+    expect(orderGroups([group('places-osm', 0.3), group('docs', 1)]).map(entry => entry.id)).toEqual(['docs', 'places-osm'])
   })
 })
 

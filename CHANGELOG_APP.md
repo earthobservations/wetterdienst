@@ -31,9 +31,11 @@ Types of changes:
   links grouped by what you want to do, no longer the README. The search (Ctrl/Cmd+K) has a
   "Documentation" group that finds a page or a section by its heading and opens it there; its
   index is loaded once, when the search first opens. The groups of the search are now ordered by
-  their best match, with what the text names (`dark`, `language`) first. `/llms.txt` and
-  `/llms-full.txt` list the pages and hold them all as Markdown (gzip or brotli where the client
-  accepts it), with the instance's own address. The old Read the Docs addresses
+  their best match, with what the text names (`dark`, `language`) first; a place of
+  OpenStreetMap ranks by its name and kind, so that a word that is no place does not put places
+  on top. `/llms.txt` and `/llms-full.txt` list the pages and hold them all as Markdown (gzip or
+  brotli where the client accepts it), with the instance's own address. The old Read the Docs
+  addresses
   (`/docs/<page>.html`, `genindex.html`, `_sources/`, `_static/`, ...) answer a 301 to the page or
   to `/docs` (GH-3419)
 - `[Places]` Up to ten saved places, which every station picker (forecast, explorer, station history,

@@ -106,6 +106,31 @@ test.describe('the search of the documentation', () => {
     await expect(page.getByRole('option').first()).toContainText('Interpolation & Summary')
   })
 
+  // Photon answers almost any word with something (`tests/e2e/mock-photon.mjs` has the shapes of the live answers): a district called Docker, a county McPherson,
+  // and for the others a street, an office, a shop, which the app's server leaves out. A place is ranked as the rest are, so it is not above the documentation for that
+  test('has the places that Photon answers to a word of the documentation after the page, or leave the documentation first where none is left', async ({ page }) => {
+    const field = await openSearch(page)
+    const headings = () => page.locator('[role="group"] > [role="presentation"]').allInnerTexts()
+    for (const [query, first] of [['interpolate', 'Interpolation & Summary'], ['statistics', 'Statistics'], ['compact', 'Compact format'], ['mcp', 'MCP server'], ['station ids', 'Find a station by WMO, WIGOS or ICAO id']] as const) {
+      await field.fill(query)
+      await expect(group(page).getByRole('option').first()).toContainText(first)
+      // the live answer is waited for: the places group is there or not by now
+      await page.waitForTimeout(1500)
+      expect((await headings())[0], query).toBe('DOCUMENTATION')
+      await expect(page.getByRole('option').first()).toContainText(first)
+    }
+    // a district named as the text is as good a match as the page that is, and a tie is the order of the groups: the place first
+    await field.fill('docker')
+    await expect(page.getByRole('group', { name: 'Places', exact: true })).toBeVisible()
+    expect((await headings()).slice(0, 2)).toEqual(['PLACES', 'DOCUMENTATION'])
+    // and a city named as the text is above everything but what is named exactly
+    await field.fill('hamburg')
+    // (the places of the text before are shown until the new ones are there)
+    await expect(page.getByRole('group', { name: 'Places', exact: true }).getByRole('option').first()).toContainText('Hamburg')
+    expect((await headings())[0]).toBe('PLACES')
+    await expect(page.getByRole('option').first()).toContainText('Hamburg')
+  })
+
   test('answers the queries of the documentation with the page that is meant', async ({ page }) => {
     const field = await openSearch(page)
     for (const [query, first] of [['compact', 'Compact format'], ['station ids', 'Find a station by WMO, WIGOS or ICAO id'], ['mcp', 'MCP server'], ['statistics', 'Statistics']] as const) {

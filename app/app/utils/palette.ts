@@ -1,6 +1,7 @@
 // What the search finds (GH-3518): the matching of the command palette (AppCommandPalette.vue), apart from the
 // component so that a test can hold it.
 
+import type { PlaceMatch } from '../../shared/utils/places'
 import type { Hit } from './search-index'
 
 export interface PaletteItem {
@@ -68,11 +69,10 @@ export function scoreOf(item: PaletteItem, query: string): number | null {
 /**
  * How well the groups answer a text, on one scale (GH-3419: the groups are shown best first, `orderGroups`). An index's hit is its score over the most it could have
  * (10 for each word of the text: a title that is the word), so 1 at most; an item of the pages and actions is `scoreOf`, from 0 to 3, at most 0.9; what the text names exactly is
- * above all of them, and a point typed in above that. The stations the server matched by name are at least `STATION_FLOOR`: the server found them, whatever their line says.
+ * above all of them, and a point typed in above that. The places of OpenStreetMap are ranked as the rest are, by how their name answers and by what they are (`rankOfPlace`). The stations the server matched by name are at least `STATION_FLOOR`: the server found them, whatever their line says.
  */
 export const RANK = {
   point: 3,
-  places: 2.9,
   /** A text that is the name of an item (`dark`, `deutsch`) or of its group (`language`, `theme`) */
   exact: 1.5,
   /** The offer to search every network for an id that is typed as an id (a WMO number, a code in capitals): after the stations, before what only mentions it */
@@ -91,6 +91,27 @@ export const STATION_FLOOR = 0.4
  */
 export function rankOfScore(score: number): number {
   return [0.3, 0.5, 0.7, 0.9][Math.min(3, Math.max(0, score))]!
+}
+
+/** The kinds of place that are a settlement or an area, which a text is likely to mean by its name (`Hamburg`): the others (a mountain, a river, an airport) are found by their names as well, and mean less */
+const AREA_KINDS: ReadonlySet<string> = new Set(['city', 'town', 'village', 'hamlet', 'district', 'county', 'region', 'country'])
+
+/**
+ * The rank of a place of OpenStreetMap (GH-3419): the live Photon answers almost any word with something (`docker` is a district, `statistics` an office), and a place is
+ * not above the documentation for that. A settlement or an area whose name is the text is 1, which ties with a title of the documentation that is the text, and
+ * the tie is `GROUP_ORDER`'s, so that `Hamburg` has the place first; one whose name starts with the text 0.9, the rest 0.3. Any other kind of place is 0.3 at most.
+ */
+export function rankOfPlace(place: Pick<PlaceMatch, 'name' | 'kind'>, query: string): number {
+  const whole = fold(query).trim().split(/\s+/).join(' ')
+  const name = fold(place.name).trim().split(/\s+/).join(' ')
+  if (!AREA_KINDS.has(place.kind) || !whole)
+    return 0.3
+  return name === whole ? 1 : name.startsWith(whole) ? 0.9 : 0.3
+}
+
+/** The rank of a group of places: the best of them */
+export function rankOfPlaces(places: ReadonlyArray<Pick<PlaceMatch, 'name' | 'kind'>>, query: string): number {
+  return Math.max(0, ...places.map(place => rankOfPlace(place, query)))
 }
 
 /** The rank of a group of an index's hits (`Hit.score`) for a text of `words` words: the best of them, as a share of the best a hit could have */
