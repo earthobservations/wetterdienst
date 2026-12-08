@@ -149,6 +149,8 @@ bufr = [
 ]
 cratedb = [
     "pandas>=2.2.2,<4",
+    # sqlalchemy-cratedb brings SQLAlchemy; >=2.1.10 for GHSA-r8f3-r58r-x62g (high; GH-4659)
+    "sqlalchemy>=2.1.10,<3",
     "sqlalchemy-cratedb>=0.40,<1",
 ]
 duckdb = [
@@ -176,7 +178,8 @@ export = [
     # xarray writes NetCDF through an engine, and this is the one that needs no compiled netCDF
     "h5netcdf>=1.7.3,<2",
     "pandas>=2.2.2,<4",
-    "sqlalchemy>=2,<3",
+    # >=2.1.10 for GHSA-r8f3-r58r-x62g (high; GH-4659)
+    "sqlalchemy>=2.1.10,<3",
     # before 2025.6.0, open_zarr fails on stores written with zarr>=3.1 (GH-2704)
     "xarray>=2025.6.0,<2027",
     "xlsxwriter>=3.0.9,<4",
@@ -202,7 +205,8 @@ interpolation = [
 mysql = [
     "mysqlclient>=2,<3",
     "pandas>=2.2.2,<4",
-    "sqlalchemy>=2,<3",
+    # >=2.1.10 for GHSA-r8f3-r58r-x62g (high; GH-4659)
+    "sqlalchemy>=2.1.10,<3",
 ]
 pdf = [
     # 7.1.1 fixes denial-of-service advisories that `PdfReader` -> `extract_text()` reaches and 6.x never got
@@ -222,7 +226,8 @@ postgresql = [
     "pandas>=2.2.2,<4",
     # psycopg 3, which the sink names for a bare `postgresql://`; 3.0.2 is SQLAlchemy's floor for it
     "psycopg[binary]>=3.0.2,<4",
-    "sqlalchemy>=2,<3",
+    # >=2.1.10 for GHSA-r8f3-r58r-x62g (high; GH-4659)
+    "sqlalchemy>=2.1.10,<3",
 ]
 radar = [
     "h5netcdf>=1.7.3",
@@ -253,8 +258,12 @@ mcp = [
     "wetterdienst[restapi]",
     # >=4: the OpenAPIProvider takes an httpx2 client there, where 3.x took an httpx one;
     # >=4.2.4 for GHSA-vqqp-x5qm-5qp4 and GHSA-7xgj-8392-5q4r (4.1.2) and GHSA-78c8-3jhx-5mg7 (4.2.4, the first fix);
+    # >=4.2.7 for GHSA-53cj-f5h2-r9x2 (GH-4659);
     # also from 4.1.5 the upstream error of a tool is bounded and written with json.dumps (GH-4384)
-    "fastmcp>=4.2.4,<5",
+    "fastmcp>=4.2.7,<5",
+    # a floor only: fastmcp brings it and the MCP server ships it, wetterdienst never imports it. >=1.9.11 for
+    # GHSA-vg67-6p2g-mfhc, GHSA-j9px-qhmf-w8c3, GHSA-7j7q-pr24-2r3f (high) and GHSA-2c3j-qwxw-7hg9 (medium; GH-4659)
+    "authlib>=1.9.11,<2",
     # >=2.14.2 for GHSA-3r8g-cqwr-jr29: mcp_types validates the `_meta` of a request as an aliased TypedDict with extra
     # items, where before 2.14.2 a key under the field's python name replaced the validated one (GH-4378)
     "pydantic>=2.14.2,<3",
@@ -494,6 +503,8 @@ scikit-learn = "sklearn"
 DEP002 = [
     # the `plotting` extra: imported by name through `util.extras.import_optional`, which deptry does not read as an import
     "altair",
+    # a floor only: fastmcp brings it (the `mcp` extra); wetterdienst never imports it (GH-4659)
+    "authlib",
     # imported by name through `util.extras.import_optional`, which deptry does not read as an import
     "duckdb",
     # a floor only: eccodes imports it, and the floor is what keeps the abort at exit of GH-2441 out

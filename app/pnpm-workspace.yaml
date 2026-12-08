@@ -25,7 +25,8 @@ overrides:
   # on Windows a crafted argument runs commands when a batch file that forwards its arguments
   # is spawned, and the batch detection can be bypassed with trailing dots or spaces. Affects
   # >= 7.0.0, fixed in 7.1.0; the parents ask for ^7.0.x, which admits the vulnerable 7.0.6.
-  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
+  # GHSA-w3gc-668g-rf8f (high), fixed in 7.1.1, affects 7.0.0 to 7.1.0 as well.
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
   esbuild@>=0.27.3 <0.28.1: ^0.28.1
   # glob (build and lint tooling only: nitropack's @vercel/nft, js-beautify,
   # @intlify/eslint-plugin-vue-i18n), GHSA-3g3m-2fjr-6pw4: an aborted walk keeps reading
@@ -47,8 +48,9 @@ overrides:
   # `no-internal-modules` calls `makeRe`, so that rule cannot be used while this floor holds
   # (it is not enabled). A comparison of 5,544 matching cases between 10.2.6 and 11.0.9 showed
   # no difference with `dot: true` or in full-match mode. The 3.x and 5.x copies are outside
-  # the advisory and stay.
-  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  # the advisory and stay. GHSA-3924-r96c-gp9w (low), fixed in 11.0.10, affects 11.0.6 to
+  # 11.0.9, so the floor is 11.0.10.
+  minimatch@>=7.0.0 <11.0.10: ^11.0.10
   # node-forge (via nitropack > listhen, the development server's self-signed certificate):
   # GHSA-rhr8-3pm8-cq29, GHSA-6qrw-m8cv-hcxf, GHSA-7wch-p9px-956x, GHSA-jc66-7q78-782g and
   # more, all fixed in 1.4.3, and GHSA-w73w-hhm4-q25p, fixed in 1.4.4; listhen asks for
@@ -70,6 +72,16 @@ overrides:
   # serialize-javascript (build tooling, nuxt > nitropack > @rollup/plugin-terser): fixed in
   # 7.1.3; the parent asks for ^7.0.3, which admits the vulnerable 7.1.2 as well.
   serialize-javascript@<7.1.3: ^7.1.3
+  # tar (build tooling only: @mapbox/node-pre-gyp, which nitropack's @vercel/nft uses to find
+  # the native modules a server bundle needs; the app unpacks no archive), 23 advisories
+  # (path traversal and link handling in extraction, up to GHSA-7c32-79xj-j3jp), all fixed in
+  # 8.0.0 except that one, fixed in 8.0.2; the 7.x line has no fix for them. node-pre-gyp asks
+  # for ^7.4.0, which admits only the vulnerable 7.5.x. tar 8 is a major release (ESM, Node 22
+  # or later); `pnpm build` is the check. Drop this once node-pre-gyp admits tar 8.
+  tar@<8.0.2: ^8.0.2
+  # terser (build tooling only: vite and @rollup/plugin-terser minify the bundle), GHSA-6jpm-p5cq-9q44:
+  # fixed in 5.51.3; the parents ask for ranges that admit the vulnerable 5.51.2.
+  terser@>=5.0.0 <5.51.3: ^5.51.3
   # Same trustPolicy issue for undici-types@6.21.0, pulled in via
   # @duckdb/duckdb-wasm -> apache-arrow -> @types/node@20.19.42 (an older,
   # separately-resolved @types/node than the workspace's own ^25.x).
