@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test'
 import type { StationSearchAnswer } from '../../../app/utils/station-search'
 import type {
+  Aggregation,
   GlossaryEntry,
   HistoryResponse,
   ProviderNetworkCoverageResponse,
@@ -60,8 +61,8 @@ export class ApiBinary {
   constructor(readonly body: Buffer, readonly contentType: string, readonly headers: Record<string, string> = {}) {}
 }
 
-function parameter(name: string, name_original: string, unit_type: UnitType, unit: string, description: string) {
-  return { name, name_original, unit_type, unit, description }
+function parameter(name: string, name_original: string, unit_type: UnitType, unit: string, description: string, aggregation: Aggregation | null = null) {
+  return { name, name_original, unit_type, unit, description, aggregation }
 }
 
 const OBSERVATION_COVERAGE = {
@@ -83,10 +84,10 @@ const OBSERVATION_COVERAGE = {
       climate_summary: {
         description: 'Daily station observations (temperature, pressure, precipitation, sunshine duration, etc.) for Germany.',
         parameters: [
-          parameter('temperature_air_max_2m', 'txk', 'temperature', 'degree_celsius', 'Daily maximum of temperature at 2 m height.'),
-          parameter('temperature_air_mean_2m', 'tmk', 'temperature', 'degree_celsius', 'Daily mean of temperature at 2 m height.'),
-          parameter('temperature_air_min_2m', 'tnk', 'temperature', 'degree_celsius', 'Daily minimum of temperature at 2 m height.'),
-          parameter('precipitation_height', 'rsk', 'precipitation', 'millimeter', 'Daily precipitation height.'),
+          parameter('temperature_air_max_2m', 'txk', 'temperature', 'degree_celsius', 'Daily maximum of temperature at 2 m height.', 'max'),
+          parameter('temperature_air_mean_2m', 'tmk', 'temperature', 'degree_celsius', 'Daily mean of temperature at 2 m height.', 'mean'),
+          parameter('temperature_air_min_2m', 'tnk', 'temperature', 'degree_celsius', 'Daily minimum of temperature at 2 m height.', 'min'),
+          parameter('precipitation_height', 'rsk', 'precipitation', 'millimeter', 'Daily precipitation height.', 'sum'),
         ],
       },
     },

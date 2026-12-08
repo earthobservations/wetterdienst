@@ -1,4 +1,4 @@
-import type { GlossaryEntry, NetworkKind, Provider, ProviderNetworkCoverageResponse } from '#shared/types/api'
+import type { Aggregation, GlossaryEntry, NetworkKind, Provider, ProviderNetworkCoverageResponse } from '#shared/types/api'
 
 // What the Query page can name (GH-4554): the tables, as a query writes them, and what is in them.
 //
@@ -81,6 +81,8 @@ export interface QueryParameter {
   /** The unit as it is written next to a number (the glossary's symbol), else the API's name for it */
   unit: string
   description: string
+  /** What the value is relative to its interval, from the coverage (`sum` for a rainfall); null or none where it is not stated */
+  aggregation?: Aggregation | null
 }
 
 export interface QueryDataset {
@@ -181,6 +183,7 @@ export function datasetsOf(coverage: ProviderNetworkCoverageResponse, glossary?:
             name: parameter.name,
             unit: entry?.unit_symbol || entry?.unit || ('unit' in parameter && typeof parameter.unit === 'string' ? parameter.unit : ''),
             description: entry?.description || parameter.description || '',
+            aggregation: parameter.aggregation ?? null,
           }
         }),
       })
