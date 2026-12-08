@@ -471,8 +471,7 @@ surface:
 | MCP | the endpoint of the old version keeps serving for at least two minor releases after the next one appears |
 
 % A table "Deprecated today" (What | Since | Use instead | Removed) goes here while something is deprecated.
-% With no row it is no table: a table without a body fails the LaTeX build, so the PDF of Read the Docs
-% (and with it the whole build) failed.
+% With no row it is no table: a table of a header row alone is a table of nothing, which no reader can use.
 Deprecated today: nothing, on any surface. The deprecations before were removed after more than two minor releases:
 the `ts_*` settings (deprecated in 0.148.0, removed in 0.160.0), `use_nearby_station_distance` of `summarize`
 (deprecated in 0.140.0, removed in 0.158.0), `Wetterdienst(provider, network)` (deprecated in 0.156.0) and

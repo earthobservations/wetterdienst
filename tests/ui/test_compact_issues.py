@@ -393,7 +393,7 @@ def test_a_tool_answer_is_not_cut_because_no_answer_of_issues_comes_near_the_bud
 
 @pytest.mark.parametrize(
     ("count", "in_json", "in_text"),
-    [(0, 1254, 656), (8, 1533, 808), (24, 2094, 1114), (100, 4755, 2560), (1000, 36256, 19662)],
+    [(0, 1253, 656), (8, 1532, 808), (24, 2093, 1114), (100, 4754, 2560), (1000, 36255, 19662)],
 )
 def test_the_sizes_the_docs_name_are_those_of_the_stub(
     monkeypatch: pytest.MonkeyPatch, count: int, in_json: int, in_text: int

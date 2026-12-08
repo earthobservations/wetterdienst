@@ -2,9 +2,8 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Write the pages of the documentation that the code makes, as Markdown, for the app (GH-3419).
 
-Sphinx makes them with extensions (``docs/_ext``) and autodoc2; the app has no Sphinx, so the same text is written here, by
-the same functions (``parameter_glossary_markdown``, ``provider_licenses_markdown``, ``mosmix_elements_markdown``, ...) and
-by griffe for the API reference (``api_reference.py``). Run from the repository root, with the ``docs`` group:
+They are written here, by the functions of ``docs/_ext`` (``parameter_glossary_markdown``, ``provider_licenses_markdown``,
+``mosmix_elements_markdown``, ...) and by griffe for the API reference (``api_reference.py``). Run from the repository root, with the ``docs`` group:
 
     uv run poe docs:generate
 
@@ -28,7 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 ROOT = Path(__file__).resolve().parents[2]
-#: the extensions are modules of the Sphinx build; their functions that know nothing of Sphinx are what is called here
+#: the modules of ``docs/_ext`` are imported by name, which is how they import each other
 sys.path.insert(0, str(ROOT / "docs" / "_ext"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 

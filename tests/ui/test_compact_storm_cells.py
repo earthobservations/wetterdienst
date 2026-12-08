@@ -457,11 +457,11 @@ def test_the_text_is_much_smaller_than_the_json_of_the_same_scan(monkeypatch: py
     )
     serve(monkeypatch, {"KONRAD3D_20261115T222000.xml": EMPTY_SCAN})
     # the JSON has `retrieved_at` to the microsecond, which the clock of this module (`_NOW`) has not: 7 characters
-    assert (_json_size() + 7, _compact_size()) == (1514, 886)
+    assert (_json_size() + 7, _compact_size()) == (1513, 886)
     monkeypatch.setattr(
         "wetterdienst.provider.dwd.storm_cells.api._now", lambda: dt.datetime(2026, 11, 17, 22, 19, tzinfo=UTC)
     )
-    for count, sizes in ((2, (9367, 5062)), (20, (80065, 38038))):
+    for count, sizes in ((2, (9366, 5062)), (20, (80064, 38038))):
         serve(monkeypatch, {"KONRAD3D_20261117T221500.xml": real_cells_scan(count)})
         assert (_json_size() + 7, _compact_size()) == sizes, count
     serve(monkeypatch, {"KONRAD3D_20261117T221500.xml": real_cells_scan(20)})

@@ -487,10 +487,13 @@ describe('the views of the result', () => {
     await pick(wrapper, 'query-chart-split', 'none')
     await vi.waitFor(() => expect(echarts.option!.series).toHaveLength(1))
     expect(byId(wrapper, 'query-chart-reset').exists()).toBe(true)
-    // the type: bars of the times, a bar for each row
+    // the type: bars of the times, a bar for each row, on the time axis of the lines (to scale, in the order of the time: the two
+    // stations' rows of a day are side by side)
     await pick(wrapper, 'query-chart-type', 'bar')
     await vi.waitFor(() => expect(echarts.option!.series[0].type).toBe('bar'))
-    expect(echarts.option!.xAxis.data).toEqual(['2020-01-01', '2020-01-02', '2020-01-03', '2020-01-01', '2020-01-02', '2020-01-03'])
+    expect(echarts.option!.xAxis.type).toBe('time')
+    const day = (n: number) => Date.UTC(2020, 0, n)
+    expect(echarts.option!.series[0].data).toEqual([[day(1), 11], [day(1), 21], [day(2), 12], [day(2), 22], [day(3), 13], [day(3), 23]])
     // x and y: the station ids on the x axis, the one number chosen of the numbers there are
     await pick(wrapper, 'query-chart-x', 'station_id')
     await vi.waitFor(() => expect(echarts.option!.xAxis.name).toBe('station_id'))

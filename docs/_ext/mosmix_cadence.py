@@ -12,10 +12,10 @@ What the files give is measured here, on 2026-11-17: MOSMIX_L of the stations 10
 P0489 and 10961 (Zugspitze), runs of 09 and 15 UTC of the 16th and 03 UTC of the 17th, and MOSMIX_S of all 5,648
 stations, run of 03 UTC of the 17th (``l_range`` and ``s_range`` are those of the run of 03 UTC).
 
-This module is the table of those measurements, free of Sphinx so that ``tests/provider/dwd/mosmix`` can hold it to the
-two runs it keeps as stubs (``test_element_cadence.py``) and to the metadata; ``mosmix_elements.py`` renders it as the
-table of ``docs/data/provider/dwd/mosmix/elements/index.md``, joined at build time to the provider's metadata, so that the
-parameter and the product are read from the model. Nothing generated is committed.
+This module is the table of those measurements, which ``tests/provider/dwd/mosmix`` holds to the two runs it keeps as
+stubs (``test_element_cadence.py``) and to the metadata; ``mosmix_elements.py`` renders it as the table of
+``docs/data/provider/dwd/mosmix/elements/index.md``, joined when the pages are generated to the provider's metadata, so
+that the parameter and the product are read from the model. Nothing generated is committed.
 """
 
 from __future__ import annotations

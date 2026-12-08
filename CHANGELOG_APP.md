@@ -16,6 +16,13 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Heavy rainfall]` The point can be found by the name of a DWD precipitation station too: the
+  place field lists "Places" and "DWD stations" (`daily/more_precip`, closed stations included,
+  since only the position counts). Where the search of places fails or is off, the stations still
+  answer, with a note that places are unavailable, instead of only the failure. (GH-4663)
+
 ### Changed
 
 - `[Query]` The chart draws every row it reads, up to a million, not the first 5,000 (a result of

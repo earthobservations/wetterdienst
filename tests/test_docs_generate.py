@@ -2,11 +2,8 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """The pages the code makes for the app (GH-3419).
 
-The functions of ``docs/_ext`` that know nothing of Sphinx, and the generator (``docs/_gen``) that writes them with
-the API reference. Sphinx still parses the same functions (the directives call them), which the glue test holds: a
-project of the pages that ``-W`` builds, so that the text the app reads and the text Sphinx reads cannot part. The
-extensions import docutils and Sphinx and the generator griffe, all of the ``docs`` group: without it the whole file
-is skipped.
+The functions of ``docs/_ext`` that write the glossary and the tables, and the generator (``docs/_gen``) that writes
+them with the API reference. The generator imports griffe, of the ``docs`` group: without it the whole file is skipped.
 """
 
 from __future__ import annotations
@@ -14,10 +11,8 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
-import subprocess
 import sys
 import textwrap
-from html import unescape
 from pathlib import Path
 
 import pytest
@@ -25,14 +20,12 @@ import pytest
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE
 
 # before the modules are loaded, which import them: a collection error would fail the whole run without the group
-pytest.importorskip("docutils")
-pytest.importorskip("sphinx")
 pytest.importorskip("griffe")
 
 ROOT = Path(__file__).resolve().parents[1]
 _EXT = ROOT / "docs" / "_ext"
 _GEN = ROOT / "docs" / "_gen"
-# the extensions import each other by name (`mosmix_elements` imports `mosmix_cadence`), as Sphinx finds them
+# the extensions import each other by name (`mosmix_elements` imports `mosmix_cadence`)
 sys.path.insert(0, str(_EXT))
 sys.path.insert(0, str(_GEN))
 
@@ -42,7 +35,7 @@ def _load(name: str, folder: Path) -> object:
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module  # a dataclass looks its module up, and so does Sphinx
+    sys.modules[name] = module  # a dataclass looks its module up
     spec.loader.exec_module(module)
     return module
 
@@ -57,22 +50,17 @@ generate = _load("generate", _GEN)
 # --- the glossary --------------------------------------------------------------------------------------------------
 
 
-def test_the_glossary_has_an_entry_for_every_canonical_parameter_in_both_forms() -> None:
-    """The MyST block (Sphinx makes `term` targets of it) and the headings (the app links to them) say the same."""
+def test_the_glossary_has_an_entry_for_every_canonical_parameter() -> None:
+    """A heading for each canonical name (the app links to them), in the order of the table, each paragraph in it."""
     entries = parameter_glossary.glossary_entries()
     names = [parameter.name for parameter in PARAMETER_TABLE]
 
     assert [entry.name for entry in entries] == names
     markdown = parameter_glossary.parameter_glossary_markdown(entries)
     assert re.findall(r"^### (.+)$", markdown, flags=re.MULTILINE) == names
-    myst = parameter_glossary.glossary_myst(entries)
-    assert myst.startswith("```{glossary}\n")
-    assert myst.endswith("\n```")
     for entry in entries:
-        assert f"\n{entry.name}\n" in myst
         for paragraph in entry.paragraphs:
             assert paragraph in markdown
-            assert f"  {paragraph}\n" in myst
 
 
 def test_a_quality_mark_is_a_term_that_says_it_is_no_parameter() -> None:
@@ -143,63 +131,6 @@ def test_the_mosmix_table_has_a_row_for_each_element_with_the_parameter_as_a_ter
     assert lines[0].startswith("| Element | Parameter | Window | Steps (UTC) | Product |")
     assert len(lines) == 2 + len(rows)
     assert all(f"{{term}}`{row.parameter}`" in line for row, line in zip(rows, lines[2:], strict=True))
-
-
-# --- the glue to Sphinx --------------------------------------------------------------------------------------------
-
-
-def test_sphinx_builds_the_glossary_and_the_tables_from_the_same_text(tmp_path: Path) -> None:
-    """A project of the two pages, `-W`: the `term` targets are there, and so is a row of each table."""
-    pytest.importorskip("myst_parser")
-    src = tmp_path / "src"
-    src.mkdir()
-    (src / "conf.py").write_text(
-        f"import sys\nsys.path.insert(0, {str(_EXT)!r})\n"
-        "extensions = ['myst_parser', 'parameter_glossary', 'mosmix_elements']\nroot_doc = 'index'\n",
-        encoding="utf8",
-    )
-    (src / "quality-flags.md").write_text("# Quality flags\n", encoding="utf8")
-    (src / "index.md").write_text(
-        textwrap.dedent(
-            """\
-            # Scratch
-
-            ```{toctree}
-            quality-flags
-            ```
-
-            ```{parameter-glossary}
-            ```
-
-            ```{aggregation-definitions}
-            ```
-
-            ```{timestamp-position-definitions}
-            ```
-
-            ```{mosmix-elements}
-            ```
-            """,
-        ),
-        encoding="utf8",
-    )
-    out = tmp_path / "_build"
-    process = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "sphinx", "-b", "html", "-W", "--keep-going", "-q", str(src), str(out)],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=300,
-    )
-
-    assert process.returncode == 0, process.stderr
-    html = unescape((out / "index.html").read_text(encoding="utf8"))
-    for parameter in PARAMETER_TABLE:
-        assert f'id="term-{parameter.name}"' in html
-    for row in mosmix_elements.element_rows():
-        assert f'href="#term-{row.parameter}"' in html
-    assert "<code" in html
-    assert html.count("<table") >= 3
 
 
 # --- the generator -------------------------------------------------------------------------------------------------

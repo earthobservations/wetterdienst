@@ -1,7 +1,6 @@
-// MyST to the Markdown the app renders (GH-3419). The pages under `docs/` stay as they are, so Read the Docs and the app can
-// build from the same source while both run; this turns what only Sphinx reads into what Nuxt Content (MDC) and a plain
-// reader of the `.md` understand. Pure: what it reads from elsewhere (the generated pages, the files an `{include}` names, the
-// recorded outputs of the cells, the labels and anchors of the whole tree) is handed to it, so that a test can hold it.
+// MyST to the Markdown the app renders (GH-3419). The pages under `docs/` stay as they are (MyST, which GitHub shows as it is); this
+// turns what only MyST reads into what Nuxt Content (MDC) and a plain reader of the `.md` understand. Pure: what it reads from elsewhere
+// (the generated pages, the files an `{include}` names, the recorded outputs of the cells, the labels and anchors of the whole tree) is handed to it, so that a test can hold it.
 //
 // What it converts, with the counts of the whole of `docs/`:
 //   {toctree}            64   removed; its entries are the order of the navigation (`tree.ts`)
@@ -16,8 +15,8 @@
 //   [text](page.md#a)   796   a link to the page's route, or to the repository where the file is outside `docs/`; `docs:page.md#a`
 //                             (what the generator writes) is the same from the root of `docs/`
 //
-// Every link, anchor, `{term}`, `{ref}` and generated page that does not resolve is a problem, which is what `docs.yml`'s
-// `--fail-on-warning` build holds Sphinx to.
+// Every link, anchor, `{term}`, `{ref}` and generated page that does not resolve is a problem, which `docs.yml`'s converter job holds the
+// pages to.
 
 import { createHash } from 'node:crypto'
 import { closesFence, fenceOf, headingOf } from './lines'
@@ -354,10 +353,9 @@ function roleLink(role: string, text: string, opts: ConvertOptions, problems: st
   return `\`${text}\``
 }
 
-/** Where a page that the app does not serve is: its Read the Docs page */
+/** Where a page that the app does not serve is: its source in the repository (Read the Docs, which served every page, is retired) */
 function pageUrl(file: string, anchor?: string): string {
-  const html = file.replace(/\.md$/, '.html')
-  return `https://wetterdienst.readthedocs.io/en/latest/${html}${anchor ? `#${anchor}` : ''}`
+  return `${REPOSITORY}docs/${file}${anchor ? `#${anchor}` : ''}`
 }
 
 /**
@@ -376,11 +374,26 @@ function readTheDocsRoute(href: string, opts: ConvertOptions): string | undefine
   return route ? `${route}${anchor ? `#${anchor}` : ''}` : undefined
 }
 
+/**
+ * The page of the app that an address of the documentation names (`https://wetterdienst.eobs.org/docs/usage/cli#x`, `/docs`; `http://` as well): the README, which
+ * the home page includes, links to the documentation by its address, and a link in the app stays in the app. Only where the path is a page of
+ * `docs/` (`rest-api/reference` is not); any other address is left as written.
+ */
+function ownDocsRoute(href: string, opts: ConvertOptions): string | undefined {
+  const match = /^https?:\/\/wetterdienst\.eobs\.org\/docs(?:\/([^?#]*))?(?:#([^?]*))?$/.exec(href)
+  if (!match)
+    return undefined
+  const [, path = '', anchor] = match
+  const base = path.replace(/\/$/, '')
+  const route = (base === '' ? opts.routeOf('index.md') : opts.routeOf(`${base}.md`) ?? opts.routeOf(`${base}/index.md`))
+  return route ? `${route}${anchor ? `#${anchor}` : ''}` : undefined
+}
+
 function link(href: string, opts: ConvertOptions, problems: string[]): string {
   // a route of the app (what a role has made of its text already) is a link as it is
   if (href.startsWith('/'))
     return href
-  const own = readTheDocsRoute(href, opts)
+  const own = readTheDocsRoute(href, opts) ?? ownDocsRoute(href, opts)
   if (own)
     return own
   // `docs:usage/page.md#a`: from the root of `docs/`, which is how the generator names a page (it knows no page it is included in)

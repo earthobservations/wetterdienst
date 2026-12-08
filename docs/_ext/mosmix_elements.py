@@ -1,32 +1,26 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Sphinx extension rendering the window and the steps of every MOSMIX element as one table (GH-4176).
+"""The window and the steps of every MOSMIX element as one table (GH-4176).
 
-Provides a ``mosmix-elements`` directive so ``docs/data/provider/dwd/mosmix/elements/index.md`` builds its table at docs build
-time from ``mosmix_cadence.ELEMENTS`` (the measured steps) and the metadata of ``dwd/mosmix`` (the parameter an element
-is read as, and which of the products declares it), so a parameter that is added or renamed is on the page and one that
-the table does not know fails the build. Nothing generated is committed.
-
-The table is made by ``mosmix_elements_markdown``, which knows nothing of Sphinx: the directive parses its text, and the
-generator of the app's pages (``docs/_gen/generate.py``, GH-3419) writes it.
+The ``mosmix-elements`` directive of ``docs/data/provider/dwd/mosmix/elements/index.md`` is the table
+``mosmix_elements_markdown`` writes from ``mosmix_cadence.ELEMENTS`` (the measured steps) and the metadata of
+``dwd/mosmix`` (the parameter an element is read as, and which of the products declares it), so a parameter that is added
+or renamed is on the page and one that the table does not know fails the generator. The generator of the app's pages
+(``docs/_gen/generate.py``, GH-3419) writes it; nothing generated is committed.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any
 
 from mosmix_cadence import ALL, ELEMENTS, EVERY_3, RUN_HOUR_UTC, Cadence
-from sphinx.errors import ExtensionError
-from sphinx.util.docutils import SphinxDirective
 
 from wetterdienst.provider.dwd.mosmix.metadata import DwdMosmixMetadata
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from docutils import nodes
-    from sphinx.application import Sphinx
 
 _COLUMNS = (
     "Element",
@@ -54,7 +48,7 @@ def element_rows() -> list[ElementRow]:
     """Join the measured steps to the metadata: one row for each element that either product declares.
 
     An element that a product declares and the table does not know, or the table knows and neither product declares,
-    fails the build: a page that quietly left it out would be worse than none.
+    fails the generator: a page that quietly left it out would be worse than none.
     """
     declared: dict[str, dict[str, Any]] = {}
     for dataset in ("large", "small"):
@@ -70,7 +64,7 @@ def element_rows() -> list[ElementRow]:
             f"mosmix-elements: elements the metadata declares and mosmix_cadence.py does not know: {unknown}; "
             f"elements it knows and no dataset declares: {absent}"
         )
-        raise ExtensionError(msg)
+        raise RuntimeError(msg)
     return [
         ElementRow(
             element=element,
@@ -126,7 +120,7 @@ def _cell(value: str) -> str:
 def mosmix_elements_markdown(rows: Sequence[ElementRow] | None = None) -> str:
     """Write the window and the steps of every element as a Markdown table.
 
-    The parameter is a ``{term}`` role, which the glossary page answers: Sphinx and the app both resolve it.
+    The parameter is a ``{term}`` role, which the glossary page answers.
     """
     lines = [f"| {' | '.join(_COLUMNS)} |", f"| {' | '.join('---' for _ in _COLUMNS)} |"]
     for row in element_rows() if rows is None else rows:
@@ -141,32 +135,3 @@ def mosmix_elements_markdown(rows: Sequence[ElementRow] | None = None) -> str:
         )
         lines.append(f"| {' | '.join(cells)} |")
     return "\n".join(lines) + "\n"
-
-
-class MosmixElementsDirective(SphinxDirective):
-    """Render the window and the steps of every element as a table."""
-
-    has_content = False
-    option_spec: ClassVar[dict[str, Any]] = {}
-
-    def run(self) -> list[nodes.Node]:
-        """Build the table from the cadence of the elements and the metadata."""
-        return self.parse_text_to_nodes(mosmix_elements_markdown(_ROWS))
-
-
-#: the rows, collected once before Sphinx forks the workers that read the pages in parallel (`-j`), as
-#: `provider_licenses` does: a worker that imported the providers itself died on macOS
-_ROWS: list[ElementRow] | None = None
-
-
-def _collect_rows(app: Sphinx) -> None:  # noqa: ARG001
-    """Read the metadata, once, when the builder is made and nothing has been forked yet."""
-    global _ROWS  # noqa: PLW0603
-    _ROWS = element_rows()
-
-
-def setup(app: Sphinx) -> dict[str, Any]:
-    """Register the directive, and the collection of the rows before the pages are read."""
-    app.connect("builder-inited", _collect_rows)
-    app.add_directive("mosmix-elements", MosmixElementsDirective)
-    return {"version": "1.0", "parallel_read_safe": True, "parallel_write_safe": True}
