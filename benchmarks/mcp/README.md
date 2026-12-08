@@ -9,10 +9,17 @@ requests to the live providers.
 This file is the runbook. A fresh Claude Code session that is told only *"follow `benchmarks/mcp/README.md` for the smoke
 run"* or *"... for the baseline"* has everything it needs here: do **Parts 1 to 6** in order, and **Part 7** whenever
 something is unclear or breaks. Told *"run a comparison of branch X against baseline file Y"*, do the same with **Part 8**. **Current reference** (the file Y of
-Part 8 unless you are given another): **the comparison run of #4649 (the MCP tools' input schemas write an optional
+Part 8 unless you are given another): **the comparison run of #4656 (the `timestamp` of the five window tools says the
+window in 206 characters, not 373), the branch at label `12a9eff2f`, run on 2026-12-08, the same secret gist,
+<https://gist.github.com/gutzbenj/a5aae8c45cd76e3d43aa1851b605fc4b>, file
+`mcpbench-results-change-feat-4318-short-timestamp-12a9eff2f-2026-12-08.json`** (reported on #4318; NO WORSE in both
+tiers: small 178 to 182 passed of 185, large 182 to 184, all 370 runs valid, no timeout). The first request is about 234
+tokens smaller (paired, both tiers); the input schemas are 41,144 to 40,309 characters. No call was refused for its
+`timestamp`, and no window was off by a time zone or a day. 323 of 370 runs were judged by a script and the rest by hand.
+Before it the reference was the comparison run of #4649 (the MCP tools' input schemas write an optional
 option as its plain type, without `anyOf` of the type and `null`), the branch at label `bcf89deb4`, run on 2026-12-07,
 the same secret gist, <https://gist.github.com/gutzbenj/a5aae8c45cd76e3d43aa1851b605fc4b>, file
-`mcpbench-results-change-feat-4318-no-anyof-null-bcf89deb4-2026-12-07.json`** (reported on #4318; NO WORSE in both
+`mcpbench-results-change-feat-4318-no-anyof-null-bcf89deb4-2026-12-07.json` (reported on #4318; NO WORSE in both
 tiers: small 182 to 178 passed of 185, large 185 to 182, with 8 runs timed out on a loaded machine where the server had
 answered). The first request is about 2,021 tokens smaller (paired, both tiers); the input schemas are 44,288 to 41,144
 characters. No model sent a `null` in either run. About 250 of 370 runs were judged by a script and the rest by hand.
@@ -86,8 +93,8 @@ rule, the judging of a forecast figure at the current hour changed, and a case w
 reference of the **old** cases is the strategy-4 comparison run of #4030, a secret gist,
 <https://gist.github.com/gutzbenj/c1e6f5f10d6716da4355230204a0cae3>, made with the server at label `11d3c1419` (it stays as the
 record of strategies 1 to 4, not as a baseline). **The cases and the prompt have not changed since the baseline
-of 2026-11-27, but for two checkpoints (GH-4621, 2026-12-05); the current reference is the one for the input schemas without `anyOf` of a type and `null`
-(#4649).** **Update this line when a strategy lands** (the new comparison becomes the reference). Nothing of the benchmark is in `.claude/`: it is no skill and no slash command, and a run
+of 2026-11-27, but for two checkpoints (GH-4621, 2026-12-05); the current reference is the one for the shorter `timestamp` text
+(#4656).** **Update this line when a strategy lands** (the new comparison becomes the reference). Nothing of the benchmark is in `.claude/`: it is no skill and no slash command, and a run
 writes nothing into the repository. The benchmark is on `main` (pull request #3544 was merged on 2026-11-19); Part 2.1 makes
 the copy you run.
 
