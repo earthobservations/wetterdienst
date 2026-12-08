@@ -4,7 +4,7 @@ De waarden zijn die van KOSTRA-DWD, de statistische analyse door de DWD van de l
 
 ## Voorbeeld
 
-In Berlin (52.52 N, 13.40 E) is [de regen van 60 minuten die elke 100 jaar terugkeert](/kostra?lat=52.52&lon=13.4) 48.9 mm in KOSTRA-DWD-2020, wat 135.8 l/(s·ha) is met een tolerantie van 25 %. De oudere 2010R geeft 55.1 mm voor hetzelfde punt.
+In Berlin (52.52 N, 13.40 E) is [de regen van 60 minuten die elke 100 jaar terugkeert](/kostra?lat=52.52&lon=13.4) 48,9 mm in KOSTRA-DWD-2020, wat 135,8 l/(s·ha) is met een tolerantie van 25 %. De oudere 2010R geeft 55,1 mm voor hetzelfde punt.
 
 ## Vragen
 

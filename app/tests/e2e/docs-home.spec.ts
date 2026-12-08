@@ -69,9 +69,9 @@ test.describe('the sidebar of the documentation', () => {
     const nav = page.locator(SIDEBAR)
 
     await expect(groupButtons(page)).toHaveText(GROUPS)
-    await expect(nav.locator('p')).toHaveText(['Web app', 'Library & API'])
+    await expect(nav.getByRole('heading', { level: 2 })).toHaveText(['Web app', 'Library & API'])
     // the overview and Run your own are links of the Web app, first and last, and no group
-    await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('href', '/docs/web-app')
+    await expect(nav.getByRole('link', { name: 'Overview of the web app', exact: true })).toHaveAttribute('href', '/docs/web-app')
     await expect(nav.getByRole('link', { name: 'Run your own', exact: true })).toHaveAttribute('href', '/docs/web-app/run-your-own')
     await expect(nav.getByRole('button', { name: 'Run your own', exact: true })).toHaveCount(0)
     for (const group of GROUPS)

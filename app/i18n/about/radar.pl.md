@@ -1,4 +1,4 @@
-Radar pokazuje na mapie radar opadów DWD nad Niemcami: pętlę z ostatnich dwóch godzin i prognozę DWD na następne dwie, z odtwarzaczem, legendą w mm/h i burzowymi komórkami DWD na wierzchu. DWD łączy swoje radary w jeden obraz Niemiec co 5 minut (kompozyty RV i WN). Kolory to klasy natężenia z 5 minut, a nie odczyt deszczomierza. Klatki oznaczone jako zaobserwowane to to, co zmierzył radar, a klatki oznaczone jako prognoza to ekstrapolacja.
+Radar pokazuje na mapie radar opadów DWD nad Niemcami: pętlę z ostatnich dwóch godzin i prognozę DWD na następne dwie, z odtwarzaczem, legendą w mm/h i burzowymi komórkami DWD na wierzchu. DWD łączy swoje radary w jeden obraz Niemiec co 5 minut (kompozyt RV). Kolory to klasy natężenia z 5 minut, a nie odczyt deszczomierza. Klatki oznaczone jako zaobserwowane to to, co zmierzył radar, a klatki oznaczone jako prognoza to ekstrapolacja.
 
 Empiryczny wzór zamienia echo deszczu, śniegu lub gradu na natężenie i jest dokładny tylko mniej więcej do współczynnika dwa. Prognoza nie jest modelem pogody: DWD znajduje podobne struktury na kolejnych obrazach i przesuwa je do przodu.
 
@@ -18,4 +18,4 @@ Ekstrapoluje ostatni ruch deszczu i zakłada, że żadne echo się nie rozwija. 
 
 ### Czy strona wysyła gdzieś moją lokalizację?
 
-Nie. O lokalizację strona prosi tylko po naciśnięciu „Użyj mojej lokalizacji”; jest zaokrąglana w przeglądarce do około 1 km i zachowywana tylko wtedy, gdy zaznaczysz „Zapamiętaj moją lokalizację”. Nie trafia do żadnego żądania; strona tylko ją rysuje.
+Nie. O lokalizację strona prosi tylko po naciśnięciu „Użyj mojej lokalizacji”; jest zaokrąglana w przeglądarce do około 1 km i zachowywana tylko wtedy, gdy zaznaczysz „Zapamiętaj moją lokalizację w tej przeglądarce”. Nie trafia do żadnego żądania; strona tylko ją rysuje.

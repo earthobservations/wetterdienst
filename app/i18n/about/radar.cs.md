@@ -1,4 +1,4 @@
-Radar ukazuje na mapě srážkový radar DWD nad Německem: smyčku posledních dvou hodin a předpověď DWD na další dvě, s přehrávačem, legendou v mm/h a bouřkovými buňkami DWD navrchu. DWD spojuje své radary do jednoho obrazu Německa každých 5 minut (kompozity RV a WN). Barvy jsou třídy intenzity za 5 minut, ne údaj srážkoměru. Snímky označené jako naměřené jsou to, co radar naměřil, a snímky označené jako předpověď jsou extrapolace.
+Radar ukazuje na mapě srážkový radar DWD nad Německem: smyčku posledních dvou hodin a předpověď DWD na další dvě, s přehrávačem, legendou v mm/h a bouřkovými buňkami DWD navrchu. DWD spojuje své radary do jednoho obrazu Německa každých 5 minut (kompozit RV). Barvy jsou třídy intenzity za 5 minut, ne údaj srážkoměru. Snímky označené jako naměřené jsou to, co radar naměřil, a snímky označené jako předpověď jsou extrapolace.
 
 Empirický vzorec převádí ozvěnu deště, sněhu nebo krup na intenzitu a je správný jen zhruba do dvojnásobku. Předpověď není meteorologický model: DWD hledá podobné struktury v po sobě jdoucích snímcích a posouvá je dopředu.
 
@@ -18,4 +18,4 @@ Extrapoluje nedávný pohyb deště a předpokládá, že se žádná ozvěna ne
 
 ### Posílá stránka mou polohu někam?
 
-Ne. O polohu se žádá jen po stisku „Použít moji polohu“, v prohlížeči se zaokrouhlí na asi 1 km a uloží se jen tehdy, když zaškrtneš „Zapamatovat si moji polohu“. Nejde do žádného požadavku; stránka ji jen kreslí.
+Ne. O polohu se žádá jen po stisku „Použít moji polohu“, v prohlížeči se zaokrouhlí na asi 1 km a uloží se jen tehdy, když zaškrtneš „Zapamatovat si moji polohu v tomto prohlížeči“. Nejde do žádného požadavku; stránka ji jen kreslí.

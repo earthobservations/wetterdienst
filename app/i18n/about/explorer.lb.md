@@ -4,7 +4,7 @@ Hien huet dräi Modi. **Statioun** liest d'Miessunge vun de Statiounen, déi du 
 
 ## Beispill
 
-Zinnwald-Georgenfeld (Statioun 05779) huet de Reen vun der Iwwerschwemmung vum August 2002 gemooss. [Maach säin Deeg-Nidderschlag vum 11. bis 13. August 2002 op](/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=05779&startDate=2002-08-11&endDate=2002-08-13): 67.9 mm, 312.0 mm an 26.3 mm.
+Zinnwald-Georgenfeld (Statioun 05779) huet de Reen vun der Iwwerschwemmung vum August 2002 gemooss. [Maach säin Deeg-Nidderschlag vum 11. bis 13. August 2002 op](/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=05779&startDate=2002-08-11&endDate=2002-08-13): 67,9 mm, 312,0 mm an 26,3 mm.
 
 ## Froen
 
@@ -14,7 +14,7 @@ Interpolatioun schätzt d'Wäerter vun engem Punkt aus de Statiounen ronderëm. 
 
 ### Gëtt et eng Limitt fir dat, wat ech liese kann?
 
-Den Explorer hält sech un d'Limitte vun der REST API: Eng Äntwert huet standardméisseg héchstens 500,000 Zeilen, an en CSV-Download streamt bis zu 10,000,000. Ass eng Auswiel méi grouss, fänkt den Explorer mat dem neisten Fënster un, dat passt, a seet dir et; Datumer, déi du aginns, bleiwen erhalen. Kuck [Grouss Auswielen](/docs/web-app/explorer#large-selections).
+Den Explorer hält sech un d'Limitte vun der REST API: Eng Äntwert huet standardméisseg héchstens 500.000 Zeilen, an en CSV-Download streamt bis zu 10.000.000. Ass eng Auswiel méi grouss, fänkt den Explorer mat dem neisten Fënster un, dat passt, a seet dir et; Datumer, déi du aginns, bleiwen erhalen. Kuck [Grouss Auswielen](/docs/web-app/explorer#large-selections).
 
 ### Rechent hien Eenheeten ëm?
 

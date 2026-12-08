@@ -4,7 +4,7 @@ Les valeurs sont celles de KOSTRA-DWD, l'analyse statistique des longues séries
 
 ## Exemple
 
-À Berlin (52.52 N, 13.40 E), [la pluie de 60 minutes qui revient tous les 100 ans](/kostra?lat=52.52&lon=13.4) vaut 48.9 mm dans KOSTRA-DWD-2020, soit 135.8 l/(s·ha) avec une tolérance de 25 %. L'ancienne version 2010R donne 55.1 mm pour le même point.
+À Berlin (52.52 N, 13.40 E), [la pluie de 60 minutes qui revient tous les 100 ans](/kostra?lat=52.52&lon=13.4) vaut 48,9 mm dans KOSTRA-DWD-2020, soit 135,8 l/(s·ha) avec une tolérance de 25 %. L'ancienne version 2010R donne 55,1 mm pour le même point.
 
 ## Questions
 

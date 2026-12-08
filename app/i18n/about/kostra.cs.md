@@ -4,7 +4,7 @@ Hodnoty pocházejí z KOSTRA-DWD, statistické analýzy dlouhých řad měření
 
 ## Příklad
 
-V Berlin (52.52 N, 13.40 E) je [60minutový déšť, který se vrací každých 100 let](/kostra?lat=52.52&lon=13.4), v KOSTRA-DWD-2020 48.9 mm, což je 135.8 l/(s·ha) s tolerancí 25 %. Starší 2010R dává pro stejný bod 55.1 mm.
+V Berlíně (52.52 N, 13.40 E) je [60minutový déšť, který se vrací každých 100 let](/kostra?lat=52.52&lon=13.4), v KOSTRA-DWD-2020 48,9 mm, což je 135,8 l/(s·ha) s tolerancí 25 %. Starší 2010R dává pro stejný bod 55,1 mm.
 
 ## Otázky
 

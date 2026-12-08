@@ -1,4 +1,4 @@
-Mapa ukazuje stanice Německé meteorologické služby (DWD): body, pro které dělá předpověď (MOSMIX), nebo stanice, které měří, pro rozlišení a datovou sadu, které vybereš vedle čipů nad mapou. NOAA GHCN daily je třetí vrstva, s více než 130,000 stanicemi po celém světě, které mají vlastní klimatické pruhy a denní hodnoty. Čip Výstrahy přidává výstrahy DWD před počasím.
+Mapa ukazuje stanice Německé meteorologické služby (DWD): body, pro které dělá předpověď (MOSMIX), nebo stanice, které měří, pro rozlišení a datovou sadu, které vybereš vedle čipů nad mapou. NOAA GHCN daily je třetí vrstva, s více než 130 000 stanicemi po celém světě, které mají vlastní klimatické pruhy a denní hodnoty. Čip Výstrahy přidává výstrahy DWD před počasím.
 
 Vyber stanici nebo klikni na libovolný bod: panel ukáže výstrahy pro místo, předpověď nejbližší předpovědní stanice jako řádky dnů a klimatické pruhy nejbližší stanice, která je má. Odkazuje také na měření v Průzkumníku a na historii stanice, každé na nejbližší stanici pro rozlišení a datovou sadu vrstvy, už vybranou. Panel najde stanici podle jména nebo čísla a vypíše ty poblíž středu mapy.
 

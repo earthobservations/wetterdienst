@@ -4,7 +4,7 @@ Má tři režimy. **Stanice** čte měření vybraných stanic. **Interpolace** 
 
 ## Příklad
 
-Zinnwald-Georgenfeld (stanice 05779) naměřila déšť povodně v srpnu 2002. [Otevři její denní srážky od 11. do 13. srpna 2002](/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=05779&startDate=2002-08-11&endDate=2002-08-13): 67.9 mm, 312.0 mm a 26.3 mm.
+Zinnwald-Georgenfeld (stanice 05779) naměřila déšť povodně v srpnu 2002. [Otevři její denní srážky od 11. do 13. srpna 2002](/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=05779&startDate=2002-08-11&endDate=2002-08-13): 67,9 mm, 312,0 mm a 26,3 mm.
 
 ## Otázky
 
@@ -14,7 +14,7 @@ Interpolace odhaduje hodnoty bodu ze stanic kolem něj. Sumarizace bere v každ�
 
 ### Je omezeno, co mohu číst?
 
-Průzkumník se řídí limity REST API: odpověď má ve výchozím stavu nejvýše 500,000 řádků a stažení CSV streamuje až 10,000,000. Kde je výběr větší, Průzkumník začne nejnovějším oknem, které se vejde, a řekne to; data, která napíšeš, zůstanou zachována. Viz [Velké výběry](/docs/web-app/explorer#large-selections).
+Průzkumník se řídí limity REST API: odpověď má ve výchozím stavu nejvýše 500 000 řádků a stažení CSV streamuje až 10 000 000. Kde je výběr větší, Průzkumník začne nejnovějším oknem, které se vejde, a řekne to; data, která napíšeš, zůstanou zachována. Viz [Velké výběry](/docs/web-app/explorer#large-selections).
 
 ### Převádí jednotky?
 

@@ -4,7 +4,7 @@ Er hat drei Modi. **Station** liest die Messungen der Stationen, die du auswähl
 
 ## Beispiel
 
-Zinnwald-Georgenfeld (Station 05779) hat den Regen der Flut vom August 2002 gemessen. [Öffne den Tagesniederschlag vom 11. bis 13. August 2002](/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=05779&startDate=2002-08-11&endDate=2002-08-13): 67.9 mm, 312.0 mm und 26.3 mm.
+Zinnwald-Georgenfeld (Station 05779) hat den Regen der Flut vom August 2002 gemessen. [Öffne den Tagesniederschlag vom 11. bis 13. August 2002](/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=05779&startDate=2002-08-11&endDate=2002-08-13): 67,9 mm, 312,0 mm und 26,3 mm.
 
 ## Fragen
 
@@ -14,7 +14,7 @@ Interpolation schätzt die Werte eines Punktes aus den Stationen um ihn herum. Z
 
 ### Gibt es ein Limit für das, was ich lesen kann?
 
-Der Explorer hält die Limits der REST API ein: Eine Antwort hat standardmäßig höchstens 500,000 Zeilen, und ein CSV-Download liefert bis zu 10,000,000 im Stream. Ist eine Auswahl größer, beginnt der Explorer mit dem neuesten Fenster, das passt, und sagt es dir; Daten, die du eintippst, bleiben erhalten. Siehe [Große Auswahlen](/docs/web-app/explorer#large-selections).
+Der Explorer hält die Limits der REST API ein: Eine Antwort hat standardmäßig höchstens 500.000 Zeilen, und ein CSV-Download liefert bis zu 10.000.000 im Stream. Ist eine Auswahl größer, beginnt der Explorer mit dem neuesten Fenster, das passt, und sagt es dir; Daten, die du eintippst, bleiben erhalten. Siehe [Große Auswahlen](/docs/web-app/explorer#large-selections).
 
 ### Rechnet er Einheiten um?
 

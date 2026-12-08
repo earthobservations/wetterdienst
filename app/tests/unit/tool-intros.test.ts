@@ -68,7 +68,7 @@ describe('each intro', () => {
     expect(text).not.toMatch(/\{(?:include|toctree|ref|term|doc)\}/)
   })
 
-  it.each(INTRO_TOOLS)('%s has in English about 150 to 300 words (the links and the code count as words), and every other language the length of it, within half', (tool) => {
+  it.each(INTRO_TOOLS)('%s has in English 150 to 320 words (about 300: the links and the code count as words), and every other language the length of it, within half', (tool) => {
     const reference = words(read(tool, INTRO_SOURCE_LANGUAGE))
     expect(reference).toBeGreaterThanOrEqual(150)
     expect(reference).toBeLessThanOrEqual(320)
@@ -89,7 +89,19 @@ describe('each intro', () => {
     }
   })
 
-  it.each(INTRO_TOOLS)('%s has an example that opens the tool where the app has it, with no query of another', (tool) => {
+  // the keys of the address that each page reads, as the files that read them name them (`route.query.<key>`, `query.<key>`)
+  const READS: Record<string, { keys: string[], files: string[] }> = {
+    forecast: { keys: ['station'], files: ['app/pages/meteogram.vue'] },
+    explorer: { keys: ['provider', 'network', 'resolution', 'dataset', 'parameters', 'mode', 'stations', 'startDate', 'endDate'], files: ['app/pages/explorer.vue'] },
+    stripes: { keys: ['station', 'start_year'], files: ['app/pages/stripes.vue'] },
+    radar: { keys: [], files: ['app/pages/radar.vue'] },
+    history: { keys: ['provider', 'network', 'resolution', 'dataset', 'stations'], files: ['app/pages/history.vue'] },
+    map: { keys: ['layer', 'station'], files: ['app/utils/map-tool.ts'] },
+    kostra: { keys: ['lat', 'lon'], files: ['app/pages/kostra.vue', 'app/utils/kostra.ts'] },
+    query: { keys: [], files: ['app/pages/query.vue'] },
+  }
+
+  it.each(INTRO_TOOLS)('%s has an example that opens the tool on a well-formed address whose query keys are those the page reads', (tool) => {
     const { example } = english(tool)
     const href = links(example.body).find(target => target.startsWith('/'))!
     const route = TOOLS.find(entry => entry.key === tool)!.to
@@ -97,6 +109,45 @@ describe('each intro', () => {
     expect(href.split('?')[0]!.split('#')[0]).toBe(route)
     expect(href).not.toMatch(/[\s"<>]/)
     expect(href).not.toMatch(/%[^0-9A-F]/)
+    const keys = [...new URLSearchParams(href.split('?')[1] ?? '').keys()]
+    const { keys: known, files } = READS[tool]!
+    expect(keys.filter(key => !known.includes(key)), `${tool}: ${href}`).toEqual([])
+    // and the page does read each, by its name
+    const source = files.map(file => readFileSync(join(import.meta.dirname, '..', '..', file), 'utf8')).join('\n')
+    for (const key of keys)
+      expect(source, `${tool}: ${key}`).toMatch(new RegExp(`(?:query|q)\\.${key}\\b|query\\['${key}'\\]`))
+  })
+})
+
+describe('the numbers of a translation', () => {
+  // a number is written in the language of the page (TERMS.md, "Numbers, dates and coordinates"): the separators of its locale, which `Intl` knows; the
+  // coordinates keep the point, and links and code are as the source has them
+  const TAGS: Record<string, string> = { 'de': 'de-DE', 'de-hh': 'de-DE', 'lb': 'de-LU', 'fr': 'fr-FR', 'es': 'es-ES', 'it': 'it-IT', 'pl': 'pl-PL', 'nl': 'nl-NL', 'cs': 'cs-CZ', 'da': 'da-DK' }
+  const prose = (text: string) => text.replace(/```[\s\S]*?```|`[^`\n]+`|\]\([^)]*\)/g, ' ').replace(/\d+\.\d+ ?[NS], ?\d+\.\d+ ?[EWO]/g, ' ')
+  /** The numbers of English prose that are written with a separator or a decimal, as [text, value, decimals]: whole numbers and years are the languages' own */
+  const numbersOf = (text: string) => [...prose(text).matchAll(/(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+\.\d+)(?!\d)/g)].map((match) => {
+    const written = match[1]!
+    return [written, Number(written.replaceAll(',', '')), written.includes('.') ? written.split('.')[1]!.length : 0] as const
+  })
+
+  it.each(INTRO_TOOLS)('%s has every number of the English one written as its language writes it, and none the English way', (tool) => {
+    const numbers = numbersOf(read(tool, INTRO_SOURCE_LANGUAGE))
+    for (const [language, tag] of Object.entries(TAGS)) {
+      const text = prose(read(tool, language))
+      for (const [, value, decimals] of numbers) {
+        const local = new Intl.NumberFormat(tag, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)
+        expect(text, `${tool} in ${language}: ${local}`).toContain(local)
+      }
+      // what is left of English separators: a decimal point between digits, or a comma that groups thousands
+      expect(text.match(/\d\.\d(?!\d{2}\b)|\d,\d{3}\b/g) ?? [], `${tool} in ${language}`).toEqual([])
+    }
+  })
+
+  it('holds the files to the numbers they have', () => {
+    // if an intro gets another, it is held too, and this says which are
+    expect(INTRO_TOOLS.flatMap(tool => numbersOf(read(tool, INTRO_SOURCE_LANGUAGE)).map(([written]) => written)).toSorted()).toEqual(
+      ['10,000,000', '130,000', '135.8', '2.6', '26.3', '312.0', '48.9', '500,000', '55.1', '67.9'].toSorted(),
+    )
   })
 })
 

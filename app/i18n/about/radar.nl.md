@@ -1,4 +1,4 @@
-De Radar toont de neerslagradar van de DWD boven Duitsland op de kaart: een lus van de laatste twee uur en de verwachting van de DWD voor de volgende twee, met een speler, de legenda in mm/h en de onweerscellen van de DWD erbovenop. De DWD voegt zijn radars om de 5 minuten samen tot één beeld van Duitsland (de composieten RV en WN). De kleuren zijn klassen van de intensiteit over 5 minuten, geen meting van een regenmeter. Beelden die als waargenomen zijn gemarkeerd tonen wat de radar mat, en beelden die als verwachting zijn gemarkeerd zijn een extrapolatie.
+De Radar toont de neerslagradar van de DWD boven Duitsland op de kaart: een lus van de laatste twee uur en de verwachting van de DWD voor de volgende twee, met een speler, de legenda in mm/h en de onweerscellen van de DWD erbovenop. De DWD voegt zijn radars om de 5 minuten samen tot één beeld van Duitsland (de composiet RV). De kleuren zijn klassen van de intensiteit over 5 minuten, geen meting van een regenmeter. Beelden die als waargenomen zijn gemarkeerd tonen wat de radar mat, en beelden die als verwachting zijn gemarkeerd zijn een extrapolatie.
 
 Een empirische formule zet de echo van regen, sneeuw of hagel om in een intensiteit en is slechts tot op ongeveer een factor twee goed. De verwachting is geen weermodel: de DWD zoekt vergelijkbare structuren in opeenvolgende beelden en verschuift ze vooruit.
 
@@ -18,4 +18,4 @@ Ze extrapoleert de recente beweging van de regen en neemt aan dat geen echo zich
 
 ### Stuurt de pagina mijn positie ergens heen?
 
-Nee. Om de positie wordt alleen gevraagd als je op “Mijn locatie gebruiken” drukt; ze wordt in de browser afgerond op ongeveer 1 km en alleen bewaard als je “Mijn locatie onthouden” aanvinkt. Ze gaat naar geen enkel verzoek; de pagina tekent haar alleen.
+Nee. Om de positie wordt alleen gevraagd als je op “Mijn locatie gebruiken” drukt; ze wordt in de browser afgerond op ongeveer 1 km en alleen bewaard als je “Mijn locatie onthouden in deze browser” aanvinkt. Ze gaat naar geen enkel verzoek; de pagina tekent haar alleen.

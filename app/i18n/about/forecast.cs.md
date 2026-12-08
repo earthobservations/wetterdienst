@@ -1,4 +1,4 @@
-Předpověď ukazuje vícedenní předpověď počasí stanice jako meteogram. Využívá MOSMIX od DWD, statistické následné zpracování, které spojuje numerickou předpověď počasí s pozorováními stanic do kalibrovaných hodinových předpovědí pro více než 5000 míst v Německu i na celém světě.
+Předpověď ukazuje vícedenní předpověď počasí stanice jako meteogram. Využívá MOSMIX od DWD, statistické následné zpracování, které spojuje numerickou předpověď počasí s pozorováními stanic do kalibrovaných hodinových předpovědí pro více než 5 000 míst v Německu i na celém světě.
 
 Graf má panel pro teplotu a rosný bod, pro rychlost větru a nárazy s meteorologickými větrnými praporky, pro srážky podle fáze (déšť, smíšené, sníh), pro oblačnost podle výšky a pro tlak vzduchu, s meteorologickými symboly z Yr nad hodinami. Den a noc jsou zastíněny podle polohy stanice. Vyber stanici podle jména nebo čísla, nebo vyhledej místo: zobrazí se nejbližší předpovědní stanice do 50 km i s její vzdáleností.
 

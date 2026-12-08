@@ -1,4 +1,4 @@
-The Radar shows DWD's precipitation radar over Germany on the map: a loop of the last two hours and DWD's forecast of the next two, with a player, the legend in mm/h and DWD's thunderstorm cells on top. DWD joins its radars into one picture of Germany every 5 minutes (the RV and WN composites). The colours are classes of the rate over 5 minutes, not a reading of a rain gauge. Frames marked as observed are what the radar measured, and frames marked as forecast are an extrapolation.
+The Radar shows DWD's precipitation radar over Germany on the map: a loop of the last two hours and DWD's forecast of the next two, with a player, the legend in mm/h and DWD's thunderstorm cells on top. DWD joins its radars into one picture of Germany every 5 minutes (the RV composite). The colours are classes of the rate over 5 minutes, not a reading of a rain gauge. Frames marked as observed are what the radar measured, and frames marked as forecast are an extrapolation.
 
 An empirical formula turns the echo of rain, snow or hail into a rate, and it is only good to about a factor of two. The forecast is no weather model: DWD finds similar structures in successive images and moves them forward.
 
@@ -18,4 +18,4 @@ It extrapolates the recent movement of the rain and assumes that no echo evolves
 
 ### Does the page send my position anywhere?
 
-No. The position is asked for only when you press "Use my location", rounded to about 1 km in the browser and kept only if you tick "Remember my position". It goes to no request; the page only draws it.
+No. The position is asked for only when you press "Use my location", rounded to about 1 km in the browser and kept only if you tick "Remember my position in this browser". It goes to no request; the page only draws it.

@@ -1,4 +1,4 @@
-De Utsicht wiest de mehrdaagsche Wedderprognose vun een Station as Meteogramm. Se bruukt MOSMIX vun'n DWD, een statistische Nahbearbeiden, de numerische Wedderutsicht un Stationsbeobachten to kalibreerte stünnlich Utsichten för mehr as 5000 Oorten in Düütschland un op de ganze Welt tosamenbringt.
+De Utsicht wiest de mehrdaagsche Wedderprognose vun een Station as Meteogramm. Se bruukt MOSMIX vun'n DWD, een statistische Nahbearbeiden, de numerische Wedderutsicht un Stationsbeobachten to kalibreerte stünnlich Utsichten för mehr as 5.000 Oorten in Düütschland un op de ganze Welt tosamenbringt.
 
 Dat Diagramm hett een Feld för Temperatur un Daupunkt, för Windgauheit un Bööen mit meteorologische Windfahnen, för den Nedderslag na Phaas (Regen, Mix, Snee), för de Bewölkung na Hööchd un för den Luftdruck, mit de Wedder-Symbolen vun Yr över de Stünnen. Dag un Nacht sünd na de Laag vun de Station schaddt. Söök di een Station na Naam oder Nummer ut, oder söök een Oort: Wiest warrt de neegste Utsichtstation binnen 50 km mit ehre Afstand.
 

@@ -4,7 +4,7 @@ De Weerten sünd de vun KOSTRA-DWD, de statistische Utwertung vun de langen Rege
 
 ## Bispill
 
-In Berlin (52.52 N, 13.40 E) is [de 60-Minuten-Regen, de all 100 Johr wedderkummt](/kostra?lat=52.52&lon=13.4), in KOSTRA-DWD-2020 48.9 mm, dat sünd 135.8 l/(s·ha) bi een Toleranz vun 25 %. De öllere 2010R gifft för datsülve Punkt 55.1 mm.
+In Berlin (52.52 N, 13.40 E) is [de 60-Minuten-Regen, de all 100 Johr wedderkummt](/kostra?lat=52.52&lon=13.4), in KOSTRA-DWD-2020 48,9 mm, dat sünd 135,8 l/(s·ha) bi een Toleranz vun 25 %. De öllere 2010R gifft för datsülve Punkt 55,1 mm.
 
 ## Fragen
 

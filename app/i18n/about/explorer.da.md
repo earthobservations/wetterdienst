@@ -4,7 +4,7 @@ Den har tre tilstande. **Station** læser målingerne fra de stationer, du vælg
 
 ## Eksempel
 
-Zinnwald-Georgenfeld (station 05779) målte regnen fra oversvømmelsen i august 2002. [Åbn dens daglige nedbør fra 11. til 13. august 2002](/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=05779&startDate=2002-08-11&endDate=2002-08-13): 67.9 mm, 312.0 mm og 26.3 mm.
+Zinnwald-Georgenfeld (station 05779) målte regnen fra oversvømmelsen i august 2002. [Åbn dens daglige nedbør fra 11. til 13. august 2002](/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=precipitation_amount&mode=station&stations=05779&startDate=2002-08-11&endDate=2002-08-13): 67,9 mm, 312,0 mm og 26,3 mm.
 
 ## Spørgsmål
 
@@ -14,7 +14,7 @@ Interpolation estimerer værdierne for et punkt ud fra stationerne omkring det. 
 
 ### Er der en grænse for, hvad jeg kan læse?
 
-Udforskeren holder sig til REST API'ets grænser: et svar er som standard højst 500,000 rækker, og en CSV-download streamer op til 10,000,000. Hvor et valg er større, begynder Udforskeren med det nyeste vindue, der passer, og siger det; datoer, du skriver, bevares. Se [Store valg](/docs/web-app/explorer#large-selections).
+Udforskeren holder sig til REST API'ets grænser: et svar er som standard højst 500.000 rækker, og en CSV-download streamer op til 10.000.000. Hvor et valg er større, begynder Udforskeren med det nyeste vindue, der passer, og siger det; datoer, du skriver, bevares. Se [Store valg](/docs/web-app/explorer#large-selections).
 
 ### Omregner den enheder?
 

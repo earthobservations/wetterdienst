@@ -4,7 +4,7 @@ Wartości pochodzą z KOSTRA-DWD, statystycznej analizy DWD długich serii z des
 
 ## Przykład
 
-W Berlin (52.52 N, 13.40 E) [60-minutowy deszcz, który wraca co 100 lat](/kostra?lat=52.52&lon=13.4), wynosi 48.9 mm w KOSTRA-DWD-2020, czyli 135.8 l/(s·ha) z tolerancją 25 %. Starsza 2010R daje dla tego samego punktu 55.1 mm.
+W Berlinie (52.52 N, 13.40 E) [60-minutowy deszcz, który wraca co 100 lat](/kostra?lat=52.52&lon=13.4), wynosi 48,9 mm w KOSTRA-DWD-2020, czyli 135,8 l/(s·ha) z tolerancją 25 %. Starsza 2010R daje dla tego samego punktu 55,1 mm.
 
 ## Pytania
 

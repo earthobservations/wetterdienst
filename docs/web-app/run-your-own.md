@@ -100,7 +100,7 @@ The server limits what costs something, per client. It counts the requests to
   and any other route under `/api` that is not one of the catalogue routes below,
 - `/mcp` (a session is many small calls), and
 - `/_ghcn/*`, the app's own routes for NOAA's GHCN daily (the list of its stations for the map, which costs the
-  backend a 44 MB answer the first time, and the climate stripes' annual values and station lists, see below),
+  backend a 44 MB answer the first time, and the climate stripes' annual values and station lists, see [How the app makes the stripes](climate-stripes.md#how-the-app-makes-the-stripes)),
 - `/_search/*`, the stations and places the search finds by name (`GET /_search/stations`, matched in the GHCN and DWD measuring station lists the server keeps,
   and `GET /_search/places`, which asks Photon; a key of the search is a request, so it is counted with the others),
 
@@ -161,6 +161,8 @@ and Swagger UI (about 1.6 MB) at `/docs/rest-api/reference` are files of the app
 Security Policy allows no script or worker from any other origin, and no `'unsafe-eval'`. The icons are the app's
 own too (`/_nuxt_icon`), and so are the map's marker images (Leaflet's own). The app calls OpenStreetMap for map tiles
 and GitHub for the avatars on the About page, nothing else.
+
+The other routes of the app's own server have moved to the pages of what they serve: `/_ghcn/annual` and `/_ghcn/stations`, the stations and years behind the climate stripes, are described in [How the app makes the stripes](climate-stripes.md#how-the-app-makes-the-stripes), and the images `/stripes.svg`, `/warnings.svg` and `/meteogram.svg` in [Embedding](embedding.md) ([the stripes](embedding.md#climate-stripes-as-an-image), [the warnings badge](embedding.md#weather-warnings-as-a-badge) and [the forecast](embedding.md#the-forecast-as-an-image)).
 
 The licences of the packages the browser is served (the copyright notices their MIT, BSD, ISC and Apache terms ask to
 go with the code) are one file, `/third-party-licenses.txt`, linked from the footer. The production build writes it

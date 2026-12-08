@@ -4,7 +4,7 @@ Die Werte sind die von KOSTRA-DWD, der statistischen Auswertung der langen Regen
 
 ## Beispiel
 
-In Berlin (52.52 N, 13.40 E) ist [der 60-Minuten-Regen, der alle 100 Jahre wiederkommt](/kostra?lat=52.52&lon=13.4), in KOSTRA-DWD-2020 48.9 mm, das sind 135.8 l/(s·ha) bei einer Toleranz von 25 %. Das ältere 2010R gibt für denselben Punkt 55.1 mm an.
+In Berlin (52.52 N, 13.40 E) ist [der 60-Minuten-Regen, der alle 100 Jahre wiederkommt](/kostra?lat=52.52&lon=13.4), in KOSTRA-DWD-2020 48,9 mm, das sind 135,8 l/(s·ha) bei einer Toleranz von 25 %. Das ältere 2010R gibt für denselben Punkt 55,1 mm an.
 
 ## Fragen
 

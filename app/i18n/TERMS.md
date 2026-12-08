@@ -269,10 +269,13 @@ meant to be understood, not to be the last word, and **a review by a native spea
   `run`) and for the chip of the map; `de` `Bemessungsregen` and `Datenbetrachter`, `Starkregen gibt … an`; `fr` `précipitation de projet`,
   `Les Fortes pluies donnent …`, `barbules`; `es` `desviaciones típicas`, `balsas de retención`; `it` `fognature`, `Incorporare` (the link
   text of Embedding); `pl` `opad miarodajny`, `deszcz 100-letni`, `Duże wybory` and `cs` `Velké výběry` (the link text of the Explorer's
-  Large selections), `cs` `V Berlin` (the place name is not declined), `cs` `Sumarizace`; `nl` `de Verwachting` for the tool; `da` `Udsigt`
+  Large selections), `cs` `Sumarizace`; `nl` `de Verwachting` for the tool; `da` `Udsigt`
   and `dimensioneringsnedbør`; `de-hh` `Datenwieser`, `Weertendetails`, `Slöög` (a loop), `Sietstweert`, `Seekerheitstoslag`, `Reedschap`
   and `nich inbuut` (not implemented); `lb` `Datebetrachter`, `Schleef`, `Widderkéierperiod`, `Sécherheetszuschlag`, `Androg`, `Ufro-Säit`.
   The headings of the example (`Beispiel`, `Bispill`, `Beispill`) are in none of the catalogs.
+  The numbers of an intro are written as its language writes them (`500.000`, `67,9`, `500 000` with a narrow no-break space in `fr`, a no-break space in `pl` and `cs`;
+  `de-hh` as `de`, `lb` as German in Luxembourg), the coordinates of the Berlin example keep the point, and `tests/unit/tool-intros.test.ts` holds them to `Intl`;
+  `pl` `w Berlinie` and `cs` `v Berlíně` decline the name once, which no catalog string does for a place.
   The line of the documentation (`shell.desc.docs`) now names the web app first ("How to use the web app, the Python library, …"), written by the same model in
   all ten locales: least certain `de` and `de-hh` `Web-App`, `it` `app web` and `pl` `aplikacji internetowej`, which the catalogs have no word for.
 - **Machine-made**: the sentences every tool shows where its result will be (`toolPlaceholder.*`, `history.noneFound`) and the

@@ -164,9 +164,18 @@ describe('the blocks of the sidebar', () => {
     expect(blocks[0]!.items[0]).toEqual({ title: 'Wetterdienst', path: '/docs', exact: true })
     expect(blocks[0]!.items[0]!.children).toBeUndefined()
     // a group of one page of its own name inside a section is that page's link too: first and last in the section, with the groups between them
-    expect(blocks[1]!.items[0]).toEqual({ title: 'Overview', path: '/docs/web-app', exact: true })
+    expect(blocks[1]!.items[0]).toEqual({ 'title': 'Overview', 'path': '/docs/web-app', 'exact': true, 'aria-label': 'Overview of the web app' })
     expect(blocks[1]!.items[2]).toEqual({ title: 'Run your own', path: '/docs/web-app/run-your-own', exact: true })
     expect(blocks[1]!.items[1]!.children!.map(item => item.title)).toEqual(['Forecast', 'Map'])
+  })
+
+  it('name the previous and next link of an overview of a part of what: the walk says "Overview of the web app"', () => {
+    const walk = walkOrder(SECTIONED)
+    expect(walk.find(page => page.path === '/docs/web-app')!.title).toBe('Overview of the web app')
+    expect(neighbours(SECTIONED, '/docs/web-app/forecast')[0]).toEqual({ title: 'Overview of the web app', path: '/docs/web-app' })
+    // the home and a page of another name keep their titles
+    expect(walk.find(page => page.path === '/docs')!.title).toBe('Wetterdienst')
+    expect(walk.find(page => page.path === '/docs/web-app/run-your-own')!.title).toBe('Run your own')
   })
 
   it('open the group of the page in its own block only, and the home in none', () => {

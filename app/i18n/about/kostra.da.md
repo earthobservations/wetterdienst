@@ -4,7 +4,7 @@ Værdierne er fra KOSTRA-DWD, DWD's statistiske analyse af Tysklands lange måle
 
 ## Eksempel
 
-I Berlin (52.52 N, 13.40 E) er [regnen på 60 minutter, der vender tilbage hvert 100. år](/kostra?lat=52.52&lon=13.4), 48.9 mm i KOSTRA-DWD-2020, hvilket er 135.8 l/(s·ha) med en tolerance på 25 %. Den ældre 2010R giver 55.1 mm for samme punkt.
+I Berlin (52.52 N, 13.40 E) er [regnen på 60 minutter, der vender tilbage hvert 100. år](/kostra?lat=52.52&lon=13.4), 48,9 mm i KOSTRA-DWD-2020, hvilket er 135,8 l/(s·ha) med en tolerance på 25 %. Den ældre 2010R giver 55,1 mm for samme punkt.
 
 ## Spørgsmål
 

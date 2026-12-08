@@ -17,9 +17,9 @@ const id = useId()
       :class="index > 0 ? 'border-t border-default pt-4' : ''"
       :data-testid="`docs-block-${index}`"
     >
-      <p v-if="block.heading" :id="`${id}-${index}`" class="px-2.5 pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
+      <h2 v-if="block.heading" :id="`${id}-${index}`" class="px-2.5 pb-2 text-xs font-semibold uppercase tracking-wider text-muted">
         {{ block.heading }}
-      </p>
+      </h2>
       <UContentNavigation
         :navigation="block.items as ContentNavigationItem[]"
         :aria-label="block.heading ? undefined : block.label"

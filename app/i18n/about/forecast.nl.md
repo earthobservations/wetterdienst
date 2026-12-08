@@ -1,4 +1,4 @@
-De Verwachting toont de meerdaagse weersverwachting van een station als meteogram. Ze gebruikt MOSMIX van de DWD, een statistische nabewerking die numerieke weersvoorspelling combineert met stationswaarnemingen tot gekalibreerde uurverwachtingen voor meer dan 5000 locaties in Duitsland en wereldwijd.
+De Verwachting toont de meerdaagse weersverwachting van een station als meteogram. Ze gebruikt MOSMIX van de DWD, een statistische nabewerking die numerieke weersvoorspelling combineert met stationswaarnemingen tot gekalibreerde uurverwachtingen voor meer dan 5.000 locaties in Duitsland en wereldwijd.
 
 De grafiek heeft een paneel voor temperatuur en dauwpunt, voor windsnelheid en windstoten met meteorologische windvanen, voor neerslag per fase (regen, gemengd, sneeuw), voor bewolking per hoogte en voor luchtdruk, met de weersymbolen van Yr boven de uren. Dag en nacht zijn gearceerd vanuit de positie van het station. Kies een station op naam of nummer, of zoek een plaats: het dichtstbijzijnde verwachtingsstation binnen 50 km wordt getoond, met zijn afstand.
 
