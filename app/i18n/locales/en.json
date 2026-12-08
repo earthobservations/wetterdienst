@@ -285,6 +285,7 @@
     "title": "Wetterdienst – open weather and climate data from national weather services",
     "description": "Open weather and climate data from national weather services, in one format: explorer, forecast, climate stripes, REST API and MCP server. Open source and free.",
     "noscript": "Wetterdienst needs JavaScript to show data.",
+    "imageAlt": "Wetterdienst: the app's logo, four tiles with a sun, rain, wind and a thermometer, next to the names of weather services such as DWD, NOAA, Météo-France and MeteoSwiss",
     "providerDescription": "{provider} on Wetterdienst: {kinds}, with licence and credit line. Open it in the Explorer or via the REST API.",
     "kinds": {
       "observation": "measurements",
@@ -1787,7 +1788,7 @@
     "loadingDatasets": "Reading the datasets…",
     "nothingMatches": "Nothing matches.",
     "editorLabel": "SQL query",
-    "editorHint": "{keys} runs the query. Ctrl+Space opens the suggestions and Escape closes them. Tab leaves the editor.",
+    "editorHint": "{keys} runs the query. Ctrl+Space opens the suggestions and Escape closes them. Tab accepts a suggestion or indents; to leave the editor, press Escape, then Tab.",
     "run": "Run",
     "runHint": "Run the query ({keys})",
     "planOnly": "Plan",
@@ -1885,12 +1886,14 @@
         "shape": "This result has no chart. A chart needs a time or a date (or a first column of whole numbers, such as a year) and numbers, a text and one number, or two numbers.",
         "no-y": "Choose at least one column of numbers for the y axis.",
         "x-line": "Lines need a time, a date or a number on the x axis, which this column is not. Choose another column or bars.",
-        "x-scatter": "Points need a number on the x axis, which this column is not. Choose another column or another type."
+        "x-scatter": "Points need a number on the x axis, which this column is not. Choose another column or another type.",
+        "x-empty": "No row has a number in the column of the x axis, so there are no points to draw. Choose another column for the x axis."
       },
       "altLine": "Line chart of {y} over {x}, {lines} lines",
       "altBar": "Bar chart of {value} for each {category}",
       "altScatter": "Scatter chart of {y} against {x}",
       "cappedRows": "The chart draws the first {drawn} of {total} rows.",
+      "thinned": "There are more rows than pixels, so each pixel column shows its extreme values: no peak is left out.",
       "cappedLines": "The chart draws the first {drawn} of {total} lines.",
       "cappedBars": "The chart draws the first {drawn} of {total} bars.",
       "failed": "The chart could not be drawn.",

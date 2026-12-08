@@ -5,6 +5,14 @@
 
 <p align="center"><strong>Open weather data for humans</strong></p>
 
+<p align="center">
+  <a href="https://wetterdienst.eobs.org/"><strong>wetterdienst.eobs.org</strong></a>: the web app, free and without an account.
+  <br/>
+  <a href="https://wetterdienst.eobs.org/stripes">Climate stripes</a> for the stations of DWD and NOAA,
+  the <a href="https://wetterdienst.eobs.org/api">REST API and MCP server</a> with formats and examples, and the
+  <a href="https://wetterdienst.eobs.org/providers">providers</a> with their licences and credit lines.
+</p>
+
 <!-- docs-start -->
 
 <p align="center">

@@ -60,6 +60,27 @@ const OLD_APP_IDS = [
   'what-the-app-serves-itself',
 ]
 
+describe('the pages of the Web app in the head and the sitemap (GH-4672)', () => {
+  const entries = () => JSON.parse(read('llms', 'docs-pages.json')) as Array<{ route: string, seoTitle: string, lastmod?: string }>
+
+  it('are titled as no page of the Library & API or the Data is: the DWD radar is `DWD / Radar`, the tool of the web app `Web app / Radar`', () => {
+    const pages = entries()
+    const titles = pages.map(page => page.seoTitle)
+    expect(new Set(titles).size).toBe(titles.length)
+    expect(pages.find(page => page.route === '/docs/web-app/radar')!.seoTitle).toBe('Web app / Radar')
+    expect(pages.find(page => page.route === '/docs/data/provider/dwd/radar')!.seoTitle).toBe('DWD / Radar')
+    // a title that nothing shares stays its own
+    expect(pages.find(page => page.route === '/docs/web-app/forecast')!.seoTitle).toBe('Forecast')
+  })
+
+  it('are all in the sitemap\'s list, and the old page is not', () => {
+    const routes = entries().map(page => page.route)
+    expect(routes).toEqual(expect.arrayContaining(result.pages.filter(page => page.route.startsWith('/docs/web-app')).map(page => page.route)))
+    expect(routes).not.toContain('/docs/usage/app')
+    expect(routes).toHaveLength(result.pages.length)
+  })
+})
+
 describe('the page that was divided, usage/app', () => {
   const idsOf = (route: string) => new Set(result.pages.find(page => page.route === route)?.ids)
 

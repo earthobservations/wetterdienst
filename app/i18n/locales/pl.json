@@ -285,6 +285,7 @@
     "title": "Wetterdienst – otwarte dane pogodowe i klimatyczne krajowych służb meteorologicznych",
     "description": "Otwarte dane pogodowe i klimatyczne krajowych służb meteorologicznych w jednym formacie: eksplorator, prognoza, paski klimatyczne, REST API i serwer MCP. Otwarte oprogramowanie i bezpłatne.",
     "noscript": "Wetterdienst potrzebuje JavaScriptu, aby wyświetlać dane.",
+    "imageAlt": "Wetterdienst: logo aplikacji, cztery kafelki ze słońcem, deszczem, wiatrem i termometrem, obok nazw służb meteorologicznych, takich jak DWD, NOAA, Météo-France i MeteoSwiss",
     "providerDescription": "{provider} w Wetterdienst: {kinds}, z licencją i podaniem źródła. Otwórz w Eksploratorze lub przez REST API.",
     "kinds": {
       "observation": "pomiary",
@@ -1787,7 +1788,7 @@
     "loadingDatasets": "Odczytywanie zbiorów danych…",
     "nothingMatches": "Nic nie pasuje.",
     "editorLabel": "Zapytanie SQL",
-    "editorHint": "{keys} uruchamia zapytanie. Ctrl+Spacja otwiera podpowiedzi, a Escape je zamyka. Tab opuszcza edytor.",
+    "editorHint": "{keys} uruchamia zapytanie. Ctrl+Spacja otwiera podpowiedzi, a Escape je zamyka. Tab przyjmuje podpowiedź albo wcina tekst; aby opuścić edytor, naciśnij Escape, a potem Tab.",
     "run": "Uruchom",
     "runHint": "Uruchom zapytanie ({keys})",
     "planOnly": "Plan",
@@ -1885,12 +1886,14 @@
         "shape": "Ten wynik nie ma wykresu. Wykres potrzebuje czasu lub daty (albo pierwszej kolumny liczb całkowitych, jak rok) i liczb, tekstu i jednej liczby albo dwóch liczb.",
         "no-y": "Wybierz co najmniej jedną kolumnę z liczbami dla osi y.",
         "x-line": "Linie potrzebują czasu, daty lub liczby na osi x, a ta kolumna nią nie jest. Wybierz inną kolumnę albo słupki.",
-        "x-scatter": "Punkty potrzebują liczby na osi x, a ta kolumna nią nie jest. Wybierz inną kolumnę albo inny typ."
+        "x-scatter": "Punkty potrzebują liczby na osi x, a ta kolumna nią nie jest. Wybierz inną kolumnę albo inny typ.",
+        "x-empty": "Żaden wiersz nie ma liczby w kolumnie osi x, więc nie ma punktów do narysowania. Wybierz inną kolumnę dla osi x."
       },
       "altLine": "Wykres liniowy {y} względem {x}, linii: {lines}",
       "altBar": "Wykres słupkowy {value} dla każdej wartości {category}",
       "altScatter": "Wykres punktowy {y} względem {x}",
       "cappedRows": "Wykres rysuje pierwsze {drawn} z {total} wierszy.",
+      "thinned": "Wierszy jest więcej niż pikseli, więc każda kolumna pikseli pokazuje swoje wartości skrajne: żaden szczyt nie znika.",
       "cappedLines": "Wykres rysuje pierwsze {drawn} z {total} linii.",
       "cappedBars": "Wykres rysuje pierwsze {drawn} z {total} słupków.",
       "failed": "Nie udało się narysować wykresu.",

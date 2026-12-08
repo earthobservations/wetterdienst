@@ -4,18 +4,28 @@ import type { ColumnKind } from './query-engine'
 // points it draws. Pure: the component draws what this says (`query-chart-option.ts`), and a result that is none of the shapes is told
 // by a reason, which the page words in the reader's language.
 //
-//   one time or date column and number columns      lines over time, one for each number column
+//   one time or date column and number columns      lines over time, one for each number column; bars (on the same time axis,
+//                                                   so time is to scale) where every number column is a sum parameter or an
+//                                                   aggregate of one (precipitation, sunshine duration: the parameter's `aggregation`
+//                                                   in the coverage), no text column splits it and no two rows share a time
 //   a first column of integers (a year) and number columns
-//                                                   lines over that axis, as over time
+//                                                   the same over that axis, as over time
 //     ... and text columns (`station_id`, `name`)   a line for each value of them and each number column
-//   text columns and one number column              bars
+//   text columns and one number column              bars over the categories
 //   two number columns and nothing else             a scatter chart
 //
-// What is drawn is capped, and the cap is told: the first `MAX_POINTS` rows, the first `MAX_LINES` lines, the first `MAX_BARS` bars.
+// A reader's choice of bars over a time or a number is bars on that axis too (a bar for each row, in the order of x, a series for
+// each value of the text columns that split it); bars of the values of a text column are bars over categories.
+//
+// Every row in hand is in the plan (GH-4664), up to `MAX_CHART_ROWS`: the first `MAX_BARS` bars of a text column are the one other cut,
+// since a label that is a text cannot be read past it. What is drawn of a line or of bars over time or numbers is thinned to what a
+// pixel can show (`thinIndices`, by `query-chart-option.ts`, which knows the width), keeping the extremes of each span of x of a pixel
+// column. The number of lines and of number columns is capped (`MAX_LINES`), and the cap is told.
 
-export const MAX_POINTS = 5000
 export const MAX_LINES = 12
 export const MAX_BARS = 50
+/** The most rows the chart reads of a result: the table and the CSV are not held to it */
+export const MAX_CHART_ROWS = 1_000_000
 
 export interface ChartInput {
   columns: readonly string[]
@@ -26,6 +36,11 @@ export interface ChartInput {
   total: number
   /** What a value that is null is called where it names a series or a bar, in the reader's language (`(no value)`) */
   nullLabel?: string
+  /**
+   * The names of the parameters (lower case) that are sums over their interval (`sumsUp` of their `aggregation` in the coverage) of the
+   * tables the query read: what makes a chart over time bars. Never guessed from a name; none known, none is.
+   */
+  sums?: ReadonlySet<string>
 }
 
 /** What a null is called where no language is given */
@@ -41,7 +56,7 @@ export interface ChartLine {
   points: [number, number | null][]
 }
 
-export type NoChartReason = 'empty' | 'no-number' | 'several-times' | 'shape' | 'no-y' | 'x-line' | 'x-scatter'
+export type NoChartReason = 'empty' | 'no-number' | 'several-times' | 'shape' | 'no-y' | 'x-line' | 'x-scatter' | 'x-empty'
 
 export type ChartType = 'line' | 'bar' | 'scatter'
 export const CHART_TYPES: readonly ChartType[] = ['line', 'bar', 'scatter']
@@ -68,7 +83,7 @@ interface Counted {
 }
 
 export type ChartPlan
-  = | ({ kind: 'line', x: { column: string, scale: 'time' | 'value' }, y: string[], split: string[], lines: ChartLine[], linesTotal: number }) & Counted
+  = | ({ kind: 'line', mark: 'line' | 'bar', x: { column: string, scale: 'time' | 'value' }, y: string[], split: string[], lines: ChartLine[], linesTotal: number }) & Counted
     | ({ kind: 'bar', category: string[], series: { column: string, values: (number | null)[] }[], categories: string[], categoriesTotal: number }) & Counted
     | ({ kind: 'scatter', x: string, split: string[], series: { label: string, series: string, column: string, points: [number, number][] }[], seriesTotal: number }) & Counted
     | { kind: 'none', reason: NoChartReason, choice: ChartChoice }
@@ -125,6 +140,28 @@ class Labels {
   }
 }
 
+/** Whether every column is a sum parameter or an aggregate of one, `sum(precipitation_height)` and `round(avg(..))` included */
+function allSums(columns: readonly string[], sums: ReadonlySet<string> | undefined): boolean {
+  if (!sums?.size || !columns.length)
+    return false
+  return columns.every((column) => {
+    const name = parameterOfColumn(column)
+    return name !== null && sums.has(name)
+  })
+}
+
+/** Whether no two rows have the same value in the column */
+function distinct(rows: readonly Record<string, unknown>[], column: string): boolean {
+  const seen = new Set<unknown>()
+  for (const row of rows) {
+    const value = row[column]
+    if (seen.has(value))
+      return false
+    seen.add(value)
+  }
+  return true
+}
+
 /** The automatic choice of a result, which the pickers start on, and the reason where it has no chart */
 function automatic(input: ChartInput): { choice: ChartChoice, reason: NoChartReason | null } {
   const { columns, types } = input
@@ -142,11 +179,14 @@ function automatic(input: ChartInput): { choice: ChartChoice, reason: NoChartRea
   if (times.length > 1)
     return none(times[0]!, 'several-times', numbers)
   const chart = (type: ChartType, x: string, y: string[]) => ({ choice: { type, x, y, split: 'all' as const }, reason: null })
-  // a time column and number columns, or a first column of integers and the other number columns: lines
+  // a time column and number columns, or a first column of integers and the other number columns: lines, or bars where what is drawn
+  // is sums over their intervals (a bar is the total of its day), no text column splits it and no two rows are at one x (bars of
+  // them would stand on one another, which lines show as they are)
+  const over = (x: string, y: string[]) => chart(!texts.length && allSums(y, input.sums) && distinct(input.rows, x) ? 'bar' : 'line', x, y)
   if (times.length === 1 && numbers.length)
-    return chart('line', times[0]!, numbers)
+    return over(times[0]!, numbers)
   if (!times.length && types[0] === 'integer' && numbers.length > 1)
-    return chart('line', first!, numbers.slice(1))
+    return over(first!, numbers.slice(1))
   // the rest has a column of something that is none of them (a list, a flag): not a shape this draws
   if (!times.length && texts.length && numbers.length === 1 && !others)
     return chart('bar', texts[0]!, numbers)
@@ -167,14 +207,14 @@ export function splitColumns(split: ChartSplit, texts: readonly string[]): strin
 
 /**
  * The chart a result is, or why it is none. Without a `choice` the automatic one; with the reader's, its type (lines need a time, a date
- * or a number for the x axis, points a number, bars take any column's values as categories), the x column, the number columns of the y
+ * or a number for the x axis, points a number, bars take a time or a number as an axis and any other column's values as categories), the x column, the number columns of the y
  * axis that it can keep (not the x column itself), and what splits it: every other text column (a line or a set of points for each value
  * of them, bars of the values joined), one of them, or none.
  */
 export function planChart(input: ChartInput, chosen?: Partial<ChartChoice>): ChartPlan {
   const { columns, types, total } = input
   const nullLabel = input.nullLabel ?? NO_VALUE
-  const rows = input.rows.slice(0, MAX_POINTS)
+  const rows = input.rows
   const auto = automatic(input)
   if (!chosen && auto.reason)
     return { kind: 'none', reason: auto.reason, choice: auto.choice }
@@ -194,20 +234,27 @@ export function planChart(input: ChartInput, chosen?: Partial<ChartChoice>): Cha
   const counted = { rowsDrawn: rows.length, rowsTotal: total, choice, columnsTotal: yChosen.length }
   // the text columns that are not the x axis: what splits the chart
   const splitBy = splitColumns(split, columns.filter((column, index) => types[index] === 'text' && column !== x))
-  if (type === 'line') {
-    if (xKind !== 'time' && xKind !== 'integer' && xKind !== 'number')
+  const overAxis = xKind === 'time' || xKind === 'integer' || xKind === 'number'
+  // lines, and bars of a time or a number, are series over that axis: a bar for each row, to scale, in the order of x
+  if (type === 'line' || (type === 'bar' && overAxis)) {
+    if (!overAxis)
       return { kind: 'none', reason: 'x-line', choice }
     const scale = xKind === 'time' ? 'time' : 'value'
-    return { kind: 'line', x: { column: x, scale }, y, split: splitBy, ...linesOf(rows, x, scale, y, splitBy, nullLabel), ...counted }
+    return { kind: 'line', mark: type, x: { column: x, scale }, y, split: splitBy, ...linesOf(rows, x, scale, y, splitBy, nullLabel), ...counted }
   }
   if (type === 'scatter') {
     if (xKind !== 'integer' && xKind !== 'number')
       return { kind: 'none', reason: 'x-scatter', choice }
-    return { kind: 'scatter', x, split: splitBy, ...pointsOf(rows, x, y, splitBy, nullLabel), ...counted }
+    const drawn = pointsOf(rows, x, y, splitBy, nullLabel)
+    // no row has a number on the x axis: nothing to put a point on (not a set of none, which the chart has no axis for)
+    if (!drawn.series.length)
+      return { kind: 'none', reason: 'x-empty', choice }
+    return { kind: 'scatter', x, split: splitBy, ...drawn, ...counted }
   }
   if (xKind === 'other' || xKind === undefined)
     return { kind: 'none', reason: 'shape', choice }
   const category = [x, ...splitBy]
+  // the labels of a text are read one by one, so only the first
   const shown = rows.slice(0, MAX_BARS)
   const labels = new Labels(nullLabel)
   return {
@@ -280,16 +327,18 @@ function pointsOf(rows: readonly Record<string, unknown>[], x: string, numbers: 
 const SAME_UNIT = new Set(['avg', 'mean', 'min', 'max', 'sum', 'median', 'round', 'first', 'last', 'any_value', 'mode', 'ceil', 'ceiling', 'floor', 'quantile_cont', 'quantile_disc'])
 
 /**
- * The unit of a result column, where it can be told safely: the column is a parameter of a table the query read (it has the name of one,
- * the unit of which is `units`'), or it is such a name inside functions that keep the unit (`avg(temperature_air_mean_2m)`,
- * `round(avg(precipitation_height), 1)`). A column the query named itself (`AS mean_temp`) is told by nothing, so it has none.
+ * The parameter a result column is, where it can be told safely: the column has the name of one (lower case), or is such a name inside
+ * functions that keep the unit (`avg(temperature_air_mean_2m)`, `round(avg(precipitation_height), 1)`). A column the query named itself
+ * (`AS mean_temp`) is told by nothing, so it is none.
  */
-export function unitOfColumn(column: string, units: Readonly<Record<string, string>>): string | null {
+export function parameterOfColumn(column: string): string | null {
   let name = column.trim()
+  let wrapped = false
   for (let depth = 0; depth < 4; depth++) {
     const match = /^([a-z_]+)\((.*)\)$/i.exec(name)
     if (!match || !SAME_UNIT.has(match[1]!.toLowerCase()))
       break
+    wrapped = true
     // the first argument: up to the first comma that is not in a bracket
     let nesting = 0
     let end = match[2]!.length
@@ -307,7 +356,18 @@ export function unitOfColumn(column: string, units: Readonly<Record<string, stri
     }
     name = match[2]!.slice(0, end).trim()
   }
-  const unit = units[name.replace(/^"(.*)"$/, '$1').toLowerCase()]
+  const bare = name.replace(/^"(.*)"$/, '$1').toLowerCase()
+  // a name with a bracket or a space left is an expression (`a + b`, `count(*)`), no parameter's
+  return wrapped || /^[a-z_]\w*$/.test(bare) ? bare : null
+}
+
+/**
+ * The unit of a result column, where it can be told safely: the column is a parameter of a table the query read (it has the name of one,
+ * the unit of which is `units`'), or it is such a name inside functions that keep the unit (`parameterOfColumn`).
+ */
+export function unitOfColumn(column: string, units: Readonly<Record<string, string>>): string | null {
+  const name = parameterOfColumn(column)
+  const unit = name === null ? undefined : units[name]
   return unit || null
 }
 
@@ -315,4 +375,97 @@ export function unitOfColumn(column: string, units: Readonly<Record<string, stri
 export function axisName(column: string, units: Readonly<Record<string, string>>): string {
   const unit = unitOfColumn(column, units)
   return unit ? `${column} (${unit})` : column
+}
+
+// -- thinning --------------------------------------------------------------------------------------------------------------
+
+/**
+ * Which of the rows to draw where there are more than `buckets` pixel columns of them. `xs` are the x of the rows, in ascending order
+ * (a time, a year), and `series` the y of each series drawn over them (series that share their x are thinned together, so that every one
+ * keeps the same x and an axis tooltip finds all of them). The x axis is cut into `buckets` spans of equal width, one for each pixel
+ * column, and each span keeps, of every series, its lowest and its highest value (the first of equal ones), so that no peak or trough is
+ * lost and a line over the kept rows is the envelope of the line over all. Rows are cut by where they are, not by how many there are, so
+ * a missing stretch of x is a gap and not a run of its neighbours.
+ *
+ * A gap is kept as a gap: where a span holds a null (a row with no number), the first null of each stretch of them is kept, so that the
+ * line breaks there and a short gap is not bridged by a straight segment, and a span that holds no value of a series keeps its first row,
+ * which is one. The first and the last row are always kept.
+ *
+ * Null where no row is left out (nothing to thin), else the indices of the kept rows in order.
+ *
+ * With an `anchor` (bars, which stand on a baseline: 0) a span keeps what stands out of the baseline, the highest where it is above it
+ * and the lowest where it is below it, so that a span of rainfalls keeps its largest day alone: one bar for each pixel column, which is
+ * what a hover can tell apart. A gap of a bar is no bar, so no null is kept.
+ *
+ * ECharts' own `sampling: 'minmax'` is not used: it cuts by row and starts a frame's minimum and maximum at its first row, so a frame whose
+ * first row is a gap (a null is NaN there, and nothing is lower or higher than NaN) keeps no value at all, which is where a missing day
+ * next to a record rainfall would lose it.
+ */
+export function thinIndices(xs: readonly number[], series: readonly (readonly (number | null)[])[], buckets: number, anchor?: number): number[] | null {
+  const count = xs.length
+  const spans = Math.max(1, Math.floor(buckets))
+  if (count <= 2 * spans)
+    return null
+  const first = xs[0]!
+  const width = xs[count - 1]! - first
+  // the span of a row: by x, and by place where every row is at one x
+  const spanOf = (index: number) => width > 0
+    ? Math.min(spans - 1, Math.floor((xs[index]! - first) / width * spans))
+    : Math.min(spans - 1, Math.floor(index * spans / count))
+  const kept: number[] = []
+  let from = 0
+  while (from < count) {
+    const span = spanOf(from)
+    let to = from + 1
+    while (to < count && spanOf(to) === span)
+      to++
+    const keep = new Set<number>()
+    for (const values of series) {
+      let low = -1
+      let high = -1
+      let inGap = false
+      const gaps: number[] = []
+      for (let index = from; index < to; index++) {
+        const value = values[index]
+        if (value === null || value === undefined || Number.isNaN(value)) {
+          // the first null of a stretch of them
+          if (!inGap)
+            gaps.push(index)
+          inGap = true
+          continue
+        }
+        inGap = false
+        if (low < 0 || value < values[low]!)
+          low = index
+        if (high < 0 || value > values[high]!)
+          high = index
+      }
+      if (low < 0) {
+        keep.add(from)
+        continue
+      }
+      if (anchor === undefined) {
+        keep.add(low).add(high)
+        for (const gap of gaps)
+          keep.add(gap)
+      }
+      else {
+        // what is above the baseline, what is below it, and where a span is nothing but the baseline, one of its values
+        if (values[high]! > anchor)
+          keep.add(high)
+        if (values[low]! < anchor)
+          keep.add(low)
+        if (values[high]! <= anchor && values[low]! >= anchor)
+          keep.add(low)
+      }
+    }
+    kept.push(...[...keep].sort((a, b) => a - b))
+    from = to
+  }
+  // the ends of the series are where it begins and ends, whatever they hold
+  if (kept[0] !== 0)
+    kept.unshift(0)
+  if (kept.at(-1) !== count - 1)
+    kept.push(count - 1)
+  return kept.length < count ? kept : null
 }

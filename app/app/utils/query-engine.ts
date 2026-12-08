@@ -181,9 +181,10 @@ export class QueryEngine {
     }
   }
 
-  /** The first `limit` rows of the last result, for a chart: more than the table shows, read from the result held in DuckDB, nothing fetched */
-  rows(limit: number, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
-    return this.enqueue(async () => plainRows(await this.backend.query(`SELECT * FROM ${RESULT} LIMIT ${Math.max(0, Math.floor(limit))}`, signal)))
+  /** `limit` rows of the last result from the row `offset` on (the first ones, for a chart: more than the table shows), read from the result held in DuckDB, nothing fetched */
+  rows(limit: number, signal?: AbortSignal, offset = 0): Promise<Record<string, unknown>[]> {
+    const clean = (value: number) => Math.max(0, Math.floor(value))
+    return this.enqueue(async () => plainRows(await this.backend.query(`SELECT * FROM ${RESULT} LIMIT ${clean(limit)}${offset ? ` OFFSET ${clean(offset)}` : ''}`, signal)))
   }
 
   /**

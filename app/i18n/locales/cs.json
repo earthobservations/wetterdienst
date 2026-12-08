@@ -285,6 +285,7 @@
     "title": "Wetterdienst – otevřená data o počasí a klimatu od národních meteorologických služeb",
     "description": "Otevřená data o počasí a klimatu od národních meteorologických služeb v jednotném formátu: průzkumník, předpověď, klimatické pruhy, REST API a server MCP. Open source a zdarma.",
     "noscript": "Wetterdienst potřebuje k zobrazení dat JavaScript.",
+    "imageAlt": "Wetterdienst: logo aplikace, čtyři dlaždice se sluncem, deštěm, větrem a teploměrem, vedle názvů meteorologických služeb jako DWD, NOAA, Météo-France a MeteoSwiss",
     "providerDescription": "{provider} ve Wetterdienstu: {kinds}, s licencí a uvedením zdroje. Otevři v Průzkumníku nebo přes REST API.",
     "kinds": {
       "observation": "měření",
@@ -1787,7 +1788,7 @@
     "loadingDatasets": "Čtou se datové sady…",
     "nothingMatches": "Nic nevyhovuje.",
     "editorLabel": "Dotaz SQL",
-    "editorHint": "{keys} spustí dotaz. Ctrl+Mezerník otevře návrhy a Escape je zavře. Klávesou Tab editor opustíš.",
+    "editorHint": "{keys} spustí dotaz. Ctrl+Mezerník otevře návrhy a Escape je zavře. Tab přijme návrh nebo odsadí text; editor opustíš klávesou Escape a potom Tab.",
     "run": "Spustit",
     "runHint": "Spustit dotaz ({keys})",
     "planOnly": "Plán",
@@ -1885,12 +1886,14 @@
         "shape": "Tento výsledek nemá graf. Graf potřebuje čas nebo datum (nebo první sloupec celých čísel, například rok) a čísla, text a jedno číslo, nebo dvě čísla.",
         "no-y": "Vyber pro osu y alespoň jeden sloupec s čísly.",
         "x-line": "Čáry potřebují na ose x čas, datum nebo číslo, a tento sloupec nic z toho není. Vyber jiný sloupec nebo sloupce grafu.",
-        "x-scatter": "Body potřebují na ose x číslo, a tento sloupec číslem není. Vyber jiný sloupec nebo jiný typ."
+        "x-scatter": "Body potřebují na ose x číslo, a tento sloupec číslem není. Vyber jiný sloupec nebo jiný typ.",
+        "x-empty": "Žádný řádek nemá ve sloupci osy x číslo, takže není co vykreslit. Zvol pro osu x jiný sloupec."
       },
       "altLine": "Čárový graf {y} podle {x}, čar: {lines}",
       "altBar": "Sloupcový graf {value} pro každou hodnotu {category}",
       "altScatter": "Bodový graf {y} proti {x}",
       "cappedRows": "Graf kreslí prvních {drawn} z {total} řádků.",
+      "thinned": "Řádků je víc než pixelů, proto každý sloupec pixelů ukazuje své krajní hodnoty: žádná špička nechybí.",
       "cappedLines": "Graf kreslí prvních {drawn} z {total} čar.",
       "cappedBars": "Graf kreslí prvních {drawn} z {total} sloupců.",
       "failed": "Graf se nepodařilo nakreslit.",

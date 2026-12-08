@@ -285,6 +285,7 @@
     "title": "Wetterdienst – open weer- en klimaatdata van nationale weerdiensten",
     "description": "Open weer- en klimaatdata van nationale weerdiensten in één formaat: verkenner, weersverwachting, klimaatstrepen, REST-API en MCP-server. Open source en gratis.",
     "noscript": "Wetterdienst heeft JavaScript nodig om data te tonen.",
+    "imageAlt": "Wetterdienst: het logo van de app, vier tegels met zon, regen, wind en thermometer, naast de namen van weerdiensten zoals DWD, NOAA, Météo-France en MeteoSwiss",
     "providerDescription": "{provider} in Wetterdienst: {kinds}, met licentie en bronvermelding. Open in de Verkenner of via de REST API.",
     "kinds": {
       "observation": "metingen",
@@ -1787,7 +1788,7 @@
     "loadingDatasets": "De datasets worden gelezen…",
     "nothingMatches": "Niets komt overeen.",
     "editorLabel": "SQL-zoekopdracht",
-    "editorHint": "{keys} voert de zoekopdracht uit. Ctrl+Spatie opent de suggesties en Escape sluit ze. Met Tab verlaat je de editor.",
+    "editorHint": "{keys} voert de zoekopdracht uit. Ctrl+Spatie opent de suggesties en Escape sluit ze. Tab accepteert een suggestie of springt in; om de editor te verlaten druk je op Escape en dan op Tab.",
     "run": "Uitvoeren",
     "runHint": "De zoekopdracht uitvoeren ({keys})",
     "planOnly": "Plan",
@@ -1885,12 +1886,14 @@
         "shape": "Dit resultaat heeft geen grafiek. Een grafiek heeft een tijd of een datum nodig (of een eerste kolom met hele getallen, zoals een jaar) en getallen, een tekst en een getal, of twee getallen.",
         "no-y": "Kies minstens één kolom met getallen voor de y-as.",
         "x-line": "Lijnen hebben een tijd, een datum of een getal op de x-as nodig, en deze kolom is dat niet. Kies een andere kolom of staven.",
-        "x-scatter": "Punten hebben een getal op de x-as nodig, en deze kolom is dat niet. Kies een andere kolom of een ander soort."
+        "x-scatter": "Punten hebben een getal op de x-as nodig, en deze kolom is dat niet. Kies een andere kolom of een ander soort.",
+        "x-empty": "Geen enkele rij heeft een getal in de kolom van de x-as, dus er zijn geen punten om te tekenen. Kies een andere kolom voor de x-as."
       },
       "altLine": "Lijngrafiek van {y} over {x}, {lines} lijnen",
       "altBar": "Staafgrafiek van {value} voor elke {category}",
       "altScatter": "Spreidingsgrafiek van {y} tegen {x}",
       "cappedRows": "De grafiek tekent de eerste {drawn} van {total} rijen.",
+      "thinned": "Er zijn meer rijen dan pixels, dus elke pixelkolom toont zijn uiterste waarden: geen enkele piek ontbreekt.",
       "cappedLines": "De grafiek tekent de eerste {drawn} van {total} lijnen.",
       "cappedBars": "De grafiek tekent de eerste {drawn} van {total} staven.",
       "failed": "De grafiek kon niet worden getekend.",

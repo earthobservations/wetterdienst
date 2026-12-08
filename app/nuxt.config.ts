@@ -201,6 +201,9 @@ export default defineNuxtConfig({
     // `NUXT_PLACES_E2E=1`, set by the end-to-end suite for its own server only: `GET /_search/places?probe=1` then says where the server would send its
     // requests, which the suite checks to be its stand-in before it runs, so that no test can reach komoot's server (`tests/e2e/global-setup.ts`).
     placesE2e: '',
+    // The day of the app release the build is of, `YYYY-MM-DD`, for the `<lastmod>` of the app's own pages in the sitemap (GH-4667). Set by the
+    // build (`modules/app-release.ts`, from `CHANGELOG_APP.md`) where it can be backed; `NUXT_APP_LASTMOD` sets it at run time; empty: no `lastmod`.
+    appLastmod: '',
     public: {
       // The address the app is reached at, for what names the pages to the outside: the canonical link and `og:url` of
       // each page, the sitemap and `robots.txt` (`shared/utils/seo.ts`, GH-3497). Public, because the page writes the

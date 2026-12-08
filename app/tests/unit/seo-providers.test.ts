@@ -319,12 +319,14 @@ describe('the route of sitemap.xml', () => {
     vi.resetModules()
   })
 
-  async function serve(backend: () => Promise<Response>) {
+  async function serve(backend: () => Promise<Response>, docs: unknown[] = []) {
     // a list of its own: the process keeps the one it has read
     vi.resetModules()
     const headers: Record<string, string> = {}
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.stubGlobal('defineEventHandler', (handler: unknown) => handler)
+    // the pages of the documentation: their list is tests/unit/seo-docs.test.ts; none here unless one is given
+    vi.stubGlobal('useStorage', () => ({ getItem: async () => docs.length > 0 ? docs : null }))
     vi.stubGlobal('useRuntimeConfig', () => ({ public: { siteUrl: 'https://weather.example.org' }, apiBase: 'http://backend.test/api' }))
     vi.stubGlobal('setResponseHeader', (_event: unknown, name: string, value: string) => {
       headers[name] = value
@@ -335,12 +337,16 @@ describe('the route of sitemap.xml', () => {
   }
 
   it('has a page for each provider of the backend, so a provider it gains is in it with no edit', async () => {
-    const { body, headers } = await serve(ok)
+    const home = { route: '/docs', title: 'Documentation', seoTitle: 'Documentation', description: 'The documentation.' }
+    const { body, headers } = await serve(ok, [home])
 
-    expect(body).toBe(sitemapXml('https://weather.example.org', providerIds(PROVIDERS)))
-    expect(locs(body)).toHaveLength(SEO_ROUTES.length + PROVIDERS.length)
+    expect(body).toBe(sitemapXml('https://weather.example.org', providerIds(PROVIDERS), { docs: [home] }))
+    expect(locs(body)).toHaveLength(SEO_ROUTES.length + PROVIDERS.length + 1)
     expect(locs(body)).toContain('https://weather.example.org/providers/dwd')
     expect(headers['cache-control']).toBe('public, max-age=3600')
+
+    // a list of the documentation that could not be read is asked for again soon, as the backend's is (GH-4667)
+    expect((await serve(ok)).headers['cache-control']).toBe('public, max-age=60')
 
     const more = await serve(() => Promise.resolve(providersAnswer([...PROVIDERS, { ...PROVIDERS[0], provider: 'newcomer' }])))
     expect(locs(more.body)).toContain('https://weather.example.org/providers/newcomer')

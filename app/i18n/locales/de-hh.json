@@ -285,6 +285,7 @@
     "title": "Wetterdienst – apen Wedder- un Klimadaten vun nationale Wedderdeenste",
     "description": "Apen Wedder- un Klimadaten vun nationale Wedderdeenste in een Format: Explorer, Wedderutsicht, Klimastrepen, REST-API un MCP-Server. Apen Quelltext un gratis.",
     "noscript": "Wetterdienst bruukt JavaScript, üm Daten to wiesen.",
+    "imageAlt": "Wetterdienst: dat Logo vun de App, veer Kacheln mit Sünn, Regen, Wind un Thermometer, daneven de Namen vun Wederdeensten as DWD, NOAA, Météo-France un MeteoSwiss",
     "providerDescription": "{provider} bi Wetterdienst: {kinds}, mit Lizenz un Quellenangaav. In'n Explorer oder över de REST-API opmaken.",
     "kinds": {
       "observation": "Meetweerten",
@@ -1787,7 +1788,7 @@
     "loadingDatasets": "De Datensätz warrt lest …",
     "nothingMatches": "Nix passt.",
     "editorLabel": "SQL-Afraag",
-    "editorHint": "{keys} föhrt de Afraag ut. Strg+Leertast maakt de Vörslääg apen, Esc maakt se to. Mit Tab verlettst du den Editor.",
+    "editorHint": "{keys} föhrt de Afraag ut. Strg+Leertast maakt de Vörslääg apen, Esc maakt se to. Tab nimmt en Vörslag an oder rückt in; üm den Editor to verlaten, Esc drücken un denn Tab.",
     "run": "Utföhren",
     "runHint": "Afraag utföhren ({keys})",
     "planOnly": "Plan",
@@ -1885,12 +1886,14 @@
         "shape": "Dit Ergebnis hett keen Diagramm. Een Diagramm bruukt een Tied oder een Datum (oder een eerste Spalt mit hele Tahlen, to'n Bispill een Johr) un Tahlen, een Text un een Tahl oder twee Tahlen.",
         "no-y": "Söök mindestens een Spalt mit Tahlen för de y-Achs ut.",
         "x-line": "Lien bruukt een Tied, een Datum oder een Tahl op de x-Achs, un disse Spalt is nix dorvun. Söök een anner Spalt oder Balken ut.",
-        "x-scatter": "Punkten bruukt een Tahl op de x-Achs, un disse Spalt is keen. Söök een anner Spalt oder een annern Typ ut."
+        "x-scatter": "Punkten bruukt een Tahl op de x-Achs, un disse Spalt is keen. Söök een anner Spalt oder een annern Typ ut.",
+        "x-empty": "Keen Reeg hett in de Spalt vun de x-Achs en Tahl, dat gifft also keen Punkten to tekenen. Söök en anner Spalt för de x-Achs ut."
       },
       "altLine": "Liendiagramm vun {y} över {x}, {lines} Lien",
       "altBar": "Balkendiagramm vun {value} för elk {category}",
       "altScatter": "Streudiagramm vun {y} gegen {x}",
       "cappedRows": "Dat Diagramm tekent de eersten {drawn} vun {total} Reegen.",
+      "thinned": "Dat gifft mehr Reegen as Pixels; elk Pixelspalt wiest dorüm ehr Extremwerte, keen Utslag fehlt.",
       "cappedLines": "Dat Diagramm tekent de eersten {drawn} vun {total} Lien.",
       "cappedBars": "Dat Diagramm tekent de eersten {drawn} vun {total} Balken.",
       "failed": "Dat Diagramm leet sik nich tekenen.",

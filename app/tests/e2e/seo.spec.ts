@@ -49,15 +49,160 @@ test.describe('the shell', () => {
     expect(html).toMatch(/<meta name="description" content="[^"]+">/)
     expect(html).toContain(`href="${HOST}/about"`)
     expect(html).toContain('<meta property="og:title" content="Über uns - Wetterdienst">')
-    expect(html).toContain('<meta name="twitter:card" content="summary">')
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">')
+    expect(html).toContain(`<meta property="og:image" content="${HOST}/og-image.png">`)
+    expect(html).toContain('<meta property="og:image:width" content="1200">')
     expect(html).toContain('<noscript>')
     expect(html).toContain('<html lang="de"')
+  })
+
+  test('serves the image of the link preview, as the 1200 x 630 PNG its tags declare', async ({ request }) => {
+    const response = await request.get('/og-image.png')
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toContain('image/png')
+    const bytes = await response.body()
+    // the IHDR chunk: width and height as 32-bit numbers after the 8-byte signature and the chunk's length and name
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630])
   })
 
   test('asks for the widget to be left out of the index, by tag and by header', async ({ request }) => {
     const response = await request.get('/widget')
     expect(response.headers()['x-robots-tag']).toBe('noindex')
     expect(await response.text()).toContain('<meta name="robots" content="noindex">')
+  })
+})
+
+// The documentation and the structured data (GH-4667): every page of the documentation is in the sitemap and says its own canonical link, and the
+// structured data the shell carries parses and is under the policy the page is sent with.
+test.describe('the documentation and the structured data', () => {
+  const GOOGLEBOT = { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' }
+
+  function jsonLd(html: string): any[] {
+    return [...html.matchAll(/<script [^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]!))
+  }
+
+  test('lists every page of the documentation in the sitemap, once, with no query string', async ({ request }) => {
+    const body = await (await request.get('/sitemap.xml')).text()
+    const locs = [...body.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]!)
+
+    expect(locs).toContain(`${HOST}/docs`)
+    expect(locs).toContain(`${HOST}/docs/usage/python-api`)
+    const docs = locs.filter(loc => loc.startsWith(`${HOST}/docs`))
+    expect(docs.length).toBeGreaterThan(200)
+    // the pages the documentation lists in llms.txt, one for each, are the pages of the sitemap: the Web app's among them (GH-4672), and the old one of the web app is not
+    const listed = [...(await (await request.get('/llms.txt')).text()).split('\n## Source')[0]!.matchAll(/^- \[[^\]]+\]\(https?:\/\/[^/]+(\/docs[^)]*?)(?:\.md)?\)/gm)].map(match => match[1]!)
+    expect(docs.map(loc => loc.slice(HOST.length)).toSorted()).toEqual([...new Set(listed)].toSorted())
+    for (const page of ['web-app', 'web-app/forecast', 'web-app/heavy-rainfall', 'web-app/run-your-own'])
+      expect(locs).toContain(`${HOST}/docs/${page}`)
+    expect(locs).not.toContain(`${HOST}/docs/usage/app`)
+    expect(new Set(locs).size).toBe(locs.length)
+    expect(locs.filter(loc => loc.includes('?') || loc.endsWith('.html') || loc.endsWith('.md'))).toEqual([])
+  })
+
+  test('gives a page of the documentation its own title, description, canonical link and og:url, with no query', async ({ request }) => {
+    const html = await (await request.get('/docs/usage/python-api?utm_source=x#section', { headers: GOOGLEBOT })).text()
+
+    expect(html).toContain('<title>Python API - Wetterdienst</title>')
+    expect(html).toContain(`rel="canonical" href="${HOST}/docs/usage/python-api">`)
+    expect(html).toContain(`<meta property="og:url" content="${HOST}/docs/usage/python-api">`)
+    expect(html).toMatch(/<meta name="description" content="[^"]+">/)
+  })
+
+  test('tells a path of the documentation that is no page as the site, with no canonical link', async ({ request }) => {
+    const html = await (await request.get('/docs/no-such-page', { headers: GOOGLEBOT })).text()
+
+    expect(html).not.toContain('rel="canonical"')
+  })
+
+  test('carries WebSite, SoftwareApplication and Organization on the home page, with the nonce of the policy', async ({ request }) => {
+    const response = await request.get('/', { headers: GOOGLEBOT })
+    const html = await response.text()
+    const [graph] = jsonLd(html)
+
+    expect(graph['@context']).toBe('https://schema.org')
+    const nodes = Object.fromEntries(graph['@graph'].map((node: any) => [node['@type'], node]))
+    expect(Object.keys(nodes).sort()).toEqual(['Organization', 'SoftwareApplication', 'WebSite'])
+    expect(nodes.WebSite.url).toBe(`${HOST}/`)
+    expect(nodes.SoftwareApplication.operatingSystem).toBe('Web')
+    expect(nodes.SoftwareApplication.offers.price).toBe('0')
+    expect(nodes.SoftwareApplication.sameAs).toEqual(['https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst/'])
+    // the policy is not loosened for it: the nonce it names is the one on the script, and `'unsafe-inline'` is not in `script-src`
+    const nonce = response.headers()['content-security-policy']!.match(/'nonce-([^']+)'/)?.[1]
+    expect(html).toContain(`<script nonce="${nonce}" type="application/ld+json" data-path="/">`)
+    expect(response.headers()['content-security-policy']).not.toMatch(/script-src[^;]*'unsafe-inline'/)
+  })
+
+  test('carries a BreadcrumbList on a page of the documentation, from the home page to the page', async ({ request }) => {
+    const [graph] = jsonLd(await (await request.get('/docs/usage/python-api', { headers: GOOGLEBOT })).text())
+    const [list] = graph['@graph']
+
+    expect(list['@type']).toBe('BreadcrumbList')
+    expect(list.itemListElement.map((item: any) => item.position)).toEqual(list.itemListElement.map((_: unknown, index: number) => index + 1))
+    expect(list.itemListElement[0]).toMatchObject({ name: 'Home', item: `${HOST}/` })
+    expect(list.itemListElement[1]).toMatchObject({ name: 'Documentation', item: `${HOST}/docs` })
+    expect(list.itemListElement.at(-1)).toMatchObject({ name: 'Python API', item: `${HOST}/docs/usage/python-api` })
+  })
+
+  test('shows no violation of the policy for the structured data in a browser, and the page keeps its canonical link', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    const violations: string[] = []
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        ;(window as unknown as { __violations: string[] }).__violations = [...((window as unknown as { __violations?: string[] }).__violations ?? []), event.violatedDirective]
+      })
+    })
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    violations.push(...await page.evaluate(() => (window as unknown as { __violations?: string[] }).__violations ?? []))
+
+    expect(violations).toEqual([])
+    expect(await page.locator('script[type="application/ld+json"]').count()).toBe(1)
+    // and the page has taken over from the shell with its one canonical link
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${HOST}/`)
+  })
+
+  test('is taken over by the page of the documentation with one canonical link and og:url, and the title the server sent', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    const html = await (await page.request.get('/docs/usage/python-api', { headers: { cookie: 'wd_lang=en' } })).text()
+    const sent = /<title>([^<]*)<\/title>/.exec(html)![1]!
+
+    await page.goto('/docs/usage/python-api?utm_source=x')
+    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('heading', { level: 1, name: 'Python API' })).toBeVisible()
+
+    expect(sent).toBe('Python API - Wetterdienst')
+    await expect(page).toHaveTitle(sent)
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${HOST}/docs/usage/python-api`)
+    await expect(page.locator('meta[property="og:url"]')).toHaveCount(1)
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${HOST}/docs/usage/python-api`)
+    await expect(page.locator('meta[name="description"]')).toHaveCount(1)
+    // the structured data is the shell's, for this path
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1)
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveAttribute('data-path', '/docs/usage/python-api')
+  })
+
+  test('leaves one canonical link, one og:url and no structured data of the page before after a move from the home page to a page of the documentation', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+
+    await page.goto('/')
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(1)
+
+    await page.locator('a[href="/docs"]:visible').first().click()
+    await page.waitForURL('**/docs')
+    await expect(page.getByRole('heading', { level: 1, name: 'Wetterdienst' })).toBeVisible()
+
+    await expect(page).toHaveTitle('Documentation - Wetterdienst')
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(1)
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${HOST}/docs`)
+    await expect(page.locator('meta[property="og:url"]')).toHaveCount(1)
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', `${HOST}/docs`)
+    // the home page's graph does not stay on a page it does not describe
+    await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0)
   })
 })
 
@@ -72,10 +217,15 @@ const TAGS = [
   'meta[property="og:url"]',
   'meta[property="og:locale"]',
   'meta[property="og:image"]',
+  'meta[property="og:image:type"]',
+  'meta[property="og:image:width"]',
+  'meta[property="og:image:height"]',
+  'meta[property="og:image:alt"]',
   'meta[name="twitter:card"]',
   'meta[name="twitter:title"]',
   'meta[name="twitter:description"]',
   'meta[name="twitter:image"]',
+  'meta[name="twitter:image:alt"]',
 ]
 
 test.describe('the page taking the tags over', () => {

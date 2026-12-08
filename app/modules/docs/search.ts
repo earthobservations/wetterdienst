@@ -114,9 +114,10 @@ export function searchIndexOf(pages: readonly IndexedPage[]): SearchIndex {
 /**
  * The title each page is shown by in the search and in `llms.txt`: its own where no other page is titled so, else the titles of the pages above
  * it in the navigation (nearest last) added until it is told from every other (25 pages are titled `hourly`: `AEMET / Observation / hourly`).
- * `parents` is the route of each page to the route of the page above it.
+ * `parents` is the route of each page to the route of the page above it. A page that has none and stands in a part of the documentation (`sections`, the part
+ * of each such page) has the part before its title where it is needed: `Radar` of the Web app is `Web app / Radar` where the Data's page of the DWD radar is `DWD / Radar`.
  */
-export function qualifiedTitles(pages: ReadonlyArray<{ route: string, title: string }>, parents: ReadonlyMap<string, string>): Map<string, string> {
+export function qualifiedTitles(pages: ReadonlyArray<{ route: string, title: string }>, parents: ReadonlyMap<string, string>, sections: ReadonlyMap<string, string> = new Map()): Map<string, string> {
   const own = new Map(pages.map(page => [page.route, page.title]))
   // the titles from the top of the navigation down to the page
   const chains = new Map<string, string[]>()
@@ -127,6 +128,9 @@ export function qualifiedTitles(pages: ReadonlyArray<{ route: string, title: str
       seen.add(route)
       chain.unshift(own.get(route)!)
     }
+    const section = sections.get(page.route)
+    if (section && !parents.has(page.route) && section !== page.title)
+      chain.unshift(section)
     chains.set(page.route, chain)
   }
   const depth = new Map(pages.map(page => [page.route, 0]))

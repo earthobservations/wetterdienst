@@ -2,6 +2,7 @@
 // called and described as, which one stays out of the index, and the sitemap and robots.txt that follow from that.
 // One list for the browser (`app/app.vue`, the tags of the page the visitor is on), the server (`server/plugins/
 // seo-head.ts`, the tags of the HTML a crawler that runs no script gets, and the two files), and the tests.
+import type { SeoDocsPage } from './docs-pages'
 
 /**
  * The origin the hosted instance answers on. It is the default of `runtimeConfig.public.siteUrl`
@@ -9,6 +10,31 @@
  * its robots.txt name itself and not the hosted one.
  */
 export const DEFAULT_SITE_URL = 'https://wetterdienst.eobs.org'
+
+/**
+ * The profiles of the project elsewhere, which the structured data of the home page names as `sameAs` (GH-4667). The one place to add
+ * another (LinkedIn, when the maintainer gives its address); each must be an address of the project's own, not a page that mentions it.
+ */
+export const SAME_AS: readonly string[] = [
+  'https://github.com/earthobservations/wetterdienst',
+  'https://pypi.org/project/wetterdienst/',
+]
+
+/** The people behind the software, as its licence names them: `Copyright (c) 2018 - 2024 earthobservations` */
+export const ORGANIZATION = { name: 'earthobservations', url: 'https://github.com/earthobservations' } as const
+
+/** The licence of the software, as the repository states it (`LICENSE.md`, MIT; the app's licence is the library's) */
+export const LICENSE_URL = 'https://github.com/earthobservations/wetterdienst/blob/main/LICENSE.md'
+
+/**
+ * The image a link preview shows (GH-4667): `public/og-image.png`, 1200 x 630 px (the 1.91:1 that Facebook, LinkedIn, Slack and the
+ * large card of X show whole), drawn from the app's icon by `scripts/gen-og-image.mjs`. `tests/unit/head-icons.test.ts` holds the file
+ * to this size.
+ */
+export const OG_IMAGE = { path: '/og-image.png', width: 1200, height: 630 } as const
+
+/** The key of the catalog of the image's alternative text */
+export const OG_IMAGE_ALT_KEY = 'seo.imageAlt'
 
 export interface SeoRoute {
   /** The path of the page, which is also the path of its canonical link and of its entry in the sitemap */
@@ -138,6 +164,42 @@ export function findProvider(path: string, providers: readonly SeoProvider[]): S
   return id === undefined ? undefined : providers.find(provider => provider.provider === id)
 }
 
+/**
+ * The page of the documentation a path is (GH-4667): `/docs`, or `/docs/usage/python-api`. Exactly as the build wrote the route:
+ * the documentation's routes are case-sensitive (`queryCollection('docs').path()`), so `/docs/Usage` is no page and has no canonical
+ * link, as a path of the router that no page of the index is.
+ *
+ * @param path A request path
+ * @param pages The pages of the documentation (`docs-pages.json`), none if the build has none
+ * @returns The page, or `undefined` for a path that is not one of them
+ */
+export function findDocsPage(path: string, pages: readonly SeoDocsPage[]): SeoDocsPage | undefined {
+  const wanted = normalizePath(path)
+  return wanted === '/docs' || wanted.startsWith('/docs/') ? pages.find(page => page.route === wanted) : undefined
+}
+
+/**
+ * The pages above a page of the documentation, from the top: the home of the documentation, then the pages whose own toctrees lead
+ * to it, and the page itself last.
+ *
+ * @param page A page of the documentation
+ * @param pages The pages of the documentation
+ * @returns The chain, the home first. A page that no toctree names is the home, then itself: the home is above every page
+ */
+export function docsTrail(page: SeoDocsPage, pages: readonly SeoDocsPage[]): SeoDocsPage[] {
+  const byRoute = new Map(pages.map(entry => [entry.route, entry]))
+  const chain: SeoDocsPage[] = [page]
+  const seen = new Set([page.route])
+  for (let route = page.parent; route && byRoute.has(route) && !seen.has(route); route = byRoute.get(route)!.parent) {
+    seen.add(route)
+    chain.unshift(byRoute.get(route)!)
+  }
+  const home = byRoute.get('/docs')
+  if (home && chain[0] !== home)
+    chain.unshift(home)
+  return chain
+}
+
 /** The ids of a list the backend answered, those that can be paths, in the order of the list. */
 export function providerIds(providers: readonly SeoProvider[]): string[] {
   return providers.map(provider => provider.provider).filter(id => PROVIDER_ID.test(id))
@@ -243,18 +305,38 @@ export function escapeXml(text: string): string {
     .replaceAll('\'', '&apos;')
 }
 
+/** A day as the sitemap protocol writes it (W3C date, `YYYY-MM-DD`); anything else is no date and is left out */
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+export interface SitemapOptions {
+  /** The pages of the documentation (`docs-pages.json`), each with its own `lastmod` where the build could back one */
+  docs?: readonly SeoDocsPage[]
+  /** The day of the app's release this build is of (`modules/app-release.ts`), for the pages of the app itself: not the providers', whose text the backend's list makes */
+  appLastmod?: string
+}
+
 /**
- * The sitemap of the indexed pages (https://www.sitemaps.org/protocol.html): their canonical URLs, nothing else. No
- * `lastmod`, `changefreq` or `priority`, which the app has no true value for.
+ * The sitemap of the indexed pages (https://www.sitemaps.org/protocol.html): their canonical URLs, each once, and a `lastmod` where
+ * there is a date to back it (GH-4667): the app's own pages have the day of the release the build is of, a page of the documentation
+ * the day of the last commit of its source and of the files it includes (none for a page whose text the code generates), and a provider's page none, since the backend's list makes it. No `changefreq` or
+ * `priority`, which the app has no true value for.
  *
  * @param siteUrl The `siteUrl` of the runtime configuration
  * @param providers The ids of the providers of the backend, each with a page of its own (`providerIds`); none if the
  * list is not known, which leaves the fixed pages
+ * @param options The pages of the documentation, and the day of the app's release
  * @returns The XML document
  */
-export function sitemapXml(siteUrl: unknown, providers: readonly string[] = []): string {
-  const paths = [...SEO_ROUTES.map(route => route.path), ...providers.filter(id => PROVIDER_ID.test(id)).map(providerPath)]
-  const urls = paths.map(path => `  <url><loc>${escapeXml(`${siteOrigin(siteUrl)}${path}`)}</loc></url>`)
+export function sitemapXml(siteUrl: unknown, providers: readonly string[] = [], options: SitemapOptions = {}): string {
+  const appDay = options.appLastmod && DAY.test(options.appLastmod) ? options.appLastmod : undefined
+  const entries: { path: string, lastmod?: string }[] = [
+    ...SEO_ROUTES.map(route => ({ path: route.path, lastmod: appDay })),
+    ...providers.filter(id => PROVIDER_ID.test(id)).map(id => ({ path: providerPath(id) })),
+    ...(options.docs ?? []).map(page => ({ path: page.route, lastmod: page.lastmod && DAY.test(page.lastmod) ? page.lastmod : undefined })),
+  ]
+  const seen = new Set<string>()
+  const urls = entries.filter(entry => !seen.has(entry.path) && !!seen.add(entry.path)).map(({ path, lastmod }) =>
+    `  <url><loc>${escapeXml(`${siteOrigin(siteUrl)}${path}`)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`)
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

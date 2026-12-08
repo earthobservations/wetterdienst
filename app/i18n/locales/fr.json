@@ -285,6 +285,7 @@
     "title": "Wetterdienst – données météorologiques et climatiques ouvertes des services météorologiques nationaux",
     "description": "Données météorologiques et climatiques ouvertes des services météorologiques nationaux, dans un seul format : explorateur, prévisions, bandes climatiques, API REST et serveur MCP. Libre et gratuit.",
     "noscript": "Wetterdienst a besoin de JavaScript pour afficher les données.",
+    "imageAlt": "Wetterdienst : le logo de l'application, quatre carreaux avec un soleil, de la pluie, du vent et un thermomètre, à côté des noms de services météorologiques comme DWD, NOAA, Météo-France et MeteoSwiss",
     "providerDescription": "{provider} dans Wetterdienst : {kinds}, avec licence et mention de la source. Ouvrir dans l'Explorateur ou l'API REST.",
     "kinds": {
       "observation": "mesures",
@@ -1787,7 +1788,7 @@
     "loadingDatasets": "Lecture des jeux de données…",
     "nothingMatches": "Rien ne correspond.",
     "editorLabel": "Requête SQL",
-    "editorHint": "{keys} exécute la requête. Ctrl+Espace ouvre les suggestions et Échap les ferme. Tab quitte l'éditeur.",
+    "editorHint": "{keys} exécute la requête. Ctrl+Espace ouvre les suggestions et Échap les ferme. Tab accepte une suggestion ou indente ; pour quitter l'éditeur, appuie sur Échap, puis sur Tab.",
     "run": "Exécuter",
     "runHint": "Exécuter la requête ({keys})",
     "planOnly": "Plan",
@@ -1885,12 +1886,14 @@
         "shape": "Ce résultat n'a pas de graphique. Un graphique demande un temps ou une date (ou une première colonne d'entiers, comme une année) et des nombres, un texte et un nombre, ou deux nombres.",
         "no-y": "Choisis au moins une colonne de nombres pour l'axe y.",
         "x-line": "Les lignes demandent un temps, une date ou un nombre sur l'axe x, ce que cette colonne n'est pas. Choisis une autre colonne ou des barres.",
-        "x-scatter": "Les points demandent un nombre sur l'axe x, ce que cette colonne n'est pas. Choisis une autre colonne ou un autre type."
+        "x-scatter": "Les points demandent un nombre sur l'axe x, ce que cette colonne n'est pas. Choisis une autre colonne ou un autre type.",
+        "x-empty": "Aucune ligne n'a de nombre dans la colonne de l'axe x, il n'y a donc aucun point à dessiner. Choisis une autre colonne pour l'axe x."
       },
       "altLine": "Graphique en lignes de {y} selon {x}, {lines} lignes",
       "altBar": "Graphique en barres de {value} pour chaque {category}",
       "altScatter": "Nuage de points de {y} selon {x}",
       "cappedRows": "Le graphique dessine les {drawn} premières lignes sur {total}.",
+      "thinned": "Il y a plus de lignes que de pixels : chaque colonne de pixels montre donc ses valeurs extrêmes, aucun pic ne manque.",
       "cappedLines": "Le graphique dessine les {drawn} premières lignes de courbe sur {total}.",
       "cappedBars": "Le graphique dessine les {drawn} premières barres sur {total}.",
       "failed": "Le graphique n'a pas pu être dessiné.",

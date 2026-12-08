@@ -12,7 +12,8 @@ on:
       - 'app/package.json'
       - 'app/pnpm-lock.yaml'
       # the documentation (GH-3419): the image generates the pages the code makes (the `docs` stage of docker/app.Dockerfile) and converts
-      # every page, so what those read is in the filter
+      # every page, so what those read is in the filter; CHANGELOG_APP.md is the date of the release the app's pages carry in the sitemap, and
+      # `app/**` holds the script that writes the dates of the documentation's pages (`app/scripts/docs-dates.mjs`, GH-4667)
       - 'docs/**'
       - 'src/**'
       - 'pyproject.toml'
@@ -20,6 +21,7 @@ on:
       - 'README.md'
       - 'LICENSE.md'
       - 'CHANGELOG.md'
+      - 'CHANGELOG_APP.md'
       - '.github/workflows/docker-publish-app.yml'
 
   # Allow job to be triggered manually.
@@ -43,10 +45,18 @@ jobs:
     # holds the concurrency group against every later push to the branch
     timeout-minutes: 30
     steps:
+      # the whole history, which the dates of the documentation's pages are read from (the next step)
       - name: Acquire sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # The image has no `.git` (`.dockerignore`), so the day each file of the documentation was last committed goes into the build context as a
+      # file, which `docker/app.Dockerfile` copies and the build reads for the `<lastmod>` of the pages in the sitemap (GH-4667). The script is the
+      # code of the build itself (`app/modules/docs/dates.mjs`) and fails where there is no history to read, so an image is not built without it.
+      - name: Write the dates of the documentation
+        run: node app/scripts/docs-dates.mjs
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -223,10 +233,18 @@ jobs:
       packages: write
 
     steps:
+      # the whole history, which the dates of the documentation's pages are read from (the next step)
       - name: Acquire sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # The image has no `.git` (`.dockerignore`), so the day each file of the documentation was last committed goes into the build context as a
+      # file, which `docker/app.Dockerfile` copies and the build reads for the `<lastmod>` of the pages in the sitemap (GH-4667). The script is the
+      # code of the build itself (`app/modules/docs/dates.mjs`) and fails where there is no history to read, so an image is not built without it.
+      - name: Write the dates of the documentation
+        run: node app/scripts/docs-dates.mjs
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

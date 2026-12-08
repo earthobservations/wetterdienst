@@ -2,6 +2,7 @@ import { pickRequestLocale } from '../../shared/utils/language'
 import { LANGUAGE_COOKIE } from '../../shared/utils/locales'
 import { providerIdOfPath } from '../../shared/utils/seo'
 import { useApiBase } from '../utils/apiBase'
+import { loadDocsPages } from '../utils/seoDocs'
 import { applySeoHead, requestPath, seoHead } from '../utils/seoHead'
 import { loadProviders } from '../utils/seoProviders'
 
@@ -19,12 +20,17 @@ import { loadProviders } from '../utils/seoProviders'
 // The page of a provider (`/providers/dwd`) is told by its provider, which the backend's list says (GH-4119,
 // `server/utils/seoProviders.ts`): a request for such a path reads the list, held in the process, and no other
 // request asks for it. Where the list is not known the path is told as the site, as an id that is not in it is.
+//
+// The page of the documentation (`/docs/usage/python-api`, GH-4667) is told by the build's own list of its pages
+// (`server/utils/seoDocs.ts`): its title, description and a canonical link of its own, and its place in the site as structured data.
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('render:html', async (html, { event }) => {
     const locale = pickRequestLocale(getCookie(event, LANGUAGE_COOKIE), getRequestHeader(event, 'accept-language'))
     const path = requestPath(event.path)
     const providers = providerIdOfPath(path) === undefined ? [] : await loadProviders(useApiBase())
-    const head = seoHead(path, locale, useRuntimeConfig(event).public.siteUrl, providers)
+    // the pages of the documentation are told by the list the build of the documentation wrote (GH-4667); no other path reads it
+    const docs = path === '/docs' || path.startsWith('/docs/') ? await loadDocsPages() : []
+    const head = seoHead(path, locale, useRuntimeConfig(event).public.siteUrl, providers, docs)
 
     applySeoHead(html, head)
     // the language of the page depends on the cookie and on the header

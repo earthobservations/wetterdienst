@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ContentSurroundLink } from '@nuxt/ui'
+import { canonicalUrl } from '#shared/utils/seo'
 
 // A page of the documentation (GH-3419): a file of `../docs`, converted by `modules/docs` and rendered by Nuxt Content. The navigation is
 // the toctrees of `docs/` (`/docs-navigation.json`: the captions of the root's toctrees are its groups), the table of contents the page's
@@ -99,8 +100,25 @@ const titleId = computed(() => page.value?.titleId)
 // reader is taken to the heading the page's `aliases` name for it, as to any anchor (the router does not scroll on a first load)
 useRevealHash({ auto: true, fallback: id => page.value?.aliases?.[id] })
 
-useHead({ title: () => page.value?.title ?? 'Documentation' })
-useSeoMeta({ description: () => page.value?.description })
+// what the server's shell says of the page (`server/utils/seoHead.ts`, from the build's list of pages, GH-4667), which the script says again: the title
+// that is told from the other pages' (`hourly` is the title of 25 of them), its description, and a canonical link and `og:url` of its own, the page's
+// path with no query, no fragment and no `.html`
+const config = useRuntimeConfig()
+const seoTitle = computed(() => page.value?.seoTitle ?? page.value?.title ?? 'Documentation')
+const seoDescription = computed(() => page.value?.seoDescription ?? page.value?.description)
+const canonical = computed(() => page.value ? canonicalUrl(config.public.siteUrl, path.value) : undefined)
+useHead(() => ({
+  title: seoTitle.value,
+  link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
+}))
+useSeoMeta({
+  description: seoDescription,
+  ogTitle: () => `${seoTitle.value} - Wetterdienst`,
+  ogDescription: seoDescription,
+  ogUrl: canonical,
+  twitterTitle: () => `${seoTitle.value} - Wetterdienst`,
+  twitterDescription: seoDescription,
+})
 
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
 const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }

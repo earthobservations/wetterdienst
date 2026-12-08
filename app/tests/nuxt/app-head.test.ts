@@ -69,11 +69,14 @@ describe('the head of the page', { timeout: 15_000 }, () => {
     expect(metaContent('meta[property="og:type"]')).toEqual(['website'])
     expect(metaContent('meta[property="og:site_name"]')).toEqual(['Wetterdienst'])
     expect(metaContent('meta[property="og:locale"]')).toEqual(['en_GB'])
-    expect(metaContent('meta[property="og:image"]')).toEqual([`${SITE}/apple-touch-icon.png`])
-    expect(metaContent('meta[name="twitter:card"]')).toEqual(['summary'])
+    expect(metaContent('meta[property="og:image"]')).toEqual([`${SITE}/og-image.png`])
+    expect(metaContent('meta[property="og:image:width"]')).toEqual(['1200'])
+    expect(metaContent('meta[property="og:image:height"]')).toEqual(['630'])
+    expect(metaContent('meta[property="og:image:alt"]')).toEqual(['Wetterdienst: the app\'s logo, four tiles with a sun, rain, wind and a thermometer, next to the names of weather services such as DWD, NOAA, Météo-France and MeteoSwiss'])
+    expect(metaContent('meta[name="twitter:card"]')).toEqual(['summary_large_image'])
     expect(metaContent('meta[name="twitter:title"]')).toEqual(['About - Wetterdienst'])
     expect(metaContent('meta[name="twitter:description"]')).toEqual(['About the open-source project Wetterdienst and the people who maintain it.'])
-    expect(metaContent('meta[name="twitter:image"]')).toEqual([`${SITE}/apple-touch-icon.png`])
+    expect(metaContent('meta[name="twitter:image"]')).toEqual([`${SITE}/og-image.png`])
   })
 
   it('is in the language of the visitor', async () => {

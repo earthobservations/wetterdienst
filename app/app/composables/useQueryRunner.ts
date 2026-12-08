@@ -19,6 +19,7 @@ import { readSql, UnreadableQuery } from '~/utils/query-sql'
 import { stationsColumns, valuesColumns, wideRows } from '~/utils/query-tables'
 import { validateQuery } from '~/utils/query-validator'
 import { backendFailure, failureOfError } from '~/utils/request-error'
+import { sumsUp } from '~/utils/value-details'
 
 // From the text of a query to its result (GH-4554), in the steps the page shows as its plan:
 //
@@ -85,6 +86,9 @@ class EngineStartError extends Error {}
 
 const ACTIVE: Phase[] = ['starting', 'planning', 'stations', 'fetching', 'loading', 'running']
 
+/** The rows of a result the chart reads at a time: a run that begins meanwhile waits for this many */
+const CHART_CHUNK = 100_000
+
 export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key: string) => Promise<void>, ensureStations: (key: string, datasets: readonly string[]) => Promise<Station[]>) {
   const { t } = useI18n()
   const limits = useServerLimits()
@@ -103,6 +107,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
   const answerWarnings = shallowRef<string[]>([])
   /** The units of the parameters of the wide tables the last run read, by name (a name two datasets have in two units is left out): for the chart's axes */
   const units = shallowRef<Record<string, string>>({})
+  /** The names of the parameters of those tables that are a sum over their interval (a name two datasets disagree on is left out): what makes a chart bars */
+  const sums = shallowRef<string[]>([])
   const busy = computed(() => ACTIVE.includes(phase.value))
 
   let engine: Promise<QueryEngine> | null = null
@@ -298,6 +304,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
       result.value = { ...answered, fetchMs, runMs: performance.now() - runStart }
       credits.value = creditsOf(analysis, answers)
       units.value = unitsOf(analysis, catalog.value)
+      sums.value = sumsOf(analysis, catalog.value)
       answerWarnings.value = [...new Set(notes)]
       phase.value = 'idle'
     }
@@ -317,15 +324,27 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
   }
 
   /**
-   * The first rows of the last result, more than the table shows, for the chart: read from the result DuckDB holds, nothing is fetched.
-   * Null where the result it was asked for is no longer the page's.
+   * The first `limit` rows of the last result, more than the table shows, for the chart: read from the result DuckDB holds, nothing is
+   * fetched. They are read in chunks, each asked for after the one before has come, so that a run or a cancel that comes meanwhile waits for
+   * one chunk and not for them all; and a run that begins, or a result that is no longer the page's, ends the reading (null).
    */
   async function chartRows(limit: number): Promise<Record<string, unknown>[] | null> {
     const asked = result.value
+    const mine = generation
+    const stillMine = () => result.value === asked && generation === mine
     if (!started || !asked)
       return null
-    const rows = await started.rows(limit)
-    return result.value === asked ? rows : null
+    const rows: Record<string, unknown>[] = []
+    while (rows.length < limit) {
+      const chunk = await started.rows(Math.min(CHART_CHUNK, limit - rows.length), undefined, rows.length)
+      if (!stillMine())
+        return null
+      for (const row of chunk)
+        rows.push(row)
+      if (!chunk.length)
+        break
+    }
+    return rows
   }
 
   /** DuckDB's SUMMARIZE of the last result: a row for each column. Asked for when the Columns view is opened, not at every run */
@@ -360,7 +379,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
     started?.close().catch(() => {})
   })
 
-  return { phase, detail, plan, result, failure, credits, answerWarnings, units, busy, run, cancel, exportCsv, chartRows, summarize }
+  return { phase, detail, plan, result, failure, credits, answerWarnings, units, sums, busy, run, cancel, exportCsv, chartRows, summarize }
 }
 
 /** The columns of the empty table DuckDB checks a query on */
@@ -417,6 +436,28 @@ function unitsOf(analysis: Analysis, catalog: QueryCatalog): Record<string, stri
   for (const name of clashes)
     delete units[name]
   return Object.fromEntries(Object.entries(units).filter(([, unit]) => unit))
+}
+
+/**
+ * The parameters of the wide tables a run read whose values are a sum over their interval (the coverage's `aggregation`: a rainfall, a
+ * sunshine duration; `sumsUp` of the value details says which add up), by name in lower case. A name the datasets give two aggregations
+ * is left out, as one with two units is. The chart draws such a column as bars, never by what the name looks like.
+ */
+export function sumsOf(analysis: Analysis, catalog: QueryCatalog): string[] {
+  const seen = new Map<string, boolean>()
+  const clashes = new Set<string>()
+  for (const ref of analysis.tables) {
+    if (ref.kind !== 'values' || ref.shape !== 'wide')
+      continue
+    for (const parameter of catalog[networkKey(ref.provider, ref.network)]?.datasets?.find(entry => entry.key === ref.dataset)?.parameters ?? []) {
+      const name = parameter.name.toLowerCase()
+      const sum = sumsUp(parameter.aggregation)
+      if (seen.has(name) && seen.get(name) !== sum)
+        clashes.add(name)
+      seen.set(name, sum)
+    }
+  }
+  return [...seen].filter(([name, sum]) => sum && !clashes.has(name)).map(([name]) => name)
 }
 
 function creditsOf(analysis: Analysis, answers: { request: ValuesRequest, answer: ValuesResponse }[]): { provider: string, terms: ProviderTerms | null }[] {
