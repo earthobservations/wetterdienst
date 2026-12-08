@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-08
+
+Paired with backend 0.204.0, which it needs for the Heavy-rainfall tool's choice of KOSTRA version
+(`version` of `/api/kostra`, new in 0.204.0); otherwise it needs no route newer than 0.195.0 (the
+UV & pollen panel reads the `dwd/uvi` and `dwd/pollen` networks of 0.192.0). Its text on the
+Measurement page about Geosphere's quality flag is true from backend 0.201.0. App 0.61.1 works
+with backend 0.204.0 too, but has no choice of KOSTRA version.
+
 ### Added
 
 - `[Documentation]` The documentation is read in the app: `/docs` is its home, every page is at
@@ -2953,7 +2961,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.61.1...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.62.0...HEAD
+[0.62.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.61.1...app-v0.62.0
 [0.61.1]: https://github.com/earthobservations/wetterdienst/compare/app-v0.61.0...app-v0.61.1
 [0.61.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.60.0...app-v0.61.0
 [0.60.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.59.0...app-v0.60.0
