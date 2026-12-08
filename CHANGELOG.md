@@ -393,6 +393,19 @@ Types of changes:
   library's `start`/`end` of `dwd/radar`. A time with an offset is accepted as before; the accepted
   forms in the refusals now show one (GH-4553, GH-4565)
 
+### Security
+
+- The `mcp` extra's floors are fastmcp 4.2.7 (was 4.2.4) and authlib 1.9.11 (new; it comes in
+  through fastmcp, which the MCP server ships). fastmcp before 4.2.7 has GHSA-53cj-f5h2-r9x2
+  (medium); authlib before 1.9.11 has GHSA-vg67-6p2g-mfhc, GHSA-j9px-qhmf-w8c3 and
+  GHSA-7j7q-pr24-2r3f (high) and GHSA-2c3j-qwxw-7hg9 (medium). wetterdienst never imports authlib.
+  An existing installation must upgrade them itself (`pip install -U "fastmcp>=4.2.7"`). Not a
+  break: the floors move in a minor, and no API changed (GH-4659)
+- The floor of sqlalchemy is 2.1.10 (was 2) in the `export`, `cratedb`, `mysql` and `postgresql`
+  extras, which write to a database through it. Before 2.1.10 it has GHSA-r8f3-r58r-x62g (high).
+  An existing installation must upgrade it itself (`pip install -U "sqlalchemy>=2.1.10"`). Not a
+  break: the floor moves in a minor, and no API changed (GH-4659)
+
 ## [0.203.0] - 2026-11-28
 
 ### Added
