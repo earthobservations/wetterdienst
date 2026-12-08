@@ -6,6 +6,7 @@ import { STATIONS_COLUMNS, VALUES_COLUMNS } from '../../app/utils/query-catalog'
 import { QueryEngine } from '../../app/utils/query-engine'
 import { HARDENING } from '../../app/utils/query-hardening'
 import { stationsColumns, valuesColumns } from '../../app/utils/query-tables'
+import { timestampFault } from '../../app/utils/timestamp'
 import { DWD_STATIONS } from '../helpers/query-fixtures'
 import { nodeBackend } from '../helpers/query-node-backend'
 
@@ -178,6 +179,87 @@ describe('the database', () => {
     await expect(engine.check(`SELECT * FROM dwd.observation.stations WHERE (name = 'x'`, [])).rejects.toThrowError(/syntax error|Parser Error/i)
     // the tables it made are gone, and a table of the query that the catalogue does not have is an error
     await expect(engine.run('SELECT count(*) AS n FROM dwd.observation.stations')).rejects.toThrowError(/does not exist/)
+  })
+})
+
+// The planner refuses a date or a timestamp that does not exist (`timestampFault`, GH-4677) and must agree with the engine, which refuses
+// the same text when the query runs: a text the planner calls a fault is a Conversion Error here, and one it does not is read. The one
+// reading the planner has no use for, 24:00:00 and an offset of 25 hours, are read by the engine and are no fault.
+describe('which dates and timestamps the engine refuses', () => {
+  const compare = (text: string) => `SELECT count(*) AS n FROM dwd.observation."daily/climate_summary" WHERE timestamp BETWEEN '2002-08-09' AND '${text}'`
+  const toDate = (text: string) => `SELECT count(*) AS n FROM dwd.observation."daily/climate_summary" WHERE timestamp >= CAST('${text}' AS DATE)`
+
+  it.each([
+    '2002-08-32',
+    '2002-08-00',
+    '2002-04-31',
+    '2023-02-29',
+    '1900-02-29',
+    '2024-02-30',
+    '2002-13-01',
+    '2002-00-10',
+    '2002-08-09 25:00:00',
+    '2002-08-09 24:30:00',
+    '2002-08-09 24:00:01',
+    '2002-08-09 24:00:00.5',
+    '2002-08-09T25:00',
+    '2002-08-09 23:61:00',
+    '2002-08-09 23:59:60',
+    '2002-08-09 23:59:61',
+    '2002-08-09 99:99:99',
+    '2002-08-32 10:00:00',
+  ])('refuses %s, and the planner calls it a fault', async (text) => {
+    expect(timestampFault(text)).not.toBeNull()
+    await expect(engine.run(compare(text))).rejects.toThrowError(/Conversion Error/)
+  })
+
+  it.each([
+    '2002-08-31',
+    '2024-02-29',
+    '2000-02-29',
+    '1900-02-28',
+    '2002-08-09 23:59:59',
+    '2002-08-09T23:59',
+    '2002-08-09 24:00',
+    '2002-08-09 24:00:00',
+    '2002-08-09 24:00:00.000',
+    '2002-08-09 10:00:00Z',
+    '2002-08-09 10:00:00+01:00',
+    '2002-08-09 10:00:00+25:00',
+    '2002-08-09 10:00:00+05:61',
+  ])('reads %s, and the planner finds no fault', async (text) => {
+    expect(timestampFault(text)).toBeNull()
+    await expect(engine.run(compare(text))).resolves.toMatchObject({ rows: [{ n: expect.any(Number) }] })
+  })
+
+  it.each([
+    // the planner leaves these to DuckDB: they are no shape it reads strictly, and the engine reads or refuses them as it will
+    ['2002-8-9', true],
+    ['02-08-09', true],
+    ['2002/08/09', true],
+    ['banana', false],
+    ['2002-08', false],
+    ['20020809', false],
+  ])('leaves %s to the engine (read: %s)', async (text, read) => {
+    expect(timestampFault(text)).toBeNull()
+    const answer = engine.run(compare(text))
+    if (read)
+      await expect(answer).resolves.toBeDefined()
+    else
+      await expect(answer).rejects.toThrowError(/Conversion Error/)
+  })
+
+  it('reads the date of a CAST to DATE alone, as the planner does: the time after it is no fault', async () => {
+    expect(timestampFault('2002-08-09 25:61:61', true)).toBeNull()
+    await expect(engine.run(toDate('2002-08-09 25:61:61'))).resolves.toBeDefined()
+    expect(timestampFault('2002-08-32 10:00:00', true)).not.toBeNull()
+    await expect(engine.run(toDate('2002-08-32 10:00:00'))).rejects.toThrowError(/date field value out of range/)
+  })
+
+  it('refuses nothing when the query is only explained: the error comes when it runs, after the values would have been fetched', async () => {
+    const backend = (engine as unknown as { backend: { query: (sql: string) => Promise<unknown> } }).backend
+    await expect(backend.query(`EXPLAIN ${compare('2002-08-32')}`)).resolves.toBeDefined()
+    await expect(engine.run(compare('2002-08-32'))).rejects.toThrowError(/timestamp field value out of range: "2002-08-32"/)
   })
 })
 

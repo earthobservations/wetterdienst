@@ -41,6 +41,13 @@ Types of changes:
   Escape closes it. In the editor Tab accepts an open suggestion or indents (Shift+Tab outdents),
   and Escape, then Tab, leaves it (GH-4664)
 
+### Fixed
+
+- `[Query]` A date or timestamp in a condition on `timestamp` that does not exist (`'2002-08-32'`,
+  `'2023-02-29'`, month 13, hour 25, minute 61) is now named with the reason ("'2002-08-32' is not
+  a date: August has 31 days."), in the page's language, where the query was told to have "no time
+  window" and the plan to read "the station list only". Such a query has no plan (GH-4677)
+
 ## [0.62.0] - 2026-12-08
 
 Paired with backend 0.204.0, which it needs for the Heavy-rainfall tool's choice of KOSTRA version

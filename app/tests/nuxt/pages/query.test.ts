@@ -3,7 +3,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clearNuxtData } from '#imports'
+import { clearNuxtData, useNuxtApp } from '#imports'
 import { forgetQueryCaches } from '~/composables/useQueryCatalog'
 import QueryPage from '~/pages/query.vue'
 import { QueryEngine } from '~/utils/query-engine'
@@ -291,6 +291,86 @@ describe('the query page', () => {
     expect(byId(wrapper, 'query-failure').text()).toContain(words)
     expect(valuesAsked()).toEqual([])
     expect(byId(wrapper, 'query-result').exists()).toBe(false)
+  })
+
+  // GH-4677: a date that does not exist was told as a missing time window, and the plan said that no values were asked for
+  describe('a date that does not exist', () => {
+    const WINDOWED = (from: string, to: string) => `SELECT s.name, w.timestamp, w.precipitation_amount
+FROM ${WIDE} w
+JOIN ${STATIONS_TABLE} s USING (station_id)
+WHERE s.name IN ('Hamburg-Fuhlsbüttel', 'Potsdam', 'Zugspitze')
+  AND w.timestamp BETWEEN '${from}' AND '${to}'
+GROUP BY ALL
+ORDER BY s.name`
+
+    afterEach(async () => {
+      await useNuxtApp().$i18n.setLocale('en')
+    })
+
+    it('is named in the error, with why, and not told as a missing time window', async () => {
+      const wrapper = await mountQuery()
+      await run(wrapper, WINDOWED('2002-08-09', '2002-08-32'))
+      const failure = byId(wrapper, 'query-failure').text()
+      expect(failure).toContain(`'2002-08-32' is not a date: August has 31 days.`)
+      expect(failure).not.toContain('no time window')
+      expect(valuesAsked()).toEqual([])
+      expect(byId(wrapper, 'query-result').exists()).toBe(false)
+    })
+
+    it('has a plan that says there is none, not that the query reads the station list only', async () => {
+      const wrapper = await mountQuery()
+      await run(wrapper, WINDOWED('2002-08-09', '2002-08-32'))
+      expect(byId(wrapper, 'query-plan-none').text()).toContain('No plan was made for this query')
+      expect(byId(wrapper, 'query-plan-empty').exists()).toBe(false)
+      expect(byId(wrapper, 'query-plan-values').exists()).toBe(false)
+      expect(byId(wrapper, 'query-plan').text()).not.toContain('station list only')
+      // a plan that is only asked for is the same
+      await run(wrapper, WINDOWED('2002-08-09', '2002-08-32'), 'query-plan-only')
+      expect(byId(wrapper, 'query-failure').text()).toContain(`'2002-08-32' is not a date`)
+      expect(byId(wrapper, 'query-plan-values').exists()).toBe(false)
+    })
+
+    it.each([
+      ['29 February of a year that is no leap year, with the year', '2023-02-01', '2023-02-29', `'2023-02-29' is not a date: February 2023 has 28 days.`],
+      ['month 13', '2002-12-01', '2002-13-01', `'2002-13-01' is not a date: there is no month 13.`],
+      ['day 0', '2002-08-00', '2002-08-09', `'2002-08-00' is not a date: there is no day 0.`],
+      ['an hour of 25', '2002-08-09', '2002-08-09 25:00:00', `'2002-08-09 25:00:00' is not a date and time: there is no hour 25, the hours are 0 to 23.`],
+      ['a minute of 61', '2002-08-09', '2002-08-09 23:61:00', `'2002-08-09 23:61:00' is not a date and time: there is no minute 61, the minutes are 0 to 59.`],
+      ['a second of 60', '2002-08-09', '2002-08-09 23:59:60', `'2002-08-09 23:59:60' is not a date and time: there is no second 60, the seconds are 0 to 59.`],
+    ])('names %s', async (_name, from, to, words) => {
+      const wrapper = await mountQuery()
+      await run(wrapper, WINDOWED(from, to))
+      expect(byId(wrapper, 'query-failure').text()).toContain(words)
+      expect(byId(wrapper, 'query-failure').text()).not.toContain('no time window')
+      expect(valuesAsked()).toEqual([])
+    })
+
+    it('writes the month in the language of the page, as Intl does', async () => {
+      const wrapper = await mountQuery()
+      await useNuxtApp().$i18n.setLocale('de')
+      await run(wrapper, WINDOWED('2023-02-01', '2023-02-29'))
+      expect(byId(wrapper, 'query-failure').text()).toContain(`'2023-02-29' ist kein Datum: Februar 2023 hat 28 Tage.`)
+      await run(wrapper, WINDOWED('2002-08-09', '2002-08-32'))
+      expect(byId(wrapper, 'query-failure').text()).toContain(`'2002-08-32' ist kein Datum: August hat 31 Tage.`)
+      await useNuxtApp().$i18n.setLocale('pl')
+      await run(wrapper, WINDOWED('2002-08-09', '2002-08-32'))
+      expect(byId(wrapper, 'query-failure').text()).toContain(`'2002-08-32' nie jest datą: sierpień ma 31 dni.`)
+    })
+
+    it('still plans a leap day, and still asks for the values of a window that exists', async () => {
+      const wrapper = await mountQuery()
+      await run(wrapper, WINDOWED('2024-02-29', '2024-03-05'))
+      expect(byId(wrapper, 'query-failure').exists()).toBe(false)
+      expect(valuesAsked()).toHaveLength(1)
+      expect(valuesAsked()[0]!.timestamp).toBe('2024-02-29/2024-03-05')
+      expect(byId(wrapper, 'query-plan-none').exists()).toBe(false)
+    })
+
+    it('still says that a query has no time window where it has none', async () => {
+      const wrapper = await mountQuery()
+      await run(wrapper, `SELECT * FROM ${WIDE} WHERE station_id = '01975'`)
+      expect(byId(wrapper, 'query-failure').text()).toContain('has no time window')
+    })
   })
 
   it('tells DuckDB\'s own error for a query it cannot read, before anything is asked of the server', async () => {
