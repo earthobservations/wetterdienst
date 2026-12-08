@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.204.0] - 2026-12-08
+
 ### Added
 
 - `format=compact` of `alerts`: the warnings as a text, a header with what was asked (the
@@ -219,7 +221,7 @@ Types of changes:
   descriptions no longer repeat that and the `format` options no longer repeat their default: the
   tool descriptions are 691 and the option descriptions 821 characters shorter. No default
   changed (GH-4622)
-- The MCP tools' descriptions are shorter: 14,172 characters in all where they were 19,230. They
+- The MCP tools' descriptions are shorter: 16,397 characters in all where they were 18,968. They
   leave out what the server's instructions and the options' descriptions say already (the example
   calls, the format of `parameters`, the JSON of a wide or GeoJSON answer of
   `values`) and keep the rules only a tool description tells: `quality_flags`, the latest timestamp
@@ -271,9 +273,6 @@ Types of changes:
   without it cells of every severity are returned, `timestamp` that it is read as UTC unless a time
   carries an offset (`+hh:mm` or `Z`), and `format` of `values`, `statistics`, `interpolate` and
   `summarize` that a `csv` carries no unit. Behaviour is unchanged (GH-4319)
-- The `station_ids` tool and route say in their description that they take no `provider` or
-  `network`: they ask every network that lists such ids; a call that passes one is refused, as
-  before (GH-4319)
 - An unparsable `timestamp` is refused with a text that names the value as given (quoted, so that
   an empty end shows), what is wrong (an open range such as `2020/`, more than two parts, a part
   that is no date) and the accepted forms: a year, a month, a day, a time or a closed range
@@ -305,8 +304,8 @@ Types of changes:
   `["01975", "00433"]`, a list sent as JSON text is read as the list, and `null` stays. The schema
   said list only. The description gives a list in its example. REST, its OpenAPI document, the
   command line and Python are unchanged (GH-4318)
-- The MCP server's `instructions`, which a client reads once per session, are 3,932 characters
-  where they were 7,767, so that the whole text is inside the first 4,096 characters that Claude
+- The MCP server's `instructions`, which a client reads once per session, are 3,998 characters
+  where they were 7,781, so that the whole text is inside the first 4,096 characters that Claude
   Code passes on (the rest was cut). The repeated example is gone and the choice of tool comes
   first, then the `parameters` format and the provider/network defaults. What the tool and option
   descriptions already say (the JSON shape, the stations' window, `coverage`, `providers`,
@@ -9245,7 +9244,8 @@ Types of changes:
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.203.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.204.0...HEAD
+[0.204.0]: https://github.com/earthobservations/wetterdienst/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/earthobservations/wetterdienst/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/earthobservations/wetterdienst/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/earthobservations/wetterdienst/compare/v0.200.0...v0.201.0

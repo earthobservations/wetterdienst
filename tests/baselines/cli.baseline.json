@@ -113,6 +113,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "csv",
             "geojson",
             "json"
@@ -511,6 +512,27 @@
           "required": false,
           "default": false
         },
+        "--format": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "compact",
+            "json"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--format"
+          ],
+          "required": false,
+          "default": "json"
+        },
         "--help": {
           "param_type_name": "option",
           "nargs": 1,
@@ -792,6 +814,27 @@
           "required": false,
           "default": false
         },
+        "--format": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "compact",
+            "json"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--format"
+          ],
+          "required": false,
+          "default": "json"
+        },
         "--help": {
           "param_type_name": "option",
           "nargs": 1,
@@ -961,6 +1004,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "json"
           ],
           "min": null,
@@ -1313,6 +1357,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "csv",
             "geojson",
             "html",
@@ -1942,6 +1987,27 @@
           "required": false,
           "default": false
         },
+        "--format": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "compact",
+            "json"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--format"
+          ],
+          "required": false,
+          "default": "json"
+        },
         "--help": {
           "param_type_name": "option",
           "nargs": 1,
@@ -2103,6 +2169,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "csv",
             "json"
           ],
@@ -2221,6 +2288,27 @@
           ],
           "required": false,
           "default": null
+        },
+        "--version": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "2010R",
+            "2020"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--version"
+          ],
+          "required": false,
+          "default": "2020"
         }
       }
     },
@@ -2243,6 +2331,27 @@
           ],
           "required": false,
           "default": false
+        },
+        "--format": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "choice",
+          "choices": [
+            "compact",
+            "json"
+          ],
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--format"
+          ],
+          "required": false,
+          "default": "json"
         },
         "--help": {
           "param_type_name": "option",
@@ -2536,6 +2645,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "csv",
             "json"
           ],
@@ -2583,6 +2693,24 @@
           "required": false,
           "default": null
         },
+        "--network": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--network"
+          ],
+          "required": false,
+          "default": null
+        },
         "--pretty": {
           "param_type_name": "option",
           "nargs": 1,
@@ -2600,6 +2728,24 @@
           ],
           "required": false,
           "default": false
+        },
+        "--provider": {
+          "param_type_name": "option",
+          "nargs": 1,
+          "multiple": false,
+          "is_flag": false,
+          "count": false,
+          "envvar": null,
+          "flag_value": null,
+          "type": "text",
+          "choices": null,
+          "min": null,
+          "max": null,
+          "spellings": [
+            "--provider"
+          ],
+          "required": false,
+          "default": null
         },
         "--quiet": {
           "param_type_name": "option",
@@ -2759,6 +2905,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "csv",
             "geojson",
             "html",
@@ -3462,6 +3609,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "csv",
             "json",
             "ndjson"
@@ -3905,6 +4053,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "csv",
             "geojson",
             "json"
@@ -4317,6 +4466,7 @@
           "flag_value": null,
           "type": "choice",
           "choices": [
+            "compact",
             "csv",
             "geojson",
             "html",
@@ -6187,5 +6337,5 @@
       }
     }
   },
-  "x-release": "0.203.0"
+  "x-release": "0.204.0"
 }
