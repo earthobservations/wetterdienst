@@ -45,6 +45,7 @@ export type RefusalCode
     | 'invalid-day-zero'
     | 'invalid-day-february'
     | 'invalid-hour'
+    | 'invalid-hour-24'
     | 'invalid-minute'
     | 'invalid-second'
     | 'no-stations-match'
@@ -218,7 +219,8 @@ function refuseInvalidMoment(node: Ast): void {
       // 29 February depends on the year, so the year is told with it
       throw new QueryRefused(fault.month === 2 ? 'invalid-day-february' : 'invalid-day', { literal: text, year: fault.year, month: fault.month, days: fault.days })
     case 'hour':
-      throw new QueryRefused('invalid-hour', { literal: text, hour: fault.hour })
+      // 24 is read as the end of the day, as 24:00:00 and no other time of it
+      throw fault.hour === 24 ? new QueryRefused('invalid-hour-24', { literal: text }) : new QueryRefused('invalid-hour', { literal: text, hour: fault.hour })
     case 'minute':
       throw new QueryRefused('invalid-minute', { literal: text, minute: fault.minute })
     case 'second':

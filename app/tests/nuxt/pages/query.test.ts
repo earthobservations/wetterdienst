@@ -335,6 +335,8 @@ ORDER BY s.name`
       ['month 13', '2002-12-01', '2002-13-01', `'2002-13-01' is not a date: there is no month 13.`],
       ['day 0', '2002-08-00', '2002-08-09', `'2002-08-00' is not a date: there is no day 0.`],
       ['an hour of 25', '2002-08-09', '2002-08-09 25:00:00', `'2002-08-09 25:00:00' is not a date and time: there is no hour 25, the hours are 0 to 23.`],
+      ['an hour of 24 that is not the end of the day, in its own words', '2002-08-09', '2002-08-09 24:30:00', `'2002-08-09 24:30:00' is not a date and time: 24 is only allowed as 24:00:00, the end of the day.`],
+      ['a month of one digit and a day that does not exist', '2002-8-9', '2002-8-32', `'2002-8-32' is not a date: August has 31 days.`],
       ['a minute of 61', '2002-08-09', '2002-08-09 23:61:00', `'2002-08-09 23:61:00' is not a date and time: there is no minute 61, the minutes are 0 to 59.`],
       ['a second of 60', '2002-08-09', '2002-08-09 23:59:60', `'2002-08-09 23:59:60' is not a date and time: there is no second 60, the seconds are 0 to 59.`],
     ])('names %s', async (_name, from, to, words) => {

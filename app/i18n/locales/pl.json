@@ -1863,6 +1863,7 @@
       "invalid-day-february": "'{literal}' nie jest datą: {monthName} {year} ma {days} dni.",
       "invalid-day-zero": "'{literal}' nie jest datą: nie ma dnia 0.",
       "invalid-hour": "'{literal}' nie jest datą z godziną: nie ma godziny {hour}, godziny są od 0 do 23.",
+      "invalid-hour-24": "'{literal}' nie jest datą z godziną: 24 jest dozwolone tylko jako 24:00:00, koniec dnia.",
       "invalid-minute": "'{literal}' nie jest datą z godziną: nie ma minuty {minute}, minuty są od 0 do 59.",
       "invalid-second": "'{literal}' nie jest datą z godziną: nie ma sekundy {second}, sekundy są od 0 do 59.",
       "no-stations-match": "Żadna stacja nie spełnia warunków dla {table}.",

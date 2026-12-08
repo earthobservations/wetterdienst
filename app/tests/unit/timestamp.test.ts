@@ -92,6 +92,23 @@ describe('timestampFault', () => {
     ['2002-08-09 24:00:01', { part: 'hour', hour: 24 }],
     ['2002-08-09 24:01', { part: 'hour', hour: 24 }],
     ['2002-08-09 24:00:00.001', { part: 'hour', hour: 24 }],
+    // the engine keeps six digits of a fraction: the seventh is not looked at
+    ['2002-08-09 24:00:00.0000010', { part: 'hour', hour: 24 }],
+    ['2002-08-09 24:00:00.9999999', { part: 'hour', hour: 24 }],
+    // a month and a day of one digit, as the engine reads them, and white space in front of the text
+    ['2002-8-32', { part: 'day', year: 2002, month: 8, day: 32, days: 31 }],
+    ['2002-08-0', { part: 'day', year: 2002, month: 8, day: 0, days: 31 }],
+    ['2002-13-1', { part: 'month', month: 13 }],
+    ['2023-2-29', { part: 'day', year: 2023, month: 2, day: 29, days: 28 }],
+    [' 2002-08-32', { part: 'day', year: 2002, month: 8, day: 32, days: 31 }],
+    ['\n2002-08-32', { part: 'day', year: 2002, month: 8, day: 32, days: 31 }],
+    ['\t2002-13-01 10:00:00', { part: 'month', month: 13 }],
+    // a time of one digit for the hour, the minute and the second, and a space after a time
+    ['2002-8-9 25:2:3', { part: 'hour', hour: 25 }],
+    ['2002-8-9 1:61:3', { part: 'minute', minute: 61 }],
+    ['2002-8-9 1:2:61', { part: 'second', second: 61 }],
+    [' 2002-8-32 10:00:00 ', { part: 'day', year: 2002, month: 8, day: 32, days: 31 }],
+    ['2002-08-09 25:00:00 ', { part: 'hour', hour: 25 }],
     ['2002-08-09T99:99:99', { part: 'hour', hour: 99 }],
     ['2002-08-09 23:60', { part: 'minute', minute: 60 }],
     ['2002-08-09 23:61:00', { part: 'minute', minute: 61 }],
@@ -118,6 +135,35 @@ describe('timestampFault', () => {
     '2002-08-09 24:00',
     '2002-08-09 24:00:00',
     '2002-08-09 24:00:00.000',
+    // six digits of a fraction are kept and the seventh is not: this is the next midnight, which the engine reads
+    '2002-08-09 24:00:00.0000001',
+    '2002-08-09 24:00:00.0000009',
+    '2002-08-09 24:00:00.000000',
+    '2002-8-9 24:0:0',
+    // the shapes of item 4 that are valid: one digit for the month and the day, white space in front, a space after a time
+    '2002-8-9',
+    '2002-08-9',
+    '2002-8-09',
+    '2024-2-29',
+    '2002-8-9 1:2:3',
+    '2002-08-09 1:02',
+    '2002-08-09 1:2:3.5',
+    ' 2002-08-09',
+    '  2002-08-09',
+    '\t2002-08-09',
+    '\n2002-08-09',
+    ' 2002-8-9 10:00:00 ',
+    '2002-08-09 10:00:00 ',
+    '2002-08-09 10:00:00+01:00 ',
+    // the engine reads the valid counterpart of these in a cast to DATE alone (white space after a date) or not at all (a tab or a
+    // newline after a time, a no-break space in front), so a fault in them is left to it
+    '2002-08-32 ',
+    '2002-08-09 ',
+    ' 2002-08-32 ',
+    '2002-08-32\t',
+    '2002-08-32 10:00:00\t',
+    '2002-08-32 10:00:00\n',
+    '\u00A02002-08-32',
     // the offset is not looked at, as the engine does not
     '2002-08-09 10:00:00+25:00',
     '2002-08-09 10:00:00+05:61',
@@ -135,6 +181,13 @@ describe('timestampFault', () => {
     '',
   ])('finds nothing wrong with %j', (text) => {
     expect(timestampFault(text)).toBeNull()
+  })
+
+  it('looks at white space after a date with no time in a cast to DATE, which reads it', () => {
+    expect(timestampFault('2002-08-32 ', true)).toEqual({ part: 'day', year: 2002, month: 8, day: 32, days: 31 })
+    expect(timestampFault(' 2002-08-32\t', true)).toEqual({ part: 'day', year: 2002, month: 8, day: 32, days: 31 })
+    expect(timestampFault('2002-08-32 10:00:00\n', true)).toEqual({ part: 'day', year: 2002, month: 8, day: 32, days: 31 })
+    expect(timestampFault('2002-08-09 ', true)).toBeNull()
   })
 
   it('reads a DATE as the date alone, which DuckDB does: a time after it is not its to refuse', () => {

@@ -1863,6 +1863,7 @@
       "invalid-day-february": "'{literal}' er ikke en dato: {monthName} {year} har {days} dage.",
       "invalid-day-zero": "'{literal}' er ikke en dato: der er ingen dag 0.",
       "invalid-hour": "'{literal}' er ikke en dato med klokkeslæt: der er ingen time {hour}, timerne går fra 0 til 23.",
+      "invalid-hour-24": "'{literal}' er ikke en dato med klokkeslæt: 24 er kun tilladt som 24:00:00, dagens slutning.",
       "invalid-minute": "'{literal}' er ikke en dato med klokkeslæt: der er intet minut {minute}, minutterne går fra 0 til 59.",
       "invalid-second": "'{literal}' er ikke en dato med klokkeslæt: der er intet sekund {second}, sekunderne går fra 0 til 59.",
       "no-stations-match": "Ingen station opfylder betingelserne på {table}.",

@@ -1863,6 +1863,7 @@
       "invalid-day-february": "'{literal}' is geen datum: {monthName} {year} heeft {days} dagen.",
       "invalid-day-zero": "'{literal}' is geen datum: er is geen dag 0.",
       "invalid-hour": "'{literal}' is geen datum met tijd: er is geen uur {hour}, de uren lopen van 0 tot 23.",
+      "invalid-hour-24": "'{literal}' is geen datum met tijd: 24 is alleen toegestaan als 24:00:00, het einde van de dag.",
       "invalid-minute": "'{literal}' is geen datum met tijd: er is geen minuut {minute}, de minuten lopen van 0 tot 59.",
       "invalid-second": "'{literal}' is geen datum met tijd: er is geen seconde {second}, de seconden lopen van 0 tot 59.",
       "no-stations-match": "Geen station voldoet aan de voorwaarden op {table}.",

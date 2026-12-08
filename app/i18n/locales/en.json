@@ -1863,6 +1863,7 @@
       "invalid-day-february": "'{literal}' is not a date: {monthName} {year} has {days} days.",
       "invalid-day-zero": "'{literal}' is not a date: there is no day 0.",
       "invalid-hour": "'{literal}' is not a date and time: there is no hour {hour}, the hours are 0 to 23.",
+      "invalid-hour-24": "'{literal}' is not a date and time: 24 is only allowed as 24:00:00, the end of the day.",
       "invalid-minute": "'{literal}' is not a date and time: there is no minute {minute}, the minutes are 0 to 59.",
       "invalid-second": "'{literal}' is not a date and time: there is no second {second}, the seconds are 0 to 59.",
       "no-stations-match": "No station matches the conditions on {table}.",

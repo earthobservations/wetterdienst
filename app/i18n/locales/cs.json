@@ -1863,6 +1863,7 @@
       "invalid-day-february": "'{literal}' není datum: {monthName} {year} má {days} dní.",
       "invalid-day-zero": "'{literal}' není datum: den 0 neexistuje.",
       "invalid-hour": "'{literal}' není datum s časem: hodina {hour} neexistuje, hodiny jsou od 0 do 23.",
+      "invalid-hour-24": "'{literal}' není datum s časem: 24 je povoleno jen jako 24:00:00, konec dne.",
       "invalid-minute": "'{literal}' není datum s časem: minuta {minute} neexistuje, minuty jsou od 0 do 59.",
       "invalid-second": "'{literal}' není datum s časem: sekunda {second} neexistuje, sekundy jsou od 0 do 59.",
       "no-stations-match": "Žádná stanice nevyhovuje podmínkám na {table}.",

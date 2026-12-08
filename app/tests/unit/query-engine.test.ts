@@ -208,6 +208,19 @@ describe('which dates and timestamps the engine refuses', () => {
     '2002-08-09 23:59:61',
     '2002-08-09 99:99:99',
     '2002-08-32 10:00:00',
+    // the engine keeps six digits of a fraction: a seventh that is not 0 makes it past the midnight of 24:00:00
+    '2002-08-09 24:00:00.0000010',
+    '2002-08-09 24:00:00.9999999',
+    // a month and a day of one digit, white space in front, a time of one digit and a space after it: shapes the engine reads when valid
+    '2002-8-32',
+    '2002-13-1',
+    '2023-2-29',
+    ' 2002-08-32',
+    '\n2002-08-32',
+    ' 2002-08-32 10:00:00 ',
+    '2002-8-9 25:2:3',
+    '2002-8-9 1:61:3',
+    '2002-08-09 25:00:00 ',
   ])('refuses %s, and the planner calls it a fault', async (text) => {
     expect(timestampFault(text)).not.toBeNull()
     await expect(engine.run(compare(text))).rejects.toThrowError(/Conversion Error/)
@@ -223,6 +236,21 @@ describe('which dates and timestamps the engine refuses', () => {
     '2002-08-09 24:00',
     '2002-08-09 24:00:00',
     '2002-08-09 24:00:00.000',
+    '2002-08-09 24:00:00.0000001',
+    '2002-08-09 24:00:00.0000009',
+    '2002-08-09 24:00:00.000000',
+    '2002-8-9 24:0:0',
+    '2002-8-9',
+    '2002-08-9',
+    '2002-8-09',
+    '2024-2-29',
+    '2002-8-9 1:2:3',
+    '2002-08-09 1:02',
+    ' 2002-08-09',
+    '\n2002-08-09',
+    '\t2002-08-09',
+    ' 2002-8-9 10:00:00 ',
+    '2002-08-09 10:00:00 ',
     '2002-08-09 10:00:00Z',
     '2002-08-09 10:00:00+01:00',
     '2002-08-09 10:00:00+25:00',
@@ -232,9 +260,41 @@ describe('which dates and timestamps the engine refuses', () => {
     await expect(engine.run(compare(text))).resolves.toMatchObject({ rows: [{ n: expect.any(Number) }] })
   })
 
+  // the valid counterpart of a shape the engine does not read: a fault in it is left to the engine, whose own message it gets
+  it.each([
+    ['2002-08-09 ', '2002-08-32 '],
+    [' 2002-08-09 ', ' 2002-08-32 '],
+    ['2002-08-09\t', '2002-08-32\t'],
+    ['2002-08-09 10:00:00\t', '2002-08-32 10:00:00\t'],
+    ['2002-08-09 10:00:00\n', '2002-08-32 10:00:00\n'],
+    ['\u00A02002-08-09', '\u00A02002-08-32'],
+  ])('does not read %j, so the planner leaves %j to the engine', async (valid, invalid) => {
+    await expect(engine.run(compare(valid))).rejects.toThrowError(/Error/)
+    expect(timestampFault(invalid)).toBeNull()
+  })
+
+  it('reads white space after a date and after a time in a cast to DATE, so the planner looks at it there', async () => {
+    for (const valid of ['2002-08-09 ', ' 2002-08-09 ', '2002-08-09\t', '2002-08-09 10:00:00\t', '2002-08-09 10:00:00\n'])
+      await expect(engine.run(toDate(valid))).resolves.toBeDefined()
+    for (const invalid of ['2002-08-32 ', ' 2002-08-32 ', '2002-08-32\t', '2002-08-32 10:00:00\n']) {
+      expect(timestampFault(invalid, true)).not.toBeNull()
+      await expect(engine.run(toDate(invalid))).rejects.toThrowError(/date field value out of range/)
+    }
+  })
+
+  // the casts the planner reads a text through (`MOMENT_CASTS`): each refuses a date that does not exist, and reads the valid one. DuckDB-wasm
+  // has no ICU here, and reads TIMESTAMPTZ with none: nothing is fetched
+  it.each(['DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'TIMESTAMP_S', 'TIMESTAMP_MS', 'TIMESTAMP_NS'])('cAST(… AS %s) reads 2024-02-29 and refuses 2023-02-29, 2002-08-32 and 2002-13-01', async (type) => {
+    const cast = (text: string) => `SELECT count(*) AS n FROM dwd.observation."daily/climate_summary" WHERE timestamp >= CAST('${text}' AS ${type})`
+    await expect(engine.run(cast('2024-02-29'))).resolves.toMatchObject({ rows: [{ n: expect.any(Number) }] })
+    for (const text of ['2023-02-29', '2002-08-32', '2002-13-01']) {
+      expect(timestampFault(text)).not.toBeNull()
+      await expect(engine.run(cast(text))).rejects.toThrowError(/Error/)
+    }
+  })
+
   it.each([
     // the planner leaves these to DuckDB: they are no shape it reads strictly, and the engine reads or refuses them as it will
-    ['2002-8-9', true],
     ['02-08-09', true],
     ['2002/08/09', true],
     ['banana', false],

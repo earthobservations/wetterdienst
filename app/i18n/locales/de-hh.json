@@ -1863,6 +1863,7 @@
       "invalid-day-february": "'{literal}' is keen Datum: {monthName} {year} hett {days} Daag.",
       "invalid-day-zero": "'{literal}' is keen Datum: Dat gifft keen Dag 0.",
       "invalid-hour": "'{literal}' is keen Datum mit Klocktiet: Dat gifft keen Stünn {hour}, de Stünnen gaht vun 0 bit 23.",
+      "invalid-hour-24": "'{literal}' is keen Datum mit Klocktiet: 24 dröff bloots as 24:00:00 schreven warrn, dat Enn vun den Dag.",
       "invalid-minute": "'{literal}' is keen Datum mit Klocktiet: Dat gifft keen Minuut {minute}, de Minuuten gaht vun 0 bit 59.",
       "invalid-second": "'{literal}' is keen Datum mit Klocktiet: Dat gifft keen Sekunn {second}, de Sekunnen gaht vun 0 bit 59.",
       "no-stations-match": "Keen Station passt to de Bedingungen an {table}.",
