@@ -18,6 +18,11 @@ Types of changes:
 
 ### Added
 
+- `[Search engines]` The sitemap lists every page of the documentation (about 200 more URLs), each
+  with a `lastmod` where a date can be backed. Documentation pages have their own title,
+  description and canonical link. The shell carries JSON-LD (`WebSite`, `SoftwareApplication` and
+  `Organization` on the home page, `BreadcrumbList` on the others), and link previews show a
+  1200 x 630 image (GH-4667)
 - `[Heavy rainfall]` The point can be found by the name of a DWD precipitation station too: the
   place field lists "Places" and "DWD stations" (`daily/more_precip`, closed stations included,
   since only the position counts). Where the search of places fails or is off, the stations still

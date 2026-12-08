@@ -14,6 +14,8 @@ export interface DocsPaths {
   generated: string
   /** The recorded outputs of the code cells; `WD_DOCS_OUTPUTS` */
   outputs: string
+  /** The dates a workflow wrote down for a build without git (`scripts/docs-dates.mjs`, GH-4667), `.docs-dates.json` at the root of the repository; `WD_DOCS_DATES` */
+  dates: string
   /** What the build writes, which Nuxt Content, the server and the search read: not committed */
   work: string
 }
@@ -24,6 +26,7 @@ export function docsPaths(root: string = APP_ROOT, env: Record<string, string | 
     source: env.WD_DOCS_DIR ? resolve(env.WD_DOCS_DIR) : resolve(root, '../docs'),
     generated,
     outputs: env.WD_DOCS_OUTPUTS ? resolve(env.WD_DOCS_OUTPUTS) : join(generated, 'outputs.json'),
+    dates: env.WD_DOCS_DATES ? resolve(env.WD_DOCS_DATES) : resolve(root, '../.docs-dates.json'),
     work: join(root, '.docs-build'),
   }
 }

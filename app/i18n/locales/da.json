@@ -285,6 +285,7 @@
     "title": "Wetterdienst – åbne vejr- og klimadata fra nationale vejrtjenester",
     "description": "Åbne vejr- og klimadata fra nationale vejrtjenester i ét format: udforsker, vejrudsigt, klimastriber, REST-API og MCP-server. Open source og gratis.",
     "noscript": "Wetterdienst kræver JavaScript for at vise data.",
+    "imageAlt": "Wetterdienst: appens logo, fire felter med sol, regn, vind og termometer, ved siden af navnene på vejrtjenester som DWD, NOAA, Météo-France og MeteoSwiss",
     "providerDescription": "{provider} i Wetterdienst: {kinds}, med licens og kildeangivelse. Åbn i Udforsker eller via REST API'et.",
     "kinds": {
       "observation": "målinger",

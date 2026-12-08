@@ -285,6 +285,7 @@
     "title": "Wetterdienst – offene Wetter- und Klimadaten von nationalen Wetterdiensten",
     "description": "Offene Wetter- und Klimadaten nationaler Wetterdienste, einheitlich abrufbar: Explorer, Vorhersage, Klimastreifen, REST-API und MCP-Server. Quelloffen und kostenlos.",
     "noscript": "Wetterdienst braucht JavaScript, um Daten anzuzeigen.",
+    "imageAlt": "Wetterdienst: das Logo der App, vier Kacheln mit Sonne, Regen, Wind und Thermometer, daneben die Namen von Wetterdiensten wie DWD, NOAA, Météo-France und MeteoSwiss",
     "providerDescription": "{provider} bei Wetterdienst: {kinds}, mit Lizenz und Quellenangabe. Im Explorer oder über die REST-API öffnen.",
     "kinds": {
       "observation": "Messwerte",

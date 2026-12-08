@@ -285,6 +285,7 @@
     "title": "Wetterdienst – open weather and climate data from national weather services",
     "description": "Open weather and climate data from national weather services, in one format: explorer, forecast, climate stripes, REST API and MCP server. Open source and free.",
     "noscript": "Wetterdienst needs JavaScript to show data.",
+    "imageAlt": "Wetterdienst: the app's logo, four tiles with a sun, rain, wind and a thermometer, next to the names of weather services such as DWD, NOAA, Météo-France and MeteoSwiss",
     "providerDescription": "{provider} on Wetterdienst: {kinds}, with licence and credit line. Open it in the Explorer or via the REST API.",
     "kinds": {
       "observation": "measurements",

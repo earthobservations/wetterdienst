@@ -30,3 +30,4 @@ examples/provider/dwd/observation/dwd_obs_climate_summary.zarr/
 
 # the pages of the documentation that the code makes, for the app (`uv run poe docs:generate`, GH-3419): never committed
 /.docs-generated
+/.docs-dates.json

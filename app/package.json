@@ -14,6 +14,8 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare && pnpm gen:api-types",
     "gen:api-types": "node scripts/gen-api-types.mjs",
+    "gen:og-image": "node scripts/gen-og-image.mjs",
+    "check:seo": "node scripts/check-seo.mjs",
     "typecheck": "pnpm gen:api-types && node scripts/typecheck.mjs",
     "lint": "oxlint && eslint .",
     "lint:fix": "oxlint --fix && eslint . --fix",
