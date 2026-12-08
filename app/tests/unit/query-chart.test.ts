@@ -1,7 +1,7 @@
 import type { ChartInput } from '../../app/utils/query-chart'
 import type { ColumnKind } from '../../app/utils/query-engine'
 import { describe, expect, it } from 'vitest'
-import { axisName, MAX_BARS, MAX_LINES, MAX_POINTS, planChart, unitOfColumn } from '../../app/utils/query-chart'
+import { axisName, MAX_BARS, MAX_LINES, parameterOfColumn, planChart, thinIndices, unitOfColumn } from '../../app/utils/query-chart'
 
 // Which chart a result is (GH-4554), from the kinds of its columns: the shapes the page draws, what is capped, and why a result has none.
 
@@ -98,6 +98,10 @@ describe('bars and points', () => {
   it('two number columns and nothing else are points', () => {
     const plan = planChart(input([['elevation', 'number'], ['latitude', 'number']], [[10.5, 50], [null, 51], [20.5, 52]]))
     expect(plan).toMatchObject({ kind: 'scatter', x: 'elevation', series: [{ column: 'latitude', points: [[10.5, 50], [20.5, 52]] }] })
+  })
+
+  it('has no points where no row has a number on the x axis, and no set of none for the chart to take the axis from', () => {
+    expect(planChart(input([['x', 'number'], ['y', 'number']], [[null, 1], [null, 2]]))).toMatchObject({ kind: 'none', reason: 'empty' })
   })
 
   it('is not either with a column of something else beside it', () => {
@@ -291,11 +295,21 @@ describe('the number of series a chart draws', () => {
 })
 
 describe('what is capped', () => {
-  it('draws the first rows only, and says how many there are', () => {
-    const rows = Array.from({ length: MAX_POINTS + 50 }, (_, index) => [index, index * 2])
-    const plan = planChart(input([['x', 'number'], ['y', 'number']], rows, 100_000))
-    expect(plan).toMatchObject({ kind: 'scatter', rowsDrawn: MAX_POINTS, rowsTotal: 100_000 })
-    expect(plan.kind === 'scatter' && plan.series[0]!.points).toHaveLength(MAX_POINTS)
+  it('draws every row of lines, bars over time and points: the result is not cut (GH-4664)', () => {
+    const rows = Array.from({ length: 20_409 }, (_, index) => [index, index * 2])
+    const points = planChart(input([['x', 'number'], ['y', 'number']], rows))
+    expect(points).toMatchObject({ kind: 'scatter', rowsDrawn: 20_409, rowsTotal: 20_409 })
+    expect(points.kind === 'scatter' && points.series[0]!.points).toHaveLength(20_409)
+    const days = Array.from({ length: 20_409 }, (_, index) => [new Date(Date.UTC(1950, 0, 1 + index)).toISOString(), index])
+    const lines = planChart(input([['timestamp', 'time'], ['t', 'number']], days))
+    expect(lines.kind === 'line' && lines.lines[0]!.points).toHaveLength(20_409)
+    const bars = planChart(input([['timestamp', 'time'], ['t', 'number']], days), { type: 'bar' })
+    expect(bars.kind === 'bar' && bars.categories).toHaveLength(20_409)
+    expect(bars.kind === 'bar' && bars.series[0]!.values).toHaveLength(20_409)
+  })
+
+  it('knows how many rows of the result are in hand, which is fewer until the chart has read them all', () => {
+    expect(planChart(input([['x', 'number'], ['y', 'number']], [[1, 2]], 100_000))).toMatchObject({ rowsDrawn: 1, rowsTotal: 100_000 })
   })
 
   it('draws the first lines only, and says how many there are', () => {
@@ -306,7 +320,7 @@ describe('what is capped', () => {
     expect(plan.kind === 'line' && plan.lines[0]!.label).toBe('s0')
   })
 
-  it('draws the first bars only, and says how many rows there are', () => {
+  it('draws the first bars of a text column only, and says how many rows there are: a text is a label to be read', () => {
     const rows = Array.from({ length: MAX_BARS + 5 }, (_, index) => [`c${index}`, index])
     const plan = planChart(input([['c', 'text'], ['n', 'integer']], rows))
     expect(plan.kind === 'bar' && plan.categories).toHaveLength(MAX_BARS)
@@ -338,5 +352,133 @@ describe('the unit of a column', () => {
   it('writes the unit beside the name for an axis', () => {
     expect(axisName('avg(temperature_air_mean_2m)', units)).toBe('avg(temperature_air_mean_2m) (°C)')
     expect(axisName('mean_temp', units)).toBe('mean_temp')
+  })
+})
+
+describe('the parameter a column is', () => {
+  it.each([
+    ['precipitation_height', 'precipitation_height'],
+    ['"Precipitation_Height"', 'precipitation_height'],
+    ['sum(precipitation_height)', 'precipitation_height'],
+    ['round(avg(precipitation_height), 1)', 'precipitation_height'],
+    ['precipitation_height * 25.4', null],
+    ['a + b', null],
+  ])('%s is %s', (column, parameter) => {
+    expect(parameterOfColumn(column)).toBe(parameter)
+  })
+})
+
+describe('the chart a result is by default: bars for sums, lines for the rest (GH-4664)', () => {
+  const sums = new Set(['precipitation_height', 'sunshine_duration'])
+  const withSums = (columns: [string, ColumnKind][], rows: unknown[][]): ChartInput => ({ ...input(columns, rows), sums })
+
+  it('a time and a parameter that is a sum over its interval is bars, one for each row', () => {
+    const plan = planChart(withSums([['timestamp', 'time'], ['precipitation_height', 'number']], [[day(1), 0], [day(2), 12.5]]))
+    expect(plan).toMatchObject({ kind: 'bar', category: ['timestamp'], categories: ['2020-01-01', '2020-01-02'], series: [{ column: 'precipitation_height', values: [0, 12.5] }] })
+    expect(plan.choice).toMatchObject({ type: 'bar', x: 'timestamp', y: ['precipitation_height'] })
+  })
+
+  it('a time and any other parameter is lines, as it was', () => {
+    const plan = planChart(withSums([['timestamp', 'time'], ['temperature_air_mean_2m', 'number']], [[day(1), 1], [day(2), 2]]))
+    expect(plan.kind).toBe('line')
+    expect(plan.choice.type).toBe('line')
+  })
+
+  it('knows a sum through the functions that keep it: the sum, the mean or the largest of a rainfall', () => {
+    for (const column of ['sum(precipitation_height)', 'round(avg(precipitation_height), 1)', 'max(precipitation_height)'])
+      expect(planChart(withSums([['month', 'time'], [column, 'number']], [[day(1), 3]])).kind).toBe('bar')
+  })
+
+  it('is bars only where every number column drawn is a sum: a rainfall beside a temperature is lines', () => {
+    const plan = planChart(withSums([['timestamp', 'time'], ['precipitation_height', 'number'], ['temperature_air_mean_2m', 'number']], [[day(1), 1, 2]]))
+    expect(plan.kind).toBe('line')
+    expect(planChart(withSums([['timestamp', 'time'], ['precipitation_height', 'number'], ['sunshine_duration', 'number']], [[day(1), 1, 2]])).kind).toBe('bar')
+  })
+
+  it('is lines where a text column splits it by station: bars are one series, and lines are one for each station', () => {
+    const plan = planChart(withSums([['station_id', 'text'], ['timestamp', 'time'], ['precipitation_height', 'number']], [['a', day(1), 1], ['b', day(1), 2]]))
+    expect(plan.kind).toBe('line')
+  })
+
+  it('a first column of integers (a year) and a sum is bars as well, and a column the query named itself is lines', () => {
+    expect(planChart(withSums([['year', 'integer'], ['sum(precipitation_height)', 'number']], [[2019, 700], [2020, 650]]))).toMatchObject({ kind: 'bar', categories: ['2019', '2020'] })
+    expect(planChart(withSums([['year', 'integer'], ['total', 'number']], [[2019, 700]])).kind).toBe('line')
+  })
+
+  it('is lines where the query read no parameter that sums, or none is known (the coverage not read, a name two datasets disagree on)', () => {
+    const rows = [[day(1), 1], [day(2), 2]]
+    expect(planChart(input([['timestamp', 'time'], ['precipitation_height', 'number']], rows)).kind).toBe('line')
+    expect(planChart({ ...input([['timestamp', 'time'], ['precipitation_height', 'number']], rows), sums: new Set() }).kind).toBe('line')
+  })
+
+  it('two number columns and no time are points, a text column is bars, and the reader\'s choice wins', () => {
+    expect(planChart(withSums([['elevation', 'number'], ['precipitation_height', 'number']], [[1, 2]])).kind).toBe('scatter')
+    expect(planChart(withSums([['name', 'text'], ['sum(precipitation_height)', 'number']], [['a', 2]])).kind).toBe('bar')
+    const rows = [[day(1), 1], [day(2), 2]]
+    expect(planChart(withSums([['timestamp', 'time'], ['precipitation_height', 'number']], rows), { type: 'line' })).toMatchObject({ kind: 'line', choice: { type: 'line' } })
+    expect(planChart(withSums([['timestamp', 'time'], ['temperature_air_mean_2m', 'number']], rows), { type: 'bar' }).kind).toBe('bar')
+  })
+})
+
+describe('what a pixel column of a long series shows', () => {
+  // 20,409 daily values of a station, with the 312 mm of a flood day at row 19,000: far past the 5,000 rows the chart once stopped at
+  const days = 20_409
+  const spike = 19_000
+  const rain = Array.from({ length: days }, (_, index) => index === spike ? 312 : (index * 7919) % 13 / 2)
+
+  it('keeps the highest value of every run, so that a peak 14,000 rows past the old cut is drawn', () => {
+    const kept = thinIndices([rain], 1000)
+    expect(kept).not.toBeNull()
+    expect(kept!.length).toBeLessThanOrEqual(2000)
+    expect(kept).toContain(spike)
+    expect(kept!.map(index => rain[index])).toContain(312)
+  })
+
+  it('keeps the lowest value of every run too, in the order of the rows', () => {
+    const values = Array.from({ length: 10_000 }, (_, index) => index === 4321 ? -40 : 5)
+    const kept = thinIndices([values], 500)!
+    expect(kept).toContain(4321)
+    expect(kept).toEqual([...kept].sort((a, b) => a - b))
+    expect(new Set(kept).size).toBe(kept.length)
+  })
+
+  it('keeps the peak of a run whose first row is a gap (ECharts\' minmax sampling starts a run at its first row, which a null is not past)', () => {
+    const values: (number | null)[] = Array.from<number | null>({ length: 4000 }).fill(1)
+    const run = 4000 / 100
+    for (let index = 0; index < values.length; index += run)
+      values[index] = null
+    values[2013] = 99
+    expect(thinIndices([values], 100)).toContain(2013)
+  })
+
+  it('keeps a run with no value as its first row, which is a gap in the line', () => {
+    const values: (number | null)[] = [...Array.from<number | null>({ length: 100 }).fill(1), ...Array.from<number | null>({ length: 100 }).fill(null), ...Array.from<number | null>({ length: 100 }).fill(1)]
+    const kept = thinIndices([values], 3)!
+    expect(kept).toContain(100)
+    expect(kept.filter(index => index >= 100 && index < 200)).toEqual([100])
+  })
+
+  it('keeps the extremes of each of several series (bars of several columns share their categories)', () => {
+    const a = Array.from({ length: 3000 }, (_, index) => index === 10 ? 50 : 1)
+    const b = Array.from({ length: 3000 }, (_, index) => index === 2999 ? 70 : 2)
+    const kept = thinIndices([a, b], 100)!
+    expect(kept).toContain(10)
+    expect(kept).toContain(2999)
+  })
+
+  it('keeps one value of a run for bars that stand on a baseline: the one that stands out of it', () => {
+    const rain = Array.from({ length: 20_409 }, (_, index) => index === 19_000 ? 312 : (index * 7919) % 13 / 2)
+    const kept = thinIndices([rain], 1000, 0)!
+    expect(kept.length).toBeLessThanOrEqual(1000)
+    expect(kept).toContain(19_000)
+    // below the baseline as well as above it: both stand out, and a run that is the baseline alone keeps one value
+    const mixed = [...Array.from<number>({ length: 100 }).fill(0), ...Array.from({ length: 100 }, (_, index) => index === 7 ? -5 : index === 50 ? 9 : 1)]
+    expect(thinIndices([mixed], 2, 0)).toEqual([0, 107, 150])
+  })
+
+  it('leaves a series that has no more rows than the runs can hold alone: nothing is thinned', () => {
+    expect(thinIndices([Array.from<number | null>({ length: 1000 }).fill(1)], 1000)).toBeNull()
+    expect(thinIndices([Array.from({ length: 1900 }, (_, index) => index)], 1000)).toBeNull()
+    expect(thinIndices([[]], 100)).toBeNull()
   })
 })

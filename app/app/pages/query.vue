@@ -12,7 +12,7 @@ import QueryTables from '~/components/QueryTables.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import { extensionNote } from '~/utils/extension-note'
 import { defaultDataset } from '~/utils/query-catalog'
-import { MAX_POINTS, planChart } from '~/utils/query-chart'
+import { planChart } from '~/utils/query-chart'
 import { describeRequestError } from '~/utils/request-error'
 import { aboutRows } from '~/utils/row-window'
 
@@ -26,7 +26,7 @@ const { t } = useI18n()
 useHead({ title: () => t('queryPage.title') })
 
 const { catalog, ensureCoverage, ensureStations, stationsOf } = useQueryCatalog()
-const { phase, detail, plan, result, failure, credits, answerWarnings, units, busy, run, cancel, exportCsv, chartRows, summarize } = useQueryRunner(catalog, ensureCoverage, ensureStations)
+const { phase, detail, plan, result, failure, credits, answerWarnings, units, sums, busy, run, cancel, exportCsv, chartRows, summarize } = useQueryRunner(catalog, ensureCoverage, ensureStations)
 
 const EXAMPLES = [
   {
@@ -201,7 +201,7 @@ function onViewKey(event: KeyboardEvent) {
   nextTick(() => viewButtons.value[to]?.focus())
 }
 
-/** More rows of the result than the table keeps, for the chart: read from the result DuckDB holds, once for a result, never fetched */
+/** All the rows of the result, more than the table keeps, for the chart (GH-4664): read from the result DuckDB holds, once for a result, never fetched */
 const chartData = shallowRef<{ source: object, rows: Record<string, unknown>[] } | null>(null)
 const summary = shallowRef<{ source: object, columns: ColumnSummary[] } | null>(null)
 const summaryFailed = ref(false)
@@ -224,7 +224,7 @@ const chartPlan = computed<ChartPlan | null>(() => {
   if (!answered)
     return null
   const rows = answered.total > answered.rows.length && chartData.value?.source === answered ? chartData.value.rows : answered.rows
-  return planChart({ columns: answered.columns, types: answered.types, rows, total: answered.total, nullLabel: t('queryPage.chart.noValue') }, choice.value)
+  return planChart({ columns: answered.columns, types: answered.types, rows, total: answered.total, nullLabel: t('queryPage.chart.noValue'), sums: new Set(sums.value) }, choice.value)
 })
 const chartColumns = computed(() => (result.value?.columns ?? []).map((name, index) => ({ name, kind: result.value!.types[index]! })))
 
@@ -239,9 +239,9 @@ watch([view, result], async ([shown, answered]) => {
   if (!answered)
     return
   try {
-    // the chart reads up to as many rows as it draws; a result that fits the table's rows needs no more
+    // the chart draws every row; a result that fits the table's rows needs no more
     if (shown === 'chart' && answered.total > answered.rows.length && chartData.value?.source !== answered) {
-      const rows = await chartRows(MAX_POINTS)
+      const rows = await chartRows(answered.total)
       if (rows && result.value === answered)
         chartData.value = { source: answered, rows }
     }

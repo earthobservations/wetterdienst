@@ -3,10 +3,12 @@ import type { ECharts } from 'echarts/core'
 import type { ChartChoice, ChartPlan, ChartSplit } from '~/utils/query-chart'
 import type { ColumnKind } from '~/utils/query-engine'
 import { CHART_TYPES, MAX_LINES } from '~/utils/query-chart'
-import { buildQueryChartOption } from '~/utils/query-chart-option'
+import { buildQueryChartOption, isThinned, rendererFor } from '~/utils/query-chart-option'
 
 // The chart of the Query page's result (GH-4554): the lines, bars or points `planChart` made of it, drawn by ECharts as the Explorer's
-// charts are (the same loader, loaded when a chart is first drawn, the same theme in light and dark), as SVG: nothing needs `eval`.
+// charts are (the same loader, loaded when a chart is first drawn, the same theme in light and dark), as SVG, or as canvas where there
+// are many elements (GH-4664: every row is drawn, thinned to the width for lines and bars): nothing needs `eval`. A hover shows the
+// values of the point under it in a tooltip, which Escape closes.
 // It draws what it is given and fetches nothing. A result that is no chart says why in a line. The reader picks the column of the x axis,
 // the number columns of the y axis and whether the other text columns split it; the pickers start on the automatic choice (`plan.choice`),
 // and the page keeps what is picked for the result, which it takes back when a query has other columns.
@@ -35,11 +37,14 @@ const stage = ref<HTMLElement | null>(null)
 const width = ref(0)
 const failed = ref(false)
 let chart: ECharts | null = null
+let chartRenderer: 'svg' | 'canvas' | null = null
 let observer: ResizeObserver | null = null
 let drawing = 0
 
 const height = computed(() => width.value && width.value < 480 ? 300 : 380)
-const option = computed(() => buildQueryChartOption(props.plan, { theme: theme.value, units: props.units, formatLanguage: formatLanguage.value }))
+const option = computed(() => buildQueryChartOption(props.plan, { theme: theme.value, units: props.units, formatLanguage: formatLanguage.value, width: width.value, noValue: t('queryPage.chart.noValue') }))
+/** More rows than pixels: what is drawn is each pixel column's lowest and highest value, and the chart says so */
+const thinned = computed(() => isThinned(props.plan, width.value))
 
 function measure() {
   const measured = root.value?.clientWidth ?? 0
@@ -49,6 +54,13 @@ function measure() {
 function dispose() {
   chart?.dispose()
   chart = null
+  chartRenderer = null
+}
+
+// Escape closes the tooltip wherever the pointer or the focus is (WCAG 1.4.13)
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape')
+    chart?.dispatchAction({ type: 'hideTip' })
 }
 
 async function draw() {
@@ -63,15 +75,20 @@ async function draw() {
     // the page may have changed under the await
     if (mine !== drawing || !stage.value)
       return
-    if (!chart || chart.getDom() !== stage.value) {
+    // many elements are drawn on canvas, which a chart that grows past the limit is made again for: an instance has the one renderer
+    const renderer = rendererFor(current)
+    if (!chart || chart.getDom() !== stage.value || chartRenderer !== renderer) {
       dispose()
-      chart = echarts.init(stage.value, null, { renderer: 'svg', width: width.value, height: height.value })
+      chart = echarts.init(stage.value, null, { renderer, width: width.value, height: height.value })
+      chartRenderer = renderer
     }
     chart.resize({ width: width.value, height: height.value })
     chart.setOption(current, { notMerge: true })
     stage.value.querySelector('svg')?.setAttribute('viewBox', `0 0 ${width.value} ${height.value}`)
     stage.value.dataset.drawn = 'true'
     stage.value.dataset.chartKind = props.plan.kind
+    stage.value.dataset.chartRenderer = renderer
+    stage.value.dataset.chartThinned = String(thinned.value)
     stage.value.dataset.chartScheme = theme.value.dark ? 'dark' : 'light'
     failed.value = false
   }
@@ -83,6 +100,7 @@ async function draw() {
 // after the DOM is made: a chart that comes back from a reason has a stage that was not there when its option changed
 watch([option, width, height], () => void draw(), { flush: 'post' })
 onMounted(() => {
+  document.addEventListener('keydown', onKey)
   measure()
   if (typeof ResizeObserver !== 'undefined' && root.value) {
     observer = new ResizeObserver(() => measure())
@@ -91,6 +109,7 @@ onMounted(() => {
   void draw()
 })
 onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKey)
   drawing++
   observer?.disconnect()
   dispose()
@@ -122,7 +141,7 @@ const alt = computed(() => {
   return ''
 })
 
-/** What is left out of the drawing, in a line: the rows, the lines or the bars that are over the cap */
+/** What is left out of the drawing, in a line: the rows not in hand, the lines or the bars over the cap, and the rows a pixel cannot show */
 const notes = computed(() => {
   const plan = props.plan
   if (plan.kind === 'none')
@@ -130,6 +149,8 @@ const notes = computed(() => {
   const found: string[] = []
   if (plan.rowsDrawn < plan.rowsTotal)
     found.push(t('queryPage.chart.cappedRows', { drawn: nf.value.format(plan.rowsDrawn), total: nf.value.format(plan.rowsTotal) }))
+  if (thinned.value)
+    found.push(t('queryPage.chart.thinned'))
   if (plan.columnsTotal > MAX_LINES)
     found.push(t('queryPage.chart.cappedColumns', { drawn: nf.value.format(MAX_LINES), total: nf.value.format(plan.columnsTotal) }))
   if (plan.kind === 'line' && plan.lines.length < plan.linesTotal)
@@ -184,6 +205,43 @@ const notes = computed(() => {
 </template>
 
 <style>
+/* the tooltip: ECharts puts the box in the stage, and this is what is in it (the names and values are escaped text) */
+.qc-tip {
+  min-width: 8rem;
+  max-width: 22rem;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--app-chart-text);
+}
+.qc-tip-title {
+  margin-bottom: 0.125rem;
+  font-weight: 700;
+  color: var(--app-chart-text-strong);
+}
+.qc-tip-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.qc-tip-swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex-shrink: 0;
+  align-self: center;
+  border-radius: 9999px;
+}
+.qc-tip-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.qc-tip-value {
+  margin-left: auto;
+  padding-left: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--app-chart-text-strong);
+}
 .query-chart {
   min-width: 0;
   padding: 0.5rem 0.75rem 0.75rem;
@@ -192,8 +250,11 @@ const notes = computed(() => {
   width: 100%;
   overflow: hidden;
 }
-.query-chart-stage svg {
+.query-chart-stage svg,
+.query-chart-stage canvas {
   max-width: 100%;
+}
+.query-chart-stage svg {
   height: auto;
 }
 .query-chart-settings {

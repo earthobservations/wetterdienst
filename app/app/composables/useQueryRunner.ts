@@ -19,6 +19,7 @@ import { readSql, UnreadableQuery } from '~/utils/query-sql'
 import { stationsColumns, valuesColumns, wideRows } from '~/utils/query-tables'
 import { validateQuery } from '~/utils/query-validator'
 import { backendFailure, failureOfError } from '~/utils/request-error'
+import { sumsUp } from '~/utils/value-details'
 
 // From the text of a query to its result (GH-4554), in the steps the page shows as its plan:
 //
@@ -103,6 +104,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
   const answerWarnings = shallowRef<string[]>([])
   /** The units of the parameters of the wide tables the last run read, by name (a name two datasets have in two units is left out): for the chart's axes */
   const units = shallowRef<Record<string, string>>({})
+  /** The names of the parameters of those tables that are a sum over their interval (a name two datasets disagree on is left out): what makes a chart bars */
+  const sums = shallowRef<string[]>([])
   const busy = computed(() => ACTIVE.includes(phase.value))
 
   let engine: Promise<QueryEngine> | null = null
@@ -298,6 +301,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
       result.value = { ...answered, fetchMs, runMs: performance.now() - runStart }
       credits.value = creditsOf(analysis, answers)
       units.value = unitsOf(analysis, catalog.value)
+      sums.value = sumsOf(analysis, catalog.value)
       answerWarnings.value = [...new Set(notes)]
       phase.value = 'idle'
     }
@@ -360,7 +364,7 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
     started?.close().catch(() => {})
   })
 
-  return { phase, detail, plan, result, failure, credits, answerWarnings, units, busy, run, cancel, exportCsv, chartRows, summarize }
+  return { phase, detail, plan, result, failure, credits, answerWarnings, units, sums, busy, run, cancel, exportCsv, chartRows, summarize }
 }
 
 /** The columns of the empty table DuckDB checks a query on */
@@ -417,6 +421,28 @@ function unitsOf(analysis: Analysis, catalog: QueryCatalog): Record<string, stri
   for (const name of clashes)
     delete units[name]
   return Object.fromEntries(Object.entries(units).filter(([, unit]) => unit))
+}
+
+/**
+ * The parameters of the wide tables a run read whose values are a sum over their interval (the coverage's `aggregation`: a rainfall, a
+ * sunshine duration; `sumsUp` of the value details says which add up), by name in lower case. A name the datasets give two aggregations
+ * is left out, as one with two units is. The chart draws such a column as bars, never by what the name looks like.
+ */
+export function sumsOf(analysis: Analysis, catalog: QueryCatalog): string[] {
+  const seen = new Map<string, boolean>()
+  const clashes = new Set<string>()
+  for (const ref of analysis.tables) {
+    if (ref.kind !== 'values' || ref.shape !== 'wide')
+      continue
+    for (const parameter of catalog[networkKey(ref.provider, ref.network)]?.datasets?.find(entry => entry.key === ref.dataset)?.parameters ?? []) {
+      const name = parameter.name.toLowerCase()
+      const sum = sumsUp(parameter.aggregation)
+      if (seen.has(name) && seen.get(name) !== sum)
+        clashes.add(name)
+      seen.set(name, sum)
+    }
+  }
+  return [...seen].filter(([name, sum]) => sum && !clashes.has(name)).map(([name]) => name)
 }
 
 function creditsOf(analysis: Analysis, answers: { request: ValuesRequest, answer: ValuesResponse }[]): { provider: string, terms: ProviderTerms | null }[] {

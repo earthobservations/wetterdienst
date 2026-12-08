@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import type { CompletionModel, Suggestions } from '~/utils/query-completion'
-import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, startCompletion } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, startCompletion } from '@codemirror/autocomplete'
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { keywordCompletionSource, PostgreSQL, sql } from '@codemirror/lang-sql'
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
 import { EditorState, Prec } from '@codemirror/state'
@@ -17,8 +17,10 @@ import { TABLE_NAME } from '~/utils/query-highlight'
 // query panel of the Explorer is a plain text field.
 //
 // It is made for the keyboard as well as for the pointer: the field is a text box with a name and a description, Ctrl+Enter or
-// Cmd+Enter runs the query, Ctrl+Space opens the suggestions, Escape closes them; Tab is not taken, so it moves on to the next
-// control and the keyboard never gets stuck in the editor (WCAG 2.1.2). The colours are the page's tokens, so the editor follows the
+// Cmd+Enter runs the query, Ctrl+Space opens the suggestions, Escape closes them. Tab accepts an open suggestion, else indents (Shift+Tab outdents), as it
+// does in a code editor (GH-4664); the keyboard still never gets stuck in the editor (WCAG 2.1.2): CodeMirror's tab-focus mode, which
+// the editor switches on by itself for two seconds when Escape is pressed with no suggestion open, lets the next Tab move on to the next
+// control. Escape with a suggestion open closes it and nothing more; a second Escape and then Tab leaves. The colours are the page's tokens, so the editor follows the
 // light and the dark scheme and keeps the contrast of the rest of the page.
 
 const props = defineProps<{
@@ -172,7 +174,8 @@ function create(parent: HTMLElement) {
         EditorView.lineWrapping,
         props.placeholder ? placeholderExtension(props.placeholder) : [],
         autocompletion({ override: [complete, words], activateOnTyping: true, icons: false, closeOnBlur: true }),
-        // the keys of the page come first, then the editor's; Tab is not among them
+        // the keys of the page come first, then the editor's; Tab accepts a suggestion where one is open (it is no key of the list's own),
+        // else indents, and in the tab-focus mode (after Escape) it is not ours at all
         Prec.highest(keymap.of([
           {
             key: 'Mod-Enter',
@@ -190,7 +193,7 @@ function create(parent: HTMLElement) {
           },
           { key: 'Ctrl-Space', run: startCompletion },
         ])),
-        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]),
+        keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, { key: 'Tab', run: acceptCompletion }, indentWithTab]),
         EditorView.contentAttributes.of({
           'aria-label': props.label,
           'aria-multiline': 'true',

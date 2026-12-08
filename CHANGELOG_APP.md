@@ -16,6 +16,17 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- `[Query]` The chart draws every row of the result, not the first 5,000 (a result of 20,409 days
+  stopped at 1984 and lost its 312 mm of 2002). Lines and bars with more rows than pixels show each
+  pixel column's lowest and highest value, so no peak is left out, and the chart says so; points
+  are all drawn, on canvas above a few thousand. A result over time is drawn as bars where its
+  columns are sums over their interval (precipitation, sunshine duration: the coverage's
+  `aggregation`), as lines otherwise. Hovering the chart shows the values under the pointer with
+  their units; Escape closes it. In the editor Tab accepts an open suggestion or indents (Shift+Tab
+  outdents), and Escape, then Tab, leaves it (GH-4664)
+
 ## [0.62.0] - 2026-12-08
 
 Paired with backend 0.204.0, which it needs for the Heavy-rainfall tool's choice of KOSTRA version
