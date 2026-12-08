@@ -121,8 +121,15 @@ and whom we thank in the [README](https://github.com/earthobservations/wetterdie
 
 ```{toctree}
 :hidden:
-:caption: Tools
+:caption: Overview
 :section: Web app
+
+Overview <web-app/index.md>
+```
+
+```{toctree}
+:hidden:
+:caption: Tools
 
 web-app/forecast.md
 web-app/explorer.md
@@ -136,13 +143,18 @@ web-app/query.md
 
 ```{toctree}
 :hidden:
-:caption: The app
+:caption: Using the app
 
-Overview <web-app/index.md>
 web-app/ask-the-weather.md
 web-app/search-and-settings.md
 web-app/reference-pages.md
 web-app/embedding.md
+```
+
+```{toctree}
+:hidden:
+:caption: Run your own
+
 web-app/run-your-own.md
 ```
 

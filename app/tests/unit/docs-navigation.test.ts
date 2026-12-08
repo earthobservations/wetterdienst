@@ -144,8 +144,9 @@ describe('an old link to Swagger UI at /docs', () => {
 describe('the blocks of the sidebar', () => {
   const SECTIONED: DocsNavGroup[] = [
     { caption: 'Wetterdienst', children: [{ title: 'Wetterdienst', path: '/docs' }] },
+    { caption: 'Overview', section: 'Web app', children: [{ title: 'Overview', path: '/docs/web-app' }] },
     { caption: 'Tools', section: 'Web app', children: [{ title: 'Forecast', path: '/docs/web-app/forecast' }, { title: 'Map', path: '/docs/web-app/map' }] },
-    { caption: 'The app', section: 'Web app', children: [{ title: 'Overview', path: '/docs/web-app' }] },
+    { caption: 'Run your own', section: 'Web app', children: [{ title: 'Run your own', path: '/docs/web-app/run-your-own' }] },
     { caption: 'Get started', section: 'Library & API', children: [{ title: 'Quickstart', path: '/docs/usage/quickstart' }] },
     { caption: 'Reference', section: 'Library & API', children: [{ title: 'REST API', path: '/docs/usage/restapi' }] },
     { caption: 'Data', section: 'Data', children: [{ title: 'Data', path: '/docs/data', own: true }, { title: 'Providers', path: '/docs/data/provider', children: [{ title: 'DWD', path: '/docs/data/provider/dwd' }] }] },
@@ -155,19 +156,24 @@ describe('the blocks of the sidebar', () => {
     const blocks = navigationBlocks(SECTIONED, '/docs')
     expect(blocks.map(block => [block.heading, block.label, block.items.map(item => item.title)])).toEqual([
       [undefined, 'Wetterdienst', ['Wetterdienst']],
-      ['Web app', 'Web app', ['Tools', 'The app']],
+      ['Web app', 'Web app', ['Overview', 'Tools', 'Run your own']],
       ['Library & API', 'Library & API', ['Get started', 'Reference']],
       [undefined, 'Data', ['Data']],
     ])
     // the home is a link and not a group of one link
     expect(blocks[0]!.items[0]).toEqual({ title: 'Wetterdienst', path: '/docs', exact: true })
     expect(blocks[0]!.items[0]!.children).toBeUndefined()
+    // a group of one page of its own name inside a section is that page's link too: first and last in the section, with the groups between them
+    expect(blocks[1]!.items[0]).toEqual({ title: 'Overview', path: '/docs/web-app', exact: true })
+    expect(blocks[1]!.items[2]).toEqual({ title: 'Run your own', path: '/docs/web-app/run-your-own', exact: true })
+    expect(blocks[1]!.items[1]!.children!.map(item => item.title)).toEqual(['Forecast', 'Map'])
   })
 
   it('open the group of the page in its own block only, and the home in none', () => {
     const open = (path: string) => navigationBlocks(SECTIONED, path).flatMap(block => block.items.filter(item => item.defaultOpen).map(item => item.title))
     expect(open('/docs/web-app/map')).toEqual(['Tools'])
-    expect(open('/docs/web-app')).toEqual(['The app'])
+    expect(open('/docs/web-app')).toEqual([])
+    expect(open('/docs/web-app/run-your-own')).toEqual([])
     expect(open('/docs/usage/restapi')).toEqual(['Reference'])
     expect(open('/docs/data/provider/dwd')).toEqual(['Data'])
     expect(open('/docs')).toEqual([])

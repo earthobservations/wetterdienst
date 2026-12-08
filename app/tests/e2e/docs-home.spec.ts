@@ -59,7 +59,7 @@ test.describe('the home of the documentation', () => {
 // The sidebar follows the toctrees of `docs/` (GH-3419, GH-4672): the home, then the groups under the headings of their sections (Web app, Library & API,
 // Data), each group a button that opens and closes it, and only the group of the page, with the pages on the way to it, is open
 test.describe('the sidebar of the documentation', () => {
-  const GROUPS = ['Tools', 'The app', 'Get started', 'Guides', 'Reference', 'Run and fix', 'Project', 'Data']
+  const GROUPS = ['Tools', 'Using the app', 'Get started', 'Guides', 'Reference', 'Run and fix', 'Project', 'Data']
   const SIDEBAR = 'aside [data-testid="docs-sidebar"]'
   /** The buttons that are the groups of the first level: the items with items below them of Nuxt UI's navigation, at the top of each block */
   const groupButtons = (page: Page) => page.locator(`${SIDEBAR} nav > ul > li[data-slot="itemWithChildren"] > button`)
@@ -70,6 +70,10 @@ test.describe('the sidebar of the documentation', () => {
 
     await expect(groupButtons(page)).toHaveText(GROUPS)
     await expect(nav.locator('p')).toHaveText(['Web app', 'Library & API'])
+    // the overview and Run your own are links of the Web app, first and last, and no group
+    await expect(nav.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('href', '/docs/web-app')
+    await expect(nav.getByRole('link', { name: 'Run your own', exact: true })).toHaveAttribute('href', '/docs/web-app/run-your-own')
+    await expect(nav.getByRole('button', { name: 'Run your own', exact: true })).toHaveCount(0)
     for (const group of GROUPS)
       await expect(nav.getByRole('button', { name: group, exact: true })).toHaveAttribute('aria-expanded', 'false')
     await expect(nav.getByRole('link', { name: 'Wetterdienst', exact: true })).toHaveAttribute('aria-current', 'page')
@@ -92,7 +96,7 @@ test.describe('the sidebar of the documentation', () => {
     // an old address of the web app's one page leads to the page that has the heading
     await page.goto('/docs/usage/app#rate-limit')
     await expect(page).toHaveURL(/\/docs\/web-app\/run-your-own#rate-limit$/)
-    await expect(nav.getByRole('button', { name: 'The app', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('link', { name: 'Run your own', exact: true })).toHaveAttribute('aria-current', 'page')
   })
 
   test('names a navigation for each part of the sidebar, and the table of contents, which are navigations of the page', async ({ page }) => {

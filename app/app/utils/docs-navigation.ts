@@ -116,7 +116,7 @@ export function navigationItems(groups: readonly DocsNavGroup[], path: string): 
 }
 
 /**
- * A part of the sidebar (GH-4672): the groups of one `section` under its heading, as a navigation of their own. The home, which belongs to
+ * A part of the sidebar (GH-4672): the groups of one `section` under its heading, as a navigation of their own, a group of one page of its own name as that page's link. The home, which belongs to
  * no section, is a block of one link; a section that is one group of its own name (`Data`) has no heading above that name.
  */
 export interface DocsNavBlock {
@@ -144,9 +144,11 @@ export function navigationBlocks(groups: readonly DocsNavGroup[], path: string):
   return runs.map((run) => {
     const section = run[0]!.section
     const [only] = run
-    // the home: a group of one link that has the group's name is that link
-    const alone = run.length === 1 && only!.children.length === 1 && !only!.children[0]!.children?.length && only!.children[0]!.title === only!.caption
-    const items = alone ? [{ title: only!.caption, path: only!.children[0]!.path, exact: true as const }] : navigationItems(run, path)
+    // a group of one page that has the group's name is that page's link, not a group that opens (the home, `Overview` and `Run your own` of the Web app)
+    const isLink = (group: DocsNavGroup) => group.children.length === 1 && !group.children[0]!.children?.length && group.children[0]!.title === group.caption
+    const alone = run.length === 1 && isLink(only!)
+    const grouped = navigationItems(run, path)
+    const items = grouped.map((item, at) => isLink(run[at]!) ? { title: run[at]!.caption, path: run[at]!.children[0]!.path, exact: true as const } : item)
     const named = section !== undefined && !(run.length === 1 && only!.caption === section)
     return { ...(named ? { heading: section } : {}), label: section ?? (alone ? only!.caption : 'Documentation'), items }
   })
