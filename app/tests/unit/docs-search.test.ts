@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { DOCS_PAGE_KIND, DOCS_SECTION_KIND, isSearchIndex, rankDocs, searchDocs, stemOf } from '../../app/utils/docs-search'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DOCS_PAGE_KIND, DOCS_SECTION_KIND, docsIndex, forgetDocsIndex, isSearchIndex, rankDocs, searchDocs, stemOf } from '../../app/utils/docs-search'
 import { buildIndex } from '../../app/utils/search-index'
 import { parseBody } from '../../modules/docs/ids'
 import { searchDocs as docsOf, qualifiedTitles, sectionsIn } from '../../modules/docs/search'
@@ -139,5 +139,32 @@ describe('an index that is none', () => {
     expect(isSearchIndex(null)).toBe(false)
     expect(isSearchIndex({ docs: [], terms: [] })).toBe(false)
     expect(isSearchIndex({ docs: [], terms: [], postings: [] })).toBe(true)
+  })
+})
+
+describe('the index for the visit', () => {
+  const index = { docs: [], terms: [], postings: [] }
+  afterEach(() => {
+    forgetDocsIndex()
+  })
+
+  it('is loaded once, whoever asks while it is loading and after', async () => {
+    const load = vi.fn(async () => index)
+    const [first, second] = await Promise.all([docsIndex(load), docsIndex(load)])
+    expect(first).toBe(index)
+    expect(second).toBe(index)
+    expect(await docsIndex(load)).toBe(index)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('is asked for again after a load that failed or answered what is no index, and kept once it is there', async () => {
+    expect(await docsIndex(async () => {
+      throw new Error('offline')
+    })).toBeNull()
+    expect(await docsIndex(async () => '<!doctype html>')).toBeNull()
+    const load = vi.fn(async () => index)
+    expect(await docsIndex(load)).toBe(index)
+    expect(await docsIndex(async () => null)).toBe(index)
+    expect(load).toHaveBeenCalledTimes(1)
   })
 })

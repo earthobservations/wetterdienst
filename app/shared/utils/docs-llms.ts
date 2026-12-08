@@ -9,7 +9,7 @@ export const LLMS_SITE = 'https://llms-site.invalid'
 /** The base name of the folder of the two files among the server's assets (`nitro.serverAssets`, which `modules/docs` adds) */
 export const LLMS_ASSET = 'docs-llms'
 
-/** The text of a file of the build with the address of the site in the stand-in's place */
+/** The text of a file of the build with the address of the site in the stand-in's place (as written: a replacement string would read `$&` in an address as a pattern) */
 export function withSite(text: string, origin: string): string {
-  return text.replaceAll(LLMS_SITE, origin)
+  return text.replaceAll(LLMS_SITE, () => origin)
 }

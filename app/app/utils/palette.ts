@@ -31,6 +31,13 @@ export interface PaletteGroup {
   id: string
   label: string
   items: PaletteItem[]
+  /**
+   * How well the best of its items answers the text (`RANK`): the groups are shown best first. Left out where no text is typed, and the groups
+   * then keep `GROUP_ORDER`.
+   */
+  rank?: number
+  /** The words a text names the whole group by (`language`, `theme`): a text that is one of them is an exact match for the group's actions */
+  names?: string[]
 }
 
 /** Lower case, without accents: `München` is found by `munchen`, `Čeština` by `cestina` */
@@ -58,15 +65,65 @@ export function scoreOf(item: PaletteItem, query: string): number | null {
   return label.includes(words[0]!) ? 1 : 0
 }
 
-/** The groups with the items that answer the query, best first within a group; a group with none is left out */
+/**
+ * How well the groups answer a text, on one scale (GH-3419: the groups are shown best first, `orderGroups`). An index's hit is its score over the most it could have
+ * (10 for each word of the text: a title that is the word), so 1 at most; an item of the pages and actions is `scoreOf`, from 0 to 3, at most 0.9; what the text names exactly is
+ * above all of them, and a point typed in above that. The stations the server matched by name are at least `STATION_FLOOR`: the server found them, whatever their line says.
+ */
+export const RANK = {
+  point: 3,
+  places: 2.9,
+  /** A text that is the name of an item (`dark`, `deutsch`) or of its group (`language`, `theme`) */
+  exact: 1.5,
+  /** The offer to search every network for an id that is typed as an id (a WMO number, a code in capitals): after the stations, before what only mentions it */
+  idOffer: 0.35,
+  /** The same offer for four letters that may as well be a word (`eddh`): after everything that answers, as it has always been */
+  idOfferWord: 0.2,
+} as const
+
+/** What a station that the server matched by name is worth at least, its line saying nothing of the text */
+export const STATION_FLOOR = 0.4
+
+/**
+ * The rank of an item of the pages and actions, and of a station, by its `scoreOf`: 3 is a name that starts with the text, 0 a text that is only in the description or the keywords.
+ * None of them is above 0.9, which an entry of the documentation (or of the words of the app) whose title is the text is: `docker` is the page, not the station `DOCKER RIVER`,
+ * `mcp` the MCP server and not `MCPHERSON`. A name the text is exactly is `RANK.exact`.
+ */
+export function rankOfScore(score: number): number {
+  return [0.3, 0.5, 0.7, 0.9][Math.min(3, Math.max(0, score))]!
+}
+
+/** The rank of a group of an index's hits (`Hit.score`) for a text of `words` words: the best of them, as a share of the best a hit could have */
+export function rankOfHits(hits: ReadonlyArray<Pick<Hit, 'score'>>, words: number): number {
+  const best = Math.max(0, ...hits.map(hit => hit.score))
+  return Math.min(1, best / (10 * Math.max(1, words)))
+}
+
+/** Whether a text is the whole name of an item (folded): `Dark` for `dark` */
+function isName(item: PaletteItem, query: string): boolean {
+  const whole = fold(query).trim().split(/\s+/).join(' ')
+  return !!whole && fold(item.label).trim() === whole
+}
+
+/** The rank of a group of the pages and actions for a text: the best of its items, and `RANK.exact` where the text names an item or the group */
+export function rankOfItems(group: PaletteGroup, query: string): number {
+  const whole = fold(query).trim().split(/\s+/).join(' ')
+  if (group.names?.some(name => fold(name) === whole) || group.items.some(item => isName(item, query)))
+    return RANK.exact
+  return Math.max(...group.items.map(item => rankOfScore(scoreOf(item, query) ?? 0)))
+}
+
+/** The groups with the items that answer the query, best first within a group, each with its rank; a group with none is left out */
 export function filterGroups(groups: PaletteGroup[], query: string): PaletteGroup[] {
   return groups
     .map((group) => {
       const scored = group.items
         .map((item, index) => ({ item, index, score: scoreOf(item, query) }))
         .filter((entry): entry is { item: PaletteItem, index: number, score: number } => entry.score !== null)
-        .sort((a, b) => b.score - a.score || a.index - b.index)
-      return { ...group, items: scored.map(entry => entry.item) }
+        // the item that is the name comes first, whatever the score the matching gave an item of the same start
+        .sort((a, b) => Number(isName(b.item, query)) - Number(isName(a.item, query)) || b.score - a.score || a.index - b.index)
+      const matched = { ...group, items: scored.map(entry => entry.item) }
+      return query.trim() && matched.items.length ? { ...matched, rank: rankOfItems(matched, query) } : matched
     })
     .filter(group => group.items.length > 0)
 }
@@ -102,16 +159,19 @@ export const GROUP_ORDER = [
   'language',
 ] as const
 
-/** The groups in `GROUP_ORDER`, each as it is: the order of the groups of one kind is kept, a group with no items is left out */
+/**
+ * The groups best first (GH-3419): by the rank of the best item of each, the groups that rank alike (and all of them where no text is typed, which ranks none) in
+ * `GROUP_ORDER`, the order of the groups of one kind kept, a group with no items left out. The items of a group keep their order.
+ */
 export function orderGroups(groups: PaletteGroup[]): PaletteGroup[] {
-  const rank = (group: PaletteGroup) => {
+  const place = (group: PaletteGroup) => {
     const at = (GROUP_ORDER as readonly string[]).indexOf(group.id)
     return at === -1 ? GROUP_ORDER.length : at
   }
   return groups
     .map((group, index) => ({ group, index }))
     .filter(({ group }) => group.items.length > 0)
-    .sort((a, b) => rank(a.group) - rank(b.group) || a.index - b.index)
+    .sort((a, b) => (b.group.rank ?? 0) - (a.group.rank ?? 0) || place(a.group) - place(b.group) || a.index - b.index)
     .map(({ group }) => group)
 }
 

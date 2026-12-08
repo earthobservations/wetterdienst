@@ -50,3 +50,28 @@ export function isSearchIndex(value: unknown): value is SearchIndex {
   const index = value as Partial<SearchIndex> | null
   return !!index && Array.isArray(index.docs) && Array.isArray(index.terms) && Array.isArray(index.postings)
 }
+
+let held: Promise<SearchIndex | null> | null = null
+
+/**
+ * The index of the documentation, loaded once for the visit: the file is 200 kB compressed and 890 kB parsed, and the search is opened again and again. What
+ * `load` gives is the index or null where it is none (it fails, or the shell answers); null is not kept, so the next opening asks again.
+ */
+export function docsIndex(load: () => Promise<unknown>): Promise<SearchIndex | null> {
+  if (held)
+    return held
+  const promise: Promise<SearchIndex | null> = load()
+    .then(value => isSearchIndex(value) ? value : null, () => null)
+    .then((index) => {
+      if (index === null && held === promise)
+        held = null
+      return index
+    })
+  held = promise
+  return promise
+}
+
+/** Forgets the index that was loaded (a test's, and a deploy's that is told of): the next opening loads it again */
+export function forgetDocsIndex(): void {
+  held = null
+}

@@ -12,7 +12,8 @@ import { isPlaceQuery } from '#shared/utils/places'
 import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
-import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups } from '~/utils/palette'
+import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
+import { tokenize } from '~/utils/search-index'
 import { EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
 import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
 
@@ -290,12 +291,15 @@ function choosePlace(place: Place) {
 
 /** What is typed, for the words of the app */
 const text = computed(() => query.value.trim())
+/** How many words the text has, which the rank of an index's hit is measured by */
+const textWords = computed(() => tokenize(text.value).length)
 /** A position typed in, with the letters this language writes the hemispheres with */
 const point = computed(() => text.value ? parseCoordinates(text.value, hemispheresOf(locale.value)) : null)
 
 const placeGroup = computed<PaletteGroup[]>(() => point.value
   ? [{
       id: 'place',
+      rank: RANK.point,
       label: t('shell.placeGroup'),
       items: [{
         id: 'place-point',
@@ -317,6 +321,7 @@ const osmPlacesGroup = computed<PaletteGroup[]>(() => {
     return []
   return [{
     id: 'places-osm',
+    rank: RANK.places,
     label: t('shell.placesGroup'),
     items: places.value.map(place => ({
       id: `place-osm-${place.id}`,
@@ -346,7 +351,7 @@ function moreItem(id: string, page: string, to: string) {
 
 /** The few results of a kind, from the entries of the pages (`useSiteSearch`) */
 function wordGroup(id: string, label: string, hits: Hit[], more: (hidden: number) => PaletteItem): PaletteGroup {
-  return { id, label, items: limitItems(hits.map(hit => itemOfHit(hit, HIT_ICONS[hit.kind] ?? 'i-ph-arrow-right')), GROUP_LIMITS[id] ?? 3, more) }
+  return { id, label, rank: rankOfHits(hits, textWords.value), items: limitItems(hits.map(hit => itemOfHit(hit, HIT_ICONS[hit.kind] ?? 'i-ph-arrow-right')), GROUP_LIMITS[id] ?? 3, more) }
 }
 
 /** The words of the app that answer what is typed: the entries and methods, the glossary, the settings; none before a word is typed */
@@ -355,13 +360,14 @@ const wordGroups = computed<PaletteGroup[]>(() => {
     return []
   const pages = site.findPages(text.value)
   const of = (...kinds: string[]) => pages.filter(hit => kinds.includes(hit.kind))
+  const docHits = site.findDocs(text.value)
   return [
     wordGroup('measurement', t('measurement.title'), of('measurement'), moreItem('measurement', t('measurement.title'), '/measurement')),
     wordGroup('method', t('methods.title'), of('method'), moreItem('method', t('methods.title'), '/methods')),
     wordGroup('glossary', t('glossary.title'), site.findGlossary(text.value), moreItem('glossary', t('glossary.title'), `/glossary?q=${encodeURIComponent(text.value)}`)),
     // the documentation's pages and sections (GH-3419): English whatever the language of the interface, so its words are marked as that language; no "more" option, the
     // documentation has no page that lists a search's results
-    { id: 'docs', label: t('common.documentation'), items: limitItems(site.findDocs(text.value).map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
+    { id: 'docs', label: t('common.documentation'), rank: rankOfHits(docHits, textWords.value), items: limitItems(docHits.map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
     wordGroup('settings', t('common.settings'), of('settings'), moreItem('settings', t('common.settings'), '/settings')),
   ]
 })
@@ -411,10 +417,12 @@ const pageGroups = computed<PaletteGroup[]>(() => {
     {
       id: 'theme',
       label: t('settings.theme'),
+      // `theme` names the group in every language, as the word of the interface's own does
+      names: [t('settings.theme'), 'theme'],
       items: THEMES.map(theme => ({
         id: `theme-${theme.value}`,
         label: t(theme.label),
-        keywords: t('settings.theme'),
+        keywords: `${t('settings.theme')} theme`,
         icon: theme.icon,
         current: colorMode.preference === theme.value,
         run: () => {
@@ -425,6 +433,7 @@ const pageGroups = computed<PaletteGroup[]>(() => {
     {
       id: 'language',
       label: t('settings.language'),
+      names: [t('settings.language'), 'language'],
       items: LANGUAGES.map(language => ({
         id: `language-${language.value}`,
         label: language.name,
@@ -468,7 +477,9 @@ const stationGroups = computed<PaletteGroup[]>(() => {
     })
     // the backend's search by name gives its best five and no count: they are all shown, and the map's own search has the rest
     const shown = found.network === 'forecast' ? items : limitCounted(items, found.total, GROUP_LIMITS.stations!, more)
-    return { id: info.group, label: t(STATION_HEADINGS[found.network]), items: shown }
+    // what the server matched by name is worth what its best line says of the text, and at least `STATION_FLOOR`: a line that holds the name is a name
+    const rank = Math.max(STATION_FLOOR, ...items.map(item => rankOfScore(scoreOf(item, text.value) ?? 0)))
+    return { id: info.group, label: t(STATION_HEADINGS[found.network]), rank, items: shown }
   })
 })
 
@@ -528,6 +539,7 @@ function idGroupsFor(others: number, settled: boolean): PaletteGroup[] {
     const words = (provider: string) => ({ provider: providers.get(provider) ?? provider.toUpperCase(), network: stationWords.value.network, opensExplorer: t('shell.opensExplorer') })
     return [{
       id: 'station-ids',
+      rank: RANK.idOffer,
       label,
       items: search.rows.map(row => itemOfIdRow(row, words(row.provider), { map: MAP_TOOL.icon, explorer: explorerTool?.icon ?? 'i-ph-arrow-right' })),
     }]
@@ -539,6 +551,7 @@ function idGroupsFor(others: number, settled: boolean): PaletteGroup[] {
       : search.status === 'failed' ? t('shell.allNetworksFailed') : t('shell.allNetworksNone', { id: typed.id })
   return [{
     id: typed.kind === 'icao' ? 'station-ids-icao' : 'station-ids',
+    rank: typed.kind === 'icao' ? RANK.idOfferWord : RANK.idOffer,
     // what it is, until it has found stations: a group of one option that asks every network
     label: t('shell.allNetworksGroup'),
     items: [{
@@ -573,18 +586,26 @@ const shown = computed<PaletteGroup[]>(() => {
     return [...osmPlacesGroup.value, placesGroup.value].filter(group => group.items.length)
   const matched = filterGroups(pageGroups.value, query.value)
   // the cards of About and Support, found by their words, are with the pages of the project
-  const cards = site && text.value ? site.findPages(text.value).filter(hit => hit.kind === 'about' || hit.kind === 'support').map(hit => itemOfHit(hit, HIT_ICONS[hit.kind]!)) : []
+  const cardHits = site && text.value ? site.findPages(text.value).filter(hit => hit.kind === 'about' || hit.kind === 'support') : []
+  const cards = cardHits.map(hit => itemOfHit(hit, HIT_ICONS[hit.kind]!))
   if (cards.length) {
     const project = matched.find(group => group.id === 'project')
     const items = limitItems(cards, GROUP_LIMITS.project!)
-    if (project)
+    // the cards rank as the other hits of the pages do
+    const rank = rankOfHits(cardHits, textWords.value)
+    if (project) {
       project.items = [...project.items, ...items]
-    else
-      matched.push({ id: 'project', label: t('shell.project'), items })
+      project.rank = Math.max(project.rank ?? 0, rank)
+    }
+    else {
+      matched.push({ id: 'project', label: t('shell.project'), rank, items })
+    }
   }
   const found = [...placeGroup.value, ...osmPlacesGroup.value, ...stationGroups.value, ...matched, ...wordGroups.value]
   const settled = !stationsPending.value && !site?.loading.value && !stationAnswer.value?.pending.length
-  return orderGroups([...found, ...idGroupsFor(found.reduce((sum, group) => sum + group.items.length, 0), settled)])
+  // the documentation's sections are no answer that makes four letters a word: `eddh` is in the text of two pages, and is still an ICAO code
+  const others = found.filter(group => group.id !== 'docs').reduce((sum, group) => sum + group.items.length, 0)
+  return orderGroups([...found, ...idGroupsFor(others, settled)])
 })
 const flat = computed(() => shown.value.flatMap(group => group.items))
 const optionId = (item: PaletteItem) => `${listId}-${item.id}`

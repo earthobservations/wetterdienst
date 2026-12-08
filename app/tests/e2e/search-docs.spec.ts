@@ -87,6 +87,25 @@ test.describe('the search of the documentation', () => {
     await expect(page).toHaveURL(/\/docs\/usage\/docker$/)
   })
 
+  test('puts the action the text names above the documentation, and Enter runs it', async ({ page }) => {
+    const field = await openSearch(page)
+    await field.fill('dark')
+    await expect(group(page).getByRole('option').first()).toBeVisible()
+    // the groups are by the best match: the theme's own group, with "Dark" the active option, comes before the sections that say the word
+    await expect(page.getByRole('option').first()).toHaveText('Dark')
+    await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
+    await field.press('Enter')
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    await expect(page).toHaveURL(/\/about$/)
+  })
+
+  test('puts the group with the best match first, the page of the documentation that is meant for `interpolate`', async ({ page }) => {
+    const field = await openSearch(page)
+    await field.fill('interpolate')
+    await expect(group(page).getByRole('option').first()).toBeVisible()
+    await expect(page.getByRole('option').first()).toContainText('Interpolation & Summary')
+  })
+
   test('answers the queries of the documentation with the page that is meant', async ({ page }) => {
     const field = await openSearch(page)
     for (const [query, first] of [['compact', 'Compact format'], ['station ids', 'Find a station by WMO, WIGOS or ICAO id'], ['mcp', 'MCP server'], ['statistics', 'Statistics']] as const) {

@@ -6,6 +6,7 @@ import { clearNuxtData, clearNuxtState } from '#app'
 import AppCommandPalette from '~/components/AppCommandPalette.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
 import { SEARCH_STATIONS_DEFAULTS, useSettings } from '~/composables/useSettings'
+import { forgetDocsIndex } from '~/utils/docs-search'
 import { buildIndex } from '~/utils/search-index'
 import { providersAnswer } from '../fixtures/providers'
 
@@ -37,6 +38,10 @@ const DOCS_INDEX = buildIndex([
   { kind: 'docs-page', title: 'Docker', alias: 'docker', summary: 'The image and what it holds', to: '/docs/usage/docker' },
   { kind: 'docs', title: 'Docker Compose', context: 'Docker', contextAsText: true, summary: 'Run the backend and the app together', to: '/docs/usage/docker#docker-compose' },
   { kind: 'docs', title: 'Docker', context: 'Scheduling', contextAsText: true, summary: 'Run a job in a container', to: '/docs/usage/scheduling#docker' },
+  // pages whose text says the code of an airport and the word `dark`: neither makes the text a word, or a documentation page the first of what the search finds
+  { kind: 'docs-page', title: 'Find a station by id', alias: 'station ids', text: 'Hamburg airport is EDDH, Frankfurt EDDF', to: '/docs/usage/station_ids' },
+  { kind: 'docs', title: 'Dark mode', context: 'Web app', contextAsText: true, summary: 'The theme follows the system', to: '/docs/usage/app#dark-mode' },
+  { kind: 'docs-page', title: 'Interpolation & Summary', alias: 'interpolation', summary: 'A series for a place between stations', to: '/docs/usage/interpolation' },
 ])
 registerEndpoint('/docs-search.json', () => {
   docsIndexRequests++
@@ -187,6 +192,7 @@ afterEach(() => {
   clearNuxtState('places-search-off')
   failStations = false
   docsIndexMissing = false
+  forgetDocsIndex()
   navigateTo.mockClear()
 })
 
@@ -555,6 +561,56 @@ describe('the command palette finding the words of the app', () => {
     expect(navigateTo).toHaveBeenCalledWith('/docs/usage/docker#docker-compose')
   })
 
+  it('asks for the index once for the visit, and does not hold the rest of the search for it', async () => {
+    const wrapper = await mountPalette()
+    await vi.waitFor(() => expect(docsIndexRequests).toBeGreaterThan(0))
+    const asked = docsIndexRequests
+    const again = await mountPalette()
+    await typed(again, 'docker', 'Docker Compose')
+    expect(docsIndexRequests).toBe(asked)
+    expect(wrapper.exists()).toBe(true)
+  })
+
+  it('shows the groups with the best match first: the page of the documentation that is meant above the rest', async () => {
+    const wrapper = await mountPalette()
+    await typed(wrapper, 'interpolate', 'Interpolation & Summary')
+    expect(headings(wrapper)[0]).toBe('Documentation')
+    expect(optionsOf(groupOf(wrapper, 'Documentation'))[0]!.text()).toContain('Interpolation & Summary')
+    // the first of the list is the active option, which Enter takes
+    expect(wrapper.find('[role="option"]').attributes('aria-selected')).toBe('true')
+  })
+
+  it('puts the action that the text names above any hit of the documentation, and Enter runs it', async () => {
+    const wrapper = await mountPalette()
+    await typed(wrapper, 'dark', 'Dark mode')
+    expect(headings(wrapper)[0]).toBe('Appearance')
+    const first = wrapper.find('[role="option"]')
+    expect(first.text()).toBe('Dark')
+    expect(first.attributes('aria-selected')).toBe('true')
+    await wrapper.find('input[role="combobox"]').trigger('keydown', { key: 'Enter' })
+    expect(useColorMode().preference).toBe('dark')
+    expect(navigateTo).not.toHaveBeenCalled()
+    useColorMode().preference = 'system'
+  })
+
+  it('puts a language by its name or by the word first as well', async () => {
+    const wrapper = await mountPalette()
+    await typed(wrapper, 'deutsch', 'Deutsch')
+    expect(headings(wrapper)[0]).toBe('Language')
+    await wrapper.find('input[role="combobox"]').setValue('language')
+    await vi.waitFor(() => expect(headings(wrapper)[0]).toBe('Language'))
+  })
+
+  it('still offers the search of all networks for a code in lower case that the documentation mentions', async () => {
+    const wrapper = await mountPalette()
+    await vi.waitFor(() => expect(docsIndexRequests).toBeGreaterThan(0))
+    await wrapper.find('input[role="combobox"]').setValue('eddh')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Search all networks for EDDH'))
+    // the documentation's page that says it is shown too, below the offer's group only where it ranks lower
+    await vi.waitFor(() => expect(headings(wrapper)).toContain('Documentation'))
+    expect(headings(wrapper)).toContain('All networks')
+  })
+
   it('leaves the documentation out where its index is not there, and finds the rest', async () => {
     docsIndexMissing = true
     const wrapper = await mountPalette()
@@ -617,17 +673,18 @@ describe('the command palette finding the words of the app', () => {
     await vi.waitFor(() => expect(headings(wrapper)).not.toContain('Place'))
   })
 
-  it('puts a point first, then the stations, then the pages of the tools, then the words of the app', async () => {
+  it('puts the group with the best match first: a tool that the text names, then the entry that is titled so, then the stations', async () => {
     chooseLists({ measured: true })
     const wrapper = await mountPalette()
-    // a text that is a position, a forecast and a glossary word at once would be odd: the order is the list of GROUP_ORDER, held here by what a query gives
+    // a text that is a position, a forecast and a glossary word at once would be odd: the groups are by the best match, ties by GROUP_ORDER, held here by what a query gives
     await typed(wrapper, 'forecast', 'BERLIN-TEMPELHOF')
     await vi.waitFor(() => expect(headings(wrapper)).toContain('How weather is measured'))
     const order = headings(wrapper)
-    expect(order.indexOf('Stations: DWD forecast')).toBeLessThan(order.indexOf('Stations: DWD measurements'))
-    expect(order.indexOf('Stations: DWD measurements')).toBeLessThan(order.indexOf('Stations: NOAA GHCN daily'))
-    expect(order.indexOf('Stations: NOAA GHCN daily')).toBeLessThan(order.indexOf('Tools'))
-    expect(order.indexOf('Tools')).toBeLessThan(order.indexOf('How weather is measured'))
+    // the tool is named by the text, so it is the best match; the stations the server found are ranked by how well their best line answers, below an entry whose title is the word
+    expect(order.indexOf('Tools')).toBe(0)
+    expect(order.indexOf('How weather is measured')).toBeLessThan(order.indexOf('Stations: DWD forecast'))
+    for (const network of ['Stations: DWD forecast', 'Stations: DWD measurements', 'Stations: NOAA GHCN daily'])
+      expect(order, network).toContain(network)
   })
 
   it('puts a page that its name finds before the words of the app that mention it, whenever the index of the words arrives', async () => {
@@ -777,8 +834,9 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
     await input.trigger('keydown', { key: 'Enter' })
     await vi.waitFor(() => expect(idQueries).toEqual([{ wigos_id: '0-20000-0-10381' }]))
     await input.setValue('eddh')
-    await vi.waitFor(() => expect(searchOption(wrapper)).toBeDefined())
-    await input.trigger('keydown', { key: 'Enter' })
+    // the offer for four letters follows what else is found (the documentation says the code too), so it is chosen, and Enter is not taken for it
+    await vi.waitFor(() => expect(headings(wrapper)).toContain('All networks'))
+    await searchOption(wrapper)!.trigger('click')
     await vi.waitFor(() => expect(idQueries.at(-1)).toEqual({ icao_id: 'EDDH' }))
   })
 

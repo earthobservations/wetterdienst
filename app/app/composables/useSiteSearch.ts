@@ -1,7 +1,7 @@
 import type { GlossaryEntry } from '#shared/types/api'
 import type { Chip } from '~/utils/ask/chip'
 import type { Hit, SearchIndex } from '~/utils/search-index'
-import { DOCS_SEARCH_URL, isSearchIndex, searchDocs } from '~/utils/docs-search'
+import { DOCS_SEARCH_URL, docsIndex, searchDocs } from '~/utils/docs-search'
 import { prettifyId } from '~/utils/prettify-id'
 import { glossaryDocs } from '~/utils/search-docs'
 import { bestPerTarget, buildIndex, searchIndex } from '~/utils/search-index'
@@ -80,22 +80,19 @@ export function useSiteSearch() {
     }
   }
 
-  /** The index of the documentation's sections: English, whatever the language of the interface (the pages are), and asked for with the build's id so that a deploy is not served the index of the one before from the browser's cache */
+  /** The index of the documentation's sections, loaded once for the visit: English, whatever the language of the interface (the pages are), and asked for with the build's id so that a deploy is not served the index of the one before from the browser's cache */
   const { app: { buildId } } = useRuntimeConfig()
   async function loadDocs() {
-    try {
-      const index = await $fetch<unknown>(`${DOCS_SEARCH_URL}?v=${encodeURIComponent(buildId)}`, { responseType: 'json', retry: 0 })
-      if (!closed && isSearchIndex(index))
-        docs.value = index
-    }
-    catch {
-      // the documentation is left out of the search where its index could not be loaded
-    }
+    const index = await docsIndex(() => $fetch<unknown>(`${DOCS_SEARCH_URL}?v=${encodeURIComponent(buildId)}`, { responseType: 'json', retry: 0 }))
+    if (!closed && index)
+      docs.value = index
   }
 
   onMounted(async () => {
     const labels = loadPages()
-    await Promise.all([labels, loadChips(), loadGlossary(labels), loadDocs()])
+    // the documentation's index is the biggest of them (200 kB compressed) and is not waited for: what is typed is searched without it, and its group is there when it is
+    void loadDocs()
+    await Promise.all([labels, loadChips(), loadGlossary(labels)])
     loading.value = false
   })
 
