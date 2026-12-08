@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PlaceMatch } from '#shared/utils/places'
+import type { NamedStation } from '~/composables/useStationNameSearch'
 import type { KostraQuantity, KostraVersion } from '~/utils/kostra'
 import type { Point } from '~/utils/map-tool'
 import { defineAsyncComponent } from 'vue'
@@ -14,7 +15,8 @@ import UseMyLocation from '~/components/UseMyLocation.vue'
 import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
 
 // The Heavy-rainfall tool (GH-4500): DWD's design rainfall (KOSTRA-DWD) of a point in Germany, the rain of a duration that comes
-// back every N years, which drains and retention basins are sized with. The point is chosen by a place's name (`PlaceField`), "Use my
+// back every N years, which drains and retention basins are sized with. The point is chosen by a place's name or the name of a DWD precipitation
+// station (`PlaceField` with its `stations` group, GH-4663: the stations answer where the search of places does not), "Use my
 // location" (`UseMyLocation`, rounded to about 1 km in the browser) or a click on the small map. A searched or clicked point is kept in the link
 // (`?lat=&lon=`), so that the page can be shared: a link, the back button and those two ways of choosing go through it. The position is the
 // exception: it is kept in the memory of the page and never in the link (`ownPoint`), and the link has it only from "Copy link to this point".
@@ -67,10 +69,12 @@ const versionOptions = computed(() => KOSTRA_VERSIONS.map(value => ({
   label: `${value} (${value === KOSTRA_CURRENT_VERSION ? t('kostra.versionCurrent') : t('kostra.versionOlder')})`,
 })))
 
-/** How the point was chosen, for what the panel says of it: a link says nothing, a place has its name, the map and the position are told as that */
-type Source = 'link' | 'place' | 'map' | 'position'
+/** How the point was chosen, for what the panel says of it: a link says nothing, a place or a station has its name, the map and the position are told as that */
+type Source = 'link' | 'place' | 'station' | 'map' | 'position'
 const source = ref<Source>('link')
 const placeName = ref('')
+/** The DWD station that was chosen, for what the panel says of the point: its name and number */
+const stationChosen = ref<{ name: string, id: string } | null>(null)
 const positionStatus = ref('')
 
 /** Where the map is to move to, once for each `count` (a place, the position, the point of a link: not a click on the map, which is where the reader looks) */
@@ -91,6 +95,8 @@ function setPoint(at: Point, from: Source) {
     positionStatus.value = ''
   if (from !== 'place')
     placeName.value = ''
+  if (from !== 'station')
+    stationChosen.value = null
   // replaced, not pushed: each point is not a page of the history, and the link always holds the one in view
   if (from === 'position') {
     // the position is in this page's memory and out of the link: a point the link held before is taken out of it
@@ -128,6 +134,12 @@ function onPlace(place: PlaceMatch) {
   const at = { latitude: place.latitude, longitude: place.longitude }
   setPoint(at, 'place')
   placeName.value = [place.name, place.region].filter(Boolean).join(', ')
+  moveTo(at)
+}
+function onStation(station: NamedStation) {
+  const at = { latitude: station.latitude, longitude: station.longitude }
+  setPoint(at, 'station')
+  stationChosen.value = { name: [station.name ?? station.station_id, station.region].filter(Boolean).join(', '), id: station.station_id }
   moveTo(at)
 }
 function onPosition(at: Point) {
@@ -199,6 +211,7 @@ const pointSummary = computed(() => {
   const coordinates = pointText(point.value)
   switch (source.value) {
     case 'place': return `${placeName.value} (${coordinates})`
+    case 'station': return stationChosen.value ? t('kostra.pointStation', { name: stationChosen.value.name, id: stationChosen.value.id, point: coordinates }) : coordinates
     case 'position': return t('kostra.pointPosition', { point: coordinates })
     case 'map': return t('kostra.pointMap', { point: coordinates })
     default: return coordinates
@@ -232,7 +245,7 @@ const pointSummary = computed(() => {
             <UIcon name="i-ph-map-pin" class="kostra-card-icon" />
             {{ t('kostra.pointTitle') }}
           </h2>
-          <PlaceField :label="t('kostra.placeLabel')" @pick="onPlace" />
+          <PlaceField :label="t('kostra.placeLabel')" stations @pick="onPlace" @pick-station="onStation" />
           <UseMyLocation use="kostra" :status="positionStatus" @position="onPosition" @forgotten="onForgotten" />
           <p class="kostra-note" data-testid="kostra-map-hint">
             {{ t('kostra.mapHint') }}

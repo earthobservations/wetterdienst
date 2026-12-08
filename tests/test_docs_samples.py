@@ -190,21 +190,21 @@ _CELL_NEEDS = {
 }
 
 
-def _docs_build_extras() -> set[str]:
-    """Give the extras the documentation build installs (``install.sh docs``, which Read the Docs runs)."""
+def _installed_extras() -> set[str]:
+    """Give the extras the test jobs install (``install.sh testing``), which run the cells (``remote`` marker)."""
     script = (ROOT / ".github" / "workflows" / "install.sh").read_text(encoding="utf8")
-    _, _, docs = script.partition('"${flavor}" = "docs"')
-    return set(re.findall(r"--extra (\w+)", docs.split("\nfi", 1)[0]))
+    _, _, testing = script.partition('"${flavor}" = "testing"')
+    return set(re.findall(r"--extra (\w+)", testing.split("\nfi", 1)[0]))
 
 
-def test_the_docs_build_installs_what_its_code_cells_call() -> None:
-    """The extras Read the Docs installs hold what the executed cells call.
+def test_the_test_jobs_install_what_the_code_cells_call() -> None:
+    """The extras of ``install.sh testing`` hold what the ``{code-cell}`` blocks call.
 
-    Read the Docs runs the ``{code-cell}`` blocks as it renders, the workflow of this repository does not (they fetch
-    from the providers), and a cell whose extra is missing does not fail the build: the page is published with the
-    traceback in it (``MissingDependencyError: Filtering with SQL requires duckdb``).
+    The cells are run, and their outputs recorded, by the test jobs of this repository (they fetch from the providers,
+    so under the ``remote`` marker), and a cell whose extra is missing fails there with ``MissingDependencyError:
+    Filtering with SQL requires duckdb``.
     """
-    installed = _docs_build_extras()
+    installed = _installed_extras()
     cells = [sample for sample in PYTHON if sample.cell]
     needed = {
         extra: [sample.where for sample in cells if pattern.search(sample.code)]
@@ -213,7 +213,7 @@ def test_the_docs_build_installs_what_its_code_cells_call() -> None:
     # a pattern that matches no cell checks nothing: the table above is kept to what the pages call
     assert all(needed.values()), f"no cell calls {[extra for extra, where in needed.items() if not where]}"
     missing = {extra: where for extra, where in needed.items() if extra not in installed and where}
-    assert not missing, f".github/workflows/install.sh installs {sorted(installed)} for the docs, not these: {missing}"
+    assert not missing, f".github/workflows/install.sh installs {sorted(installed)} for the tests, not these: {missing}"
 
 
 # --- the command line -----------------------------------------------------------------------------------------------
@@ -1331,8 +1331,8 @@ def test_record_the_outputs_of_the_code_cells(tmp_path: Path, monkeypatch: pytes
 
     The file is what the build of the app's pages reads (``.docs-generated/outputs.json``, never committed). A cell
     that fails stays in the file with its error and no output, and fails this test, as it fails
-    ``test_python_samples_run``: the job that records is the job that holds the samples (the outage rule of
-    ``docs/_ext/notebook_errors.py`` is that job's to apply).
+    ``test_python_samples_run``, an outage of a provider included: it is a red run of the remote tests, which is read
+    and rerun, and there is no rule here that excuses it.
     """
     monkeypatch.chdir(tmp_path)
     target = Path(os.environ["WD_DOCS_RECORD"]).resolve()

@@ -196,9 +196,10 @@ the image"), so its release after this one is the next 0.x app version (after 0.
   `WD_AUTH__KNMI_EDR`, `WD_AUTH__CEDA` are secrets of this repository, not of a fork) and a rerun the same day does not
   clear it; anything else is read as a regression.
 - [ ] `App E2E` and `App Tests` are green on `main`.
-- [ ] `uv run poe docs` passes (warnings are errors), and the scheduled `Check the external links` job of the
-  `Docs` workflow (`uv run poe "docs:linkcheck"`, needs the internet) has no broken link: a timeout of a site that
-  blocks bots is not one (`linkcheck_ignore` in `docs/conf.py` names those that are refused), a moved page is fixed.
+- [ ] The `Docs` workflow is green (the generators of the pages and the conversion of every page, where a broken link
+  to a page or an anchor is an error), and its scheduled `Check the external links` job (lychee, needs the internet)
+  has no broken link: a timeout of a site that blocks bots is not one (the `--exclude` lines of the job name those that
+  are refused), a moved page is fixed.
 
 ### 1. The pre-tag pull request: remove the two announced shims
 
@@ -243,7 +244,7 @@ Both are dated "removed 1.0.0" in `docs/usage/compatibility.md` (table "Deprecat
   use instead): `Wetterdienst(provider, network)` is a `TypeError`, write `Wetterdienst.resolve(provider, network)`
   (`resolve_standalone` for `dwd/radar` and `dwd/alerts`); `wetterdienst stripes values` is "No such command", write
   `wetterdienst stripes image`.
-- [ ] `uv run poe format`, `uv run poe lint`, `uv run poe typecheck`, `uv run poe "test:offline"`, `uv run poe docs`.
+- [ ] `uv run poe format`, `uv run poe lint`, `uv run poe typecheck`, `uv run poe "test:offline"`, `uv run poe "docs:generate"`.
 - [ ] Land it. Close nothing yet: #3128 closes with the tag.
 
 ### 2. The release pull request, `chore: release 1.0.0`
@@ -325,8 +326,8 @@ The files the release commit of the last 0.x release touched, plus the 1.0 ones.
   `docker buildx imagetools inspect ghcr.io/earthobservations/wetterdienst:1.0.0 --format '{{json .SBOM}}'` prints
   an SBOM. Then start `docker-cleanup.yml` by hand (a dry run) before the next midnight run and read
   `.github/workflows/README.md` ("Docker images") for what to compare.
-- [ ] Read the Docs built `v1.0.0` and `stable` points to it (`.readthedocs.yml`; the links in `README.md` use
-  `latest` and need no change).
+- [ ] The documentation at https://wetterdienst.eobs.org/docs shows 1.0.0: the app is released after its backend
+  (the release of the app builds the pages of `docs/` at the tag), and the links in `README.md` need no change.
 - [ ] The GitHub release is archived on Zenodo with a new version DOI (`CITATION.cff` and the README badge use the
   concept DOI, so nothing to change; the Zenodo integration is not configured in this repository, so check the
   record).

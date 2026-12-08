@@ -75,7 +75,8 @@ describe('llms.txt', () => {
     const full = read('llms', 'llms-full.txt')
     for (const page of result.pages)
       expect(full, page.file).toContain(`<!-- ${LLMS_SITE}${page.route === '/docs' ? '/docs.md' : `${page.route}.md`} -->`)
-    expect(full).not.toContain('https://wetterdienst.eobs.org/docs')
+    // no link of a page names the site by its address (the README's links to the documentation are routes of the app); the address may be written as text
+    expect(full).not.toMatch(/\]\(https:\/\/wetterdienst\.eobs\.org\/docs|<https:\/\/wetterdienst\.eobs\.org\/docs/)
   })
 })
 

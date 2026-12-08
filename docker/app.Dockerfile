@@ -44,7 +44,7 @@ CMD ["pnpm", "run", "dev"]
 # install reaches the package index; the generator reaches nothing.
 # Python 3.14, not the 3.15 of docker/Dockerfile: the `docs` group installs from the lock on 3.15 as well (checked, with the same pages
 # written), but pyyaml 6.0.3 has no wheel for 3.15 on Linux and the slim image has no compiler, so it would be built from source here;
-# 3.14 is what Read the Docs and docs.yml build the pages with.
+# 3.14 is what docs.yml generates the pages with.
 FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS docs
 
 # the uv of .tool-versions, kept by hand: bump both with the digest of that release (Dependabot bumps only this), as docker/Dockerfile does

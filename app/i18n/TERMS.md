@@ -254,6 +254,12 @@ meant to be understood, not to be the last word, and **a review by a native spea
   besides `en`**, `de` included, and read by no person. Least certain: `de-hh` `Lieste` for "list" and `wegmaken`;
   `lb` `Lëscht` and `ewechhuelen`; `cs` `Seznam` and `Odebrat {name} z výběru`; `pl` `Usuń {name} z wyboru`; `it`
   `Elenco` against `Lista`; `de-hh` `Stationssöök` and `lb` `Statiounssich` for "Station search".
+- **Machine-made**: the strings of the heavy rainfall's station group (`place.stationsGroup`, `stationId`, `placesUnavailable`, `searchingStations`,
+  `searchFailed`, `fieldPlaceholderStations`, `fieldHelpStations`, `kostra.pointStation`, `kostra.placeLabel`, GH-4663), written by a language
+  model (Claude) in **all ten locales besides `en`**, `de` included, and read by no person. Least certain: `de-hh` `verfögbor`
+  (`Oorten sünd jüst nich verfögbor.`), `Stationen warrt söcht …`, `Oorten warrt söcht …` (`ask.placeSearching`, which was `Öörd warrt söcht …` and now
+  agrees with `shell.placesGroup`) and `Stationen leten sik jüst nich söken.`; `lb` `Statioune gi gesicht …` and `wat s de wiels`; `pl` and `cs` the
+  group `Stacje DWD` / `Stanice DWD` and the line `Stacja {id}` / `Stanice {id}` that has no "DWD" or "ID" in it.
 - **Machine-made**: the sentences every tool shows where its result will be (`toolPlaceholder.*`, `history.noneFound`) and the
   titles of the setup cards (`cardTitle.*`, `parameterSelection.title`, GH-3850) were written by a language model (Claude)
   in **all ten locales besides `en`**, `de` included, and no person has read them. Least certain: `de-hh` `Oort un Tietruum`

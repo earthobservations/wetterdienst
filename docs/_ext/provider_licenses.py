@@ -1,39 +1,32 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Sphinx extension rendering the licence and credit line of every provider as one table (GH-2567).
+"""The licence and credit line of every provider as one table (GH-2567).
 
-Provides a ``provider-licenses`` directive so ``docs/data/provider/licenses.md`` builds its table from the provider
-metadata at build time: what the answers of the library report as ``metadata.provider.license`` and ``attribution`` is
-what the page says, because it is read from the same declarations. Nothing generated is committed.
+The ``provider-licenses`` directive of ``docs/data/provider/licenses.md`` is the table ``provider_licenses_markdown`` writes
+from the provider metadata: what the answers of the library report as ``metadata.provider.license`` and ``attribution`` is
+what the page says, because it is read from the same declarations. ``docs/_gen/generate.py`` (``uv run poe docs:generate``)
+writes it to ``.docs-generated/``, which the app's build converts. Nothing generated is committed.
 
 The table has a row for every provider and the terms its networks declare: the networks of a provider that agree
 (they all do, which ``tests/ui/test_providers.py`` holds them to) share a row, and a network that did not would get a
 row of its own, so that the page cannot hide a disagreement. The standalone networks of DWD (radar, alerts, storm_cells),
-which have no metadata model, are read from their ``ProviderTerms``. A network that cannot be imported fails the build: a
+which have no metadata model, are read from their ``ProviderTerms``. A network that cannot be imported fails the generator: a
 provider left out of the page quietly would be a worse page than none.
 
 The licence column links the page of the licence, or of the provider's own terms where it has no licence of its own,
-so the link check of the docs (``uv run poe "docs:linkcheck"``) reaches each of them.
-
-The table is made by ``provider_licenses_markdown``, which knows nothing of Sphinx: the directive parses its text, and the
-generator of the app's pages (``docs/_gen/generate.py``, GH-3419) writes it.
+so the link check of the docs (lychee, ``docs.yml``, which reads the page this writes to ``.docs-generated/``) reaches
+each of them.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, ClassVar
-
-from sphinx.errors import ExtensionError
-from sphinx.util.docutils import SphinxDirective
+from typing import TYPE_CHECKING
 
 from wetterdienst.api import Wetterdienst
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-
-    from docutils import nodes
-    from sphinx.application import Sphinx
 
     from wetterdienst.model.metadata import LicenseModel, MetadataModel, ProviderTerms
 
@@ -67,9 +60,9 @@ def _terms(provider: str, network: str) -> MetadataModel | ProviderTerms:
     except ImportError as e:
         msg = (
             f"provider-licenses: {provider}/{network} cannot be imported, so its terms cannot be listed ({e}); "
-            "the docs are built with the extras of the `docs` flavour of .github/workflows/install.sh"
+            "install the extras it needs (the `testing` flavour of .github/workflows/install.sh has them all)"
         )
-        raise ExtensionError(msg) from e
+        raise RuntimeError(msg) from e
 
 
 def license_rows() -> list[LicenseRow]:
@@ -148,33 +141,3 @@ def provider_licenses_markdown(rows: Sequence[LicenseRow] | None = None) -> str:
         )
         lines.append(f"| {' | '.join(cells)} |")
     return "\n".join(lines) + "\n"
-
-
-class ProviderLicensesDirective(SphinxDirective):
-    """Render the licence and the credit line of every provider as a table."""
-
-    has_content = False
-    option_spec: ClassVar[dict[str, Any]] = {}
-
-    def run(self) -> list[nodes.Node]:
-        """Build the table from the metadata of every network."""
-        return self.parse_text_to_nodes(provider_licenses_markdown(_ROWS))
-
-
-#: the rows, collected once in the process that builds, before Sphinx forks the workers that read the pages in
-#: parallel (`-j`): a worker that imported the providers itself died on macOS, where a native module of one (eccodes,
-#: radar) does not survive the fork
-_ROWS: list[LicenseRow] | None = None
-
-
-def _collect_rows(app: Sphinx) -> None:  # noqa: ARG001
-    """Read the terms of every network, once, when the builder is made and nothing has been forked yet."""
-    global _ROWS  # noqa: PLW0603
-    _ROWS = license_rows()
-
-
-def setup(app: Sphinx) -> dict[str, Any]:
-    """Register the directive, and the collection of the rows before the pages are read."""
-    app.connect("builder-inited", _collect_rows)
-    app.add_directive("provider-licenses", ProviderLicensesDirective)
-    return {"version": "1.0", "parallel_read_safe": True, "parallel_write_safe": True}

@@ -8,7 +8,7 @@
 //                      them, so they lead to the documentation's home, which is where a reader of the old address can find the page
 //   an image           `_images/<name>` and `_static/icon.svg` are the images of `docs/assets`, which the app serves at `/_doc-assets/<name>`
 //
-// What Sphinx published is what a build of `docs/` writes (the `html` builder of `docs/conf.py`: `sphinx_book_theme`, `autodoc2` with `apidocs`
+// What Sphinx published is what a build of `docs/` writes (the `html` builder of the `docs/conf.py` that was removed with Sphinx: `sphinx_book_theme`, `autodoc2` with `apidocs`
 // excluded, `html_logo`, MyST-NB): the `.html` of every page, `genindex.html`, `search.html`, `searchindex.js`, `objects.inv`, `_sources/<page>.md`,
 // `_static/**` and `_images/*`. `py-modindex.html` and `apidocs/**` are what an `autodoc2` or Python-domain build adds, which earlier builds of
 // the project published, so they are here as well. A fragment (`#heading`) is not sent to the server: the browser keeps it across the redirect when

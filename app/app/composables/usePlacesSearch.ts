@@ -41,10 +41,12 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
     closed = true
     request?.abort()
   })
-  // a key that changes what is asked gives up what is in flight for the text before it: the answer is no longer wanted
-  watch(query, () => request?.abort())
+  // a key that changes what is asked gives up what is in flight for the text before it: the answer is no longer wanted. A space at either end asks for the same, and
+  // is no change (what is in flight is not given up, and nothing is asked twice)
+  const asked = () => query.value.trim()
+  watch(asked, () => request?.abort())
 
-  watchDebounced(query, async (value) => {
+  watchDebounced(asked, async (value) => {
     const mine = ++ticket
     request?.abort()
     const text = value.trim()

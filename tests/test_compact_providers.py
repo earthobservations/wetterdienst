@@ -440,7 +440,7 @@ def _random_answer(seed: int) -> dict[str, Any]:
                 "name": "wetterdienst",
                 "version": "0.0.1",
                 "repository": "https://github.com/earthobservations/wetterdienst",
-                "documentation": "https://wetterdienst.readthedocs.io",
+                "documentation": "https://wetterdienst.eobs.org/docs",
                 "doi": "10.5281/zenodo.3960624",
             },
             "counts": {
