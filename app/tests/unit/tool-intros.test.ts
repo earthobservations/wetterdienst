@@ -123,18 +123,23 @@ describe('the numbers of a translation', () => {
   // a number is written in the language of the page (TERMS.md, "Numbers, dates and coordinates"): the separators of its locale, which `Intl` knows; the
   // coordinates keep the point, and links and code are as the source has them
   const TAGS: Record<string, string> = { 'de': 'de-DE', 'de-hh': 'de-DE', 'lb': 'de-LU', 'fr': 'fr-FR', 'es': 'es-ES', 'it': 'it-IT', 'pl': 'pl-PL', 'nl': 'nl-NL', 'cs': 'cs-CZ', 'da': 'da-DK' }
-  // and the numbers of the sections of the WMO guide (`7.10.4.2`), which are a name and no quantity
-  const prose = (text: string) => text.replace(/```[\s\S]*?```|`[^`\n]+`|\]\([^)]*\)/g, ' ').replace(/\d+\.\d+ ?[NS], ?\d+\.\d+ ?[EWO]/g, ' ').replace(/(?<![\d.,])7\.\d{1,2}(?:\.\d{1,2})*(?!\d)/g, ' ')
+  // and, in the radar's intro only, the parenthesised citations of the WMO guide (`(7.2.2, 7.9, 7.10.4.1)`, `(WMO-No. 8, 2024, Vol. III, 7.1.1, 7.9)`), whose section
+  // numbers are a name and no quantity: a number like `7.9` is exempt nowhere else, and not outside such a parenthesis
+  const WMO_CITATION = /\([^()]*(?<![\d.,])7\.\d{1,2}(?:\.\d{1,2})*(?!\d)[^()]*\)/g
+  const prose = (text: string, tool = '') => {
+    const plain = text.replace(/```[\s\S]*?```|`[^`\n]+`|\]\([^)]*\)/g, ' ').replace(/\d+\.\d+ ?[NS], ?\d+\.\d+ ?[EWO]/g, ' ')
+    return tool === 'radar' ? plain.replace(WMO_CITATION, ' ') : plain
+  }
   /** The numbers of English prose that are written with a separator or a decimal, as [text, value, decimals]: whole numbers and years are the languages' own */
-  const numbersOf = (text: string) => [...prose(text).matchAll(/(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+\.\d+)(?!\d)/g)].map((match) => {
+  const numbersOf = (text: string, tool = '') => [...prose(text, tool).matchAll(/(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+\.\d+)(?!\d)/g)].map((match) => {
     const written = match[1]!
     return [written, Number(written.replaceAll(',', '')), written.includes('.') ? written.split('.')[1]!.length : 0] as const
   })
 
   it.each(INTRO_TOOLS)('%s has every number of the English one written as its language writes it, and none the English way', (tool) => {
-    const numbers = numbersOf(read(tool, INTRO_SOURCE_LANGUAGE))
+    const numbers = numbersOf(read(tool, INTRO_SOURCE_LANGUAGE), tool)
     for (const [language, tag] of Object.entries(TAGS)) {
-      const text = prose(read(tool, language))
+      const text = prose(read(tool, language), tool)
       for (const [, value, decimals] of numbers) {
         const local = new Intl.NumberFormat(tag, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)
         expect(text, `${tool} in ${language}: ${local}`).toContain(local)
@@ -146,7 +151,7 @@ describe('the numbers of a translation', () => {
 
   it('holds the files to the numbers they have', () => {
     // if an intro gets another, it is held too, and this says which are
-    expect(INTRO_TOOLS.flatMap(tool => numbersOf(read(tool, INTRO_SOURCE_LANGUAGE)).map(([written]) => written)).toSorted()).toEqual(
+    expect(INTRO_TOOLS.flatMap(tool => numbersOf(read(tool, INTRO_SOURCE_LANGUAGE), tool).map(([written]) => written)).toSorted()).toEqual(
       ['0.325', '0.325', '10,000,000', '130,000', '135.8', '2.6', '2.6', '26.3', '312.0', '48.9', '500,000', '55.1', '67.9'].toSorted(),
     )
   })

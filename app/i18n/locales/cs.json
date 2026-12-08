@@ -1896,6 +1896,10 @@
     "failed": "Úvod se nepodařilo načíst.",
     "publicDomain": "Volné dílo",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Zdroje obrázků",
+    "creditsText": "Obrázky v informačních panelech nástrojů jsou soubory z Wikimedia Commons pod svobodnými licencemi. Jsou uloženy na tomto webu a podává je on sám, takže tvůj prohlížeč je od nikoho jiného nežádá.",
+    "resized": "zmenšeno",
+    "codeLabel": "Ukázka kódu",
     "images": {
       "explorer": {
         "alt": "Bílá meteorologická budka se žaluziovými stěnami na stojanu v otevřené krajině.",
@@ -1906,15 +1910,13 @@
         "caption": "Meteorologický radar na Feldbergu v Schwarzwaldu: anténa je pod bílou kopulí."
       },
       "kostra": {
-        "alt": "Ulice v malém městě pod vodou, s domy po obou stranách.",
+        "alt": "Ulice v malém městě pod vodou, vlevo domy, vpravo zeď a plot.",
         "caption": "Ulice Strehlaer Straße v Riese při povodni na Labi v roce 2002."
       },
       "history": {
-        "alt": "Bílá budova observatoře s kopulí na střeše, vedle stromy a stožár.",
+        "alt": "Bílá budova observatoře s věží na střeše, která nese radarovou kopuli, před ní bílý kontejner a vedle stožár a stromy.",
         "caption": "Meteorologická observatoř na Hohenpeißenbergu v Bavorsku, jejíž pozorování začínají v roce 1781."
       }
-    },
-    "creditsTitle": "Zdroje obrázků",
-    "creditsText": "Obrázky v informačních panelech nástrojů jsou soubory z Wikimedia Commons pod svobodnými licencemi. Jsou uloženy na tomto webu a podává je on sám, takže tvůj prohlížeč je od nikoho jiného nežádá."
+    }
   }
 }

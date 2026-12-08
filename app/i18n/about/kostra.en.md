@@ -1,4 +1,4 @@
-Heavy rainfall gives the design rainfall of a point in Germany: how much rain a downpour of a given duration brings that comes back, on average, every so many years. A rain of 1 hour with a return period of 100 years is a 100-year rain. Drains and retention basins are sized with these values.
+Heavy rainfall gives the design rainfall of a point in Germany: how much rain a downpour of a given duration brings that comes back, on average, every so many years. A rain of 1 hour with a return period of 100 years is a 100-year rain. Drains, retention basins and culverts are sized with these values.
 
 The values are those of KOSTRA-DWD, DWD's statistical analysis of the long rain gauge records of Germany, on a grid of cells: 5 km in the version 2020, the current one, and about 8 km in the older version 2010R. The table is that of the cell that holds the point: durations from 5 minutes to 7 days by return periods from 1 to 100 years, as the depth in mm or the intensity in l/(s·ha), with DWD's tolerance in percent for 2020. Choose the point by the name of a place or of a DWD station, with your location, or by a click on the map.
 

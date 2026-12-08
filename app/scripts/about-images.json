@@ -30,7 +30,8 @@
           "sha256": "9a3fa117b93bd90e548b0cd92b5ca9cbf416dd6e1fd03bf06c88b9429addc543"
         }
       ],
-      "note": "public domain (template PD-user: the file page names the user CambridgeBayWeather, who released it; the Artist field of the API is empty)"
+      "note": "public domain (template PD-user: the file page names the user CambridgeBayWeather, who released it; the Artist field of the API is empty)",
+      "modified": true
     },
     "radar": {
       "commons": "https://commons.wikimedia.org/wiki/File:Wetterradar_Feldberg_12072015_1.JPG",
@@ -58,7 +59,8 @@
           "bytes": 30970,
           "sha256": "2c04b1b0a6e2a2f4a7df2badbad2c31844c3fa966de98364805120aae5dc267f"
         }
-      ]
+      ],
+      "modified": true
     },
     "kostra": {
       "commons": "https://commons.wikimedia.org/wiki/File:Elbehochwasser_Riesa_Strehlaer_Stra%C3%9Fe.jpg",
@@ -86,7 +88,8 @@
           "bytes": 93818,
           "sha256": "7ce84ecd9b2def8f87d51c3a392dc039bf2b2868f58789b3b4f5ff9814162bcb"
         }
-      ]
+      ],
+      "modified": true
     },
     "history": {
       "commons": "https://commons.wikimedia.org/wiki/File:Hohenpei%C3%9Fenberg_Observatorium_Wetterwarte.jpg",
@@ -114,7 +117,8 @@
           "bytes": 83052,
           "sha256": "c543797f75161e6a43c732e05db1ce7548b2245f09a49e65354b72646b29a765"
         }
-      ]
+      ],
+      "modified": true
     }
   }
 }

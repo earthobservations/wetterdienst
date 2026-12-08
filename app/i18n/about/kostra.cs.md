@@ -1,4 +1,4 @@
-Přívalové deště udávají návrhové srážky bodu v Německu: kolik deště přinese přívalová srážka dané doby trvání, která se vrací v průměru jednou za tolik a tolik let. Déšť trvající 1 hodinu s dobou opakování 100 let je 100letý déšť. Podle těchto hodnot se navrhují kanalizace a retenční nádrže.
+Přívalové deště udávají návrhové srážky bodu v Německu: kolik deště přinese přívalová srážka dané doby trvání, která se vrací v průměru jednou za tolik a tolik let. Déšť trvající 1 hodinu s dobou opakování 100 let je 100letý déšť. Podle těchto hodnot se navrhují kanalizace, retenční nádrže a propustky.
 
 Hodnoty pocházejí z KOSTRA-DWD, statistické analýzy dlouhých řad měření srážkoměrů v Německu, kterou provedl DWD, na síti buněk: 5 km ve verzi 2020, aktuální, a asi 8 km ve starší verzi 2010R. Tabulka patří buňce, v níž bod leží: doby trvání od 5 minut do 7 dní podle dob opakování od 1 do 100 let, jako úhrn v mm nebo intenzita v l/(s·ha), s tolerancí DWD v procentech pro 2020. Vyber bod podle názvu místa nebo stanice DWD, svou polohou nebo kliknutím na mapu.
 

@@ -1896,6 +1896,10 @@
     "failed": "No se pudo cargar la introducción.",
     "publicDomain": "Dominio público",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Créditos de las imágenes",
+    "creditsText": "Las imágenes de los paneles de información de las herramientas son archivos de Wikimedia Commons con licencias libres. Están guardadas en este sitio y las sirve él mismo, así que tu navegador no se las pide a nadie más.",
+    "resized": "redimensionada",
+    "codeLabel": "Ejemplo de código",
     "images": {
       "explorer": {
         "alt": "Una garita meteorológica blanca con lamas, sobre un soporte, en campo abierto.",
@@ -1906,15 +1910,13 @@
         "caption": "El radar meteorológico del Feldberg, en la Selva Negra: la antena está bajo la cúpula blanca."
       },
       "kostra": {
-        "alt": "Una calle de una pequeña ciudad bajo el agua, con casas a ambos lados.",
+        "alt": "Una calle de una pequeña ciudad bajo el agua, con casas a la izquierda y un muro y una valla a la derecha.",
         "caption": "La Strehlaer Straße en Riesa durante la crecida del Elba de 2002."
       },
       "history": {
-        "alt": "Un edificio de observatorio blanco con una cúpula en el tejado, con árboles y un mástil al lado.",
+        "alt": "Un edificio de observatorio blanco con una torre en el tejado que lleva una cúpula de radar, un contenedor de obra blanco delante, y un mástil y árboles al lado.",
         "caption": "El observatorio meteorológico del Hohenpeißenberg, en Baviera, cuyas observaciones comienzan en 1781."
       }
-    },
-    "creditsTitle": "Créditos de las imágenes",
-    "creditsText": "Las imágenes de los paneles de información de las herramientas son archivos de Wikimedia Commons con licencias libres. Están guardadas en este sitio y las sirve él mismo, así que tu navegador no se las pide a nadie más."
+    }
   }
 }

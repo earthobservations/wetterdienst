@@ -29,6 +29,8 @@ export interface AboutImage {
   licenseUrl: string
   /** The author, as Commons gives it */
   author: string
+  /** Whether the files are changed copies of the original (resized, re-encoded), which a licence that asks for a note of changes needs said */
+  modified: boolean
   /** The files, the smallest first */
   files: AboutImageFile[]
 }

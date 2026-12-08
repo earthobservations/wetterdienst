@@ -1896,6 +1896,10 @@
     "failed": "Die Einführung konnte nicht geladen werden.",
     "publicDomain": "Gemeinfrei",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Bildnachweise",
+    "creditsText": "Die Bilder in den Erläuterungen der Werkzeuge sind Dateien von Wikimedia Commons unter freien Lizenzen. Die Dateien liegen auf dieser Seite und werden von hier aus ausgeliefert, dein Browser fragt also niemand anderen danach.",
+    "resized": "verkleinert",
+    "codeLabel": "Codebeispiel",
     "images": {
       "explorer": {
         "alt": "Eine weiße Wetterhütte mit Lamellenwänden auf einem Ständer im freien Gelände.",
@@ -1906,15 +1910,13 @@
         "caption": "Das Wetterradar auf dem Feldberg im Schwarzwald: Die Antenne sitzt unter der weißen Kuppel."
       },
       "kostra": {
-        "alt": "Eine Straße in einer Kleinstadt unter Hochwasser, mit Häusern auf beiden Seiten.",
+        "alt": "Eine Straße in einer Kleinstadt unter Hochwasser, links Häuser, rechts eine Mauer und ein Zaun.",
         "caption": "Die Strehlaer Straße in Riesa beim Elbehochwasser 2002."
       },
       "history": {
-        "alt": "Ein weißes Observatoriumsgebäude mit einer Kuppel auf dem Dach, daneben Bäume und ein Mast.",
+        "alt": "Ein weißes Observatoriumsgebäude mit einem Turm auf dem Dach, der eine Radarkuppel trägt, davor ein weißer Baucontainer, daneben ein Mast und Bäume.",
         "caption": "Das Meteorologische Observatorium auf dem Hohenpeißenberg in Bayern, dessen Beobachtungen 1781 beginnen."
       }
-    },
-    "creditsTitle": "Bildnachweise",
-    "creditsText": "Die Bilder in den Erläuterungen der Werkzeuge sind Dateien von Wikimedia Commons unter freien Lizenzen. Die Dateien liegen auf dieser Seite und werden von hier aus ausgeliefert, dein Browser fragt also niemand anderen danach."
+    }
   }
 }

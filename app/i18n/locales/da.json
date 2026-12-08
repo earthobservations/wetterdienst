@@ -1896,6 +1896,10 @@
     "failed": "Introduktionen kunne ikke indlæses.",
     "publicDomain": "Offentligt domæne",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Billedkreditter",
+    "creditsText": "Billederne i værktøjernes infopaneler er filer fra Wikimedia Commons under frie licenser. De ligger på dette websted og leveres af det, så din browser spørger ikke andre om dem.",
+    "resized": "nedskaleret",
+    "codeLabel": "Kodeeksempel",
     "images": {
       "explorer": {
         "alt": "En hvid vejrhytte med lameller i siderne, på et stativ i åbent terræn.",
@@ -1906,15 +1910,13 @@
         "caption": "Vejrradaren på Feldberg i Schwarzwald: antennen sidder under den hvide kuppel."
       },
       "kostra": {
-        "alt": "En gade i en lille by under vand, med huse på begge sider.",
+        "alt": "En gade i en lille by under vand, med huse til venstre og en mur og et hegn til højre.",
         "caption": "Strehlaer Straße i Riesa under Elbens oversvømmelse i 2002."
       },
       "history": {
-        "alt": "En hvid observatoriebygning med en kuppel på taget, med træer og en mast ved siden af.",
+        "alt": "En hvid observatoriebygning med et tårn på taget, der bærer en radarkuppel, en hvid pladscontainer foran og en mast og træer ved siden af.",
         "caption": "Det meteorologiske observatorium på Hohenpeißenberg i Bayern, hvis observationer begynder i 1781."
       }
-    },
-    "creditsTitle": "Billedkreditter",
-    "creditsText": "Billederne i værktøjernes infopaneler er filer fra Wikimedia Commons under frie licenser. De ligger på dette websted og leveres af det, så din browser spørger ikke andre om dem."
+    }
   }
 }

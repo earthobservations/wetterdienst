@@ -1,4 +1,4 @@
-Ulewy podają opad miarodajny dla punktu w Niemczech: ile deszczu przynosi opad o danym czasie trwania, który wraca średnio co tyle a tyle lat. Deszcz trwający 1 godzinę z okresem powrotu 100 lat to deszcz 100-letni. Według tych wartości wymiaruje się kanalizację i zbiorniki retencyjne.
+Ulewy podają opad miarodajny dla punktu w Niemczech: ile deszczu przynosi opad o danym czasie trwania, który wraca średnio co tyle a tyle lat. Deszcz trwający 1 godzinę z okresem powrotu 100 lat to deszcz 100-letni. Według tych wartości wymiaruje się kanalizację, zbiorniki retencyjne i przepusty.
 
 Wartości pochodzą z KOSTRA-DWD, statystycznej analizy DWD długich serii z deszczomierzy w Niemczech, na siatce komórek: 5 km w wersji 2020, aktualnej, i około 8 km w starszej wersji 2010R. Tabela dotyczy komórki, w której leży punkt: czasy trwania od 5 minut do 7 dni dla okresów powrotu od 1 do 100 lat, jako wysokość w mm lub natężenie w l/(s·ha), z tolerancją DWD w procentach dla 2020. Wybierz punkt po nazwie miejscowości lub stacji DWD, za pomocą swojej lokalizacji albo kliknięciem na mapie.
 

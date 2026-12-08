@@ -2,7 +2,7 @@
 // downloads the originals again so that a file can be made anew.
 //
 //   node scripts/about-images.mjs                  the files: each is in `public/about/`, is the size and has the hash the manifest says, and is under 150 KB
-//   node scripts/about-images.mjs --online         and the licence, the author and the credit of each file's page on Commons are still the manifest's
+//   node scripts/about-images.mjs --online         and the licence, the author (where the API gives one), the credit line and the original's address on Commons are still the manifest's
 //   node scripts/about-images.mjs --fetch <dir>    downloads each original into an empty directory (`<tool>.<extension>`), to resize with the manifest's `recipe`
 //
 // Only commons.wikimedia.org (the API) and upload.wikimedia.org (the files) are asked, with a User-Agent that names the repository and nothing of a person.
@@ -50,7 +50,15 @@ function checkFiles() {
     }
   }
   const served = new Set(Object.values(manifest.images).flatMap(image => image.files.map(file => file.src.replace('/about/', ''))))
-  for (const name of readdirSync(join(APP, 'public', 'about')).filter(name => !served.has(name)))
+  // the README names each picture's licence and author, so that the folder says it is not under the repository's MIT licence
+  const readme = readFileSync(join(APP, 'public', 'about', 'README.md'), 'utf8')
+  for (const [tool, image] of Object.entries(manifest.images)) {
+    for (const needle of [image.author, image.commons, ...image.files.map(file => file.src.replace('/about/', ''))]) {
+      if (!readme.includes(needle))
+        problems.push(`${tool}: public/about/README.md does not name ${needle}`)
+    }
+  }
+  for (const name of readdirSync(join(APP, 'public', 'about')).filter(name => name !== 'README.md' && !served.has(name)))
     problems.push(`public/about/${name} is in no entry of the manifest`)
 }
 
@@ -71,6 +79,9 @@ async function checkOnline() {
     // a file whose author the API does not give (public domain by a template naming a user) is the manifest's note
     if (said('Artist') && said('Artist') !== image.author)
       problems.push(`${tool}: the author on Commons is "${said('Artist')}", the manifest says "${image.author}"`)
+    // the credit line of the file page ("Own work"); the manifest writes "(none)" for a file that has none
+    if ((said('Credit') || '(none)') !== image.credit)
+      problems.push(`${tool}: the credit on Commons is "${said('Credit') || '(none)'}", the manifest says "${image.credit}"`)
     if (info.url.split('?')[0] !== image.original)
       problems.push(`${tool}: the original is at ${info.url}, the manifest says ${image.original}`)
   }

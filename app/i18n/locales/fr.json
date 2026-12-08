@@ -1896,6 +1896,10 @@
     "failed": "L'introduction n'a pas pu être chargée.",
     "publicDomain": "Domaine public",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Crédits des images",
+    "creditsText": "Les images des panneaux d'information des outils sont des fichiers de Wikimedia Commons sous licence libre. Elles sont stockées sur ce site et servies par lui : ton navigateur ne les demande à personne d'autre.",
+    "resized": "redimensionnée",
+    "codeLabel": "Exemple de code",
     "images": {
       "explorer": {
         "alt": "Un abri météorologique blanc à parois à persiennes, sur un support, en terrain dégagé.",
@@ -1906,15 +1910,13 @@
         "caption": "Le radar météorologique du Feldberg, dans la Forêt-Noire : l'antenne est sous le dôme blanc."
       },
       "kostra": {
-        "alt": "Une rue d'une petite ville sous les eaux, avec des maisons des deux côtés.",
+        "alt": "Une rue d'une petite ville sous les eaux, avec des maisons à gauche et un mur et une clôture à droite.",
         "caption": "La Strehlaer Straße à Riesa pendant la crue de l'Elbe de 2002."
       },
       "history": {
-        "alt": "Un bâtiment d'observatoire blanc avec un dôme sur le toit, des arbres et un mât à côté.",
+        "alt": "Un bâtiment d'observatoire blanc avec une tour sur le toit qui porte un dôme de radar, un conteneur de chantier blanc devant, et un mât et des arbres à côté.",
         "caption": "L'observatoire météorologique du Hohenpeißenberg, en Bavière, dont les observations commencent en 1781."
       }
-    },
-    "creditsTitle": "Crédits des images",
-    "creditsText": "Les images des panneaux d'information des outils sont des fichiers de Wikimedia Commons sous licence libre. Elles sont stockées sur ce site et servies par lui : ton navigateur ne les demande à personne d'autre."
+    }
   }
 }

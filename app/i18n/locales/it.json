@@ -1896,6 +1896,10 @@
     "failed": "Non è stato possibile caricare l'introduzione.",
     "publicDomain": "Pubblico dominio",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Crediti delle immagini",
+    "creditsText": "Le immagini dei pannelli informativi degli strumenti sono file di Wikimedia Commons con licenze libere. Sono conservate su questo sito e servite da esso, quindi il tuo browser non le chiede a nessun altro.",
+    "resized": "ridimensionata",
+    "codeLabel": "Esempio di codice",
     "images": {
       "explorer": {
         "alt": "Una capannina meteorologica bianca con pareti a lamelle, su un sostegno, in campo aperto.",
@@ -1906,15 +1910,13 @@
         "caption": "Il radar meteorologico del Feldberg, nella Foresta Nera: l'antenna è sotto la cupola bianca."
       },
       "kostra": {
-        "alt": "Una strada di una piccola città sommersa dall'acqua, con case su entrambi i lati.",
+        "alt": "Una strada di una piccola città sommersa dall'acqua, con case a sinistra e un muro e una recinzione a destra.",
         "caption": "La Strehlaer Straße a Riesa durante la piena dell'Elba del 2002."
       },
       "history": {
-        "alt": "Un edificio bianco di osservatorio con una cupola sul tetto, con alberi e un palo accanto.",
+        "alt": "Un edificio bianco di osservatorio con una torre sul tetto che porta una cupola radar, un container di cantiere bianco davanti, e un palo e alberi accanto.",
         "caption": "L'osservatorio meteorologico dell'Hohenpeißenberg, in Baviera, le cui osservazioni iniziano nel 1781."
       }
-    },
-    "creditsTitle": "Crediti delle immagini",
-    "creditsText": "Le immagini dei pannelli informativi degli strumenti sono file di Wikimedia Commons con licenze libere. Sono conservate su questo sito e servite da esso, quindi il tuo browser non le chiede a nessun altro."
+    }
   }
 }

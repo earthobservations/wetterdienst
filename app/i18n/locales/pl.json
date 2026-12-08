@@ -1896,6 +1896,10 @@
     "failed": "Nie udało się wczytać wprowadzenia.",
     "publicDomain": "Domena publiczna",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Źródła zdjęć",
+    "creditsText": "Zdjęcia w panelach informacyjnych narzędzi są plikami z Wikimedia Commons na wolnych licencjach. Leżą na tej stronie i to ona je udostępnia, więc twoja przeglądarka nie prosi o nie nikogo innego.",
+    "resized": "zmieniono rozmiar",
+    "codeLabel": "Przykład kodu",
     "images": {
       "explorer": {
         "alt": "Biała osłona meteorologiczna z żaluzjowymi ściankami, na podstawie, na otwartym terenie.",
@@ -1906,15 +1910,13 @@
         "caption": "Radar meteorologiczny na Feldbergu w Schwarzwaldzie: antena znajduje się pod białą kopułą."
       },
       "kostra": {
-        "alt": "Ulica w małym mieście pod wodą, z domami po obu stronach.",
+        "alt": "Ulica w małym mieście pod wodą, z domami po lewej oraz murem i płotem po prawej.",
         "caption": "Strehlaer Straße w Riesie podczas powodzi na Łabie w 2002 roku."
       },
       "history": {
-        "alt": "Biały budynek obserwatorium z kopułą na dachu, obok drzewa i maszt.",
+        "alt": "Biały budynek obserwatorium z wieżą na dachu, na której stoi kopuła radaru, przed nim biały kontener, obok maszt i drzewa.",
         "caption": "Obserwatorium meteorologiczne na Hohenpeißenbergu w Bawarii, którego obserwacje zaczynają się w 1781 roku."
       }
-    },
-    "creditsTitle": "Źródła zdjęć",
-    "creditsText": "Zdjęcia w panelach informacyjnych narzędzi są plikami z Wikimedia Commons na wolnych licencjach. Leżą na tej stronie i to ona je udostępnia, więc twoja przeglądarka nie prosi o nie nikogo innego."
+    }
   }
 }

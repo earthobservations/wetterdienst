@@ -6,6 +6,12 @@ import { ToolAbout } from '#components'
 import { aboutImageOf, srcsetOf } from '~/utils/about-images'
 import { INTRO_DOCS, INTRO_TOOLS, loadToolIntro, parseIntro } from '~/utils/tool-intros'
 
+// the loader is the real one, watched: what the panel asks for, and when
+vi.mock('~/utils/tool-intros', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('~/utils/tool-intros')>()
+  return { ...actual, loadToolIntro: vi.fn(actual.loadToolIntro) }
+})
+
 // The content of a tool's About panel (GH-4673): the intro in the reader's language, a picture where one explains something with the credit its
 // licence asks for, the questions as a FAQ, and the link to the documentation. It is fetched at the first opening, never for a panel that stays
 // closed, and rendered from the Markdown's tree by Vue (no HTML is put in the page).
@@ -41,9 +47,12 @@ const lead = (wrapper: Awaited<ReturnType<typeof mountAbout>>) => wrapper.find('
 const loaded = (wrapper: Awaited<ReturnType<typeof mountAbout>>) => vi.waitFor(() => expect(lead(wrapper).exists()).toBe(true))
 
 describe('the panel while it is closed', () => {
-  it('has fetched nothing and shows nothing but the link to the documentation', async () => {
+  it('has asked for no intro and shows nothing but the link to the documentation', async () => {
+    vi.mocked(loadToolIntro).mockClear()
     const wrapper = await mountAbout({ tool: 'explorer', open: false })
     await nextTick()
+    await nextTick()
+    expect(loadToolIntro).not.toHaveBeenCalled()
     expect(lead(wrapper).exists()).toBe(false)
     expect(wrapper.find('[data-testid="tool-about-faq"]').exists()).toBe(false)
     expect(wrapper.find('img').exists()).toBe(false)
@@ -52,8 +61,11 @@ describe('the panel while it is closed', () => {
   })
 
   it('reads the intro when it is opened, and says that it is on its way until then', async () => {
+    vi.mocked(loadToolIntro).mockClear()
     const wrapper = await mountAbout({ tool: 'explorer', open: false })
+    expect(loadToolIntro).not.toHaveBeenCalled()
     await wrapper.setProps({ open: true })
+    expect(loadToolIntro).toHaveBeenCalledExactlyOnceWith('explorer', 'en')
     expect(wrapper.find('[role="status"]').text()).toBe('Loading …')
     expect(wrapper.attributes('aria-busy')).toBe('true')
     await loaded(wrapper)
@@ -114,6 +126,23 @@ describe('the intro in the panel', () => {
     }
   })
 
+  it('adds no landmark to the page by opening: its parts are headings and groups, not regions', async () => {
+    const wrapper = await mountAbout({ tool: 'radar', open: true })
+    await loaded(wrapper)
+    expect(wrapper.findAll('section, [role="region"], [role="complementary"], nav, aside')).toHaveLength(0)
+    expect(wrapper.findAll('h2').map(heading => heading.text())).toEqual(['Example', 'Questions'])
+  })
+
+  it('has a code block that the keyboard reaches and that has a name, since it scrolls sideways', async () => {
+    const wrapper = await mountAbout({ tool: 'query', open: true })
+    await loaded(wrapper)
+    const block = wrapper.get('[data-testid="tool-about-example"] pre')
+    expect(block.attributes('tabindex')).toBe('0')
+    expect(block.attributes('role')).toBe('group')
+    expect(block.attributes('aria-label')).toBe('Code example')
+    expect(block.text()).toContain('SELECT year(w.timestamp)')
+  })
+
   it('has what the page adds, in the panel, whether the intro is there or not', async () => {
     const wrapper = await mountSuspended(ToolAbout, { props: { tool: 'kostra', open: false }, slots: { default: () => h('p', { 'data-testid': 'extra' }, 'Source and method:') }, attachTo: document.body })
     onTestFinished(() => wrapper.unmount())
@@ -144,6 +173,9 @@ describe('the picture of a tool', () => {
       expect(link.attributes('rel')).toBe('noopener noreferrer')
     }
     expect(links[0]!.text()).toBe(image.license === 'Public domain' ? 'Public domain' : image.license)
+    // a licence that asks for a note of changes has it: the files are resized and re-encoded copies; a public domain file asks for nothing
+    expect(credit.text().includes('resized'), tool).toBe(image.license !== 'Public domain')
+    expect(image.modified).toBe(true)
   })
 
   it.each(WITH)('has, for %s, a file of the app itself, sized, lazy and with a text for it', async (tool) => {
@@ -191,10 +223,22 @@ describe('the files', () => {
     const value = node as { type?: string, tag?: string, children?: unknown[], props?: Record<string, unknown> }
     if (value.type === 'element') {
       found.add(value.tag!)
-      for (const name of Object.keys(value.props ?? {})) {
-        // a link is the one attribute a file may set, and only to a route of the app or a page on the web
-        if (name !== 'href' && name !== 'className' && name !== 'class')
+      for (const [name, attribute] of Object.entries(value.props ?? {})) {
+        // a link is the one attribute a file may set, and only to a route of the app (one slash, not `//host`) or to a page on the web by https: the tree is
+        // checked, so a reference-style link or an autolink (`<javascript:...>`) is held to it as an inline one is
+        if (name === 'href') {
+          if (typeof attribute !== 'string' || !/^\/(?!\/)|^https:\/\//.test(attribute))
+            found.add(`${value.tag}[href=${String(attribute)}]`)
+        }
+        // a class is the parser's own naming of a block (`language-sql`), never a word a file can use to pick up the app's styles
+        else if (name === 'className' || name === 'class') {
+          const classes = Array.isArray(attribute) ? attribute.join(' ') : String(attribute)
+          if (!/^(?:language-[a-z]+ ?)*$/.test(classes))
+            found.add(`${value.tag}[class=${classes}]`)
+        }
+        else {
           found.add(`${value.tag}[${name}]`)
+        }
       }
     }
     for (const child of value.children ?? [])

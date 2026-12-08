@@ -1896,6 +1896,10 @@
     "failed": "The introduction could not be loaded.",
     "publicDomain": "Public domain",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Picture credits",
+    "creditsText": "The pictures in the tools' About panels are files of Wikimedia Commons under free licences. They are stored on this site and served by it, so your browser asks no one else for them.",
+    "resized": "resized",
+    "codeLabel": "Code example",
     "images": {
       "explorer": {
         "alt": "A white Stevenson screen with louvred sides, on a stand in open country.",
@@ -1906,15 +1910,13 @@
         "caption": "The weather radar on the Feldberg in the Black Forest: the antenna is under the white dome."
       },
       "kostra": {
-        "alt": "A street in a small town under floodwater, with houses on both sides.",
+        "alt": "A street in a small town under floodwater, with houses on the left and a wall and a fence on the right.",
         "caption": "The Strehlaer Straße in Riesa during the Elbe flood of 2002."
       },
       "history": {
-        "alt": "A white observatory building with a dome on its roof, with trees and a mast beside it.",
+        "alt": "A white observatory building with a tower on its roof that carries a radar dome, a white site container in front of it, and a mast and trees beside it.",
         "caption": "The meteorological observatory on the Hohenpeißenberg in Bavaria, whose observations begin in 1781."
       }
-    },
-    "creditsTitle": "Picture credits",
-    "creditsText": "The pictures in the tools' About panels are files of Wikimedia Commons under free licences. They are stored on this site and served by it, so your browser asks no one else for them."
+    }
   }
 }

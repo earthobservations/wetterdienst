@@ -1896,6 +1896,10 @@
     "failed": "De Inföhrung leet sik nich laden.",
     "publicDomain": "Gemeenfree",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Bildnaweis",
+    "creditsText": "De Bilder in de Erklärungen vun de Warktüüch sünd Dateien vun Wikimedia Commons ünner free Lizenzen. Se liggt op disse Siet un warrt vun ehr utlevert, dat dien Browser also nüms anners dorna fraagt.",
+    "resized": "verkleent",
+    "codeLabel": "Code-Bispill",
     "images": {
       "explorer": {
         "alt": "En witte Wetterhütt mit Lamellenwänn op en Ständer in apen Gelänn.",
@@ -1906,15 +1910,13 @@
         "caption": "Dat Wetterradar op den Feldberg in'n Swarzwald: De Antenn sitt ünner de witte Kuppel."
       },
       "kostra": {
-        "alt": "En Straat in en lütte Stadt ünner Water, mit Husen op beide Sieden.",
+        "alt": "En Straat in en lütte Stadt ünner Water, links Husen, rechts en Muer un en Tuun.",
         "caption": "De Strehlaer Straße in Riesa bi dat Elbhochwater 2002."
       },
       "history": {
-        "alt": "En witt Observatoriumsgebäude mit en Kuppel op't Dack, dorbi Bööm un en Mast.",
+        "alt": "En witt Observatoriumsgebäude mit en Törn op't Dack, de en Radarkuppel dragen deit, dorför en witten Container, dorbi en Mast un Bööm.",
         "caption": "Dat Meteorologische Observatorium op den Hohenpeißenberg in Bayern, dat siene Beobachtungen 1781 anfangt."
       }
-    },
-    "creditsTitle": "Bildnaweis",
-    "creditsText": "De Bilder in de Erklärungen vun de Warktüüch sünd Dateien vun Wikimedia Commons ünner free Lizenzen. Se liggt op disse Siet un warrt vun ehr utlevert, dat dien Browser also nüms anners dorna fraagt."
+    }
   }
 }

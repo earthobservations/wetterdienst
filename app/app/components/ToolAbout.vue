@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MDCRoot } from '@nuxtjs/mdc'
+import type { MDCNode, MDCRoot } from '@nuxtjs/mdc'
 import type { IntroTool, ToolIntro } from '~/utils/tool-intros'
 import { aboutImageOf, largestFile, srcsetOf } from '~/utils/about-images'
 import { INTRO_DOCS, loadToolIntro, parseIntro } from '~/utils/tool-intros'
@@ -34,6 +34,17 @@ const failed = ref(false)
 const loadedFor = ref<string | null>(null)
 let run = 0
 
+/**
+ * The tree with every code block made reachable by the keyboard: a block wider than its column scrolls sideways, and a box that scrolls has to be
+ * focusable (WCAG 2.1.1) and, being focusable, has a name. The prose component of a block passes the attributes on to its `<pre>`.
+ */
+function scrollable<T extends MDCRoot | MDCNode>(node: T, label: string): T {
+  const element = node as { type: string, tag?: string, props?: Record<string, unknown>, children?: MDCNode[] }
+  const children = element.children?.map(child => scrollable(child, label))
+  const props = element.type === 'element' && element.tag === 'pre' ? { ...element.props, 'tabindex': '0', 'role': 'group', 'aria-label': label } : element.props
+  return { ...element, ...(children ? { children } : {}), ...(props ? { props } : {}) } as unknown as T
+}
+
 async function load() {
   const mine = ++run
   const language = locale.value
@@ -42,7 +53,7 @@ async function load() {
     const intro = parseIntro(await loadToolIntro(props.tool, language))
     const { parseMarkdown } = await import('@nuxtjs/mdc/runtime')
     // no table of contents, no heading taken for a title, no highlighter: the parts are paragraphs, lists, links and the odd code
-    const parse = async (markdown: string) => (await parseMarkdown(markdown, { toc: false, contentHeading: false, highlight: false })).body
+    const parse = async (markdown: string) => scrollable((await parseMarkdown(markdown, { toc: false, contentHeading: false, highlight: false })).body, t('toolAbout.codeLabel'))
     const [lead, example, faq] = await Promise.all([
       parse(intro.lead),
       parse(intro.example.body),
@@ -70,6 +81,7 @@ watch([() => props.open, locale], ([open, language]) => {
 const image = computed(() => aboutImageOf(props.tool))
 const imageFile = computed(() => image.value ? largestFile(image.value) : undefined)
 const landscape = computed(() => Boolean(imageFile.value && imageFile.value.width > imageFile.value.height))
+const resized = computed(() => Boolean(image.value?.modified && image.value.license !== 'Public domain'))
 const licenseLabel = computed(() => image.value?.license === 'Public domain' ? t('toolAbout.publicDomain') : image.value?.license)
 </script>
 
@@ -85,12 +97,12 @@ const licenseLabel = computed(() => image.value?.license === 'Public domain' ? t
     <template v-if="parsed">
       <div class="tool-about-text">
         <MDCRenderer :body="parsed.lead" class="tool-about-prose" data-testid="tool-about-lead" />
-        <section class="tool-about-example" data-testid="tool-about-example" :aria-labelledby="`${tool}-about-example`">
-          <h2 :id="`${tool}-about-example`" class="tool-about-heading">
+        <div class="tool-about-example" data-testid="tool-about-example">
+          <h2 class="tool-about-heading">
             {{ parsed.intro.example.heading }}
           </h2>
           <MDCRenderer :body="parsed.example" class="tool-about-prose" />
-        </section>
+        </div>
       </div>
 
       <figure v-if="image && imageFile" class="tool-about-figure" data-testid="tool-about-figure">
@@ -110,13 +122,17 @@ const licenseLabel = computed(() => image.value?.license === 'Public domain' ? t
           <span class="tool-about-credit">
             {{ image.author }},
             <a :href="image.licenseUrl" target="_blank" rel="noopener noreferrer">{{ licenseLabel }}</a>,
+            <!-- a licence that asks for a note of the changes (CC BY-SA): the files are resized and re-encoded copies -->
+            <template v-if="resized">
+              {{ t('toolAbout.resized') }},
+            </template>
             <a :href="image.commons" target="_blank" rel="noopener noreferrer">{{ t('toolAbout.commons') }}</a>
           </span>
         </figcaption>
       </figure>
 
-      <section class="tool-about-faq" data-testid="tool-about-faq" :aria-labelledby="`${tool}-about-questions`">
-        <h2 :id="`${tool}-about-questions`" class="tool-about-heading">
+      <div class="tool-about-faq" data-testid="tool-about-faq">
+        <h2 class="tool-about-heading">
           {{ parsed.intro.questions.heading }}
         </h2>
         <div class="tool-about-questions">
@@ -125,7 +141,7 @@ const licenseLabel = computed(() => image.value?.license === 'Public domain' ? t
             <MDCRenderer :body="item.answer" class="tool-about-prose" />
           </details>
         </div>
-      </section>
+      </div>
     </template>
 
     <div v-if="$slots.default" class="tool-about-extra">

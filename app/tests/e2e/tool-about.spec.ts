@@ -56,8 +56,20 @@ for (const { path, picture } of TOOLS) {
       expect(box!.height).toBeGreaterThan(100)
     }
     // no `<img>` of the page names another server, and the page asked none for a file
-    const sources = await page.evaluate(() => [...document.querySelectorAll('img')].flatMap(img => [img.getAttribute('src'), img.getAttribute('srcset'), img.currentSrc]))
-    expect(sources.filter(source => source && /wikimedia\.org/.test(source))).toEqual([])
+    const urlsOf = (selector: string) => page.evaluate((css) => {
+      return [...document.querySelectorAll(css)].flatMap(img => [
+        img.getAttribute('src'),
+        ...(img.getAttribute('srcset') ?? '').split(',').map(candidate => candidate.trim().split(/\s+/)[0]),
+        (img as HTMLImageElement).currentSrc,
+      ]).filter((source): source is string => Boolean(source)).map(source => new URL(source, document.baseURI).href)
+    }, selector)
+    const origin = new URL(baseURL!).origin
+    // the panel's pictures are all the app's own, in `src`, in every candidate of `srcset` and as the browser chose
+    expect((await urlsOf('.page-about img')).filter(source => new URL(source).origin !== origin)).toEqual([])
+    // and no `<img>` of the page is from another server but the two that the policy names (the map's tiles, a contributor's avatar), Wikimedia never
+    const outside = (await urlsOf('img')).filter(source => new URL(source).origin !== origin && !source.startsWith('data:') && !source.startsWith('blob:'))
+    expect(outside.filter(source => !/^https:\/\/[a-z]\.tile\.openstreetmap\.org\/|^https:\/\/avatars\.githubusercontent\.com\//.test(source))).toEqual([])
+    expect(outside.filter(source => /wikimedia\.org/.test(source))).toEqual([])
     expect(requested.filter(url => !url.startsWith(baseURL!) && !url.startsWith('data:') && !url.startsWith('blob:') && !/tile\.openstreetmap\.org|avatars\.githubusercontent\.com/.test(url))).toEqual([])
     expect(requested.filter(url => /wikimedia\.org/.test(url))).toEqual([])
   })

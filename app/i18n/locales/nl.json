@@ -1896,6 +1896,10 @@
     "failed": "De inleiding kon niet worden geladen.",
     "publicDomain": "Publiek domein",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Beeldverantwoording",
+    "creditsText": "De afbeeldingen in de infopanelen van de hulpmiddelen zijn bestanden van Wikimedia Commons onder vrije licenties. Ze staan op deze site en worden er ook door geleverd, dus je browser vraagt ze aan niemand anders.",
+    "resized": "verkleind",
+    "codeLabel": "Codevoorbeeld",
     "images": {
       "explorer": {
         "alt": "Een witte weerhut met lamellen aan de zijkanten, op een standaard in open terrein.",
@@ -1906,15 +1910,13 @@
         "caption": "De weerradar op de Feldberg in het Zwarte Woud: de antenne zit onder de witte koepel."
       },
       "kostra": {
-        "alt": "Een straat in een kleine stad onder water, met huizen aan beide kanten.",
+        "alt": "Een straat in een kleine stad onder water, met huizen links en een muur en een hek rechts.",
         "caption": "De Strehlaer Straße in Riesa tijdens de Elbe-overstroming van 2002."
       },
       "history": {
-        "alt": "Een wit observatoriumgebouw met een koepel op het dak, met bomen en een mast ernaast.",
+        "alt": "Een wit observatoriumgebouw met een toren op het dak die een radarkoepel draagt, een witte bouwcontainer ervoor en een mast en bomen ernaast.",
         "caption": "Het meteorologisch observatorium op de Hohenpeißenberg in Beieren, waarvan de waarnemingen in 1781 beginnen."
       }
-    },
-    "creditsTitle": "Beeldverantwoording",
-    "creditsText": "De afbeeldingen in de infopanelen van de hulpmiddelen zijn bestanden van Wikimedia Commons onder vrije licenties. Ze staan op deze site en worden er ook door geleverd, dus je browser vraagt ze aan niemand anders."
+    }
   }
 }

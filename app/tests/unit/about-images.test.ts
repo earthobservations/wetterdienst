@@ -66,7 +66,8 @@ describe('the manifest', () => {
   })
 
   it('has every file in public/about, as the manifest says it is, and no other', () => {
-    const served = readdirSync(join(APP, 'public', 'about')).toSorted()
+    // and a README, which says the pictures are not under the repository's MIT licence
+    const served = readdirSync(join(APP, 'public', 'about')).filter(name => name !== 'README.md').toSorted()
     const named = Object.values(manifest.images).flatMap(image => image.files.map(file => file.src))
     expect(named.every(src => /^\/about\/[a-z]+-\d+\.webp$/.test(src))).toBe(true)
     expect(served).toEqual(named.map(src => src.replace('/about/', '')).toSorted())
@@ -81,6 +82,25 @@ describe('the manifest', () => {
         expect(webpSize(bytes), file.src).toEqual([file.width, file.height])
       }
     }
+  })
+
+  it('has, next to the files, a README that says they are not MIT and names the licence, the author, the source and the files of each, and the licence file points to it', () => {
+    const readme = readFileSync(join(APP, 'public', 'about', 'README.md'), 'utf8')
+    expect(readme).toMatch(/not\*\* under the MIT licence/)
+    for (const [tool, image] of Object.entries(manifest.images)) {
+      const row = readme.split('\n').find(line => line.startsWith('|') && line.includes(image.commons))
+      expect(row, tool).toBeDefined()
+      expect(row, tool).toContain(image.author)
+      expect(row, tool).toContain(image.license === 'Public domain' ? 'Public domain' : image.licenseUrl)
+      for (const file of image.files)
+        expect(row, file.src).toContain(file.src.replace('/about/', ''))
+    }
+    expect(readFileSync(join(APP, '..', 'LICENSE.md'), 'utf8')).toContain('app/public/about/README.md')
+  })
+
+  it('says of every picture that it is a changed copy, since a CC BY-SA licence asks for a note of changes', () => {
+    for (const [tool, image] of Object.entries(manifest.images))
+      expect((image as { modified?: boolean }).modified, tool).toBe(true)
   })
 
   it('has the app\'s own helpers say the same: the srcset lists each file with its width, and the largest is the one for the box', () => {

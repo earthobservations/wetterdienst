@@ -68,7 +68,7 @@ const people = computed(() => [
 const pictures = computed(() => INTRO_TOOLS.flatMap((tool) => {
   const image = aboutImageOf(tool)
   return image
-    ? [{ tool, image, name: t(`nav.${tool === 'forecast' ? 'meteogram' : tool}`), caption: t(`toolAbout.images.${tool}.caption`), license: image.license === 'Public domain' ? t('toolAbout.publicDomain') : image.license }]
+    ? [{ tool, image, name: t(`nav.${tool === 'forecast' ? 'meteogram' : tool}`), caption: t(`toolAbout.images.${tool}.caption`), license: image.license === 'Public domain' ? t('toolAbout.publicDomain') : image.license, resized: image.modified && image.license !== 'Public domain' }]
     : []
 }))
 </script>
@@ -202,6 +202,9 @@ const pictures = computed(() => INTRO_TOOLS.flatMap((tool) => {
             {{ picture.caption }}
             {{ picture.image.author }},
             <a :href="picture.image.licenseUrl" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">{{ picture.license }}</a>,
+            <template v-if="picture.resized">
+              {{ t('toolAbout.resized') }},
+            </template>
             <a :href="picture.image.commons" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2">{{ t('toolAbout.commons') }}</a>
           </li>
         </ul>

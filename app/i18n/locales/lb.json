@@ -1896,6 +1896,10 @@
     "failed": "D'Aleedung konnt net gelueden ginn.",
     "publicDomain": "Gemeinfrei",
     "commons": "Wikimedia Commons",
+    "creditsTitle": "Bildnoweis",
+    "creditsText": "D'Biller an den Info-Panele vun den Tools si Fichieren vu Wikimedia Commons ënner fräie Lizenzen. Si leien op dëser Säit a ginn vun hir ausgeliwwert, sou datt däi Browser kee soss dernoer freet.",
+    "resized": "verklengert",
+    "codeLabel": "Code-Beispill",
     "images": {
       "explorer": {
         "alt": "Eng wäiss Wieder-Hütt mat Lamellen op de Säiten, op engem Gestell am fräie Gelänn.",
@@ -1906,15 +1910,13 @@
         "caption": "De Wieder-Radar um Feldberg am Schwarzwald: d'Antenn sëtzt ënner der wäisser Kuppel."
       },
       "kostra": {
-        "alt": "Eng Strooss an enger klenger Stad ënner Waasser, mat Haiser op béide Säiten.",
+        "alt": "Eng Strooss an enger klenger Stad ënner Waasser, mat Haiser lénks an enger Maueren an engem Zonk riets.",
         "caption": "D'Strehlaer Straße zu Riesa beim Elbe-Hochwaasser 2002."
       },
       "history": {
-        "alt": "E wäisst Observatoire-Gebai mat enger Kuppel um Daach, mat Beem an engem Mast niewendrun.",
+        "alt": "E wäisst Observatoire-Gebai mat engem Tuerm um Daach, deen eng Radarkuppel dréit, e wäisse Container virun, an e Mast a Beem niewendrun.",
         "caption": "D'Meteorologescht Observatoire um Hohenpeißenberg a Bayern, dem seng Observatioune 1781 ufänken."
       }
-    },
-    "creditsTitle": "Bildnoweis",
-    "creditsText": "D'Biller an den Info-Panele vun den Tools si Fichieren vu Wikimedia Commons ënner fräie Lizenzen. Si leien op dëser Säit a ginn vun hir ausgeliwwert, sou datt däi Browser kee soss dernoer freet."
+    }
   }
 }

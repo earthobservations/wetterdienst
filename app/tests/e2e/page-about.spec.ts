@@ -96,6 +96,9 @@ test('the button is a button of the keyboard: Enter and Space open and close the
   await expect(question.locator('xpath=..')).not.toHaveAttribute('open', /.*/)
   await page.keyboard.press('Enter')
   await expect(question.locator('xpath=..')).toHaveAttribute('open', /.*/)
-  // and the link to the documentation is reached by Tab, in the page's own order
+  // and the link to the documentation is reached by Tab, in the page's own order: from the last question, which is closed, the next stop is the link
   await expect(panel.getByTestId('tool-about-docs')).toHaveAttribute('href', '/docs/web-app/explorer')
+  await panel.locator('details > summary').last().focus()
+  await page.keyboard.press('Tab')
+  await expect(panel.getByTestId('tool-about-docs')).toBeFocused()
 })
