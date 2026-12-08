@@ -129,6 +129,11 @@ with backend 0.204.0 too, but has no choice of KOSTRA version.
   fixes a command injection on Windows when a batch file that forwards its arguments is spawned
   (GHSA-ghv9-86vm-4v8m). It is build, lint and test tooling only (`execa` and others), nothing of
   it ships to the browser, and the app is not built on Windows in CI (GH-4573).
+- `[Dependencies]` The build tooling's overrides are at their fixed versions: `cross-spawn` 7.1.1
+  (GHSA-w3gc-668g-rf8f, high), `tar` 8.0.2 (23 advisories in extraction, 22 high; it comes in
+  through `@mapbox/node-pre-gyp`, which `nitropack` uses at build time, and the 7.x line has no
+  fix), `terser` 5.51.3 (GHSA-6jpm-p5cq-9q44) and `minimatch` 11.0.10 (GHSA-3924-r96c-gp9w).
+  None of it ships to the browser. `pnpm audit --prod` reports no known vulnerabilities (GH-4659).
 
 ## [0.61.1] - 2026-11-28
 
