@@ -2,6 +2,7 @@
 // page and one for each `##` and `###` section), ranked. Pure, so that a test can hold it; imports the search's own matching only.
 
 import type { Hit, SearchIndex } from './search-index'
+import { rankOfHits } from './palette'
 import { searchIndex } from './search-index'
 
 /** The kind of the entry of a page and of a section */
@@ -18,10 +19,20 @@ export const DOCS_SEARCH_URL = '/docs-search.json'
  */
 const PAGE_BONUS = 3
 
+/** What a hit counts for in the order of the documentation: its score, a page's with `PAGE_BONUS` */
+function boosted(hit: Pick<Hit, 'kind' | 'score'>): number {
+  return hit.score + (hit.kind === DOCS_PAGE_KIND ? PAGE_BONUS : 0)
+}
+
+/** The rank of the documentation's group: of the score its first hit is ordered by (`rankDocs`), as the hit that Enter takes is, and not of the unboosted one (`rankOfHits` caps at 1) */
+export function rankOfDocs(hits: readonly Hit[], words: number): number {
+  return rankOfHits(hits.map(hit => ({ score: boosted(hit) })), words)
+}
+
 /** The hits in the order the documentation is shown in: by score, a page's counting `PAGE_BONUS` more, those that score alike in the order of the pages */
 export function rankDocs(hits: readonly Hit[]): Hit[] {
   return hits
-    .map((hit, order) => ({ hit, order, score: hit.score + (hit.kind === DOCS_PAGE_KIND ? PAGE_BONUS : 0) }))
+    .map((hit, order) => ({ hit, order, score: boosted(hit) }))
     .sort((a, b) => b.score - a.score || a.order - b.order)
     .map(entry => entry.hit)
 }

@@ -62,6 +62,11 @@ export function tokenize(text: string): string[] {
   return fold(text).split(/[^\p{L}\p{N}]+/u).filter(word => word.length > 1 || /\d/.test(word))
 }
 
+/** How many different words a text has, as `searchIndex` counts the words of a query: `rate rate` is one */
+export function wordCount(text: string): number {
+  return new Set(tokenize(text)).size
+}
+
 /**
  * Whether a text answers a query as the search does: every word of the query is in a term that holds it, in any order, folded.
  * The same rule as `searchIndex`, for a list that filters by itself (the glossary page's field), so that the page and the

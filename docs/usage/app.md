@@ -40,7 +40,7 @@ the language you read the app in, so `interpolate` finds the Interpolation page 
 A position typed in (`52.52, 13.40`, `-33.87 151.21`, `52°31'N 13°24'E`; the hemisphere letters of your language, so `O` is east in German and
 west in French, `V` is west in Danish and Czech has `S J V Z`; two whole numbers are no position, so `1,5` and `10384 10147` are not) is a place that opens the map at that point, and picks the station for it as a click on the map would
 (`/map?lat=52.5200&lon=13.4000`). The results are in groups, the group with the best match first: a point typed in is always first; what a text
-names exactly (`dark`, `deutsch`, `language`) comes before anything that only mentions it, and an entry whose title is the text
+names exactly (`dark`, `deutsch`, `language`; the English words for the theme and the languages work in every language of the interface, as do the names it has for them: `dunkel`, `sprache`) comes before anything that only mentions it, and an entry whose title is the text
 (`docker`, the Docker page) before a station whose name starts with it. A place of OpenStreetMap is ranked by its name and its kind: a
 town, a county or another settlement or area named as the text is as good as a page of that title (and a tie puts the places first), one whose name starts with it a
 little less, anything else (a mountain, a river) is below a page. Groups that match alike keep a fixed order (places, stations,
@@ -455,7 +455,7 @@ the first language of the `Accept-Language` header that the app has, else German
 crawler renders. One URL has one language for the HTML and for the page. `/sitemap.xml` lists
 the pages worth finding (the explorer, the forecast, the climate stripes, the API, the providers, the glossary, the measurement page, the
 project and legal pages, and the page of each provider) and `/robots.txt` names it; `/llms.txt` lists the pages of the documentation with a line
-each and `/llms-full.txt` holds them all as Markdown, both with this instance's own address (`NUXT_PUBLIC_SITE_URL`). The page of a provider
+each and `/llms-full.txt` holds them all as Markdown, both with this instance's own address (`NUXT_PUBLIC_SITE_URL`); the 4 MB of the second are sent as brotli or gzip to a client that accepts them. The page of a provider
 (`/providers/dwd`) has its own title and description; the server reads the list of providers from the backend's
 `/api/providers` and keeps it for an hour. While the backend cannot be reached it goes on with the list it read last;
 only a server that has read none since it started writes the generic head and lists the fixed pages only.

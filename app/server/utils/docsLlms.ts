@@ -57,22 +57,23 @@ export async function llmsText(event: H3Event, name: 'llms.txt' | 'llms-full.txt
     // a file that is not there is not kept: the next request asks again
     text.catch(() => made.delete(key))
   }
+  // the file first: a 404 is no answer to keep for an hour, and carries none of the headers of a file
+  const plain = await text
   setResponseHeader(event, 'content-type', 'text/plain; charset=utf-8')
   setResponseHeader(event, 'cache-control', 'public, max-age=3600')
   setResponseHeader(event, 'vary', 'Accept-Encoding')
   const encoding = acceptedEncoding(getRequestHeader(event, 'accept-encoding'))
   if (!encoding)
-    return text
+    return plain
   const encodedKey = `${key} ${encoding}`
   let bytes = encoded.get(encodedKey)
   if (bytes === undefined) {
-    bytes = text.then(plain => encoding === 'br'
+    bytes = encoding === 'br'
       ? brotlied(plain, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } })
-      : gzipped(plain, { level: 6 }))
+      : gzipped(plain, { level: 6 })
     encoded.set(encodedKey, bytes)
     bytes.catch(() => encoded.delete(encodedKey))
   }
-  // the header after the bytes: a file that is not there is a 404 with a body of its own, which is not encoded
   const body = await bytes
   setResponseHeader(event, 'content-encoding', encoding)
   return body

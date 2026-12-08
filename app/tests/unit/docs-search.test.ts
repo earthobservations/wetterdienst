@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DOCS_PAGE_KIND, DOCS_SECTION_KIND, docsIndex, forgetDocsIndex, isSearchIndex, rankDocs, searchDocs, stemOf } from '../../app/utils/docs-search'
-import { buildIndex } from '../../app/utils/search-index'
+import { DOCS_PAGE_KIND, DOCS_SECTION_KIND, docsIndex, forgetDocsIndex, isSearchIndex, rankDocs, rankOfDocs, searchDocs, stemOf } from '../../app/utils/docs-search'
+import { buildIndex, wordCount } from '../../app/utils/search-index'
 import { parseBody } from '../../modules/docs/ids'
 import { searchDocs as docsOf, qualifiedTitles, sectionsIn } from '../../modules/docs/search'
 
@@ -166,5 +166,28 @@ describe('the index for the visit', () => {
     expect(await docsIndex(load)).toBe(index)
     expect(await docsIndex(async () => null)).toBe(index)
     expect(load).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the rank of the documentation as a group', () => {
+  const hit = (kind: string, score: number) => ({ kind, title: '', context: '', summary: '', to: kind + score, score })
+
+  it('is the rank of the hit that comes first, with the bonus of a page that puts it there, as Enter takes it', () => {
+    // a page whose title holds the word (6) is first, over a heading that starts with it (8): the group is as good as the page is ordered
+    const hits = rankDocs([hit(DOCS_SECTION_KIND, 8), hit(DOCS_PAGE_KIND, 6)])
+    expect(hits[0]!.kind).toBe(DOCS_PAGE_KIND)
+    expect(rankOfDocs(hits, 1)).toBeCloseTo(0.9)
+    expect(rankOfDocs([hit(DOCS_PAGE_KIND, 10)], 1)).toBe(1)
+    expect(rankOfDocs([hit(DOCS_SECTION_KIND, 3)], 1)).toBeCloseTo(0.3)
+    expect(rankOfDocs([], 1)).toBe(0)
+  })
+})
+
+describe('the words of a text', () => {
+  it('are counted once however often they are typed, as the search counts a query', () => {
+    expect(wordCount('rate rate')).toBe(1)
+    expect(wordCount('Rate limit RATE')).toBe(2)
+    expect(wordCount('a')).toBe(0)
+    expect(wordCount('')).toBe(0)
   })
 })

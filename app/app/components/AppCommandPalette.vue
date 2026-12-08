@@ -12,8 +12,9 @@ import { isPlaceQuery } from '#shared/utils/places'
 import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
-import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
-import { tokenize } from '~/utils/search-index'
+import { rankOfDocs } from '~/utils/docs-search'
+import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
+import { wordCount } from '~/utils/search-index'
 import { EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
 import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
 
@@ -292,7 +293,7 @@ function choosePlace(place: Place) {
 /** What is typed, for the words of the app */
 const text = computed(() => query.value.trim())
 /** How many words the text has, which the rank of an index's hit is measured by */
-const textWords = computed(() => tokenize(text.value).length)
+const textWords = computed(() => wordCount(text.value))
 /** A position typed in, with the letters this language writes the hemispheres with */
 const point = computed(() => text.value ? parseCoordinates(text.value, hemispheresOf(locale.value)) : null)
 
@@ -319,11 +320,14 @@ const placeGroup = computed<PaletteGroup[]>(() => point.value
 const osmPlacesGroup = computed<PaletteGroup[]>(() => {
   if (placesOff.value || !places.value.length || !isPlaceQuery(text.value))
     return []
+  // the search lists them by how well they answer, so that the place that earned the group its rank is the first, which Enter takes (a stable sort: Photon's order is the tie's);
+  // the place mode of the questions keeps Photon's order
+  const listed = placeMode.value ? places.value : places.value.map((place, index) => ({ place, index, rank: rankOfPlace(place, text.value) })).sort((a, b) => b.rank - a.rank || a.index - b.index).map(entry => entry.place)
   return [{
     id: 'places-osm',
     rank: rankOfPlaces(places.value, text.value),
     label: t('shell.placesGroup'),
-    items: places.value.map(place => ({
+    items: listed.map(place => ({
       id: `place-osm-${place.id}`,
       label: place.name,
       description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
@@ -367,7 +371,7 @@ const wordGroups = computed<PaletteGroup[]>(() => {
     wordGroup('glossary', t('glossary.title'), site.findGlossary(text.value), moreItem('glossary', t('glossary.title'), `/glossary?q=${encodeURIComponent(text.value)}`)),
     // the documentation's pages and sections (GH-3419): English whatever the language of the interface, so its words are marked as that language; no "more" option, the
     // documentation has no page that lists a search's results
-    { id: 'docs', label: t('common.documentation'), rank: rankOfHits(docHits, textWords.value), items: limitItems(docHits.map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
+    { id: 'docs', label: t('common.documentation'), rank: rankOfDocs(docHits, textWords.value), items: limitItems(docHits.map(hit => itemOfHit(hit, HIT_ICONS.docs!, 'en')), GROUP_LIMITS.docs!) },
     wordGroup('settings', t('common.settings'), of('settings'), moreItem('settings', t('common.settings'), '/settings')),
   ]
 })
@@ -437,7 +441,7 @@ const pageGroups = computed<PaletteGroup[]>(() => {
       items: LANGUAGES.map(language => ({
         id: `language-${language.value}`,
         label: language.name,
-        keywords: `${language.value} ${t('settings.language')}`,
+        keywords: `${language.value} ${t('settings.language')} language`,
         icon: 'i-ph-translate',
         current: locale.value === language.value,
         run: () => {
@@ -478,7 +482,8 @@ const stationGroups = computed<PaletteGroup[]>(() => {
     // the backend's search by name gives its best five and no count: they are all shown, and the map's own search has the rest
     const shown = found.network === 'forecast' ? items : limitCounted(items, found.total, GROUP_LIMITS.stations!, more)
     // what the server matched by name is worth what its best line says of the text, and at least `STATION_FLOOR`: a line that holds the name is a name
-    const rank = Math.max(STATION_FLOOR, ...items.map(item => rankOfScore(scoreOf(item, text.value) ?? 0)))
+    // (of the lines that are shown: the one that opens the map's own search is none)
+    const rank = Math.max(STATION_FLOOR, ...shown.filter(item => !item.more).map(item => rankOfScore(scoreOf(item, text.value) ?? 0)))
     return { id: info.group, label: t(STATION_HEADINGS[found.network]), rank, items: shown }
   })
 })
@@ -525,8 +530,9 @@ watch(typedId, (typed) => {
  *
  * @param others - How many results the text has apart from this group
  * @param settled - Whether the stations and the words of the text have been looked for
+ * @param wordRank - The rank of the offer for four letters, which is below that of every group that answers
  */
-function idGroupsFor(others: number, settled: boolean): PaletteGroup[] {
+function idGroupsFor(others: number, settled: boolean, wordRank: number): PaletteGroup[] {
   const typed = typedId.value
   if (!typed)
     return []
@@ -551,7 +557,7 @@ function idGroupsFor(others: number, settled: boolean): PaletteGroup[] {
       : search.status === 'failed' ? t('shell.allNetworksFailed') : t('shell.allNetworksNone', { id: typed.id })
   return [{
     id: typed.kind === 'icao' ? 'station-ids-icao' : 'station-ids',
-    rank: typed.kind === 'icao' ? RANK.idOfferWord : RANK.idOffer,
+    rank: typed.kind === 'icao' ? wordRank : RANK.idOffer,
     // what it is, until it has found stations: a group of one option that asks every network
     label: t('shell.allNetworksGroup'),
     items: [{
@@ -605,7 +611,9 @@ const shown = computed<PaletteGroup[]>(() => {
   const settled = !stationsPending.value && !site?.loading.value && !stationAnswer.value?.pending.length
   // the documentation's sections are no answer that makes four letters a word: `eddh` is in the text of two pages, and is still an ICAO code
   const others = found.filter(group => group.id !== 'docs').reduce((sum, group) => sum + group.items.length, 0)
-  return orderGroups([...found, ...idGroupsFor(others, settled)])
+  // the offer for four letters is below every group that answers, which is how Enter is never taken for it
+  const below = Math.min(RANK.idOfferWord, ...found.map(group => (group.rank ?? 0) - 0.01))
+  return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
 const flat = computed(() => shown.value.flatMap(group => group.items))
 const optionId = (item: PaletteItem) => `${listId}-${item.id}`
@@ -617,13 +625,21 @@ watch(query, () => {
 })
 // The places come after a pause and an answer, and lead the list: the option the reader is on stays that option (under them) where only places were added or
 // changed, so that an Enter pressed as they arrive takes what was under the highlight and not the place that pushed it down.
+// What the reader is on stays the option they are on when results arrive after the first (the places after a pause, the stations of a list that was being read, the
+// documentation's index when the search is first opened), whatever they are in front of or among: an Enter pressed then takes what was shown highlighted. A new text
+// starts at the first result again (the watch of the query above), and the option that is gone leaves the position as it was.
+let highlightedFor = ''
 watch(flat, (list, old) => {
-  const isPlace = (item: PaletteItem) => item.id.startsWith('place-osm-')
-  const others = (items: PaletteItem[]) => items.filter(item => !isPlace(item)).map(item => item.id).join('\n')
-  if (!old.length || others(list) !== others(old))
+  const sameText = highlightedFor === text.value
+  highlightedFor = text.value
+  if (!sameText || !old.length)
     return
   const previous = old[Math.min(activeIndex.value, old.length - 1)]
-  const at = previous ? list.findIndex(item => item.id === previous.id) : -1
+  // not the offer of the search of every network for four letters, which was the only result when it was shown and is below every group that answers once there is one:
+  // Enter is never taken for it (the highlight then is the first result, as it is where the letters are typed with what they find)
+  if (!previous || (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao'))
+    return
+  const at = list.findIndex(item => item.id === previous.id)
   if (at !== -1)
     activeIndex.value = at
 })

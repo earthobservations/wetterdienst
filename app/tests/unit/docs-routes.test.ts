@@ -138,8 +138,12 @@ describe('llms.txt and llms-full.txt', () => {
   })
 
   it('answers a 404 where the server has no such file', async () => {
-    stubServer({}, 'https://weather.example')
+    const headers = stubServer({}, 'https://weather.example', 'br, gzip')
     const { default: handler } = await import('../../server/routes/llms.txt')
     await expect((handler as unknown as Handler)({})).rejects.toMatchObject({ statusCode: 404 })
+    // and it is no answer to keep for an hour, nor one that is encoded
+    expect(headers['cache-control']).toBeUndefined()
+    expect(headers['content-encoding']).toBeUndefined()
+    expect(headers['content-type']).toBeUndefined()
   })
 })
