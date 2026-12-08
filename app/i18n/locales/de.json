@@ -758,6 +758,7 @@
     "showDatasets": "Auflösungen und Datensätze anzeigen",
     "noResolutions": "Keine Zeitreihe: hier gibt es nichts aufzulisten.",
     "openExplorer": "Im Explorer öffnen",
+    "needsCredentials": "Braucht Zugangsdaten, die dieser Server nicht hat; der Explorer wird dafür nicht angeboten.",
     "docsLink": "Anbieter in der Dokumentation",
     "docsProviderLink": "Dieser Anbieter in der Dokumentation"
   },

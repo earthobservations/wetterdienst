@@ -758,6 +758,7 @@
     "showDatasets": "Vis opløsninger og datasæt",
     "noResolutions": "Ikke en tidsserie: her er intet at vise.",
     "openExplorer": "Åbn i udforskeren",
+    "needsCredentials": "Kræver adgangsoplysninger, som denne server ikke har, så udforskeren tilbydes ikke.",
     "docsLink": "Udbydere i dokumentationen",
     "docsProviderLink": "Denne udbyder i dokumentationen"
   },

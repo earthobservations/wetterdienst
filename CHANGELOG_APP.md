@@ -53,6 +53,14 @@ Types of changes:
   Menu's reference part), with an icon of its own, and still in the footer. Its line now says that
   it covers the web app as well. (GH-4672)
 
+### Fixed
+
+- `[Providers]` A provider's page no longer offers "Open in the explorer" for a network that needs
+  credentials this server does not have (AEMET, KNMI, met.no/frost, Met Office on an instance
+  without keys), where the explorer cleared the network without a word and showed an empty page.
+  The network says so instead, in all 11 languages; a network with its credentials configured, or
+  one that needs none, links as before (GH-4647)
+
 ## [0.62.0] - 2026-12-08
 
 Paired with backend 0.204.0, which it needs for the Heavy-rainfall tool's choice of KOSTRA version

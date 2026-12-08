@@ -1,6 +1,6 @@
 import * as process from 'node:process'
 
-// Where the app's proxies (`/api`, `/mcp`, `/docs`, `/openapi.json`) find the backend: its `/api` (or `/api/v1`) URL.
+// Where the app's proxies (`/api`, `/mcp`, `/openapi.json`) find the backend: its `/api` (or `/api/v1`) URL.
 //
 // It is the private runtime config key `apiBase`, set at run time by `NUXT_API_BASE` (GH-3096). It used to be a
 // public key, `NUXT_PUBLIC_API_BASE`, which put the backend's address into every page although no code in the
