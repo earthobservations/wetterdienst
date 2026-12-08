@@ -171,6 +171,7 @@ def test_the_stations_are_listed_without_a_request_and_without_a_position(monkey
     assert (row["resolution"], row["dataset"]) == ("daily", "data")
 
 
+@pytest.mark.sql
 def test_the_regions_are_found_by_name_and_by_id() -> None:
     """A region is found by its name or its id; the best match of a name comes first."""
     request = _request()

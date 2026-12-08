@@ -215,6 +215,7 @@ def test_filtered_by_date_lists_the_stations_of_the_rows_left() -> None:
     assert listed(result) == pairs("00001", "00002")
 
 
+@pytest.mark.sql
 def test_filtered_by_sql_lists_the_stations_of_the_rows_left() -> None:
     """The same for a WHERE clause."""
     cut = three_stations_one_of_them_empty().filtered_by_sql("station_id = '00002'")
@@ -254,6 +255,7 @@ def test_a_result_with_no_rows_has_the_key_and_an_empty_list() -> None:
     assert result.stations.df.height == 4
 
 
+@pytest.mark.sql
 def test_a_result_cut_to_nothing_has_the_key_and_an_empty_list() -> None:
     """A filter that takes every row takes the stations: the block was the whole request's before."""
     cut = three_stations_one_of_them_empty().filtered_by_sql("value > 1000")

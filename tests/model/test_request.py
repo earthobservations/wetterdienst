@@ -809,7 +809,7 @@ def _count_station_index_builds(monkeypatch: pytest.MonkeyPatch) -> list[None]:
         # every station in reach, not one: it ranks with filter_by_rank at rank 1
         ("filter_by_distance", {"latlon": (51.05, 13.74), "distance": 10}, ["01050", "01048"]),
         ("filter_by_bbox", {"left": 13.7, "bottom": 51.0, "right": 13.8, "top": 51.2}, ["01048"]),
-        ("filter_by_sql", {"sql": "station_id = '01048'"}, ["01048"]),
+        pytest.param("filter_by_sql", {"sql": "station_id = '01048'"}, ["01048"], marks=pytest.mark.sql),
     ],
 )
 def test_station_filters_build_the_station_index_once(

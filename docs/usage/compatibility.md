@@ -325,7 +325,7 @@ to `compact` where the REST API's is `json` (see below).
   checked.
 
 The generation from the routes means the baseline check of the OpenAPI document covers the arguments and answers of the
-tools. The 14 names of the tools (`_TOOL_NAMES` in `ui/mcp.py`) are held to the list on the MCP page by
+tools. The 15 names of the tools (`_TOOL_NAMES` in `ui/mcp.py`) are held to the list on the MCP page by
 `tests/test_docs.py`, and `tests/ui/test_restapi.py` calls every tool of that list.
 
 `tests/baselines/mcp.baseline.json` is the input schema of every tool as the last release offered it (types, enum

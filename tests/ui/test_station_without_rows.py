@@ -356,6 +356,7 @@ def test_a_selection_that_is_no_list_of_ids_does_not_tell_it(
     assert CODE not in _codes()
 
 
+@pytest.mark.sql
 def test_a_station_asked_for_by_sql_is_not_a_list_of_ids(monkeypatch: pytest.MonkeyPatch) -> None:
     """A selection by SQL says nothing of the ids: a station it picks that is empty is not told."""
     _serving(monkeypatch, s00002=_nothing)

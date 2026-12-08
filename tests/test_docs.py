@@ -2072,6 +2072,17 @@ def test_docs_mcp_page_lists_every_tool() -> None:
     assert listed == set(_TOOL_NAMES.values())
 
 
+def test_docs_compatibility_page_counts_the_tool_names() -> None:
+    """Test that the number of tool names the compatibility page states is the number the server has (GH-4652)."""
+    pytest.importorskip("fastmcp")
+    from wetterdienst.ui.mcp import _TOOL_NAMES  # noqa: PLC0415
+
+    text = " ".join((DOCS / "usage" / "compatibility.md").read_text(encoding="utf8").split())
+    match = re.search(r"The (\d+) names of the tools \(`_TOOL_NAMES`", text)
+    assert match, "the compatibility page no longer states the number of tool names"
+    assert int(match.group(1)) == len(_TOOL_NAMES)
+
+
 def test_docs_quickstart_lists_every_extra() -> None:
     """Test that the table of extras of the quickstart names each extra `pyproject.toml` declares, and no other."""
     extras = set(

@@ -144,7 +144,10 @@ def _cli(**query: str) -> list[dict[str, str]]:
     return json.loads(result.stdout)["metadata"]["warnings"]
 
 
-@pytest.mark.parametrize("selection", [*SELECTIONS, *COMMAND_LINE_ONLY])
+@pytest.mark.parametrize(
+    "selection",
+    [*SELECTIONS, *(pytest.param(name, marks=pytest.mark.sql) for name in COMMAND_LINE_ONLY)],
+)
 def test_the_library_tells_the_station_where_it_concerns_the_answer(selection: str, hubeau: HubeauRequest) -> None:
     """Test that `all()` and the filters record the warning for the answers that hold the Blavet or leave it out.
 
@@ -173,6 +176,7 @@ def test_the_command_line_tells_the_station_as_rest_does(selection: str) -> None
     assert _cli(**SELECTIONS[selection]) == _rest(**SELECTIONS[selection])
 
 
+@pytest.mark.sql
 @pytest.mark.parametrize("selection", COMMAND_LINE_ONLY)
 def test_the_command_line_tells_the_station_of_a_sql_selection_as_the_library_does(selection: str) -> None:
     """Test that `stations --sql` carries the warning for the selection that concerns the Blavet, and none else."""
@@ -239,7 +243,11 @@ WHOLE_LIST_OR_PLACE = [
     name for name in SELECTIONS if name in TOLD and name not in {"id of the Blavet", "name of the Blavet"}
 ]
 #: and those that name the station, which are told whatever the window does to it
-NAMING = [(_rest, "id of the Blavet"), (_cli, "id of the Blavet"), (_cli, "sql of the Blavet")]
+NAMING = [
+    (_rest, "id of the Blavet"),
+    (_cli, "id of the Blavet"),
+    pytest.param(_cli, "sql of the Blavet", marks=pytest.mark.sql),
+]
 
 
 @pytest.mark.parametrize("surface", [_rest, _cli])

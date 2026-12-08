@@ -160,6 +160,7 @@ def test_a_result_cannot_be_assigned_to(name: str) -> None:
         result.df = pl.DataFrame()  # ty: ignore[invalid-assignment]
 
 
+@pytest.mark.sql
 def test_filtering_values_gives_a_new_result_and_leaves_the_old_one() -> None:
     """`filtered_by_date` and `filtered_by_sql` do not change what the next `to_json()` writes."""
     result = ValuesResult(stations=_stations(), df=_values_frame())
@@ -172,6 +173,7 @@ def test_filtering_values_gives_a_new_result_and_leaves_the_old_one() -> None:
     assert result.df.height == 3, "the result the filter was asked on is as it was"
 
 
+@pytest.mark.sql
 @pytest.mark.parametrize("name", ["interpolated", "summarized"])
 def test_filtering_an_interpolated_or_summarized_result_keeps_its_point(name: str) -> None:
     """The new result is of the same kind and place as the one it comes from."""
@@ -183,6 +185,7 @@ def test_filtering_an_interpolated_or_summarized_result_keeps_its_point(name: st
     assert result.df.height == 3
 
 
+@pytest.mark.sql
 def test_filtering_stations_by_sql_gives_a_new_result_too() -> None:
     """A stations result is filtered as a values one is."""
     stations = _stations()
@@ -217,6 +220,7 @@ def test_a_name_that_never_existed_fails_as_it_always_did() -> None:
         )
 
 
+@pytest.mark.sql
 def test_every_values_result_names_the_stations_it_describes() -> None:
     """`df_stations` is on all three, and is the stations that have values."""
     stations = _stations()
@@ -512,6 +516,7 @@ def test_a_result_is_unhashable(name: str) -> None:
             "values",
             lambda result: ValuesResult(stations=result.stations.filtered_by_sql("station_id = '01048'"), df=result.df),
             id="stations",
+            marks=pytest.mark.sql,
         ),
         pytest.param(
             "stations",

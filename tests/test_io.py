@@ -4699,6 +4699,8 @@ def test_influxdb_refuses_a_stations_frame_by_saying_it_has_no_readings(target: 
 
     Refused before the client is built, so nothing connects.
     """
+    for client in ("influxdb", "influxdb_client", "influxdb_client_3"):  # `mock.patch` imports them (GH-4651)
+        pytest.importorskip(client)
     stations = ExportMixin(
         df=pl.DataFrame(
             {
