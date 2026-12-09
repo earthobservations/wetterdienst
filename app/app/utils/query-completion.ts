@@ -13,7 +13,7 @@ import { defaultDataset, LONG_PART, NAME_ROOT, networkKey, STATIONS_COLUMNS, STA
 //   with its unit and the glossary's words about it;
 // - after `name =`, `name IN (` and the like, inside a string, the names of the stations of the networks the query reads (and, for
 //   `station_id`, their ids with the names), as the lists of exactly the datasets the query reads of each network (GH-4702): the
-//   planner reads the same lists, so the names are those the query can return. A network the query reads only through its `stations`
+//   planner reads the same lists, so the names are those the query can return (as far as the text is read with regular expressions: a table in a comment or a string counts). A network the query reads only through its `stations`
 //   table has its default dataset's list, the one the planner takes that table for.
 //
 // The words of SQL (keywords, functions) are the editor's own. The text is as far as it has been typed, so it is read with regular
