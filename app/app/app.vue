@@ -92,7 +92,10 @@ const isWidget = computed(() => isWidgetPath(route.path))
       <AppTabBar />
       <!-- the target of the skip link takes the focus, so the next Tab is the page's first control -->
       <main id="content" class="app-main" tabindex="-1">
-        <NuxtPage />
+        <!-- a page names a layout it is shown in (`definePageMeta({ layout })`): the documentation's keeps its sidebar from page to page (GH-4653); the others have none -->
+        <NuxtLayout>
+          <NuxtPage />
+        </NuxtLayout>
       </main>
       <AppFooter />
     </template>

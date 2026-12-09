@@ -477,6 +477,13 @@ The measure and the day of the day question of Ask the weather (GH-3764, step 2b
 | 1.4.1, 1.4.10 Reflow, 2.5.8 Target size | The classes a day counts as are said in words (a line "Counts as: frost day."), not by colour; the select is 44 px high and no wider than the panel; at 320 px in German, 390 px and 1280 px in English no chart label touches another and nothing scrolls sideways, for every measure (the temperature chart hangs bars below a zero line). Tested (`ask-weather.spec.ts`). |
 | 1.4.3, 1.4.11, 2.4.7 Contrast and focus | `accessibility.spec.ts` scans the day question with the sun measure and the disclosure open (`ask-day-choices`), the temperature measure with its table of values open (`ask-day-temperature`) and, on a phone at a station with no snow reading, the greyed-out measure (`ask-day-greyed-phone`), in light and dark, English and German, at first paint, hovered and walked by Tab. Run for these rows and the other Ask rows (60 tests), in Chrome against a production build (Firefox did not start on the machine): all passed, with no rule broken and nothing added to the baseline. Not checked: a screen reader (VoiceOver, TalkBack), and how each reads a disabled option. |
 
+The documentation's sidebar and the focus after a page is chosen (GH-4653), checked on 2026-12-09:
+
+| Criterion | Result |
+| --- | --- |
+| 2.4.3 Focus order, 3.2.3 Consistent navigation | The sidebar is the layout of the documentation (`layouts/docs.vue`, which a layout keeps while the page in it changes), so it is not made again with every page: a link chosen by Enter is still in a sidebar that exists, the groups the reader opened stay open and the sidebar stays where it was scrolled to. A page the sidebar does not show (a link in the text, "Next") has the sidebar made anew with its group open and the link in view. |
+| 2.4.3 Focus after a navigation | The new page's `h1` (`tabindex="-1"`, no ring: it is no control) takes the focus when the reader comes to it from another page, the back and forward buttons and a page of the rest of the app included. Not on the first load of a page (an old address that is led on to another page is the first load too). A link to a heading of another page puts the focus on that heading (the text's headings have no `tabindex`, so it is given `-1`; `useRevealHash` alone only scrolls to it); a link to a heading of the same page is no navigation of the page and moves nothing here. Tested (`tests/e2e/docs-focus.spec.ts`, `tests/unit/docs-focus.test.ts`). |
+
 ### Known not to conform
 
 - **The station map, 1.1.1 and 2.1.1**: markers are reachable by Tab and named by their station, but a map of

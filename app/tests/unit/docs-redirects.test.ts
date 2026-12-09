@@ -59,6 +59,8 @@ describe('the old addresses of the documentation', () => {
     '/docs/_static/scripts/bootstrap.js',
     '/docs/_static/styles/theme.css',
     '/docs/_images/not-there.png',
+    // the picture of the docs home that was a file of `docs/assets` is the app's live `/stripes.svg` now (GH-4586)
+    '/docs/_images/readme-stripes.png',
     '/docs/_static/images/logo_binder.svg',
   ])('sends %s, which the app has no counterpart of, to the home of the documentation', (path) => {
     expect(docsRedirect(path)).toBe('/docs')
@@ -66,7 +68,6 @@ describe('the old addresses of the documentation', () => {
 
   it.each([
     ['/docs/_images/interpolation.png', '/_doc-assets/interpolation.png'],
-    ['/docs/_images/readme-stripes.png', '/_doc-assets/readme-stripes.png'],
     ['/docs/_images/summary.png', '/_doc-assets/summary.png'],
     ['/docs/_static/icon.svg', '/_doc-assets/icon.svg'],
   ])('sends the image %s to the app\'s own %s', (path, to) => {

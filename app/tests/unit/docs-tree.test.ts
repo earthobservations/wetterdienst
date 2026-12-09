@@ -131,7 +131,10 @@ describe('all of docs/', () => {
       expect(pages.every(page => page.title)).toBe(true)
       const home = readFileSync(join(root, '.docs-build', 'public', 'docs.md'), 'utf8')
       expect(home).not.toMatch(/https:\/\/(?:img\.shields\.io|codecov\.io|raw\.githubusercontent\.com|static\.pepy\.tech|zenodo\.org\/badge)/)
-      expect(home).toContain('/_doc-assets/readme-stripes.png')
+      // its picture is the app's live climate stripes, which the hosted instance loads from its own origin (GH-4586)
+      expect(home).toContain('![Warming stripes for Hohenpeißenberg')
+      expect(home).toContain('](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)')
+      expect(home).not.toContain('readme-stripes')
       expect(home).not.toContain('readthedocs.io')
       // and no page loads an image of another host, which the policy would refuse: the images are local or of this site's own
       for (const page of pages) {

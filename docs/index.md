@@ -5,9 +5,9 @@ model. Use it from Python, on the command line, over REST and MCP, or in the
 [web app](web-app/index.md). One way to find a station, one way to ask for values, one shape of
 result.
 
-![Warming stripes for Hohenpeißenberg, Germany: one stripe per year from 1781 to 2025, blue for cold years and red for warm ones](assets/readme-stripes.png)
+![Warming stripes for Hohenpeißenberg, Germany: one stripe per year from 1781 to the last complete year, blue for cold years and red for warm ones](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)
 
-Hohenpeißenberg, Germany, 1781 to 2025: the mean air temperature of each year. Draw the stripes of a DWD or NOAA
+Hohenpeißenberg, Germany, 1781 to the last complete year: the mean air temperature of each year. Draw the stripes of a DWD or NOAA
 station with the [climate stripes of the web app](https://wetterdienst.eobs.org/stripes).
 
 **Global warming is not an opinion.** *Erderwärmung ist keine Meinung.*
