@@ -11,5 +11,5 @@ import type { ProvidersResponse } from '#shared/types/api'
  * behind the request, and with `ssr: false` its loading state could never be seen.
  */
 export function useProviders(options: { immediate?: boolean } = {}) {
-  return useFetch<ProvidersResponse>('/api/providers', { key: 'providers', ...API_ANSWER, ...options })
+  return useFetch<ProvidersResponse>('/api/providers', { key: 'providers', ...API_ANSWER_FOR_PAGE, ...options })
 }

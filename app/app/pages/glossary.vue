@@ -22,7 +22,7 @@ const collator = computed(() => new Intl.Collator(formatLanguage.value, { numeri
 // Not awaited: a top-level `await` makes this page's setup async, and with `ssr: false` that
 // suspends the page behind the request, so the loading state below could never be seen -- the
 // route simply showed nothing until the answer arrived.
-const { data: glossary, pending } = useFetch<GlossaryEntry[]>('/api/glossary', API_ANSWER)
+const { data: glossary, pending } = useFetch<GlossaryEntry[]>('/api/glossary', API_ANSWER_FOR_PAGE)
 
 // `?q=` is the search the field starts with: the "more" of the search of the header (GH-3790) opens the glossary on what was typed
 const route = useRoute()

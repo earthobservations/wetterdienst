@@ -7,18 +7,21 @@ useHead({ title: () => t('api.title') })
 // Whether this backend serves an MCP endpoint at all: it lives behind the optional `[mcp]` extra,
 // so an instance installed without it has no MCP route and must not be told to point a client at
 // one. The backend reports it next to its version, which is the only thing the card waits for.
-// `$fetch` rather than `useFetch`: the answer is a fact about the backend, not page state, and
+// `useAsyncData` with a key of its own rather than `useFetch`: the answer is a fact about the backend, not page state, and
 // `useFetch` would key it by URL and hand back whatever the app shell already cached for
-// /api/version -- which is the version, fetched before this page existed.
-const backend = await $fetch<{ version: string, mcp_enabled?: boolean, mcp_path?: string | null }>('/api/version', API_ANSWER).catch(() => null)
-const mcpEnabled = computed(() => backend?.mcp_enabled === true)
+// /api/version -- which is the version, fetched before this page existed. It is read on the server (GH-4668), where the
+// page is drawn, and the browser takes the answer from the page's payload. A backend that is down is no answer: the card is left out.
+const { data: backend } = await useAsyncData('api-page-backend', () => $fetch<{ version: string, mcp_enabled?: boolean, mcp_path?: string | null }>('/api/version', API_ANSWER_FOR_PAGE).catch(() => null))
+const mcpEnabled = computed(() => backend.value?.mcp_enabled === true)
 
 // The MCP endpoint is served on this app's own origin: the app proxies /mcp through to the
 // backend, preserving the streamable-HTTP transport. Reading the origin rather than hard-coding
 // the public URL means the snippet is also correct on a self-hosted or local instance. The path is
 // the pinned one the backend reports (`/mcp/v1`), so a client configured from here does not move
 // with the next version; a backend that predates the versioned path reports none and only has `/mcp`.
-const mcpUrl = computed(() => `${useRequestURL().origin}${backend?.mcp_path ?? '/mcp'}`)
+// The server reads the address from the proxy in front of it, as the browser has it in its window.
+const origin = useRequestURL({ xForwardedHost: true, xForwardedProto: true }).origin
+const mcpUrl = computed(() => `${origin}${backend.value?.mcp_path ?? '/mcp'}`)
 const mcpClientConfig = computed(() => JSON.stringify(
   { mcpServers: { wetterdienst: { url: mcpUrl.value } } },
   null,
@@ -48,6 +51,25 @@ const examples = [
   <div class="frame">
     <PageHeader :title="t('api.title')" :lede="t('api.subtitle')" />
     <div class="page-body" data-width="medium">
+      <UCard>
+        <template #header>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-ph-lightning" class="text-primary-600 dark:text-primary-500 shrink-0" />
+            <h2 class="text-lg font-bold">
+              {{ t('api.introTitle') }}
+            </h2>
+          </div>
+        </template>
+        <i18n-t keypath="api.introText" tag="p" class="text-gray-600 dark:text-gray-400" scope="global">
+          <template #datasetPath>
+            <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">resolution/dataset</code>
+          </template>
+          <template #parameterPath>
+            <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">resolution/dataset/parameter</code>
+          </template>
+        </i18n-t>
+      </UCard>
+
       <UCard>
         <template #header>
           <div class="flex items-center gap-2">
@@ -116,6 +138,26 @@ const examples = [
           <li><code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">csv</code> - {{ t('api.formatCsv') }}</li>
           <li><code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">geojson</code> - {{ t('api.formatGeojson') }}</li>
         </ul>
+      </UCard>
+
+      <UCard>
+        <template #header>
+          <div class="flex items-center gap-2">
+            <UIcon name="i-ph-package" class="text-primary-600 dark:text-primary-500 shrink-0" />
+            <h2 class="text-lg font-bold">
+              {{ t('api.answersTitle') }}
+            </h2>
+          </div>
+        </template>
+        <p class="text-gray-600 dark:text-gray-400">
+          {{ t('api.answersText') }}
+        </p>
+        <p class="mt-4 text-gray-600 dark:text-gray-400">
+          {{ t('api.referenceText') }}
+          <NuxtLink to="/docs/rest-api/reference" external class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
+            {{ t('api.referenceLink') }}
+          </NuxtLink>
+        </p>
       </UCard>
 
       <UCard v-if="mcpEnabled">
