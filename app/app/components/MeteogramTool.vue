@@ -1,0 +1,607 @@
+<script setup lang="ts">
+import type { Station, Value, ValuesResponse } from '#shared/types/api'
+import type { PlaceMatch } from '#shared/utils/places'
+import type { PlaceInLink } from '~/utils/place-link'
+import type { NearStation } from '~/utils/place-stations'
+import type { RequestError } from '~/utils/request-error'
+import { nextTick } from 'vue'
+import Meteogram from '~/components/Meteogram.vue'
+import PlaceStations from '~/components/PlaceStations.vue'
+import StationPicker from '~/components/StationPicker.vue'
+import UvPollenPanel from '~/components/UvPollenPanel.vue'
+import { formatRunTime } from '~/utils/format'
+import { meteogramSnowQuery, meteogramUnitsKey, meteogramValuesQuery, MOSMIX_METEOGRAM, snowStationsQuery } from '~/utils/meteogram'
+import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
+import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear } from '~/utils/place-stations'
+import { backendFailure, describeRequestError, failureOfError } from '~/utils/request-error'
+import { snowStationIds } from '~/utils/snow-stations'
+import { zoneOfPosition } from '~/utils/station-zone'
+import { unitsOfAnswer } from '~/utils/units'
+
+// Auto-composed MOSMIX parameters – user never configures these; the map's panel asks for the same
+const MOSMIX = MOSMIX_METEOGRAM
+
+const { t, locale, localeProperties } = useI18n()
+
+const route = useRoute()
+const router = useRouter()
+
+const selectedStation = ref<Station | null>(null)
+// the place found by its name that the station shown is the closest to (GH-3791), and the stations near it
+const place = ref<PlaceInLink | null>(null)
+const stationsNearPlace = ref<NearStation<Station>[]>([])
+const nearState = ref<'loading' | 'failed' | 'ready'>('ready')
+let nearTicket = 0
+/** The station a link named that could not be found, where the page fell back to the place's closest: told beside the place, never silently */
+const stationMissing = ref('')
+/** The lookup of the stations near the place of the link, which the link's own station waits for where it has to fall back to the closest */
+let placeLookup: Promise<void> | null = null
+const values = ref<any[]>([])
+// the unit of each parameter of the values, as the answer says (GH-3980)
+const units = ref<Record<string, string>>({})
+// The snow forecast (MOSMIX-SNOW, GH-4091) of a station that has one: its own request, which the forecast does not wait for
+// and whose failure it does not show. The units are those of its answer, which the chart reads with the forecast's
+// `null` while the request is under way (or the station is not known to have a snow forecast yet), `[]` where there is none
+const snowValues = ref<Value[] | null>(null)
+const snowUnits = ref<Record<string, string>>({})
+const unitsOfForecast = computed(() => ({ ...units.value, ...snowUnits.value }))
+// The UV index and the pollen load (GH-4501), under the chart: DWD's, for a station in Germany, each its own request that the forecast
+// does not wait for and whose failure hides only its own part (`useUvPollen`). They follow the station, not the run or the units
+const forecastPoint = computed(() => selectedStation.value
+  ? { stationId: selectedStation.value.station_id, latitude: selectedStation.value.latitude, longitude: selectedStation.value.longitude }
+  : null)
+const { uv: uvAnswer, pollen: pollenAnswer } = useUvPollen(forecastPoint)
+const stationZone = computed(() => zoneOfPosition(selectedStation.value?.latitude, selectedStation.value?.longitude))
+
+// The units the app settings choose (GH-3980), read at each request. Where they change while a forecast is shown (in
+// the header's settings, or in another tab) the forecast is fetched again in them, as the charts and the table say the
+// unit the answer reports
+const { settings: appSettings } = useSettings()
+const unitSettings = computed(() => ({ units: appSettings.value.units, convertUnits: appSettings.value.convertUnits }))
+const unitsAsked = computed(() => meteogramUnitsKey(unitSettings.value))
+const pending = ref(false)
+// why the request failed, as data: the message is written at render, in the language of the moment
+const failure = ref<RequestError | null>(null)
+const error = computed(() => failure.value ? describeRequestError(failure.value, t) : null)
+
+// '' = latest (auto), iso string = a specific run
+const selectedIssue = ref<string>('')
+
+// Prevents watch(selectedStation) from resetting selectedIssue when restoring from URL
+const isRestoringFromUrl = ref(false)
+// the moment the run and the station of the URL are set together: the watchers below leave them to each other
+let applyingUrl = false
+
+// Real list of available runs fetched from the backend — populated when a station is selected.
+const availableIssues = ref<string[]>([])
+
+function formatIssueLabel(iso: string): string {
+  return formatRunTime(iso, localeProperties.value.language ?? locale.value)
+}
+
+const runItems = computed(() => [
+  { label: t('meteogram.runLatest'), value: '' },
+  ...availableIssues.value.slice().reverse().map(iso => ({
+    label: formatIssueLabel(iso),
+    value: iso.slice(0, 19),
+  })),
+])
+
+// The request of the run list that is the latest, and that of the values: the answer of an earlier one, which a
+// newer pick has left behind, is not applied (GH-3732)
+let issuesTicket = 0
+let valuesTicket = 0
+
+async function loadAvailableIssues(stationId: string) {
+  const ticket = ++issuesTicket
+  try {
+    const res = await $fetch<{ issues: string[] }>('/api/issues', {
+      query: { provider: MOSMIX.provider, network: MOSMIX.network, station: stationId },
+      ...API_FETCH,
+    })
+    if (ticket === issuesTicket)
+      availableIssues.value = res.issues ?? []
+  }
+  catch {
+    if (ticket === issuesTicket)
+      availableIssues.value = []
+  }
+}
+
+// The station picker's list. The full MOSMIX station list is large, so it is only fetched the first time the
+// reader opens the search or shows the map; a failed request is asked for again by the next of either.
+const stations = ref<Station[]>([])
+const stationsLoading = ref(false)
+const stationsFailed = ref(false)
+
+// "Use my location" asks for the MOSMIX station nearest to the reader, as the list is asked
+const locateNearest = { provider: MOSMIX.provider, network: MOSMIX.network, parameters: `${MOSMIX.resolution}/${MOSMIX.dataset}` }
+
+const selectedStationsArray = computed(() => (selectedStation.value ? [selectedStation.value] : []))
+
+async function loadStations() {
+  if (stations.value.length || stationsLoading.value)
+    return
+  stationsLoading.value = true
+  stationsFailed.value = false
+  try {
+    const res = await $fetch<{ stations: Station[] }>('/api/stations', {
+      query: {
+        provider: MOSMIX.provider,
+        network: MOSMIX.network,
+        parameters: `${MOSMIX.resolution}/${MOSMIX.dataset}`,
+        all: 'true',
+      },
+      ...API_FETCH,
+    })
+    stations.value = res.stations ?? []
+  }
+  catch {
+    stationsFailed.value = true
+  }
+  finally {
+    stationsLoading.value = false
+  }
+}
+
+// the search opened, or the map shown (by the reader, or remembered from the last visit)
+function onPickerWants(wanted: boolean) {
+  if (wanted)
+    void loadStations()
+}
+
+// Single-station picker: the picker hands over the one station picked; a pick replaces the one before, and none is
+// only handed over by code (the picker has no way to clear a single station)
+function onPick(picked: Station[]) {
+  stationMissing.value = ''
+  // a station the reader picked (by name, on the map, by position) is no longer the place's: the place goes
+  place.value = null
+  stationsNearPlace.value = []
+  nearTicket++
+  selectedStation.value = picked[0] ?? null
+}
+
+// ---- a place found by its name (GH-3791) ---------------------------------------------------------------------------
+// The station search also finds places. A place has no forecast of its own: the closest forecast station (MOSMIX) within reach (`PLACE_REACH_KM`) is shown,
+// with the others near it and how far each is; where none is within reach the page says so, names the nearest and shows no forecast as the place's. The
+// place is in the link (`lat`, `lon`, `placeName`, `placeRegion`) so that a shared link shows it without asking OpenStreetMap's search again.
+
+/** The forecast stations nearest to the place: the closest `NEAR_STATIONS_COUNT`, with their distances */
+async function loadNear(): Promise<void> {
+  const here = place.value
+  if (!here)
+    return
+  const ticket = ++nearTicket
+  nearState.value = 'loading'
+  stationsNearPlace.value = []
+  try {
+    const res = await $fetch<{ stations: Station[] }>('/api/stations', {
+      query: { ...locateNearest, latitude: here.latitude, longitude: here.longitude, rank: NEAR_STATIONS_COUNT },
+      ...API_FETCH,
+    })
+    if (ticket !== nearTicket)
+      return
+    stationsNearPlace.value = stationsNear(here, res.stations ?? [])
+    nearState.value = 'ready'
+  }
+  catch {
+    if (ticket === nearTicket)
+      nearState.value = 'failed'
+  }
+}
+
+/** A place chosen in the search: its closest forecast station is picked, or none where none is within reach (the one before is not the place's) */
+async function onPlace(match: PlaceMatch) {
+  cancelRestore()
+  stationMissing.value = ''
+  // the position to four decimals (about 10 m), as a link keeps it and as it is sent to the backend: Photon's full precision goes nowhere
+  place.value = { name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) }
+  selectedStation.value = null
+  await loadNear()
+  if (nearState.value === 'ready')
+    selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
+}
+
+/** A station of the list under the place, chosen by the reader: the place stays, as the weather shown is still the one near it */
+function onPickNear(station: Station) {
+  selectedStation.value = station
+}
+
+/** The place the link names, shown without asking the search of places; its closest station is picked where the link names no station */
+async function applyPlaceFromUrl() {
+  const named = placeOfQuery(route.query)
+  place.value = named
+  if (!named) {
+    nearTicket++
+    stationsNearPlace.value = []
+    return
+  }
+  placeLookup = loadNear()
+  await placeLookup
+  if (nearState.value === 'ready' && !route.query.station && !selectedStation.value)
+    selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
+}
+
+/** The keys of the link that name the place, where there is one */
+const placeQuery = () => place.value ? queryOfPlace(place.value) : {}
+
+/**
+ * The snow forecast of a station, for the stations that have one (the list is asked for once, `snow-stations.ts`). Out of
+ * season the backend answers a 404 (`ProductOutOfSeasonError`: DWD publishes it from November to April only), and then, as
+ * for any other failure of this request, there is no snow panel and nothing is said of it: the forecast is not the snow's to
+ * break, and a station with no snow forecast in summer is no fault.
+ */
+async function fetchSnow(station: Station, ticket: number) {
+  // what the request comes to: none, until its answer says otherwise
+  let found: Value[] = []
+  let units: Record<string, string> = {}
+  try {
+    const ids = await snowStationIds(() => $fetch<{ stations: Station[] }>('/api/stations', { query: snowStationsQuery(), ...API_FETCH }))
+    if (ticket === valuesTicket && ids.has(station.station_id)) {
+      const rawParams = meteogramSnowQuery(station.station_id, unitSettings.value)
+      if (selectedIssue.value)
+        rawParams.issue = selectedIssue.value
+      const res = await fetch(`/api/values?${new URLSearchParams(rawParams)}`)
+      if (ticket === valuesTicket && res.ok) {
+        const json = await readJsonAnswer<ValuesResponse>('/api/values', res)
+        units = unitsOfAnswer(json)
+        found = json.values ?? []
+      }
+    }
+  }
+  catch {
+    // no snow panel: the rest of the forecast stands
+  }
+  // answered, with none or with the snow: the chart stops expecting it (`null` is a request under way). The answer of a station
+  // that was left meanwhile is not applied
+  if (ticket === valuesTicket) {
+    snowUnits.value = units
+    snowValues.value = found
+  }
+}
+
+async function fetchMeteogram(station: Station) {
+  const ticket = ++valuesTicket
+  pending.value = true
+  failure.value = null
+  values.value = []
+  snowValues.value = null
+  snowUnits.value = {}
+  void fetchSnow(station, ticket)
+
+  const rawParams = meteogramValuesQuery(station.station_id, unitSettings.value)
+  if (selectedIssue.value)
+    rawParams.issue = selectedIssue.value
+  const params = new URLSearchParams(rawParams)
+
+  try {
+    const res = await fetch(`/api/values?${params}`)
+    if (ticket !== valuesTicket)
+      return
+    if (!res.ok) {
+      const body = await res.json().catch(() => null)
+      if (ticket === valuesTicket)
+        failure.value = backendFailure(res.status, res.statusText, body)
+      return
+    }
+    const json = await readJsonAnswer<ValuesResponse>('/api/values', res)
+    if (ticket === valuesTicket) {
+      units.value = unitsOfAnswer(json)
+      values.value = json.values ?? []
+    }
+  }
+  catch (e: any) {
+    if (ticket === valuesTicket)
+      failure.value = failureOfError(e)
+  }
+  finally {
+    if (ticket === valuesTicket)
+      pending.value = false
+  }
+}
+
+// the station the URL asked for last, whether it is answered, still coming or failed: asked for once, not again
+// until the reader has chosen (or cleared) another
+let requestedFromUrl: string | undefined
+// the request of the URL's station that is the latest: the answer of an earlier one, which a later search or the
+// reader's own choice has left behind, is not applied
+let restoreTicket = 0
+function cancelRestore() {
+  restoreTicket++
+  applyingUrl = false
+  isRestoringFromUrl.value = false
+}
+
+/**
+ * The station a link names could not be found (it is not a forecast station, or the lookup failed): where the link names a place too, the page shows the
+ * place's closest station as a link without a station would, and says that the station of the link was not found. Without a place there is nothing to fall back to.
+ */
+async function fallBackToPlace(stationId: string, ticket: number) {
+  if (!placeOfQuery(route.query))
+    return
+  await placeLookup
+  if (ticket !== restoreTicket || selectedStation.value || nearState.value !== 'ready')
+    return
+  stationMissing.value = stationId
+  selectedStation.value = stationForPlace(stationsNearPlace.value)?.station ?? null
+}
+
+// Auto-fetch and sync URL whenever a station is chosen or cleared
+watch(selectedStation, (station) => {
+  if (!applyingUrl) {
+    // a lookup of the URL's station that is under way is the reader's no longer
+    cancelRestore()
+    selectedIssue.value = ''
+    // the reader's own choice, or none, ends the memory of what the URL asked for: a station it named before may be
+    // asked for again (the header's search for the station that was shown, chosen away from and searched again)
+    requestedFromUrl = undefined
+  }
+  if (station) {
+    void loadAvailableIssues(station.station_id)
+  }
+  else {
+    // no answer of an earlier request is applied to the empty page
+    issuesTicket++
+    values.value = []
+    snowValues.value = []
+    snowUnits.value = {}
+    failure.value = null
+    availableIssues.value = []
+    // A rejected navigation (e.g. superseded by a subsequent replace() before
+    // this one resolves) would otherwise be an unhandled promise rejection.
+    // not while the station of the link is being looked up: the link's station, its run and the display of the chart are still to come, and a link written now would take them away
+    if (!isRestoringFromUrl.value)
+      void router.replace({ query: placeQuery() }).catch(() => {})
+  }
+})
+
+// The values of the station and the run, and of the units: one request for a change of any of them, or of several together. For a station the
+// reader chose, the watcher above resets the run, and as it is queued first it does so before this one runs, so the
+// new station is fetched once, for the latest run. Where the URL sets the run first (`restoreFromUrl`) the flag
+// `applyingUrl` keeps that watcher from resetting it. Should two requests go out anyway, the ticket keeps the latest
+// answer (GH-3732)
+watch([selectedStation, selectedIssue, unitsAsked], ([station]) => {
+  if (station) {
+    void fetchMeteogram(station)
+    return
+  }
+  // a request that is under way answers a station that is no longer there
+  valuesTicket++
+  pending.value = false
+})
+
+// Sync station + issue to URL (fires once when both change together)
+watch([selectedStation, selectedIssue, place], ([station, issue, here], [before, run, was]) => {
+  if (!station) {
+    // a place with no station within reach is in the link all the same; but not while the link's own station is being looked up (see above)
+    if (place.value && !isRestoringFromUrl.value)
+      void router.replace({ query: placeQuery() }).catch(() => {})
+    return
+  }
+  // not while the link's station is being looked up either: the station still shown is the one before, and writing it would take the link's away (the header's search
+  // from a place view to another station: the place goes at once, the new station is still on its way)
+  // (the reader's own change of the station or the run while it is looked up is written all the same: it ends the lookup, as the route watcher below sees)
+  if (isRestoringFromUrl.value && station === before && issue === run && here !== was)
+    return
+  const q: Record<string, string> = { station: station.station_id, ...placeQuery() }
+  if (issue)
+    q.issue = issue
+  // Preserve display params managed by the Meteogram component
+  for (const k of ['horizon', 'panels', 'view', 'compact'] as const) {
+    const v = route.query[k]
+    if (v)
+      q[k] = v.toString()
+  }
+  // A rejected navigation (e.g. superseded by a subsequent replace() before
+  // this one resolves) would otherwise be an unhandled promise rejection.
+  void router.replace({ query: q }).catch(() => {})
+})
+
+// Restore selected station and issue from URL query params on page load, and when the URL names another station
+// while the page is shown (the search of the header goes to `/meteogram?station=…`, GH-3518)
+async function restoreFromUrl() {
+  const stationId = route.query.station as string | undefined
+  const issueFromUrl = route.query.issue?.toString()
+  if (!stationId)
+    return
+  requestedFromUrl = stationId
+  const ticket = ++restoreTicket
+  isRestoringFromUrl.value = true
+  try {
+    const res = await $fetch<{ stations: Station[] }>('/api/stations', {
+      query: {
+        provider: MOSMIX.provider,
+        network: MOSMIX.network,
+        parameters: `${MOSMIX.resolution}/${MOSMIX.dataset}`,
+        stations: stationId,
+      },
+      ...API_FETCH,
+    })
+    if (ticket !== restoreTicket)
+      return
+    const station = (res.stations ?? [])[0]
+    if (!station)
+      await fallBackToPlace(stationId, ticket)
+    if (station) {
+      stationMissing.value = ''
+      // a link without a run is the latest one, not the run chosen for the station before
+      applyingUrl = true
+      // the run of the URL as it is now: a link to the same station may have taken the run away while it was looked up
+      selectedIssue.value = (route.query.station === stationId ? route.query.issue?.toString() : issueFromUrl) ?? ''
+      selectedStation.value = station
+      // the watchers run before this resolves, and see the flag
+      try {
+        await nextTick()
+      }
+      finally {
+        applyingUrl = false
+      }
+    }
+  }
+  catch {
+    // ignore – station ID in URL may be invalid, just start fresh; with a place in the link, its closest station is shown instead
+    await fallBackToPlace(stationId, ticket)
+  }
+  finally {
+    // an earlier request leaves the flags to the later one that is still under way
+    if (ticket === restoreTicket) {
+      applyingUrl = false
+      await nextTick()
+      isRestoringFromUrl.value = false
+    }
+  }
+}
+onMounted(() => {
+  void restoreFromUrl()
+  void applyPlaceFromUrl()
+})
+// the page's own choice is written to the URL as well (the watch above): only a station it did not choose is loaded
+// and a station asked for already (whose answer may still be coming, or was a failure) is not asked for again
+watch(() => route.query.station, (stationId) => {
+  // a link without a station (the tab bar's) while the lookup of one is under way: the lookup is not wanted any
+  // more, and the station it names may be asked for again
+  if (!stationId && isRestoringFromUrl.value) {
+    cancelRestore()
+    requestedFromUrl = undefined
+  }
+  // the URL is back at the station that is shown (the page wrote it): what it asked for before is no longer pending
+  if (stationId && stationId === selectedStation.value?.station_id) {
+    requestedFromUrl = undefined
+    // a search back to the station that is shown, while one for another is still being looked up, is the later one
+    cancelRestore()
+  }
+  if (stationId && stationId !== selectedStation.value?.station_id && stationId !== requestedFromUrl) {
+    // a link from elsewhere (the header's search) names a station and no place: the place of before is not this station's
+    if (!placeOfQuery(route.query) && place.value)
+      void applyPlaceFromUrl()
+    void restoreFromUrl()
+  }
+})
+// a link to the station that is shown, without a run (the header's search), is the latest run, as for any other
+// station: the run follows the URL whenever the URL is at the station that is shown (also where its station changed
+// back to it, a lookup of another having left the run alone)
+watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([station, issue]) => {
+  if (issue === selectedIssue.value || isRestoringFromUrl.value || !selectedStation.value || station !== selectedStation.value.station_id)
+    return
+  selectedIssue.value = issue
+})
+</script>
+
+<template>
+  <div class="page-body">
+    <ToolWorkbench>
+      <template #setup>
+        <!-- Station search -->
+        <UCard>
+          <template #header>
+            <div class="flex items-center gap-2 flex-wrap">
+              <UIcon name="i-ph-map-pin" class="text-primary-600 dark:text-primary-500 shrink-0" />
+              <h2 class="text-lg font-bold">
+                {{ t('cardTitle.station') }}
+              </h2>
+              <div class="ml-auto flex items-center gap-2">
+                <label for="meteogram-run" class="text-xs text-gray-500 dark:text-gray-400 shrink-0">{{ t('meteogram.runLabel') }}</label>
+                <select
+                  id="meteogram-run"
+                  v-model="selectedIssue"
+                  class="text-xs rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white px-2 py-1 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500 dark:focus:ring-primary-400 w-48"
+                >
+                  <option v-for="item in runItems" :key="item.value" :value="item.value">
+                    {{ item.label }}
+                  </option>
+                </select>
+              </div>
+            </div>
+          </template>
+          <StationPicker
+            tool="forecast"
+            :stations="stations"
+            :selected="selectedStationsArray"
+            :loading="stationsLoading"
+            :error="stationsFailed"
+            :locate="locateNearest"
+            :network="{ provider: MOSMIX.provider, network: MOSMIX.network }"
+            :place="place"
+            places
+            @update:selected="onPick"
+            @update:place="onPlace"
+            @update:open="onPickerWants"
+            @update:mode="onPickerWants($event === 'map')"
+          />
+          <PlaceStations
+            v-if="place"
+            class="mt-3"
+            :place="place"
+            :near="stationsNearPlace"
+            :state="nearState"
+            :selected-id="selectedStation?.station_id"
+            :missing-station="stationMissing"
+            @pick="onPickNear"
+          />
+        </UCard>
+      </template>
+      <template #result>
+        <!-- Loading state -->
+        <div v-if="pending" class="flex items-center justify-center gap-3 py-12 text-gray-500 dark:text-gray-400">
+          <UIcon name="i-ph-circle-notch" class="w-6 h-6 animate-spin text-primary-600 dark:text-primary-500" />
+          <span>{{ t('meteogram.loading') }}</span>
+        </div>
+
+        <!-- Error state -->
+        <UAlert
+          v-else-if="error"
+          color="error"
+          variant="subtle"
+          icon="i-ph-warning-circle"
+          :title="error"
+        />
+
+        <!-- Meteogram chart -->
+        <UCard v-else-if="selectedStation && values.length > 0">
+          <template #header>
+            <div class="flex items-center gap-2">
+              <UIcon name="i-ph-cloud-sun" class="text-primary-600 dark:text-primary-500" />
+              <span class="text-lg font-bold">{{ selectedStation.name }}</span>
+              <span class="text-gray-500 dark:text-gray-400 text-sm">({{ selectedStation.station_id }})</span>
+              <UButton
+                :to="`/widget?station=${selectedStation.station_id}`"
+                target="_blank"
+                icon="i-ph-picture-in-picture"
+                size="xs"
+                variant="ghost"
+                color="neutral"
+                :title="t('meteogram.openWidget')"
+                class="ml-auto"
+              />
+            </div>
+          </template>
+          <!-- DWD's warnings whose polygon contains the forecast point (GH-4295), over the chart: a polite status, and rows that open to DWD's own words -->
+          <WarningsBanner
+            v-if="selectedStation.latitude != null && selectedStation.longitude != null"
+            :point="{ latitude: selectedStation.latitude, longitude: selectedStation.longitude }"
+            map-link
+            id-prefix="forecast-banner"
+            class="mb-4"
+          />
+          <Meteogram
+            :values="values"
+            :snow-values="snowValues"
+            :station-name="selectedStation.name"
+            :station-coords="{ latitude: selectedStation.latitude, longitude: selectedStation.longitude }"
+            :units="unitsOfForecast"
+          />
+          <!-- the warnings are DWD's and cover Germany (GH-4328): a station elsewhere has no banner, and this line, with the credits, says why, so that a
+               forecast without a warning is never read as a day without one -->
+          <p class="mt-1 px-1 text-sm text-muted" data-testid="meteogram-warnings-note">
+            {{ t('meteogram.warningsNote') }}
+          </p>
+          <!-- DWD's UV index and pollen load for today, tomorrow and the day after: after the credits and their note, Germany only, and only for the parts that were answered -->
+          <UvPollenPanel :uv="uvAnswer" :pollen="pollenAnswer" :zone="stationZone" class="mt-5" />
+        </UCard>
+
+        <!-- Empty state before selection -->
+        <ToolPlaceholder v-else-if="!selectedStation" tool="forecast" />
+      </template>
+    </ToolWorkbench>
+  </div>
+</template>

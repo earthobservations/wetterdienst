@@ -6,16 +6,17 @@ import { INTRO_DOCS, loadToolIntro, parseIntro } from '~/utils/tool-intros'
 
 // What a tool's "About" shows (GH-4673): the intro of the tool in the reader's language (`i18n/about/<tool>.<language>.md`, GH-4672: a lead, an
 // example with its link, and a few questions as a FAQ), a picture where one explains something, what the page adds (its sources), and the link to
-// the tool's page in the documentation. It goes in the `about` slot of `PageHeader`, which says whether the panel is open: the text is fetched on
-// the first opening, never for a page whose About stays closed.
+// the tool's page in the documentation. It goes in the `about` slot of `PageHeader`, which has the panel in the page whether it is open or not.
+//
+// The text is the server's (GH-4668): it is read and parsed where the page is rendered, so that a crawler, which opens no panel, reads it in the
+// HTML, and the browser takes the parsed text from the page's payload and fetches nothing at the opening. The server parses each intro once per
+// language and keeps it. A language changed in the browser is read there, as the parts of the app that are the browser's are.
 //
 // The Markdown is not put in the page as HTML. It is parsed by the parser of Nuxt Content (MDC) into a tree and rendered by Vue's own renderer with
 // the app's prose components, which leave out a `<script>`, an `<iframe>` and the like, and Vue escapes the text: no `v-html`. The code of a
 // file is shown as text, not highlighted (the highlighter is for the documentation).
 const props = defineProps<{
   tool: IntroTool
-  /** Whether the panel is open (the slot's prop of `PageHeader`) */
-  open: boolean
 }>()
 
 const { t, locale } = useI18n()
@@ -29,11 +30,6 @@ interface Parsed {
   faq: Array<{ question: string, answer: MDCRoot }>
 }
 
-const parsed = shallowRef<Parsed | null>(null)
-const failed = ref(false)
-const loadedFor = ref<string | null>(null)
-let run = 0
-
 /**
  * The tree with every code block made reachable by the keyboard: a block wider than its column scrolls sideways, and a box that scrolls has to be
  * focusable (WCAG 2.1.1) and, being focusable, has a name. The prose component of a block passes the attributes on to its `<pre>`.
@@ -45,38 +41,34 @@ function scrollable<T extends MDCRoot | MDCNode>(node: T, label: string): T {
   return { ...element, ...(children ? { children } : {}), ...(props ? { props } : {}) } as unknown as T
 }
 
-async function load() {
-  const mine = ++run
-  const language = locale.value
-  failed.value = false
-  try {
-    const intro = parseIntro(await loadToolIntro(props.tool, language))
-    const { parseMarkdown } = await import('@nuxtjs/mdc/runtime')
-    // no table of contents, no heading taken for a title, no highlighter: the parts are paragraphs, lists, links and the odd code
-    const parse = async (markdown: string) => scrollable((await parseMarkdown(markdown, { toc: false, contentHeading: false, highlight: false })).body, t('toolAbout.codeLabel'))
-    const [lead, example, faq] = await Promise.all([
-      parse(intro.lead),
-      parse(intro.example.body),
-      Promise.all(intro.questions.items.map(async item => ({ question: item.question, answer: await parse(item.answer) }))),
-    ])
-    if (mine !== run)
-      return
-    parsed.value = { intro, lead, example, faq }
-    loadedFor.value = language
-  }
-  catch (error) {
-    if (mine !== run)
-      return
-    console.error('the intro of the tool could not be read', error)
-    failed.value = true
-  }
+async function parseIntroOf(tool: IntroTool, language: string, codeLabel: string): Promise<Parsed> {
+  const intro = parseIntro(await loadToolIntro(tool, language))
+  const { parseMarkdown } = await import('@nuxtjs/mdc/runtime')
+  // no table of contents, no heading taken for a title, no highlighter: the parts are paragraphs, lists, links and the odd code
+  const parse = async (markdown: string) => scrollable((await parseMarkdown(markdown, { toc: false, contentHeading: false, highlight: false })).body, codeLabel)
+  const [lead, example, faq] = await Promise.all([
+    parse(intro.lead),
+    parse(intro.example.body),
+    Promise.all(intro.questions.items.map(async item => ({ question: item.question, answer: await parse(item.answer) }))),
+  ])
+  return { intro, lead, example, faq }
 }
 
-// the first opening, and the reader's language changed while it is open (or changed while it was closed: it is read again at the next opening)
-watch([() => props.open, locale], ([open, language]) => {
-  if (open && loadedFor.value !== language)
-    void load()
-}, { immediate: true })
+// each intro is parsed once per language and kept by the server for the next request
+const load = (tool: IntroTool, language: string, codeLabel: string) => memoOnServer(`tool-about:${tool}:${language}:${codeLabel}`, () => parseIntroOf(tool, language, codeLabel))
+
+// keyed by the tool and the language: a language changed is read again, and what the server read is the payload's, not asked for twice
+const { data: parsed, error, status } = useAsyncData(
+  () => `tool-about:${props.tool}:${locale.value}`,
+  () => load(props.tool, locale.value, t('toolAbout.codeLabel')),
+  { watch: [locale] },
+)
+const failed = computed(() => Boolean(error.value))
+const loading = computed(() => status.value === 'pending' && !parsed.value)
+watch(error, (value) => {
+  if (value)
+    console.error('the intro of the tool could not be read', value)
+})
 
 const image = computed(() => aboutImageOf(props.tool))
 const imageFile = computed(() => image.value ? largestFile(image.value) : undefined)
@@ -86,8 +78,8 @@ const licenseLabel = computed(() => image.value?.license === 'Public domain' ? t
 </script>
 
 <template>
-  <div class="tool-about" :data-tool="tool" :data-has-image="image ? '' : undefined" :data-landscape="landscape ? '' : undefined" :aria-busy="open && !parsed && !failed ? 'true' : undefined" data-testid="tool-about">
-    <p v-if="open && !parsed && !failed" class="tool-about-note" role="status">
+  <div class="tool-about" :data-tool="tool" :data-has-image="image ? '' : undefined" :data-landscape="landscape ? '' : undefined" :aria-busy="loading ? 'true' : undefined" data-testid="tool-about">
+    <p v-if="loading" class="tool-about-note" role="status">
       {{ t('common.loading') }}
     </p>
     <p v-else-if="failed" class="tool-about-note" role="alert" data-testid="tool-about-failed">
