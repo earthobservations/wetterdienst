@@ -368,8 +368,8 @@ export function robotsTxt(siteUrl: unknown): string {
 }
 
 /**
- * Whether a path asks for a text or XML file the app does not have. The SPA answers an unknown path with its shell
- * and a 200, which a crawler reads as a (broken) file of that name: a `/sitemap_index.xml` is no HTML page.
+ * Whether a path asks for a text or XML file the app does not have. A page of the app is no answer to it: a crawler that is given HTML
+ * for `/sitemap_index.xml` reads it as a (broken) file of that name.
  *
  * @param path A request path
  * @returns True for a `.xml` or `.txt` path, which is a file or a 404 and never the shell

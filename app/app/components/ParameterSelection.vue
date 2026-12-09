@@ -39,7 +39,7 @@ const isInitializing = ref(true)
 // fetch the providers and their networks (`GET /api/providers`, the answer the providers pages share by its key)
 //
 // Deliberately not awaited. A top-level `await` makes this component's setup async, and with
-// `ssr: false` the nearest Suspense boundary is the page itself -- so the Explorer rendered
+// a tool is the browser's alone (GH-4668) the nearest Suspense boundary is the page itself -- so the Explorer rendered
 // nothing at all, not even its own headings, until the backend had answered this request. The
 // selects render empty-and-loading instead, and `initializeFromProps()` waits for the answer.
 const { data: providerList, status: coverageStatus, refresh: refreshProviders } = useProviders()

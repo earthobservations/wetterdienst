@@ -71,11 +71,7 @@ test.describe('a page framed by another origin', () => {
   // Behind a proxy that rewrites the path before it forwards it, `/%77idget`, `//widget` and `/widget//` arrive at
   // the server as `/widget`, which it frames freely, while the browser keeps the address it was given. The test is
   // that proxy: the frame is answered with the widget's own response, at the address the page was framed at.
-  const SPELLINGS = ['/%77idget', '//widget', '/widget//', '/nonexistent']
-  // The router matches a path whatever its case, and the page the server draws is taken over at the address of the route (`/widget`, GH-4668): a frame that is
-  // asked for `/WIDGET` is at the widget's own address once the page is the browser's, and the widget is what the server answered it. It is no spelling that
-  // reads as the widget in one place and not in another, which is what the others are.
-  const CASE_OF_THE_ROUTE = ['/WIDGET', '/Widget/']
+  const SPELLINGS = ['/%77idget', '//widget', '/widget//', '/WIDGET', '/Widget/', '/nonexistent']
 
   test('draws the widget, and nothing at an address that is not the widget\'s however the server answered it', async ({ page, baseURL }) => {
     const origin = new URL(baseURL!).origin
@@ -83,11 +79,11 @@ test.describe('a page framed by another origin', () => {
     // does not let a page it takes for public frame one on this machine
     const embedder = createServer((_request, response) => {
       response.setHeader('content-type', 'text/html')
-      response.end(['/widget?station=10381', ...SPELLINGS, ...CASE_OF_THE_ROUTE].map((path, index) => `<iframe id="f${index}" src="${origin}${path}" width="600" height="400"></iframe>`).join(''))
+      response.end(['/widget?station=10381', ...SPELLINGS].map((path, index) => `<iframe id="f${index}" src="${origin}${path}" width="600" height="400"></iframe>`).join(''))
     })
     await new Promise<void>(resolve => embedder.listen(0, '127.0.0.1', resolve))
     try {
-      await page.route(url => url.origin === origin && [...SPELLINGS, ...CASE_OF_THE_ROUTE].includes(url.pathname), async (route) => {
+      await page.route(url => url.origin === origin && SPELLINGS.includes(url.pathname), async (route) => {
         await route.fulfill({ response: await route.fetch({ url: `${origin}/widget` }) })
       })
       await page.goto(`http://127.0.0.1:${(embedder.address() as AddressInfo).port}/`)
@@ -99,10 +95,6 @@ test.describe('a page framed by another origin', () => {
         await expect(frame.locator('body'), path).toHaveText('', { useInnerText: true })
         await expect(frame.getByRole('img', { name: 'Wetterdienst' }), path).toHaveCount(0)
         await expect(frame.getByText(/not found|404|Seite nicht gefunden/i), path).toHaveCount(0)
-      }
-      for (const [index] of CASE_OF_THE_ROUTE.entries()) {
-        const frame = page.frameLocator(`#f${SPELLINGS.length + index + 1}`)
-        await expect(frame.getByRole('img', { name: 'Wetterdienst' }), CASE_OF_THE_ROUTE[index]).toBeVisible()
       }
     }
     finally {

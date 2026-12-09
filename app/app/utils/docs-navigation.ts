@@ -25,7 +25,7 @@ export const DOCS_NAVIGATION_URL = '/docs-navigation.json'
 
 /**
  * What the navigation file holds, whatever the server answered: the groups if it is an array of them, else none. A missing file is
- * answered by the app's own shell with a 200 (a single-page app), which is HTML, not a list; a page then has no sidebar and still reads.
+ * answered by the app's own page with a 200, which is HTML, not a list; a page then has no sidebar and still reads.
  */
 export function asNavigation(value: unknown): DocsNavGroup[] {
   if (!Array.isArray(value))

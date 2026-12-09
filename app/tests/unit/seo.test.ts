@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applySeoHead, message, pageTitle, seoHead } from '../../server/utils/seoHead'
+import { applySeoHead, message, pageTitle, seoHead, withoutTagsOf } from '../../server/utils/seoHead'
 import { resetProviders } from '../../server/utils/seoProviders'
 import { LOCALES } from '../../shared/utils/locales'
 import {
@@ -285,6 +285,15 @@ describe('the tags of the shell', () => {
     // what the server does not write is left alone
     expect(written).toContain('<meta name="viewport" content="width=device-width">')
     expect(written.match(/<title>/g)).toHaveLength(1)
+  })
+
+  it('leave no half of a tag where the page\'s own tag has a > in its text (a description that says a -> b)', () => {
+    const written = '<meta name="description" content="x"><meta property="og:description" content="x"><link rel="canonical" href="https://a.example/">'
+    const page = '<meta name="description" content="values > 0 and a -> b"><meta property="og:description" content="1 > 0"><meta name="theme-color" content="#fff"><link href="https://b.example/?a=1&amp;b=2" rel="canonical"><link rel="icon" href="/i.svg">'
+
+    const left = withoutTagsOf(page, written)
+
+    expect(left).toBe('<meta name="theme-color" content="#fff"><link rel="icon" href="/i.svg">')
   })
 
   it('go into the shell: the title of the app is replaced, the tags and the text are added, the language is set', () => {

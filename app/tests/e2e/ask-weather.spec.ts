@@ -30,7 +30,15 @@ async function home(page: Page, baseURL: string, path = '/', language = 'en') {
     }
     catch {}
   })
-  await page.goto(path)
+  // the server draws the home page with the providers it has asked the backend for (GH-4668), and the answers are made from the mock's: the page is come to from another
+  // one of the app, as a reader does, and the browser asks for them
+  if (path === '/') {
+    await page.goto('/about')
+    await page.locator('a.brand').click()
+  }
+  else {
+    await page.goto(path)
+  }
   await expect(page.getByTestId('ask')).toBeVisible()
   return { asked, backend }
 }

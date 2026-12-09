@@ -148,7 +148,7 @@ export default defineNuxtConfig({
   // brands Phosphor has none of (JetBrains, Anthropic, Python). The icons the app names in its own files are
   // bundled with the page as well (`clientBundle.scan`), so a page draws them with its first paint, without a
   // request each. `provider` is set because @nuxt/icon picks `iconify`, which asks
-  // api.iconify.design for every icon, whenever `ssr` is false, as it is here. `localApiEndpoint` is outside
+  // api.iconify.design for every icon, whenever `ssr` is false (it was, until GH-4668); it is kept as it is. `localApiEndpoint` is outside
   // `/api`, which the app proxies to the backend. `fallbackToApi: false` keeps a name that no set has from
   // being asked of the third party: it is an icon missing, not a request.
   icon: {
@@ -342,6 +342,9 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    // The widget is drawn by the browser alone, as the whole app was before GH-4668: its `?theme=` is the widget's own and must leave the reader's saved scheme as it
+    // is (GH-3619), which the colour-mode module, taking a page the server drew over, would overwrite with its default; and it is a frame for other sites, no page to find.
+    '/widget': { ssr: false },
     // The page is sent with `Cross-Origin-Embedder-Policy: credentialless` (nuxt-security), and a browser then
     // refuses a worker whose script comes without one (`ERR_BLOCKED_BY_RESPONSE`). DuckDB-wasm's worker is a file
     // of the app now (GH-3094), a blob of the page's own before, which took the page's policy. nuxt-security sets

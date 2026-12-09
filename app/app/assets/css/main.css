@@ -1059,9 +1059,17 @@
 .tool-about-text {
   display: contents;
 }
+/* a grid item is as wide as its longest line at the least: a code block that scrolls sideways (`overflow: auto`) must not widen the column, or the page of a phone,
+   which it did for the query's example (GH-4668: the panel is in the page from the start, and was measured before its text had come) */
+.tool-about > *,
+.tool-about-text > * {
+  min-width: 0;
+}
 .tool-about-prose {
   max-width: var(--measure);
   color: var(--ui-text-toned);
+  /* an inline code that is longer than the line (the query's example) breaks where the line ends and does not widen the page of a phone (GH-4668) */
+  overflow-wrap: anywhere;
 }
 .tool-about-prose :where(p) {
   margin-block: 0 0.75rem;

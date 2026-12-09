@@ -58,15 +58,19 @@ async function parseIntroOf(tool: IntroTool, language: string, codeLabel: string
 const load = (tool: IntroTool, language: string, codeLabel: string) => memoOnServer(`tool-about:${tool}:${language}:${codeLabel}`, () => parseIntroOf(tool, language, codeLabel))
 
 // keyed by the tool and the language: a language changed is read again, and what the server read is the payload's, not asked for twice
-const { data: parsed, error, status } = useAsyncData(
+const { data: parsed, error, status, refresh } = useAsyncData(
   () => `tool-about:${props.tool}:${locale.value}`,
   () => load(props.tool, locale.value, t('toolAbout.codeLabel')).catch((reason: unknown) => {
     // where it happened: on the server, the line is in the server's log, and the page says the intro could not be loaded
     console.error('the intro of the tool could not be read', reason)
     throw reason
   }),
-  { watch: [locale] },
 )
+// an intro that the server could not read is asked for again by the browser (the page's payload carries the failure)
+onMounted(() => {
+  if (error.value)
+    void refresh()
+})
 const failed = computed(() => Boolean(error.value))
 const loading = computed(() => status.value === 'pending' && !parsed.value)
 

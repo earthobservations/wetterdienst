@@ -924,8 +924,8 @@ test.describe('the table as a view', () => {
     await showTable(page, baseURL!)
     await expect(page.getByTestId('stripes-reference')).toHaveText('Relative to the mean of 1971–2000 (spread from 1955–2000)')
     // nothing between the short line and the table: the whole sentence is in the file, the columns are explained in About
-    await expect(page.getByText('Class: how far the year lies').first()).toBeHidden()
-    await expect(page.getByText('Ed Hawkins\' method').first()).toBeHidden()
+    await expect(page.locator('.page-body').getByText('Class: how far the year lies')).toHaveCount(0)
+    await expect(page.locator('.page-body').getByText('Ed Hawkins\' method')).toHaveCount(0)
     await expect(page.locator('.values-table')).toHaveAttribute('aria-label', /^Climate stripes \(Temperature\) for /)
     await page.getByRole('button', { name: 'About climate stripes' }).first().click()
     // the intro of the tool (GH-4673): the questions of its FAQ say how the colours are made, what the columns are and what the views show

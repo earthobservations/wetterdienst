@@ -11,7 +11,12 @@ useHead({ title: () => t('api.title') })
 // `useFetch` would key it by URL and hand back whatever the app shell already cached for
 // /api/version -- which is the version, fetched before this page existed. It is read on the server (GH-4668), where the
 // page is drawn, and the browser takes the answer from the page's payload. A backend that is down is no answer: the card is left out.
-const { data: backend } = await useAsyncData('api-page-backend', () => $fetch<{ version: string, mcp_enabled?: boolean, mcp_path?: string | null }>('/api/version', API_ANSWER_FOR_PAGE).catch(() => null))
+const { data: backend } = await useAsyncData(
+  'api-page-backend',
+  () => $fetch<{ version: string, mcp_enabled?: boolean, mcp_path?: string | null }>('/api/version', API_ANSWER).catch(() => null),
+  // the wait is the asking's, not the request's: a server-side `$fetch` of this app's own route does not carry a timeout of its own
+  { timeout: import.meta.server ? SERVER_TIMEOUT_MS : undefined },
+)
 const mcpEnabled = computed(() => backend.value?.mcp_enabled === true)
 
 // The MCP endpoint is served on this app's own origin: the app proxies /mcp through to the

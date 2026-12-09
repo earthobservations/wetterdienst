@@ -23,7 +23,8 @@ test.describe('Home Page', () => {
 
   // The weather services are the backend's (`/api/providers`), so for a moment there are none to show: the
   // block holds its place with placeholders. What is under the card must not move by more than a row of chips
-  // when the answer comes (a row is a chip of 34px and a gap of 8), however wide the window is.
+  // when the answer comes (a row is a chip of 34px and a gap of 8), however wide the window is. The server draws the page with the answer (GH-4668), so
+  // the moment with none is the one of a reader who comes to the home page from another page of the app, which has not asked for it.
   for (const width of [1280, 768, 375]) {
     test(`keeps the weather services block about as tall before the backend answers as after, at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
@@ -35,7 +36,8 @@ test.describe('Home Page', () => {
         await held
         await route.continue()
       })
-      await page.goto('/')
+      await page.goto('/about')
+      await page.locator('a.brand').click()
       const card = page.getByTestId('home-providers-card')
       await expect(card.getByRole('status')).toBeVisible()
       const before = (await card.boundingBox())!.height

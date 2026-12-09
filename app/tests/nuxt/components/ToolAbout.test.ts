@@ -2,6 +2,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { parseMarkdown } from '@nuxtjs/mdc/runtime'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
+import { clearNuxtData } from '#app'
 import { ToolAbout } from '#components'
 import { aboutImageOf, srcsetOf } from '~/utils/about-images'
 import { INTRO_DOCS, INTRO_TOOLS, loadToolIntro, parseIntro } from '~/utils/tool-intros'
@@ -58,15 +59,26 @@ describe('the panel as it is made', () => {
   })
 
   it('says that it is on its way until the intro is there', async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // the intro is not there until the test lets it come
+    vi.mocked(loadToolIntro).mockImplementationOnce(async (tool, language) => {
+      await held
+      return (await vi.importActual<typeof import('~/utils/tool-intros')>('~/utils/tool-intros')).loadToolIntro(tool, language)
+    })
+    clearNuxtData()
     const wrapper = await mountSuspended(ToolAbout, { props: { tool: 'stripes' }, attachTo: document.body })
     onTestFinished(() => wrapper.unmount())
-    // the first render of a panel whose intro is not yet read, or the read itself: one of the two is what is shown, and it is never an empty box
-    if (!lead(wrapper).exists()) {
-      expect(wrapper.find('[role="status"]').text()).toBe('Loading …')
-      expect(wrapper.attributes('aria-busy')).toBe('true')
-    }
+    expect(wrapper.find('[role="status"]').text()).toBe('Loading …')
+    expect(wrapper.attributes('aria-busy')).toBe('true')
+    expect(lead(wrapper).exists()).toBe(false)
+
+    release()
     await loaded(wrapper)
     expect(wrapper.attributes('aria-busy')).toBeUndefined()
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 })
 

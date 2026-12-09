@@ -19,9 +19,9 @@ const collator = computed(() => new Intl.Collator(formatLanguage.value, { numeri
 // the whole vocabulary in one call -- around 500 entries, small enough to filter in the browser
 // and it saves a round trip per keystroke
 //
-// Not awaited: a top-level `await` makes this page's setup async, and with `ssr: false` that
-// suspends the page behind the request, so the loading state below could never be seen -- the
-// route simply showed nothing until the answer arrived.
+// Not awaited: a top-level `await` makes this page's setup async, which suspends a page change
+// in the browser behind the request, so the loading state below could never be seen. The server waits for
+// the answer all the same (the page is drawn from it, GH-4668).
 const { data: glossary, pending } = useFetch<GlossaryEntry[]>('/api/glossary', API_ANSWER_FOR_PAGE)
 
 // `?q=` is the search the field starts with: the "more" of the search of the header (GH-3790) opens the glossary on what was typed

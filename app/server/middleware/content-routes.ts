@@ -12,8 +12,9 @@ const QUERY = /^\/__nuxt_content\/[\w-]+\/query$/
  * Whether the request is one the server made to itself (Nitro's local fetch, which has no connection and carries the `__unenv__` of the request it makes), not
  * one that came over the network: nothing a client sends, a header included, makes a request internal.
  */
-function isInternal(event: { node: { req: object } }): boolean {
-  return '__unenv__' in event.node.req
+function isInternal(event: { node?: { req?: object } }): boolean {
+  const request = event.node?.req
+  return request !== undefined && '__unenv__' in request
 }
 
 export default defineEventHandler((event) => {

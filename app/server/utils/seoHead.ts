@@ -85,7 +85,7 @@ export function pageTitle(locale: SeoLocale, path: string, providers: readonly S
 }
 
 /** The pages whose tool runs in the browser alone (GH-4668): a visitor with no script has the page's text and is told that the tool needs one */
-const TOOL_PATHS: ReadonlySet<string> = new Set(['/', '/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query'])
+const TOOL_PATHS: ReadonlySet<string> = new Set(['/', '/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query', '/settings'])
 
 function needsScript(path: string): boolean {
   return TOOL_PATHS.has(normalizePath(path).toLowerCase())
@@ -180,6 +180,34 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
   return { lang: locale, title, tags, jsonLd, noscript, noindex }
 }
 
+/** A `<meta>` or `<link>` tag: its attributes are read as quoted values, so a `>` inside one (a description that says `a -> b`) does not end the tag */
+const HEAD_TAG = /<(?:meta|link)(?:\s+[^\s=>/]+(?:="[^"]*")?)*\s*\/?>/g
+
+/** The identity of a head tag: `name:description`, `property:og:title` or `canonical`, or undefined for one the server never writes */
+function tagKey(tag: string): string | undefined {
+  const attributes = new Map([...tag.matchAll(/\s([^\s=>/]+)="([^"]*)"/g)].map(match => [match[1]!, match[2]!] as const))
+  if (tag.startsWith('<link'))
+    return attributes.get('rel') === 'canonical' ? 'canonical' : undefined
+  const name = attributes.get('name')
+  const property = attributes.get('property')
+  return name === undefined ? (property === undefined ? undefined : `property:${property}`) : `name:${name}`
+}
+
+/**
+ * The part of the head without the tags that `written` has as well (same `name`, `property` or canonical link).
+ *
+ * @param part A part of the head the page's render wrote
+ * @param written The tags the server writes
+ * @returns The part, with the tags of the same identity left out
+ */
+export function withoutTagsOf(part: string, written: string): string {
+  const keys = new Set([...written.matchAll(HEAD_TAG)].map(match => tagKey(match[0])).filter((key): key is string => key !== undefined))
+  return part.replace(HEAD_TAG, (tag) => {
+    const key = tagKey(tag)
+    return key !== undefined && keys.has(key) ? '' : tag
+  })
+}
+
 /**
  * The HTML sections of the shell with the head of a path put into them.
  *
@@ -195,13 +223,7 @@ export function applySeoHead(
 ): void {
   const title = `<title>${escapeHtml(head.title)}</title>`
   // the page's own render writes the same tags (GH-4668): the ones this writes replace them, so that each is in the page once
-  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const names = [...head.tags.matchAll(/<meta (name|property)="([^"]+)"/g)].map(match => `${match[1]}="${match[2]}"`)
-  const duplicates = [
-    ...names.map(attribute => new RegExp(`<meta\\s(?:[^>]*\\s)?${escape(attribute)}(?:\\s[^>]*)?>`, 'g')),
-    ...(head.tags.includes('<link rel="canonical"') ? [/<link\s(?:[^>]*\s)?rel="canonical"(?:\s[^>]*)?>/g] : []),
-  ]
-  const replaced = sections.head.map(part => duplicates.reduce((text, pattern) => text.replace(pattern, ''), part.replace(/<title>[\s\S]*?<\/title>/, () => title)))
+  const replaced = sections.head.map(part => withoutTagsOf(part.replace(/<title>[\s\S]*?<\/title>/, () => title), head.tags))
   sections.head.splice(0, sections.head.length, ...replaced)
   if (!replaced.some(part => part.includes(title)))
     sections.head.push(title)

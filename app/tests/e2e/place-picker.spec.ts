@@ -295,7 +295,7 @@ test.describe('Ask the weather finds a town', () => {
     await expect(page.getByTestId('place-region')).toHaveText('Bayern, Germany')
     await expect(page.getByTestId('question-rain')).toContainText('Will it rain in Bad Tölz tomorrow?')
     // the link carries the town, so that a shared link needs no search
-    expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ lat: '47.7610', lon: '11.5596', placeName: 'Bad Tölz', placeRegion: 'Bayern, Germany' })
+    await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ lat: '47.7610', lon: '11.5596', placeName: 'Bad Tölz', placeRegion: 'Bayern, Germany' })
     expect([...new URL(page.url()).searchParams.keys()]).not.toContain('place')
 
     // the forecast point, named with its distance from the town

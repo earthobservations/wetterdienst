@@ -78,14 +78,14 @@ test.describe('a request with no language at all', () => {
   test('gets the English head, as the page a crawler renders is English', async ({ request }) => {
     const html = await (await request.get('/about', { headers: { 'Accept-Language': '' } })).text()
 
-    expect(html).toContain('<html lang="en"')
+    expect(html).toMatch(/<html\s+lang="en"/)
     expect(html).toContain('<title>About - Wetterdienst</title>')
   })
 
   test('with a language the app has none of gets the German head, as the app falls back', async ({ request }) => {
     const html = await (await request.get('/about', { headers: { 'Accept-Language': 'pt-BR' } })).text()
 
-    expect(html).toContain('<html lang="de"')
+    expect(html).toMatch(/<html\s+lang="de"/)
     expect(html).toContain('<title>Über uns - Wetterdienst</title>')
   })
 })

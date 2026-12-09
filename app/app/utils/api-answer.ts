@@ -164,7 +164,7 @@ export const API_ANSWER = { onResponse: rejectUnexpectedAnswer }
  */
 export const SERVER_TIMEOUT_MS = 8000
 
-/** {@link API_ANSWER} for what a page is drawn from on the server: the same, and a limit to the wait there (none in the browser) */
+/** {@link API_ANSWER} for what a page is drawn from on the server by `useFetch`: the same, and a limit to the wait there (none in the browser). `useAsyncData` takes {@link SERVER_TIMEOUT_MS} as its own `timeout` option. */
 export const API_ANSWER_FOR_PAGE = { ...API_ANSWER, ...(import.meta.server ? { timeout: SERVER_TIMEOUT_MS } : {}) }
 
 /** {@link API_ANSWER} and the one retry of {@link RETRY_TRANSIENT}: the options of a GET to the REST API */

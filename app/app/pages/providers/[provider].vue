@@ -6,6 +6,8 @@ const { t, locale } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { networkKindLabel } = useNetworkKindLabel()
+// the language `Intl` has data for in the browser (`lb` is `de-LU`): the server and the browser write the country's name alike
+const formatLanguage = useFormatLanguage()
 
 const asked = useProviders()
 const { data, pending, error, refresh } = asked
@@ -140,7 +142,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
       <div class="page-body" data-width="medium">
         <!-- what this provider is, in a sentence that is its own: its name, its country, how many networks and parameters it has, and the kinds of data -->
         <p class="text-gray-600 dark:text-gray-400" data-testid="provider-summary">
-          {{ t('providers.summary', { name: provider.name_english, country: provider.country_code === null ? t('providers.multinational') : countryName(provider, locale), networks: provider.networks.length, parameters: totalParameters, kinds: kindsText }) }}
+          {{ t('providers.summary', { name: provider.name_english, country: provider.country_code === null ? t('providers.multinational') : countryName(provider, formatLanguage), networks: provider.networks.length, parameters: totalParameters, kinds: kindsText }) }}
         </p>
         <UCard>
           <template #header>
