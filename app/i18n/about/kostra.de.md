@@ -1,4 +1,4 @@
-Starkregen gibt den Bemessungsregen eines Punktes in Deutschland an: wie viel Regen ein Schauer einer bestimmten Dauer bringt, der im Durchschnitt alle so und so viele Jahre wiederkommt. Ein Regen von 1 Stunde mit einer Wiederkehrperiode von 100 Jahren ist ein 100-jähriger Regen. Mit diesen Werten werden Kanäle und Rückhaltebecken bemessen.
+Starkregen gibt den Bemessungsregen eines Punktes in Deutschland an: wie viel Regen ein Schauer einer bestimmten Dauer bringt, der im Durchschnitt alle so und so viele Jahre wiederkommt. Ein Regen von 1 Stunde mit einer Wiederkehrperiode von 100 Jahren ist ein 100-jähriger Regen. Mit diesen Werten werden Kanäle, Rückhaltebecken und Durchlässe bemessen.
 
 Die Werte sind die von KOSTRA-DWD, der statistischen Auswertung der langen Regenmessreihen Deutschlands durch den DWD, auf einem Raster aus Zellen: 5 km in der Version 2020, der aktuellen, und etwa 8 km in der älteren Version 2010R. Die Tabelle ist die der Zelle, die den Punkt enthält: Dauern von 5 Minuten bis 7 Tagen mal Wiederkehrperioden von 1 bis 100 Jahren, als Höhe in mm oder als Intensität in l/(s·ha), bei 2020 mit der Toleranz des DWD in Prozent. Wähle den Punkt über den Namen eines Ortes oder einer DWD-Station, mit deinem Standort oder per Klick auf die Karte.
 
@@ -19,3 +19,7 @@ Keins von beiden. Die Werte sind Schätzungen des DWD für die Rasterzelle, die 
 ### Warum gibt es für meinen Punkt nichts?
 
 Das Raster des DWD deckt Deutschland und einen Rand von etwa 10 km darum ab und gibt auf See keine Werte an. Wähle einen anderen Punkt.
+
+### Was sind Regenhöhe und Regenspende?
+
+Die Regenhöhe ist der Regen, der während der Dauerstufe fällt, in mm (1 mm sind 1 Liter pro Quadratmeter). Die Regenspende ist derselbe Regen als Rate, in Litern pro Sekunde und Hektar. Beim KOSTRA-DWD-2020 gibt der DWD zu jedem Wert eine Toleranz in Prozent an, die die Tabelle darunter zeigt; das ältere 2010R enthält nur die Regenhöhe, daher wird seine Regenspende abgeleitet und keine Toleranz gezeigt.

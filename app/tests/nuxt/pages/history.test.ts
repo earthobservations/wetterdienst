@@ -239,13 +239,12 @@ describe('history Page', () => {
 
   it('clicking the about toggle reveals the explanatory text', async () => {
     const wrapper = await mountHistory({ attachTo: document.body })
-    expect(wrapper.text()).not.toContain('captures the administrative')
+    expect(wrapper.text()).not.toContain('what happened to a weather station over its life')
 
     const aboutButton = wrapper.findAll('button').find(b => b.text().includes('About station history'))
     await aboutButton!.trigger('click')
-    await wrapper.vm.$nextTick()
-
-    expect(wrapper.text()).toContain('captures the administrative')
+    // the intro is fetched at the first opening (GH-4673)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('what happened to a weather station over its life'))
   })
 
   it('clicking Show fetches history, and clicking Reset clears it again', async () => {

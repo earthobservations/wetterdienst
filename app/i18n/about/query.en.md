@@ -30,3 +30,7 @@ No. Only the requests of the plan are sent: which stations, parameters and dates
 ### What can the query not do?
 
 DuckDB loads no extension and reads no file or address, so there is no Parquet and no time zone.
+
+### What does the plan under the editor show?
+
+The plan under the editor shows what is asked of the server and what the browser does by itself. Only the parameters the query names as columns are asked for.

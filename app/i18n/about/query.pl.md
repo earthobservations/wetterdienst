@@ -30,3 +30,7 @@ Nie. Wysyłane są tylko żądania z planu: jakie stacje, parametry i daty wskaz
 ### Czego zapytanie nie potrafi?
 
 DuckDB nie ładuje żadnego rozszerzenia i nie czyta żadnego pliku ani adresu, więc nie ma Parquet ani strefy czasowej.
+
+### Co pokazuje plan pod edytorem?
+
+Plan pod edytorem pokazuje, o co pytany jest serwer i co przeglądarka robi sama. Pobierane są tylko parametry, które zapytanie wymienia jako kolumny.

@@ -1,68 +1,104 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
 
-// The "About" panel of a tool (GH-3872). On a wide window it opens right-aligned under its button, at the measure
-// of text, so that the two read as one control; it used to open at the left edge of the page, with the button at the
-// right end of the row, about 750 px away at 2,450 px. At a phone's width the header stacks and the panel is the full
-// width under the title.
+// The "About" panel of a tool (GH-3872, GH-4673). It is a disclosure under the header, closed until its button is pressed, and on a wide window it
+// is the full width of the page's frame: the intro with its picture and its questions wants the width (it was at the measure of text, flush right
+// under its button). At a phone's width the header stacks, the button is the ⓘ beside the title and the panel is the full width of the window.
 
-const PAGES = ['/explorer', '/meteogram', '/stripes', '/history', '/map']
+const PAGES = ['/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query']
 const WIDE = [1280, 1920, 2450]
-// the measure of text (--measure, 46 rem) and the rounding of a layout
-const MEASURE_PX = 46 * 16
 const TOLERANCE = 3
 
-async function openAbout(page: import('@playwright/test').Page, baseURL: string, path: string) {
+async function open(page: import('@playwright/test').Page, baseURL: string, path: string) {
   await mockBackend(page, baseURL)
   await page.goto(path)
   const button = page.locator('.page-header button[aria-expanded]').first()
   await expect(button).toBeVisible({ timeout: 20_000 })
-  await expect(button).toHaveAttribute('aria-expanded', 'false')
-  await button.click()
-  const panel = page.locator('.page-about')
-  await expect(panel).toBeVisible()
-  const boxes = async () => {
-    const [b, p, h, title] = await Promise.all([
-      button.boundingBox(),
-      panel.boundingBox(),
-      page.locator('.page-header').boundingBox(),
-      page.locator('.page-title').boundingBox(),
-    ])
-    return { button: b!, panel: p!, header: h!, title: title! }
-  }
-  return { button, panel, boxes }
+  return { button, panel: page.locator('.page-about') }
 }
 
 for (const path of PAGES) {
   for (const width of WIDE) {
-    test(`${path} at ${width}px: the About panel's right edge is the button's, at the measure`, async ({ page, baseURL }) => {
+    test(`${path} at ${width}px: the About panel is closed, opens under the header and is as wide as the page's frame`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 900 })
-      const { button, panel, boxes } = await openAbout(page, baseURL!, path)
-      const { button: b, panel: p, header, title } = await boxes()
-      expect(Math.abs((p.x + p.width) - (b.x + b.width)), 'right edges').toBeLessThanOrEqual(TOLERANCE)
-      // not at the page's left edge, where the title stands
-      expect(p.x, 'left edge').toBeGreaterThan(title.x + 100)
-      expect(p.width).toBeLessThanOrEqual(MEASURE_PX + TOLERANCE)
-      // inside the header's row, below the button
-      expect(p.x + p.width).toBeLessThanOrEqual(header.x + header.width + TOLERANCE)
-      expect(p.y).toBeGreaterThanOrEqual(b.y + b.height)
-      // the button still names its panel
+      const { button, panel } = await open(page, baseURL!, path)
+      // closed by default: there is no panel, and the button says so
+      await expect(button).toHaveAttribute('aria-expanded', 'false')
+      await expect(panel).toHaveCount(0)
+
+      await button.click()
+      await expect(panel).toBeVisible()
       await expect(button).toHaveAttribute('aria-expanded', 'true')
       const id = await panel.getAttribute('id')
       expect(id).toBeTruthy()
       await expect(button).toHaveAttribute('aria-controls', id!)
+      // the intro of the tool comes into it
+      await expect(panel.getByTestId('tool-about-lead')).toBeVisible({ timeout: 20_000 })
+
+      const [b, p, header] = await Promise.all([
+        button.boundingBox(),
+        panel.boundingBox(),
+        page.locator('.page-header').boundingBox(),
+      ])
+      // the full width of the header, which is the frame's: from the title's edge to the end of the row
+      expect(Math.abs(p!.x - header!.x), 'left edge').toBeLessThanOrEqual(TOLERANCE)
+      expect(Math.abs((p!.x + p!.width) - (header!.x + header!.width)), 'right edge').toBeLessThanOrEqual(TOLERANCE)
+      expect(p!.width).toBeGreaterThan(Math.min(width, 1344) - 200)
+      // under the button
+      expect(p!.y).toBeGreaterThanOrEqual(b!.y + b!.height)
+      // and it closes with the button
+      await button.click()
+      await expect(panel).toHaveCount(0)
+      await expect(button).toHaveAttribute('aria-expanded', 'false')
     })
   }
 
-  test(`${path} at 390px: the About panel is the full width of the window under the title`, async ({ page, baseURL }) => {
+  test(`${path} at 390px: the About panel is the full width of the window under the title, and Escape closes it`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    const { button, panel, boxes } = await openAbout(page, baseURL!, path)
-    const { panel: p, title } = await boxes()
-    // edge to edge (GH-4227): on a phone the panel is as wide as the window, and the button is the ⓘ beside the title
-    expect(Math.abs(p.x), 'left edge').toBeLessThanOrEqual(TOLERANCE)
-    expect(Math.abs(p.width - 390), 'width').toBeLessThanOrEqual(TOLERANCE)
-    expect(p.y).toBeGreaterThan(title.y + title.height)
+    const { button, panel } = await open(page, baseURL!, path)
+    // the ⓘ names a panel that is always there, hidden
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).toBeHidden()
+    await button.click()
+    await expect(panel).toBeVisible()
+    const [p, title] = await Promise.all([panel.boundingBox(), page.locator('.page-title').boundingBox()])
+    // edge to edge (GH-4227)
+    expect(Math.abs(p!.x), 'left edge').toBeLessThanOrEqual(TOLERANCE)
+    expect(Math.abs(p!.width - 390), 'width').toBeLessThanOrEqual(TOLERANCE)
+    expect(p!.y).toBeGreaterThan(title!.y + title!.height)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true)
     await expect(button).toHaveAttribute('aria-controls', (await panel.getAttribute('id'))!)
+
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+    await expect(button).toHaveAttribute('aria-expanded', 'false')
+    await expect(button).toBeFocused()
   })
 }
+
+test('the button is a button of the keyboard: Enter and Space open and close the panel, and the way on is into the panel', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const { button, panel } = await open(page, baseURL!, '/explorer')
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(panel).toBeVisible()
+  await expect(button).toBeFocused()
+  await expect(panel.getByTestId('tool-about-lead')).toBeVisible({ timeout: 20_000 })
+  await page.keyboard.press('Space')
+  await expect(panel).toHaveCount(0)
+  await page.keyboard.press('Space')
+  await expect(panel).toBeVisible()
+  await expect(panel.getByTestId('tool-about-faq')).toBeVisible({ timeout: 20_000 })
+
+  // a question is a disclosure of its own, closed, which the keyboard opens
+  const question = panel.locator('details > summary').first()
+  await question.focus()
+  await expect(question.locator('xpath=..')).not.toHaveAttribute('open', /.*/)
+  await page.keyboard.press('Enter')
+  await expect(question.locator('xpath=..')).toHaveAttribute('open', /.*/)
+  // and the link to the documentation is reached by Tab, in the page's own order: from the last question, which is closed, the next stop is the link
+  await expect(panel.getByTestId('tool-about-docs')).toHaveAttribute('href', '/docs/web-app/explorer')
+  await panel.locator('details > summary').last().focus()
+  await page.keyboard.press('Tab')
+  await expect(panel.getByTestId('tool-about-docs')).toBeFocused()
+})

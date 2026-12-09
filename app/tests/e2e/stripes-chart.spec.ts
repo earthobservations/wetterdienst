@@ -924,9 +924,12 @@ test.describe('the table as a view', () => {
     await expect(page.getByText('Ed Hawkins\' method')).toHaveCount(0)
     await expect(page.locator('.values-table')).toHaveAttribute('aria-label', /^Climate stripes \(Temperature\) for /)
     await page.getByRole('button', { name: 'About climate stripes' }).first().click()
-    await expect(page.getByTestId('stripes-about-method')).toContainText('a year keeps its colour whatever years are shown')
-    await expect(page.getByTestId('stripes-about-columns')).toContainText('The anomaly is the distance from the mean, in the unit of the value')
-    await expect(page.getByTestId('stripes-about-views')).toContainText('Table lists every year')
+    // the intro of the tool (GH-4673): the questions of its FAQ say how the colours are made, what the columns are and what the views show
+    const faq = page.getByTestId('tool-about-faq')
+    await expect(faq).toBeVisible({ timeout: 20_000 })
+    await expect(faq.locator('details', { hasText: 'How are the colours chosen?' })).toContainText('a year keeps its colour whatever years are shown')
+    await expect(faq.locator('details', { hasText: 'How are the colours chosen?' })).toContainText('The anomaly is the distance from the mean, in the unit of the value')
+    await expect(faq.locator('details', { hasText: 'What do the bars and the table show?' })).toContainText('Table lists every year')
   })
 
   test('offers the CSV in the download menu, and saves the table with the unit in its header and the reference, credit, licence and processing note as comments', async ({ page, baseURL }) => {

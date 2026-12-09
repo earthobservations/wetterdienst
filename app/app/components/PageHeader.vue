@@ -5,8 +5,8 @@ import { sectionOf } from '~/utils/sections'
 // sentence that says what it is for, and room for an action. Left-aligned at the frame's edge on every page, so
 // that the titles of all pages stand on one line under the logo.
 //
-// A tool explains itself in a panel that the "About" button opens under the header (`about` slot), so the tool
-// starts with the tool and the explanation is one click away. On a phone (GH-4227) the button is a small ⓘ beside the
+// A tool explains itself in a panel that the "About" button opens under the header (`about` slot, the full width of the page, closed
+// until it is asked for; GH-4673), so the tool starts with the tool and the explanation is one click away. On a phone (GH-4227) the button is a small ⓘ beside the
 // title, which gives the room of a row to the tool; it opens the same text, and Escape closes it and gives the focus back
 // to the ⓘ. Wider than the tab bar's breakpoint the button is the labelled one in the row of actions, as it was.
 const props = defineProps<{
@@ -21,7 +21,8 @@ const props = defineProps<{
 }>()
 
 const slots = defineSlots<{
-  about?: () => unknown
+  /** The panel's text; `open` says whether it is open, so that what it shows can be fetched at the first opening */
+  about?: (props: { open: boolean }) => unknown
   actions?: () => unknown
   eyebrow?: () => unknown
   /** In place of the tile: what stands for the page (a provider's flag) */
@@ -132,8 +133,16 @@ if (import.meta.client) {
       </div>
     </div>
     <!-- on a phone the panel is always there, hidden, so that what the ⓘ controls exists; the other button names it while it is open -->
-    <div v-if="slots.about && (phone ? hasAbout : showAbout)" v-show="phone ? showAbout : true" :id="aboutId" class="page-about">
-      <slot name="about" />
+    <div
+      v-if="slots.about && (phone ? hasAbout : showAbout)"
+      v-show="phone ? showAbout : true"
+      :id="aboutId"
+      class="page-about"
+      role="region"
+      :aria-label="aboutLabel"
+      data-testid="page-about"
+    >
+      <slot name="about" :open="showAbout" />
     </div>
   </header>
 </template>

@@ -150,13 +150,12 @@ describe('meteogram Page', () => {
 
   it('clicking the about toggle reveals the explanatory text', async () => {
     const wrapper = await mountPage({ attachTo: document.body })
-    expect(wrapper.text()).not.toContain('multi-day weather forecast from DWD MOSMIX')
+    expect(wrapper.text()).not.toContain('the multi-day weather forecast of a station as a meteogram')
 
     const aboutButton = wrapper.findAll('button').find(b => b.text().includes('About the forecast'))
     await aboutButton!.trigger('click')
-    await wrapper.vm.$nextTick()
-
-    expect(wrapper.text()).toContain('multi-day weather forecast from DWD MOSMIX')
+    // the intro is fetched at the first opening (GH-4673)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('the multi-day weather forecast of a station as a meteogram'))
   })
 
   it('showing the map loads the stations and reveals the map picker', async () => {

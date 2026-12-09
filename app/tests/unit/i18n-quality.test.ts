@@ -285,9 +285,8 @@ describe('address', () => {
   const FORMAL_OK: Record<string, Record<string, string>> = {
     cs: {
       'language.inclusiveHint': 'a welcome to everyone, which is a plural by meaning ("Vítejte všichni")',
-      ...Object.fromEntries(['queryPage.about3', 'queryPage.refusal.unknown-provider', 'queryPage.refusal.unknown-table', 'queryPage.refusal.table-by-name'].map(key => [key, 'the name of a table, wetterdienst.dwd.observation.daily.climate_summary, has the word "climate", which ends in -te as a formal imperative does'])),
+      ...Object.fromEntries(['queryPage.refusal.unknown-provider', 'queryPage.refusal.unknown-table', 'queryPage.refusal.table-by-name'].map(key => [key, 'the name of a table, wetterdienst.dwd.observation.daily.climate_summary, has the word "climate", which ends in -te as a formal imperative does'])),
     },
-    de: { 'radar.about1': 'Sie = die Formel (die Z-R-Beziehung), kein Du-Sie: ein Satz des Textes, nicht an den Leser gerichtet' },
   }
 
   const prose = (text: string) => text.replace(/\{[^{}]*\}/g, '')
@@ -339,6 +338,7 @@ const COGNATE = 'the ordinary word in that language is spelled the same'
 interface Same { en?: string[], de?: string[], why: string }
 
 const UI_SAME: Record<string, Same> = {
+  'toolAbout.commons': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: `the name of a site, Wikimedia Commons (${NAME})` },
   'queryPage.longLabel': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: 'the suffix `.long` of a table\'s name, which is SQL and no word' },
   'queryPage.chart.types.scatter': { en: ['fr'], why: COGNATE },
   'queryPage.exportCsv': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: `the name of a file format, CSV (${NAME})` },
@@ -728,8 +728,6 @@ describe('terminology', () => {
       'lb': 'netzwierk',
       'nl': 'netwerk',
       'pl': 'sie[ćc]i?',
-    }, rephrased: {
-      'stripes.aboutText2': { locales: ['de', 'de-hh'], why: 'says "Daten des Deutschen Wetterdienstes" where en says "DWD observation network"' },
     } },
     // not in the table of TERMS.md, which is the words the app's pages label things with: it is the
     // API page's own word, and fr, es, nl and da used to have two for it (GH-2610)
@@ -788,7 +786,7 @@ describe('terminology', () => {
       'lb': 'period',
       'nl': 'perio',
       'pl': 'okres',
-    }, rephrased: Object.fromEntries(['about1', 'chartLabel', 'returnPeriodHeading', 'returnPeriodLegend', 'tableCaption'].map(key => [`kostra.${key}`, {
+    }, rephrased: Object.fromEntries(['chartLabel', 'returnPeriodHeading', 'returnPeriodLegend', 'tableCaption'].map(key => [`kostra.${key}`, {
       locales: ['cs', 'de', 'it', 'nl'],
       why: 'a return period is a term of its own (the rain that returns every N years), which these languages call by another word than a stretch of a station\'s history: Doba opakování, Wiederkehrintervall, tempo di ritorno, herhalingstijd',
     }])) },

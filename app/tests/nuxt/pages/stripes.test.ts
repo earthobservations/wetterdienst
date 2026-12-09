@@ -175,34 +175,34 @@ describe('stripes Page', () => {
 
   it('clicking the about toggle reveals the explanatory text', async () => {
     const wrapper = await mountSuspended(StripesPage, { attachTo: document.body })
-    expect(wrapper.text()).not.toContain('data visualization designed to communicate')
+    expect(wrapper.text()).not.toContain('Climate stripes, also called warming stripes')
 
     const aboutButton = wrapper.findAll('button').find(b => b.text().includes('About climate stripes'))
     await aboutButton!.trigger('click')
-    await wrapper.vm.$nextTick()
-
-    expect(wrapper.text()).toContain('data visualization designed to communicate')
+    // the intro is fetched at the first opening (GH-4673)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Climate stripes, also called warming stripes'))
   })
 
   it('explains how the colours are made, and what the bars and the table are, in the About text and not under every chart (GH-4233)', async () => {
     const wrapper = await mountSuspended(StripesPage, { attachTo: document.body })
     const aboutButton = wrapper.findAll('button').find(b => b.text().includes('About climate stripes'))
     await aboutButton!.trigger('click')
-    await wrapper.vm.$nextTick()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="tool-about-faq"]').exists()).toBe(true))
 
-    const method = wrapper.find('[data-testid="stripes-about-method"]').text()
+    const answer = (question: string) => [...wrapper.findAll('details')].find(item => item.find('summary').text() === question)!.text()
+    const method = answer('How are the colours chosen?')
     // the centre of the scale, its width, the 16 colours, Ed Hawkins' method, and why a year keeps its colour
-    expect(method).toContain('the mean of 1971–2000 is the centre of the scale')
+    expect(method).toContain('The mean of 1971–2000 is the centre of the scale')
     expect(method).toContain('±2.6 standard deviations')
     expect(method).toContain('16 colours')
     expect(method).toContain('Ed Hawkins\' method')
     expect(method).toContain('a year keeps its colour whatever years are shown')
     expect(method).toContain('whole record')
     // the table's columns: the class (16 colours, 0.325 standard deviations, five groups) and the anomaly
-    const columns = wrapper.find('[data-testid="stripes-about-columns"]').text()
+    const columns = method
     expect(columns).toContain('the class names the 16 colours of the scale, one for each 0.325 standard deviations, in five groups')
     expect(columns).toContain('The anomaly is the distance from the mean, in the unit of the value')
-    const views = wrapper.find('[data-testid="stripes-about-views"]').text()
+    const views = answer('What do the bars and the table show?')
     expect(views).toContain('Bars with scale')
     expect(views).toContain('Table lists every year')
     expect(views).toContain('CSV')
@@ -2102,10 +2102,11 @@ describe('stripes Page NOAA GHCN daily (GH-4078)', () => {
   it('says it in the About text as well, with the rules the years are built by', async () => {
     await open(LINK)
     await wrapper!.findAll('button').find((button: { text: () => string }) => button.text().includes('About climate stripes'))!.trigger('click')
-    await nextTick()
-    const about = wrapper!.find('[data-testid="stripes-about-ghcn"]')
-    expect(about.text()).toBe(en.stripes.aboutGhcn)
-    expect(about.text()).toContain('midrange of its maximum and minimum, which is not a 24-hour mean')
+    await vi.waitFor(() => expect(wrapper!.find('[data-testid="tool-about-faq"]').exists()).toBe(true))
+    const about = [...wrapper!.findAll('details')].find(item => item.find('summary').text() === 'Which temperature do the stripes of GHCN daily use?')!
+    expect(about.text()).toContain('The temperature of a day is the midrange of its maximum and minimum, which is not a 24-hour mean')
+    expect(about.text()).toContain('a constant bias cancels against the station\'s own reference')
+    expect(about.text()).toContain('(TAVG)')
   })
 
   it('says it in the file of the table, with the credit of the source', async () => {

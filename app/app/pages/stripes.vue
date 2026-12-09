@@ -472,30 +472,8 @@ watch([
 <template>
   <div class="frame">
     <PageHeader :title="t('stripes.title')" :lede="t('stripes.subtitle')" :about-label="t('stripes.aboutButton')">
-      <template #about>
-        <div class="space-y-3 text-muted">
-          <p class="text-gray-600 dark:text-gray-400 mb-4">
-            {{ t('stripes.aboutText1') }}
-          </p>
-          <p class="text-gray-600 dark:text-gray-400 mb-4">
-            {{ t('stripes.aboutText2') }}
-          </p>
-          <!-- NOAA's GHCN daily, and why its temperature is the midrange of the day's extremes (GH-4078, GH-4222) -->
-          <p class="text-gray-600 dark:text-gray-400 mb-4" data-testid="stripes-about-ghcn">
-            {{ t('stripes.aboutGhcn') }}
-          </p>
-          <!-- how the colours are made, the same for every station (GH-4233): the line under the chart says only what a station's are measured against -->
-          <p class="text-gray-600 dark:text-gray-400 mb-4" data-testid="stripes-about-method">
-            {{ t('stripes.aboutText3') }}
-          </p>
-          <!-- what the table's class and anomaly are: it is not above every table (GH-4233) -->
-          <p class="text-gray-600 dark:text-gray-400 mb-4" data-testid="stripes-about-columns">
-            {{ t('stripes.aboutColumns') }}
-          </p>
-          <p class="text-gray-600 dark:text-gray-400" data-testid="stripes-about-views">
-            {{ t('stripes.aboutText4') }}
-          </p>
-        </div>
+      <template #about="{ open }">
+        <ToolAbout tool="stripes" :open="open" />
       </template>
     </PageHeader>
     <div class="page-body">

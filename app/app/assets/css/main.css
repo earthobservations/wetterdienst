@@ -1035,17 +1035,142 @@
   color: var(--ui-text-muted);
   hyphens: auto;
 }
-/* The panel of a tool's "About" button: under the header row, at the measure of text and flush with the right
-   edge of the row, where the button is, so that on a wide window the two read as one control (GH-3872). Where the
-   window is narrower than the measure it is the full width of the frame, under the title, as on a phone. */
+/* The panel of a tool's "About" button: a disclosure under the header row, the full width of the page's frame (GH-4673; it was
+   at the measure of text, flush right under its button, GH-3872: the intro with its picture and its questions wants the width).
+   On a phone it runs edge to edge, below. */
 .page-about {
   margin-top: 1.5rem;
-  margin-left: auto;
-  max-width: var(--measure);
   padding: 1.25rem 1.5rem;
   border-radius: calc(var(--ui-radius) * 3);
   border: 1px solid var(--ui-border);
   background: var(--ui-bg);
+}
+/* What the panel holds (ToolAbout.vue, GH-4673): the intro's lead and example, the picture, the questions of the FAQ, what the
+   page adds, the link to the documentation. On a wide window the text is two columns beside the picture; narrower, one column, the
+   picture after the text. The text of a column is held to the measure, so a line is never longer than it reads. */
+.tool-about {
+  display: grid;
+  gap: 1.25rem 2.5rem;
+  --tool-about-figure: 16rem;
+}
+.tool-about[data-landscape] {
+  --tool-about-figure: 24rem;
+}
+.tool-about-text {
+  display: contents;
+}
+.tool-about-prose {
+  max-width: var(--measure);
+  color: var(--ui-text-toned);
+}
+.tool-about-prose :where(p) {
+  margin-block: 0 0.75rem;
+  line-height: 1.6;
+}
+.tool-about-prose :where(p:last-child) {
+  margin-bottom: 0;
+}
+.tool-about-prose :where(pre) {
+  margin-block: 0.75rem 0;
+  overflow-x: auto;
+  font-size: 0.8125rem;
+  /* a line of SQL is a line: the block scrolls sideways where it is wider than the column */
+  white-space: pre;
+}
+.tool-about-prose :where(pre code) {
+  white-space: pre;
+}
+.tool-about-heading {
+  margin-bottom: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-text-muted);
+}
+.tool-about-note {
+  color: var(--ui-text-muted);
+}
+.tool-about-figure {
+  max-width: var(--tool-about-figure);
+  margin: 0;
+}
+.tool-about-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: calc(var(--ui-radius) * 2);
+  background: var(--ui-bg-muted);
+}
+.tool-about-figure figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ui-text-muted);
+}
+.tool-about-figure figcaption a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tool-about-caption,
+.tool-about-credit {
+  display: block;
+}
+.tool-about-questions {
+  display: grid;
+  gap: 0.5rem 1.5rem;
+  align-items: start;
+}
+.tool-about-question {
+  border: 1px solid var(--ui-border);
+  border-radius: calc(var(--ui-radius) * 2);
+  background: var(--ui-bg-muted);
+}
+.tool-about-question > summary {
+  min-height: 2.75rem;
+  padding: 0.625rem 0.875rem;
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ui-text-highlighted);
+}
+.tool-about-question[open] > summary {
+  border-bottom: 1px solid var(--ui-border);
+}
+.tool-about-question > .tool-about-prose {
+  padding: 0.75rem 0.875rem;
+  font-size: 0.9375rem;
+}
+.tool-about-extra {
+  color: var(--ui-text-muted);
+}
+.tool-about-more {
+  font-weight: 600;
+}
+.tool-about-more a {
+  color: var(--ui-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (min-width: 40rem) {
+  .tool-about-questions {
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .tool-about {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .tool-about[data-has-image] {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) var(--tool-about-figure);
+  }
+  .tool-about > :where(.tool-about-faq, .tool-about-extra, .tool-about-more, .tool-about-note) {
+    grid-column: 1 / -1;
+  }
+  .tool-about-figure {
+    grid-column: 3;
+    grid-row: 1;
+  }
 }
 /* The title and the ⓘ that opens the tool's "About" (GH-4227, PageHeader.vue): the button stands at the end of the title's
    first line, and the target is the app's 44 px, which reaches out of the line it stands in */

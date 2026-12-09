@@ -35,7 +35,7 @@ from wetterdienst.model.metadata import DatasetModel, ParameterModel, ParameterS
 from wetterdienst.model.oscar import with_oscar_wigos_id
 from wetterdienst.model.quality_flags import RAW_SUFFIX, join_quality_flags, raw_column
 from wetterdienst.model.request import TimeseriesRequest
-from wetterdienst.model.values import TimeseriesValues
+from wetterdienst.model.values import TimeseriesValues, declared_names_of, grouped_read
 from wetterdienst.provider.dwd.coverage import warn_files_without_description
 from wetterdienst.provider.dwd.expiry import expiries_of
 from wetterdienst.provider.dwd.observation.download import (
@@ -53,6 +53,7 @@ from wetterdienst.provider.dwd.observation.fileindex import (
     create_file_index_for_climate_observations,
     create_file_list_for_climate_observations,
     directory_of,
+    file_index_of_station,
     remembering_empty_directories,
     warn_skipped_listings,
 )
@@ -87,7 +88,7 @@ from wetterdienst.util.python import to_list
 from wetterdienst.util.response_warnings import FILE_SKIPPED, SkipCause, note_skipped_download, warn_response
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
 
     from fsspec.implementations.zip import ZipFileSystem
     from typing_extensions import Unpack
@@ -225,17 +226,25 @@ class DwdObservationValues(TimeseriesValues):
         parameter_or_dataset: ParameterModel | DatasetModel,
     ) -> pl.DataFrame:
         """Collect station data for a given dataset."""
-        from typing import cast  # noqa: PLC0415
-
         from wetterdienst.model.metadata import DatasetModel as _DatasetModel  # noqa: PLC0415
 
-        stations = cast("DwdObservationRequest", self.sr.request)
-        settings = cast("Settings", stations.settings)
         # Normalize parameter_or_dataset to a DatasetModel for uniform access below.
         if isinstance(parameter_or_dataset, _DatasetModel):
             dataset = parameter_or_dataset
         else:
             dataset = parameter_or_dataset.dataset
+        # the files hold every parameter of the dataset in one frame with the flags beside them, and the tidy-up of a
+        # parameter costs about as much as its share of it (`_tidy_up_df`): the parameters nobody asked for are left
+        # out of it (GH-4676)
+        read = grouped_read() if isinstance(parameter_or_dataset, _DatasetModel) else None
+        return self._collect_dataset(station_id, dataset, read)
+
+    def _collect_dataset(
+        self, station_id: str, dataset: DatasetModel, read: Collection[str] | None = None
+    ) -> pl.DataFrame:
+        """Collect the rows of a dataset, of the parameters ``read`` only if they are named, else of every one."""
+        stations = cast("DwdObservationRequest", self.sr.request)
+        settings = cast("Settings", stations.settings)
         periods_and_date_ranges = self._periods_and_date_ranges(station_id, dataset, settings)
         parameter_data = []
         # when DWD wrote the archives each period read (the `Last-Modified` of their download), by the rank of the
@@ -311,7 +320,18 @@ class DwdObservationValues(TimeseriesValues):
         # after the periods have settled the stamps they share: the archive of a period whose rows were all dropped for
         # another's, or lie outside the window, is not what the answer was read from
         self._note_written_of_periods_with_rows(result, written, dataset, _PERIOD_RANK)
-        df = self._tidy_up_df(result.drop(_PERIOD_RANK, _HAS_VALUE))
+        result = result.drop(_PERIOD_RANK, _HAS_VALUE)
+        if read is None:
+            df = self._tidy_up_df(result)
+        else:
+            # the columns of the parameters that are read, as the core names them (`declared_names_of`: a column in
+            # another casing than the metadata's is the parameter it declares); the others are no rows of the answer
+            columns = [column for column in result.columns[2:] if _is_value_column(column)]
+            declared = declared_names_of(columns, dataset)
+            wanted = {column for column in columns if declared.get(column, column) in read}
+            if not wanted:
+                return pl.DataFrame()
+            df = self._tidy_up_df(result, wanted)
         # the station, resolution and dataset are the core's to write (`shape_provider_frame`), and so is the number:
         # the value is the text of the file (the parser maps the sentinels and decodes the letters, it does not
         # cast), which the core reads and counts where it is none. The stamp is the UTC the parser made it, shifted
@@ -319,8 +339,13 @@ class DwdObservationValues(TimeseriesValues):
         return df.select("parameter", "timestamp", "value", "quality_flags")
 
     @staticmethod
-    def _tidy_up_df(df: pl.DataFrame) -> pl.DataFrame:
-        """Tidy up the DataFrame by dropping unnecessary columns and renaming columns."""
+    def _tidy_up_df(df: pl.DataFrame, only: Collection[str] | None = None) -> pl.DataFrame:
+        """Tidy up the DataFrame by dropping unnecessary columns and renaming columns.
+
+        Where ``only`` is given, only the columns it names are made rows: each parameter is tidied up on its own (the
+        quality column is the last one before it, whether or not the parameters between are made rows), so leaving a
+        column out leaves the rows and the flags of the others as they are (GH-4676).
+        """
         data = []
         series_quality = pl.Series()
         for column in df.columns[2:]:
@@ -332,6 +357,8 @@ class DwdObservationValues(TimeseriesValues):
                 continue
             if column.startswith(("qn", "qualitaet")):
                 series_quality = df.get_column(column)
+            elif only is not None and column not in only:
+                continue
             else:
                 # the stamps of the rows of a period in true solar time are flagged `zone:woz` (GH-2816), those of a
                 # period the archive calls MEZ (MD), the soil periods of the eMD archive and the air temperature
@@ -419,12 +446,7 @@ class DwdObservationValues(TimeseriesValues):
         settings: Settings,
     ) -> list[str]:
         """Get historical date ranges for a given station id and dataset."""
-        file_index = create_file_index_for_climate_observations(
-            dataset,
-            Period.HISTORICAL,
-            settings,
-        )
-        file_index = file_index.filter(pl.col("station_id").eq(station_id))
+        file_index = file_index_of_station(station_id, dataset, Period.HISTORICAL, settings).lazy()
         # The request interval may be None, if no start and end date
         # is given but rather the entire available data is queried.
         # In this case the interval should overlap with all files

@@ -19,3 +19,7 @@ The Explorer is held to the limits of the REST API: an answer is at most 500,000
 ### Does it convert units?
 
 It follows the units you set in the [Settings](/docs/web-app/search-and-settings#settings-and-units).
+
+### Are there tips for using it?
+
+Switch between modes and select stations on the map or enter a manual location for interpolation/summary. Provide a Date Range when required (interpolation, summary or high-resolution data). High-frequency resolutions (1/5/10 minutes) produce many values — restrict the date range to keep requests reasonable. If you plan to export, preview the result size in the Data Viewer and reduce stations/parameters or range if needed. Use Settings to control unit conversion, result shape (long/wide), and interpolation/summary options. Interpolation and summary both respect nearby station distance and per-parameter distance overrides — adjust them under Advanced Settings for better estimates. For the equivalent API requests, see the [REST API page](/api).

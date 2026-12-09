@@ -789,8 +789,6 @@
     "title": "Weersverwachting",
     "subtitle": "DWD MOSMIX-verwachting — temperatuur, neerslag en wind",
     "aboutButton": "Over de verwachting",
-    "aboutText1": "De verwachting toont een meerdaagse weersverwachting van DWD MOSMIX, een statistisch nabewerkingsproduct dat de uitvoer van numerieke weersvoorspellingsmodellen combineert met stationswaarnemingen om gekalibreerde uurverwachtingen te produceren voor meer dan 5000 locaties in Duitsland en wereldwijd.",
-    "aboutText2": "De grafiek toont temperatuur en dauwpunt, windsnelheid en windstoten met meteorologische windvanen, neerslag geclassificeerd per fase (regen / gemengd / sneeuw), bewolking per hoogte en luchtdruk. Dag-/nachtbanden worden afgeleid uit de geografische locatie van het station. Selecteer een willekeurig DWD-station op naam of id om de verwachting te laden.",
     "warningsNote": "Weerwaarschuwingen: alleen voor Duitsland, van de DWD",
     "selectStation": "Station selecteren",
     "loading": "MOSMIX-verwachting ophalen …",
@@ -977,12 +975,6 @@
     "title": "Klimaatstrepen",
     "subtitle": "Visualiseer langetermijnklimaattrends met opwarmings-/afkoelingsstrepen",
     "aboutButton": "Over klimaatstrepen",
-    "aboutText1": "Klimaatstrepen (ook bekend als opwarmingsstrepen) zijn een gegevensvisualisatie die is ontworpen om de langetermijnstijging van temperaturen te communiceren. Elke streep staat voor de gemiddelde temperatuur van één jaar, waarbij blauw koelere jaren aangeeft en rood warmere jaren.",
-    "aboutText2": "De visualisatie is gemaakt door klimaatwetenschapper Ed Hawkins en is een iconische weergave van klimaatverandering geworden. Dit hulpmiddel gebruikt gegevens van het waarnemingsnetwerk van de Duitse weerdienst (DWD) en, wereldwijd, van NOAA GHCN daily.",
-    "aboutGhcn": "Ook stations van NOAA GHCN daily wereldwijd hebben klimaatstrepen. Hun jaren worden volgens de WMO-regels uit de dagwaarden opgebouwd: een maand telt mee met hooguit 10 ontbrekende dagen, een jaar heeft alle 12 maanden nodig, en een jaar dat de regels niet haalt blijft een gat. De temperatuur van een dag is het midden van het maximum en het minimum, geen gemiddelde over 24 uur, en wordt voor elke dag van de reeks gebruikt: voor de anomalieën telt een vaste methode zwaarder dan de nauwkeurigheid van elke dag, want een constante afwijking valt weg tegen de eigen referentie van het station, terwijl een wisseling van methode als een valse sprong zou verschijnen. Alleen een station zonder enige dag met beide waarden gebruikt het daggemiddelde (TAVG).",
-    "aboutText3": "Hoe de kleuren worden gekozen: het gemiddelde van 1971–2000 is het midden van de schaal, die ±2,6 standaardafwijkingen omvat (berekend uit 1901–2000) in 16 kleuren, één voor elke 0,325 standaardafwijking (methode van Ed Hawkins). Heeft een station te weinig jaren in een van deze perioden, dan wordt zijn gemiddelde of zijn spreiding in plaats daarvan uit zijn hele reeks genomen, zoals de regel onder de grafiek zegt. De kleuren worden berekend uit de hele reeks van het station en niet uit de getoonde jaren, zodat een jaar zijn kleur houdt, welke jaren ook worden getoond.",
-    "aboutColumns": "In de tabel noemt de klasse de 16 kleuren van de schaal, één per 0,325 standaardafwijking, in vijf groepen, van veel koeler tot veel warmer (bij neerslag van veel droger tot veel natter). De afwijking is de afstand tot het gemiddelde, in de eenheid van de waarde.",
-    "aboutText4": "Staven tekenen dezelfde jaren als staven: de hoogte van elke staaf is de afwijking van het jaar van het gemiddelde van de referentieperiode, in de kleur van zijn streep. Staven met schaal voegt een as voor die afwijking toe, in de eenheid van de waarden, en een as met jaren. Tabel somt elk jaar op met waarde, afwijking en klasse en kan worden opgeslagen als CSV-bestand.",
     "type": "Weerelement",
     "source": "Gegevensbron",
     "sourceDwd": "DWD, jaarwaarden",
@@ -1082,19 +1074,6 @@
     "title": "Verkenner",
     "subtitle": "Verken stations en observatiegegevens interactief",
     "aboutButton": "Over de verkenner",
-    "aboutIntro": "De verkenner is een interactieve interface om weerstations te ontdekken en observatiegegevens op te halen zonder code te schrijven. Gebruik hem om visueel stations op de kaart te kiezen, in te stellen welke parameters en tijdsbereiken je nodig hebt en de resulterende waarden te bekijken. Hij ondersteunt drie modi: Station (metingen downloaden van geselecteerde stations), Interpolatie (waarden schatten voor een geografisch punt) en Samenvatting (geaggregeerde statistieken over een gebied of punt).",
-    "workflowTitle": "Basiswerkwijze",
-    "workflow1": "Kies een aanbieder (gegevensbron) en een netwerk.",
-    "workflow2": "Kies een resolutie en dataset en selecteer een of meer parameters.",
-    "workflow3": "Wissel tussen modi en selecteer stations op de kaart of voer een handmatige locatie in voor interpolatie/samenvatting.",
-    "workflow4": "Geef een datumbereik op wanneer dat vereist is (interpolatie, samenvatting of hogeresolutiegegevens).",
-    "workflow5": "Open de gegevensviewer om te bekijken, statistieken te inspecteren en resultaten te exporteren.",
-    "tipsTitle": "Tips en limieten",
-    "tip1": "Hogefrequentieresoluties (1/5/10 minuten) leveren veel waarden op — beperk het datumbereik om de aanvragen redelijk te houden.",
-    "tip2": "Gebruik de instellingen om eenheidsconversie, de vorm van het resultaat (lang/breed) en de interpolatie-/samenvattingsopties te beheren.",
-    "tip3": "Zowel interpolatie als samenvatting houden rekening met de afstand van nabijgelegen stations en afstanden per parameter — pas deze aan onder Geavanceerde instellingen voor betere schattingen.",
-    "tip4": "Als je van plan bent te exporteren, bekijk dan de grootte van het resultaat in de gegevensviewer en verminder zo nodig stations/parameters of het bereik.",
-    "aboutFooter": "Zie voor gedetailleerde voorbeelden en API-equivalenten de documentatie of de REST-API-pagina.",
     "mode": "Modus",
     "modeStation": "Station",
     "modeInterpolation": "Interpolatie",
@@ -1335,9 +1314,6 @@
     "title": "Stationskaart",
     "subtitle": "Kies een station of een willekeurig punt op de kaart voor de verwachting, de klimaatstrepen en de metingen.",
     "aboutButton": "Over de kaart",
-    "about1": "De kaart toont de stations van de Duitse weerdienst (DWD): de punten waarvoor de dienst verwachtingen maakt, of de stations die meten, voor de resolutie en de dataset die je boven de kaart kiest. Elk is een punt; het paneel vindt een station op naam en toont de stations bij het midden van de kaart.",
-    "about2": "Kies een station of klik op een willekeurig punt op de kaart: het paneel toont de verwachting en de klimaatstrepen van het dichtstbijzijnde station dat ze heeft, en opent de metingen in de Verkenner en de stationsgeschiedenis met dat station al gekozen. Met het toetsenbord verplaats je de kaart met de pijltjestoetsen, zoom je met plus en min, en kies je dan de plek in het midden.",
-    "about3": "NOAA GHCN daily is de derde laag: meer dan 130.000 stations wereldwijd. De stations hebben eigen klimaatstrepen en dagwaarden.",
     "panelTitle": "Stations",
     "layers": "Laag",
     "layerForecast": "Verwachtingsstations",
@@ -1404,9 +1380,6 @@
     "title": "Radar",
     "subtitle": "De neerslagradar van de DWD boven Duitsland: de afgelopen twee uur en de verwachting voor de komende twee.",
     "aboutButton": "Over de radar",
-    "about1": "Een weerradar zendt pulsen radiogolven uit en wacht op de echo die regen, sneeuw of hagel terugkaatst. Hoe sterk de echo is, hangt af van de grootte en het aantal van de druppels of vlokken, en een empirische formule (de Z-R-relatie) rekent dat om naar een neerslagintensiteit in millimeter per uur. De formule klopt slechts tot op ongeveer een factor twee, omdat verschillende druppelgrootteverdelingen dezelfde echo kunnen geven (WMO-No. 8, 2024, deel III, 7.1.1, 7.9, 7.10.4.2). De DWD voegt zijn radars om de 5 minuten samen tot één beeld van Duitsland.",
-    "about2": "Radar heeft grenzen. De bundel stijgt met de afstand tot de radar, dus ver weg gaat hij over lage neerslag heen en meet hij niet wat de grond bereikt; zonder correcties noemt de WMO de metingen alleen tot ongeveer 80 km kwantitatief bruikbaar voor een radar met een bundel van 1° breed (7.2.2, 7.9, 7.10.4.1). Gebouwen, heuvels en bergen geven grondechos die geen regen zijn en weggehaald moeten worden (7.5.3, 7.9). Bergen kunnen de bundel blokkeren, zodat neerslag erachter wordt onderschat (7.9). Waar sneeuw smelt, verstoort een laag waarin ijs en water gemengd zijn de echo (7.10.4.1, 7.10.4.2). De kleuren zijn klassen van de intensiteit over 5 minuten, geen meting van een regenmeter.",
-    "about3": "De verwachting is geen weermodel. De verwachting van de DWD voor 2 uur wordt berekend door verplaatsing: vergelijkbare structuren in opeenvolgende radarbeelden worden gezocht, hun verplaatsing wordt bepaald en naar de toekomst geëxtrapoleerd (DWD, radarproducten). De WMO merkt op dat de traditionele nowcast van dit soort aanneemt dat geen echo zich ontwikkelt, en noemt de vaardigheid van haar voorbeeld de eerste 20 tot 30 minuten zeer hoog (7.10.3). De beelden die als verwachting zijn gemarkeerd, zijn de extrapolatie; de als waargenomen gemarkeerde beelden tonen wat de radar heeft gemeten.",
     "aboutSources": "Bronnen: WMO, Guide to Instruments and Methods of Observation (WMO-No. 8), editie 2024, deel III, hoofdstuk 7 (radarmetingen), de hierboven genoemde paragrafen; DWD, radarproducten (de composieten RV en WN, met een verwachting voor 2 uur, berekend door verplaatsing).",
     "aboutDwdLink": "DWD: radarproducten",
     "loopTitle": "De lus",
@@ -1667,9 +1640,6 @@
     "title": "Stationsgeschiedenis",
     "subtitle": "Haal de stationsgeschiedenis op, zoals naam, beheerder, apparaten en parameters.",
     "aboutButton": "Over stationsgeschiedenis",
-    "about1": "De stationsgeschiedenis legt de administratieve en fysieke wijzigingen vast die een weerstation tijdens zijn levensduur heeft ondergaan. Een station kan zijn hernoemd, van beheerder zijn veranderd, zijn verplaatst, zijn instrumenten vervangen hebben gekregen of perioden met ontbrekende gegevens hebben gehad — dit alles wordt bijgehouden als records met tijdstempel.",
-    "about2": "De geschiedenis is momenteel alleen beschikbaar voor het DWD-observatienetwerk. Selecteer een resolutie en dataset om de beschikbare stations te filteren en kies vervolgens een of meer stations om hun geschiedenis op te halen.",
-    "about3": "De volgende geschiedenissecties zijn beschikbaar: naam (wijzigingen in de naam van het station en de beheerder), parameter (in de loop van de tijd gemeten parameters), apparaat (wijzigingen in instrumenten en meetmethoden), geografie (wijzigingen in locatie en hoogte) en ontbrekende gegevens (hiaten in de meetreeks).",
     "datasetSelectionTitle": "Datasetselectie",
     "datasetHint": "Geschiedenis is alleen beschikbaar voor DWD-observatiedatasets",
     "providerLabel": "Aanbieder",
@@ -1720,9 +1690,6 @@
     "title": "Zware regenval",
     "subtitle": "De ontwerpneerslag (KOSTRA) van de DWD voor een punt in Duitsland: hoeveel regen er valt in een bepaalde tijd, en hoe vaak",
     "aboutButton": "Over zware regenval",
-    "about1": "De ontwerpneerslag zegt hoeveel regen een bui van een bepaalde duur brengt die gemiddeld om de zoveel jaar terugkeert: een regen van 1 uur met een herhalingstijd van 100 jaar is een regen die eens in de 100 jaar valt. Met deze waarden worden riolen, bergingsbassins en duikers gedimensioneerd.",
-    "about2": "De waarden zijn die van KOSTRA-DWD, de statistische analyse door de DWD van de lange regenmeterreeksen van Duitsland, op een raster van cellen: 5 km in de versie 2020 (de huidige), ongeveer 8 km in de oudere versie 2010R. De tabel is die van de cel waarin het punt ligt: een schatting voor het gebied van de cel, geen meting op het punt.",
-    "about3": "De regendiepte is de regen die tijdens de duur valt, in mm (1 mm is 1 liter per vierkante meter). De intensiteit is dezelfde regen als snelheid, in liter per seconde en hectare. Bij KOSTRA-DWD-2020 geeft de DWD bij elke waarde een tolerantie in procenten, die de tabel eronder toont; de oudere versie 2010R geeft alleen de regendiepte, dus de intensiteit wordt afgeleid en er wordt geen tolerantie getoond.",
     "aboutSources": "Bron en methode:",
     "aboutDwdLink": "DWD: KOSTRA-DWD, rastergegevens",
     "pointTitle": "Kies het punt",
@@ -1775,9 +1742,6 @@
     "title": "Zoekopdracht",
     "subtitle": "SQL over de gegevens van elke aanbieder. De zoekopdracht draait in je browser; de server stuurt alleen de rijen die ze noemt.",
     "aboutButton": "Over deze tool",
-    "about1": "Schrijf een SELECT over de tabellen van de aanbieders, bijvoorbeeld wetterdienst.dwd.observation.stations. De pagina leest uit de zoekopdracht welke stations, parameters en data ze noemt, vraagt de server precies daarom met dezelfde verzoeken als de Verkenner, en voert de rest (joins, groepen, berekeningen) in je browser uit met DuckDB.",
-    "about2": "Een zoekopdracht moet zeggen welke stations ze wil, met hun id, hun naam, hun regio of een rechthoek van posities, en bij waarnemingen een tijdvenster. Zonder dat wordt ze geweigerd: de server wordt nooit om alles gevraagd. Het plan onder de editor laat zien wat de server wordt gevraagd en wat de browser zelf doet.",
-    "about3": "Een tabel heet wetterdienst, dan zijn aanbieder, zijn netwerk en zijn tabel: wetterdienst.dwd.observation.stations zijn de stations van een netwerk, en wetterdienst.dwd.observation.daily.climate_summary is een dataset, met een kolom voor elke parameter. Alleen de parameters die de zoekopdracht als kolommen noemt, worden opgevraagd. Voeg .long toe voor een rij per waarde, met zijn kwaliteitsvlaggen. Tijden zijn in UTC. Er wordt geen SQL naar de server gestuurd, alleen de verzoeken van het plan.",
     "tablesTitle": "Tabellen",
     "filterLabel": "Tabellen en parameters filteren",
     "filterPlaceholder": "Tabellen, parameters filteren…",
@@ -1935,6 +1899,34 @@
       "max": "Grootste",
       "mean": "Gemiddelde",
       "std": "Standaardafwijking"
+    }
+  },
+  "toolAbout": {
+    "more": "Meer in de documentatie",
+    "failed": "De inleiding kon niet worden geladen.",
+    "publicDomain": "Publiek domein",
+    "commons": "Wikimedia Commons",
+    "creditsTitle": "Beeldverantwoording",
+    "creditsText": "De afbeeldingen in de infopanelen van de hulpmiddelen zijn bestanden van Wikimedia Commons onder vrije licenties. Ze staan op deze site en worden er ook door geleverd, dus je browser vraagt ze aan niemand anders.",
+    "resized": "verkleind",
+    "codeLabel": "Codevoorbeeld",
+    "images": {
+      "explorer": {
+        "alt": "Een witte weerhut met lamellen aan de zijkanten, op een standaard in open terrein.",
+        "caption": "Een weerhut (Stevenson-scherm): de witte kast met lamellen waarin een station de luchttemperatuur en luchtvochtigheid meet."
+      },
+      "radar": {
+        "alt": "Een vierkante toren op een grazige top, met een witte koepel op het dak, twee masten en meerdere schotelantennes.",
+        "caption": "De weerradar op de Feldberg in het Zwarte Woud: de antenne zit onder de witte koepel."
+      },
+      "kostra": {
+        "alt": "Een straat in een kleine stad onder water, met huizen links en een muur en een hek rechts.",
+        "caption": "De Strehlaer Straße in Riesa tijdens de Elbe-overstroming van 2002."
+      },
+      "history": {
+        "alt": "Een wit observatoriumgebouw met een toren op het dak die een radarkoepel draagt, een witte bouwcontainer ervoor en een mast en bomen ernaast.",
+        "caption": "Het meteorologisch observatorium op de Hohenpeißenberg in Beieren, waarvan de waarnemingen in 1781 beginnen."
+      }
     }
   }
 }

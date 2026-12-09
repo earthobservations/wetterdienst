@@ -19,3 +19,7 @@ Průzkumník se řídí limity REST API: odpověď má ve výchozím stavu nejv�
 ### Převádí jednotky?
 
 Řídí se jednotkami, které nastavíš v [Nastavení](/docs/web-app/search-and-settings#settings-and-units).
+
+### Existují tipy pro používání?
+
+Přepínej mezi režimy a vybírej stanice na mapě nebo zadej ruční polohu pro interpolaci/sumarizaci. Zadej rozsah dat, je-li vyžadován (interpolace, sumarizace nebo data s vysokým rozlišením). Vysokofrekvenční rozlišení (1/5/10 minut) produkují mnoho hodnot — omez rozsah dat, aby dotazy zůstaly rozumné. Pokud plánuješ export, zobraz si náhled velikosti výsledku v prohlížeči dat a v případě potřeby omez stanice/parametry nebo rozsah. Pomocí nastavení řiď převod jednotek, tvar výsledku (dlouhý/široký) a možnosti interpolace/sumarizace. Interpolace i sumarizace respektují vzdálenost blízkých stanic a vzdálenosti podle parametru — uprav je v Pokročilém nastavení pro lepší odhady. Odpovídající požadavky API najdeš na [stránce REST API](/api).

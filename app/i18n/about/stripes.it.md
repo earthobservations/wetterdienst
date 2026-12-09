@@ -14,8 +14,16 @@ Un anno senza valore viene lasciato vuoto. Per una stazione di GHCN daily un mes
 
 ### Quale temperatura usano le strisce di GHCN daily?
 
-Il valore centrale tra il massimo e il minimo di ogni giorno, per ogni giorno del registro, in modo che le anomalie non cambino con il metodo. Una stazione senza alcun giorno che abbia entrambi i valori usa la media giornaliera (TAVG).
+La temperatura di un giorno è il punto medio tra il suo massimo e il suo minimo, non una media di 24 ore, ed è usata per ogni giorno della serie: per le anomalie conta più un metodo costante che l'accuratezza di ogni singolo giorno, perché una distorsione costante si annulla rispetto al riferimento proprio della stazione, mentre un cambio di metodo apparirebbe come un falso salto. Solo una stazione senza alcun giorno con entrambi i valori usa la media giornaliera (TAVG).
 
 ### Posso mostrare le strisce di una stazione in un README o su una pagina web?
 
 Sì, come immagine: `/stripes.svg?station=02290`. Vedi [Incorporare](/docs/web-app/embedding#climate-stripes-as-an-image).
+
+### Come vengono scelti i colori?
+
+La media del 1971–2000 è il centro della scala, che copre ±2,6 deviazioni standard (calcolate su 1901–2000) in 16 colori, uno per ogni 0,325 deviazioni standard (metodo di Ed Hawkins). Se una stazione ha troppo pochi anni in uno di questi periodi, la sua media o la sua dispersione vengono prese invece da tutta la sua serie, come dice la riga sotto il grafico. I colori sono calcolati su tutta la serie della stazione e non sugli anni mostrati, così un anno mantiene il proprio colore qualunque siano gli anni mostrati. Nella tabella, la classe indica in cinque gruppi i 16 colori della scala, uno ogni 0,325 deviazioni standard, da molto più fresco a molto più caldo (per le precipitazioni, da molto più secco a molto più piovoso). L'anomalia è la distanza dalla media, nell'unità del valore.
+
+### Cosa mostrano le barre e la tabella?
+
+Le barre disegnano gli stessi anni come barre: l'altezza di ciascuna è la differenza dell'anno dalla media del periodo di riferimento, nel colore della sua striscia. Barre con scala aggiunge un asse per quella differenza, nell'unità dei valori, e un asse degli anni. Tabella elenca ogni anno con valore, anomalia e classe e si può salvare come file CSV.

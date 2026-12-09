@@ -209,18 +209,8 @@ function clear() {
 <template>
   <div class="frame">
     <PageHeader :title="t('history.title')" :lede="t('history.subtitle')" :about-label="t('history.aboutButton')">
-      <template #about>
-        <div class="space-y-3 text-muted">
-          <p class="text-gray-600 dark:text-gray-400 mb-4">
-            {{ t('history.about1') }}
-          </p>
-          <p class="text-gray-600 dark:text-gray-400 mb-4">
-            {{ t('history.about2') }}
-          </p>
-          <p class="text-gray-600 dark:text-gray-400">
-            {{ t('history.about3') }}
-          </p>
-        </div>
+      <template #about="{ open }">
+        <ToolAbout tool="history" :open="open" />
       </template>
     </PageHeader>
     <div class="page-body">

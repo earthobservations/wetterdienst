@@ -30,3 +30,7 @@ Nee. Schickt warrt blots de Anfragen vun den Plan: wecke Stationen, Parameter un
 ### Wat kann de Afraag nich?
 
 DuckDB lett keen Verwiederung un liest keen Datei un keen Adress, dorüm gifft dat keen Parquet un keen Tietzoon.
+
+### Wat wiest de Plan unner den Editor?
+
+De Plan unner den Editor wiest, wat de Server fraagt warrt un wat de Browser sülvst deit. Fraagt warrt blots na de Parameter, de de Afraag as Spalten nömmt.

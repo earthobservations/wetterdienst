@@ -10,6 +10,7 @@ import logging
 import re
 from collections.abc import Callable
 from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 import polars as pl
@@ -42,6 +43,49 @@ _REMEMBERED: ContextVar[set[str] | None] = ContextVar("wetterdienst_empty_direct
 #: listing made after it is the server's own (set and reset with `_REMEMBERED`)
 _DROPPED: ContextVar[set[str] | None] = ContextVar("wetterdienst_dropped_listings", default=None)
 
+
+@dataclass(frozen=True)
+class _StationFiles:
+    """A directory's file index (`create_file_index_for_climate_observations`) and where each station is in it.
+
+    The index is sorted by station, so the files of a station are a slice of it, which costs nothing to make. Splitting
+    the index into a frame for each of its 6,000 stations took 60 ms, more than the reads it saves for a walk of a few.
+    """
+
+    index: pl.DataFrame
+    #: the rows of each station as (offset, length), None for a station whose rows are not one run of the index
+    runs: dict[str, tuple[int, int] | None]
+
+    @classmethod
+    def of(cls, index: pl.DataFrame) -> _StationFiles:
+        """Find the run of rows of each station of the index."""
+        found = index.get_column("station_id").rle()
+        runs: dict[str, tuple[int, int] | None] = {}
+        offset = 0
+        for length, station_id in zip(
+            found.struct.field("len").to_list(), found.struct.field("value").to_list(), strict=True
+        ):
+            runs[station_id] = None if station_id in runs else (offset, length)
+            offset += length
+        return cls(index, runs)
+
+    def of_station(self, station_id: str) -> pl.DataFrame:
+        """Give the rows of a station, none of them for a station the directory has no file of."""
+        if station_id not in self.runs:
+            return self.index.clear()
+        run = self.runs[station_id]
+        if run is None:
+            return self.index.filter(pl.col("station_id").eq(station_id))
+        return self.index.slice(*run)
+
+
+#: the file indexes of the directories the walk that is running has read, by the URL of the directory (with its `/`)
+#: and what else the index is made of (`station_files`), and none outside one (set and reset with `_REMEMBERED`). Gone
+#: with the walk, so the next request reads its directories afresh from the listings cache (GH-4676)
+_LISTINGS: ContextVar[dict[tuple[str, str], _StationFiles] | None] = ContextVar(
+    "wetterdienst_listed_file_indexes", default=None
+)
+
 STATION_ID_REGEX = r"_(\d{3,5})_"
 DATE_RANGE_REGEX = r"_(\d{8}_\d{8})_"
 #: the 1-, 5- and 10-minute stamps are MEZ before this year and UTC from it
@@ -73,15 +117,81 @@ def create_file_list_for_climate_observations(
     This is useful for hourly or more fine-grained data, where the number of files can be very large.
     ``None`` selects every file of the station; an empty list selects none (a window no file covers).
     """
-    file_index = create_file_index_for_climate_observations(dataset, period, settings)
-    file_index = file_index.filter(pl.col("station_id").eq(station_id))
+    result = file_index_of_station(station_id, dataset, period, settings)
     if date_ranges is not None:
-        file_index = file_index.filter(pl.col("date_range").is_in(date_ranges))
+        result = result.filter(pl.col("date_range").is_in(date_ranges))
+    return result.get_column("url")
+
+
+def file_index_of_station(
+    station_id: str,
+    dataset: DatasetModel,
+    period: Period,
+    settings: Settings,
+) -> pl.DataFrame:
+    """Give the rows of `create_file_index_for_climate_observations` that are a station's (see `station_files`)."""
+    return station_files(
+        station_id,
+        _build_url_from_dataset_and_period(dataset, period),
+        f"{dataset.resolution.value.value}/{period.value}",
+        lambda: create_file_index_for_climate_observations(dataset, period, settings),
+    )
+
+
+def station_files(
+    station_id: str,
+    url: str,
+    made_for: str,
+    make_index: Callable[[], pl.LazyFrame],
+) -> pl.DataFrame:
+    """Give the rows of the file index of a directory that are a station's, with the index made once for a walk.
+
+    Inside a walk (`remembering_empty_directories`) the index of a directory is made once, as one frame sorted by
+    station, and a station is a slice of it; the next station, period or read of the same station is a lookup: the
+    walk asks for the same directory four times for each station (the hook that fetches ahead and the collection,
+    each for two periods), and the index of a directory of 6,000 files costs 8 to 21 ms to make from the listings
+    cache (GH-4676). Outside one it is made for the call, as it always was. What is raised is what the index raises,
+    `EmptyListingError` included, and is not remembered here (the walk remembers an empty directory itself).
+
+    Args:
+        station_id: the station.
+        url: the directory the index lists.
+        made_for: what else the index depends on, which is the same for the same text: two indexes of one directory
+            that are not the same frame must not share it.
+        make_index: makes the index, whole.
+
+    """
+    listings = _LISTINGS.get()
+    if listings is None:
+        return _collect(make_index().filter(pl.col("station_id").eq(station_id)))
+    key = (f"{url.rstrip('/')}/", made_for)
+    listed = listings.get(key)
+    if listed is None:
+        listed = listings[key] = _StationFiles.of(_collect(make_index()))
+    return listed.of_station(station_id)
+
+
+def _collect(file_index: pl.LazyFrame) -> pl.DataFrame:
     result = file_index.collect(background=False)
     if not isinstance(result, pl.DataFrame):
         msg = "Expected DataFrame from collect()"
         raise TypeError(msg)
-    return result.get_column("url")
+    return result
+
+
+def forget_listed_file_indexes(directory: str) -> None:
+    """Drop the file indexes the walk that is running holds of the directory, or made from one below it.
+
+    Called where the listing of a directory is dropped from the listings cache: the next index is made from the
+    listing the server gives, as it was without the memory. The index of a directory that lists subdirectories (a year
+    of the 1 and 5 minute precipitation) holds the files of those, so a directory below the one an index is of drops it.
+    """
+    listings = _LISTINGS.get()
+    if not listings:
+        return
+    directory = f"{directory.rstrip('/')}/"
+    for key in [key for key in listings if directory.startswith(key[0]) or key[0].startswith(directory)]:
+        del listings[key]
 
 
 def create_file_index_for_climate_observations(
@@ -245,11 +355,13 @@ def forget_listing_of_missing_file(file_url: str, settings: Settings, ttl: Cache
     # 1- and 5-minute precipitation) under the one without (fsspec's `_walk` strips it)
     for key in (f"{directory}/", directory):
         forget_remote_listing(key, settings, ttl)
+    forget_listed_file_indexes(directory)
 
 
 def forget_description_missing(url: str, settings: Settings, ttl: CacheExpiry) -> None:
     """Drop the listing of a directory that has no description from the listings cache, as it is no answer to keep."""
     forget_remote_listing(url if url.endswith("/") else f"{url}/", settings, ttl)
+    forget_listed_file_indexes(url)
 
 
 #: why a lookup went without a directory, as the warning and `StationListingIncompleteError` say it
@@ -303,7 +415,12 @@ def remembering_empty_directories(method: _F) -> _F:
     next request asks again and sees the directory filled. Inside a wrapped call the outer one's is used, so the hook
     and the lookup a walk makes share it. A walk is a generator, which has no context of its own and may be left open:
     the memory is set around each step of it and not between, so it never outlives the step in the caller's context.
-    Only an empty directory is remembered, not a listing with files (the listings cache keeps that) and not an error.
+    Only an empty directory is remembered, not an error. A listing with files is not remembered as a listing (the
+    listings cache keeps that), but the file index made of it is, as one frame sorted by station (a station is a
+    slice of it) for the walk (`file_index_of_station`, GH-4676): the walk reads the same directory four times for
+    each station (the hook that fetches ahead and the collection, each for two periods), and each read of a listing of
+    6,000 files costs 8 to 21 ms. It is dropped when the listing is (`forget_listing_of_missing_file`), so that what
+    follows a 404 is read afresh.
     """
     if inspect.isgeneratorfunction(method):
 
@@ -315,25 +432,34 @@ def remembering_empty_directories(method: _F) -> _F:
             dropped = _DROPPED.get()
             if dropped is None:
                 dropped = set()
+            listings = _LISTINGS.get()
+            if listings is None:
+                listings = {}
             steps = method(*args, **kwargs)
             try:
                 while True:
                     token = _REMEMBERED.set(remembered)
                     token_dropped = _DROPPED.set(dropped)
+                    token_listings = _LISTINGS.set(listings)
                     try:
                         item = next(steps)
                     except StopIteration:
                         return
                     finally:
+                        _LISTINGS.reset(token_listings)
                         _DROPPED.reset(token_dropped)
                         _REMEMBERED.reset(token)
                     yield item
             finally:
                 # the blocks the walk ends with run under the memory too
                 token = _REMEMBERED.set(remembered)
+                token_dropped = _DROPPED.set(dropped)
+                token_listings = _LISTINGS.set(listings)
                 try:
                     steps.close()
                 finally:
+                    _LISTINGS.reset(token_listings)
+                    _DROPPED.reset(token_dropped)
                     _REMEMBERED.reset(token)
 
         return cast("_F", generator)
@@ -344,9 +470,11 @@ def remembering_empty_directories(method: _F) -> _F:
             return method(*args, **kwargs)
         token = _REMEMBERED.set(set())
         token_dropped = _DROPPED.set(set())
+        token_listings = _LISTINGS.set({})
         try:
             return method(*args, **kwargs)
         finally:
+            _LISTINGS.reset(token_listings)
             _DROPPED.reset(token_dropped)
             _REMEMBERED.reset(token)
 
