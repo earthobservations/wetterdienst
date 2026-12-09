@@ -23,6 +23,11 @@ Types of changes:
   a deprecated parameter's answer points to its page, and the package metadata has it as
   `Documentation`; the `Homepage` is the app. The PDF of the documentation is no longer built:
   every page is at `/docs/<page>.md` and the whole set at `/llms-full.txt` (GH-3419)
+- A request for some parameters of a grouped dataset tidies and shapes only those and the ones a
+  plausibility check reads beside them, not the whole file: for example 1 of the 4 parameters of
+  `dwd/observation` `daily/more_precip` takes about 9 % less time per station on a warm cache.
+  Every grouped `dwd/observation` dataset gains the tidy and shape savings, every other grouped
+  provider the shape saving. No value, flag or row changes (GH-4676)
 - Reading the values of many `dwd/observation` or `dwd/derived` stations from a warm cache is
   about 1.8x faster: a request reads each directory listing once, not four times per station, and
   a cached listing is no longer parsed entry by entry on every read, which also speeds up every

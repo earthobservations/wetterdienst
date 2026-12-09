@@ -8,6 +8,7 @@ import logging
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Generic, Literal, cast
 
@@ -74,7 +75,7 @@ from wetterdienst.util.url import redact_password
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Iterable, Iterator, Mapping, Sequence
+    from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.row_selection import RowOptions
@@ -92,6 +93,22 @@ _UnitT = TypeVar("_UnitT", bound="ParameterModel | DatasetModel", default=Any)
 #: the column a provider whose source dates its files hands its rows over with, the date of the file of each row
 UPDATED = "updated"
 _REQUIRED_COLUMNS = ("parameter", "timestamp", "value")
+
+
+#: the parameters (as the source names them) of the dataset that `TimeseriesValues._collect_grouped_dataset` is
+#: collecting, which a provider may leave the others out of its tidy-up for; none outside of that call (GH-4676)
+_GROUPED_READ: ContextVar[frozenset[str] | None] = ContextVar("grouped_read", default=None)
+
+
+def grouped_read() -> frozenset[str] | None:
+    """Give the parameters, as the source names them, that the core uses of the grouped dataset being collected.
+
+    ``None`` where none is being collected (a call by a parameter, or a test that calls the provider directly), and
+    then every parameter is. A provider that asks (`TimeseriesValues._collect_grouped_dataset`) hands over the rows of
+    these parameters that it would have handed over with the others beside them, in the same order: the core shapes
+    only these (`shape_provider_frame`, ``only``), so any other row it hands over is dropped.
+    """
+    return _GROUPED_READ.get()
 
 
 def _cells(frame: pl.DataFrame) -> int:
@@ -206,6 +223,7 @@ def shape_provider_frame(  # noqa: C901
     dataset: DatasetModel,
     provider: str = "the provider",
     keep_source_text: bool = False,
+    only: Collection[str] | None = None,
 ) -> pl.DataFrame:
     """Make the frame a provider handed the core the long form: its columns, their order and their dtypes (GH-2627).
 
@@ -233,6 +251,11 @@ def shape_provider_frame(  # noqa: C901
             the core to write in the `raw:` token of a value they reject (`model/judge.py`). It is the column
             `source_text` of the provider's frame where it has one, else its `value` where that is a text, else null,
             and the core then writes the number as short as it goes.
+        only: keep only the rows of these parameters, by the name the metadata declares (a name in another casing is
+            matched as `_declared_parameter_names` writes it), and shape nothing of the others: a grouped dataset's
+            frame holds every parameter, of which a request asked for some (GH-4676). The rows go after the columns
+            are checked and before any is cast, so a frame the contract refuses is refused as it was; a frame that
+            holds none of them is the empty frame. ``None`` keeps every row.
 
     Returns:
         The frame with exactly the columns of `LONG_SCHEMA`, in its order and with its dtypes (and `SOURCE_TEXT` last,
@@ -248,6 +271,14 @@ def shape_provider_frame(  # noqa: C901
     if df.is_empty():
         return pl.DataFrame(schema=pl.Schema({**LONG_SCHEMA, **extra}))
     _check_provider_columns(df, provider)
+    emitted = df.get_column("parameter").cast(pl.String).unique().drop_nulls().to_list()
+    declared = declared_names_of(emitted, dataset)
+    if only is not None:
+        # the names as the metadata declares them, as the rows that remain are written below
+        asked = [name for name in emitted if declared.get(name, name) in only]
+        df = df.filter(pl.col("parameter").cast(pl.String).is_in(asked))
+        if df.is_empty():
+            return pl.DataFrame(schema=pl.Schema({**LONG_SCHEMA, **extra}))
     value = _value_as_number(df, provider)
     surplus = [column for column in df.columns if column not in LONG_SCHEMA and column != SOURCE_TEXT]
     if surplus:
@@ -257,7 +288,6 @@ def shape_provider_frame(  # noqa: C901
         "resolution": dataset.resolution.name,
         "dataset": dataset.name.lower(),
     }
-    declared = _declared_parameter_names(df, dataset)
     columns = []
     for column, dtype in LONG_SCHEMA.items():
         if column in identity:
@@ -296,10 +326,19 @@ def _declared_parameter_names(df: pl.DataFrame, dataset: DatasetModel) -> dict[s
     declared names match alike (`Ab` and `aB` declared, `AB` emitted): only the lower-cased names that occur more than
     once are left out, the rest are mapped. A name declared twice is one name.
     """
+    return declared_names_of(df.get_column("parameter").cast(pl.String).unique().drop_nulls().to_list(), dataset)
+
+
+def declared_names_of(emitted: Iterable[str], dataset: DatasetModel) -> dict[str, str]:
+    """Give each of the names ``emitted`` that is in another casing than the metadata's with the name it declares.
+
+    `_declared_parameter_names` of the names a frame holds, which a provider that leaves the parameters it does not
+    need out of a grouped dataset's tidy-up (`TimeseriesValues._collect_grouped_dataset`) asks of its own columns, so
+    that it keeps the ones the core would (GH-4676).
+    """
     declared = {parameter.name_original for parameter in dataset}
     lowered = [name.lower() for name in declared]
     by_lower = {name.lower(): name for name in declared if lowered.count(name.lower()) == 1}
-    emitted = df.get_column("parameter").cast(pl.String).unique().drop_nulls().to_list()
     return {name: by_lower[name.lower()] for name in emitted if name not in declared and name.lower() in by_lower}
 
 
@@ -1247,13 +1286,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         )
         judged = plan.judges or bool(rules) or bool(limits)
         if dataset.grouped:
-            df = self._collect_station_parameter_or_dataset(
-                station_id=station_id,
-                # a dataset marked `grouped` is collected as a whole: the provider asked for it by
-                # saying so, and the type parameter is what it said it would be handed
-                parameter_or_dataset=cast("_UnitT", dataset),
-            )
-            df = self._shape(df, station_id, dataset, keep_source_text=judged)
+            # only what is asked for and what a rule reads beside it is tidied, shaped, merged, converted and judged: a
+            # verdict on a parameter that is cut afterwards is never seen, so this is the same answer for a fraction of
+            # the work (GH-4676)
+            read = parameter_names | plan.read_beside(rules, parameter_names) if judged else parameter_names
+            df = self._collect_grouped_dataset(station_id, dataset, read)
+            df = self._shape(df, station_id, dataset, keep_source_text=judged, only=read)
         else:
             data = []
             for parameter in parameters:
@@ -1274,10 +1312,6 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # stamp. The rows of the periods a provider read are one series here, the first that has a value first (for DWD
         # the historical archive before the recent one), before any check looks at it
         if judged:
-            if dataset.grouped:
-                # a verdict on a parameter that is cut afterwards is never seen: only what is asked for and what a rule
-                # reads beside it is merged, converted and judged, which is the same answer for a fraction of the work
-                df = df.filter(pl.col("parameter").is_in(parameter_names | plan.read_beside(rules, parameter_names)))
             df = self._judge_in_canonical_units(
                 merge_duplicate_readings(df, ["parameter", "timestamp"]), station_id, dataset, plan, rules, limits
             )
@@ -1330,12 +1364,44 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             df = df.drop_nulls(subset=["value"])
         return df
 
+    def _collect_grouped_dataset(self, station_id: str, dataset: DatasetModel, read: Collection[str]) -> pl.DataFrame:
+        """Collect a dataset declared `grouped` for a station, of which only the parameters ``read`` are used (GH-4676).
+
+        ``read`` are the parameters, as the source names them, that were asked for and that a check reads beside them;
+        the core shapes no other (`shape_provider_frame`, ``only``). A provider whose tidy-up costs for each parameter
+        of the dataset may leave the others out of it: it asks `grouped_read()` inside its
+        `_collect_station_parameter_or_dataset` and hands over the same rows of the parameters that are read as it
+        would have, since a value, a flag or a warning of one must not depend on the others being there. One that
+        does not ask hands over the whole dataset, which is always right.
+        """
+        token = _GROUPED_READ.set(frozenset(read))
+        try:
+            return self._collect_station_parameter_or_dataset(
+                station_id=station_id,
+                # a dataset marked `grouped` is collected as a whole: the provider asked for it by
+                # saying so, and the type parameter is what it said it would be handed
+                parameter_or_dataset=cast("_UnitT", dataset),
+            )
+        finally:
+            _GROUPED_READ.reset(token)
+
     def _shape(
-        self, df: pl.DataFrame, station_id: str, dataset: DatasetModel, *, keep_source_text: bool = False
+        self,
+        df: pl.DataFrame,
+        station_id: str,
+        dataset: DatasetModel,
+        *,
+        keep_source_text: bool = False,
+        only: Collection[str] | None = None,
     ) -> pl.DataFrame:
         """Make the frame of one provider call the long form, by `shape_provider_frame`."""
         return shape_provider_frame(
-            df, station_id=station_id, dataset=dataset, provider=type(self).__name__, keep_source_text=keep_source_text
+            df,
+            station_id=station_id,
+            dataset=dataset,
+            provider=type(self).__name__,
+            keep_source_text=keep_source_text,
+            only=only,
         )
 
     @abstractmethod
