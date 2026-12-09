@@ -98,6 +98,7 @@ The [Quickstart](usage/quickstart.md) takes you through it step by step, with th
 - [MCP server](usage/mcp.md): the same data as tools for an assistant.
 - [For an assistant that reads](usage/mcp.md#use-the-hosted-endpoint): every page as `.md`, `/llms.txt` and `/llms-full.txt`.
 - [Settings and options](usage/settings.md): the host's settings and a request's options.
+- [Warning codes](usage/warnings.md): every code of `metadata.warnings`, what it means and what to do.
 - [Parameters](data/parameters.md): what each quantity is, and its unit.
 - [Providers at a glance](data/overview.md): who serves what, and where.
 
@@ -192,6 +193,7 @@ usage/restapi.md
 usage/mcp.md
 usage/settings.md
 usage/compact.md
+usage/warnings.md
 ```
 
 ```{toctree}

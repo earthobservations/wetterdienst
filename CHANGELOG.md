@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- The docs have a page of the warning codes, [Warning codes](https://wetterdienst.eobs.org/docs/usage/warnings)
+  (Reference): every code of `metadata.warnings` with what it means, what to do and which
+  requests and surfaces tell it, and an address of its own (`/docs/usage/warnings#timeout-partial`).
+  The page is written from a registry in the code, so a code that is told and has no entry fails a
+  test (GH-3419)
+
 ## [0.205.0] - 2026-12-09
 
 ### Changed

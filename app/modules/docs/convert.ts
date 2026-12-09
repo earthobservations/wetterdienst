@@ -9,7 +9,7 @@
 //   {autodoc2-object}    51   the Markdown griffe wrote for the object, its headings below the heading the directive stands under
 //   {note}, {warning}    10   a callout (`::note`, `::warning`; a block quote in the `.md`); `> [!NOTE]` of the README the same
 //   {include}             3   the file's text (the README from a marker, LICENSE, CHANGELOG)
-//   {parameter-glossary}, {aggregation-definitions}, {timestamp-position-definitions}, {mosmix-elements}, {provider-licenses}:
+//   {parameter-glossary}, {aggregation-definitions}, {timestamp-position-definitions}, {mosmix-elements}, {provider-licenses}, {warning-codes}:
 //                             the Markdown `docs/_gen/generate.py` wrote under that name
 //   {ref}                 2   a link to the heading that follows the `(label)=` line
 //   [text](page.md#a)   796   a link to the page's route, or to the repository where the file is outside `docs/`; `docs:page.md#a`
@@ -89,7 +89,7 @@ const ADMONITIONS: Record<string, string> = { note: 'Note', warning: 'Warning', 
 /** The callout components Nuxt UI has; the others of MyST are one of these */
 const CALLOUTS: Record<string, string> = { note: 'note', warning: 'warning', tip: 'tip', caution: 'caution', important: 'note', attention: 'warning', hint: 'tip', danger: 'caution', seealso: 'note' }
 
-const GENERATED = new Set(['parameter-glossary', 'aggregation-definitions', 'timestamp-position-definitions', 'mosmix-elements', 'provider-licenses', 'autodoc2-object'])
+const GENERATED = new Set(['parameter-glossary', 'aggregation-definitions', 'timestamp-position-definitions', 'mosmix-elements', 'provider-licenses', 'warning-codes', 'autodoc2-object'])
 
 interface Block {
   /** `{name}` of the directive, or '' for a plain fence */

@@ -334,7 +334,8 @@ what the answer is missing:
 - **`crs`** is the reference system of every position in the answer: WGS 84, longitude before latitude in
   a GeoJSON position, the elevation in metres above mean sea level.
 - **`warnings`** is what the answer is missing but did not fail on, so that a partial answer can be told
-  from a whole one. Each has a `code` that stays and a `message` that may be improved. The codes are
+  from a whole one. Each has a `code` that stays and a `message` that may be improved. Every code, what it means and what
+  to do about it is on [Warning codes](warnings.md). The codes are
   `unknown-station` (an id of `stations`, `wmo_id`, `wigos_id` or `icao_id` the network has no station for; the `station` of `issues` that DMO's product or MOSMIX-L does not cover, whose runs are then `[]`), `station-skipped` (a station with too
   few readings, by `skip_empty` and `skip_threshold`, whether `drop_nulls` is on or off), `period-not-published`
   and `period-not-narrowing` (a period that was asked for and does not apply), `elevation-unknown` (the stations of unknown

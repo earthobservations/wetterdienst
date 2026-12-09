@@ -120,7 +120,8 @@ The usual reasons:
   `drop_nulls` on or off.
 
 The `warnings` of the `metadata` block say what a partial answer is missing, see
-[response metadata](restapi.md#response-metadata).
+[response metadata](restapi.md#response-metadata). Every code, what it means and what to do about it is on
+[Warning codes](warnings.md).
 
 ## Credentials
 

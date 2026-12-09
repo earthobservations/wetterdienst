@@ -10,7 +10,7 @@ They are written here, by the functions of ``docs/_ext`` (``parameter_glossary_m
 It writes (the default is ``.docs-generated/``, which the app reads and Git ignores; nothing generated is committed)::
 
     parameter-glossary.md   aggregation-definitions.md   timestamp-position-definitions.md
-    mosmix-elements.md      provider-licenses.md
+    mosmix-elements.md      provider-licenses.md        warning-codes.md
     api/<dotted path>.md    one file for each object a page asks for
     manifest.json           what was written, for the check of the app's build
 
@@ -42,6 +42,7 @@ def generate(out: Path = DEFAULT_OUT, *, docs: Path = ROOT / "docs", src: Path =
     import mosmix_elements  # noqa: PLC0415
     import parameter_glossary  # noqa: PLC0415
     import provider_licenses  # noqa: PLC0415
+    import warning_codes_page  # noqa: PLC0415
 
     from api_reference import write_reference  # noqa: PLC0415
 
@@ -54,6 +55,7 @@ def generate(out: Path = DEFAULT_OUT, *, docs: Path = ROOT / "docs", src: Path =
         "timestamp-position-definitions": parameter_glossary.timestamp_position_definitions_markdown(),
         "mosmix-elements": mosmix_elements.mosmix_elements_markdown(),
         "provider-licenses": provider_licenses.provider_licenses_markdown(),
+        "warning-codes": warning_codes_page.warning_codes_markdown(),
     }
     # a page that came out empty is a generator that broke quietly, which a build must not ship as a page of nothing
     empty = sorted(name for name, text in pages.items() if not text.strip())

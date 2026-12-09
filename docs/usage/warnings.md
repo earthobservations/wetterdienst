@@ -1,0 +1,32 @@
+# Warning codes
+
+An answer can be partial and still be no failure: a station id the network does not have is left out, a file the provider
+could not give is missing, a request ran out of time, an MCP tool's answer was cut. The answer says so in
+`metadata.warnings`, and each warning has a `code`. This page lists every code the library tells, what it means and
+what to do about it. The groups are for finding a code, and an entry is named by its code, so `#unknown-station`
+and `#timeout-partial` are the addresses of two of them.
+
+## How a warning reaches you
+
+A warning has a `code` and a `message`, and where it is about one parameter or a few stations also `parameter` and
+`stations`. **The `code` stays**: branch on it. The `message` is a sentence that may be improved and that a
+code does not promise to word the same way twice. New codes are added as more are told, so read the ones you know and
+let the others pass.
+
+- **JSON, GeoJSON and NDJSON** (REST, MCP, the command line): the `warnings` of the `metadata` block, in the `end` line of a
+  stream. See [response metadata](restapi.md#response-metadata).
+- **Compact** (`format=compact`, and what an MCP tool answers unless asked otherwise): a line of the header for each warning.
+- **CSV and charts over REST**: no place for them, so the `X-Wetterdienst-Warnings` header has the codes, comma-separated.
+  A few codes have a header for the message too, as the entries say.
+- **Python**: a log line at level `WARNING` (some are `INFO`), and `recorded_warnings()` of
+  `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the REST API, the command
+  line and the MCP tools do. The results of `interpolate()` and `summarize()` hold no warnings.
+- **Command line**: the same log lines on stderr; `--quiet` keeps the warnings that qualify an answer.
+
+The errors of the REST API are another thing: an error has no `warnings` block, it is a problem with a `type` of its own
+and a status. They are in the table of [errors](restapi.md#errors).
+
+Each entry below says what its code means, what to do, and which requests and surfaces tell it.
+
+```{warning-codes}
+```
