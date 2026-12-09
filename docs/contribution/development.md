@@ -42,7 +42,7 @@ uv sync --all-extras --all-groups --no-group eccodes-library
 ```
 
 The BUFR tests (DWD road weather) need the ecCodes library. The command above leaves it to your system
-(`brew install eccodes`, `apt install libeccodes-dev`), and those tests skip without one. The CI
+(`brew install eccodes`, `apt install libeccodes0 libeccodes-data`), and those tests skip without one. The CI
 jobs take it from the `eccodeslib` wheel instead, through the `eccodes-library` group, which has wheels for
 x86-64 and arm64 Linux (glibc 2.28 or newer) and macOS 15 or newer only: add `--group eccodes-library` in place of the
 `--no-group` if yours is one of them. (The group exists because uv locks `eccodes` without the library, so
