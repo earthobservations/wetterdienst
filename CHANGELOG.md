@@ -20,10 +20,11 @@ Types of changes:
 
 - The error for BUFR data (DWD road weather) with no ecCodes library now tells a uv user what to
   do: `uv add "wetterdienst[bufr]"` and `uv sync --extra bufr` lock `eccodes` without the
-  library (ecmwf/eccodes-python#150), where pip installs it, so run `uv add eccodeslib` (Linux
-  with glibc 2.28 or newer, macOS 15 or newer, CPython 3.11 to 3.15) or install the system's
-  ecCodes; the message no longer names the dev package `libeccodes-dev`. Documented in the
-  quickstart and the known issues (GH-4695)
+  library (ecmwf/eccodes-python#150), where pip installs it where a wheel exists, so run
+  `uv add "eccodeslib; sys_platform != 'win32'"` (Linux with glibc 2.28 or newer, macOS 15 or
+  newer, CPython 3.11 to 3.15, not free-threaded) or install the system's ecCodes; the message no
+  longer names the dev package `libeccodes-dev`. Documented in the quickstart and the known
+  issues (GH-4695)
 
 ## [0.205.0] - 2026-12-09
 

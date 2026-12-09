@@ -73,11 +73,11 @@ def test_require_bufr_names_the_extra_and_the_library(monkeypatch: pytest.Monkey
     a uv user adds and the system packages that carry what they read with.
     """
     monkeypatch.setattr(eccodes, "bufr_is_available", lambda: False)
-    with pytest.raises(ImportError, match=r"pip install wetterdienst\[bufr\]") as excinfo:
+    with pytest.raises(ImportError, match=r"pip install \"wetterdienst\[bufr\]\"") as excinfo:
         eccodes.require_bufr("DWD road weather data")
     assert "DWD road weather data" in str(excinfo.value)
     message = str(excinfo.value)
-    assert "uv add eccodeslib" in message
+    assert "uv add \"eccodeslib; sys_platform != 'win32'\"" in message
     assert "ecmwf/eccodes-python#150" in message
     assert "libeccodes0 libeccodes-data" in message
     assert "libeccodes-dev" not in message

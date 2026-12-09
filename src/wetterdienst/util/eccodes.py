@@ -163,12 +163,13 @@ def require_bufr(what: str) -> None:
     if not bufr_is_available():
         msg = (
             f"{what} is published as BUFR, which needs eccodes and pdbufr to read: "
-            f"`pip install wetterdienst[bufr]` installs both, and the compiled eccodes library "
-            f"they decode through with them. uv does not: it locks `eccodes` without that library "
-            f"(ecmwf/eccodes-python#150), so with `uv add` or `uv sync` add it yourself, "
-            f"`uv add eccodeslib` (a wheel for Linux with glibc 2.28 or newer and macOS 15 or "
-            f"newer, CPython 3.11 to 3.15), or install the system's ecCodes, "
-            f"`apt install libeccodes0 libeccodes-data` or `brew install eccodes`."
+            f'`pip install "wetterdienst[bufr]"` installs both, and with them the compiled eccodes '
+            f"library where an `eccodeslib` wheel exists (Linux with glibc 2.28 or newer, macOS 15 or "
+            f"newer, CPython 3.11 to 3.15, not free-threaded). uv locks `eccodes` without that library "
+            f"(ecmwf/eccodes-python#150): with `uv add` or `uv sync` add it yourself, "
+            f"`uv add \"eccodeslib; sys_platform != 'win32'\"` (it then is a requirement of your "
+            f"project on Linux and macOS), or install the system's ecCodes, which any installer "
+            f"finds: `apt install libeccodes0 libeccodes-data` or `brew install eccodes`."
         )
         raise BufrReaderMissingError(msg)
 
