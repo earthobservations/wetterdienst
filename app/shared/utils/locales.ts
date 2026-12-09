@@ -1,13 +1,17 @@
-// The languages of the app (GH-4106). One table for the browser and the server: `nuxt.config.ts` hands it to
-// `@nuxtjs/i18n`, which chooses the language of the page at startup, and the server writes the head of the shell
-// in the language that choice will be (`server/utils/seoHead.ts`). `nuxt.config.ts` reads this file before Nuxt
-// exists, so it imports nothing of the app; the rule that picks a language is in `shared/utils/language.ts`.
+// The languages of the app (GH-4106, GH-4669). One table for the browser and the server: `nuxt.config.ts` hands it to
+// `@nuxtjs/i18n`, which gives every language its own URL (English unprefixed, the others `/de/...`), and the server
+// writes the head of the shell in the language of the URL (`server/utils/seoHead.ts`). `nuxt.config.ts` reads this
+// file before Nuxt exists, so it imports nothing of the app.
 
 export interface AppLocale {
-  /** The code of the locale: the value of the `wd_lang` cookie and the `lang` of `<html>` */
+  /** The code of the locale: the value of the `wd_lang` cookie and the prefix of its URLs */
   code: string
-  /** The BCP 47 tag the browser's languages are matched against, and `og:locale` is written from */
+  /** The BCP 47 tag the browser's languages are matched against, and the numbers and dates are written in */
   language: string
+  /** The BCP 47 tag of the language of the text: the `lang` of `<html>` and the `hreflang` of the page's alternates (`de-hh` is Low German, `nds`) */
+  tag: string
+  /** The value of `og:locale`: the language and the territory, with an underscore */
+  ogLocale: string
   /** The name of the language, in that language */
   name: string
   /** The file of its catalog in `i18n/locales` */
@@ -16,23 +20,26 @@ export interface AppLocale {
 
 /** The locales of the app, in the order of the language menu. */
 export const LOCALES = [
-  { code: 'de', language: 'de-DE', name: 'Deutsch', file: 'de.json' },
-  { code: 'en', language: 'en-GB', name: 'English', file: 'en.json' },
-  { code: 'fr', language: 'fr-FR', name: 'Français', file: 'fr.json' },
-  { code: 'es', language: 'es-ES', name: 'Español', file: 'es.json' },
-  { code: 'it', language: 'it-IT', name: 'Italiano', file: 'it.json' },
-  { code: 'pl', language: 'pl-PL', name: 'Polski', file: 'pl.json' },
-  { code: 'nl', language: 'nl-NL', name: 'Nederlands', file: 'nl.json' },
-  { code: 'cs', language: 'cs-CZ', name: 'Čeština', file: 'cs.json' },
-  { code: 'da', language: 'da-DK', name: 'Dansk', file: 'da.json' },
-  { code: 'lb', language: 'lb-LU', name: 'Lëtzebuergesch', file: 'lb.json' },
-  { code: 'de-hh', language: 'de-DE', name: 'Hamburgisch', file: 'de-hh.json' },
+  { code: 'de', language: 'de-DE', tag: 'de', ogLocale: 'de_DE', name: 'Deutsch', file: 'de.json' },
+  { code: 'en', language: 'en-GB', tag: 'en', ogLocale: 'en_GB', name: 'English', file: 'en.json' },
+  { code: 'fr', language: 'fr-FR', tag: 'fr', ogLocale: 'fr_FR', name: 'Français', file: 'fr.json' },
+  { code: 'es', language: 'es-ES', tag: 'es', ogLocale: 'es_ES', name: 'Español', file: 'es.json' },
+  { code: 'it', language: 'it-IT', tag: 'it', ogLocale: 'it_IT', name: 'Italiano', file: 'it.json' },
+  { code: 'pl', language: 'pl-PL', tag: 'pl', ogLocale: 'pl_PL', name: 'Polski', file: 'pl.json' },
+  { code: 'nl', language: 'nl-NL', tag: 'nl', ogLocale: 'nl_NL', name: 'Nederlands', file: 'nl.json' },
+  { code: 'cs', language: 'cs-CZ', tag: 'cs', ogLocale: 'cs_CZ', name: 'Čeština', file: 'cs.json' },
+  { code: 'da', language: 'da-DK', tag: 'da', ogLocale: 'da_DK', name: 'Dansk', file: 'da.json' },
+  { code: 'lb', language: 'lb-LU', tag: 'lb', ogLocale: 'lb_LU', name: 'Lëtzebuergesch', file: 'lb.json' },
+  { code: 'de-hh', language: 'de-DE', tag: 'nds', ogLocale: 'nds_DE', name: 'Hamburgisch', file: 'de-hh.json' },
 ] as const satisfies readonly AppLocale[]
 
 export type LocaleCode = typeof LOCALES[number]['code']
 
-/** The language of a visitor whose browser asks for none that the app has. */
-export const DEFAULT_LOCALE: LocaleCode = 'de'
+/**
+ * The language of the URLs that have no prefix: English (GH-4669). `/about` is the English page, and the `x-default` of its alternates; the other
+ * languages are prefixed (`/de/about`). Every link that was given out before the prefixes is an unprefixed one, so every one of them shows English.
+ */
+export const DEFAULT_LOCALE: LocaleCode = 'en'
 
 /** The cookie that remembers the language a visitor picked. */
 export const LANGUAGE_COOKIE = 'wd_lang'
@@ -45,4 +52,61 @@ export const LANGUAGE_COOKIE = 'wd_lang'
  */
 export function isLocaleCode(value: unknown): value is LocaleCode {
   return typeof value === 'string' && LOCALES.some(locale => locale.code === value)
+}
+
+/** The locale of a code, which `isLocaleCode` has said is one. */
+export function localeOf(code: LocaleCode): typeof LOCALES[number] {
+  return LOCALES.find(locale => locale.code === code)!
+}
+
+/**
+ * The language of a path, and the path without the prefix of that language.
+ *
+ * @param path A request path or a route's path, `/de/about` or `/about`; a query or fragment stays with the path
+ * @returns The locale of the prefix (English where there is none) and the path as the pages are listed: `/de/about` is `de` and `/about`, `/de` is `de` and `/`.
+ * A prefix is a whole first segment that names a locale (the router takes `/DE` for `/de`): `/deutsch` has none. English has no prefix: `/en/about` is no page, so it has none either.
+ */
+export function splitLocalePath(path: string): { locale: LocaleCode, path: string } {
+  if (!path.startsWith('/'))
+    return { locale: DEFAULT_LOCALE, path }
+  // the first segment ends at the next `/`, `?` or `#`
+  let end = 1
+  while (end < path.length && !'/?#'.includes(path.charAt(end)))
+    end += 1
+  // the router takes `/DE/about` for `/de/about`
+  const code = path.slice(1, end).toLowerCase()
+  if (!isLocaleCode(code) || code === DEFAULT_LOCALE)
+    return { locale: DEFAULT_LOCALE, path }
+  const rest = path.slice(end)
+  return { locale: code, path: rest === '' || !rest.startsWith('/') ? `/${rest}` : rest }
+}
+
+/**
+ * The path of a page in a language.
+ *
+ * @param locale The code of a locale
+ * @param path The path of the page without a prefix: `/about`, `/` for the home page
+ * @returns `/de/about` for German, `/about` for English; the home page of the other languages is `/de`, with no slash. A query or fragment may follow the path.
+ */
+export function localizedPath(locale: LocaleCode, path: string): string {
+  if (locale === DEFAULT_LOCALE)
+    return path
+  const bare = path.startsWith('/?') || path.startsWith('/#') ? path.slice(1) : path
+  return path === '/' ? `/${locale}` : `/${locale}${bare}`
+}
+
+/**
+ * The pages of the app that have no URL of each language: the documentation, which is English only (its text has no translation), and the widget, a
+ * frame for other sites and no page to find. Their URLs have no prefix, in every language of the page around them (GH-4669).
+ */
+const UNLOCALIZED_PATHS: readonly RegExp[] = [/^\/docs(?:[/?#]|$)/, /^\/widget(?:[/?#]|$)/]
+
+/**
+ * Whether a path is of a page that has a URL for each language.
+ *
+ * @param path A path without a prefix of a language
+ * @returns False for the documentation and the widget
+ */
+export function isLocalizedPath(path: string): boolean {
+  return !UNLOCALIZED_PATHS.some(pattern => pattern.test(path))
 }

@@ -89,8 +89,10 @@ describe('the page of a provider', () => {
     expect(text).toContain(kinds)
     expect(text).not.toContain('{')
     expect(text).not.toBe(message(locale, 'seo.description'))
-    expect(tag(head.tags, /<link rel="canonical" href="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/providers/dwd')
-    expect(tag(head.tags, /<meta property="og:url" content="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/providers/dwd')
+    // each language's page is its own canonical (GH-4669)
+    const url = `https://wetterdienst.eobs.org${locale === 'de' ? '/de' : ''}/providers/dwd`
+    expect(tag(head.tags, /<link rel="canonical" href="([^"]*)">/)).toBe(url)
+    expect(tag(head.tags, /<meta property="og:url" content="([^"]*)">/)).toBe(url)
     expect(tag(head.tags, /<meta property="og:title" content="([^"]*)">/)).toBe(head.title)
     expect(tag(head.tags, /<meta property="og:description" content="([^"]*)">/)).toBe(text)
     expect(tag(head.tags, /<meta name="twitter:title" content="([^"]*)">/)).toBe(head.title)
@@ -294,20 +296,22 @@ describe('the sitemap of the providers', () => {
   it('lists the page of each provider after the fixed pages, by its canonical URL', () => {
     const urls = locs(sitemapXml(DEFAULT_SITE_URL, providerIds(PROVIDERS)))
 
-    expect(urls).toHaveLength(SEO_ROUTES.length + PROVIDERS.length)
-    expect(urls.slice(0, SEO_ROUTES.length)).toEqual(locs(sitemapXml(DEFAULT_SITE_URL)))
-    for (const provider of PROVIDERS)
+    expect(urls).toHaveLength((SEO_ROUTES.length + PROVIDERS.length) * LOCALES.length)
+    expect(urls.slice(0, SEO_ROUTES.length * LOCALES.length)).toEqual(locs(sitemapXml(DEFAULT_SITE_URL)))
+    for (const provider of PROVIDERS) {
       expect(urls).toContain(`https://wetterdienst.eobs.org/providers/${provider.provider}`)
+      expect(urls).toContain(`https://wetterdienst.eobs.org/de/providers/${provider.provider}`)
+    }
     expect(new Set(urls).size).toBe(urls.length)
   })
 
   it('has the fixed pages where there is no list, and the address of the setting for the others', () => {
-    expect(locs(sitemapXml(DEFAULT_SITE_URL))).toHaveLength(SEO_ROUTES.length)
+    expect(locs(sitemapXml(DEFAULT_SITE_URL))).toHaveLength(SEO_ROUTES.length * LOCALES.length)
     expect(locs(sitemapXml('https://weather.example.org/', ['dwd']))).toContain('https://weather.example.org/providers/dwd')
   })
 
   it('lists no id that cannot be a path', () => {
-    expect(locs(sitemapXml(DEFAULT_SITE_URL, ['dwd', '../x', 'a b', '<b>', '', 'A']))).toHaveLength(SEO_ROUTES.length + 1)
+    expect(locs(sitemapXml(DEFAULT_SITE_URL, ['dwd', '../x', 'a b', '<b>', '', 'A']))).toHaveLength((SEO_ROUTES.length + 1) * LOCALES.length)
     expect(providerIds([...PROVIDERS, { ...PROVIDERS[0]!, provider: '../x' }])).toEqual(['dwd', 'metoffice', 'portugal_x', 'world'])
   })
 })
@@ -341,7 +345,7 @@ describe('the route of sitemap.xml', () => {
     const { body, headers } = await serve(ok, [home])
 
     expect(body).toBe(sitemapXml('https://weather.example.org', providerIds(PROVIDERS), { docs: [home] }))
-    expect(locs(body)).toHaveLength(SEO_ROUTES.length + PROVIDERS.length + 1)
+    expect(locs(body)).toHaveLength((SEO_ROUTES.length + PROVIDERS.length) * LOCALES.length + 1)
     expect(locs(body)).toContain('https://weather.example.org/providers/dwd')
     expect(headers['cache-control']).toBe('public, max-age=3600')
 
@@ -356,7 +360,7 @@ describe('the route of sitemap.xml', () => {
     const { body, headers } = await serve(down)
 
     expect(body).toBe(sitemapXml('https://weather.example.org'))
-    expect(locs(body)).toHaveLength(SEO_ROUTES.length)
+    expect(locs(body)).toHaveLength(SEO_ROUTES.length * LOCALES.length)
     expect(headers['cache-control']).toBe('public, max-age=60')
   })
 })

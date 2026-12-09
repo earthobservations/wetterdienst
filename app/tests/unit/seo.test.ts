@@ -85,12 +85,16 @@ describe('the sitemap', () => {
 
   it('lists the pages of the index by their absolute canonical URL on the host', () => {
     const urls = locs(sitemapXml(DEFAULT_SITE_URL))
-    expect(urls).toHaveLength(SEO_ROUTES.length)
+    // a page that has a URL for each language is listed for each (GH-4669)
+    expect(urls).toHaveLength(SEO_ROUTES.length * LOCALES.length)
     expect(urls).toContain('https://wetterdienst.eobs.org/')
     expect(urls).toContain('https://wetterdienst.eobs.org/explorer')
     expect(urls).toContain('https://wetterdienst.eobs.org/datenschutz')
+    expect(urls).toContain('https://wetterdienst.eobs.org/de')
+    expect(urls).toContain('https://wetterdienst.eobs.org/de/explorer')
+    expect(urls).toContain('https://wetterdienst.eobs.org/de-hh/datenschutz')
     for (const url of urls)
-      expect(url).toMatch(/^https:\/\/wetterdienst\.eobs\.org(?:\/[a-z]*)?$/)
+      expect(url).toMatch(/^https:\/\/wetterdienst\.eobs\.org(?:\/(?:de-hh|[a-z]{2}))?(?:\/[a-z]*)?$/)
   })
 
   it('lists neither the widget, nor the settings, nor an alias, nor a path of the API, of its reference or of the documentation', () => {
@@ -105,7 +109,7 @@ describe('the sitemap', () => {
 
   it('is a urlset of the sitemap protocol, and escapes nothing it has no need to', () => {
     const xml = sitemapXml(DEFAULT_SITE_URL)
-    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')).toBe(true)
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">')).toBe(true)
     expect(xml.trimEnd().endsWith('</urlset>')).toBe(true)
   })
 
@@ -120,10 +124,12 @@ describe('the sitemap', () => {
     const xml = sitemapXml('https://a"b&c\'d.example')
     const urls = locs(xml)
 
-    expect(urls[1]).toBe('https://a&quot;b&amp;c&apos;d.example/explorer')
-    // every `&` starts an entity, and the entities read back as the host
+    // the pages in the order of the list, each in English first, then in the other languages: the second page's English URL
+    const explorer = LOCALES.length
+    expect(urls[explorer]).toBe('https://a&quot;b&amp;c&apos;d.example/explorer')
+    // every `&` starts an entity, and the entities read back as the host (the alternates' `href`s too)
     expect(xml).not.toMatch(/&(?!amp;|lt;|gt;|quot;|apos;)/)
-    expect(urls[1]!.replaceAll('&quot;', '"').replaceAll('&apos;', '\'').replaceAll('&amp;', '&')).toBe('https://a"b&c\'d.example/explorer')
+    expect(urls[explorer]!.replaceAll('&quot;', '"').replaceAll('&apos;', '\'').replaceAll('&amp;', '&')).toBe('https://a"b&c\'d.example/explorer')
     expect(escapeXml('<a b="c">&\'')).toBe('&lt;a b=&quot;c&quot;&gt;&amp;&apos;')
   })
 
@@ -186,8 +192,9 @@ describe('the tags of the shell', () => {
 
     expect(head.title).toBe('Über uns - Wetterdienst')
     expect(tag(head.tags, /<meta name="description" content="([^"]*)">/)).toBe(message('de', 'seo.pages.about'))
-    expect(tag(head.tags, /<link rel="canonical" href="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/about')
-    expect(tag(head.tags, /<meta property="og:url" content="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/about')
+    // each language's page is its own canonical (GH-4669)
+    expect(tag(head.tags, /<link rel="canonical" href="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/de/about')
+    expect(tag(head.tags, /<meta property="og:url" content="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/de/about')
     expect(tag(head.tags, /<meta property="og:title" content="([^"]*)">/)).toBe('Über uns - Wetterdienst')
     expect(tag(head.tags, /<meta property="og:locale" content="([^"]*)">/)).toBe('de_DE')
     expect(tag(head.tags, /<meta property="og:image" content="([^"]*)">/)).toBe('https://wetterdienst.eobs.org/og-image.png')
@@ -349,60 +356,49 @@ describe('the plugin that writes the shell', () => {
     return { html, headers }
   }
 
-  it('answers the path with its own tags, and says that the answer depends on the cookie and the header', async () => {
-    const { html, headers } = await render('/stripes?station=1048', { acceptLanguage: 'de-DE,de;q=0.9' })
+  it('answers the path with its own tags, and sends no Vary: the answer is the URL\'s whoever asks', async () => {
+    const { html, headers } = await render('/de/stripes?station=1048', { acceptLanguage: 'fr-FR,fr;q=0.9', cookie: 'pl' })
 
     expect(html.head.join('')).toContain('<title>Klimastreifen - Wetterdienst</title>')
-    expect(html.head.join('')).toContain('<link rel="canonical" href="https://wetterdienst.eobs.org/stripes">')
+    expect(html.head.join('')).toContain('<link rel="canonical" href="https://wetterdienst.eobs.org/de/stripes">')
     expect(html.htmlAttrs).toEqual(['lang="de"'])
-    expect(headers.vary).toBe('Cookie, Accept-Language')
+    expect(headers.vary).toBeUndefined()
     expect(headers['x-robots-tag']).toBeUndefined()
   })
 
-  it('answers in English where the visitor chose it, with the instance\'s own address', async () => {
-    const { html } = await render('/', { cookie: 'en', siteUrl: 'https://weather.example.org' })
+  it('answers a URL with no prefix in English, whatever the cookie and the header say, with the instance\'s own address', async () => {
+    for (const options of [{}, { cookie: 'de' }, { acceptLanguage: 'de-DE,de;q=0.9' }, { cookie: 'fr', acceptLanguage: 'pt-BR' }, { cookie: 'xx' }, { acceptLanguage: '' }]) {
+      const { html, headers } = await render('/', { ...options, siteUrl: 'https://weather.example.org' })
 
-    expect(html.head.join('')).toContain('<title>Wetterdienst – open weather and climate data from national weather services</title>')
-    expect(html.head.join('')).toContain('<link rel="canonical" href="https://weather.example.org/">')
-    expect(html.htmlAttrs).toEqual(['lang="en"'])
-  })
-
-  it('answers in English for a request with no header, as a crawler sends, and in German for a language the app has none of', async () => {
-    const english = await render('/about', { acceptLanguage: 'en-GB,en;q=0.9,de;q=0.8' })
-    const none = await render('/about')
-    const unsupported = await render('/about', { acceptLanguage: 'pt-BR,pt;q=0.9' })
-    const german = await render('/about', { acceptLanguage: 'de-DE,de;q=0.9,en;q=0.8' })
-
-    expect(english.html.htmlAttrs).toEqual(['lang="en"'])
-    expect(english.html.head.join('')).toContain('<title>About - Wetterdienst</title>')
-    expect(english.html.bodyPrepend.join('')).toContain(`<p>${message('en', 'seo.pages.about')}</p>`)
-    expect(english.html.head.join('')).toContain('<meta property="og:locale" content="en_GB">')
-    // a crawler sends no header, and the page it renders is English
-    expect(none.html.htmlAttrs).toEqual(['lang="en"'])
-    expect(none.html.head.join('')).toContain('<title>About - Wetterdienst</title>')
-    expect((await render('/about', { acceptLanguage: '' })).html.htmlAttrs).toEqual(['lang="en"'])
-    for (const { html } of [unsupported, german]) {
-      expect(html.htmlAttrs).toEqual(['lang="de"'])
-      expect(html.head.join('')).toContain('<title>Über uns - Wetterdienst</title>')
-      expect(html.head.join('')).toContain('<meta property="og:locale" content="de_DE">')
+      expect(html.head.join('')).toContain('<title>Wetterdienst – open weather and climate data from national weather services</title>')
+      expect(html.head.join('')).toContain('<link rel="canonical" href="https://weather.example.org/">')
+      expect(html.head.join('')).toContain('<link rel="alternate" hreflang="x-default" href="https://weather.example.org/">')
+      expect(html.head.join('')).toContain('<meta property="og:locale" content="en_GB">')
+      expect(html.htmlAttrs).toEqual(['lang="en"'])
+      expect(headers.vary, JSON.stringify(options)).toBeUndefined()
     }
   })
 
-  it('answers in the language of the cookie over the header, and ignores a cookie that is no language of the app', async () => {
-    const french = await render('/about', { cookie: 'fr', acceptLanguage: 'en-GB' })
-    const hamburg = await render('/about', { cookie: 'de-hh' })
-    const germanCookie = await render('/about', { cookie: 'de' })
-    const unsupportedCookie = await render('/about', { cookie: 'fr', acceptLanguage: 'pt-BR' })
-    const stale = await render('/about', { cookie: 'xx', acceptLanguage: 'en-GB' })
+  it('answers every language in its own: the title, the text, `lang`, `og:locale` and the canonical link of the URL', async () => {
+    for (const { code, tag: lang, ogLocale } of LOCALES) {
+      const path = code === 'en' ? '/about' : `/${code}/about`
+      // the header of a browser that asks for another language, and the cookie of one that picked another: neither is read
+      const { html } = await render(path, { acceptLanguage: code === 'fr' ? 'pl' : 'fr', cookie: code === 'pl' ? 'cs' : 'pl' })
+      const head = html.head.join('')
 
-    expect(french.html.htmlAttrs).toEqual(['lang="fr"'])
-    expect(french.html.head.join('')).toContain(`<title>${message('fr', 'about.title')} - Wetterdienst</title>`)
-    expect(hamburg.html.htmlAttrs).toEqual(['lang="de-hh"'])
-    expect(hamburg.html.head.join('')).toContain('<meta property="og:locale" content="de_DE">')
-    expect(stale.html.htmlAttrs).toEqual(['lang="en"'])
-    // the cookie beats the English of no header, and the German of a language that is none of the app's
-    expect(germanCookie.html.htmlAttrs).toEqual(['lang="de"'])
-    expect(unsupportedCookie.html.htmlAttrs).toEqual(['lang="fr"'])
+      expect(html.htmlAttrs, code).toEqual([`lang="${lang}"`])
+      expect(head, code).toContain(`<title>${message(code, 'about.title')} - Wetterdienst</title>`)
+      expect(head, code).toContain(`<meta property="og:locale" content="${ogLocale}">`)
+      expect(head, code).toContain(`<link rel="canonical" href="https://wetterdienst.eobs.org${path}">`)
+      expect(html.bodyPrepend.join(''), code).toContain(`<p>${message(code, 'seo.pages.about')}</p>`)
+    }
+  })
+
+  it('has no page of another language than English for the documentation', async () => {
+    const { html } = await render('/de/docs/usage/python-api')
+
+    expect(html.head.join('')).not.toContain('rel="canonical"')
+    expect(html.head.join('')).not.toContain('hreflang')
   })
 
   it('asks, by header as well, for the widget to be left out of the index', async () => {
