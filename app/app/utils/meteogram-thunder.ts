@@ -2,7 +2,7 @@
  * The thunderstorm band of the forecast (GH-4090): the hours in which MOSMIX gives a thunderstorm a probability worth showing.
  *
  * The element is `wwT` (`probability_thunder_last_1h`): the probability, in whole percent, that a thunderstorm occurs within the hour
- * before the stamp, given for every hour of MOSMIX-L from +1 h to +247 h (measured on the runs of 2026-11-17, `docs/_ext/mosmix_cadence.py`
+ * before the stamp, given for every hour of MOSMIX-L from +1 h to +247 h (measured on the runs of 2026-11-17, `docs/_gen/mosmix_cadence.py`
  * in the backend). It does not thin out late in the run, as the 6, 12 and 24 h probabilities (`wwT6`, `wwTh`, `wwTd`) do: `wwT6` goes from
  * hourly to every third hour at some stations, `wwTh` is given every 6 hours and `wwTd` every 12. It does not fall to a zero tail, as the
  * hourly rain amount does (GH-4175), either: its values stay a real probability to the last step. So the band is drawn from the hourly
