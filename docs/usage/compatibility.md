@@ -106,6 +106,11 @@ These may change in a minor or a patch release, with a changelog entry where a c
   removed in a minor release, announced as **Breaking** (see [Which release a break takes](#which-release-a-break-takes));
   any other removal is a break;
 - the values: a reading is what the provider published; a provider that revises its data revises the answer;
+- whether a `values` or `statistics` request that runs out of time is a 504 or an [answer in
+  part](restapi.md#an-answer-in-part) (a 200 with the stations read and a `timeout-partial` warning): it depends on the
+  timing of the stations, and a client must read `metadata.warnings` before it takes an answer for the whole one (the
+  maintainers' decision of 2026-12-09: on by default, not Breaking; the 504 is still what a request that read no station
+  gets);
 - the compact format (`format=compact`, `to_compact`, see [Compact format](compact.md)): its keys, its columns and
   the text of its notes. The first line names `wetterdienst-compact/1`; a key or a column that is renamed raises the
   version, one that is added does not, and a reader ignores what it does not know. The `format` value `compact`

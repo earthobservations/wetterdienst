@@ -21,6 +21,14 @@ work and answers nothing: whoever set it has answered already.
   exception before the middleware's timer fires, and the answer would be the 500 of that exception and not the 504.
 - **`BaseException`**, as `asyncio.CancelledError` is: the many `except Exception` of providers, retries and
   fallbacks that turn a failure into a skipped file or a warning must not turn the end of the work into either.
+- **A deadline before the timeout, for an answer in part (GH-4676).** The same `Cancellation` carries the instant by
+  which a request that holds its whole answer in one body should be done reading (`answer_within`: the timeout less a
+  margin, `answer_margin`), and a handler that can answer with what it has read opts in (`partial_answers`). Where both
+  are there, the walk over the stations asks `answer_is_due` between two stations and, if it is, stops and tells what is
+  left (`timeout-partial`) instead of reading on into the 504. The opt-in is the handler's: a stream, which answers as
+  it reads and holds its own timeout between chunks, never sets it, and neither do Python and the command line, which
+  have no `Cancellation` at all. The clock is `now`, which a test replaces; the middleware's own timer is the event
+  loop's and does not read it.
 - **Never in the middle of a file.** The checks are at the start of a step, never inside a download, a cache write or
   while the lock file of the cache is held, so a download in hand is finished and a cache is never left half written.
 """
@@ -28,6 +36,7 @@ work and answers nothing: whoever set it has answered already.
 from __future__ import annotations
 
 import contextvars
+import time
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
@@ -39,14 +48,50 @@ class WorkAbandoned(BaseException):
     """The answer of the request this work was for is gone: stop, and do not answer."""
 
 
-class Cancellation:
-    """Whether the answer of a request is gone, and why: set once, by whoever answered or saw the client leave."""
+def now() -> float:
+    """Read the clock the deadline of a request is held to, in seconds (monotonic); a test replaces this one."""
+    return time.monotonic()
 
-    __slots__ = ("_reason",)
+
+#: the least time left for building and sending an answer from what was read, and the share of the timeout that is kept
+#: for it where that is more: 5 seconds, or a tenth of the timeout (6 seconds of the 60 that are the default)
+_MARGIN_SECONDS = 5.0
+_MARGIN_SHARE = 0.1
+
+
+def answer_margin(seconds: float) -> float:
+    """Give the time before the timeout at which a request stops reading to answer with what it has: half at most."""
+    return min(max(_MARGIN_SECONDS, seconds * _MARGIN_SHARE), seconds / 2)
+
+
+class Cancellation:
+    """Whether the answer of a request is gone, and why: set once, by whoever answered or saw the client leave.
+
+    It also holds the deadline of an answer in part (`answer_within`), which is no reason to end the work: the work
+    that asks about it ends by itself, with what it has.
+    """
+
+    __slots__ = ("_answer_by", "_limit", "_reason")
 
     def __init__(self) -> None:
         """Make one that has not been set."""
         self._reason: str | None = None
+        self._answer_by: float | None = None
+        self._limit: float | None = None
+
+    def answer_within(self, seconds: float) -> None:
+        """Hold the request to `seconds` from now: it is due to answer `answer_margin(seconds)` before they are over."""
+        self._limit = seconds
+        self._answer_by = now() + seconds - answer_margin(seconds)
+
+    @property
+    def limit(self) -> float | None:
+        """Give the seconds the request is held to, None where it is held to none."""
+        return self._limit
+
+    def answer_is_due(self) -> bool:
+        """Tell whether the time to answer with what has been read is here."""
+        return self._answer_by is not None and now() >= self._answer_by
 
     def set(self, reason: str) -> None:
         """End the work, for `reason` (`timeout`, `client-left`, ...); the first reason stays."""
@@ -83,6 +128,31 @@ def check() -> None:
     cancellation = _CURRENT.get()
     if cancellation is not None:
         cancellation.check()
+
+
+_PARTIAL: contextvars.ContextVar[bool] = contextvars.ContextVar("wetterdienst_partial_answers", default=False)
+
+
+def answer_is_due() -> float | None:
+    """Give the timeout in seconds if this runs for a request that may answer in part and is due to, else None.
+
+    The walk over the stations asks it between two stations (GH-4676). A request that has not opted in
+    (`partial_answers`), the library and the command line have no deadline, and get None.
+    """
+    cancellation = _CURRENT.get()
+    if cancellation is None or not _PARTIAL.get() or not cancellation.answer_is_due():
+        return None
+    return cancellation.limit
+
+
+@contextmanager
+def partial_answers() -> Iterator[None]:
+    """Let the walk inside answer with what it has read when the time of the request is nearly over (GH-4676)."""
+    token = _PARTIAL.set(True)
+    try:
+        yield
+    finally:
+        _PARTIAL.reset(token)
 
 
 @contextmanager

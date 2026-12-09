@@ -452,8 +452,11 @@ what the answer is missing:
   forecast network without a `timestamp`, or with one of whole days around now, starts at the current
   hour; its message names the `timestamp` window of the
   hours left out, see [A forecast starts at now](mcp.md#a-forecast-starts-at-now). The REST API, the command line and
-  Python answer the whole run). Codes are added as more are told; a client reads the ones it
-  knows.
+  Python answer the whole run) and `timeout-partial` (a `values` or `statistics` request ran out of time and is answered
+  with the stations it read instead of a 504: how many of how many were read, and the exact `stations=` to ask next, in
+  place of the selection of the request where it named none by `stations`; a CSV and a chart have it in the header
+  `X-Wetterdienst-Timeout-Partial`; see [An answer in part](#an-answer-in-part)). Codes are added as more are told; a
+  client reads the ones it knows.
 
   `source-data-left-out` is how `interpolate` and `summarize` say that source data was left out of the estimate: one
   warning for the answer, with the causes and how many of the stations read, never one for each station. They read the
@@ -732,6 +735,7 @@ A format with no body to put the block in carries the same in headers, and so do
 | `X-Wetterdienst-Warnings` | the `code` of each warning, comma-separated; left out without warnings |
 | `X-Wetterdienst-Truncated` | the message of the `answer-truncated` warning of an MCP tool's answer; left out otherwise |
 | `X-Wetterdienst-Forecast-From-Now` | the message of the `forecast-from-now` warning of an MCP tool's forecast answer; left out otherwise |
+| `X-Wetterdienst-Timeout-Partial` | the message of the `timeout-partial` warning of an answer in part, with the `stations=` to ask next, cut to about 1,000 characters over HTTP (the first stations, how many more, and where the rest is: the answer's warning, or, for a CSV and a chart, which have none, the same request as `json`); a tool is given it whole; left out otherwise |
 | `X-Wetterdienst-Elevation`, `X-Wetterdienst-Elevation-Corrected` | `request.elevation` and `request.elevation_corrected` (comma-separated) of `interpolate` and `summarize`; each left out where it is `null` or empty |
 
 A text with more than ASCII in it (a credit line such as "© Météo-France"), or a character a header cannot
@@ -1524,7 +1528,8 @@ it is held to `rows` for what it reads, as it was, and a stream does not help it
 exception: it sends the rows as they are read and holds none, so it may match as many rows as `stream_rows` allows; add
 a `sort` and it is held to `rows` like the body of `json`. `max_rows` alone does not raise what may be read: the request
 is read as it was. The number of stations and the timeout hold as they do for every request: a request the timeout ends
-is a 504 and its walk stops at the station in hand, the rows it held are freed and its place of the cap is free again
+before it has read a station is a 504, and one that has is usually [answered in part](#an-answer-in-part) with the best
+of the stations read (not where a station outlasts the timeout); its walk stops at the station in hand, the rows it held are freed and its place of the cap is free again
 (the rows chosen are not made for nobody). The estimate of rows, and the stations, are those of the request without
 options.
 
@@ -2137,7 +2142,9 @@ asks for a closed window of the `historical` period, and decides how old it may 
 
 A request has to be answered within a timeout, `WD_RESTAPI_TIMEOUT` (`restapi_timeout`, in seconds), 60 by
 default, `0` for none. It holds for the routes under `/api` until the response begins; one that has not by then is a
-504 problem of the kind `request-timeout` with `Retry-After`. A stream may run for longer: the timeout holds
+504 problem of the kind `request-timeout` with `Retry-After`, except that a `values` or `statistics` request that has
+read a station is usually [answered in part](#an-answer-in-part) a margin before (not where a station outlasts the
+timeout). A stream may run for longer: the timeout holds
 between two of its chunks, and a chunk that takes longer ends the stream with an `error` line of that kind (CSV: the
 connection is cut).
 
@@ -2157,6 +2164,66 @@ A stream whose client has gone stops in the same way, and so does one that a chu
 with `WD_RESTAPI_TIMEOUT=0` holds a stream to no time: it ends when it is read to the end or when its client leaves.
 Nothing of this is seen by Python or the command line, which have no timeout, and a request that ends in time is the
 answer it was.
+
+### An answer in part
+
+A `values` or `statistics` request that holds its whole answer in one body (`json`, `geojson`, `compact`, the charts, a
+`csv` or `ndjson` of a tool, and a `csv` or `ndjson` whose `sort` or `first` needs every station read first) does not
+wait for the 504 where it has read some stations. A margin before the timeout, the larger of 5 seconds and a tenth of it
+(6 of the 60 seconds by default, at most half of it), the walk stops at the next station it would begin, and the
+request is a **200** with the rows of the stations read and the warning `timeout-partial`. Reading ends at a station, so
+the answer is usually sent in time; it is not promised. The deadline is looked at between stations only: a station that
+begins just before the margin and takes longer than what is left, or an answer that is slow to build (many rows, a
+chart), still ends in the 504, with no answer in part. Whether a request that runs out of time is a 504 or an answer in
+part depends on the timing of its stations and is not something to rely on.
+
+The warning says how many of how many stations were read, and names the stations that were not as the `stations=` that
+asks for them next, in the order of the walk (the order of the station list), as many as one request may name (the
+`restapi_max_stations` limit, at most 200) and how many follow if there are more:
+
+```json
+{
+  "code": "timeout-partial",
+  "message": "The request ran out of time (the server answers within 60 seconds), so this answer is partial: 3 of 8 stations were read and it holds what they returned. 5 stations were not read: ask for them next with stations=00003,00004,00005,00006,00007.",
+  "stations": ["00003", "00004", "00005", "00006", "00007"]
+}
+```
+
+In the compact text it is the header line `# warning timeout-partial: ...`; a `csv` and a chart have it in the header
+`X-Wetterdienst-Timeout-Partial` (about 1,000 characters at most: the first stations and how many more, and, since they
+have no block that names them all, to ask for `json`; an answer with a block has the warning whole), and an MCP tool in
+the sentence before a `csv` or `ndjson`, whole, whatever the number of stations. Ask for the stations the
+warning names in a request of their own, and the stations downloaded are cached, so it is likely to be faster.
+
+- **`stations` replaces the selection.** A request takes one selection of stations, so the ask uses `stations` *in place
+  of* a `rank` with `latitude` and `longitude`, a `name`, a box, a `distance`, `region`, `all` or a WMO, WIGOS or ICAO
+  id: the warning names the one to drop, and the other options stay as they were. A request that named `stations`
+  keeps them.
+- **A `rank` asks for the N nearest stations *with values***, so the stations that fill its places are not known, and
+  the warning gives no total: it says how many places were filled and names the next candidates, nearest first, as many
+  as there are places left. They may fill fewer, since a candidate without values in the window does not count; ask
+  again from the warning of that answer.
+- **`sort`, `first` and `by`** that choose rows across stations (`by` without `station_id`, or a `sort` with `max_rows`)
+  give the best of the stations read, which a station not read may beat, and the warning says so. A `first` of each
+  station is the station's own and needs no such word. The groups of `statistics` are those of the stations read; a
+  ranking of them across stations (`per=none`) is said to be the stations read's, and the counts of `metadata.search`
+  are of the stations read.
+- **What the stations read have to say stands**: `file-skipped`, `source-fallback`, `other-window-left-out`,
+  `window-not-closed`, and `station-without-rows` for a named station that was read and returned nothing, or whose list
+  begins after the window. What only a walk read to its end can say is not said: `parameter-without-rows`,
+  `no-station-read`, and `station-without-rows` for a station not read: the stations not read may hold the rows, and the
+  warning names them.
+- **The 504 stays for a request that has read no station by then**: a deadline that comes during the first station is not
+  an answer, so the first station is read to its end, or the timeout is the 504 of [above](#timeout). A server with
+  `WD_RESTAPI_TIMEOUT=0` has no deadline.
+- **Not covered**: a stream (`csv` and `ndjson` without `sort` or `first`) sends what it has read as it reads and holds
+  the timeout between its chunks; `interpolate` and `summarize`, whose answer is an estimate from the stations nearest a
+  point, which a part of the stations would change without saying which stations were left (they stay a 504, with the
+  advice of a shorter window or fewer parameters); Python and the command line, which have no timeout and so no
+  deadline.
+
+A client that read a 504 as "nothing was read" now reads a 200 first: check `metadata.warnings` for `timeout-partial`
+(or the header `X-Wetterdienst-Warnings`) before taking an answer for the whole one.
 
 ### Concurrency
 

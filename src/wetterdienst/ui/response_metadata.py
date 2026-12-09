@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from wetterdienst.metadata.parameter_table import PARAMETERS, Aggregation
 from wetterdienst.model.metadata import TimestampPosition, quality_flags_of
+from wetterdienst.model.partial_answer import header_note
 from wetterdienst.model.processing_note import STATION_IDS_NOTE, processing_note
 from wetterdienst.model.quality_legend import (
     QualityCode,
@@ -50,6 +51,7 @@ from wetterdienst.util.datetime import format_timestamp
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,
     FORECAST_FROM_NOW,
+    TIMEOUT_PARTIAL,
     ResponseWarning,
     recorded_warnings,
 )
@@ -1177,11 +1179,16 @@ def _elevation_headers(metadata: ResponseMetadata) -> dict[str, str]:
     return headers
 
 
-def response_headers(metadata: ResponseMetadata) -> Mapping[str, str]:
+def response_headers(
+    metadata: ResponseMetadata, *, for_tool: bool = False, has_block: bool = True
+) -> Mapping[str, str]:
     """Give the headers that say the same as the block, for the formats that have no body to put it in.
 
     Text that may carry more than ASCII is percent-encoded UTF-8, which a client reads back with
     `urllib.parse.unquote`. `Link` points at the licence, as RFC 8288's `license` relation does.
+
+    `for_tool` is an MCP tool's request, whose headers are read in process and never sent: the note of an answer in part
+    is whole there, where over HTTP it is cut (`has_block` says whether the answer has the block that has it whole).
     """
     provider = metadata.provider
     headers = {
@@ -1211,14 +1218,28 @@ def response_headers(metadata: ResponseMetadata) -> Mapping[str, str]:
     headers["X-Wetterdienst-Processing"] = _header_text(metadata.processing_note)
     if metadata.warnings:
         headers["X-Wetterdienst-Warnings"] = ", ".join(dict.fromkeys(w["code"] for w in metadata.warnings))
-    # the note of a tool's answer that was cut (GH-4022): a CSV has no block to carry it, and a client that reads
-    # none of the body finds it here
-    if truncated := next((w["message"] for w in metadata.warnings if w["code"] == ANSWER_TRUNCATED), None):
-        headers["X-Wetterdienst-Truncated"] = _header_text(truncated)
-    # the same for a forecast answer that starts at now (GH-4025)
-    if started := next((w["message"] for w in metadata.warnings if w["code"] == FORECAST_FROM_NOW), None):
-        headers["X-Wetterdienst-Forecast-From-Now"] = _header_text(started)
-    return headers | _elevation_headers(metadata)
+    return headers | _note_headers(metadata, for_tool=for_tool, has_block=has_block) | _elevation_headers(metadata)
+
+
+def _note_headers(metadata: ResponseMetadata, *, for_tool: bool, has_block: bool) -> dict[str, str]:
+    """Write the notes of an answer that a CSV has no block to carry, and a client that reads no body finds here.
+
+    The note of a tool's answer that was cut (GH-4022), of a forecast answer that starts at now (GH-4025) and of a
+    request that ran out of time and is answered with the stations it read, which names the next ask (GH-4676).
+    """
+    headers = {}
+    for code, name in (
+        (ANSWER_TRUNCATED, "X-Wetterdienst-Truncated"),
+        (FORECAST_FROM_NOW, "X-Wetterdienst-Forecast-From-Now"),
+        (TIMEOUT_PARTIAL, "X-Wetterdienst-Timeout-Partial"),
+    ):
+        if warning := next((w for w in metadata.warnings if w["code"] == code), None):
+            note = warning["message"]
+            if code == TIMEOUT_PARTIAL:
+                # the stations to ask next can be 200: the header names the first and says where the rest is
+                note = note if for_tool else header_note(note, warning.get("stations") or [], has_block=has_block)
+            headers[name] = _header_text(note)
+    return headers
 
 
 def catalogue_headers(metadata: CatalogueMetadata) -> Mapping[str, str]:

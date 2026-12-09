@@ -24,8 +24,12 @@ The request id, the host check, the cap on requests served at once, the request 
   cancelled), and the walk over the stations ends at the next station, file or listing it would begin, so the slot is
   back within the time of the station in hand and what had been fetched by then is cached for the retry. A single
   download, the parse of a file and the readings of one station are not cut. So the cap bounds the threads, which a
-  timeout alone does not. Once the response has begun, the middleware leaves it alone: a streamed answer holds the
-  timeout between its chunks itself, and ends its work when it times out or its client has gone (`ui.streaming`).
+  timeout alone does not. A `values` or `statistics` request that holds its whole answer in one body does not wait
+  for the 504 where it has read some stations: a margin before the timeout (`answer_margin`) the walk stops at the
+  next station and the answer is what was read, with the `timeout-partial` warning (GH-4676); the 504 stays for a
+  request that has read no station by then. Once the response has begun, the middleware leaves it alone: a streamed
+  answer holds the timeout between its chunks itself, and ends its work when it times out or its client has gone
+  (`ui.streaming`).
 - **`X-Content-Type-Options: nosniff`** is sent with every response, a problem's included (`ui.problems`), unless the
   response has the header already, so that it is not sent twice (GH-3349). A `Content-Security-Policy` is not sent
   here: the answers that carry one set it themselves (`ui.restapi`).
@@ -252,6 +256,10 @@ class RequestContextMiddleware:
         from wetterdienst.ui.mcp import is_tool_request  # noqa: PLC0415
 
         scope = exchange.scope
+        if seconds is not None:
+            # a handler that holds its answer in one body and may answer in part (`util.cancellation.partial_answers`)
+            # stops reading a margin before the 504, with what it has (GH-4676)
+            exchange.cancellation.answer_within(seconds)
         # the task copies the context it is made in: the work of the request, in the threads it starts, sees the
         # cancellation of this request and of no other
         with cancellable(exchange.cancellation):

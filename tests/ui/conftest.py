@@ -24,6 +24,18 @@ def _forget_auth_probes() -> Generator[None]:
     core._auth_probes.clear()  # noqa: SLF001
 
 
+@pytest.fixture(autouse=True)
+def _no_deadline_by_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stop the clock of the deadline of a request that may answer in part (`util.cancellation.now`, GH-4676).
+
+    The tests that put a request through the middleware with a timeout of a few tenths of a second mean the 504 and the
+    walk that stops at it: a deadline a margin before it would be due on a slow runner, and the answer would be one in
+    part. With the clock at a standstill it is never due; a test of the answer in part moves it itself
+    (`test_partial_answer.py`), by what the stations it reads take.
+    """
+    monkeypatch.setattr("wetterdienst.util.cancellation.now", lambda: 0.0)
+
+
 _CHARTS_SWITCHED_ON = pytest.StashKey[bool]()
 #: what the host's environment says of the setting before any test, which a test of the command line must find as it is
 AMBIENT_PLOTTING = os.environ.get("WD_RESTAPI_PLOTTING")
