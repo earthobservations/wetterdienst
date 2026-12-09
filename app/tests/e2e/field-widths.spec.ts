@@ -4,7 +4,7 @@ import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // The selection fields of the tools are as wide as the content of their card (GH-4698): the Data card of the Explorer and of the
-// Station history had its fields inside a `UContainer`, a page-level box with its own side padding (16 px, 32 px from 1024 px), on
+// Station history had its fields inside a `UContainer`, a page-level box with its own side padding (16 px, 24 px from 640 px, 32 px from 1024 px), on
 // top of the card's, so they were narrower than those of the Forecast and the Climate stripes. The API is answered by the mock
 // backend, so the spec needs nothing but the app.
 
@@ -19,7 +19,9 @@ gotoWaitsForHydration(test)
  */
 function measure(field: Locator) {
   return field.evaluate((element) => {
-    const body = element.closest('[data-slot="body"]') as HTMLElement
+    const body = element.closest<HTMLElement>('[data-slot="body"]')
+    if (!body)
+      throw new Error('the field is not inside the body of a card')
     const style = getComputedStyle(body)
     const box = body.getBoundingClientRect()
     const field = element.getBoundingClientRect()
@@ -36,7 +38,7 @@ const TOOLS = [
   { name: 'Station history', path: '/history', field: (page: Page) => page.getByRole('combobox', { name: 'Provider' }) },
 ]
 
-for (const viewport of [{ name: 'phone', width: 390, height: 900 }, { name: 'desktop', width: 1280, height: 900 }]) {
+for (const viewport of [{ name: 'phone', width: 390, height: 900 }, { name: 'tablet', width: 800, height: 900 }, { name: 'desktop', width: 1280, height: 900 }]) {
   test.describe(`at ${viewport.name} width (${viewport.width} px)`, () => {
     test.use({ viewport })
 
