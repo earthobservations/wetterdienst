@@ -789,8 +789,6 @@
     "title": "Wedderutsicht",
     "subtitle": "DWD-MOSMIX-Utsicht – Temperatur, Nedderslag un Wind",
     "aboutButton": "Över de Utsicht",
-    "aboutText1": "De Utsicht wiest een mehrdaagsche Wedderprognose ut DWD MOSMIX – een statistisch Verfahren, dat de Utgaven numerische Weddermodelle mit Stationsbeobachten kombineert un so kalibreerte stünnlich Utsichten för över 5000 Oorten in Düütschland un op de ganze Welt maakt.",
-    "aboutText2": "Dat Diagramm wiest Temperatur un Daupunkt, Windgauheit un Bööen mit Windfahnen, na Phaas klassifizeerten Nedderslag (Regen / Mix / Snee), Bewölkung na Hööchd un den Luftdruck. Dag-/Nachtbänner ergeevt sik ut de geografische Laag vun de Station. Söök di een DWD-Station na Naam oder ID ut, denn warrt de Utsicht laadt.",
     "warningsNote": "Wedderwarnungen: blots för Düütschland, vun den DWD",
     "selectStation": "Station utsöken",
     "loading": "MOSMIX-Utsicht laadt …",
@@ -977,12 +975,6 @@
     "title": "Klimastrepen",
     "subtitle": "Langfristige Klimatrends as Wärm-/Köölstrepen wiesen",
     "aboutButton": "Över Klimastrepen",
-    "aboutText1": "Klimastrepen (ok Wärmstrepen nöömt) sünd een Datenvisualisatschoon, de den langfristigen Anstieg vun de Temperaturen vermiddelt. Jeder Streep steiht för de Dörchsnittstemperatur vun een Johr – Blau för köhlere, Root för wärmere Johren.",
-    "aboutText2": "De Dorstellen is vun den Klimaforscher Ed Hawkins entwickelt worrn un is to een bekannt Sinnbild vun'n Klimawannel worrn. Dit Warktüüg bruukt Daten vun'n Düütschen Wedderdeenst (DWD) un, op de ganze Welt, vun NOAA GHCN daily.",
-    "aboutGhcn": "Ok Stationen vun NOAA GHCN daily op de ganze Welt hebbt Klimastrepen. Ehr Johren warrt na de WMO-Regeln ut de Dagweerten maakt: Een Maand tellt mit höchstens 10 fehlen Dag, een Johr bruukt all 12 Maanden, un een Johr, dat de Regeln nich schafft, bliift een Lück. De Temperatur vun een Dag is de Mitt ut Hööchst- un Minnstweert, keen 24-Stünnen-Middel, un se warrt för jeden Dag vun de Reeg bruukt: För de Anomalien telt een gliekbliewende Methood mehr as de Genauigkeit vun den enkelten Dag, denn een gliekbliewend Afwieken glieckt sik gegen den egen Bezugsweert vun de Station ut, wiel een Methoodenwessel as falschen Sprung to sehn wöör. Bloots een Station ahn Dag mit beide Weerten bruukt dat Dagsmiddel (TAVG).",
-    "aboutText3": "So warrt de Klören utsöcht: Dat Middel vun 1971–2000 is de Mitt vun de Skala, de ±2,6 Standardafwieken (utrekent ut 1901–2000) in 16 Klören umfaat, een för elk 0,325 Standardafwieken (Methood vun Ed Hawkins). Hett een Station in een vun disse Tietrüüm to wenig Johren, warrt ehr Middel oder ehr Standardafwieken an Steed dorvun ut ehr heele Tietreeg nahmen, wat de Reeg ünner dat Diagramm seggt. De Klören warrt ut de heele Tietreeg vun de Station utrekent, nich ut de wiesten Johren; een Johr behölt also sien Klöör, wat för Johren ok wiest warrt.",
-    "aboutColumns": "In de Tabell fatt de Klass de 16 Klören vun de Skala, een för elk 0,325 Standardafwieken, in fief Gruppen tosamen, vun veel köhler bit veel wärmer (bi Nedderslag vun veel dröger bit veel natter). De Afwieken is de Afstand to dat Middel in de Eenheit vun den Weert.",
-    "aboutText4": "Balken tekent de sülvigen Johren as Balken: De Hööch vun elk Balken is de Afwieken vun dat Johr vun dat Middel vun de Bezugstiet, in de Klöör vun sien Streep. Balken mit Skaal packt een Achs för disse Afwieken in de Eenheit vun de Weerten un een Johrachs dorto. Tabell list elk Johr mit Weert, Afwieken un Klass op un kann as CSV-Datei spiekert warrn.",
     "type": "Wedderelement",
     "source": "Datenquell",
     "sourceDwd": "DWD, Johrweerten",
@@ -1082,19 +1074,6 @@
     "title": "Explorer",
     "subtitle": "Stationen un Meetdaten interaktiv dörkieken",
     "aboutButton": "Över den Explorer",
-    "aboutIntro": "De Explorer is een interaktive Böverfläch, um Wedderstationen to entdecken un Meetdaten aftoropen – ganz ahn Programmeren. Söök di Stationen op de Kaart ut, leg Parameter un Tietrüüm fast un kiek di de Ergebnisse in de Vörschau an. Dat gifft dree Modi: Station (Meetweerten vun utsöchte Stationen), Interpolatschoon (Weerten för een Oort schätten) un Tosamenfaat (aggregeerte Statistiken för een Rebeet oder een Oort).",
-    "workflowTitle": "Grundlegen Afloop",
-    "workflow1": "Söök di een Anbeder (Datenquell) un een Nettwark ut.",
-    "workflow2": "Söök Oplösung un Datensatz ut un dornah een oder mehr Parameter.",
-    "workflow3": "Wessel twüschen de Modi un söök Stationen op de Kaart ut – oder giff een Oort för Interpolatschoon/Tosamenfaat in.",
-    "workflow4": "Giff bi Bedarf een Tietruum an (Interpolatschoon, Tosamenfaat oder Daten mit hööge Oplösung).",
-    "workflow5": "Maak de Datenansicht apen, um Ergebnisse to pröven, Statistiken to sehn un to exporteren.",
-    "tipsTitle": "Tipps & Grenzen",
-    "tip1": "Hööge Oplösungen (1/5/10 Minuten) maakt väl Weerten – grenz den Tietruum in, dormit de Afraag överschaubor blifft.",
-    "tip2": "Över de Instellungen stüürst du Eenheitenümreken, Ergebnisform (lang/breet) un de Optschonen för Interpolatschoon un Tosamenfaat.",
-    "tip3": "Interpolatschoon un Tosamenfaat richt sik na de Entfernen vun nahe Stationen un na parameterspezifische Weerten – ünner „Verwiederte Instellungen“ kannst du doran dreihn un kriggst betere Schätten.",
-    "tip4": "Vör den Export: Kiek di de Ergebnisgrött in de Datenansicht an un nimm bi Bedarf Stationen, Parameter oder Tietruum trüch.",
-    "aboutFooter": "Utföhrliche Bispelen un de passenden API-Afropen staht in de Dokumentatschoon un op de REST-API-Siet.",
     "mode": "Modus",
     "modeStation": "Station",
     "modeInterpolation": "Interpolatschoon",
@@ -1335,9 +1314,6 @@
     "title": "Stationskaart",
     "subtitle": "Söök di een Station oder een Punkt op de Kaart ut un kiek Utsicht, Klimastrepen un Meetweerten dorto an.",
     "aboutButton": "Över de Kaart",
-    "about1": "De Kaart wiest de Stationen vun den Düütschen Wedderdeenst (DWD): de Punkten, för de he vörhersüggt, oder de Stationen, de meet, för de Oplösung un den Datensatz, de du över de Kaart utsöchst. Elkeen is een Punkt; dat Feld daneven findt een Station na ehren Naam un list de Stationen in de Midd vun de Kaart op.",
-    "about2": "Söök di een Station ut oder klick op een Punkt op de Kaart: Dat Feld wiest Utsicht un Klimastrepen vun de neegste Station, de se hett, un maakt de Meetweerten in den Explorer un de Stationschronik op, mit de Station al utsöcht. Mit de Tastatur bewegst du de Kaart mit de Pielentasten, zoomst mit Plus un Minus un söchst denn den Oort in ehr Midd ut.",
-    "about3": "NOAA GHCN daily is de drütte Ebene: mehr as 130.000 Stationen op de ganze Welt. Ehr Stationen hebbt egen Klimastrepen un Dagweerten.",
     "panelTitle": "Stationen",
     "layers": "Ebene",
     "layerForecast": "Utsicht-Stationen",
@@ -1404,9 +1380,6 @@
     "title": "Radar",
     "subtitle": "Dat Regenradar vun den DWD över Düütschland: de leetsten twee Stünnen un de Utsicht för de nächsten twee.",
     "aboutButton": "Över dat Radar",
-    "about1": "Een Wedderradar schickt Funkimpulsen ut un töövt op dat Echo, dat Regen, Snee oder Hagel torüchsmitt. Woveel Echo dor is, hangt af vun de Grött un de Tall vun de Druppen oder Flocken, un een empirische Formel (de Z-R-Bezeihung) maakt dorut een Nedderslagsrate in Millimeter je Stünn. De Formel stimmt man op wat so een Faktor twee, wiel verscheden Druppengröttverdelen datsülve Echo geven köönt (WMO-Nr. 8, 2024, Band III, 7.1.1, 7.9, 7.10.4.2). De DWD föögt sien Radaren all 5 Minuten to een Bild vun Düütschland tohoop.",
-    "about2": "Radar hett Grenzen. Sien Straal stiggt mit de Afstand vun dat Radar, so dat he wiet weg över lüttjen Nedderslag weggeiht un nich meet, wat den Grund erreckt; ahn Korrekturen nennt de WMO de Weerten för een Radar mit 1° breeden Straal man bet wat so 80 km bruukbar to meten (7.2.2, 7.9, 7.10.4.1). Gebäuden, Heuvel un Bargen geven Grundechos, de keen Regen sünd un wegmaakt warrt mööt (7.5.3, 7.9). Bargen köönt den Straal afschatten, so dat Nedderslag dorachter to lütt schätzt warrt (7.9). Wo Snee smölt, stöört een Schicht, in de Ies un Water mischt sünd, dat Echo (7.10.4.1, 7.10.4.2). De Farven sünd Klassen vun de Rate över 5 Minuten, keen Meten vun een Regenmetter.",
-    "about3": "De Utsicht is keen Weddermodell. De Utsicht vun den DWD för 2 Stünnen warrt dör Verlagern utreken: liekere Strukturen in opeenanner folgen Radarbilder warrt söcht, ehr Verlagern warrt bestimmt un in de Tokunft extrapoleert (DWD, Radarprodukte). De WMO maakt dorop oplett, dat dat klassische Nowcasting vun disse Aart annimmt, dat sik de Echos nich utwickelt, un nennt de Drepen vun ehr Bispill för de eersten 20 bet 30 Minuten heel hoch (7.10.3). De Bilder, de as Utsicht marken sünd, sünd de Extrapolatschoon; de as meten marken sünd, wiest, wat dat Radar meten hett.",
     "aboutSources": "Quellen: WMO, Guide to Instruments and Methods of Observation (WMO-Nr. 8), Utgaav 2024, Band III, Kapitel 7 (Radarmeten), de baven nöömten Afsnitten; DWD, Radarprodukte (de Komposits RV un WN, mit en Utsicht för 2 Stünnen, utreken dör Verlagern).",
     "aboutDwdLink": "DWD: Radarprodukte",
     "loopTitle": "De Loop",
@@ -1667,9 +1640,6 @@
     "title": "Stationschronik",
     "subtitle": "De Chronik vun een Station afropen: Naam, Bedriever, Reedschappen un Parameter.",
     "aboutButton": "Över de Stationschronik",
-    "about1": "De Stationsverloop hollt de administrativen un physischen Ännern fast, de een Wedderstation in ehr Leven dörmaakt hett. Een Station kann ümbenömt worrn ween, den Bedriever wesselt, den Standort verleggt, ehr Meetreedschappen utwesselt oder Tietrüüm mit fehlende Daten hatt hebben – allens as Indrääg mit Tietstempel fastholen.",
-    "about2": "Den Verloop gifft dat nu bloots för dat Nettwark DWD Observation. Söök Oplösung un Datensatz ut, um de Stationen to filtern, un denn een oder mehr Stationen, um ehren Verloop aftoropen.",
-    "about3": "Disse Verloopsafsnitte gifft dat: Naam (Ännern vun Stations- un Bedrievernaams), Parameter (meette Parameter över de Tiet), Reedschap (Ännern vun Instrumenten un Meetmethoden), Geografie (Ännern vun Standort un Hööchd) un fehlende Daten (Lücken in'n Meetverloop).",
     "datasetSelectionTitle": "Datensatz-Utwahl",
     "datasetHint": "Den Verloop gifft dat bloots för DWD-Observation-Datensätze.",
     "providerLabel": "Anbeder",
@@ -1720,9 +1690,6 @@
     "title": "Starkregen",
     "subtitle": "De Bemeetnisregen (KOSTRA) vun den DWD för en Punkt in Düütschland: wo veel Regen in en bestimmte Tied fallt un wo faken",
     "aboutButton": "Över Starkregen",
-    "about1": "De Bemeetnisregen seggt, wo veel Regen een Schuur vun en bestimmte Duer bringt, de in'n Dörchschnitt all so un so veel Johr wedderkummt: en Regen vun 1 Stünn mit een Wedderkehr-Tietruum vun 100 Johr is een 100-jöhrigen Regen. Mit disse Weerten warrt Kanäle, Torüchholbecken un Dörchlööt bemeten.",
-    "about2": "De Weerten kaamt ut KOSTRA-DWD, de statistische Utwertung vun de lange Regenmeetrieg vun Düütschland dör den DWD, op en Raster ut Zellen: 5 km in de Version 2020 (de aktuelle), rund 8 km in de öllere Version 2010R. De Tabell höört to de Zell, in de de Punkt liggt: en Schätzen för de Flach vun de Zell, keen Meten an'n Punkt.",
-    "about3": "De Regenhööcht is de Regen, de wiel de Duer fallt, in mm (1 mm sünd 1 Liter je Quadratmeter). De Regenstärk is dorsülvige Regen as Rate, in Liter je Sekunn un Hektar. Bi KOSTRA-DWD-2020 gifft de DWD bi elkeen Wert en Toleranz in Prozent an, de de Tabell dorünner wiest; dat öllere 2010R hett blots de Regenhööcht, dorüm warrt sien Regenstärk afleidt un keen Toleranz wiest.",
     "aboutSources": "Quell un Methood:",
     "aboutDwdLink": "DWD: KOSTRA-DWD, Rasterdaten",
     "pointTitle": "Punkt utsöken",
@@ -1775,9 +1742,6 @@
     "title": "Afraag",
     "subtitle": "SQL över de Daten vun all Anbeders. De Afraag löppt in dien Browser; de Server schickt bloots de Reegen, de se nömmt.",
     "aboutButton": "Över dit Warktüüch",
-    "about1": "Schriev een SELECT över de Tabellen vun de Anbeders, to'n Bispill wetterdienst.dwd.observation.stations. De Siet liest ut de Afraag, wecke Stationen, Parameter un Daten se nömmt, fraagt den Server genau dorna mit de sülvigen Anfragen as de Explorer un föhrt den Rest (Joins, Gruppen, Utreken) in dien Browser mit DuckDB ut.",
-    "about2": "Een Afraag mutt seggen, wecke Stationen se will: mit ehr Kennen, ehren Naam, ehr Regioon oder en Rechteck vun Posietschonen, un bi Beobachtungen en Tietfinster. Ahn dat warrt se afwiest: de Server warrt nienich na allens fraagt. De Plan unner den Editor wiest, wat de Server fraagt warrt un wat de Browser sülvst deit.",
-    "about3": "Een Tabell heet wetterdienst, denn ehr Anbeder, ehr Nettwark un ehr Tabell: wetterdienst.dwd.observation.stations sünd de Stationen vun een Nettwark, un wetterdienst.dwd.observation.daily.climate_summary is een Datensatz mit een Spalt för jeden Parameter. Fraagt warrt blots na de Parameter, de de Afraag as Spalten nömmt. Mit .long dorachter gifft dat een Reeg för jeden Weert, mit sien Kwaliteetskennteken. Tieden sünd in UTC. Dat warrt keen SQL an den Server schickt, blots de Anfragen vun den Plan.",
     "tablesTitle": "Tabellen",
     "filterLabel": "Tabellen un Parameter filtern",
     "filterPlaceholder": "Tabellen, Parameter filtern …",
@@ -1935,6 +1899,34 @@
       "max": "Grötste",
       "mean": "Middelweert",
       "std": "Standardafwieken"
+    }
+  },
+  "toolAbout": {
+    "more": "Mehr in de Dokumentatschoon",
+    "failed": "De Inföhrung leet sik nich laden.",
+    "publicDomain": "Gemeenfree",
+    "commons": "Wikimedia Commons",
+    "creditsTitle": "Bildnaweis",
+    "creditsText": "De Bilder in de Erklärungen vun de Warktüüch sünd Dateien vun Wikimedia Commons ünner free Lizenzen. Se liggt op disse Siet un warrt vun ehr utlevert, dat dien Browser also nüms anners dorna fraagt.",
+    "resized": "verkleent",
+    "codeLabel": "Code-Bispill",
+    "images": {
+      "explorer": {
+        "alt": "En witte Wetterhütt mit Lamellenwänn op en Ständer in apen Gelänn.",
+        "caption": "En Wetterhütt (Stevenson-Hütt): de witte Kasten mit Lamellen, in den en Station Lufttemperatur un Luftfuchtigkeit meet."
+      },
+      "radar": {
+        "alt": "En eckigen Törn op en Gras-Gipfel, mit en witte Kuppel op't Dack, twee Masten un mehr Schötelantennen.",
+        "caption": "Dat Wetterradar op den Feldberg in'n Swarzwald: De Antenn sitt ünner de witte Kuppel."
+      },
+      "kostra": {
+        "alt": "En Straat in en lütte Stadt ünner Water, links Husen, rechts en Muer un en Tuun.",
+        "caption": "De Strehlaer Straße in Riesa bi dat Elbhochwater 2002."
+      },
+      "history": {
+        "alt": "En witt Observatoriumsgebäude mit en Törn op't Dack, de en Radarkuppel dragen deit, dorför en witten Container, dorbi en Mast un Bööm.",
+        "caption": "Dat Meteorologische Observatorium op den Hohenpeißenberg in Bayern, dat siene Beobachtungen 1781 anfangt."
+      }
     }
   }
 }

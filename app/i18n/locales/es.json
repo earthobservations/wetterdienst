@@ -789,8 +789,6 @@
     "title": "Pronóstico del tiempo",
     "subtitle": "Pronóstico DWD MOSMIX — temperatura, precipitación y viento",
     "aboutButton": "Acerca del pronóstico",
-    "aboutText1": "El pronóstico muestra una previsión meteorológica de varios días de DWD MOSMIX, un producto de posprocesamiento estadístico que combina la salida de modelos numéricos de predicción del tiempo con observaciones de estaciones para producir pronósticos horarios calibrados en más de 5000 ubicaciones de Alemania y de todo el mundo.",
-    "aboutText2": "El gráfico muestra la temperatura y el punto de rocío, la velocidad del viento y las rachas con barbas de viento meteorológicas, la precipitación clasificada por fase (lluvia / mixta / nieve), la nubosidad por altitud y la presión atmosférica. Las franjas de día/noche se derivan de la ubicación geográfica de la estación. Selecciona cualquier estación del DWD por nombre o ID para cargar su pronóstico.",
     "warningsNote": "Avisos meteorológicos: solo para Alemania, del DWD",
     "selectStation": "Seleccionar estación",
     "loading": "Obteniendo el pronóstico MOSMIX …",
@@ -977,12 +975,6 @@
     "title": "Franjas climáticas",
     "subtitle": "Visualiza tendencias climáticas a largo plazo con franjas de calentamiento/enfriamiento",
     "aboutButton": "Acerca de las franjas climáticas",
-    "aboutText1": "Las franjas climáticas (también conocidas como franjas del calentamiento) son una visualización de datos diseñada para comunicar el aumento de las temperaturas a largo plazo. Cada franja representa la temperatura media de un único año; el azul indica los años más fríos y el rojo, los más cálidos.",
-    "aboutText2": "La visualización fue creada por el climatólogo Ed Hawkins y se ha convertido en una representación icónica del cambio climático. Esta herramienta utiliza datos de la red de observación del Servicio Meteorológico Alemán (DWD) y, en todo el mundo, de NOAA GHCN daily.",
-    "aboutGhcn": "Las estaciones de NOAA GHCN daily de todo el mundo también tienen franjas climáticas. Sus años se construyen a partir de los valores diarios según las reglas de la OMM: un mes cuenta con como máximo 10 días ausentes, un año necesita los 12 meses, y un año que no cumple las reglas queda como un hueco. La temperatura de un día es el punto medio entre su máximo y su mínimo, no una media de 24 horas, y se usa para cada día del registro: para las anomalías importa más un método constante que la exactitud de cada día, porque un sesgo constante se anula frente a la referencia propia de la estación, mientras que un cambio de método se vería como un salto falso. Solo una estación sin ningún día con ambos valores usa la media diaria (TAVG).",
-    "aboutText3": "Cómo se eligen los colores: la media de 1971–2000 es el centro de la escala, que abarca ±2,6 desviaciones típicas (calculadas a partir de 1901–2000) en 16 colores, uno por cada 0,325 desviaciones típicas (método de Ed Hawkins). Si una estación tiene muy pocos años en uno de esos periodos, su media o su dispersión se toma en su lugar de toda su serie, como dice la línea bajo el gráfico. Los colores se calculan con toda la serie de la estación, no con los años mostrados, así que un año conserva su color sean cuales sean los años que se muestran.",
-    "aboutColumns": "En la tabla, la clase nombra en cinco grupos los 16 colores de la escala, uno por cada 0,325 desviaciones típicas, de mucho más fresco a mucho más cálido (en la precipitación, de mucho más seco a mucho más húmedo). La anomalía es la distancia a la media, en la unidad del valor.",
-    "aboutText4": "Las barras dibujan los mismos años como barras: la altura de cada una es la diferencia del año respecto a la media del periodo de referencia, con el color de su franja. Barras con escala añade un eje para esa diferencia, en la unidad de los valores, y un eje de años. Tabla enumera cada año con su valor, anomalía y clase, y se puede guardar como archivo CSV.",
     "type": "Elemento meteorológico",
     "source": "Fuente de datos",
     "sourceDwd": "DWD, valores anuales",
@@ -1082,19 +1074,6 @@
     "title": "Explorador",
     "subtitle": "Explora estaciones y datos de observación de forma interactiva",
     "aboutButton": "Acerca del explorador",
-    "aboutIntro": "El explorador es una interfaz interactiva para descubrir estaciones meteorológicas y obtener datos de observación sin escribir código. Úsalo para elegir visualmente estaciones en el mapa, configurar qué parámetros e intervalos de tiempo necesitas y previsualizar los valores resultantes. Admite tres modos: Estación (descargar mediciones de las estaciones seleccionadas), Interpolación (estimar valores para un punto geográfico) y Resumen (estadísticas agregadas sobre un área o punto).",
-    "workflowTitle": "Flujo de trabajo básico",
-    "workflow1": "Elige un proveedor (fuente de datos) y una red.",
-    "workflow2": "Elige una resolución y un conjunto de datos y selecciona uno o varios parámetros.",
-    "workflow3": "Cambia entre modos y selecciona estaciones en el mapa o introduce una ubicación manual para la interpolación/el resumen.",
-    "workflow4": "Indica un rango de fechas cuando sea necesario (interpolación, resumen o datos de alta resolución).",
-    "workflow5": "Abre el visor de datos para previsualizar, examinar estadísticas y exportar resultados.",
-    "tipsTitle": "Consejos y límites",
-    "tip1": "Las resoluciones de alta frecuencia (1/5/10 minutos) producen muchos valores: limita el rango de fechas para mantener consultas razonables.",
-    "tip2": "Usa los ajustes para controlar la conversión de unidades, la forma del resultado (largo/ancho) y las opciones de interpolación/resumen.",
-    "tip3": "Tanto la interpolación como el resumen respetan la distancia de las estaciones cercanas y las distancias por parámetro: ajústalas en Ajustes avanzados para obtener mejores estimaciones.",
-    "tip4": "Si planeas exportar, previsualiza el tamaño del resultado en el visor de datos y reduce las estaciones/parámetros o el rango si es necesario.",
-    "aboutFooter": "Para ejemplos detallados y sus equivalentes en la API, consulta la documentación o la página de la API REST.",
     "mode": "Modo",
     "modeStation": "Estación",
     "modeInterpolation": "Interpolación",
@@ -1335,9 +1314,6 @@
     "title": "Mapa de estaciones",
     "subtitle": "Elige una estación o un punto cualquiera del mapa para ver su pronóstico, sus franjas climáticas y sus mediciones.",
     "aboutButton": "Sobre el mapa",
-    "about1": "El mapa muestra las estaciones del Servicio Meteorológico Alemán (DWD): los puntos para los que hace su pronóstico, o las estaciones que miden, para la resolución y el conjunto de datos que eliges sobre el mapa. Cada una es un punto; el panel encuentra una estación por su nombre y enumera las que están cerca del centro del mapa.",
-    "about2": "Elige una estación o haz clic en un punto cualquiera del mapa: el panel muestra el pronóstico y las franjas climáticas de la estación más cercana que las tiene, y abre las mediciones en el Explorador y el historial de la estación con esa estación ya elegida. Con el teclado, mueve el mapa con las flechas, acércalo con más y menos, y elige después el lugar de su centro.",
-    "about3": "NOAA GHCN daily es la tercera capa: más de 130 000 estaciones de todo el mundo. Sus estaciones tienen sus propias franjas climáticas y valores diarios.",
     "panelTitle": "Estaciones",
     "layers": "Capa",
     "layerForecast": "Estaciones de pronóstico",
@@ -1404,9 +1380,6 @@
     "title": "Radar",
     "subtitle": "El radar de precipitación del DWD sobre Alemania: las dos últimas horas y el pronóstico de las dos siguientes.",
     "aboutButton": "Sobre el radar",
-    "about1": "Un radar meteorológico emite pulsos de ondas de radio y espera el eco que devuelven la lluvia, la nieve o el granizo. La fuerza del eco depende del tamaño y del número de las gotas o copos, y una fórmula empírica (la relación Z-R) la convierte en una intensidad de precipitación en milímetros por hora. La fórmula solo vale hasta un factor de dos, porque distribuciones de tamaños de gota distintas pueden dar el mismo eco (OMM-N.º 8, 2024, volumen III, 7.1.1, 7.9, 7.10.4.2). El DWD une sus radares en una sola imagen de Alemania cada 5 minutos.",
-    "about2": "El radar tiene límites. Su haz sube con la distancia al radar, así que lejos pasa por encima de precipitación baja y no mide lo que llega al suelo; sin correcciones, la OMM considera las lecturas útiles cuantitativamente solo hasta unos 80 km para un radar de haz de 1° (7.2.2, 7.9, 7.10.4.1). Los edificios, las colinas y las montañas dan ecos del suelo que no son lluvia y hay que eliminarlos (7.5.3, 7.9). Las montañas pueden bloquear el haz, de modo que la precipitación detrás de ellas se subestima (7.9). Donde la nieve se derrite, una capa donde hielo y agua están mezclados perturba el eco (7.10.4.1, 7.10.4.2). Los colores son clases de la intensidad en 5 minutos, no la lectura de un pluviómetro.",
-    "about3": "El pronóstico no es un modelo meteorológico. El pronóstico a 2 horas del DWD se calcula por desplazamiento: se buscan estructuras parecidas en imágenes de radar sucesivas, se determina su desplazamiento y se extrapola al futuro (DWD, productos de radar). La OMM señala que el nowcast tradicional de este tipo supone que ningún eco evoluciona, y califica de muy alta la destreza de su ejemplo durante los primeros 20 a 30 minutos (7.10.3). Las imágenes marcadas como pronóstico son la extrapolación; las marcadas como observadas muestran lo que el radar midió.",
     "aboutSources": "Fuentes: OMM, Guía de instrumentos y métodos de observación (OMM-N.º 8), edición de 2024, volumen III, capítulo 7 (mediciones de radar), las secciones citadas arriba; DWD, productos de radar (los compuestos RV y WN, con un pronóstico a 2 horas calculado por desplazamiento).",
     "aboutDwdLink": "DWD: productos de radar",
     "loopTitle": "El bucle",
@@ -1667,9 +1640,6 @@
     "title": "Historial de estaciones",
     "subtitle": "Obtén el historial de una estación, como nombre, operador, dispositivos y parámetros.",
     "aboutButton": "Acerca del historial de estaciones",
-    "about1": "El historial de una estación recoge los cambios administrativos y físicos que ha experimentado a lo largo de su vida. Una estación puede haber cambiado de nombre, de operador, haberse reubicado, haber sustituido sus instrumentos o haber tenido periodos con datos faltantes, todo lo cual se registra como entradas con marca de tiempo.",
-    "about2": "El historial solo está disponible actualmente para la red de observación del DWD. Selecciona una resolución y un conjunto de datos para filtrar las estaciones disponibles y luego elige una o varias estaciones para obtener su historial.",
-    "about3": "Están disponibles las siguientes secciones del historial: nombre (cambios de nombre de la estación y del operador), parámetro (parámetros medidos a lo largo del tiempo), dispositivo (cambios de instrumentos y métodos de medición), geografía (cambios de ubicación y altitud) y datos faltantes (huecos en el registro de mediciones).",
     "datasetSelectionTitle": "Selección del conjunto de datos",
     "datasetHint": "El historial solo está disponible para los conjuntos de datos de observación del DWD",
     "providerLabel": "Proveedor",
@@ -1720,9 +1690,6 @@
     "title": "Lluvias intensas",
     "subtitle": "La lluvia de diseño (KOSTRA) del DWD para un punto de Alemania: cuánta lluvia cae en un tiempo dado y con qué frecuencia",
     "aboutButton": "Sobre las lluvias intensas",
-    "about1": "La lluvia de diseño dice cuánta lluvia aporta un aguacero de una duración dada que vuelve, por término medio, cada tantos años: una lluvia de 1 hora con un periodo de retorno de 100 años es una lluvia centenaria. Con estos valores se dimensionan desagües, balsas de retención y obras de drenaje.",
-    "about2": "Los valores son los de KOSTRA-DWD, el análisis estadístico que hace el DWD de las largas series de pluviómetros de Alemania, en una cuadrícula de celdas: de 5 km en la versión 2020 (la actual) y de unos 8 km en la versión anterior 2010R. La tabla es la de la celda que contiene el punto: una estimación para la superficie de la celda, no una medición en el punto.",
-    "about3": "La altura de lluvia es la lluvia que cae durante la duración, en mm (1 mm es 1 litro por metro cuadrado). La intensidad es la misma lluvia como caudal, en litros por segundo y hectárea. En KOSTRA-DWD-2020 el DWD da con cada valor una tolerancia en porcentaje, que la tabla muestra debajo; la versión anterior 2010R solo da la altura, por lo que su intensidad se deduce y no se muestra tolerancia.",
     "aboutSources": "Fuente y método:",
     "aboutDwdLink": "DWD: KOSTRA-DWD, datos de cuadrícula",
     "pointTitle": "Elegir el punto",
@@ -1775,9 +1742,6 @@
     "title": "Consulta",
     "subtitle": "SQL sobre los datos de cada proveedor. La consulta se ejecuta en tu navegador; el servidor solo envía las filas que nombra.",
     "aboutButton": "Sobre esta herramienta",
-    "about1": "Escribe un SELECT sobre las tablas de los proveedores, por ejemplo wetterdienst.dwd.observation.stations. La página lee en la consulta qué estaciones, parámetros y fechas nombra, pide al servidor exactamente eso con las mismas peticiones que hace el Explorador, y ejecuta el resto (uniones, agrupaciones, cálculos) en tu navegador con DuckDB.",
-    "about2": "Una consulta tiene que decir qué estaciones quiere, por su identificador, su nombre, su región o un rectángulo de posiciones, y, para las observaciones, una ventana de tiempo. Sin eso se rechaza: nunca se le pide todo al servidor. El plan bajo el editor muestra lo que se pide al servidor y lo que hace el navegador por sí solo.",
-    "about3": "Una tabla se llama wetterdienst, luego su proveedor, su red y su tabla: wetterdienst.dwd.observation.stations son las estaciones de una red, y wetterdienst.dwd.observation.daily.climate_summary es un conjunto de datos, con una columna por cada parámetro. Solo se piden los parámetros que la consulta nombra como columnas. Añade .long para una fila por cada valor, con sus indicadores de calidad. Las horas están en UTC. No se envía SQL al servidor, solo las peticiones del plan.",
     "tablesTitle": "Tablas",
     "filterLabel": "Filtrar tablas y parámetros",
     "filterPlaceholder": "Filtrar tablas, parámetros…",
@@ -1935,6 +1899,34 @@
       "max": "Máximo",
       "mean": "Media",
       "std": "Desviación típica"
+    }
+  },
+  "toolAbout": {
+    "more": "Más en la documentación",
+    "failed": "No se pudo cargar la introducción.",
+    "publicDomain": "Dominio público",
+    "commons": "Wikimedia Commons",
+    "creditsTitle": "Créditos de las imágenes",
+    "creditsText": "Las imágenes de los paneles de información de las herramientas son archivos de Wikimedia Commons con licencias libres. Están guardadas en este sitio y las sirve él mismo, así que tu navegador no se las pide a nadie más.",
+    "resized": "redimensionada",
+    "codeLabel": "Ejemplo de código",
+    "images": {
+      "explorer": {
+        "alt": "Una garita meteorológica blanca con lamas, sobre un soporte, en campo abierto.",
+        "caption": "Una garita meteorológica (pantalla Stevenson): la caja blanca con lamas en la que una estación mide la temperatura y la humedad del aire."
+      },
+      "radar": {
+        "alt": "Una torre cuadrada en una cumbre cubierta de hierba, con una cúpula blanca en el tejado, dos mástiles y varias antenas parabólicas.",
+        "caption": "El radar meteorológico del Feldberg, en la Selva Negra: la antena está bajo la cúpula blanca."
+      },
+      "kostra": {
+        "alt": "Una calle de una pequeña ciudad bajo el agua, con casas a la izquierda y un muro y una valla a la derecha.",
+        "caption": "La Strehlaer Straße en Riesa durante la crecida del Elba de 2002."
+      },
+      "history": {
+        "alt": "Un edificio de observatorio blanco con una torre en el tejado que lleva una cúpula de radar, un contenedor de obra blanco delante, y un mástil y árboles al lado.",
+        "caption": "El observatorio meteorológico del Hohenpeißenberg, en Baviera, cuyas observaciones comienzan en 1781."
+      }
     }
   }
 }

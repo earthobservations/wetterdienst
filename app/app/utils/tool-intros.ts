@@ -14,6 +14,18 @@ export const INTRO_SOURCE_LANGUAGE = 'en'
 export const INTRO_TOOLS = ['forecast', 'explorer', 'stripes', 'radar', 'history', 'map', 'kostra', 'query'] as const
 export type IntroTool = (typeof INTRO_TOOLS)[number]
 
+/** The page of each tool in the documentation's Web app section (`docs/web-app/<page>.md`), which the About panel links to (GH-4673) */
+export const INTRO_DOCS: Record<IntroTool, string> = {
+  forecast: '/docs/web-app/forecast',
+  explorer: '/docs/web-app/explorer',
+  stripes: '/docs/web-app/climate-stripes',
+  radar: '/docs/web-app/radar',
+  history: '/docs/web-app/history',
+  map: '/docs/web-app/map',
+  kostra: '/docs/web-app/heavy-rainfall',
+  query: '/docs/web-app/query',
+}
+
 /** The files, loaded when asked for and not with the page: a bundle of its own for each */
 const FILES = import.meta.glob<string>('../../i18n/about/*.md', { query: '?raw', import: 'default' })
 

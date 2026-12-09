@@ -10,12 +10,20 @@ Una fórmula empírica convierte el eco de la lluvia, la nieve o el granizo en u
 
 ### ¿A qué distancia de un radar puedo fiarme de él?
 
-Su haz sube con la distancia, así que lejos pasa por encima de la precipitación baja. Sin correcciones, la OMM considera las lecturas útiles cuantitativamente solo hasta unos 80 km para un radar con un haz de 1° de ancho.
+Su haz sube con la distancia, así que lejos pasa por encima de la precipitación baja. Sin correcciones, la OMM considera las lecturas útiles cuantitativamente solo hasta unos 80 km para un radar con un haz de 1° de ancho (7.2.2, 7.9, 7.10.4.1).
 
 ### ¿Qué tan bueno es el pronóstico?
 
-Extrapola el movimiento reciente de la lluvia y supone que ningún eco evoluciona. La OMM califica de muy alta la destreza del ejemplo de un nowcast así durante los primeros 20 a 30 minutos.
+Extrapola el movimiento reciente de la lluvia y supone que ningún eco evoluciona. La OMM califica de muy alta la destreza del ejemplo de un nowcast así durante los primeros 20 a 30 minutos (7.10.3).
 
 ### ¿La página envía mi posición a algún sitio?
 
 No. La posición solo se pide cuando pulsas «Usar mi ubicación», se redondea a aproximadamente 1 km en el navegador y solo se conserva si marcas «Recordar mi ubicación en este navegador». No va a ninguna petición; la página solo la dibuja.
+
+### ¿Cómo mide la lluvia un radar?
+
+Un radar meteorológico emite pulsos de ondas de radio y espera el eco que devuelven la lluvia, la nieve o el granizo. La fuerza del eco depende del tamaño y del número de las gotas o copos, y una fórmula empírica (la relación Z-R) la convierte en una intensidad de precipitación en milímetros por hora. La fórmula solo vale hasta un factor de dos, porque distribuciones de tamaños de gota distintas pueden dar el mismo eco (OMM-N.º 8, 2024, volumen III, 7.1.1, 7.9, 7.10.4.2).
+
+### ¿Qué perturba la imagen?
+
+Los edificios, las colinas y las montañas dan ecos del suelo que no son lluvia y hay que eliminarlos (7.5.3, 7.9). Las montañas pueden bloquear el haz, de modo que la precipitación detrás de ellas se subestima (7.9). Donde la nieve se derrite, una capa donde hielo y agua están mezclados perturba el eco (7.10.4.1, 7.10.4.2).

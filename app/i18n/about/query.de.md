@@ -30,3 +30,7 @@ Nein. Gesendet werden nur die Anfragen des Plans: welche Stationen, Parameter un
 ### Was kann die Abfrage nicht?
 
 DuckDB lädt keine Erweiterung und liest keine Datei und keine Adresse, deshalb gibt es kein Parquet und keine Zeitzone.
+
+### Was zeigt der Plan unter dem Editor?
+
+Der Plan unter dem Editor zeigt, was der Server gefragt wird und was der Browser selbst tut. Abgefragt werden nur die Parameter, die die Abfrage als Spalten nennt.

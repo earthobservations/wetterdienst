@@ -10,12 +10,20 @@ Empirický vzorec převádí ozvěnu deště, sněhu nebo krup na intenzitu a je
 
 ### Jak daleko od radaru mu mohu věřit?
 
-Jeho paprsek se se vzdáleností zvedá, takže daleko přechází nad nízkými srážkami. Bez korekcí WMO označuje údaje za kvantitativně použitelné jen do asi 80 km u radaru s paprskem širokým 1°.
+Jeho paprsek se se vzdáleností zvedá, takže daleko přechází nad nízkými srážkami. Bez korekcí WMO označuje údaje za kvantitativně použitelné jen do asi 80 km u radaru s paprskem širokým 1° (7.2.2, 7.9, 7.10.4.1).
 
 ### Jak dobrá je předpověď?
 
-Extrapoluje nedávný pohyb deště a předpokládá, že se žádná ozvěna nevyvíjí. WMO označuje zdatnost příkladu takového nowcastu v prvních 20 až 30 minutách za velmi vysokou.
+Extrapoluje nedávný pohyb deště a předpokládá, že se žádná ozvěna nevyvíjí. WMO označuje zdatnost příkladu takového nowcastu v prvních 20 až 30 minutách za velmi vysokou (7.10.3).
 
 ### Posílá stránka mou polohu někam?
 
 Ne. O polohu se žádá jen po stisku „Použít moji polohu“, v prohlížeči se zaokrouhlí na asi 1 km a uloží se jen tehdy, když zaškrtneš „Zapamatovat si moji polohu v tomto prohlížeči“. Nejde do žádného požadavku; stránka ji jen kreslí.
+
+### Jak radar měří déšť?
+
+Meteorologický radar vysílá pulzy rádiových vln a čeká na ozvěnu, kterou déšť, sníh nebo kroupy odrážejí zpět. Síla ozvěny závisí na velikosti a počtu kapek nebo vloček a empirický vzorec (vztah Z–R) ji přepočítá na intenzitu srážek v milimetrech za hodinu. Vzorec je přesný jen zhruba do dvojnásobku, protože různá rozdělení velikostí kapek mohou dát stejnou ozvěnu (WMO-No. 8, 2024, svazek III, 7.1.1, 7.9, 7.10.4.2).
+
+### Co obraz ruší?
+
+Budovy, kopce a hory dávají pozemní ozvěny, které nejsou déšť a musí se odstranit (7.5.3, 7.9). Hory mohou paprsek zablokovat, takže srážky za nimi jsou podhodnoceny (7.9). Kde sníh taje, ozvěnu ruší vrstva, v níž jsou led a voda smíšeny (7.10.4.1, 7.10.4.2).

@@ -789,8 +789,6 @@
     "title": "Předpověď počasí",
     "subtitle": "Předpověď DWD MOSMIX — teplota, srážky a vítr",
     "aboutButton": "O předpovědi",
-    "aboutText1": "Předpověď zobrazuje vícedenní předpověď počasí z DWD MOSMIX, statistického produktu následného zpracování, který kombinuje výstupy numerických modelů předpovědi počasí s pozorováními stanic, aby vytvořil kalibrované hodinové předpovědi pro více než 5000 míst v Německu i po celém světě.",
-    "aboutText2": "Graf zobrazuje teplotu a rosný bod, rychlost větru a nárazy s meteorologickými větrnými praporky, srážky klasifikované podle fáze (déšť / smíšené / sníh), oblačnost podle výšky a atmosférický tlak. Pásy den/noc se odvozují z geografické polohy stanice. Vyber libovolnou stanici DWD podle názvu nebo ID a načti její předpověď.",
     "warningsNote": "Výstrahy před počasím: jen pro Německo, od DWD",
     "selectStation": "Vybrat stanici",
     "loading": "Načítání předpovědi MOSMIX …",
@@ -977,12 +975,6 @@
     "title": "Klimatické pruhy",
     "subtitle": "Vizualizuj dlouhodobé klimatické trendy pomocí pruhů oteplování/ochlazování",
     "aboutButton": "O klimatických pruzích",
-    "aboutText1": "Klimatické pruhy (známé také jako pruhy oteplování) jsou vizualizace dat navržená ke sdělení dlouhodobého růstu teplot. Každý pruh představuje průměrnou teplotu jednoho roku, přičemž modrá značí chladnější roky a červená teplejší roky.",
-    "aboutText2": "Vizualizaci vytvořil klimatolog Ed Hawkins a stala se ikonickým znázorněním změny klimatu. Tento nástroj využívá data z pozorovací sítě Německé meteorologické služby (DWD) a celosvětově z NOAA GHCN daily.",
-    "aboutGhcn": "Klimatické pruhy mají i stanice NOAA GHCN daily z celého světa. Jejich roky se skládají z denních hodnot podle pravidel WMO: měsíc se počítá, chybí-li nejvýše 10 dní, rok potřebuje všech 12 měsíců a rok, který pravidla nesplní, zůstává mezerou. Teplota dne je střed denního maxima a minima, nikoli 24hodinový průměr, a používá se pro každý den záznamu: pro anomálie je stálá metoda důležitější než přesnost jednotlivého dne, protože stálá odchylka se vyruší proti vlastní referenci stanice, kdežto změna metody by se projevila jako falešný skok. Denní průměr (TAVG) používá jen stanice, která nemá žádný den s oběma hodnotami.",
-    "aboutText3": "Jak se volí barvy: průměr z let 1971–2000 je středem stupnice, která zahrnuje ±2,6 směrodatné odchylky (vypočtené z let 1901–2000) v 16 barvách, jedna na každých 0,325 směrodatné odchylky (metoda Eda Hawkinse). Pokud má stanice v některém z těchto období příliš málo let, vezme se její průměr nebo její směrodatná odchylka místo toho z celé její řady, což říká řádek pod grafem. Barvy se počítají z celé řady stanice, ne ze zobrazených let, takže rok si zachová svou barvu, ať jsou zobrazeny jakékoli roky.",
-    "aboutColumns": "V tabulce třída pojmenovává 16 barev stupnice, jednu na každých 0,325 směrodatné odchylky, v pěti skupinách, od mnohem chladnější po mnohem teplejší (u srážek od mnohem sušší po mnohem vlhčí). Odchylka je vzdálenost od průměru v jednotce hodnoty.",
-    "aboutText4": "Sloupce kreslí stejné roky jako sloupce: výška každého je odchylka roku od průměru referenčního období, v barvě jeho pruhu. Sloupce se stupnicí přidávají osu pro tuto odchylku v jednotce hodnot a osu let. Tabulka vypíše každý rok s hodnotou, odchylkou a třídou a lze ji uložit jako soubor CSV.",
     "type": "Meteorologický prvek",
     "source": "Zdroj dat",
     "sourceDwd": "DWD, roční hodnoty",
@@ -1082,19 +1074,6 @@
     "title": "Průzkumník",
     "subtitle": "Prozkoumávej stanice a pozorovací data interaktivně",
     "aboutButton": "O průzkumníku",
-    "aboutIntro": "Průzkumník je interaktivní rozhraní pro objevování meteorologických stanic a získávání pozorovacích dat bez psaní kódu. Použij jej k vizuálnímu výběru stanic na mapě, nastavení potřebných parametrů a časových rozsahů a k náhledu výsledných hodnot. Podporuje tři režimy: Stanice (stažení měření z vybraných stanic), Interpolace (odhad hodnot pro zeměpisný bod) a Sumarizace (agregované statistiky pro oblast nebo bod).",
-    "workflowTitle": "Základní postup",
-    "workflow1": "Vyber poskytovatele (zdroj dat) a síť.",
-    "workflow2": "Vyber rozlišení a datovou sadu a zvol jeden nebo více parametrů.",
-    "workflow3": "Přepínej mezi režimy a vybírej stanice na mapě nebo zadej ruční polohu pro interpolaci/sumarizaci.",
-    "workflow4": "Zadej rozsah dat, je-li vyžadován (interpolace, sumarizace nebo data s vysokým rozlišením).",
-    "workflow5": "Otevři prohlížeč dat pro náhled, kontrolu statistik a export výsledků.",
-    "tipsTitle": "Tipy a omezení",
-    "tip1": "Vysokofrekvenční rozlišení (1/5/10 minut) produkují mnoho hodnot — omez rozsah dat, aby dotazy zůstaly rozumné.",
-    "tip2": "Pomocí nastavení řiď převod jednotek, tvar výsledku (dlouhý/široký) a možnosti interpolace/sumarizace.",
-    "tip3": "Interpolace i sumarizace respektují vzdálenost blízkých stanic a vzdálenosti podle parametru — uprav je v Pokročilém nastavení pro lepší odhady.",
-    "tip4": "Pokud plánuješ export, zobraz si náhled velikosti výsledku v prohlížeči dat a v případě potřeby omez stanice/parametry nebo rozsah.",
-    "aboutFooter": "Podrobné příklady a ekvivalenty API najdeš v dokumentaci nebo na stránce REST API.",
     "mode": "Režim",
     "modeStation": "Stanice",
     "modeInterpolation": "Interpolace",
@@ -1335,9 +1314,6 @@
     "title": "Mapa stanic",
     "subtitle": "Vyber stanici nebo libovolný bod na mapě a uvidíš její předpověď, klimatické pruhy a měření.",
     "aboutButton": "O mapě",
-    "about1": "Mapa ukazuje stanice Německé meteorologické služby (DWD): body, pro které dělá předpověď, nebo stanice, které měří, pro rozlišení a datovou sadu, které vybereš nad mapou. Každá je jeden bod; panel najde stanici podle jména a vypíše stanice poblíž středu mapy.",
-    "about2": "Vyber stanici nebo klikni na libovolný bod mapy: panel ukáže předpověď a klimatické pruhy nejbližší stanice, která je má, a otevře měření v Průzkumníku a historii stanice s touto stanicí už vybranou. Z klávesnice posouvej mapu šipkami, přibližuj plusem a mínusem a pak vyber místo uprostřed.",
-    "about3": "NOAA GHCN daily je třetí vrstva: více než 130 000 stanic z celého světa. Její stanice mají vlastní klimatické pruhy a denní hodnoty.",
     "panelTitle": "Stanice",
     "layers": "Vrstva",
     "layerForecast": "Stanice předpovědi",
@@ -1404,9 +1380,6 @@
     "title": "Radar",
     "subtitle": "Srážkový radar DWD nad Německem: poslední dvě hodiny a předpověď na další dvě.",
     "aboutButton": "O radaru",
-    "about1": "Meteorologický radar vysílá pulzy rádiových vln a čeká na ozvěnu, kterou déšť, sníh nebo kroupy odrážejí zpět. Síla ozvěny závisí na velikosti a počtu kapek nebo vloček a empirický vzorec (vztah Z–R) ji přepočítá na intenzitu srážek v milimetrech za hodinu. Vzorec je přesný jen zhruba do dvojnásobku, protože různá rozdělení velikostí kapek mohou dát stejnou ozvěnu (WMO-No. 8, 2024, svazek III, 7.1.1, 7.9, 7.10.4.2). DWD spojuje své radary do jednoho obrazu Německa každých 5 minut.",
-    "about2": "Radar má své meze. Jeho paprsek se vzdáleností od radaru stoupá, takže daleko od něj přechází nad nízkými srážkami a neměří to, co dopadá na zem; bez korekcí WMO označuje údaje za kvantitativně použitelné jen do asi 80 km u radaru s paprskem širokým 1° (7.2.2, 7.9, 7.10.4.1). Budovy, kopce a hory dávají pozemní ozvěny, které nejsou déšť a musí se odstranit (7.5.3, 7.9). Hory mohou paprsek zablokovat, takže srážky za nimi jsou podhodnoceny (7.9). Kde sníh taje, ozvěnu ruší vrstva, v níž jsou led a voda smíšeny (7.10.4.1, 7.10.4.2). Barvy jsou třídy intenzity za 5 minut, ne údaj srážkoměru.",
-    "about3": "Předpověď není meteorologický model. Předpověď DWD na 2 hodiny se počítá posunem: v po sobě jdoucích radarových snímcích se hledají podobné struktury, určuje se jejich posun a ten se extrapoluje do budoucnosti (DWD, radarové produkty). WMO uvádí, že tradiční nowcast tohoto druhu předpokládá, že se žádná ozvěna nevyvíjí, a zdatnost svého příkladu v prvních 20 až 30 minutách označuje za velmi vysokou (7.10.3). Snímky označené jako předpověď jsou extrapolace; ty označené jako naměřené ukazují, co radar naměřil.",
     "aboutSources": "Zdroje: WMO, Guide to Instruments and Methods of Observation (WMO-No. 8), vydání 2024, svazek III, kapitola 7 (radarová měření), výše uvedené oddíly; DWD, radarové produkty (kompozity RV a WN s předpovědí na 2 hodiny, počítanou posunem).",
     "aboutDwdLink": "DWD: radarové produkty",
     "loopTitle": "Smyčka",
@@ -1667,9 +1640,6 @@
     "title": "Historie stanic",
     "subtitle": "Získej historii stanice, jako je název, provozovatel, zařízení a parametry.",
     "aboutButton": "O historii stanic",
-    "about1": "Historie stanice zaznamenává administrativní a fyzické změny, kterými meteorologická stanice prošla během své existence. Stanice mohla být přejmenována, změnit provozovatele, být přemístěna, mít vyměněné přístroje nebo zažít období chybějících dat — to vše je sledováno jako záznamy s časovou značkou.",
-    "about2": "Historie je v současné době dostupná pouze pro pozorovací síť DWD. Vyber rozlišení a datovou sadu pro filtrování dostupných stanic a poté zvol jednu nebo více stanic pro získání jejich historie.",
-    "about3": "K dispozici jsou následující sekce historie: název (změny názvu stanice a provozovatele), parametr (parametry měřené v čase), zařízení (změny přístrojů a metod měření), geografie (změny polohy a výšky) a chybějící data (mezery v záznamu měření).",
     "datasetSelectionTitle": "Výběr datové sady",
     "datasetHint": "Historie je dostupná pouze pro datové sady pozorování DWD",
     "providerLabel": "Poskytovatel",
@@ -1720,9 +1690,6 @@
     "title": "Přívalové deště",
     "subtitle": "Návrhové srážky (KOSTRA) DWD pro bod v Německu: kolik deště spadne za danou dobu a jak často",
     "aboutButton": "O přívalových deštích",
-    "about1": "Návrhové srážky říkají, kolik deště přinese přívalová srážka dané doby trvání, která se vrací v průměru jednou za tolik a tolik let: déšť trvající 1 hodinu s dobou opakování 100 let je stoletý déšť. Podle těchto hodnot se navrhují kanalizace, retenční nádrže a propustky.",
-    "about2": "Hodnoty pocházejí z KOSTRA-DWD, statistické analýzy dlouhých řad měření srážkoměrů v Německu, kterou provedl DWD, na síti buněk: o straně 5 km ve verzi 2020 (aktuální) a asi 8 km ve starší verzi 2010R. Tabulka patří buňce, v níž bod leží: je to odhad pro plochu buňky, nikoli měření v bodě.",
-    "about3": "Úhrn srážek je déšť, který spadne za dobu trvání, v mm (1 mm je 1 litr na metr čtvereční). Intenzita je tentýž déšť jako rychlost, v litrech za sekundu a hektar. U KOSTRA-DWD-2020 DWD uvádí u každé hodnoty toleranci v procentech, kterou tabulka zobrazuje pod ní; starší verze 2010R uvádí jen úhrn, proto se její intenzita odvozuje a tolerance se nezobrazuje.",
     "aboutSources": "Zdroj a metoda:",
     "aboutDwdLink": "DWD: KOSTRA-DWD, mřížková data",
     "pointTitle": "Vyber bod",
@@ -1775,9 +1742,6 @@
     "title": "Dotaz",
     "subtitle": "SQL nad daty každého poskytovatele. Dotaz se spouští ve tvém prohlížeči; server posílá jen řádky, které dotaz pojmenuje.",
     "aboutButton": "O tomto nástroji",
-    "about1": "Napiš SELECT nad tabulkami poskytovatelů, například wetterdienst.dwd.observation.stations. Stránka z dotazu zjistí, které stanice, parametry a data jmenuje, požádá o přesně ty server stejnými požadavky jako Průzkumník a zbytek (spojení, seskupení, výpočty) provede ve tvém prohlížeči pomocí DuckDB.",
-    "about2": "Dotaz musí říct, které stanice chce: podle jejich identifikátoru, názvu, regionu nebo obdélníku poloh, a u pozorování také časové okno. Bez toho je odmítnut: od serveru se nikdy nežádá všechno. Plán pod editorem ukazuje, co se od serveru žádá a co prohlížeč dělá sám.",
-    "about3": "Tabulka se jmenuje wetterdienst, pak její poskytovatel, její síť a její tabulka: wetterdienst.dwd.observation.stations jsou stanice sítě a wetterdienst.dwd.observation.daily.climate_summary je datová sada se sloupcem pro každý parametr. Žádají se jen parametry, které dotaz jmenuje jako sloupce. Přidej .long pro řádek na každou hodnotu s jejími příznaky kvality. Časy jsou v UTC. Na server se neposílá žádné SQL, jen požadavky plánu.",
     "tablesTitle": "Tabulky",
     "filterLabel": "Filtrovat tabulky a parametry",
     "filterPlaceholder": "Filtrovat tabulky, parametry…",
@@ -1935,6 +1899,34 @@
       "max": "Největší",
       "mean": "Průměr",
       "std": "Směrodatná odchylka"
+    }
+  },
+  "toolAbout": {
+    "more": "Více v dokumentaci",
+    "failed": "Úvod se nepodařilo načíst.",
+    "publicDomain": "Volné dílo",
+    "commons": "Wikimedia Commons",
+    "creditsTitle": "Zdroje obrázků",
+    "creditsText": "Obrázky v informačních panelech nástrojů jsou soubory z Wikimedia Commons pod svobodnými licencemi. Jsou uloženy na tomto webu a podává je on sám, takže tvůj prohlížeč je od nikoho jiného nežádá.",
+    "resized": "zmenšeno",
+    "codeLabel": "Ukázka kódu",
+    "images": {
+      "explorer": {
+        "alt": "Bílá meteorologická budka se žaluziovými stěnami na stojanu v otevřené krajině.",
+        "caption": "Meteorologická budka (Stevensonův kryt): bílá skříňka se žaluziemi, v níž stanice měří teplotu a vlhkost vzduchu."
+      },
+      "radar": {
+        "alt": "Hranatá věž na travnatém vrcholu s bílou kopulí na střeše, dvěma stožáry a několika parabolami.",
+        "caption": "Meteorologický radar na Feldbergu v Schwarzwaldu: anténa je pod bílou kopulí."
+      },
+      "kostra": {
+        "alt": "Ulice v malém městě pod vodou, vlevo domy, vpravo zeď a plot.",
+        "caption": "Ulice Strehlaer Straße v Riese při povodni na Labi v roce 2002."
+      },
+      "history": {
+        "alt": "Bílá budova observatoře s věží na střeše, která nese radarovou kopuli, před ní bílý kontejner a vedle stožár a stromy.",
+        "caption": "Meteorologická observatoř na Hohenpeißenbergu v Bavorsku, jejíž pozorování začínají v roce 1781."
+      }
     }
   }
 }

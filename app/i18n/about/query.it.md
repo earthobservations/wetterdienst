@@ -30,3 +30,7 @@ No. Vengono inviate solo le richieste del piano: quali stazioni, parametri e dat
 ### Che cosa non può fare la query?
 
 DuckDB non carica alcuna estensione e non legge alcun file né indirizzo, quindi non ci sono Parquet né fusi orari.
+
+### Cosa mostra il piano sotto l'editor?
+
+Il piano sotto l'editor mostra cosa viene chiesto al server e cosa fa il browser da solo. Vengono richiesti solo i parametri che la query nomina come colonne.

@@ -987,12 +987,8 @@ function takeAddress(query: Record<string, unknown>) {
 <template>
   <div class="frame" :style="phone ? { '--map-head': `${headHeight}px` } : undefined">
     <PageHeader ref="pageHeader" :title="t('mapTool.title')" :lede="t('mapTool.subtitle')" :about-label="t('mapTool.aboutButton')" compact>
-      <template #about>
-        <div class="space-y-3 text-muted">
-          <p>{{ t('mapTool.about1') }}</p>
-          <p>{{ t('mapTool.about2') }}</p>
-          <p>{{ t('mapTool.about3') }}</p>
-        </div>
+      <template #about="{ open }">
+        <ToolAbout tool="map" :open="open" />
       </template>
     </PageHeader>
 

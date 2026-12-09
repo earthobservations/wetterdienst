@@ -30,3 +30,7 @@ No. Solo se envían las peticiones del plan: qué estaciones, parámetros y fech
 ### ¿Qué no puede hacer la consulta?
 
 DuckDB no carga ninguna extensión y no lee ningún archivo ni dirección, así que no hay Parquet ni zona horaria.
+
+### ¿Qué muestra el plan bajo el editor?
+
+El plan bajo el editor muestra lo que se pide al servidor y lo que hace el navegador por sí solo. Solo se piden los parámetros que la consulta nombra como columnas.

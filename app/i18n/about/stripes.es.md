@@ -14,8 +14,16 @@ Un año sin valor se deja en blanco. Para una estación de GHCN daily un mes cue
 
 ### ¿Qué temperatura usan las franjas de GHCN daily?
 
-El punto medio entre el máximo y el mínimo de cada día, para cada día del registro, de modo que las anomalías no cambien con el método. Una estación sin ningún día que tenga ambos valores usa la media diaria (TAVG).
+La temperatura de un día es el punto medio entre su máximo y su mínimo, no una media de 24 horas, y se usa para cada día del registro: para las anomalías importa más un método constante que la exactitud de cada día, porque un sesgo constante se anula frente a la referencia propia de la estación, mientras que un cambio de método se vería como un salto falso. Solo una estación sin ningún día con ambos valores usa la media diaria (TAVG).
 
 ### ¿Puedo mostrar las franjas de una estación en un README o en una página web?
 
 Sí, como imagen: `/stripes.svg?station=02290`. Consulta [Incrustación](/docs/web-app/embedding#climate-stripes-as-an-image).
+
+### ¿Cómo se eligen los colores?
+
+La media de 1971–2000 es el centro de la escala, que abarca ±2,6 desviaciones típicas (calculadas a partir de 1901–2000) en 16 colores, uno por cada 0,325 desviaciones típicas (método de Ed Hawkins). Si una estación tiene muy pocos años en uno de esos periodos, su media o su dispersión se toma en su lugar de toda su serie, como dice la línea bajo el gráfico. Los colores se calculan con toda la serie de la estación, no con los años mostrados, así que un año conserva su color sean cuales sean los años que se muestran. En la tabla, la clase nombra en cinco grupos los 16 colores de la escala, uno por cada 0,325 desviaciones típicas, de mucho más fresco a mucho más cálido (en la precipitación, de mucho más seco a mucho más húmedo). La anomalía es la distancia a la media, en la unidad del valor.
+
+### ¿Qué muestran las barras y la tabla?
+
+Las barras dibujan los mismos años como barras: la altura de cada una es la diferencia del año respecto a la media del periodo de referencia, con el color de su franja. Barras con escala añade un eje para esa diferencia, en la unidad de los valores, y un eje de años. Tabla enumera cada año con su valor, anomalía y clase, y se puede guardar como archivo CSV.

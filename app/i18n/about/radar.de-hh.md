@@ -10,12 +10,20 @@ Een empirische Formel maakt ut dat Echo vun Regen, Snee oder Hagel een Rate, un 
 
 ### Wo wiet vun een Radar weg kann ik em trugen?
 
-Sien Straal stiggt mit de Afstand, dorüm geiht he wiet weg över lüttjen Nedderslag weg. Ahn Korrekturen hollt de WMO de Weerten bi een Radar mit 1° breeden Straal blots bit wat so 80 km för quantitativ bruukbar.
+Sien Straal stiggt mit de Afstand, dorüm geiht he wiet weg över lüttjen Nedderslag weg. Ahn Korrekturen hollt de WMO de Weerten bi een Radar mit 1° breeden Straal blots bit wat so 80 km för quantitativ bruukbar (7.2.2, 7.9, 7.10.4.1).
 
 ### Woans good is de Utsicht?
 
-Se extrapoleert de jüngste Bewegen vun den Regen un nimmt an, dat sik keen Echo wiederutwickelt. De WMO nennt de Goode vun dat Bispill vun so een Nowcast för de eersten 20 bit 30 Minuten heel hooch.
+Se extrapoleert de jüngste Bewegen vun den Regen un nimmt an, dat sik keen Echo wiederutwickelt. De WMO nennt de Goode vun dat Bispill vun so een Nowcast för de eersten 20 bit 30 Minuten heel hooch (7.10.3).
 
 ### Schickt de Siet mien Position wohen?
 
 Nee. De Position warrt blots afraagt, wenn du „Mien Standort bruken“ drückst, in'n Browser op wat so 1 km rund maakt un blots beholen, wenn du „Mien Standort in disse Browser beholen“ ankrüüzt. Se geiht in keen Afraag; de Siet tekent se blots.
+
+### Wo meet en Radar Regen?
+
+Een Wedderradar schickt Funkimpulsen ut un töövt op dat Echo, dat Regen, Snee oder Hagel torüchsmitt. Woveel Echo dor is, hangt af vun de Grött un de Tall vun de Druppen oder Flocken, un een empirische Formel (de Z-R-Bezeihung) maakt dorut een Nedderslagsrate in Millimeter je Stünn. De Formel stimmt man op wat so een Faktor twee, wiel verscheden Druppengröttverdelen datsülve Echo geven köönt (WMO-Nr. 8, 2024, Band III, 7.1.1, 7.9, 7.10.4.2).
+
+### Wat stöört dat Bild?
+
+Gebäuden, Heuvel un Bargen geven Grundechos, de keen Regen sünd un wegmaakt warrt mööt (7.5.3, 7.9). Bargen köönt den Straal afschatten, so dat Nedderslag dorachter to lütt schätzt warrt (7.9). Wo Snee smölt, stöört een Schicht, in de Ies un Water mischt sünd, dat Echo (7.10.4.1, 7.10.4.2).

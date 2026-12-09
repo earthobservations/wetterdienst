@@ -19,3 +19,7 @@ Der Explorer hält die Limits der REST API ein: Eine Antwort hat standardmäßig
 ### Rechnet er Einheiten um?
 
 Er folgt den Einheiten, die du in den [Einstellungen](/docs/web-app/search-and-settings#settings-and-units) festlegst.
+
+### Gibt es Tipps zur Nutzung?
+
+Wechsle zwischen den Modi und wähle Stationen auf der Karte oder gib einen Ort für Interpolation/Zusammenfassung ein. Gib bei Bedarf einen Zeitraum an (Interpolation, Zusammenfassung oder hochaufgelöste Daten). Hohe Auflösungen (1/5/10 Minuten) erzeugen viele Werte – grenze den Zeitraum ein, damit Abfragen überschaubar bleiben. Vor dem Export: Prüfe die Ergebnisgröße in der Datenansicht und reduziere bei Bedarf Stationen, Parameter oder Zeitraum. Nutze die Einstellungen, um Einheitenumrechnung, Ergebnisform (lang/breit) und Interpolations-/Zusammenfassungs-Optionen zu steuern. Interpolation und Zusammenfassung berücksichtigen die Entfernung naher Stationen und parameterspezifische Werte – passe diese unter „Erweiterte Einstellungen“ für bessere Schätzungen an. Die entsprechenden API-Anfragen findest du auf der [REST-API-Seite](/api).

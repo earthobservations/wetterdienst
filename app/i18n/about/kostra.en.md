@@ -1,4 +1,4 @@
-Heavy rainfall gives the design rainfall of a point in Germany: how much rain a downpour of a given duration brings that comes back, on average, every so many years. A rain of 1 hour with a return period of 100 years is a 100-year rain. Drains and retention basins are sized with these values.
+Heavy rainfall gives the design rainfall of a point in Germany: how much rain a downpour of a given duration brings that comes back, on average, every so many years. A rain of 1 hour with a return period of 100 years is a 100-year rain. Drains, retention basins and culverts are sized with these values.
 
 The values are those of KOSTRA-DWD, DWD's statistical analysis of the long rain gauge records of Germany, on a grid of cells: 5 km in the version 2020, the current one, and about 8 km in the older version 2010R. The table is that of the cell that holds the point: durations from 5 minutes to 7 days by return periods from 1 to 100 years, as the depth in mm or the intensity in l/(s·ha), with DWD's tolerance in percent for 2020. Choose the point by the name of a place or of a DWD station, with your location, or by a click on the map.
 
@@ -19,3 +19,7 @@ Neither. The values are DWD's estimates for the grid cell that holds the point, 
 ### Why is there nothing for my point?
 
 DWD's grid covers Germany and a border of about 10 km around it and gives no values at sea. Choose another point.
+
+### What are the depth and the intensity?
+
+The depth is the rain that falls during the duration, in mm (1 mm is 1 litre per square metre). The intensity is the same rain as a rate, in litres per second and hectare. For KOSTRA-DWD-2020 DWD gives a tolerance in percent with every value, which the table shows under it; the older 2010R gives the depth alone, so its intensity is derived and no tolerance is shown.

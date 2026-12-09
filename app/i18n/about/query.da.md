@@ -30,3 +30,7 @@ Nej. Kun planens forespørgsler sendes: hvilke stationer, parametre og datoer fo
 ### Hvad kan forespørgslen ikke?
 
 DuckDB indlæser ingen udvidelse og læser ingen fil eller adresse, så der er ingen Parquet og ingen tidszone.
+
+### Hvad viser planen under editoren?
+
+Planen under editoren viser, hvad serveren bliver spurgt om, og hvad browseren gør selv. Der bliver kun bedt om de parametre, som forespørgslen nævner som kolonner.

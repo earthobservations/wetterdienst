@@ -789,8 +789,6 @@
     "title": "Vejrudsigt",
     "subtitle": "DWD MOSMIX-udsigt — temperatur, nedbør og vind",
     "aboutButton": "Om udsigten",
-    "aboutText1": "Udsigten viser en flerdages vejrudsigt fra DWD MOSMIX, et statistisk efterbehandlingsprodukt, der kombinerer output fra numeriske vejrforudsigelsesmodeller med stationsobservationer for at producere kalibrerede timeudsigter for over 5000 lokationer i Tyskland og verden over.",
-    "aboutText2": "Diagrammet viser temperatur og dugpunkt, vindhastighed og vindstød med meteorologiske vindfaner, nedbør klassificeret efter fase (regn / blandet / sne), skydække efter højde og atmosfærisk tryk. Dag/nat-bånd udledes af stationens geografiske placering. Vælg en hvilken som helst DWD-station efter navn eller id for at indlæse dens udsigt.",
     "warningsNote": "Vejrvarsler: kun for Tyskland, fra DWD",
     "selectStation": "Vælg station",
     "loading": "Henter MOSMIX-udsigt …",
@@ -977,12 +975,6 @@
     "title": "Klimastriber",
     "subtitle": "Visualisér langsigtede klimatendenser med opvarmnings-/afkølingsstriber",
     "aboutButton": "Om klimastriber",
-    "aboutText1": "Klimastriber (også kendt som opvarmningsstriber) er en datavisualisering, der er designet til at formidle den langsigtede temperaturstigning. Hver stribe repræsenterer gennemsnitstemperaturen for et enkelt år, hvor blå angiver køligere år og rød varmere år.",
-    "aboutText2": "Visualiseringen blev skabt af klimaforskeren Ed Hawkins og er blevet en ikonisk fremstilling af klimaforandringer. Dette værktøj bruger data fra den tyske vejrtjenestes (DWD) observationsnetværk og, over hele verden, fra NOAA GHCN daily.",
-    "aboutGhcn": "Stationer i NOAA GHCN daily over hele verden har også klimastriber. Stationernes år opbygges af døgnværdierne efter WMO's regler: En måned tæller med højst 10 manglende dage, et år kræver alle 12 måneder, og et år, der ikke opfylder reglerne, er et hul. Dagens temperatur er midtpunktet mellem højeste og laveste temperatur, ikke et 24-timers gennemsnit, og den bruges for hver dag i rækken: For afvigelserne betyder en fast metode mere end nøjagtigheden af den enkelte dag, fordi en fast skævhed udlignes mod stationens egen reference, mens et skift af metode ville vise sig som et falsk spring. Kun en station uden nogen dag med begge værdier bruger døgnmiddelet (TAVG).",
-    "aboutText3": "Sådan vælges farverne: gennemsnittet af 1971–2000 er skalaens midte, som spænder over ±2,6 standardafvigelser (beregnet ud fra 1901–2000) i 16 farver, én for hver 0,325 standardafvigelse (Ed Hawkins' metode). Har en station for få år i en af disse perioder, tages dens gennemsnit eller dens spredning i stedet fra hele rækken, hvilket linjen under diagrammet siger. Farverne beregnes ud fra stationens hele række og ikke ud fra de viste år, så et år beholder sin farve, uanset hvilke år der vises.",
-    "aboutColumns": "I tabellen navngiver klassen skalaens 16 farver, én for hver 0,325 standardafvigelse, i fem grupper, fra meget køligere til meget varmere (for nedbør fra meget tørrere til meget vådere). Afvigelsen er afstanden til gennemsnittet i værdiens enhed.",
-    "aboutText4": "Søjler tegner de samme år som søjler: højden af hver er årets afvigelse fra gennemsnittet af referenceperioden, i farven fra dens stribe. Søjler med skala tilføjer en akse for denne afvigelse i værdiernes enhed og en årsakse. Tabel viser hvert år med værdi, afvigelse og klasse og kan gemmes som en CSV-fil.",
     "type": "Vejrelement",
     "source": "Datakilde",
     "sourceDwd": "DWD, årsværdier",
@@ -1082,19 +1074,6 @@
     "title": "Udforsker",
     "subtitle": "Udforsk stationer og observationsdata interaktivt",
     "aboutButton": "Om udforskeren",
-    "aboutIntro": "Udforskeren er en interaktiv grænseflade til at opdage vejrstationer og hente observationsdata uden at skrive kode. Brug den til visuelt at vælge stationer på kortet, konfigurere hvilke parametre og tidsintervaller du har brug for, og se de resulterende værdier i forhåndsvisning. Den understøtter tre tilstande: Station (download målinger fra valgte stationer), Interpolation (estimér værdier for et geografisk punkt) og Opsummering (aggregerede statistikker over et område eller punkt).",
-    "workflowTitle": "Grundlæggende arbejdsgang",
-    "workflow1": "Vælg en udbyder (datakilde) og et netværk.",
-    "workflow2": "Vælg en opløsning og et datasæt, og vælg en eller flere parametre.",
-    "workflow3": "Skift mellem tilstande, og vælg stationer på kortet eller indtast en manuel placering til interpolation/opsummering.",
-    "workflow4": "Angiv et datointerval, når det kræves (interpolation, opsummering eller højopløsningsdata).",
-    "workflow5": "Åbn datafremviseren for at forhåndsvise, inspicere statistikker og eksportere resultater.",
-    "tipsTitle": "Tips og begrænsninger",
-    "tip1": "Højfrekvensopløsninger (1/5/10 minutter) producerer mange værdier — begræns datointervallet for at holde forespørgslerne rimelige.",
-    "tip2": "Brug indstillingerne til at styre enhedskonvertering, resultatets form (lang/bred) og interpolations-/opsummeringsmuligheder.",
-    "tip3": "Både interpolation og opsummering respekterer afstanden til nærliggende stationer og afstande pr. parameter — juster dem under Avancerede indstillinger for bedre estimater.",
-    "tip4": "Hvis du planlægger at eksportere, så forhåndsvis resultatets størrelse i datafremviseren og reducer stationer/parametre eller interval om nødvendigt.",
-    "aboutFooter": "For detaljerede eksempler og API-ækvivalenter, se dokumentationen eller REST-API-siden.",
     "mode": "Tilstand",
     "modeStation": "Station",
     "modeInterpolation": "Interpolation",
@@ -1335,9 +1314,6 @@
     "title": "Stationskort",
     "subtitle": "Vælg en station eller et vilkårligt punkt på kortet og se dens udsigt, klimastriber og målinger.",
     "aboutButton": "Om kortet",
-    "about1": "Kortet viser stationerne hos Tysklands vejrtjeneste (DWD): punkterne, den laver udsigt for, eller stationerne, der måler, for den opløsning og det datasæt, du vælger over kortet. Hver enkelt er et punkt; panelet finder en station på dens navn og viser stationerne nær kortets midte.",
-    "about2": "Vælg en station, eller klik på et vilkårligt punkt på kortet: panelet viser udsigten og klimastriberne fra den nærmeste station, der har dem, og åbner målingerne i Udforskeren og stationens historik med den station allerede valgt. Med tastaturet flytter du kortet med piletasterne, zoomer med plus og minus og vælger så stedet i dets midte.",
-    "about3": "NOAA GHCN daily er det tredje lag: mere end 130.000 stationer over hele verden. Dets stationer har deres egne klimastriber og døgnværdier.",
     "panelTitle": "Stationer",
     "layers": "Lag",
     "layerForecast": "Udsigtsstationer",
@@ -1404,9 +1380,6 @@
     "title": "Radar",
     "subtitle": "DWD's nedbørsradar over Tyskland: de seneste to timer og udsigten for de næste to.",
     "aboutButton": "Om radaren",
-    "about1": "En vejrradar sender pulser af radiobølger ud og venter på det ekko, som regn, sne eller hagl kaster tilbage. Hvor stærkt ekkoet er, afhænger af størrelsen og antallet af dråber eller flager, og en empirisk formel (Z–R-sammenhængen) regner det om til en nedbørsintensitet i millimeter i timen. Formlen er kun nøjagtig inden for en faktor to, fordi forskellige dråbestørrelsesfordelinger kan give det samme ekko (WMO-No. 8, 2024, bind III, 7.1.1, 7.9, 7.10.4.2). DWD samler sine radarer til ét billede af Tyskland hvert 5. minut.",
-    "about2": "Radar har grænser. Strålen stiger med afstanden fra radaren, så langt væk går den over lav nedbør og måler ikke det, der når jorden; uden korrektioner kalder WMO aflæsningerne kvantitativt brugbare kun til omkring 80 km for en radar med en stråle på 1° (7.2.2, 7.9, 7.10.4.1). Bygninger, bakker og bjerge giver jordekkoer, der ikke er regn og skal fjernes (7.5.3, 7.9). Bjerge kan blokere strålen, så nedbør bag dem undervurderes (7.9). Hvor sne smelter, forstyrrer et lag, hvor is og vand er blandet, ekkoet (7.10.4.1, 7.10.4.2). Farverne er klasser af intensiteten over 5 minutter, ikke en aflæsning fra en regnmåler.",
-    "about3": "Udsigten er ikke en vejrmodel. DWD's udsigt for 2 timer beregnes ved forskydning: lignende strukturer i på hinanden følgende radarbilleder findes, deres forskydning bestemmes og fremskrives ind i fremtiden (DWD, radarprodukter). WMO bemærker, at den traditionelle nowcast af denne slags antager, at intet ekko udvikler sig, og kalder dygtigheden i sit eksempel meget høj de første 20 til 30 minutter (7.10.3). Billederne markeret som udsigt er fremskrivningen; dem markeret som målt viser, hvad radaren har målt.",
     "aboutSources": "Kilder: WMO, Guide to Instruments and Methods of Observation (WMO-No. 8), udgaven fra 2024, bind III, kapitel 7 (radarmålinger), de ovenfor nævnte afsnit; DWD, radarprodukter (kompositterne RV og WN med en udsigt for 2 timer, beregnet ved forskydning).",
     "aboutDwdLink": "DWD: radarprodukter",
     "loopTitle": "Loopet",
@@ -1667,9 +1640,6 @@
     "title": "Stationshistorik",
     "subtitle": "Hent stationshistorik som navn, operatør, enheder og parametre.",
     "aboutButton": "Om stationshistorik",
-    "about1": "Stationshistorik registrerer de administrative og fysiske ændringer, en vejrstation har gennemgået i løbet af sin levetid. En station kan være blevet omdøbt, have skiftet operatør, være blevet flyttet, have fået udskiftet sine instrumenter eller have oplevet perioder med manglende data — alt sammen registreret som tidsstemplede poster.",
-    "about2": "Historik er i øjeblikket kun tilgængelig for DWD-observationsnetværket. Vælg en opløsning og et datasæt for at filtrere de tilgængelige stationer, og vælg derefter en eller flere stationer for at hente deres historik.",
-    "about3": "Følgende historikafsnit er tilgængelige: navn (ændringer af stations- og operatørnavn), parameter (målte parametre over tid), enhed (ændringer af instrumenter og målemetoder), geografi (ændringer af placering og højde) og manglende data (huller i måleregistret).",
     "datasetSelectionTitle": "Valg af datasæt",
     "datasetHint": "Historik er kun tilgængelig for DWD-observationsdatasæt",
     "providerLabel": "Udbyder",
@@ -1720,9 +1690,6 @@
     "title": "Skybrud",
     "subtitle": "DWD's dimensioneringsnedbør (KOSTRA) for et punkt i Tyskland: hvor meget regn der falder i et givet tidsrum, og hvor ofte",
     "aboutButton": "Om skybrud",
-    "about1": "Dimensioneringsnedbøren fortæller, hvor meget regn et regnskyl af en given varighed bringer, som vender tilbage i gennemsnit hvert så og så mange år: en regn på 1 time med en gentagelsesperiode på 100 år er en 100-årsregn. Med disse værdier dimensioneres kloakker, forsinkelsesbassiner og rørunderføringer.",
-    "about2": "Værdierne er fra KOSTRA-DWD, DWD's statistiske analyse af Tysklands lange målerækker fra nedbørsmålere, på et gitter af celler: på 5 km i versionen 2020 (den nuværende) og på omkring 8 km i den ældre version 2010R. Tabellen er for den celle, som punktet ligger i: et skøn for cellens areal, ikke en måling i punktet.",
-    "about3": "Nedbørsdybden er den regn, der falder i løbet af varigheden, i mm (1 mm er 1 liter pr. kvadratmeter). Intensiteten er den samme regn som en rate, i liter pr. sekund og hektar. For KOSTRA-DWD-2020 angiver DWD en tolerance i procent for hver værdi, som tabellen viser under den; den ældre 2010R angiver kun nedbørsdybden, så dens intensitet afledes, og der vises ingen tolerance.",
     "aboutSources": "Kilde og metode:",
     "aboutDwdLink": "DWD: KOSTRA-DWD, gitterdata",
     "pointTitle": "Vælg punktet",
@@ -1775,9 +1742,6 @@
     "title": "Forespørgsel",
     "subtitle": "SQL over data fra alle udbydere. Forespørgslen kører i din browser; serveren sender kun de rækker, den nævner.",
     "aboutButton": "Om dette værktøj",
-    "about1": "Skriv en SELECT over udbydernes tabeller, for eksempel wetterdienst.dwd.observation.stations. Siden læser i forespørgslen, hvilke stationer, parametre og datoer den nævner, beder serveren om præcis dem med de samme forespørgsler som Udforskeren, og kører resten (joins, grupper, beregninger) i din browser med DuckDB.",
-    "about2": "En forespørgsel skal sige, hvilke stationer den vil have, med deres id, navn, region eller et rektangel af positioner, og for observationer et tidsvindue. Uden det afvises den: serveren bliver aldrig spurgt om alt. Planen under editoren viser, hvad serveren bliver spurgt om, og hvad browseren gør selv.",
-    "about3": "En tabel hedder wetterdienst, så dens udbyder, dens netværk og dens tabel: wetterdienst.dwd.observation.stations er et netværks stationer, og wetterdienst.dwd.observation.daily.climate_summary er et datasæt med en kolonne for hver parameter. Der bliver kun bedt om de parametre, som forespørgslen nævner som kolonner. Tilføj .long for en række for hver værdi med dens kvalitetsflag. Tider er i UTC. Der sendes ingen SQL til serveren, kun planens forespørgsler.",
     "tablesTitle": "Tabeller",
     "filterLabel": "Filtrer tabeller og parametre",
     "filterPlaceholder": "Filtrer tabeller, parametre…",
@@ -1935,6 +1899,34 @@
       "max": "Største",
       "mean": "Middelværdi",
       "std": "Standardafvigelse"
+    }
+  },
+  "toolAbout": {
+    "more": "Mere i dokumentationen",
+    "failed": "Introduktionen kunne ikke indlæses.",
+    "publicDomain": "Offentligt domæne",
+    "commons": "Wikimedia Commons",
+    "creditsTitle": "Billedkreditter",
+    "creditsText": "Billederne i værktøjernes infopaneler er filer fra Wikimedia Commons under frie licenser. De ligger på dette websted og leveres af det, så din browser spørger ikke andre om dem.",
+    "resized": "nedskaleret",
+    "codeLabel": "Kodeeksempel",
+    "images": {
+      "explorer": {
+        "alt": "En hvid vejrhytte med lameller i siderne, på et stativ i åbent terræn.",
+        "caption": "En vejrhytte (Stevenson-skærm): den hvide kasse med lameller, som en station måler lufttemperatur og luftfugtighed i."
+      },
+      "radar": {
+        "alt": "Et firkantet tårn på en græsklædt top, med en hvid kuppel på taget, to master og flere parabolantenner.",
+        "caption": "Vejrradaren på Feldberg i Schwarzwald: antennen sidder under den hvide kuppel."
+      },
+      "kostra": {
+        "alt": "En gade i en lille by under vand, med huse til venstre og en mur og et hegn til højre.",
+        "caption": "Strehlaer Straße i Riesa under Elbens oversvømmelse i 2002."
+      },
+      "history": {
+        "alt": "En hvid observatoriebygning med et tårn på taget, der bærer en radarkuppel, en hvid pladscontainer foran og en mast og træer ved siden af.",
+        "caption": "Det meteorologiske observatorium på Hohenpeißenberg i Bayern, hvis observationer begynder i 1781."
+      }
     }
   }
 }

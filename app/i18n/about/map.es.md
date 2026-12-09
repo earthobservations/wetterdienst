@@ -19,3 +19,7 @@ Sí. La dirección contiene la capa, la resolución, el conjunto de datos, la es
 ### ¿De dónde vienen los avisos?
 
 De los avisos oficiales del DWD, para toda Alemania, que se piden de nuevo cada 5 minutos. Consulta [Avisos meteorológicos](/docs/web-app/map#weather-warnings).
+
+### ¿Puedo usar el mapa con el teclado?
+
+Con el teclado, mueve el mapa con las flechas, acércalo con más y menos, y elige después el lugar de su centro.
