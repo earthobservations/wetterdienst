@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { aboutImageOf, FREE_LICENSES, largestFile, srcsetOf, toolsWithImage } from '../../app/utils/about-images'
 import { INTRO_TOOLS } from '../../app/utils/tool-intros'
+import { strip } from '../../scripts/strip-markup.mjs'
 import { LOCALES } from '../../shared/utils/locales'
 
 // The pictures of the tools' About panels (GH-4673): files of Wikimedia Commons under a free licence, downloaded once and served by the app itself. The manifest
@@ -109,6 +110,30 @@ describe('the manifest', () => {
       expect(srcsetOf(image).split(', ')).toEqual(image.files.map(file => `${file.src} ${file.width}w`))
       expect(largestFile(image).width).toBe(Math.max(...image.files.map(file => file.width)))
     }
+  })
+})
+
+// The script reads Commons' metadata, which is HTML, as text to compare: what it makes of a field holds no markup, however the tags are nested (CodeQL: incomplete sanitization)
+describe('the text of a Commons field (scripts/strip-markup.mjs)', () => {
+  it('takes the tags out and keeps the words', () => {
+    expect(strip('<a href="//commons.wikimedia.org/wiki/User:Zonk43" title="User:Zonk43">Zonk43</a>')).toBe('Zonk43')
+    expect(strip('  Own\n  work  ')).toBe('Own work')
+    expect(strip(undefined)).toBe('')
+    expect(strip('CC BY-SA 3.0')).toBe('CC BY-SA 3.0')
+  })
+
+  it.each([
+    '<scr<script>ipt>alert(1)</scr</script>ipt>',
+    '<<script>script>x',
+    '<scr<scr<script>ipt>ipt>x',
+    '<img src=x onerror=alert(1)',
+    'a < b > c',
+    '<a href="x">unclosed',
+    '>>><<<',
+  ])('leaves no < or > in %j', (input) => {
+    const text = strip(input)
+    expect(text).not.toMatch(/[<>]/)
+    expect(text.toLowerCase()).not.toContain('<script')
   })
 })
 

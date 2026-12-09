@@ -14,15 +14,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import { strip } from './strip-markup.mjs'
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..')
 const manifest = JSON.parse(readFileSync(join(APP, 'scripts', 'about-images.json'), 'utf8'))
 const MAX_BYTES = 150 * 1024
 const problems = []
-
-function strip(html) {
-  return String(html ?? '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
-}
 
 async function get(url) {
   const response = await fetch(url, { headers: { 'User-Agent': manifest.userAgent } })
