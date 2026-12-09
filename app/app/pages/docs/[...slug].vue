@@ -4,7 +4,9 @@ import { canonicalUrl } from '#shared/utils/seo'
 
 // A page of the documentation (GH-3419): a file of `../docs`, converted by `modules/docs` and rendered by Nuxt Content. The navigation is
 // the toctrees of `docs/` (`/docs-navigation.json`: the captions of the root's toctrees are its groups), the table of contents the page's
-// own headings, and every page is also `<path>.md`. The routes are the paths of the files.
+// own headings, and every page is also `<path>.md`. The routes are the paths of the files. The sidebar is the layout's (`layouts/docs.vue`), which
+// stays while this page is made anew with every address; so the page takes the focus on its heading when the reader has come to it from another (GH-4653).
+definePageMeta({ layout: 'docs' })
 const route = useRoute()
 const path = computed(() => route.path.replace(/\/$/, '') || '/docs')
 
@@ -28,14 +30,8 @@ const { data: page } = await useAsyncData(() => `docs:${path.value}`, () => isSe
 if (!page.value && !isServerRoute.value && !moved)
   throw createError({ statusCode: 404, statusMessage: 'Page not found', fatal: true })
 
-// the file is asked for with the build's id, so that a deploy that changes the toctrees is not served the sidebar of the one before from the
-// browser's cache (the server keeps its hour); a file that is not a list (the app's shell, which answers a missing file with a 200) is no sidebar
-const { app: { buildId } } = useRuntimeConfig()
-const { data: groups } = await useAsyncData('docs:navigation', () => $fetch<unknown>(`${DOCS_NAVIGATION_URL}?v=${encodeURIComponent(buildId)}`, { responseType: 'json' }), { transform: asNavigation, default: () => [] })
-
-// only the group of the current page, and the pages on the way to it, are open; the rest are closed until the reader opens them. A page is
-// a new instance with every address (the sidebar is made anew), so what the reader opened by hand does not outlast the page
-const blocks = computed(() => navigationBlocks(groups.value, path.value))
+// the navigation is the layout's (`layouts/docs.vue`): the blocks of the disclosure on a narrow window, and the groups for the neighbours
+const { groups, blocks } = useDocsNavigation()
 
 // the previous and next page are those of the walk of the toctrees, with the description of each from the page. The key is the page's own:
 // a page is a new instance with every address, and a fixed key would hand it the entry of the page before (its "Next" would be itself)
@@ -47,34 +43,6 @@ const { data: surround } = await useAsyncData(() => `docs:surround:${path.value}
   const link = (page: { title: string, path: string } | null) => page ? { ...page, description: described.find(row => row.path === page.path)?.description } : undefined
   return [link(before), link(after)] as ContentSurroundLink[]
 })
-
-// the current page is in view in the sidebar, which on a deep page (a resolution of a provider's network) is longer than the window. Only
-// the sidebar is scrolled: `scrollIntoView` would scroll the window as well, which it is not asked to
-// (the groups that are open are drawn a frame or two after the page, and open with an animation of 200 ms, so the link is looked for for
-// a few frames and put in view again when the groups have settled)
-function placeCurrentLink(): boolean {
-  const link = document.querySelector('aside [aria-current="page"]')
-  const aside = link?.closest('aside')
-  if (!link || !aside)
-    return false
-  // the part of the sidebar the reader sees: the sidebar's box can reach below the window's edge (it is laid out below the header, with room)
-  const inner = aside.getBoundingClientRect()
-  const top = Math.max(inner.top, 0)
-  const bottom = Math.min(inner.bottom, window.innerHeight) - 24
-  const at = link.getBoundingClientRect()
-  if (at.top < top)
-    aside.scrollTop -= top - at.top
-  else if (at.bottom > bottom)
-    aside.scrollTop += at.bottom - bottom
-  return true
-}
-function showCurrentLink(frames = 30) {
-  if (placeCurrentLink())
-    setTimeout(placeCurrentLink, 400)
-  else if (frames > 0)
-    requestAnimationFrame(() => showCurrentLink(frames - 1))
-}
-onMounted(() => showCurrentLink())
 
 // a page of a network (`/docs/data/provider/dwd/observation`) opens the explorer on it, where the app has that provider and network
 // (the providers are asked for on those pages only: no other page of the documentation needs them, and none needs the backend)
@@ -99,6 +67,19 @@ const titleId = computed(() => page.value?.titleId)
 // a link out there names the id Sphinx gave a heading (`#migrating-from-0-139-0`, `#term-wind_speed`), which the page does not have: the
 // reader is taken to the heading the page's `aliases` name for it, as to any anchor (the router does not scroll on a first load)
 useRevealHash({ auto: true, fallback: id => page.value?.aliases?.[id] })
+
+// the heading takes the focus when this page is shown after another (GH-4653, WCAG 2.4.3): the link that was chosen is no longer the page's, and a
+// keyboard and a screen reader go on from the new page's top. Not on the first load of a page, and not where the address has an anchor, whose target
+// takes it (above). `preventScroll`: the router has scrolled the page to its top, or back to where the reader was (the back button)
+const heading = ref<HTMLElement | null>(null)
+const arrivedFromAnotherPage = useState('docs:focus-heading', () => false)
+onMounted(() => {
+  if (!heading.value || !arrivedFromAnotherPage.value)
+    return
+  arrivedFromAnotherPage.value = false
+  if (!route.hash)
+    heading.value.focus({ preventScroll: true })
+})
 
 // what the server's shell says of the page (`server/utils/seoHead.ts`, from the build's list of pages, GH-4667), which the script says again: the title
 // that is told from the other pages' (`hourly` is the title of 25 of them), its description, and a canonical link and `og:url` of its own, the page's
@@ -140,16 +121,18 @@ async function copyMarkdown() {
 </script>
 
 <template>
-  <div v-if="page" class="frame py-8">
-    <UPage>
-      <template #left>
-        <UPageAside>
-          <DocsSidebar :blocks="blocks" />
-        </UPageAside>
-      </template>
-
+  <!-- the layout's grid (`layouts/docs.vue`) gives this page the 8 of its 10 columns that are not the sidebar's: the same grid again, of 8, so that the page and
+       its table of contents have the widths they had beside the sidebar -->
+  <div v-if="page">
+    <UPage :ui="{ root: 'lg:grid-cols-8', center: links.length ? 'lg:col-span-6' : 'lg:col-span-8' }">
       <!-- no description under the title: it is the first paragraph of the page, which the page repeats; it is for the meta tag and llms.txt -->
-      <UPageHeader :id="titleId" :title="page.title" :ui="{ root: 'pb-6' }">
+      <UPageHeader :id="titleId" :as="{ root: 'div', title: 'div' }" :ui="{ root: 'pb-6' }">
+        <template #title>
+          <!-- takes the focus by script when the reader has come from another page (`tabindex` -1: no stop of the keyboard), and draws no ring for it, as the other pages' headings -->
+          <h1 ref="heading" tabindex="-1" class="focus-visible:outline-none">
+            {{ page.title }}
+          </h1>
+        </template>
         <template #links>
           <!-- Swagger UI is a page of the server, so a link that leaves the router (`external`) -->
           <UButton

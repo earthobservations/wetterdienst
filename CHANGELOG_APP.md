@@ -16,6 +16,23 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- `[Docs]` The picture on the documentation's home is the live climate stripes of Hohenpeißenberg
+  (`/stripes.svg`, 1781 to the last complete year) instead of a copy that stopped at 2025, so it
+  follows the data as the years end. The old address of the copy,
+  `/docs/_images/readme-stripes.png`, now leads to the documentation's home
+  (GH-4586).
+
+### Fixed
+
+- `[Docs]` Choosing a page of the documentation in the sidebar by keyboard no longer drops the
+  focus: the sidebar stays in place from page to page, with the groups you opened and where you
+  scrolled it to, and the new page's heading takes the focus (the browser's back and forward
+  buttons too, and a page you come to from another page of the app). A page you open from a link in
+  the text still opens its group in the sidebar. Opening a page does not move the focus on a first
+  load or for a link to a heading of the same page (GH-4653).
+
 ## [0.64.0] - 2026-12-09
 
 Paired with backend 0.205.0.
