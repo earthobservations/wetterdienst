@@ -414,6 +414,25 @@ describe('the plugin that writes the shell, on the page of a provider', () => {
     expect(written).not.toContain('rel="canonical"')
   })
 
+  it('adds the noscript summary and the language where the path is not named, and for a documentation page the lists lack', async () => {
+    const { applySeoHead, seoHead } = await import('../../server/utils/seoHead')
+    for (const path of ['/providers/dwd', '/docs/usage/x']) {
+      const sections = { head: ['<title>x</title>'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
+
+      applySeoHead(sections, seoHead(path, 'en', DEFAULT_SITE_URL, [], []))
+
+      expect(sections.bodyPrepend.join(''), path).toContain('class="noscript-summary"')
+      expect(sections.htmlAttrs, path).toEqual(['lang="en"'])
+      expect(sections.head.join('').match(/<title>/g), path).toHaveLength(1)
+    }
+  })
+
+  it('tells a visitor with no script that the widget needs one', async () => {
+    const { seoHead } = await import('../../server/utils/seoHead')
+
+    expect(seoHead('/widget', 'en', DEFAULT_SITE_URL).noscript).toContain(message('en', 'seo.noscript'))
+  })
+
   it('does not write over the head the page wrote for a provider the lists did not name', async () => {
     const { applySeoHead, seoHead } = await import('../../server/utils/seoHead')
     const page = '<title>German Weather Service - Wetterdienst</title><meta name="description" content="the page\'s own"><link rel="canonical" href="https://wetterdienst.eobs.org/providers/dwd">'

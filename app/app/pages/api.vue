@@ -15,11 +15,12 @@ const { data: backend, refresh: askBackend } = await useAsyncData(
   'api-page-backend',
   (_, { signal }) => $fetch<{ version: string, mcp_enabled?: boolean, mcp_path?: string | null }>('/api/version', { ...API_ANSWER, signal }).catch(() => null),
   // the wait is the asking's, not the request's: a server-side `$fetch` of this app's own route does not carry a timeout of its own
-  { timeout: import.meta.server ? SERVER_TIMEOUT_MS : undefined },
+  // `null` is no answer, as a failure is (a timeout is a failure of the asking and leaves the data `undefined`)
+  { timeout: import.meta.server ? SERVER_TIMEOUT_MS : undefined, default: () => null },
 )
 // an answer the server could not get (the backend was restarting, or slow) is the page's payload: the browser asks again once it has the page
 onMounted(() => {
-  if (backend.value === null)
+  if (!backend.value)
     void askBackend()
 })
 const mcpEnabled = computed(() => backend.value?.mcp_enabled === true)
