@@ -9,7 +9,8 @@ import { DEFAULT_SITE_URL } from './seo'
 
 /** The address of an image of the app's own site as a path of the origin the page is on, or the address unchanged where it is another host's */
 export function ownImageSrc(src: string): string {
-  if (!src.startsWith(DEFAULT_SITE_URL))
+  // (a tab or a line break is dropped by the browser's parser, so `/<tab>/host` would be `//host`: such an address is left alone)
+  if (!src.startsWith(DEFAULT_SITE_URL) || /[\t\n\r]/.test(src))
     return src
   const rest = src.slice(DEFAULT_SITE_URL.length)
   // `https://wetterdienst.eobs.org.example/x` is another host's: the site's own address ends at a path, a query or a fragment
@@ -50,8 +51,15 @@ export function withOwnImages<T extends object>(page: T): T {
   const body = (page as { body?: { value?: unknown } }).body
   if (!body || !Array.isArray(body.value))
     return page
-  const value = body.value.map(rewritten)
-  if (value.every((node, at) => node === (body.value as Node[])[at]))
+  let value: Node[] | undefined
+  for (const [at, node] of (body.value as Node[]).entries()) {
+    const changed = rewritten(node)
+    if (changed !== node) {
+      value ??= [...(body.value as Node[])]
+      value[at] = changed
+    }
+  }
+  if (!value)
     return page
   return { ...page, body: { ...body, value } }
 }

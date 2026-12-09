@@ -19,6 +19,7 @@ describe('ownImageSrc', () => {
     expect(ownImageSrc('/_doc-assets/summary.png')).toBe('/_doc-assets/summary.png')
     // `//` or `/\` after the host would make another host's address of it
     expect(ownImageSrc('https://wetterdienst.eobs.org//cdn.example/x.png')).toBe('https://wetterdienst.eobs.org//cdn.example/x.png')
+    expect(ownImageSrc('https://wetterdienst.eobs.org/\t/cdn.example/x.png')).toBe('https://wetterdienst.eobs.org/\t/cdn.example/x.png')
     expect(ownImageSrc('https://wetterdienst.eobs.org/\\cdn.example/x.png')).toBe('https://wetterdienst.eobs.org/\\cdn.example/x.png')
   })
 })
