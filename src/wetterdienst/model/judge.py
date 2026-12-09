@@ -816,7 +816,8 @@ def _persistent_runs(df: pl.DataFrame, plan: Plan) -> pl.Series:
     resolution apart. A run is a stuck one if it is as long as the limit of the parameter at the reporting step of its
     series, for a reading that counts (a calm wind and a dry day are exempt and end a run, as any other change of value
     does). The step is read off the parameter's own readings, by calendar year (``_with_reporting_step``), and only for
-    the years that have a run as long as the shortest limit there is: the series that has none costs the runs alone.
+    the years that have a run as long as the shortest limit there is, of a value that counts (``_counted_by``): the
+    series that has none costs the runs alone.
     """
     rules = dict(plan.persistence)
     readings = (
@@ -839,9 +840,13 @@ def _persistent_runs(df: pl.DataFrame, plan: Plan) -> pl.Series:
     )
     first = readings.get_column("_start").arg_true()
     last = first.shift(-1).fill_null(readings.height)
-    long_enough = (last - first) >= readings.get_column("parameter").gather(first).replace_strict(
+    starts = readings.select("parameter", "_v")[first]
+    long_enough = (last - first) >= starts.get_column("parameter").replace_strict(
         {name: shortest_run(rule) for name, rule in rules.items()}, return_dtype=pl.Int64
     )
+    # a run of a value that its rule exempts at every step (a dry spell) still ends the runs beside it, but is not
+    # expanded and tiered: it can have no hit, and the step is read off the changes of value, which it stays in
+    long_enough &= starts.select(_counted_by(rules)).to_series().fill_null(value=False)
     if not long_enough.any():
         return _no_hits(df)
     # only the runs as long as the shortest limit are looked at any further: their rows, numbered by run
@@ -1119,6 +1124,27 @@ def _limit_of(rule: RunRule) -> pl.Expr:
         reached = (value > floor) if band.strict else (value >= floor)
         limit = pl.when(reached & count.is_not_null()).then(count).otherwise(limit)
     return limit
+
+
+def _counted_by(rules: Mapping[str, RunRule]) -> pl.Expr:
+    """Tell, for the first reading of a run, whether its value counts in any band at any step of its parameter's rule.
+
+    A value below the lowest floor of the rule that has a count is exempt whatever the step (``_limit_of`` is null for
+    it at every tier), so a run of it has no hit. Only such a run is left out of the candidates, and by its value alone,
+    not by its length: ``_with_reporting_step`` counts the candidate rows of a value (``MIN_ROWS``) for a group that
+    has that one value, and every row of a value that counts must stay in them for the tier to be what it was.
+    """
+    value = pl.col("_v")
+    counted = []
+    for name, rule in rules.items():
+        reached = [
+            (value > floor) if band.strict else (value >= floor)
+            for band in rule.bands
+            for floor, count in zip(band.floors, band.counts, strict=True)
+            if count is not None
+        ]
+        counted.append(pl.when(pl.col("parameter").eq(name)).then(pl.any_horizontal(reached)))
+    return pl.coalesce(*counted)
 
 
 def _no_hits(df: pl.DataFrame) -> pl.Series:
