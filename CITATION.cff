@@ -2,8 +2,8 @@
 cff-version: 1.2.0
 type: software
 title: wetterdienst
-version: 0.204.0
-date-released: 2026-12-08
+version: 0.205.0
+date-released: 2026-12-09
 doi: 10.5281/zenodo.3960624
 authors:
 - family-names: Gutzmann
