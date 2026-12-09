@@ -26,6 +26,11 @@ Types of changes:
 
 ### Fixed
 
+- Reading the values of many `dwd/observation` or `dwd/derived` stations from a warm cache is
+  about 1.8x faster (25 stations of `daily/more_precip`: 3.7 s to 2.0 s): a request reads each
+  directory listing once, not four times per station, and a cached listing is no longer parsed
+  entry by entry on every read, which also speeds up every provider that lists with fsspec. No
+  value changes (GH-4676)
 - The compatibility page said the MCP server has 14 tools; it has 15 (GH-4652)
 
 ## [0.204.0] - 2026-12-08

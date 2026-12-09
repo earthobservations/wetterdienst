@@ -16,7 +16,7 @@ from wetterdienst.provider.dwd.derived.metadata import (
     SUNSHINE_DURATION_DATASETS,
     TECHNICAL_DATASETS,
 )
-from wetterdienst.provider.dwd.observation.fileindex import _create_file_index_for_dwd_server
+from wetterdienst.provider.dwd.observation.fileindex import _create_file_index_for_dwd_server, station_files
 
 if TYPE_CHECKING:
     from wetterdienst.metadata.period import Period
@@ -41,12 +41,13 @@ def create_file_list_for_climate_derived(
     Date ranges are used to reduce the number of files to be downloaded based on the date range of the files.
     This is useful for hourly or more fine-grained data, where the number of files can be very large.
     """
-    file_index = create_file_index_for_climate_derived(dataset, period, settings)
-    file_index = file_index.filter(pl.col("station_id").eq(station_id))
-    result = file_index.collect(background=False)
-    if not isinstance(result, pl.DataFrame):
-        msg = "Expected DataFrame from collect()"
-        raise TypeError(msg)
+    # the index of the directory is made once for a walk, as for the observations (`station_files`, GH-4676)
+    result = station_files(
+        station_id,
+        _build_url_from_dataset_and_period(dataset, period),
+        f"derived/{dataset.name}/{period.value}",
+        lambda: create_file_index_for_climate_derived(dataset, period, settings),
+    )
     return result.get_column("url")
 
 
