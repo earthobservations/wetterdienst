@@ -100,7 +100,7 @@ Aggregation = Literal[
 ]
 
 # one line per member, written once: the docs build renders them into the table of ``docs/data/parameters.md``
-# (``docs/_ext/parameter_glossary.py``), and ``tests/metadata/test_aggregation.py`` holds the keys to ``Aggregation``.
+# (``docs/_gen/parameter_glossary.py``), and ``tests/metadata/test_aggregation.py`` holds the keys to ``Aggregation``.
 # The descriptions of the fields in the answers are short and say the same
 AGGREGATION_DEFINITIONS: dict[Aggregation, str] = {
     "instant": (

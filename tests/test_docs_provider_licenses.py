@@ -1,6 +1,6 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""The page of licences and credit lines, written by `docs/_ext/provider_licenses.py` from the provider metadata.
+"""The page of licences and credit lines, written by `docs/_gen/provider_licenses.py` from the provider metadata.
 
 The rows are collected offline from the registry, so a provider that is added is on the page, and one that cannot be
 imported fails the generator (`docs/_gen/generate.py`) rather than leaving it out.
@@ -17,8 +17,8 @@ import pytest
 from tests.conftest import ECCC_ATTRIBUTION
 from wetterdienst.api import Wetterdienst
 
-_EXT = Path(__file__).resolve().parents[1] / "docs" / "_ext"
-_SPEC = importlib.util.spec_from_file_location("provider_licenses", _EXT / "provider_licenses.py")
+_GEN = Path(__file__).resolve().parents[1] / "docs" / "_gen"
+_SPEC = importlib.util.spec_from_file_location("provider_licenses", _GEN / "provider_licenses.py")
 assert _SPEC is not None
 assert _SPEC.loader is not None
 provider_licenses = importlib.util.module_from_spec(_SPEC)

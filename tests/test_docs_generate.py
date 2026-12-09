@@ -2,8 +2,9 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """The pages the code makes for the app (GH-3419).
 
-The functions of ``docs/_ext`` that write the glossary and the tables, and the generator (``docs/_gen``) that writes
-them with the API reference. The generator imports griffe, of the ``docs`` group: without it the whole file is skipped.
+The functions of ``docs/_gen`` that write the glossary and the tables, and the generator (``docs/_gen/generate.py``)
+that writes them with the API reference. The generator imports griffe, of the ``docs`` group: without it the whole
+file is skipped.
 """
 
 from __future__ import annotations
@@ -23,10 +24,8 @@ from wetterdienst.metadata.parameter_table import PARAMETER_TABLE
 pytest.importorskip("griffe")
 
 ROOT = Path(__file__).resolve().parents[1]
-_EXT = ROOT / "docs" / "_ext"
 _GEN = ROOT / "docs" / "_gen"
-# the extensions import each other by name (`mosmix_elements` imports `mosmix_cadence`)
-sys.path.insert(0, str(_EXT))
+# the modules import each other by name (`mosmix_elements` imports `mosmix_cadence`)
 sys.path.insert(0, str(_GEN))
 
 
@@ -40,9 +39,9 @@ def _load(name: str, folder: Path) -> object:
     return module
 
 
-parameter_glossary = _load("parameter_glossary", _EXT)
-provider_licenses = _load("provider_licenses", _EXT)
-mosmix_elements = _load("mosmix_elements", _EXT)
+parameter_glossary = _load("parameter_glossary", _GEN)
+provider_licenses = _load("provider_licenses", _GEN)
+mosmix_elements = _load("mosmix_elements", _GEN)
 api_reference = _load("api_reference", _GEN)
 generate = _load("generate", _GEN)
 
@@ -202,8 +201,8 @@ def _package(tmp_path: Path) -> tuple[Path, Path]:
     (docs / "library" / "other.md").write_text(
         "```{autodoc2-object} wetterdienst.sub.thing.Other\n```\n", encoding="utf8"
     )
-    (docs / "_ext").mkdir()
-    (docs / "_ext" / "skipped.md").write_text("```{autodoc2-object} wetterdienst.nowhere\n```\n", encoding="utf8")
+    (docs / "_gen").mkdir()
+    (docs / "_gen" / "skipped.md").write_text("```{autodoc2-object} wetterdienst.nowhere\n```\n", encoding="utf8")
     return docs, src
 
 
