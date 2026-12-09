@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { ProviderNetwork } from '#shared/types/api'
-import { canonicalUrl, countryName, providerKindsText, providerPath, providerSeoText } from '#shared/utils/seo'
+import { alternateLinks, canonicalUrl, countryName, providerKindsText, providerPath, providerSeoText } from '#shared/utils/seo'
 
 const { t, locale } = useI18n()
+const localePath = useAppLocalePath()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { networkKindLabel } = useNetworkKindLabel()
@@ -30,10 +31,15 @@ if (import.meta.server) {
 // GH-4119): the text of both is `providerSeoText`. Until the provider is known, and for an id that is not one, they are
 // left to `app/app.vue`, which tells the path as the site with no canonical link.
 const seoText = computed(() => provider.value ? providerSeoText(provider.value, locale.value, t) : undefined)
-const canonical = computed(() => provider.value ? canonicalUrl(config.public.siteUrl, providerPath(provider.value.provider)) : undefined)
+const canonical = computed(() => provider.value ? canonicalUrl(config.public.siteUrl, providerPath(provider.value.provider), locale.value) : undefined)
+// the provider's page in every language, which each names (GH-4669)
+const alternates = computed(() => provider.value ? alternateLinks(config.public.siteUrl, providerPath(provider.value.provider)) : [])
 useHead(() => ({
   title: provider.value?.name_english,
-  link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
+  link: [
+    ...(canonical.value ? [{ rel: 'canonical' as const, href: canonical.value }] : []),
+    ...alternates.value.map(link => ({ rel: 'alternate' as const, hreflang: link.hreflang, href: link.href })),
+  ],
 }))
 useSeoMeta({
   description: () => seoText.value?.description,
@@ -93,7 +99,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
   <div class="frame">
     <div class="pt-6" data-print="hide">
       <UButton
-        to="/providers"
+        :to="localePath('/providers')"
         variant="link"
         icon="i-ph-arrow-left"
         :label="t('providers.back')"
@@ -273,14 +279,14 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
               <div class="flex flex-wrap gap-2">
                 <UButton
                   v-if="explorerOffered(network)"
-                  :to="explorerAddress(id, network.network)"
+                  :to="localePath(explorerAddress(id, network.network))"
                   icon="i-ph-compass"
                   :label="t('providers.openExplorer')"
                   size="sm"
                 />
                 <UButton
                   v-if="hasHistory(network)"
-                  to="/history"
+                  :to="localePath('/history')"
                   icon="i-ph-clock-counter-clockwise"
                   :label="t('history.title')"
                   color="neutral"

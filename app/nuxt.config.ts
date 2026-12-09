@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { YR_SYMBOLS_ASSET, YR_SYMBOLS_DIR } from './app/utils/weather-symbols'
 import { ICON_SCAN } from './icon-scan'
 import { RATE_LIMIT_DEFAULTS } from './server/utils/rateLimit'
-import { DEFAULT_LOCALE, LANGUAGE_COOKIE, LOCALES } from './shared/utils/locales'
+import { DEFAULT_LOCALE, LOCALES } from './shared/utils/locales'
 import { DEFAULT_SITE_URL } from './shared/utils/seo'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
@@ -131,14 +131,14 @@ export default defineNuxtConfig({
   i18n: {
     locales: LOCALES.map(locale => ({ ...locale })),
     defaultLocale: DEFAULT_LOCALE,
-    strategy: 'no_prefix',
+    // A URL for each language (GH-4669): English has none, so `/about` is English and every link ever given out shows it; the other languages
+    // are prefixed, `/de/about`. The documentation and the widget have no prefix (`defineI18nRoute(false)` on their pages).
+    strategy: 'prefix_except_default',
     vueI18n: 'i18n.config.ts',
-    detectBrowserLanguage: {
-      useCookie: true,
-      cookieKey: LANGUAGE_COOKIE,
-      fallbackLocale: DEFAULT_LOCALE,
-      redirectOn: 'root',
-    },
+    // No detection, so no redirect, on the server or in the browser: the language of a URL is the language it names, whoever asks, a crawler
+    // included (GH-4669). What the visitor picked is remembered by the app itself (`app/plugins/remembered-language.client.ts`, the `wd_lang` cookie),
+    // and only it moves them, in the browser, once the page is up. The module's cookie would be written for any language a page is opened in, a shared link's too.
+    detectBrowserLanguage: false,
   },
 
   devtools: { enabled: true },

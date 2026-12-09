@@ -29,6 +29,7 @@ const props = withDefaults(defineProps<{
 }>(), { source: undefined, idPrefix: 'warnings-banner', mapLink: false })
 
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const formatLanguage = useFormatLanguage()
 const { data: providerList } = useProviders()
 const covered = computed(() => inWarningBox(props.point))
@@ -95,7 +96,7 @@ const detailsOpen = ref(false)
       <WarningsList v-if="here.length" :warnings="here" :now="data.now.value" :label="t('warnings.bannerListLabel')" :id-prefix="idPrefix" />
       <p v-if="namedOnly" class="warnings-banner-note warnings-banner-wide" data-testid="warnings-banner-named">
         {{ t('warnings.bannerNamedOnly', { count: namedOnly }) }}
-        <NuxtLink v-if="mapLink" to="/map?warnings=1" class="underline underline-offset-2" data-testid="warnings-banner-map">
+        <NuxtLink v-if="mapLink" :to="localePath('/map?warnings=1')" class="underline underline-offset-2" data-testid="warnings-banner-map">
           {{ t('warnings.bannerOpenMap') }}
         </NuxtLink>
       </p>

@@ -9,6 +9,7 @@ import NuxtErrorPage from '#app/components/nuxt-error-page.vue'
 const props = defineProps<{ error: NuxtError }>()
 
 const { t, locale } = useI18n()
+const localePath = useAppLocalePath()
 const router = useRouter()
 
 const blank = useFrameBlank()
@@ -48,7 +49,7 @@ useHead(() => notFound.value && !blank.value
         {{ t('notFound.text') }}
       </p>
       <div class="flex flex-wrap items-center justify-center gap-3">
-        <UButton to="/" icon="i-ph-house" :label="t('notFound.home')" />
+        <UButton :to="localePath('/')" icon="i-ph-house" :label="t('notFound.home')" />
         <UButton
           v-if="canGoBack"
           icon="i-ph-arrow-left"

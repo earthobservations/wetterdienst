@@ -15,6 +15,7 @@ import { WORK_IDS, workAnchor, WORKS } from '~/utils/ask/works'
 // The texts are long and are written in German and English (`i18n/methods/`), as the entries of "How weather is measured" are: a reader of
 // another language sees the text in English, with a note, and a reader of Low German or Luxembourgish in German.
 const { t, locale } = useI18n()
+const localePath = useAppLocalePath()
 const route = useRoute()
 const router = useRouter()
 
@@ -99,12 +100,12 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
         </h2>
         <ol class="mt-3 space-y-1">
           <li v-for="entry in chips" :key="entry.id">
-            <NuxtLink :to="methodPath(entry.id)" :lang="lang" :class="link" @click="onAnchor(entry.id)">
+            <NuxtLink :to="localePath(methodPath(entry.id))" :lang="lang" :class="link" @click="onAnchor(entry.id)">
               {{ texts.chips[entry.id]?.title }}
             </NuxtLink>
           </li>
           <li>
-            <NuxtLink to="/methods#works" :class="link">
+            <NuxtLink :to="localePath('/methods#works')" :class="link">
               {{ t('methods.worksTitle') }}
             </NuxtLink>
           </li>
@@ -124,12 +125,12 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
         <p class="mt-2 text-gray-600 dark:text-gray-400">
           <i18n-t keypath="methods.measurementText" tag="span" scope="global">
             <template #page>
-              <NuxtLink to="/measurement" :class="link">
+              <NuxtLink :to="localePath('/measurement')" :class="link">
                 {{ t('measurement.title') }}
               </NuxtLink>
             </template>
             <template #glossary>
-              <NuxtLink to="/glossary" :class="link">
+              <NuxtLink :to="localePath('/glossary')" :class="link">
                 {{ t('glossary.title') }}
               </NuxtLink>
             </template>
@@ -176,7 +177,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
               {{ entry.work.short }}
             </h3>
             <NuxtLink
-              :to="workPath(entry.id)"
+              :to="localePath(workPath(entry.id))"
               class="mt-1 shrink-0 rounded-md p-1 text-muted hover:text-highlighted"
               :aria-label="t('measurement.linkTo', { title: entry.work.short })"
               :title="t('measurement.linkTo', { title: entry.work.short })"
@@ -198,7 +199,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
               <template v-if="index > 0">
                 {{ ', ' }}
               </template>
-              <NuxtLink :to="methodPath(id)" :lang="lang" :class="link" @click="onAnchor(id)">
+              <NuxtLink :to="localePath(methodPath(id))" :lang="lang" :class="link" @click="onAnchor(id)">
                 {{ texts.chips[id]?.title }}
               </NuxtLink>
             </template>

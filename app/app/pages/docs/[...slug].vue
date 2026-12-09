@@ -7,6 +7,10 @@ import { canonicalUrl } from '#shared/utils/seo'
 // own headings, and every page is also `<path>.md`. The routes are the paths of the files. The sidebar is the layout's (`layouts/docs.vue`), which
 // stays while this page is made anew with every address; so the page takes the focus on its heading when the reader has come to it from another (GH-4653).
 definePageMeta({ layout: 'docs' })
+// the documentation is English: it has one URL, with no prefix of a language (GH-4669)
+defineI18nRoute(false)
+// the link to a page of the app is in the language of the page around the documentation (GH-4669)
+const localePath = useAppLocalePath()
 const route = useRoute()
 const path = computed(() => route.path.replace(/\/$/, '') || '/docs')
 
@@ -185,7 +189,7 @@ async function copyMarkdown() {
             size="sm"
             icon="i-ph-compass"
             :label="WORDS.explorer"
-            :to="explorerUrl"
+            :to="localePath(explorerUrl)"
             data-testid="docs-open-explorer"
           />
           <UButton

@@ -13,12 +13,13 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const route = useRoute()
+const localePath = useAppLocalePath()
+const pagePath = usePagePath()
 const root = useTemplateRef<HTMLElement>('root')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const { open, panelId, onFocusout } = useNavDisclosure(root, trigger)
 
-const current = computed(() => props.tools.some(tool => inSection(tool, route.path)))
+const current = computed(() => props.tools.some(tool => inSection(tool, pagePath.value)))
 </script>
 
 <template>
@@ -46,9 +47,9 @@ const current = computed(() => props.tools.some(tool => inSection(tool, route.pa
       <ul class="flex flex-col gap-0.5">
         <li v-for="tool in tools" :key="tool.key" :data-tool="tool.key">
           <NuxtLink
-            :to="tool.to"
+            :to="localePath(tool.to)"
             class="flex items-start gap-3 rounded-lg p-3 hover:bg-elevated aria-[current=page]:bg-elevated"
-            :aria-current="inSection(tool, route.path) ? 'page' : undefined"
+            :aria-current="inSection(tool, pagePath) ? 'page' : undefined"
             @click="open = false"
           >
             <ToolTile :tile="tool.tile" :icon="tool.icon" size="2.25rem" />

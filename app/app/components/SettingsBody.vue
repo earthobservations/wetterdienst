@@ -2,7 +2,8 @@
 import type { UnitSettings } from '~/composables/useSettings'
 import { UNIT_TARGET_TYPES } from '~/utils/unit-targets'
 
-const { t, locale, setLocale } = useI18n()
+const { t, locale } = useI18n()
+const { pick: pickLanguage } = useLanguage()
 
 const colorMode = useColorMode()
 const { settings, reset } = useSettings()
@@ -36,7 +37,7 @@ watch(() => route.hash, focusBar)
 const languageItems = languageSelectItems()
 const selectedLanguage = computed({
   get: () => locale.value,
-  set: (v: string) => setLocale(v as typeof locale.value),
+  set: (v: string) => void pickLanguage(v),
 })
 
 // a unit's name is read in full, in the trigger and in the list (which is as wide as the trigger)

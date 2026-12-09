@@ -20,6 +20,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ anchor: [topic: TopicId] }>()
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const patterns = computed(() => parameterPatterns(props.topic))
 // the tools of the app that show what the entry describes (the Radar tool, for the entry on radar)
 const tools = computed(() => topicTools(props.topic))
@@ -33,7 +34,7 @@ const headingId = computed(() => `${props.topic}-title`)
         {{ entry.title }}
       </h3>
       <NuxtLink
-        :to="measurementPath(topic)"
+        :to="localePath(measurementPath(topic))"
         class="mt-1 shrink-0 rounded-md p-1 text-muted hover:text-highlighted"
         :aria-label="t('measurement.linkTo', { title: entry.title })"
         :title="t('measurement.linkTo', { title: entry.title })"
@@ -65,7 +66,7 @@ const headingId = computed(() => `${props.topic}-title`)
       <NuxtLink
         v-for="tool in tools"
         :key="tool.to"
-        :to="tool.to"
+        :to="localePath(tool.to)"
         class="text-primary-700 dark:text-primary-500 underline hover:no-underline"
       >
         {{ t(tool.labelKey) }}
@@ -85,7 +86,7 @@ const headingId = computed(() => `${props.topic}-title`)
         </li>
       </ul>
       <p class="mt-2">
-        <NuxtLink :to="{ path: '/glossary', query: { topic } }" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
+        <NuxtLink :to="localePath({ path: '/glossary', query: { topic } })" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
           {{ t('measurement.fieldsLink') }}
         </NuxtLink>
       </p>

@@ -31,8 +31,8 @@ const slots = defineSlots<{
   meta?: () => unknown
 }>()
 const { t } = useI18n()
-const route = useRoute()
-const section = computed(() => sectionOf(props.section ?? route.path))
+const pagePath = usePagePath()
+const section = computed(() => sectionOf(props.section ?? pagePath.value))
 const groupLabel = computed(() => section.value ? t(`shell.${section.value.group}`) : '')
 
 const showAbout = ref(false)

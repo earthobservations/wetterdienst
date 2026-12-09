@@ -19,7 +19,9 @@ import { EXTERNAL, inSection, PROJECT, REFERENCE_MENU } from '~/utils/sections'
 // In a window too low for two bars and a page between them (a phone on its side, 400 % zoom) the bar stops being
 // fixed and stands under the header (main.css, `.app-tabbar`), so it never covers what it would scroll over.
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const route = useRoute()
+const pagePath = usePagePath()
 const open = ref(false)
 // the page behind the open sheet is held on iOS, and a finger in it moves nothing behind it (GH-3761)
 useModalDialogHold(open, { layout: false })
@@ -32,7 +34,7 @@ function openChooser(event: MouseEvent) {
   // a click that opens the link elsewhere (a new tab, a new window, a download) leaves this page and its sheet as they are
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
     return
-  toChooser.value = route.path !== '/settings' || route.hash !== '#bar'
+  toChooser.value = pagePath.value !== '/settings' || route.hash !== '#bar'
   open.value = false
 }
 function keepFocus(event: Event) {
@@ -53,7 +55,7 @@ watch(wide, (isWide) => {
     open.value = false
 })
 
-const isCurrent = (to: string) => to === '/' ? route.path === '/' : inSection({ to }, route.path)
+const isCurrent = (to: string) => to === '/' ? pagePath.value === '/' : inSection({ to }, pagePath.value)
 const { barTools, menuTools } = useTabBar()
 // every tool in the order of the list, the bar's first, each with the group it is in
 const sheetTools = computed(() => [
@@ -71,7 +73,7 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJEC
   <nav :aria-label="t('shell.mainNav')" class="app-tabbar lg:hidden" data-print="hide">
     <ul class="grid h-full grid-cols-5">
       <li v-for="tool in barTools" :key="tool.key">
-        <NuxtLink :to="tool.to" class="tabbar-item" :aria-current="isCurrent(tool.to) ? 'page' : undefined">
+        <NuxtLink :to="localePath(tool.to)" class="tabbar-item" :aria-current="isCurrent(tool.to) ? 'page' : undefined">
           <ToolTile :tile="tool.tile" :icon="tool.icon" size="1.625rem" />
           <span class="tabbar-label">{{ t(tool.label) }}</span>
         </NuxtLink>
@@ -121,20 +123,20 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJEC
           </h2>
           <ul class="grid grid-cols-1 gap-0.5">
             <li>
-              <NuxtLink to="/" class="sheet-link" :aria-current="isCurrent('/') ? 'page' : undefined" @click="open = false">
+              <NuxtLink :to="localePath('/')" class="sheet-link" :aria-current="isCurrent('/') ? 'page' : undefined" @click="open = false">
                 <span class="tile tile-navy" style="--tile-size: 2rem" aria-hidden="true"><UIcon name="i-ph-house-fill" /></span>
                 {{ t('nav.home') }}
               </NuxtLink>
             </li>
             <li v-for="tool in sheetTools" :key="tool.key" :data-tool="tool.key">
-              <NuxtLink :to="tool.to" class="sheet-link sheet-tool" :data-group="tool.group" :aria-current="isCurrent(tool.to) ? 'page' : undefined" @click="open = false">
+              <NuxtLink :to="localePath(tool.to)" class="sheet-link sheet-tool" :data-group="tool.group" :aria-current="isCurrent(tool.to) ? 'page' : undefined" @click="open = false">
                 <span class="tool-mark" aria-hidden="true" />
                 <ToolTile :tile="tool.tile" :icon="tool.icon" size="2rem" />
                 {{ t(tool.label) }}<span class="sr-only">, {{ t(tool.group === 'bar' ? 'shell.toolInBar' : 'shell.toolMenuOnly') }}</span>
               </NuxtLink>
             </li>
             <li>
-              <NuxtLink to="/settings#bar" class="sheet-link" @click="openChooser">
+              <NuxtLink :to="localePath('/settings#bar')" class="sheet-link" @click="openChooser">
                 <UIcon name="i-ph-sliders-horizontal" class="size-5 shrink-0 text-muted" />
                 {{ t('settings.bar.title') }}
               </NuxtLink>
@@ -147,7 +149,7 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJEC
           </h2>
           <ul class="grid grid-cols-1 gap-0.5">
             <li v-for="section in REFERENCE_MENU" :key="section.key">
-              <NuxtLink :to="section.to" class="sheet-link" :aria-current="isCurrent(section.to) ? 'page' : undefined" @click="open = false">
+              <NuxtLink :to="localePath(section.to)" class="sheet-link" :aria-current="isCurrent(section.to) ? 'page' : undefined" @click="open = false">
                 <UIcon :name="section.icon" class="size-5 shrink-0 text-muted" />
                 {{ t(section.label) }}
               </NuxtLink>
@@ -160,7 +162,7 @@ const inSheet = computed(() => [...menuTools.value, ...REFERENCE_MENU, ...PROJEC
           </h2>
           <ul class="grid grid-cols-1 gap-0.5">
             <li v-for="section in projectSections" :key="section.key">
-              <NuxtLink :to="section.to" class="sheet-link" :aria-current="isCurrent(section.to) ? 'page' : undefined" @click="open = false">
+              <NuxtLink :to="localePath(section.to)" class="sheet-link" :aria-current="isCurrent(section.to) ? 'page' : undefined" @click="open = false">
                 <UIcon :name="section.icon" class="size-5 shrink-0 text-muted" />
                 {{ t(section.label) }}
               </NuxtLink>

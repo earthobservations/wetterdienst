@@ -12,7 +12,9 @@ import { inSection } from '~/utils/sections'
 // order of `TOOLS`.
 const { t } = useI18n()
 const { headerTools } = useTabBar()
-const route = useRoute()
+// every link carries the prefix of the page's language (GH-4669); the lists of pages are written without it
+const localePath = useAppLocalePath()
+const pagePath = usePagePath()
 // the search is labelled, and the support heart shown, from 90 rem, where the header has room for the word beside
 // the six tools; in rem, so that a reader who has set a larger text size gets the shorter header sooner, as
 // Tailwind's `xl:` does
@@ -62,10 +64,10 @@ function fit() {
   })
   if (inMore && moreTools.value.length < before.length) {
     // the item the focus was on, or the first that left the menu where it was on the menu's button
-    const target = before.find(tool => tool.to === focused && !moreTools.value.includes(tool)) ?? (focused === null ? before.find(tool => !moreTools.value.includes(tool)) : undefined)
+    const target = before.find(tool => localePath(tool.to) === focused && !moreTools.value.includes(tool)) ?? (focused === null ? before.find(tool => !moreTools.value.includes(tool)) : undefined)
     // the button stays while some tabs are in the menu: only an item or a button that is gone loses the focus
     if (target && (focused !== null || !moreTools.value.length))
-      void nextTick(() => room.querySelector<HTMLElement>(`ul a[href="${target.to}"]`)?.focus())
+      void nextTick(() => room.querySelector<HTMLElement>(`ul a[href="${localePath(target.to)}"]`)?.focus())
   }
 }
 let revealCap: ReturnType<typeof setTimeout> | undefined
@@ -96,7 +98,7 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
   <header class="app-header" data-print="hide">
     <div class="frame flex h-full items-center gap-2 lg:gap-4">
       <!-- on a phone the bar is 44 px (GH-4226): the link is as high as it, with a smaller logo and name -->
-      <NuxtLink to="/" class="brand -ms-1.5 flex shrink-0 items-center gap-2.5 rounded-lg p-1.5 max-sm:min-h-11 max-sm:gap-2 max-sm:px-1.5 max-sm:py-1" :aria-current="route.path === '/' ? 'page' : undefined">
+      <NuxtLink :to="localePath('/')" class="brand -ms-1.5 flex shrink-0 items-center gap-2.5 rounded-lg p-1.5 max-sm:min-h-11 max-sm:gap-2 max-sm:px-1.5 max-sm:py-1" :aria-current="pagePath === '/' ? 'page' : undefined">
         <img src="/icon.svg" alt="" width="32" height="32" class="size-8 max-sm:size-7">
         <!-- the name is the link's name at every width; written out where there is room for it -->
         <span class="wordmark lg:max-xl:sr-only text-lg font-bold tracking-tight text-highlighted max-sm:text-base">Wetterdienst</span>
@@ -106,9 +108,9 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
         <ul class="flex h-full items-center gap-1">
           <li v-for="tool in visibleTools" :key="tool.key" class="h-full flex items-center">
             <NuxtLink
-              :to="tool.to"
+              :to="localePath(tool.to)"
               class="nav-tab"
-              :aria-current="inSection(tool, route.path) ? 'page' : undefined"
+              :aria-current="inSection(tool, pagePath) ? 'page' : undefined"
             >
               <ToolTile :tile="tool.tile" :icon="tool.icon" size="1.5rem" />
               <span class="nav-label" :data-text="t(tool.label)">{{ t(tool.label) }}</span>
@@ -150,7 +152,7 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
         <AppSearch :labelled="wide" />
         <UTooltip :text="t('nav.support')">
           <UButton
-            to="/support"
+            :to="localePath('/support')"
             icon="i-ph-heart"
             color="neutral"
             variant="ghost"

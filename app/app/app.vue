@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { JSON_LD_SELECTOR } from '#shared/utils/json-ld'
-import { canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
+import { alternateLinks, canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
 import { TOAST_VIEWPORT_CLASS } from '~/composables/useToastInset'
 
 const { t, locale, localeProperties } = useI18n()
 const route = useRoute()
+// the page without the prefix of its language, which the list of the pages is written in (GH-4669)
+const pagePath = usePagePath()
 
 // a toast over the footer must not hide the link the focus is on (GH-3575)
 useToastInset()
@@ -16,37 +18,44 @@ useBarsHideOnScroll()
 // visitor chose. The pages are listed in `shared/utils/seo.ts`; a path that is not one (a 404) is told as the site,
 // with no canonical link of its own. The page of a provider tells itself (`app/pages/providers/[provider].vue`).
 const config = useRuntimeConfig()
-const seoRoute = computed(() => findSeoRoute(route.path))
+const seoRoute = computed(() => findSeoRoute(pagePath.value))
 const homeTitle = computed(() => t(HOME_TITLE_KEY))
 const seoTitle = computed(() => seoRoute.value && seoRoute.value.title !== HOME_TITLE_KEY
   ? `${t(seoRoute.value.title)} - Wetterdienst`
   : homeTitle.value)
 const seoDescription = computed(() => t(seoRoute.value?.description ?? 'seo.description'))
-const canonical = computed(() => seoRoute.value ? canonicalUrl(config.public.siteUrl, seoRoute.value.path) : undefined)
+// each language's page is its own canonical, and names the page's other languages (the same tags the server writes, `server/utils/seoHead.ts`)
+const canonical = computed(() => seoRoute.value ? canonicalUrl(config.public.siteUrl, seoRoute.value.path, locale.value) : undefined)
+const alternates = computed(() => seoRoute.value ? alternateLinks(config.public.siteUrl, seoRoute.value.path) : [])
 // the image of a link preview: 1200 x 630 px (`public/og-image.png`, `scripts/gen-og-image.mjs`, GH-4667)
 const imageUrl = computed(() => `${siteOrigin(config.public.siteUrl)}${OG_IMAGE.path}`)
 const imageAlt = computed(() => t(OG_IMAGE_ALT_KEY))
 
-// Keep <html lang> in sync with the active locale.
+// Keep <html lang> in sync with the active locale: the language tag of its text (`nds` for `de-hh`, which is Low German)
 useHead({
-  htmlAttrs: { lang: locale },
+  htmlAttrs: { lang: () => localeProperties.value.tag as string },
   // the title of a page that sets none: the home page's, and the one a page has until its own is set
   // a page names itself (`useHead({ title })`), and the document says whose page it is; the home page,
   // which names nothing, is the sentence that says what the site is
   titleTemplate: title => title && title !== homeTitle.value ? `${title} - Wetterdienst` : homeTitle.value,
 })
 // no link at all where the path is no page of the index: an empty `href` would name the page itself
-useHead(() => ({ link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [] }))
+useHead(() => ({
+  link: [
+    ...(canonical.value ? [{ rel: 'canonical' as const, href: canonical.value }] : []),
+    ...alternates.value.map(link => ({ rel: 'alternate' as const, hreflang: link.hreflang, href: link.href })),
+  ],
+}))
 useSeoMeta({
   description: seoDescription,
-  robots: () => isNotIndexed(route.path) ? 'noindex' : undefined,
+  robots: () => isNotIndexed(pagePath.value) ? 'noindex' : undefined,
   ogType: 'website',
   ogSiteName: 'Wetterdienst',
   ogTitle: seoTitle,
   ogDescription: seoDescription,
   ogUrl: canonical,
-  // `de-DE` of the locale, written the way Open Graph wants it (`de_DE`)
-  ogLocale: () => localeProperties.value.language?.replace('-', '_'),
+  // the language and territory of the locale, written the way Open Graph wants it (`de_DE`)
+  ogLocale: () => localeProperties.value.ogLocale as string | undefined,
   ogImage: imageUrl,
   ogImageType: 'image/png',
   ogImageWidth: OG_IMAGE.width,

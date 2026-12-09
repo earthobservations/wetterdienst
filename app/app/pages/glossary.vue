@@ -4,6 +4,7 @@ import { isTopic, measurementPath, parameterPatterns, topicLabelKey, topicOfPara
 import { matchesQuery } from '~/utils/search-index'
 
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const formatLanguage = useFormatLanguage()
 
 // the title says which page this is: WCAG 2.4.2, and what a screen reader announces after a navigation
@@ -149,7 +150,7 @@ onMounted(revealNamed)
 
         <p v-if="topic" class="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-sm" data-testid="glossary-topic">
           <span>{{ t('glossary.topicFilter', { topic: t(topicLabelKey(topic)) }) }}</span>
-          <NuxtLink to="/glossary" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
+          <NuxtLink :to="localePath('/glossary')" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
             {{ t('glossary.clearTopic') }}
           </NuxtLink>
         </p>
@@ -191,7 +192,7 @@ onMounted(revealNamed)
               {{ entry.name }}
             </p>
             <p v-if="topicOfParameter(entry.name)" class="text-sm mt-1">
-              <NuxtLink :to="measurementPath(topicOfParameter(entry.name)!)" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
+              <NuxtLink :to="localePath(measurementPath(topicOfParameter(entry.name)!))" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
                 {{ t('glossary.howMeasured') }}<span class="sr-only">: {{ parameterLabel(entry.name) }}</span>
               </NuxtLink>
             </p>
