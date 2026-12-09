@@ -16,6 +16,35 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-09
+
+Paired with backend 0.205.0.
+
+### Changed
+
+- `[Tools]` The About of every tool is a panel under the header that spans the page, closed until
+  you open it, and shows the tool's intro in your language (the lead, the example, the questions as
+  a FAQ) with a link to its page in the documentation. What the old texts said and the intros did
+  not (the Explorer's tips, the stripes' colours and views, the radar's limits, the map's keyboard,
+  the rainfall's depth and intensity, the query plan) is in the intros now, in all 11 languages.
+  The Explorer, Radar, Heavy rainfall and History show a picture from Wikimedia Commons (public
+  domain or CC BY-SA), served by the app itself, with author, licence and source under it and
+  listed on the About page, so no visitor's browser asks Wikimedia for anything (GH-4673)
+
+### Fixed
+
+- `[Providers]` A provider's page no longer offers "Open in the explorer" for a network that needs
+  credentials this server does not have (AEMET, KNMI, met.no/frost, Met Office on an instance
+  without keys), where the explorer cleared the network without a word and showed an empty page.
+  The network says so instead, in all 11 languages; a network with its credentials configured, or
+  one that needs none, links as before (GH-4647)
+- `[Query]` A date or timestamp in a condition on `timestamp` that does not exist (`'2002-08-32'`,
+  `'2023-02-29'`, month 13, hour 25, minute 61; also `'2002-8-32'` and with spaces in front) is
+  named with the reason ("'2002-08-32' is not a date: August has 31 days."), in the page's
+  language, where the query was told to have "no time window". Every failure that leaves no plan
+  (unreadable SQL, an invalid query, the engine failing to start, a refusal before planning) now
+  says "No plan was made for this query" in the plan area, not "Run or plan a query" (GH-4677)
+
 ## [0.63.0] - 2026-12-08
 
 ### Added
@@ -49,34 +78,9 @@ Types of changes:
   and every anchor it had lead to the page that has the heading now. Each tool's intro is written
   once, as `i18n/about/<tool>.<language>.md` in the 11 languages (the 10 besides English are
   machine translations), and the tool's page includes the English one. (GH-4672)
-- `[Tools]` The About of every tool is a panel under the header that spans the page, closed until
-  you open it, and shows the tool's intro in your language (the lead, the example, the questions as
-  a FAQ) with a link to its page in the documentation. What the old texts said and the intros did
-  not (the Explorer's tips, the stripes' colours and views, the radar's limits, the map's keyboard,
-  the rainfall's depth and intensity, the query plan) is in the intros now, in all 11 languages.
-  The Explorer, Radar, Heavy rainfall and History show a picture from Wikimedia Commons (public
-  domain or CC BY-SA), served by the app itself, with author, licence and source under it and
-  listed on the About page, so no visitor's browser asks Wikimedia for anything (GH-4673)
 - `[Navigation]` The documentation is listed under Reference too (the header's list and the
   Menu's reference part), with an icon of its own, and still in the footer. Its line now says that
   it covers the web app as well. (GH-4672)
-
-### Fixed
-
-- `[Providers]` A provider's page no longer offers "Open in the explorer" for a network that needs
-  credentials this server does not have (AEMET, KNMI, met.no/frost, Met Office on an instance
-  without keys), where the explorer cleared the network without a word and showed an empty page.
-  The network says so instead, in all 11 languages; a network with its credentials configured, or
-  one that needs none, links as before (GH-4647)
-
-### Fixed
-
-- `[Query]` A date or timestamp in a condition on `timestamp` that does not exist (`'2002-08-32'`,
-  `'2023-02-29'`, month 13, hour 25, minute 61; also `'2002-8-32'` and with spaces in front) is
-  named with the reason ("'2002-08-32' is not a date: August has 31 days."), in the page's
-  language, where the query was told to have "no time window". Every failure that leaves no plan
-  (unreadable SQL, an invalid query, the engine failing to start, a refusal before planning) now
-  says "No plan was made for this query" in the plan area, not "Run or plan a query" (GH-4677)
 
 ## [0.62.0] - 2026-12-08
 
@@ -3028,7 +3032,8 @@ Paired with backend 0.191.0, which it needs for the stripes' classes and the sta
 - Add Andreas Motl to authors list
 -
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.63.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/app-v0.64.0...HEAD
+[0.64.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.63.0...app-v0.64.0
 [0.63.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.62.0...app-v0.63.0
 [0.62.0]: https://github.com/earthobservations/wetterdienst/compare/app-v0.61.1...app-v0.62.0
 [0.61.1]: https://github.com/earthobservations/wetterdienst/compare/app-v0.61.0...app-v0.61.1
