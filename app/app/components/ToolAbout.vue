@@ -60,15 +60,15 @@ const load = (tool: IntroTool, language: string, codeLabel: string) => memoOnSer
 // keyed by the tool and the language: a language changed is read again, and what the server read is the payload's, not asked for twice
 const { data: parsed, error, status } = useAsyncData(
   () => `tool-about:${props.tool}:${locale.value}`,
-  () => load(props.tool, locale.value, t('toolAbout.codeLabel')),
+  () => load(props.tool, locale.value, t('toolAbout.codeLabel')).catch((reason: unknown) => {
+    // where it happened: on the server, the line is in the server's log, and the page says the intro could not be loaded
+    console.error('the intro of the tool could not be read', reason)
+    throw reason
+  }),
   { watch: [locale] },
 )
 const failed = computed(() => Boolean(error.value))
 const loading = computed(() => status.value === 'pending' && !parsed.value)
-watch(error, (value) => {
-  if (value)
-    console.error('the intro of the tool could not be read', value)
-})
 
 const image = computed(() => aboutImageOf(props.tool))
 const imageFile = computed(() => image.value ? largestFile(image.value) : undefined)

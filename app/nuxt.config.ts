@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import * as process from 'node:process'
 
 import tailwindcss from '@tailwindcss/vite'
@@ -11,6 +13,12 @@ import { DEFAULT_SITE_URL } from './shared/utils/seo'
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   ssr: true,
+
+  // The server parses the tools' intros with MDC (`ToolAbout.vue`, GH-4668), whose front-matter reader is `yaml`. @nuxtjs/mdc has Nuxt transpile it, which
+  // puts it into the bundle of the server, and the build of `yaml` that Node resolves (CommonJS, `require("process")`) fails in the ES module the server is.
+  // The build for browsers is plain ESM and needs nothing of Node, which is all a front matter, that the intros do not have, asks of it. `yaml` is a
+  // dependency of the app so that this path is there under pnpm.
+  alias: { yaml: join(dirname(createRequire(import.meta.url).resolve('yaml/package.json')), 'browser', 'index.js') },
 
   typescript: {
     typeCheck: false,
