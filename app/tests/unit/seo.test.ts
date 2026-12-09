@@ -254,7 +254,8 @@ describe('the tags of the shell', () => {
   it('carry, for a browser without scripts, the summary of the page: its description, and for a tool that the tool needs a script (GH-4668)', () => {
     const { noscript } = seoHead('/about', 'en', DEFAULT_SITE_URL)
 
-    expect(noscript).toBe(`<noscript><p>${message('en', 'seo.pages.about')}</p></noscript>`)
+    expect(noscript).toContain(`<p>${message('en', 'seo.pages.about')}</p></div></noscript>`)
+    expect(noscript).toContain('.app-nav-pending{visibility:visible}')
     // the page's own heading and links are in the page, which the server sends whole: the summary adds none
     expect(noscript).not.toContain('<h1>')
     expect(noscript).not.toContain('<a ')

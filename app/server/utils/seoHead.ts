@@ -87,6 +87,8 @@ export function pageTitle(locale: SeoLocale, path: string, providers: readonly S
 /** The pages whose tool runs in the browser alone (GH-4668): a visitor with no script has the page's text and is told that the tool needs one */
 const TOOL_PATHS: ReadonlySet<string> = new Set(['/', '/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query', '/settings'])
 
+const NOSCRIPT_STYLE = '.app-nav-pending{visibility:visible}.noscript-summary{max-width:80rem;margin:0 auto;padding:.5rem 1rem;font-size:.875rem;line-height:1.4;color:#475569;font-family:sans-serif}.noscript-summary p{margin:.25rem 0}'
+
 function needsScript(path: string): boolean {
   return TOOL_PATHS.has(normalizePath(path).toLowerCase())
 }
@@ -174,8 +176,10 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
 
   // What a visitor with no script is told (GH-4668): the summary of the page, which is its description, and, for a page with a tool in it, that the tool
   // needs the script. The page's text, its headings and its links are in the page itself, which the server sends whole.
-  const noscript = `<noscript><p>${escapeHtml(description)}</p>`
-    + `${needsScript(path) ? `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p>` : ''}</noscript>`
+  // The header's tabs are hidden until the script has measured them (`app-nav-pending`): with no script they stay, so they are shown; and the summary has the
+  // measure of the page's frame above the header, not the browser's unstyled text.
+  const noscript = `<noscript><style>${NOSCRIPT_STYLE}</style><div class="noscript-summary"><p>${escapeHtml(description)}</p>`
+    + `${needsScript(path) ? `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p>` : ''}</div></noscript>`
 
   return { lang: locale, title, tags, jsonLd, noscript, noindex }
 }

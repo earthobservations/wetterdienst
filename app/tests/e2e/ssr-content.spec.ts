@@ -94,6 +94,35 @@ test.describe('the content pages', () => {
   })
 })
 
+// Real links in the HTML of every page (GH-4668): the header's tabs, the footer and the way back are `<a href>` in what the server sends, whatever the width of the
+// window the script measures later, so a crawler and a reader with no script can follow them.
+test.describe('the links of the shell', () => {
+  const TOOL_LINKS = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query']
+  const hrefsOf = (fragment: string) => [...fragment.matchAll(/<a\s[^>]*href="([^"]+)"/g)].map(match => match[1]!)
+
+  for (const path of ['/', '/about', '/providers/dwd', '/explorer', '/docs/usage/python-api']) {
+    test(`${path} has the tools in its header and the pages in its footer as links`, async ({ request }) => {
+      const html = await fetchPage(request, path)
+      const header = /<header\s[^>]*class="app-header"[\s\S]*?<\/header>/.exec(html)
+      const footer = /<footer\s[^>]*class="app-footer[\s\S]*?<\/footer>/.exec(html)
+
+      expect(header, `${path}: the header`).not.toBeNull()
+      expect(hrefsOf(header![0])).toEqual(expect.arrayContaining(['/', ...TOOL_LINKS]))
+      expect(footer, `${path}: the footer`).not.toBeNull()
+      expect(hrefsOf(footer![0])).toEqual(expect.arrayContaining(['/about', '/providers', '/glossary', '/api', '/impressum']))
+      // a visitor with no script sees the tabs (they are hidden until the script has measured them) and the page's summary in the page's frame
+      expect(html).toContain('.app-nav-pending{visibility:visible}')
+      expect(html).toContain('class="noscript-summary"')
+    })
+  }
+
+  test('a provider\'s page has its way back as a link', async ({ request }) => {
+    const main = mainOf(await fetchPage(request, '/providers/dwd'))
+
+    expect(hrefsOf(main)).toContain('/providers')
+  })
+})
+
 test.describe('the pages of the providers', () => {
   test('each has at least 300 words of its own, with its licence, its credit line and links to open it', async ({ request }) => {
     const answer = await (await request.get('/api/providers')).json() as { providers: Array<{ provider: string, name_english: string, license: { name: string } | null, attribution: string | null, networks: Array<{ network: string, kind: string, auth: boolean, configured: boolean }> }> }
