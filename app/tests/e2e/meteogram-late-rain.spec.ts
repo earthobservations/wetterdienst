@@ -1,10 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { run10382Values } from '../helpers/mosmix-run'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // MOSMIX-L's hourly amount is 0.0 late in a run while its 6 and 12 hour totals still carry rain (GH-4175): the forecast shows days 6 to
 // 10 from the totals, in the chart (blocks of 6 and 12 hours and where they begin), the compact view and the map's day rows. The run is
 // 10382 of 2026-11-17 03 UTC, real; the page's clock is 05:30 at Berlin on the 17th. The API is answered by the mock backend.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const NOW = new Date('2026-11-17T04:30:00Z')
 

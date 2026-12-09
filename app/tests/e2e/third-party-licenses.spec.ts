@@ -3,11 +3,15 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { DEVELOPMENT_NOTICE, needsMoreThanNotice } from '../../modules/third-party-licenses/licenses'
+import { gotoWaitsForHydration } from './hydration'
 
 // The third-party notices of the browser bundle (GH-3469), served at `/third-party-licenses.txt` and linked from the
 // footer. The file is made by the production build from the packages its chunks and assets hold
 // (`modules/third-party-licenses`), so these tests read the file of the build the suite runs against (in CI the
 // production build; the development server answers a note instead, and the tests that need the build skip).
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const APP = fileURLToPath(new URL('../..', import.meta.url))
 const pkg = JSON.parse(readFileSync(join(APP, 'package.json'), 'utf8'))

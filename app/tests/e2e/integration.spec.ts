@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 test.describe('Explorer E2E Flow', () => {
   test('should complete full data exploration flow', async ({ page }) => {

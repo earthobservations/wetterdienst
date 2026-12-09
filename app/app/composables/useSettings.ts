@@ -13,8 +13,9 @@ z.config({ jitless: true })
 /**
  * Persistent, app-wide user settings.
  *
- * Backed by localStorage (the app runs as an SPA with `ssr: false`, so there is
- * no hydration concern). A zod schema validates and repairs whatever was loaded:
+ * Backed by localStorage, which only the browser has: the server's pages are drawn from the defaults (`useSettings` on
+ * the server keeps nothing, and `useRenderedSettings` is what a page that is the server's too draws with until the
+ * browser has taken it over, GH-4668). A zod schema validates and repairs whatever was loaded:
  * unknown/legacy or corrupted data is coerced back onto the current defaults
  * field by field, and a version bump forces a clean migration.
  *

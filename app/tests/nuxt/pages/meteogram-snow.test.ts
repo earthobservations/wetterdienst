@@ -4,7 +4,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import MeteogramPage from '~/pages/meteogram.vue'
+import MeteogramPage from '~/components/MeteogramTool.vue'
 import { forgetSnowStations } from '~/utils/snow-stations'
 import { FORECAST_UNITS, forecastValues, SNOW_UNITS, snowForecastValues } from '../../helpers/meteogram-forecast'
 

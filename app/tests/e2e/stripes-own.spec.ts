@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { checkRunningYear, readFromMirror } from '../helpers/ghcn-source'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The climate stripes without the backend's stripes routes (GH-4258): the app makes them itself, from the generic API
 // (`/api/stations`, `/api/values`) and, for NOAA's GHCN daily, from its own server (`/_ghcn/annual`, `/_ghcn/stations`), which
@@ -12,6 +13,9 @@ import { mockBackend } from './accessibility/mock-backend'
 // GHCN layer.
 
 // the labels are English: a browser of another language gets the app in it
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
+
 test.use({ locale: 'en-US' })
 
 /** The requests of the page to a stripes route of the backend (`/api/stripes/*`, `/api/v1/stripes/*`), which are refused and counted */

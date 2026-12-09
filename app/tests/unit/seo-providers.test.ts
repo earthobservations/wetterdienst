@@ -98,7 +98,7 @@ describe('the page of a provider', () => {
     expect(tag(head.tags, /<meta property="og:locale" content="([^"]*)">/)).toBe(locale === 'de' ? 'de_DE' : 'en_GB')
     expect(head.tags).not.toContain('noindex')
     expect(head.noindex).toBe(false)
-    expect(head.noscript).toContain('<h1>German Weather Service - Wetterdienst</h1>')
+    expect(head.noscript).toContain(`<p>${text}</p>`)
     expect(pageTitle(locale, '/providers/dwd', PROVIDERS)).toBe(head.title)
   })
 
@@ -121,7 +121,7 @@ describe('the page of a provider', () => {
     const amp = seoHead('/providers/portugal_x', 'en', DEFAULT_SITE_URL, PROVIDERS)
     expect(amp.title).toBe('Portuguese Institute for Sea and Atmosphere & more - Wetterdienst')
     expect(amp.tags).toContain('content="Portuguese Institute for Sea and Atmosphere &amp; more - Wetterdienst"')
-    expect(amp.noscript).toContain('<h1>Portuguese Institute for Sea and Atmosphere &amp; more - Wetterdienst</h1>')
+    expect(amp.noscript).toContain('Portuguese Institute for Sea and Atmosphere &amp; more')
   })
 
   it('keeps its description to what a search engine shows, for the longest name and the most kinds of the backend, in every language of the app', () => {

@@ -7,11 +7,15 @@ import { DateTime } from 'luxon'
 import { defaultSeason } from '../../app/utils/answers'
 import { askHandlers, lastSummerYear } from './accessibility/ask-backend'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // Ask the weather (GH-3518): the home page's suggestions, each answered from the data, with the way into the tool
 // that holds it. The backend is the mock of the accessibility spec with the answers of the questions, so nothing here
 // reaches a provider.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 const de = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/de.json', import.meta.url)), 'utf-8'))

@@ -7,11 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { UApp, UInputNumber } from '#components'
 import { clearNuxtState, useNuxtApp, useRouter, useServerSettings, useSettings, useToast } from '#imports'
+import ExplorerPage from '~/components/ExplorerTool.vue'
 import InterpolationSummarySelection from '~/components/InterpolationSummarySelection.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationPicker from '~/components/StationPicker.vue'
 import { SETTINGS_DEFAULTS } from '~/composables/useSettings'
-import ExplorerPage from '~/pages/explorer.vue'
 import { chromeWithoutLuxembourgish } from '../../helpers/chrome-without-luxembourgish'
 import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
 import { networksAnswer } from '../fixtures/providers'
@@ -92,20 +92,6 @@ describe('explorer Page', () => {
     const wrapper = await mountSuspended(ExplorerPage)
     mounted.push(wrapper)
     expect(wrapper.exists()).toBe(true)
-  })
-
-  it('links to the page of the documentation about the web app, in the app (GH-3419)', async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValue(
-      new Response(JSON.stringify({ dwd: ['observation'] }), { status: 200 }),
-    )
-
-    const wrapper = await mountSuspended(ExplorerPage)
-    mounted.push(wrapper)
-    const link = wrapper.find('[data-testid="docs-link"]')
-
-    expect(link.attributes('href')).toBe('/docs/web-app/explorer')
-    expect(link.attributes('target')).toBeUndefined()
-    expect(link.text()).toBe('Explorer in the documentation')
   })
 
   it('displays parameter selection', async () => {

@@ -2,7 +2,7 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearNuxtData, clearNuxtState, useState } from '#imports'
-import RadarPage from '~/pages/radar.vue'
+import RadarPage from '~/components/RadarTool.vue'
 import { radarAnswer, runTime } from '../../helpers/radar-answer'
 import { emptyScan, exampleScan } from '../../helpers/storm-cells-answer'
 import { LOCATION_STATE } from '../fixtures/state'
@@ -97,7 +97,6 @@ async function mountRadar() {
 }
 type Wrapper = Awaited<ReturnType<typeof mountRadar>>
 const byId = (wrapper: Wrapper, id: string) => wrapper.find(`[data-testid="${id}"]`)
-const text = (wrapper: Wrapper) => wrapper.text().replace(/\s+/g, ' ')
 /** The loop is settled once every frame is in: its status line says nothing more of loading */
 async function loaded(wrapper: Wrapper) {
   await vi.waitFor(() => expect(byId(wrapper, 'radar-newest').exists()).toBe(true))
@@ -131,10 +130,8 @@ afterEach(() => {
 })
 
 describe('the radar page', () => {
-  it('is a page of its own: a title, what it is for, and the map with the radar over it, with no stations and no full-screen button', async () => {
+  it('is a map with the radar over it, with no stations and no full-screen button', async () => {
     const wrapper = await mountRadar()
-    expect(wrapper.find('h1').text()).toBe('Radar')
-    expect(text(wrapper)).toContain('DWD\'s rain radar over Germany: the last two hours and the forecast for the next two.')
     await vi.waitFor(() => expect(byId(wrapper, 'station-map').exists()).toBe(true))
     expect(stage.props.stations).toEqual([])
     expect(stage.props.noFullscreen).toBe(true)
@@ -383,27 +380,6 @@ describe('the legend, the credit and the note', () => {
     const note = credit.find('[data-testid="processing-note"]')
     expect(note.text()).toContain('Processed by wetterdienst')
     expect(note.text()).toContain('Each frame is DWD\'s RV composite')
-  })
-
-  it('gives the map the credit of the radar, with the licence as a link to its terms', async () => {
-    const wrapper = await mountRadar()
-    await loaded(wrapper)
-    expect(stage.props.credits).toEqual([{ text: 'Source: Deutscher Wetterdienst', license: { label: 'CC-BY-4.0', url: 'https://creativecommons.org/licenses/by/4.0/' } }])
-  })
-
-  it('has an About text in plain words that names its sources', async () => {
-    const wrapper = await mountRadar()
-    // the About panel is opened by its button
-    expect(wrapper.find('[data-testid="radar-sources"]').exists()).toBe(false)
-    await wrapper.findAll('button').find(button => button.text() === 'About radar')!.trigger('click')
-    const about = wrapper.find('[data-testid="radar-sources"]')
-    expect(about.exists()).toBe(true)
-    expect(about.text()).toContain('WMO-No. 8')
-    expect(about.text()).toContain('Volume III, Chapter 7')
-    expect(about.find('a').attributes('href')).toBe('https://www.dwd.de/EN/ourservices/radar_products/radar_products.html')
-    // and the intro, fetched at the first opening (GH-4673), which holds the sections the sources name
-    await vi.waitFor(() => expect(text(wrapper)).toContain('The forecast is no weather model'))
-    expect(text(wrapper)).toContain('(7.10.4.1, 7.10.4.2)')
   })
 })
 

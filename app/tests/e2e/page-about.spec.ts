@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The "About" panel of a tool (GH-3872, GH-4673). It is a disclosure under the header, closed until its button is pressed, and on a wide window it
 // is the full width of the page's frame: the intro with its picture and its questions wants the width (it was at the measure of text, flush right
 // under its button). At a phone's width the header stacks, the button is the ⓘ beside the title and the panel is the full width of the window.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const PAGES = ['/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query']
 const WIDE = [1280, 1920, 2450]
@@ -22,9 +26,9 @@ for (const path of PAGES) {
     test(`${path} at ${width}px: the About panel is closed, opens under the header and is as wide as the page's frame`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 900 })
       const { button, panel } = await open(page, baseURL!, path)
-      // closed by default: there is no panel, and the button says so
+      // closed by default: the panel is in the page and hidden (GH-4668), and the button says so
       await expect(button).toHaveAttribute('aria-expanded', 'false')
-      await expect(panel).toHaveCount(0)
+      await expect(panel).toBeHidden()
 
       await button.click()
       await expect(panel).toBeVisible()
@@ -48,7 +52,7 @@ for (const path of PAGES) {
       expect(p!.y).toBeGreaterThanOrEqual(b!.y + b!.height)
       // and it closes with the button
       await button.click()
-      await expect(panel).toHaveCount(0)
+      await expect(panel).toBeHidden()
       await expect(button).toHaveAttribute('aria-expanded', 'false')
     })
   }
@@ -85,7 +89,7 @@ test('the button is a button of the keyboard: Enter and Space open and close the
   await expect(button).toBeFocused()
   await expect(panel.getByTestId('tool-about-lead')).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('Space')
-  await expect(panel).toHaveCount(0)
+  await expect(panel).toBeHidden()
   await page.keyboard.press('Space')
   await expect(panel).toBeVisible()
   await expect(panel.getByTestId('tool-about-faq')).toBeVisible({ timeout: 20_000 })

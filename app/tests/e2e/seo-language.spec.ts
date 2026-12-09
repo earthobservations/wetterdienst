@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The language of the shell is the language of the page (GH-4106). The server writes the head of the HTML in the
 // language the app will show the visitor, by the rule the app applies at startup (`shared/utils/language.ts`, the
@@ -7,6 +8,9 @@ import { mockBackend } from './accessibility/mock-backend'
 // read one language for one URL. This drives both for the same visitor: the HTML a request without a script gets, and
 // the page a browser with the same `Accept-Language`, `navigator.languages` and cookie shows. They must agree on the
 // `lang` of `<html>` and on the title.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const COOKIE = 'wd_lang'
 

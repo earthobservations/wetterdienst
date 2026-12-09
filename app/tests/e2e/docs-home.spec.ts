@@ -1,8 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
 
 // The documentation in the app (GH-3419): `/docs` is its home, Swagger UI is at `/docs/rest-api/reference`, the app's links lead into
 // the documentation, and the page of a network has a button to the explorer. The providers are the backend's, as they are for the explorer.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
@@ -197,7 +201,10 @@ test.describe('the sidebar of the documentation', () => {
   ] as const) {
     test(`reads the page with no sidebar where the navigation file is ${name}`, async ({ page }) => {
       await page.route('**/docs-navigation.json*', route => route.fulfill(answer))
-      await page.goto('/docs/usage/restapi')
+      // the server draws a page of the documentation with its sidebar and the browser takes the file from the page's payload (GH-4668): the file the
+      // browser asks for is the one of a page it goes to from another, so it goes there
+      await page.goto('/about')
+      await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/docs/usage/restapi'))
 
       await expect(page.getByRole('heading', { level: 1, name: 'REST API' })).toBeVisible()
       await expect(groupButtons(page)).toHaveCount(0)
@@ -207,7 +214,9 @@ test.describe('the sidebar of the documentation', () => {
 
   test('asks for the navigation file with the build\'s id, so that a new deploy is not served the old sidebar', async ({ page }) => {
     const asked = page.waitForRequest(request => request.url().includes('/docs-navigation.json'))
-    await page.goto('/docs')
+    // the server asks for it where it draws the page: the browser asks when it goes to the documentation from another page
+    await page.goto('/about')
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/docs'))
 
     expect(new URL((await asked).url()).searchParams.get('v')).toBeTruthy()
   })

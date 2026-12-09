@@ -1,5 +1,6 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearNuxtData } from '#app'
 import ApiPage from '~/pages/api.vue'
 
 // the page asks the backend whether it serves an MCP endpoint, through `$fetch` rather than the
@@ -11,6 +12,8 @@ registerEndpoint('/api/version', () => backend)
 describe('aPI Page', () => {
   beforeEach(() => {
     globalThis.fetch = vi.fn()
+    // the answer about MCP is kept by the page's key for the page's payload: a test starts without the last one's
+    clearNuxtData()
   })
 
   it('renders the page', async () => {

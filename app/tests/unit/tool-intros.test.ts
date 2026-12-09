@@ -91,14 +91,14 @@ describe('each intro', () => {
 
   // the keys of the address that each page reads, as the files that read them name them (`route.query.<key>`, `query.<key>`)
   const READS: Record<string, { keys: string[], files: string[] }> = {
-    forecast: { keys: ['station'], files: ['app/pages/meteogram.vue'] },
-    explorer: { keys: ['provider', 'network', 'resolution', 'dataset', 'parameters', 'mode', 'stations', 'startDate', 'endDate'], files: ['app/pages/explorer.vue'] },
-    stripes: { keys: ['station', 'start_year'], files: ['app/pages/stripes.vue'] },
-    radar: { keys: [], files: ['app/pages/radar.vue'] },
-    history: { keys: ['provider', 'network', 'resolution', 'dataset', 'stations'], files: ['app/pages/history.vue'] },
+    forecast: { keys: ['station'], files: ['app/components/MeteogramTool.vue'] },
+    explorer: { keys: ['provider', 'network', 'resolution', 'dataset', 'parameters', 'mode', 'stations', 'startDate', 'endDate'], files: ['app/components/ExplorerTool.vue'] },
+    stripes: { keys: ['station', 'start_year'], files: ['app/components/StripesTool.vue'] },
+    radar: { keys: [], files: ['app/components/RadarTool.vue'] },
+    history: { keys: ['provider', 'network', 'resolution', 'dataset', 'stations'], files: ['app/components/HistoryTool.vue'] },
     map: { keys: ['layer', 'station'], files: ['app/utils/map-tool.ts'] },
-    kostra: { keys: ['lat', 'lon'], files: ['app/pages/kostra.vue', 'app/utils/kostra.ts'] },
-    query: { keys: [], files: ['app/pages/query.vue'] },
+    kostra: { keys: ['lat', 'lon'], files: ['app/components/KostraTool.vue', 'app/utils/kostra.ts'] },
+    query: { keys: [], files: ['app/components/QueryTool.vue'] },
   }
 
   it.each(INTRO_TOOLS)('%s has an example that opens the tool on a well-formed address whose query keys are those the page reads', (tool) => {

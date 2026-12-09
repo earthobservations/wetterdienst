@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { askHandlers } from './accessibility/ask-backend'
 import { mockBackend, STATIONS } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // A finger on an open dialog (GH-3761): the search of the header and the place dialog of "Ask the weather" are modals
 // over a page that scrolls, and a touch drag in them must move their own list and nothing behind them -- not by
@@ -19,6 +20,9 @@ import { mockBackend, STATIONS } from './accessibility/mock-backend'
 // aside for every move that has an overflowing ancestor, also one that is at its top or its end (the search's list
 // just opened); the last two tests hold the app's guard on the move (`useModalDialogHold`) to that, with moves that a
 // script makes. The backend is the accessibility spec's mock, so nothing here reaches a provider.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

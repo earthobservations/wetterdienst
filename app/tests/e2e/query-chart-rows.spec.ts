@@ -3,11 +3,15 @@ import { mkdirSync } from 'node:fs'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
 import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The Query page's editor and chart (GH-4664), in a browser with DuckDB-wasm itself and the REST API mocked in the page, as `query.spec.ts`
 // has them: Tab accepts a suggestion or indents and Escape then Tab leaves the editor; a result of 20,431 days is drawn whole, its one
 // 312 mm day among them, as bars where it is a rainfall (the coverage says `sum`) and as lines where it is not; a hover tells the values.
 // With `QUERY_SHOTS=<directory>` the specs also write screenshots there (a way to look at the change, not an assertion).
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const WIDE = 'wetterdienst.dwd.observation.daily.climate_summary'
 const DAY = 86_400_000

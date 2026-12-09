@@ -1,7 +1,8 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import SettingsPage from '~/components/SettingsBody.vue'
 import { useSettings } from '~/composables/useSettings'
-import SettingsPage from '~/pages/settings.vue'
+import SettingsRoute from '~/pages/settings.vue'
 
 describe('settings Page', () => {
   // The page stays mounted when a test ends and keeps rendering every change the next tests make to
@@ -35,9 +36,12 @@ describe('settings Page', () => {
     expect(wrapper.exists()).toBe(true)
   })
 
-  it('displays the settings heading', async () => {
-    const wrapper = await mountPage()
-    expect(wrapper.text()).toContain('Settings')
+  // the page is the heading and the place of the settings, which are the browser's alone (GH-4668): the server sends the heading
+  it('displays the settings heading, and the settings once the browser has the page', async () => {
+    const wrapper = await mountSuspended(SettingsRoute)
+    onTestFinished(() => wrapper.unmount())
+    expect(wrapper.get('h1').text()).toBe('Settings')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Appearance'))
   })
 
   it('displays language, appearance and units sections', async () => {

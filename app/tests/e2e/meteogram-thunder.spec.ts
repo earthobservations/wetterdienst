@@ -3,11 +3,15 @@ import { expect, test } from '@playwright/test'
 import { PANEL_HEIGHT } from '../../app/utils/meteogram-geometry'
 import { run10382Values } from '../helpers/mosmix-run'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The thunderstorm band of the forecast (GH-4090): a thin panel under the precipitation with a bar for each hour of a probability of
 // 10 % or more, its legend under the chart, its probability in the readout and in the table. The run is 10382 of 2026-11-17 03 UTC (real:
 // its own hourly probability is 1 % at most, which draws no band), with a thunderstorm put into the evening of the 18th where `STORM`
 // says; the page's clock is 05:30 at Berlin on the 17th. The API is answered by the mock backend.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const NOW = new Date('2026-11-17T04:30:00Z')
 // the room a title keeps in its plot in Chromium: Firefox's font is about 6 % wider (as in meteogram-snow.spec.ts, which measured it: 8 %)

@@ -4,9 +4,13 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { rowWidth } from '../../app/utils/header-fit'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The tool tabs of the wide header that do not fit go into a "More" menu (GH-4500): measured in the browser in every language at every step of the
 // header's width, so that the row never overflows, every tool is one click away, and the menu holds exactly the tabs that do not fit.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const LANGUAGES = ['en', 'de', 'de-hh', 'fr', 'es', 'it', 'nl', 'pl', 'cs', 'da', 'lb'] as const
 const WIDTHS = [1024, 1280, 1440]

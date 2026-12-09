@@ -4,7 +4,7 @@ import { getQuery, setResponseHeader, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { clearNuxtData, clearNuxtState, useMyLocation, useRouter } from '#imports'
-import MapPage from '~/pages/map.vue'
+import MapPage from '~/components/MapTool.vue'
 import { compactGhcnStations } from '../../../server/utils/ghcnStations'
 import { ghcnAnnualAnswer, valuesAnswer } from '../../helpers/stripes-backend'
 import { alertsAnswer } from '../../helpers/warnings-answer'
@@ -266,7 +266,6 @@ async function openLayers(wrapper: Awaited<ReturnType<typeof mountSuspended>>) {
     await wrapper.find('[data-testid="map-layers-button"]').trigger('click')
   await vi.waitFor(() => expect(wrapper.find('[data-testid="map-layers-panel"]').exists()).toBe(true))
 }
-const text = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.text().replace(/\s+/g, ' ')
 const panel = (wrapper: Awaited<ReturnType<typeof mountMap>>) => wrapper.find('[data-testid="map-panel"]')
 /** The radio of a layer in the panel of the layers button */
 const layerButton = (wrapper: Awaited<ReturnType<typeof mountMap>>, layer: 'forecast' | 'measured' | 'ghcn') => wrapper.findAll('[data-testid="map-layers"] [role="radio"]')[LAYER_INDEX[layer]]!
@@ -317,10 +316,8 @@ afterEach(async () => {
 })
 
 describe('the map tool', () => {
-  it('is a page of its own: a title, what it is for, and the panel with the map', async () => {
+  it('is the panel with the map', async () => {
     const wrapper = await mountMap()
-    expect(wrapper.find('h1').text()).toBe('Station map')
-    expect(text(wrapper)).toContain('Pick a station or any point on the map for its forecast, climate stripes and measurements.')
     expect(panel(wrapper).exists()).toBe(true)
     // the map's own code is loaded apart from the page
     await vi.waitFor(() => expect(wrapper.find('[data-testid="station-map"]').exists()).toBe(true))
@@ -861,10 +858,9 @@ describe('the layout of the map and its panel', () => {
     expect(wrapper.find('[data-testid="station-map"]').element).toBe(map)
   })
 
-  it('is named by its h1, with the panel and its cards named by headings', async () => {
+  it('has the panel and its cards named by headings (the h1 is the page\'s)', async () => {
     const wrapper = await mountMap()
     await listed(wrapper)
-    expect(wrapper.findAll('h1')).toHaveLength(1)
     expect(panel(wrapper).attributes('aria-labelledby')).toBe('map-panel-title')
     expect(wrapper.find('#map-panel-title').exists()).toBe(true)
     stage.emit('pick', { latitude: 53.6, longitude: 10.0, tolerance: 0.5 })

@@ -305,7 +305,7 @@ middleware that refuses an argument a tool does not take (`_refuse_unknown_argum
 change to an endpoint is a change to a tool. `_mount_mcp` in `restapi.py` mounts it at `/mcp/v1` and, as an alias of
 the current version, `/mcp`; it needs the `mcp` extra and the REST API runs without it. See [MCP server](../usage/mcp.md).
 
-**The app** (`app/`) is a Nuxt single-page application that calls the REST API; it shares no code with the library,
+**The app** (`app/`) is a Nuxt application that calls the REST API (its text pages are rendered on the server, its tools in the browser); it shares no code with the library,
 only the contract of the OpenAPI document. See [Web app](../web-app/index.md).
 
 The surfaces are meant to be one vocabulary ([one vocabulary](../usage/restapi.md#one-vocabulary)): a rename on one is a

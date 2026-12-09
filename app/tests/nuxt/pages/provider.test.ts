@@ -22,11 +22,6 @@ async function mountProvider(provider: string) {
   return wrapper
 }
 
-async function openDatasets(wrapper: Awaited<ReturnType<typeof mountProvider>>, network: string) {
-  const item = wrapper.findAll('li').find(li => li.find('h3').exists() && li.find('h3').text() === network)!
-  await item.findAll('button').find(button => button.text().startsWith('Show resolutions and datasets'))!.trigger('click')
-}
-
 function hrefs(wrapper: { findAll: (selector: string) => Array<{ attributes: (name: string) => string | undefined }> }) {
   return wrapper.findAll('a').map(a => a.attributes('href'))
 }
@@ -49,7 +44,9 @@ describe('provider Page', () => {
     expect(link.text()).toBe('This provider in the documentation')
   })
 
-  it('asks for the providers alone, and for the coverage of no network until its list is opened', async () => {
+  // GH-4668: the page is drawn on the server, so what a crawler reads is in it: the coverage of every network that is a time series is asked for with the page,
+  // by one request each, and the radar, the alerts and the thunderstorm cells, which have no resolutions, ask for none
+  it('asks for the providers, and for the coverage of each network that is a time series, once', async () => {
     const asked: Array<{ path: string, query: Record<string, unknown> }> = []
     served = (event) => {
       asked.push({ path: 'providers', query: getQuery(event) })
@@ -61,12 +58,7 @@ describe('provider Page', () => {
     }
     const wrapper = await mountProvider('dwd')
 
-    expect(asked).toEqual([{ path: 'providers', query: {} }])
-    expect(wrapper.text()).not.toContain('Climate summary')
-
-    await openDatasets(wrapper, 'observation')
-
-    // and then for the one network, which shows its resolutions and datasets by the names the app gives them
+    // the coverage of the observation, which shows its resolutions and datasets by the names the app gives them
     await vi.waitFor(() => expect(wrapper.text()).toContain('Climate summary'))
     expect(asked).toEqual([
       { path: 'providers', query: {} },
@@ -130,27 +122,38 @@ describe('provider Page', () => {
     expect(source?.attributes('href')).toBe('https://opendata.dwd.de/climate_environment/CDC/')
   })
 
-  it('names the network in the button that opens its datasets, which every network has, and says whether it is open', async () => {
+  it('lists the resolutions and datasets of a network, with the number of parameters of each and the parameters themselves, in the page', async () => {
     const wrapper = await mountProvider('dwd')
-    const item = wrapper.findAll('li').find(li => li.find('h3').exists() && li.find('h3').text() === 'observation')!
-    const button = item.findAll('button').find(candidate => candidate.text().startsWith('Show resolutions and datasets'))!
-
-    expect(button.text()).toContain('(observation)')
-    expect(button.attributes('aria-expanded')).toBe('false')
-    await button.trigger('click')
-    await vi.waitFor(() => expect(button.attributes('aria-expanded')).toBe('true'))
-    expect(button.find('[class*="rotate-180"]').exists()).toBe(true)
-  })
-
-  it('lists the resolutions and datasets of a network, with the number of parameters of each', async () => {
-    const wrapper = await mountProvider('dwd')
-    await openDatasets(wrapper, 'observation')
 
     await vi.waitFor(() => expect(wrapper.text()).toContain('Climate summary'))
     const observation = wrapper.findAll('li').find(li => li.find('h3').exists() && li.find('h3').text() === 'observation')!
     expect(observation.text()).toContain('Daily')
     expect(observation.text()).toContain('Climate summary')
     expect(observation.text()).toContain('(1)')
+    // the parameters are under the dataset, in a list that is open for a network this small, with the backend's description of each
+    const dataset = observation.get('details')
+    expect(dataset.attributes('open')).toBeDefined()
+    expect(dataset.text()).toContain('Daily maximum of temperature at 2 m height.')
+    // and the network in a sentence, from what it offers
+    expect(observation.text()).toContain('Parameters: 1, datasets: 1, resolutions: Daily')
+  })
+
+  it('has the REST API\'s answers for the network as links, once its coverage is known', async () => {
+    const wrapper = await mountProvider('dwd')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Climate summary'))
+
+    expect(hrefs(wrapper)).toContain('/api/coverage?provider=dwd&network=observation')
+    expect(hrefs(wrapper)).toContain('/api/stations?provider=dwd&network=observation&parameters=daily/climate_summary&all=true')
+  })
+
+  it('says in a sentence of its own what the provider is, with its networks and parameters, and how to use the data', async () => {
+    const wrapper = await mountProvider('dwd')
+    const summary = wrapper.get('[data-testid="provider-summary"]').text()
+
+    expect(summary).toContain('German Weather Service (Germany) is one of the weather services whose data Wetterdienst reads')
+    expect(summary).toContain('Networks: 2, parameters: 12')
+    expect(wrapper.text()).toContain('Use the data')
+    expect(wrapper.text()).toContain('provider=dwd')
   })
 
   it('tells why the datasets of a network are missing, with a way to ask again, and the rest of the page stays', async () => {
@@ -165,7 +168,6 @@ describe('provider Page', () => {
       return dailyClimateSummaryCoverage()
     }
     const wrapper = await mountProvider('dwd')
-    await openDatasets(wrapper, 'observation')
 
     await vi.waitFor(() => expect(wrapper.text()).toContain('Coverage is not available for this network.'))
     expect(wrapper.find('h1').text()).toBe('German Weather Service')
@@ -220,8 +222,8 @@ describe('provider Page', () => {
       expect(keyed.text()).toContain('Credentials required')
       expect(keyed.findAll('a').map(a => a.attributes('href'))).not.toContain('/explorer?provider=keyed&network=observation')
       expect(keyed.text()).not.toContain('Open in the explorer')
-      // the datasets it has stay readable, and the other network of the provider is untouched by it
-      expect(keyed.findAll('button').some(button => button.text().startsWith('Show resolutions and datasets'))).toBe(true)
+      // the datasets it has stay readable (its coverage is in the page), and the other network of the provider is untouched by it
+      expect(keyed.find('.network-coverage').exists()).toBe(true)
       expect(network(wrapper, 'open').find('[data-testid="network-needs-credentials"]').exists()).toBe(false)
       expect(hrefs(wrapper)).toContain('/explorer?provider=keyed&network=open')
     })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NO_HEADER_LOCALE, parseAcceptLanguage, pickLocale, pickRequestLocale } from '../../shared/utils/language'
+import { acceptLanguageToRenderFor, NO_HEADER_LOCALE, parseAcceptLanguage, pickLocale, pickRequestLocale } from '../../shared/utils/language'
 import { DEFAULT_LOCALE, isLocaleCode, LANGUAGE_COOKIE, LOCALES } from '../../shared/utils/locales'
 
 // The language the app opens in (GH-4106), which the server writes the head of the shell in. The rule is the one
@@ -91,5 +91,28 @@ describe('the language the server writes the head in', () => {
     expect(pickRequestLocale('fr', 'pt-BR')).toBe('fr')
     expect(pickRequestLocale('xx', undefined)).toBe('en')
     expect(pickRequestLocale('xx', 'pt-BR')).toBe('de')
+  })
+})
+
+describe('the Accept-Language a page is rendered for (GH-4668)', () => {
+  it('is English for a request with neither a cookie that names a locale nor a header, which is what the head says for it', () => {
+    expect(acceptLanguageToRenderFor(undefined, undefined)).toBe(NO_HEADER_LOCALE)
+    expect(acceptLanguageToRenderFor(undefined, '')).toBe(NO_HEADER_LOCALE)
+    expect(acceptLanguageToRenderFor(undefined, '  ')).toBe(NO_HEADER_LOCALE)
+    expect(acceptLanguageToRenderFor('xx', undefined)).toBe(NO_HEADER_LOCALE)
+  })
+
+  it('leaves every other request as it is: a header the module reads as the browser\'s, a cookie it reads first', () => {
+    expect(acceptLanguageToRenderFor(undefined, 'de-DE,de;q=0.9')).toBeUndefined()
+    expect(acceptLanguageToRenderFor(undefined, 'pt-BR')).toBeUndefined()
+    expect(acceptLanguageToRenderFor('de', undefined)).toBeUndefined()
+    expect(acceptLanguageToRenderFor('fr', 'pt-BR')).toBeUndefined()
+  })
+
+  it('makes the module choose what the head says: the header it asks for is the language the head is written in', () => {
+    for (const [cookie, header] of [[undefined, undefined], [undefined, ''], ['xx', undefined]] as const) {
+      const given = acceptLanguageToRenderFor(cookie, header)
+      expect(pickLocale(cookie, parseAcceptLanguage(given))).toBe(pickRequestLocale(cookie, header))
+    }
   })
 })

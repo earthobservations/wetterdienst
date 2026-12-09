@@ -3,6 +3,7 @@ import type { Handlers } from './accessibility/mock-backend'
 import { expect, test } from '@playwright/test'
 import { askHandlers } from './accessibility/ask-backend'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { pdfFillColors, pdfTextRuns } from './pdf-text'
 
 // A print without background graphics (GH-3960). Chrome's print dialog has "Background graphics" off, and so has
@@ -21,6 +22,9 @@ import { pdfFillColors, pdfTextRuns } from './pdf-text'
 //   colour, so this alone would not see a white one)
 
 // a page of the list is loaded and scanned and printed twice: more than the 30 s of a test on a loaded machine
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
+
 test.setTimeout(60_000)
 
 const EXPLORER = '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=temperature_air_max_2m,temperature_air_mean_2m&mode=station&stations=00011'

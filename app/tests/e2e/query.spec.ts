@@ -3,12 +3,16 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The Query page (GH-4554), by its main path in a browser, with DuckDB-wasm itself: a query is written, the plan names the one request
 // it will make, the values come, the query runs on them in the browser and the result is exported. The REST API is the accessibility
 // spec's mock (answered in the browser, so nothing here reaches a provider) with a `values` of a few known rows, and the page is held
 // to what it promises: the server is asked for the requests of the plan and nothing else, and no request leaves the page for any other
 // host (DuckDB-wasm fetches the extensions it lacks from extensions.duckdb.org, and the page loads none).
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

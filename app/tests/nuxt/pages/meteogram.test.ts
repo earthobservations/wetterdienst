@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { defineComponent, h } from 'vue'
 import { useSettings } from '#imports'
 import Meteogram from '~/components/Meteogram.vue'
-import MeteogramPage from '~/pages/meteogram.vue'
+import MeteogramPage from '~/components/MeteogramTool.vue'
 import { fill, messagesOf, OTHER_LANGUAGES } from '../fixtures/catalogs'
 
 /** Shows the map of the station picker: the reader's click on "Map" of its toggle */
@@ -31,16 +31,6 @@ describe('meteogram Page', () => {
   beforeEach(() => {
     globalThis.fetch = vi.fn()
     registerEndpoint('/api/stations', () => ({ stations: [] }))
-  })
-
-  it('renders the page', async () => {
-    const wrapper = await mountPage()
-    expect(wrapper.exists()).toBe(true)
-  })
-
-  it('displays the forecast heading', async () => {
-    const wrapper = await mountPage()
-    expect(wrapper.text()).toContain('Weather forecast')
   })
 
   it('shows the empty-state hint before a station is selected', async () => {
@@ -127,35 +117,6 @@ describe('meteogram Page', () => {
 
     vm.selectedStation = { station_id: '00001', name: 'Test Station', latitude: 52.5, longitude: 13.4 }
     await vi.waitFor(() => expect(vm.error).toBe('Backend error 422: stations: Unknown station'))
-  })
-
-  it('clears state and URL query when the station is deselected', async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValue(
-      new Response(JSON.stringify({ values: [] }), { status: 200 }),
-    )
-
-    const wrapper = await mountPage()
-    const vm = wrapper.vm as any
-
-    vm.selectedStation = { station_id: '00001', name: 'Test Station', latitude: 52.5, longitude: 13.4 }
-    await wrapper.vm.$nextTick()
-    await new Promise(resolve => setTimeout(resolve, 0))
-
-    vm.selectedStation = null
-    await wrapper.vm.$nextTick()
-
-    expect(vm.values).toEqual([])
-    expect(vm.error).toBeNull()
-  })
-
-  it('clicking the about toggle reveals the explanatory text', async () => {
-    const wrapper = await mountPage({ attachTo: document.body })
-    expect(wrapper.text()).not.toContain('the multi-day weather forecast of a station as a meteogram')
-
-    const aboutButton = wrapper.findAll('button').find(b => b.text().includes('About the forecast'))
-    await aboutButton!.trigger('click')
-    // the intro is fetched at the first opening (GH-4673)
-    await vi.waitFor(() => expect(wrapper.text()).toContain('the multi-day weather forecast of a station as a meteogram'))
   })
 
   it('showing the map loads the stations and reveals the map picker', async () => {

@@ -3,11 +3,15 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The Heavy-rainfall tool (GH-4500), by its main path in a browser: the point of the link, the table of 22 durations by 9 return periods,
 // the curves, the cell outlined on the map, a click on the map that chooses a point, the words for a point outside DWD's grid, depth and
 // intensity, a phone and the dark page. The backend is the accessibility spec's mock, which answers `/api/kostra` for a point in the box
 // of DWD's grid and with its 400 for one outside it, so nothing here reaches DWD, and the map's tiles are answered with a pixel.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

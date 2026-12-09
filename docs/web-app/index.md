@@ -1,9 +1,13 @@
 # Web app
 
 The web app is the way into the data for anyone who would rather click than write code: pick a station on a map,
-choose what to read, look at the numbers and download them. It is a single-page app (Nuxt, Vue 3, server-side
-rendering off) that calls the [REST API](../usage/restapi.md) and nothing else, so everything it shows is what the API
-answers, with the same [licence and credit line](../usage/restapi.md#response-metadata) for the data. Its server serves the
+choose what to read, look at the numbers and download them. It is a Nuxt (Vue 3) app that calls the
+[REST API](../usage/restapi.md) and nothing else, so everything it shows is what the API answers, with the same
+[licence and credit line](../usage/restapi.md#response-metadata) for the data. The server sends the pages that are text
+(the home page, the providers, the glossary, the methods, the documentation and the like) as finished HTML, so that
+a search engine or a link preview reads them without running a script; the tools (the Explorer, the Forecast, the
+climate stripes, the map and the rest) are drawn by the browser, and their pages have the introduction of the tool in the
+HTML. Its server serves the
 pages, the documentation (`/docs`), Swagger UI (`/docs/rest-api/reference`) and proxies `/api`, `/mcp` and
 `/openapi.json` to the backend, so a browser only ever calls the origin it loaded the page from.
 

@@ -8,7 +8,7 @@ import type { ProvidersResponse } from '#shared/types/api'
  *
  * `immediate: false` leaves the asking to the caller (`execute()`), for a page that needs the answer on some of its paths only
  * (the documentation's). Not awaited by the caller, as the other pages do not: a top-level `await` in a page suspends the route
- * behind the request, and with `ssr: false` its loading state could never be seen.
+ * behind the request, and a page change in the browser would show nothing until it answered. The server waits for it (the page is drawn from it, GH-4668).
  */
 export function useProviders(options: { immediate?: boolean } = {}) {
   return useFetch<ProvidersResponse>('/api/providers', { key: 'providers', ...API_ANSWER_FOR_PAGE, ...options })

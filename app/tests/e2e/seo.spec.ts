@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // What a search engine and a link preview are told (GH-3497): the sitemap and robots.txt, the tags the server writes
 // into the shell, and the page taking those tags over once its script has run, with none of them twice. The shell and
 // the files are read without a browser (what a crawler that runs no script gets); the takeover needs one.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const HOST = 'https://wetterdienst.eobs.org'
 // a German browser: a request with no language at all is told in English (tests/e2e/seo-language.spec.ts)

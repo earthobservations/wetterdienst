@@ -13,8 +13,8 @@ vi.mock('~/utils/tool-intros', async (importOriginal) => {
 })
 
 // The content of a tool's About panel (GH-4673): the intro in the reader's language, a picture where one explains something with the credit its
-// licence asks for, the questions as a FAQ, and the link to the documentation. It is fetched at the first opening, never for a panel that stays
-// closed, and rendered from the Markdown's tree by Vue (no HTML is put in the page).
+// licence asks for, the questions as a FAQ, and the link to the documentation. It is read when the panel is made, on the server for the page a crawler
+// fetches (GH-4668), and rendered from the Markdown's tree by Vue (no HTML is put in the page).
 
 const Harness = defineComponent({
   setup() {
@@ -38,7 +38,7 @@ afterEach(async () => {
   await setLanguage('en')
 })
 
-async function mountAbout(props: { tool: (typeof INTRO_TOOLS)[number], open: boolean }) {
+async function mountAbout(props: { tool: (typeof INTRO_TOOLS)[number] }) {
   const wrapper = await mountSuspended(ToolAbout, { props, attachTo: document.body })
   onTestFinished(() => wrapper.unmount())
   return wrapper
@@ -46,37 +46,33 @@ async function mountAbout(props: { tool: (typeof INTRO_TOOLS)[number], open: boo
 const lead = (wrapper: Awaited<ReturnType<typeof mountAbout>>) => wrapper.find('[data-testid="tool-about-lead"]')
 const loaded = (wrapper: Awaited<ReturnType<typeof mountAbout>>) => vi.waitFor(() => expect(lead(wrapper).exists()).toBe(true))
 
-describe('the panel while it is closed', () => {
-  it('has asked for no intro and shows nothing but the link to the documentation', async () => {
+describe('the panel as it is made', () => {
+  it('reads the intro of its tool in the language of the page, once, with nothing to open', async () => {
     vi.mocked(loadToolIntro).mockClear()
-    const wrapper = await mountAbout({ tool: 'explorer', open: false })
-    await nextTick()
-    await nextTick()
-    expect(loadToolIntro).not.toHaveBeenCalled()
-    expect(lead(wrapper).exists()).toBe(false)
-    expect(wrapper.find('[data-testid="tool-about-faq"]').exists()).toBe(false)
-    expect(wrapper.find('img').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="tool-about-docs"]').attributes('href')).toBe('/docs/web-app/explorer')
-    expect(wrapper.attributes('aria-busy')).toBeUndefined()
-  })
-
-  it('reads the intro when it is opened, and says that it is on its way until then', async () => {
-    vi.mocked(loadToolIntro).mockClear()
-    const wrapper = await mountAbout({ tool: 'explorer', open: false })
-    expect(loadToolIntro).not.toHaveBeenCalled()
-    await wrapper.setProps({ open: true })
-    expect(loadToolIntro).toHaveBeenCalledExactlyOnceWith('explorer', 'en')
-    expect(wrapper.find('[role="status"]').text()).toBe('Loading …')
-    expect(wrapper.attributes('aria-busy')).toBe('true')
+    const wrapper = await mountAbout({ tool: 'explorer' })
     await loaded(wrapper)
+    expect(loadToolIntro).toHaveBeenCalledExactlyOnceWith('explorer', 'en')
     expect(wrapper.attributes('aria-busy')).toBeUndefined()
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="tool-about-docs"]').attributes('href')).toBe('/docs/web-app/explorer')
+  })
+
+  it('says that it is on its way until the intro is there', async () => {
+    const wrapper = await mountSuspended(ToolAbout, { props: { tool: 'stripes' }, attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    // the first render of a panel whose intro is not yet read, or the read itself: one of the two is what is shown, and it is never an empty box
+    if (!lead(wrapper).exists()) {
+      expect(wrapper.find('[role="status"]').text()).toBe('Loading …')
+      expect(wrapper.attributes('aria-busy')).toBe('true')
+    }
+    await loaded(wrapper)
+    expect(wrapper.attributes('aria-busy')).toBeUndefined()
   })
 })
 
 describe('the intro in the panel', () => {
   it('shows the lead, the example with its link and the questions as a FAQ that is closed', async () => {
-    const wrapper = await mountAbout({ tool: 'explorer', open: true })
+    const wrapper = await mountAbout({ tool: 'explorer' })
     await loaded(wrapper)
     expect(lead(wrapper).text()).toContain('The Explorer finds weather stations on a map')
     const example = wrapper.get('[data-testid="tool-about-example"]')
@@ -95,7 +91,7 @@ describe('the intro in the panel', () => {
 
   it('is in the language of the reader', async () => {
     await setLanguage('de')
-    const wrapper = await mountAbout({ tool: 'explorer', open: true })
+    const wrapper = await mountAbout({ tool: 'explorer' })
     await loaded(wrapper)
     expect(lead(wrapper).text()).toContain('Der Explorer findet Wetterstationen auf einer Karte')
     expect(wrapper.get('[data-testid="tool-about-example"] h2').text()).toBe('Beispiel')
@@ -103,8 +99,8 @@ describe('the intro in the panel', () => {
     expect(wrapper.get('[data-testid="tool-about-docs"]').text()).toBe('Mehr in der Dokumentation')
   })
 
-  it('is read again when the language changes while the panel is open', async () => {
-    const wrapper = await mountAbout({ tool: 'radar', open: true })
+  it('is read again when the language changes', async () => {
+    const wrapper = await mountAbout({ tool: 'radar' })
     await loaded(wrapper)
     expect(lead(wrapper).text()).toContain('The Radar shows')
     await setLanguage('fr')
@@ -113,28 +109,28 @@ describe('the intro in the panel', () => {
 
   it('is the English one for a language that has none', async () => {
     await setLanguage('xx')
-    const wrapper = await mountAbout({ tool: 'history', open: true })
+    const wrapper = await mountAbout({ tool: 'history' })
     await loaded(wrapper)
     expect(lead(wrapper).text()).toContain('The History shows what happened to a weather station')
   })
 
   it('has every tool linked to its own page of the documentation', async () => {
     for (const tool of INTRO_TOOLS) {
-      const wrapper = await mountAbout({ tool, open: false })
+      const wrapper = await mountAbout({ tool })
       expect(wrapper.get('[data-testid="tool-about-docs"]').attributes('href'), tool).toBe(INTRO_DOCS[tool])
       expect(INTRO_DOCS[tool]).toMatch(/^\/docs\/web-app\/[a-z-]+$/)
     }
   })
 
   it('adds no landmark to the page by opening: its parts are headings and groups, not regions', async () => {
-    const wrapper = await mountAbout({ tool: 'radar', open: true })
+    const wrapper = await mountAbout({ tool: 'radar' })
     await loaded(wrapper)
     expect(wrapper.findAll('section, [role="region"], [role="complementary"], nav, aside')).toHaveLength(0)
     expect(wrapper.findAll('h2').map(heading => heading.text())).toEqual(['Example', 'Questions'])
   })
 
   it('has a code block that the keyboard reaches and that has a name, since it scrolls sideways', async () => {
-    const wrapper = await mountAbout({ tool: 'query', open: true })
+    const wrapper = await mountAbout({ tool: 'query' })
     await loaded(wrapper)
     const block = wrapper.get('[data-testid="tool-about-example"] pre')
     expect(block.attributes('tabindex')).toBe('0')
@@ -144,7 +140,7 @@ describe('the intro in the panel', () => {
   })
 
   it('has what the page adds, in the panel, whether the intro is there or not', async () => {
-    const wrapper = await mountSuspended(ToolAbout, { props: { tool: 'kostra', open: false }, slots: { default: () => h('p', { 'data-testid': 'extra' }, 'Source and method:') }, attachTo: document.body })
+    const wrapper = await mountSuspended(ToolAbout, { props: { tool: 'kostra' }, slots: { default: () => h('p', { 'data-testid': 'extra' }, 'Source and method:') }, attachTo: document.body })
     onTestFinished(() => wrapper.unmount())
     expect(wrapper.get('[data-testid="extra"]').text()).toBe('Source and method:')
   })
@@ -159,7 +155,7 @@ describe('the picture of a tool', () => {
   })
 
   it.each(WITH)('has, for %s, the author, the licence as a link to its terms and the page of the file under it', async (tool) => {
-    const wrapper = await mountAbout({ tool, open: true })
+    const wrapper = await mountAbout({ tool })
     await loaded(wrapper)
     const image = aboutImageOf(tool)!
     const credit = wrapper.get('[data-testid="tool-about-credit"]')
@@ -179,7 +175,7 @@ describe('the picture of a tool', () => {
   })
 
   it.each(WITH)('has, for %s, a file of the app itself, sized, lazy and with a text for it', async (tool) => {
-    const wrapper = await mountAbout({ tool, open: true })
+    const wrapper = await mountAbout({ tool })
     await loaded(wrapper)
     const image = aboutImageOf(tool)!
     const img = wrapper.get('figure img')
@@ -196,7 +192,7 @@ describe('the picture of a tool', () => {
   })
 
   it.each(WITHOUT)('is left out for %s, which has no picture and no credit', async (tool) => {
-    const wrapper = await mountAbout({ tool, open: true })
+    const wrapper = await mountAbout({ tool })
     await loaded(wrapper)
     expect(wrapper.find('figure').exists()).toBe(false)
     expect(wrapper.find('img').exists()).toBe(false)
@@ -205,7 +201,7 @@ describe('the picture of a tool', () => {
 
   it('has the alt text and the caption in the language of the reader', async () => {
     await setLanguage('de')
-    const wrapper = await mountAbout({ tool: 'explorer', open: true })
+    const wrapper = await mountAbout({ tool: 'explorer' })
     await loaded(wrapper)
     expect(wrapper.get('figure img').attributes('alt')).toContain('Wetterhütte')
     expect(wrapper.get('figure figcaption').text()).toContain('Stevenson-Hütte')

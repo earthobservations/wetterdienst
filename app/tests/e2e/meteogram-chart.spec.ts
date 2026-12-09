@@ -3,10 +3,14 @@ import { expect, test } from '@playwright/test'
 import { chartLayout } from '../../app/utils/meteogram-geometry'
 import { emptyAlerts } from '../helpers/warnings-answer'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The forecast chart (GH-4059): Apache ECharts, drawn as SVG at a fixed height for each panel and a fixed width for each
 // hour, with its axes in view while it scrolls sideways, a linked zoom, a readout that meets WCAG 1.4.13 and keys for all
 // of it. The API is answered by the mock backend (three days of hourly MOSMIX values), so the spec needs nothing but the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const PAGE = '/meteogram?station=10384'
 // the chart in a window a phone has, where the compact day cards are what opens

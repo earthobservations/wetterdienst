@@ -221,6 +221,9 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    // The end-to-end suite's build tells where the browser's first render differs from the server's (`tests/e2e/ssr-hydration.spec.ts`, GH-4668): Vue says
+    // so on the console in development, and in a production build only with this on. No other build has it.
+    define: process.env.WD_E2E === '1' ? { __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'true' } : {},
     plugins: [
       tailwindcss() as any,
     ],

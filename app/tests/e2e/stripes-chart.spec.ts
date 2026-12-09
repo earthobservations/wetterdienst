@@ -6,12 +6,16 @@ import { STRIPE_PALETTES } from '../../app/utils/stripes-look'
 import { CAMERA_SCALE, CAMERA_WIDTH, extraLinesHeight, frameOf, STRIPES_MAX_HEIGHT, STRIPES_MIN_HEIGHT, STRIPES_RATIO, stripesChartHeight } from '../../app/utils/stripes-option'
 import { stripesAnswer } from '../helpers/stripes-answer'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The climate stripes (GH-4068): Apache ECharts, drawn as SVG. Their chrome takes the colours of the page (the title, the
 // years and the source are the page's text and muted text, 4.5:1 on what is behind them), in dark mode too, and follows a switch
 // of the colour scheme without a reload; the stripes themselves are data and keep their colours. A saved or printed chart is
 // the light one. The title and the source are laid out for a phone (GH-3961). The API is answered by the mock backend, so the
 // spec needs nothing but the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 type Rgb = [number, number, number]
 
@@ -920,8 +924,8 @@ test.describe('the table as a view', () => {
     await showTable(page, baseURL!)
     await expect(page.getByTestId('stripes-reference')).toHaveText('Relative to the mean of 1971–2000 (spread from 1955–2000)')
     // nothing between the short line and the table: the whole sentence is in the file, the columns are explained in About
-    await expect(page.getByText('Class: how far the year lies')).toHaveCount(0)
-    await expect(page.getByText('Ed Hawkins\' method')).toHaveCount(0)
+    await expect(page.getByText('Class: how far the year lies').first()).toBeHidden()
+    await expect(page.getByText('Ed Hawkins\' method').first()).toBeHidden()
     await expect(page.locator('.values-table')).toHaveAttribute('aria-label', /^Climate stripes \(Temperature\) for /)
     await page.getByRole('button', { name: 'About climate stripes' }).first().click()
     // the intro of the tool (GH-4673): the questions of its FAQ say how the colours are made, what the columns are and what the views show

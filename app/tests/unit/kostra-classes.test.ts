@@ -29,9 +29,10 @@ const KOSTRA_FILES = ALL.filter(path => /(?:Kostra\w*\.vue|pages\/kostra\.vue)$/
 const DEFINED = new Map(ALL.map(path => [path, classesDefinedIn(path)]))
 
 describe('the classes of the heavy-rainfall tool', () => {
-  it('are read from the page and its two components', () => {
-    expect(KOSTRA_FILES.map(path => relative(APP, path)).sort()).toEqual(['components/KostraChart.vue', 'components/KostraTable.vue', 'pages/kostra.vue'])
-    for (const path of KOSTRA_FILES)
+  it('are read from the page, the tool and its two components', () => {
+    expect(KOSTRA_FILES.map(path => relative(APP, path)).sort()).toEqual(['components/KostraChart.vue', 'components/KostraTable.vue', 'components/KostraTool.vue', 'pages/kostra.vue'])
+    // the page is the header and the tool's own place (GH-4668): the rules are the tool's, in `KostraTool.vue`
+    for (const path of KOSTRA_FILES.filter(file => !file.endsWith('pages/kostra.vue')))
       expect(DEFINED.get(path)!.size, relative(APP, path)).toBeGreaterThan(3)
   })
 
