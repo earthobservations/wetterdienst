@@ -14,6 +14,8 @@
     "./vue-shim.d.ts",
     "../tests/unit/**/*",
     "../tests/e2e/**/*",
+    // the tests of the URLs of the languages, which run in Nuxt with the app's own routing (GH-4669)
+    "../tests/nuxt-urls/**/*",
     "../tests/helpers/**/*",
     "../tests/setup/**/*",
     "../playwright.config.ts"

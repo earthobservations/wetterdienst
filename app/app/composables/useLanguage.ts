@@ -20,16 +20,11 @@ export function useLanguage() {
     if (!isLocaleCode(code))
       return
     cookie.value = code
-    // the page is the same page in another language: where the reader was on it stays (the router scrolls to the top for another path)
-    const scrolled = window.scrollY
+    // (the same page in another language is not scrolled to the top: `middleware/same-page-scroll.global.ts`)
     await setLocale(code)
-    await nextTick()
-    if (window.scrollY !== scrolled)
-      window.scrollTo({ top: scrolled, behavior: 'instant' })
   }
 
   return {
-    remembered: computed(() => isLocaleCode(cookie.value) ? cookie.value : undefined),
     locale,
     pick,
   }

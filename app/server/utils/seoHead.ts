@@ -285,8 +285,3 @@ function requestPathOf(path: string, locale: SeoLocale): string {
   const bare = normalizePath(path)
   return isLocalizedPath(bare) ? normalizePath(localizedPath(locale, bare)) : bare
 }
-
-/** The path of a request line, as the app's pages know it. */
-export function requestPath(url: string | undefined): string {
-  return normalizePath(url ?? '/')
-}

@@ -283,6 +283,26 @@ test.describe('the picker', () => {
     await expect(page.getByRole('combobox').first()).toBeVisible()
   })
 
+  test('keeps the place on the page: the same page in another language is not scrolled to the top', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await page.goto('/methods')
+    await page.evaluate(() => window.scrollTo(0, 900))
+    const before = await page.evaluate(() => window.scrollY)
+    expect(before).toBeGreaterThan(300)
+    // the picker's move, from where the reader is (the header's menu is not on screen so far down)
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $i18n: { setLocale: (code: string) => Promise<void> } } }).useNuxtApp().$i18n.setLocale('de'))
+    await expect(page).toHaveURL(/\/de\/methods$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+    await page.waitForTimeout(500)
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 50)
+    // and another page is scrolled to its top as ever
+    await page.goto('/de/methods')
+    await page.evaluate(() => window.scrollTo(0, 900))
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/de/about'))
+    await expect(page).toHaveURL(/\/de\/about$/)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  })
+
   test('is the language of the dialect `de-hh`, which is `nds` in the page and has the prefix `/de-hh`', async ({ page, baseURL }) => {
     await mockBackend(page, baseURL!)
     await page.goto('/glossary')
@@ -376,8 +396,15 @@ test.describe('a remembered language', () => {
   test('moves the widget\'s language, and not its URL', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
     await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
+    // the language is there before the first render: the document never says English
+    await page.addInitScript(() => {
+      const seen: string[] = []
+      ;(window as unknown as { __langs: string[] }).__langs = seen
+      new MutationObserver(() => seen.push(document.documentElement.lang)).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+    })
     await page.goto('/widget')
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+    expect((await page.evaluate(() => (window as unknown as { __langs: string[] }).__langs)).filter(lang => lang === 'en')).toEqual([])
     await expect(page).toHaveURL(/\/widget$/)
   })
 })
