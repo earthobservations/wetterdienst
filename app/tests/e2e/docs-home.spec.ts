@@ -19,6 +19,19 @@ test.describe('the home of the documentation', () => {
     expect((await page.request.get('/docs.md')).status()).toBe(200)
   })
 
+  test('shows the live climate stripes from the origin it is on, while the Markdown keeps the hosted address (GH-4586)', async ({ page, baseURL }) => {
+    const asked = page.waitForRequest(request => request.url().includes('/stripes.svg?station=02290&start_year=1781'))
+    await page.goto('/docs')
+
+    const picture = page.getByRole('img', { name: /^Warming stripes for Hohenpeißenberg/ })
+    await expect(picture).toHaveAttribute('src', '/stripes.svg?station=02290&start_year=1781')
+    expect(new URL((await asked).url()).origin).toBe(new URL(baseURL!).origin)
+    // `/docs.md` is what "Copy page" and llms.txt hand out: the address is the hosted instance's, for a reader of a file elsewhere
+    const markdown = await (await page.request.get('/docs.md')).text()
+    expect(markdown).toContain('](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)')
+    expect(markdown).not.toContain('](/stripes.svg')
+  })
+
   test('links to the REST API reference, which stays a page of the server', async ({ page }) => {
     await page.goto('/docs')
     await page.getByTestId('docs-rest-reference').click()

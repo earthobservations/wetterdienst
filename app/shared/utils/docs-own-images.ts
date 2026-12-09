@@ -1,0 +1,45 @@
+// The images of the app's own site in a page of the documentation (GH-4586): the home shows the live climate stripes by the hosted instance's
+// address (`https://wetterdienst.eobs.org/stripes.svg?...`), which is how the Markdown is read on GitHub and what "Copy page" and llms.txt hand
+// out (the served `.md` keeps it). The app draws the page under `img-src 'self'`, so where it runs on another origin (`pnpm dev`, a preview, a
+// self-hosted instance) the picture would be refused; drawn from the origin the page is on, every instance shows its own. This is the rendering's
+// step: the page's tree is handed to the renderer with those addresses made origin-relative, and nothing else of it is touched.
+
+import { DEFAULT_SITE_URL } from './seo'
+
+/** The address of an image of the app's own site as a path of the origin the page is on, or the address unchanged where it is another host's */
+export function ownImageSrc(src: string): string {
+  if (!src.startsWith(DEFAULT_SITE_URL))
+    return src
+  const rest = src.slice(DEFAULT_SITE_URL.length)
+  // `https://wetterdienst.eobs.org.example/x` is another host's: the site's own address ends at a path, a query or a fragment
+  return rest === '' || /^[/?#]/.test(rest) ? rest.startsWith('/') ? rest : `/${rest}` : src
+}
+
+type Node = unknown
+
+function rewritten(node: Node): Node {
+  if (!Array.isArray(node))
+    return node
+  const [tag, props, ...children] = node as [unknown, Record<string, unknown> | undefined, ...Node[]]
+  const next = children.map(rewritten)
+  const src = typeof props?.src === 'string' ? props.src : undefined
+  const changed = tag === 'img' && src !== undefined && ownImageSrc(src) !== src
+  if (!changed && next.every((child, at) => child === children[at]))
+    return node
+  return [tag, changed ? { ...props, src: ownImageSrc(src!) } : props, ...next]
+}
+
+/**
+ * The page with the images of the app's own site drawn from the origin it is on. The page is the one `queryCollection('docs')` gives, whose
+ * `body` is a minimark tree (`['img', { src, alt }]` among the nodes); the same object comes back where there is nothing to change, and a copy
+ * where there is, so the page the data store holds stays as it is.
+ */
+export function withOwnImages<T extends object>(page: T): T {
+  const body = (page as { body?: { value?: unknown } }).body
+  if (!body || !Array.isArray(body.value))
+    return page
+  const value = body.value.map(rewritten)
+  if (value.every((node, at) => node === (body.value as Node[])[at]))
+    return page
+  return { ...page, body: { ...body, value } }
+}

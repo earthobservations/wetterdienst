@@ -53,6 +53,10 @@ watch(path, (current) => {
 }, { immediate: true })
 const explorerUrl = computed(() => explorerForDocsPath(path.value, providers.value?.providers))
 
+// the images of the app's own site are drawn from the origin the page is on, so that every instance shows its own under `img-src 'self'` (GH-4586);
+// the served `.md` keeps the hosted instance's address
+const rendered = computed(() => page.value ? withOwnImages(page.value) : page.value)
+
 /** The headings of the page, to the depth its front matter asks for (the TOC of a reference of hundreds of entries lists its sections) */
 interface TocLink { id: string, depth: number, text: string, children?: TocLink[] }
 function cut(links: TocLink[], depth: number): TocLink[] {
@@ -202,7 +206,7 @@ async function copyMarkdown() {
             <DocsSidebar :blocks="blocks" class="pt-2" />
           </template>
         </UCollapsible>
-        <ContentRenderer :value="page" />
+        <ContentRenderer :value="rendered!" />
         <USeparator class="my-8" />
         <UContentSurround :surround="surround ?? []" />
       </UPageBody>
