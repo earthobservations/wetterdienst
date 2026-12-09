@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
     from wetterdienst.util.warning_codes import WarningCode
 
+
 def entry_markdown(entry: WarningCode) -> list[str]:
     """Write one code: its heading, what it means, what to do, where it is told, and the pages that say more."""
     lines = [
