@@ -2,7 +2,7 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """The windows and the steps of the MOSMIX elements, held to two runs of DWD's files (GH-4176).
 
-`docs/_ext/mosmix_cadence.py` is the table behind `docs/data/provider/dwd/mosmix/elements/index.md`: for each
+`docs/_gen/mosmix_cadence.py` is the table behind `docs/data/provider/dwd/mosmix/elements/index.md`: for each
 element its window, the UTC hours at which its steps fall and its first and last step. It was measured on 2026-11-17
 (MOSMIX-L of four stations, MOSMIX-S of all 5,648), and these tests hold it to the part of those runs kept beside
 this file:
@@ -42,8 +42,8 @@ if TYPE_CHECKING:
 
 UTC = dt.UTC
 
-_EXT = Path(__file__).resolve().parents[4] / "docs" / "_ext" / "mosmix_cadence.py"
-_SPEC = importlib.util.spec_from_file_location("mosmix_cadence", _EXT)
+_MODULE = Path(__file__).resolve().parents[4] / "docs" / "_gen" / "mosmix_cadence.py"
+_SPEC = importlib.util.spec_from_file_location("mosmix_cadence", _MODULE)
 assert _SPEC is not None
 assert _SPEC.loader is not None
 mosmix_cadence = importlib.util.module_from_spec(_SPEC)

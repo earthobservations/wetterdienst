@@ -86,7 +86,7 @@ ExtentScope = Literal["global", "national", "regional"]
 TimestampPosition = Literal["instant", "start", "end", "middle"]
 
 #: one line per member, written once: the docs build renders them into the table of `docs/data/parameters.md`
-#: (`docs/_ext/parameter_glossary.py`), and `tests/ui/test_aggregation_surfaces.py` holds the keys to
+#: (`docs/_gen/parameter_glossary.py`), and `tests/ui/test_aggregation_surfaces.py` holds the keys to
 #: `TimestampPosition`. The two read the dict; the descriptions of the fields in the answers are short and say the same
 TIMESTAMP_POSITION_DEFINITIONS: dict[TimestampPosition, str] = {
     "instant": "The timestamp is when the value was observed.",

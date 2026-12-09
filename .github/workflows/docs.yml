@@ -95,11 +95,11 @@ jobs:
       - name: Install project and the docs group
         run: uv sync --group docs
 
-      # the table of licences is written from the provider metadata by a function of docs/_ext
+      # the table of licences is written from the provider metadata by a function of docs/_gen
       - name: Test the table of licences
         run: uv run --group docs pytest tests/test_docs_provider_licenses.py
 
-      # the generator of the pages the app converts, and the functions of docs/_ext it calls
+      # the generator of the pages the app converts, and the functions of its sibling modules it calls
       # (of tests/test_docs_samples.py only the tests of the recording: the others need the extras of the REST API and the MCP
       # server, which the docs group has not, and run in the offline selection of tests.yml)
       - name: Test the generated pages and the recording of the outputs of the cells
