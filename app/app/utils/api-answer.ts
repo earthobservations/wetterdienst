@@ -157,6 +157,16 @@ export function rejectUnexpectedAnswer(context: {
 /** The options that make a `$fetch` or `useFetch` of the REST API fail on an answer that is not its JSON */
 export const API_ANSWER = { onResponse: rejectUnexpectedAnswer }
 
+/**
+ * How long the server waits for the backend when it draws a page that needs the backend's catalogue (GH-4668): a page that is
+ * drawn there is answered within about this, with an error where the backend did not, never held for as long as a backend that hangs.
+ * The browser sets none: a reader can wait or leave.
+ */
+export const SERVER_TIMEOUT_MS = 8000
+
+/** {@link API_ANSWER} for what a page is drawn from on the server: the same, and a limit to the wait there (none in the browser) */
+export const API_ANSWER_FOR_PAGE = { ...API_ANSWER, ...(import.meta.server ? { timeout: SERVER_TIMEOUT_MS } : {}) }
+
 /** {@link API_ANSWER} and the one retry of {@link RETRY_TRANSIENT}: the options of a GET to the REST API */
 export const API_FETCH = { ...RETRY_TRANSIENT, ...API_ANSWER }
 

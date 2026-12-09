@@ -1,4 +1,5 @@
 import type { RemovableRef } from '@vueuse/core'
+import type { ComputedRef } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { z } from 'zod'
 import { DEFAULT_TOOL_ORDER, normalizeToolOrder } from '../utils/tab-bar'
@@ -253,7 +254,29 @@ let store: RemovableRef<WdSettings> | null = null
 let serverAnswer: unknown = null
 let seeding: Promise<void> = Promise.resolve()
 
+/**
+ * The settings the page is rendered with, for what the server sends and the browser's first render must agree on (GH-4668): the app's defaults on the
+ * server and until the app has mounted in the browser, the reader's own after. A reader's settings are in the browser's storage, which the server cannot
+ * read, so what they change in the shell (the order of the tools in the header, friendly names) is drawn from the defaults first and from theirs once the
+ * page is the browser's: the same HTML on both sides, and no warning from Vue. What is written still goes to `useSettings`.
+ *
+ * @returns The settings to draw with
+ */
+export function useRenderedSettings(): ComputedRef<WdSettings> {
+  const { settings } = useSettings()
+  // only what is drawn while the page is taken over from the server's has to agree with it: whatever is made after (a page the reader goes to, what
+  // the browser draws when a tool starts) has the reader's own at once
+  const reader = ref(import.meta.client && !useNuxtApp().isHydrating)
+  if (!reader.value && import.meta.client && getCurrentInstance())
+    onMounted(() => reader.value = true)
+  return computed(() => reader.value ? settings.value : SETTINGS_DEFAULTS)
+}
+
 export function useSettings() {
+  // The server has no storage of the reader's and no settings to seed from: each call has the defaults to itself, so that nothing of one request is
+  // in the next (the store below is one for the process)
+  if (import.meta.server)
+    return { settings: ref(structuredClone(SETTINGS_DEFAULTS)) as RemovableRef<WdSettings>, reset: () => {}, seeded: Promise.resolve() }
   if (!store) {
     // asked before `useStorage` writes the defaults under the key
     const firstVisit = holdsNoSettings()

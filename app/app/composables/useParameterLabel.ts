@@ -39,7 +39,8 @@ const glossaries: Record<string, typeof glossaryEn> = {
  */
 export function useParameterLabel() {
   const { locale } = useI18n()
-  const { settings } = useSettings()
+  // the labels of a page that is the server's too are drawn from the reader's settings once the browser has taken it over (GH-4668)
+  const settings = useRenderedSettings()
 
   const glossary = computed(() => glossaries[locale.value] ?? glossaryEn)
 

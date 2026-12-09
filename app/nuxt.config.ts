@@ -10,7 +10,7 @@ import { DEFAULT_SITE_URL } from './shared/utils/seo'
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  ssr: false,
+  ssr: true,
 
   typescript: {
     typeCheck: false,

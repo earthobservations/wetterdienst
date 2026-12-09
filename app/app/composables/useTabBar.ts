@@ -11,10 +11,12 @@ import { BAR_SIZE, barKeys, DEFAULT_TOOL_ORDER, HEADER_SIZE, isDefaultOrder, men
  */
 export function useTabBar() {
   const { settings } = useSettings()
+  // what is drawn is the reader's order once the page is the browser's (`useRenderedSettings`, GH-4668): the server draws the default one
+  const rendered = useRenderedSettings()
   const byKey = (key: string): Section => TOOLS.find(tool => tool.key === key)!
 
   /** All the tools in the order of the list: the first `BAR_SIZE` are the bar */
-  const order = computed(() => normalizeToolOrder(settings.value.tabBar))
+  const order = computed(() => normalizeToolOrder(rendered.value.tabBar))
   const barTools = computed(() => barKeys(order.value).map(byKey))
   /** The tools that are only in the Menu's sheet: a page of one of them is the Menu's page */
   const menuTools = computed(() => menuKeys(order.value).map(byKey))

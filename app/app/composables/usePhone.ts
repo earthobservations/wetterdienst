@@ -8,5 +8,5 @@ export const PHONE_QUERY = '(max-width: 39.99rem)'
 
 /** Whether the window is a phone's, below 40 rem; a tablet and a desktop are not */
 export function usePhone() {
-  return useMediaQuery(PHONE_QUERY)
+  return useHydratedMediaQuery(PHONE_QUERY)
 }
