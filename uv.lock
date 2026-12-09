@@ -5842,7 +5842,7 @@ wheels = [
 
 [[package]]
 name = "wetterdienst"
-version = "0.204.0"
+version = "0.205.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

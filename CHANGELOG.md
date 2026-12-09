@@ -16,6 +16,8 @@ Types of changes:
 
 ## [Unreleased]
 
+## [0.205.0] - 2026-12-09
+
 ### Changed
 
 - A `values` or `statistics` request over REST or an MCP tool that runs out of time
@@ -9292,7 +9294,8 @@ Types of changes:
 - Add Gh Action for release
 - Rename library
 
-[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.204.0...HEAD
+[Unreleased]: https://github.com/earthobservations/wetterdienst/compare/v0.205.0...HEAD
+[0.205.0]: https://github.com/earthobservations/wetterdienst/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/earthobservations/wetterdienst/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/earthobservations/wetterdienst/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/earthobservations/wetterdienst/compare/v0.201.0...v0.202.0
