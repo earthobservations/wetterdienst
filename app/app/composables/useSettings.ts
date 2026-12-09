@@ -19,8 +19,8 @@ z.config({ jitless: true })
  * unknown/legacy or corrupted data is coerced back onto the current defaults
  * field by field, and a version bump forces a clean migration.
  *
- * Language lives in the i18n cookie (so browser detection keeps working) and is
- * surfaced through the settings UI rather than stored here twice. Theme is owned
+ * Language is the prefix of the address, and a pick is remembered in the `wd_lang` cookie
+ * by `useLanguage`; it is surfaced through the settings UI rather than stored here twice. Theme is owned
  * by the color-mode module and likewise only surfaced in the UI.
  */
 

@@ -59,6 +59,7 @@ export function useBarsHideOnScroll(options: BarsHideOptions = {}) {
   const doc = win.document
   const root = doc.documentElement
   const route = useRoute()
+  const pagePath = usePagePath()
   const phone = useMediaQuery(PHONE_QUERY, { window: win })
   const low = useMediaQuery(LOW_WINDOW_QUERY, { window: win })
   const enabled = computed(() =>
@@ -150,7 +151,8 @@ export function useBarsHideOnScroll(options: BarsHideOptions = {}) {
 
   // another page begins at its own top, with the bars in view; the same page with another query (`router.replace` of a chart's
   // panels, a picked station) is not another page
-  watch(() => route.path, () => {
+  // (the same page in another language is not another page: the path without the prefix, GH-4669)
+  watch(pagePath, () => {
     if (!enabled.value)
       return
     awaitingInput = true

@@ -24,19 +24,17 @@ Types of changes:
   is its own canonical, and the sitemap lists each language with its alternates. The server
   answers the language of the address, never one read from `Accept-Language` or the cookie, with
   no redirect. Only a language you picked in the menu moves you, in the browser, from an address
-  with no prefix to its own (a language remembered from before, in the same `wd_lang` cookie,
-  does too): a browser set to German is shown English until you pick German. Links you saved
-  keep working and show English; the documentation (English) and the widget have one address
-  each, and the widget opens in English, not German, for a browser language the app lacks
-  (GH-4669)
+  with no prefix to its own (a language remembered from before in `wd_lang` does too): a browser
+  set to German is shown English until you pick German. Links you saved keep working and show
+  English; the documentation (English) and the widget have one address each, and the widget
+  opens in English, not German, for a browser language the app lacks (GH-4669)
 - `[Pages]` The server sends the pages as finished HTML, not an empty shell, so a search engine
   or a link preview reads their text without running a script: the home page, About, Methods,
   Glossary, Measurement, Providers, the REST API, the legal pages and the documentation. A tool's
   page has its intro in the HTML, in the About panel that stays closed until you open it; the
   tool itself starts in the browser as before, and so does the settings page, with a loading note
-  until then. The language is that of the cookie or the browser, English for a crawler that sends
-  none. The `<noscript>` text is the page's own summary now. The widget is still drawn by the
-  browser alone. The Docker image needs no change except that the documentation's database is a
+  until then. The language is that of the address. The `<noscript>` text is the page's own
+  summary now. The widget is still drawn by the browser alone. The Docker image needs no change except that the documentation's database is a
   file in `/tmp`, and a platform's health check should ask `/robots.txt`, not `/`, which waits
   for the backend (GH-4668)
 - `[Providers]` A provider's page lists the resolutions, datasets and parameters of each network
