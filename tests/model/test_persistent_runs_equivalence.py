@@ -47,7 +47,13 @@ DATASETS = [
 SEEDS = range(25)
 STEPS = {"10_minutes": dt.timedelta(minutes=10), "hourly": dt.timedelta(hours=1), "daily": dt.timedelta(days=1)}
 #: values that sit on and around the floors of the rules, and plain ones of every step
-POOL = (0.0, 0.0, 0.0, 0.1, 0.3, 0.5, 0.9, 1.0, 1.1, 1.5, 2.0, 3.0, 4.9, 5.0, 5.1, 5.5, 8.0, 12.3, -1.0, 7.0, 996.4)
+#: (4.0 is the non-strict floor of the daily gust, 0.5 and 1.0 those of the wind, 1.0 and 5.0 the strict ones of rain)
+POOL = (
+    *(0.0, 0.0, 0.0, 0.1, 0.3, 0.5, 0.9, 1.0, 1.1, 1.5, 2.0, 3.0, 3.9, 4.0, 4.0, 4.1, 4.9, 5.0, 5.1, 5.5),
+    *(8.0, 12.3, -1.0, 7.0, 996.4),
+)
+#: the year a DWD series turns from whole degrees to tenths (hourly temperature, 1981): the step changes between years
+STEP_CHANGE_YEAR = 1981
 
 
 def _reference(df: pl.DataFrame, plan: Plan) -> pl.Series:
@@ -125,13 +131,19 @@ def _series(rng: random.Random, name: str, step: dt.timedelta, shortest: int) ->
     """Generate one parameter's readings: runs of every kind of value, gaps, nulls, a year's end, a step of its own."""
     style = rng.choice(("mixed", "mixed", "mostly_exempt", "one_value", "dry_year"))
     rounding = rng.choice((1, 0.5, 0.1))  # the unit the series is written in: whole, half, tenths
+    # a series that changes its step at a year's end: whole before 1981, tenths after
+    changing = rng.random() < 0.3
     values: list[float | None] = []
     stamps: list[dt.datetime] = []
-    now = dt.datetime(rng.randint(1970, 2020), 12, 1, tzinfo=UTC) + step * rng.randint(0, 40)
     target = rng.randint(300, 1800)
+    # the series starts before a year's end and crosses it, whatever the resolution
+    year = STEP_CHANGE_YEAR if changing else rng.randint(1971, 2021)
+    now = dt.datetime(year, 1, 1, tzinfo=UTC) - step * rng.randint(target * 3 // 10, target * 7 // 10)
     last = None
     while len(values) < target:
         value, length = _next_run(rng, style, last, shortest, target)
+        if changing:
+            rounding = 1 if now.year < STEP_CHANGE_YEAR else 0.1
         value = round(round(value / rounding) * rounding, 4) if rng.random() < 0.9 else value
         last = value
         for _ in range(length):
@@ -186,7 +198,7 @@ def test_the_hits_are_those_of_the_reference(resolution: str, dataset: str) -> N
 
 
 def test_a_run_of_an_exempt_value_still_ends_the_runs_beside_it() -> None:
-    """5.0 mm on 11 days with a dry day in the middle is no run of 10, and the dry day is not a candidate itself."""
+    """3.0 mm on 11 days is a run of 10; with a dry day in the middle it is two runs of 5 and none."""
     plan = _plan("daily", "precipitation_more")
     step = dt.timedelta(days=1)
     start = dt.datetime(2020, 1, 1, tzinfo=UTC)

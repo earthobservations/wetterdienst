@@ -816,7 +816,8 @@ def _persistent_runs(df: pl.DataFrame, plan: Plan) -> pl.Series:
     resolution apart. A run is a stuck one if it is as long as the limit of the parameter at the reporting step of its
     series, for a reading that counts (a calm wind and a dry day are exempt and end a run, as any other change of value
     does). The step is read off the parameter's own readings, by calendar year (``_with_reporting_step``), and only for
-    the years that have a run as long as the shortest limit there is: the series that has none costs the runs alone.
+    the years that have a run as long as the shortest limit there is, of a value that counts (``_counted_by``): the
+    series that has none costs the runs alone.
     """
     rules = dict(plan.persistence)
     readings = (
