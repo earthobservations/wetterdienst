@@ -13,5 +13,5 @@ set -e
 set -x
 
 if [ "${flavor}" = "testing" ]; then
-  uv sync --active --extra bufr --extra export --extra influxdb --extra interpolation --extra mcp --extra pdf --extra plotting --extra radar --extra radarplus --extra restapi --extra sql
+  uv sync --active --group eccodes-library --extra bufr --extra export --extra influxdb --extra interpolation --extra mcp --extra pdf --extra plotting --extra radar --extra radarplus --extra restapi --extra sql
 fi
