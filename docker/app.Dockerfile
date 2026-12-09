@@ -127,7 +127,7 @@ ENV PORT=4000
 ENV NUXT_CONTENT_DATABASE_FILENAME=/tmp/contents.sqlite
 
 # Run unprivileged, as the backend image does (GH-2770): the server parses what a client sends and proxies it to
-# the backend. It writes nothing (the rate limiter keeps its store in memory) and listens above 1024, so it needs
+# the backend. It writes only the documentation's database (below; the rate limiter keeps its store in memory) and listens above 1024, so it needs
 # no more than to read the files above, which `COPY` made world-readable (GH-3091). `node` is in the base image.
 USER node
 

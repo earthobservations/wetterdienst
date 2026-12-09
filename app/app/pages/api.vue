@@ -13,7 +13,7 @@ useHead({ title: () => t('api.title') })
 // page is drawn, and the browser takes the answer from the page's payload. A backend that is down is no answer: the card is left out.
 const { data: backend } = await useAsyncData(
   'api-page-backend',
-  () => $fetch<{ version: string, mcp_enabled?: boolean, mcp_path?: string | null }>('/api/version', API_ANSWER).catch(() => null),
+  (_, { signal }) => $fetch<{ version: string, mcp_enabled?: boolean, mcp_path?: string | null }>('/api/version', { ...API_ANSWER, signal }).catch(() => null),
   // the wait is the asking's, not the request's: a server-side `$fetch` of this app's own route does not carry a timeout of its own
   { timeout: import.meta.server ? SERVER_TIMEOUT_MS : undefined },
 )

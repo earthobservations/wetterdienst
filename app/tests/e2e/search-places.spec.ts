@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
-import { gotoWaitsForHydration, hydrated } from './hydration'
+import { gotoWaitsForHydration } from './hydration'
 
 // The places the search of the header finds by name (GH-3790, GH-3791), through the running app: the palette, the app's own server
 // (`GET /_search/places`) and a stand-in for Photon (`tests/e2e/mock-photon.mjs`, which the server is pointed at by `NUXT_PLACES_PHOTON_BASE`).
@@ -84,7 +84,6 @@ test.describe('the places of the search', () => {
     expect(await asked(text)).toHaveLength(1)
     // the same text in capitals and with doubled spaces, in a page of its own: the server's answer, not Photon's
     await page.reload()
-    await hydrated(page)
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('combobox')).toBeFocused()

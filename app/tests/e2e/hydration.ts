@@ -14,7 +14,8 @@ export async function hydrated(page: Page): Promise<void> {
   }, null, { timeout: 15_000 }).catch(async (error: unknown) => {
     // a page of the app that never gets its script is a failure of the page; an address with no app in it (a file, an error answer) is not waited for
     const isApp = await page.evaluate(() => Boolean(document.getElementById('__nuxt'))).catch(() => false)
-    if (isApp)
+    // a navigation that ends the page while it is waited for is the test's own, not a page that never hydrates
+    if (isApp && error instanceof Error && error.name === 'TimeoutError')
       throw error
   })
 }

@@ -118,10 +118,11 @@ describe('the Accept-Language a page is rendered for (GH-4668)', () => {
       expect(pickLocale(cookie, parseAcceptLanguage(given))).toBe(pickRequestLocale(cookie, header))
     }
     // a header the module and the head read differently (weights, a language of weight 0, spaces) is given the order the head reads
-    for (const header of ['fr;q=0,en', 'en;q=0.1,de;q=0.9', 'xx, en', 'pt-BR;q=0.2, fr-CH;q=0.9', '*']) {
-      const given = acceptLanguageToRenderFor(undefined, header) ?? header
-      // the module takes the first language that matches, in the order of the header
-      expect(pickLocale(undefined, given.split(',').filter(Boolean)), header).toBe(pickRequestLocale(undefined, header))
+    for (const header of ['fr;q=0,en', 'en;q=0.1,de;q=0.9', 'xx, en', 'pt-BR;q=0.2, fr-CH;q=0.9', '*', 'fr;q=0', 'fr;q=0, *', 'en;q=0,de;q=0']) {
+      // as the plugin applies it (a value that is there replaces the header), and as the module reads it: in the order written, weights ignored, `*` no language
+      const given = acceptLanguageToRenderFor(undefined, header) || header
+      const read = given.split(',').map(part => part.split(';')[0]!).filter(tag => tag !== '' && tag !== '*')
+      expect(pickLocale(undefined, read), header).toBe(pickRequestLocale(undefined, header))
     }
   })
 })

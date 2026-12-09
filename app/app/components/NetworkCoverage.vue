@@ -44,6 +44,12 @@ const { data, status, error, refresh } = useFetch('/api/coverage', {
   ...API_ANSWER_FOR_PAGE,
 })
 
+// what the server could not get is asked for again by the browser
+onMounted(() => {
+  if (error.value)
+    void refresh()
+})
+
 const resolutions = computed(() => data.value ?? [])
 // the network in a sentence: its kind of data, who publishes it, and the numbers and names of what it offers
 const summary = computed(() => t('providers.networkSummary', {

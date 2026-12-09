@@ -87,5 +87,6 @@ export function acceptLanguageToRenderFor(cookie: string | undefined, acceptLang
   if (acceptLanguage === undefined || acceptLanguage.trim() === '')
     return NO_HEADER_LOCALE
   const ordered = parseAcceptLanguage(acceptLanguage).join(',')
-  return ordered === acceptLanguage ? undefined : ordered
+  // a header of no language the head reads (`*`, every one of weight 0) is `*` for the module as well: it reads a language of weight 0 as a language, and an empty header is no header
+  return ordered === acceptLanguage ? undefined : (ordered === '' ? '*' : ordered)
 }

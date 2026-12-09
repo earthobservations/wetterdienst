@@ -209,8 +209,10 @@ export function providerIds(providers: readonly SeoProvider[]): string[] {
 export function countryName(provider: SeoProvider, language: string): string {
   if (!provider.country_code)
     return ''
+  // the names of Luxembourgish are those of German: Node has data for `lb`, a browser may not, and the server's text and the browser's must be the same
+  const tag = language === 'lb' ? 'de' : language
   try {
-    return new Intl.DisplayNames([language], { type: 'region' }).of(provider.country_code) ?? provider.country
+    return new Intl.DisplayNames([tag], { type: 'region' }).of(provider.country_code) ?? provider.country
   }
   catch {
     return provider.country

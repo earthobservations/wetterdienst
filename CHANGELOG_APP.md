@@ -30,7 +30,7 @@ Types of changes:
 - `[Providers]` A provider's page lists the resolutions, datasets and parameters of each network
   in the page itself (the "Show resolutions and datasets" button is gone), with a sentence about
   the provider, how to use the data and the REST API's answers for each network as links. An id
-  the backend does not have is a 404, and a list that cannot be read a 503 (GH-4668)
+  the backend does not have is a 404, and a list that cannot be read a 503, and so is the glossary (GH-4668)
 - `[REST API]` The page says how a request works and what an answer carries, in all 11 languages
   (GH-4668)
 
