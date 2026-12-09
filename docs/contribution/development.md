@@ -45,7 +45,8 @@ The BUFR tests (DWD road weather) need the ecCodes library. The command above le
 (`brew install eccodes`, `apt install libeccodes-dev`), and those tests skip without one. The CI
 jobs take it from the `eccodeslib` wheel instead, through the `eccodes-library` group, which has wheels for
 Linux (glibc 2.28 or newer) and macOS 15 or newer only: add `--group eccodes-library` in place of the
-`--no-group` if yours is one of them.
+`--no-group` if yours is one of them. (The group exists because uv locks `eccodes` without the library, so
+`--extra bufr` alone leaves none: [ecmwf/eccodes-python#150](https://github.com/ecmwf/eccodes-python/issues/150).)
 
 ## Run tests
 

@@ -68,14 +68,19 @@ def test_require_bufr_is_quiet_where_the_reader_is_there(monkeypatch: pytest.Mon
 def test_require_bufr_names_the_extra_and_the_library(monkeypatch: pytest.MonkeyPatch) -> None:
     """The refusal carries the remedy, both halves of it.
 
-    A wheel covers the compiled library on most platforms and not on all, so the message names the
-    extra that carries the readers and the system package that carries what they read with.
+    pip brings the compiled library with `eccodes`, uv locks the bindings without it
+    (ecmwf/eccodes-python#150), so the message names the extra that carries the readers, the wheel
+    a uv user adds and the system packages that carry what they read with.
     """
     monkeypatch.setattr(eccodes, "bufr_is_available", lambda: False)
     with pytest.raises(ImportError, match=r"pip install wetterdienst\[bufr\]") as excinfo:
         eccodes.require_bufr("DWD road weather data")
     assert "DWD road weather data" in str(excinfo.value)
-    assert "libeccodes-dev" in str(excinfo.value)
+    message = str(excinfo.value)
+    assert "uv add eccodeslib" in message
+    assert "ecmwf/eccodes-python#150" in message
+    assert "libeccodes0 libeccodes-data" in message
+    assert "libeccodes-dev" not in message
 
 
 def test_ensure_pdbufr_reads_any_import_failure_as_absent(monkeypatch: pytest.MonkeyPatch) -> None:
