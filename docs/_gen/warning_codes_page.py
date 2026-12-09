@@ -15,7 +15,6 @@ committed.
 
 from __future__ import annotations
 
-import posixpath
 from typing import TYPE_CHECKING
 
 from wetterdienst.util.warning_codes import WARNING_CODES, WARNING_GROUPS
@@ -24,16 +23,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from wetterdienst.util.warning_codes import WarningCode
-
-#: where the page lives under ``docs/``, which the links of the entries are made relative to
-PAGE_FOLDER = "usage"
-
-
-def link_to(path: str) -> str:
-    """Make the link from the page to ``path``, given from the root of ``docs/`` (``usage/restapi.md#errors``)."""
-    target, hash_, anchor = path.partition("#")
-    return posixpath.relpath(target, PAGE_FOLDER) + hash_ + anchor
-
 
 def entry_markdown(entry: WarningCode) -> list[str]:
     """Write one code: its heading, what it means, what to do, where it is told, and the pages that say more."""
@@ -48,7 +37,7 @@ def entry_markdown(entry: WarningCode) -> list[str]:
         "",
     ]
     if entry.see:
-        links = ", ".join(f"[{title}]({link_to(path)})" for title, path in entry.see)
+        links = ", ".join(f"[{title}](docs:{path})" for title, path in entry.see)
         lines += [f"See {links}.", ""]
     return lines
 

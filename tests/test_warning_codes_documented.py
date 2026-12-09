@@ -104,7 +104,13 @@ def _code_argument(node: ast.AST) -> tuple[bool, ast.expr | None]:
     if isinstance(node, ast.Dict):
         keys = [key.value if isinstance(key, ast.Constant) else None for key in node.keys]
         if "code" in keys and "message" in keys:
-            return True, node.values[keys.index("code")]
+            code = node.values[keys.index("code")]
+            try:
+                is_number = not isinstance(ast.literal_eval(code), str)
+            except ValueError:
+                is_number = False
+            # a number is the code of an error (JSON-RPC's), not of a warning
+            return not is_number, code
     return False, None
 
 
@@ -277,6 +283,8 @@ def test_the_scan_leaves_a_code_that_is_passed_on_to_where_it_is_spelled() -> No
     assert codes_in([ast.parse(recorder)]) == (set(), [])
     # a `["code"]` of anything else is looked up, not passed on
     assert codes_in([ast.parse('record_response_warning(warning["code"], "m")')]) == (set(), [1])
+    # nor has a dict whose code is a number, as a JSON-RPC error's is
+    assert codes_in([ast.parse('{"code": -32602, "message": "m"}')]) == (set(), [])
     # a dict that is no warning has no `message`
     assert codes_in([ast.parse('{"code": "no-warning-here", "name": "m"}')]) == (set(), [])
     # a code that is computed where a warning is made by hand is one the scan cannot read

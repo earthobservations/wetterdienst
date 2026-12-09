@@ -189,7 +189,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "which steps, and names the first ten.",
         "There is nothing to change in the request: the network has no resolution those stations belong to. A "
         "station asked for by id that is one of them gets this warning with its step, beside `unknown-station`.",
-        "`eaufrance/hubeau`: every answer that selects stations, and for a selection by id only the ids asked for.",
+        "`eaufrance/hubeau`: every answer that selects stations, and for a selection by `stations` only the ids "
+        "asked for.",
         see=(
             (
                 "Hub'Eau, stations at a step no resolution has",
@@ -203,8 +204,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "parameters",
         "The request succeeded and the source holds no values of a parameter that was asked for, at any station of "
         "the answer. It carries `parameter` and the stations it was asked at, the first ten. For a dataset asked for "
-        "whole it is told only where no station has a row of any of its parameters. The message gives the window and "
-        "says where the request narrowed itself (`periods`, a run, a lead time).",
+        "whole it is told only where no station has a row of any of its parameters. The message gives the window, "
+        "where the request has one, and says where the request narrowed itself (`periods`, a run, a lead time).",
         "It is no failure: do not ask again in a loop. Widen the window, or ask for the other period, run or lead "
         "time the message names. A source that is behind cannot be told from one that never reports the parameter.",
         "`values` and `statistics`. Not told for `interpolate` and `summarize`, for which a station without a "
@@ -366,8 +367,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "An MCP tool's `values` answer for a forecast network starts at the current period of its resolution (the "
         "current hour, or for `dwd/pollen` and `dwd/uvi` the current day): the rows stamped before it are left out. "
         "The message names the `timestamp` window of those rows.",
-        "To have the hours before now, ask for that `timestamp` window, or for a run by its `issue`.",
-        "An MCP tool's `values` answer for a forecast network, without a `timestamp` or with whole days around now. "
+        "To have the rows before now, ask for that `timestamp` window, or, for `dwd/mosmix`, `dwd/dmo` and "
+        "`dwd/swsmos`, for an earlier run by its `issue`.",
+        "An MCP tool's `values` answer for the latest run of a forecast network, without a `timestamp` or with whole "
+        "days around now. "
         "The REST API, the command line and Python answer the whole run. A tool's CSV has the message in the "
         "sentence of the result (`Forecast:`).",
         see=(("A forecast starts at now", "usage/mcp.md#a-forecast-starts-at-now"),),
@@ -447,11 +450,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "statistics",
         "An extreme the answer puts first is a reading whose `quality_flags` mark it as doubtful: `suspect:<check>`, "
         "`completeness:Incomplete`, or a code the provider words as an estimate or an incomplete value. That is a "
-        "row that `sort` and `first` of `values` chose (also the first row of each series for a `sort` alone, by "
-        "`value` or a parameter), or the `min` or `max` of a group of `statistics`. The message "
+        "row that `sort` (by `value` or a parameter's name) and `first` of `values` chose (also the first row of each "
+        "series for such a `sort` alone), or the `min` or `max` of a group of `statistics`. The message "
         "names the station, the date, the value and the flag. It does not depend on the completeness of a group.",
         "Read the flag before you use the value as a record.",
-        "`values` with a `sort`, and `statistics` where `min` or `max` is among the aggregates.",
+        "`values` with a `sort` by `value` or a parameter's name, and `statistics` where `min` or `max` is among "
+        "the aggregates.",
         see=(("A flagged extreme", "data/quality-flags.md#a-flagged-extreme"),),
     ),
     # -- estimates
@@ -485,7 +489,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`_heterogeneous` or the per-parameter `interpolation_station_distance` for `interpolate`, `summary_` for "
         "`summarize` (`geo_station_distance*` in the library). Where the message gives no value, no distance "
         "reaches a station: move the window as it says, or for a resolution factor of 0 change "
-        "`geo_station_distance_resolution_factors`.",
+        "`geo_station_distance_resolution_factors` (the library's option; over REST and in a tool it is the host's "
+        "setting). Where the list holds no station with a position for the dataset, no distance helps either.",
         "`interpolate` and `summarize`. Not told where stations are in reach and hold nothing for the window, nor "
         "where `positions-unavailable` says the stations have no position.",
         see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
@@ -506,8 +511,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "The stations of unknown elevation had to be left out of an estimate at an elevation, and what remains "
         "cannot answer the parameters the message names at that elevation. Where something else was answered, the "
         "rest of the result stands.",
-        "Ask without `elevation`, which leaves no station out for it.",
-        "`interpolate` and `summarize` with an `elevation`.",
+        "Ask without `elevation`, which leaves no station out for it. For an estimate at a station, ask by its "
+        "coordinates instead.",
+        "`interpolate` and `summarize` with an `elevation`, or at a station (`station`), which asks at the station's "
+        "own elevation.",
     ),
     # -- lists of stations and networks
     WarningCode(
@@ -515,7 +522,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "lists",
         "A network that `station-ids` asked could not be read or imported, so it is left out of the search and the "
         "others answer. `searched` names it with the reason. If every network that was asked fails, the answer is a "
-        "502.",
+        "502; so it is for an `icao_id` search without `wmo_id` or `wigos_id` whose every list that holds ICAO codes "
+        "failed, whatever the other networks answered.",
         "Ask again later: the reason is in the message and in `searched`.",
         "`station-ids`.",
         see=(("Find a station by id", "usage/station_ids.md"),),
@@ -525,7 +533,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "lists",
         "A network that `station-ids` asked answered 429, so it is left out of the search and the others answer. "
         "`searched` names it with the wait the provider asks for. If every network that was asked failed or was "
-        "rate-limited, with a 429 among them, the answer is the 503 of a provider's rate limit, with `Retry-After`.",
+        "rate-limited, with a 429 among them, the answer is the 503 of a provider's rate limit, with `Retry-After`; "
+        "so it is for an `icao_id` search without `wmo_id` or `wigos_id` whose every list that holds ICAO codes "
+        "failed.",
         "Ask again after the wait the message names.",
         "`station-ids`.",
         see=(("Find a station by id", "usage/station_ids.md"),),
@@ -562,8 +572,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "lists",
         "The stations of `dwd/observation` and `dwd/derived` are listed without `wmo_id`, because DWD's "
         "Stationslexikon could not be read or is no longer the table the reader expects.",
-        "Select the stations by their own ids. Ask again later: a failure to read the table is remembered by the "
-        "process for a few minutes only.",
+        "Select the stations by their own ids. Where the table could not be read, ask again later: the failure is "
+        "remembered by the process for a few minutes only. A table that is no longer the one the reader expects "
+        "stays so: report it.",
         "Every answer that lists the stations of `dwd/observation`, or of the datasets of `dwd/derived` that use "
         "DWD station ids.",
         see=(("WMO numbers", "data/provider/dwd/observation/index.md#wmo-numbers-of-the-stations"),),
@@ -574,7 +585,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "The stations of `dwd/observation`, `dwd/derived`, `fmi/observation` and `dmi/observation` are listed "
         "without the `wigos_id` that WMO's register OSCAR/Surface gives them, because it could not be read or is no "
         "longer the register of the country.",
-        "Select the stations by their own ids, or ask again later.",
+        "Select the stations by their own ids. Where the register could not be read, ask again later; one that is "
+        "no longer the register of the country stays so: report it.",
         "Every answer that lists the stations of `dwd/observation`, `fmi/observation` or `dmi/observation`, or of "
         "the datasets of `dwd/derived` that use DWD station ids.",
         see=(("WIGOS ids", "data/provider/dwd/observation/index.md#wigos-ids-of-the-stations"),),
@@ -585,7 +597,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "The stations of `imgw/meteorology` are listed without `short_code`, because IMGW's `wykaz_stacji.csv` could "
         "not be read or is no longer the list. A request for the `synop` dataset, whose stations the list picks, "
         "fails instead.",
-        "Select the stations by their own ids, or ask again later.",
+        "Select the stations by their own ids. Where the list could not be read, ask again later; one that is no "
+        "longer the list stays so: report it.",
         "Every answer that lists the stations of `imgw/meteorology`.",
     ),
     # -- alerts, storm cells and radar
@@ -605,7 +618,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "no-area-matched",
         "places",
         "An MCP tool's `alerts` answer for a `name` that matches no area of any warning in force: the name found "
-        "nothing to filter by, which is no all-clear for the place. It is told beside `no-alerts-for-place`.",
+        "nothing to filter by, which is no all-clear for the place. It is told beside `no-alerts-for-place`, while "
+        "the snapshot holds warnings for other places: with none in force, `no-alerts-for-place` alone says it is an "
+        "all-clear.",
         "Ask by point (`latitude` and `longitude`), which gives the warnings for the place; with a point already "
         "given, ask again without the name.",
         "An MCP tool's `alerts` answer. The REST API, the command line and Python tell `no-alerts-for-place` alone.",

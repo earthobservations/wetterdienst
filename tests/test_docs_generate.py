@@ -149,7 +149,7 @@ def test_the_warning_codes_page_has_a_heading_for_each_code_under_the_heading_of
 
 
 def test_an_entry_says_what_to_do_and_where_it_is_told_and_links_the_pages_from_the_page() -> None:
-    """The links of an entry are from the folder of the page, `usage/`, to the root-relative path of the registry."""
+    """The links of an entry are from the root of `docs/`, as the API reference writes them, wherever it is placed."""
     entry = next(entry for entry in WARNING_CODES if entry.code == "timeout-partial")
 
     lines = warning_codes_page.entry_markdown(entry)
@@ -157,9 +157,7 @@ def test_an_entry_says_what_to_do_and_where_it_is_told_and_links_the_pages_from_
     assert lines[0] == "### `timeout-partial`"
     assert f"**What to do.** {entry.what_to_do}" in lines
     assert f"**Told by.** {entry.where}" in lines
-    assert lines[-2] == "See [An answer in part](restapi.md#an-answer-in-part)."
-    assert warning_codes_page.link_to("data/plausibility.md") == "../data/plausibility.md"
-    assert warning_codes_page.link_to("usage/mcp.md#a-forecast-starts-at-now") == "mcp.md#a-forecast-starts-at-now"
+    assert lines[-2] == "See [An answer in part](docs:usage/restapi.md#an-answer-in-part)."
 
 
 def test_a_group_with_no_entry_is_not_written() -> None:
