@@ -1330,8 +1330,11 @@ class HTTPFileSystem(_HTTPFileSystem):
         if out is not None:
             # a listing an older release stored may hold the link of the page to itself (an outage page's, a `./` chain
             # of them): left out as for a listing just read, and a row that holds nothing else is a miss, as the store
-            # keeps no empty listing (GH-3861)
-            out = [entry for entry in out if not _is_the_same_directory(entry["name"], url)] or None
+            # keeps no empty listing (GH-3861). Tested by `_same_directory_test`, which parses the URL once and tells a
+            # plain file of the directory by its name alone: this runs on every cached read of a listing of 6,000
+            # entries, and `_is_the_same_directory` over each of them was 70 % of it (GH-4676)
+            is_the_directory = _same_directory_test(url)
+            out = [entry for entry in out if not is_the_directory(entry["name"])] or None
         if out is None:
             out = await self._ls_real(url, detail=True, **kwargs)
             # fsspec keeps a link of an https listing that leads to the same address over http, which a
@@ -1341,7 +1344,8 @@ class HTTPFileSystem(_HTTPFileSystem):
             # and a link of the page to itself, however it is written (`""`, `/x/`, `./`, `.`, `?retry=1`, the
             # absolute URL), is not an entry of the directory: an index page has none, an outage page has one. Kept,
             # `find` walks into it as a directory of its own, and a `./` has it walk on without end (GH-3861)
-            out = [entry for entry in out if not _is_the_same_directory(entry["name"], url)]
+            is_the_directory = _same_directory_test(url)
+            out = [entry for entry in out if not is_the_directory(entry["name"])]
             self.dircache[url] = out
         return out if detail else sorted(entry["name"] for entry in out)
 
@@ -2969,6 +2973,44 @@ def _is_the_same_directory(name: str, url: str) -> bool:
     """
     entry_url, own_url = urlsplit(name), urlsplit(url)
     return entry_url.netloc == own_url.netloc and posixpath.normpath(entry_url.path) == posixpath.normpath(own_url.path)
+
+
+#: the name of a file in a directory as the rest of its URL: no `.` to begin with (`.` and `..` are directories, and
+#: `./` is the directory itself), no `/`, and none of the characters `urlsplit` reads as the query, the fragment or
+#: drops (`?`, `#`, tab, CR, LF)
+_PLAIN_FILE_NAME = re.compile(r"[^./?#\t\r\n][^/?#\t\r\n]*")
+
+
+def _same_directory_test(url: str) -> Callable[[str], bool]:
+    """Give `_is_the_same_directory(name, url)` as a function of the name, for the many names of one listing.
+
+    Same answer for every name and URL (`tests/util/test_same_directory_test.py` holds it to `_is_the_same_directory`
+    over names that are made to be the hard cases), at a tenth of the cost for the names a listing is made of: the URL
+    is parsed and normalised once, and a name that is the URL and a plain file name (`_PLAIN_FILE_NAME`) is another
+    path whichever it is, so it is not parsed. Everything else, a `./`, a `?C=N;O=D`, a subdirectory, an absolute URL
+    with another spelling, is compared as `_is_the_same_directory` does.
+    """
+    own_url = urlsplit(url)
+    own_netloc = own_url.netloc
+    own_path = posixpath.normpath(own_url.path)
+    # a directory that is written plainly: with a host, a `/` to end the path and no query or fragment, so that
+    # `url + file` is a URL of the same host whose path is the path of the directory and the file
+    prefix = (
+        url
+        if own_netloc and url.endswith("/") and not own_url.query and not own_url.fragment and "?" not in url
+        else None
+    )
+    if prefix is not None and ("#" in prefix or any(char in prefix for char in "\t\r\n")):
+        prefix = None
+    size = 0 if prefix is None else len(prefix)
+
+    def is_the_directory(name: str) -> bool:
+        if prefix is not None and name.startswith(prefix) and _PLAIN_FILE_NAME.fullmatch(name, size):
+            return False
+        entry_url = urlsplit(name)
+        return entry_url.netloc == own_netloc and posixpath.normpath(entry_url.path) == own_path
+
+    return is_the_directory
 
 
 def _lists_nothing(url: str, entries: list[dict]) -> bool:

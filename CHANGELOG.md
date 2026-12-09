@@ -28,6 +28,15 @@ Types of changes:
   `dwd/observation` `daily/more_precip` takes about 9 % less time per station on a warm cache.
   Every grouped `dwd/observation` dataset gains the tidy and shape savings, every other grouped
   provider the shape saving. No value, flag or row changes (GH-4676)
+- Reading the values of many `dwd/observation` or `dwd/derived` stations from a warm cache is
+  about 1.8x faster: a request reads each directory listing once, not four times per station, and
+  a cached listing is no longer parsed entry by entry on every read, which also speeds up every
+  provider that lists with fsspec. No value changes (GH-4676)
+- The `stuck` check of the plausibility judge no longer expands the runs of a value its rule
+  exempts (a dry spell of 0.0 mm, a calm wind, no snow). A warm read of daily precipitation is
+  about a sixth faster (25 Saxon stations: 3.45 s to 2.87 s); the gain depends on the share of
+  exempt values such as dry days, so it is smaller for wind or snow. Every verdict is unchanged
+  (GH-4676)
 
 ### Fixed
 
