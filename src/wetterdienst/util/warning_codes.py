@@ -96,7 +96,7 @@ WARNING_GROUPS: tuple[WarningGroup, ...] = (
     WarningGroup(
         "places",
         "Alerts, storm cells and radar",
-        "An empty answer is no all-clear, and an old scan or run is no picture of now.",
+        "An empty answer for a place is rarely an all-clear, and an old scan or run is no picture of now.",
     ),
 )
 
@@ -261,7 +261,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`history` of `dwd/observation` tells it once for each directory that came back empty or missing, with the "
         "stations whose history was not read (the first ten). `dwd/road` tells it, without stations, for a group "
         "report withdrawn since it was listed.",
-        "For a failed download, a withdrawn file, an error page or an empty directory, try again later. For a "
+        "For a failed download, a withdrawn file, an error page, an empty directory or a directory without its "
+        "description, try again later. For a "
         "refused download, a file that would not parse and a file with no forecast of the station retrying will not "
         "help: report it to the provider.",
         "`values` and `statistics`, for the providers that tell the walk of a file they let go (they are listed in "
@@ -394,9 +395,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "incomplete-groups",
         "statistics",
         "Groups of `statistics` have fewer values than expected. Their `complete` is false, `searched` and "
-        "`expected` say how many values there are and should be, their `mean` and `sum` are null unless "
-        "`max_missing` allows the gap, and the other aggregates are of the values there are. A group with no value "
-        "has none of the aggregates. It is always told when a group is incomplete, whatever is asked.",
+        "`expected` say how many values there are and should be, their `mean` and `sum` are null (a gap that "
+        "`max_missing` allows makes the group complete instead, which is `gaps-allowed`), and the other aggregates "
+        "are of the values there are. A group with no value has none of the aggregates. "
+        "It is always told when a group is incomplete, whatever is asked.",
         "To have `mean` and `sum` of the values there are, pass the `max_missing` the message names. Groups that "
         "lack more than the limit keep none whatever it is; ask for fewer values with a narrower `by` or a shorter "
         "window.",
@@ -481,7 +483,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "that share a distance.",
         "Raise the option the message names to the value it gives: `interpolation_station_distance_homogeneous`, "
         "`_heterogeneous` or the per-parameter `interpolation_station_distance` for `interpolate`, `summary_` for "
-        "`summarize` (`geo_station_distance*` in the library).",
+        "`summarize` (`geo_station_distance*` in the library). Where the message gives no value, no distance "
+        "reaches a station: move the window as it says, or for a resolution factor of 0 change "
+        "`geo_station_distance_resolution_factors`.",
         "`interpolate` and `summarize`. Not told where stations are in reach and hold nothing for the window, nor "
         "where `positions-unavailable` says the stations have no position.",
         see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
@@ -623,7 +627,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "The newest scan of `storm_cells` is more than 20 minutes older than the time asked for. DWD publishes one "
         "every 5 minutes, so scans are missing: DWD's run or its files have stopped, or the time asked for is past "
         "the last scan. Cells that were there since are not in the answer.",
-        "Do not read an empty answer as an all-clear. Ask again later.",
+        "Do not read an empty answer as an all-clear. Ask again later; for a past `timestamp` the scans of that "
+        "time are missing and stay so.",
         "`storm_cells`.",
         see=(("Storm cells", "data/provider/dwd/storm_cells/index.md"),),
     ),

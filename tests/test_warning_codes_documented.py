@@ -179,7 +179,8 @@ def test_every_warning_code_is_in_the_docs() -> None:
 
 def test_every_warning_code_that_is_told_has_an_entry_in_the_registry() -> None:
     """A code the library tells and the registry lacks is one the page of the docs cannot say what to do about."""
-    codes, _ = codes_in(_source_trees())
+    codes, unread = codes_in(_source_trees())
+    assert unread == [], "a code the scan cannot read is one the registry cannot be held to: spell it as a constant"
     assert not [code for code in codes if "*" in code], "spell each code as a constant, one entry for each"
     missing = sorted(code for code in codes if code not in BY_CODE)
     assert missing == [], (
@@ -189,7 +190,8 @@ def test_every_warning_code_that_is_told_has_an_entry_in_the_registry() -> None:
 
 def test_every_entry_of_the_registry_is_a_code_that_is_told() -> None:
     """An entry no code tells is a page that describes a warning nobody gets: it goes with the code that went."""
-    codes, _ = codes_in(_source_trees())
+    codes, unread = codes_in(_source_trees())
+    assert unread == [], "a code the scan cannot read is one the registry cannot be held to: spell it as a constant"
     assert not [code for code in codes if "*" in code], "spell each code as a constant, one entry for each"
     unused = sorted(entry for entry in BY_CODE if entry not in codes)
     assert unused == []
