@@ -2,7 +2,8 @@
 // address (`https://wetterdienst.eobs.org/stripes.svg?...`), which is how the Markdown is read on GitHub and what "Copy page" and llms.txt hand
 // out (the served `.md` keeps it). The app draws the page under `img-src 'self'`, so where it runs on another origin (`pnpm dev`, a preview, a
 // self-hosted instance) the picture would be refused; drawn from the origin the page is on, every instance shows its own. This is the rendering's
-// step: the page's tree is handed to the renderer with those addresses made origin-relative, and nothing else of it is touched.
+// step: the page's tree is handed to the renderer with those addresses made origin-relative, and nothing else of it is touched. Only the canonical
+// spelling of the address (`https://wetterdienst.eobs.org/...`, as `docs/` writes it) in the `src` of an `img` is taken: the pages have no other.
 
 import { DEFAULT_SITE_URL } from './seo'
 
@@ -12,7 +13,10 @@ export function ownImageSrc(src: string): string {
     return src
   const rest = src.slice(DEFAULT_SITE_URL.length)
   // `https://wetterdienst.eobs.org.example/x` is another host's: the site's own address ends at a path, a query or a fragment
-  return rest === '' || /^[/?#]/.test(rest) ? rest.startsWith('/') ? rest : `/${rest}` : src
+  // (and `//` after the host would be another host's protocol-relative address, so that is left alone as well)
+  if (rest === '' || /^[?#]/.test(rest))
+    return `/${rest}`
+  return /^\/(?![/\\])/.test(rest) ? rest : src
 }
 
 type Node = unknown
@@ -21,12 +25,20 @@ function rewritten(node: Node): Node {
   if (!Array.isArray(node))
     return node
   const [tag, props, ...children] = node as [unknown, Record<string, unknown> | undefined, ...Node[]]
-  const next = children.map(rewritten)
   const src = typeof props?.src === 'string' ? props.src : undefined
-  const changed = tag === 'img' && src !== undefined && ownImageSrc(src) !== src
-  if (!changed && next.every((child, at) => child === children[at]))
+  const own = tag === 'img' && src !== undefined && ownImageSrc(src) !== src
+  // a copy is made once something below has changed, never for a page that has nothing to change
+  let next: Node[] | undefined
+  for (const [at, child] of children.entries()) {
+    const changed = rewritten(child)
+    if (changed !== child) {
+      next ??= [...children]
+      next[at] = changed
+    }
+  }
+  if (!own && !next)
     return node
-  return [tag, changed ? { ...props, src: ownImageSrc(src!) } : props, ...next]
+  return [tag, own ? { ...props, src: ownImageSrc(src!) } : props, ...(next ?? children)]
 }
 
 /**
