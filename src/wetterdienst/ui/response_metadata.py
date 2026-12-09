@@ -1179,11 +1179,16 @@ def _elevation_headers(metadata: ResponseMetadata) -> dict[str, str]:
     return headers
 
 
-def response_headers(metadata: ResponseMetadata) -> Mapping[str, str]:
+def response_headers(
+    metadata: ResponseMetadata, *, for_tool: bool = False, has_block: bool = True
+) -> Mapping[str, str]:
     """Give the headers that say the same as the block, for the formats that have no body to put it in.
 
     Text that may carry more than ASCII is percent-encoded UTF-8, which a client reads back with
     `urllib.parse.unquote`. `Link` points at the licence, as RFC 8288's `license` relation does.
+
+    `for_tool` is an MCP tool's request, whose headers are read in process and never sent: the note of an answer in part
+    is whole there, where over HTTP it is cut (`has_block` says whether the answer has the block that has it whole).
     """
     provider = metadata.provider
     headers = {
@@ -1213,10 +1218,10 @@ def response_headers(metadata: ResponseMetadata) -> Mapping[str, str]:
     headers["X-Wetterdienst-Processing"] = _header_text(metadata.processing_note)
     if metadata.warnings:
         headers["X-Wetterdienst-Warnings"] = ", ".join(dict.fromkeys(w["code"] for w in metadata.warnings))
-    return headers | _note_headers(metadata) | _elevation_headers(metadata)
+    return headers | _note_headers(metadata, for_tool=for_tool, has_block=has_block) | _elevation_headers(metadata)
 
 
-def _note_headers(metadata: ResponseMetadata) -> dict[str, str]:
+def _note_headers(metadata: ResponseMetadata, *, for_tool: bool, has_block: bool) -> dict[str, str]:
     """Write the notes of an answer that a CSV has no block to carry, and a client that reads no body finds here.
 
     The note of a tool's answer that was cut (GH-4022), of a forecast answer that starts at now (GH-4025) and of a
@@ -1232,7 +1237,7 @@ def _note_headers(metadata: ResponseMetadata) -> dict[str, str]:
             note = warning["message"]
             if code == TIMEOUT_PARTIAL:
                 # the stations to ask next can be 200: the header names the first and says where the rest is
-                note = header_note(note, warning.get("stations") or [])
+                note = note if for_tool else header_note(note, warning.get("stations") or [], has_block=has_block)
             headers[name] = _header_text(note)
     return headers
 

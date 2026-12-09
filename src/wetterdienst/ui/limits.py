@@ -71,7 +71,7 @@ class Limits(BaseModel):
     timeout: float = Field(
         description="The seconds a request may take until its answer begins, and a streamed answer between "
         "two chunks, else a 504. A `values` or `statistics` request that has read a station by then, a margin "
-        "before this, is answered with those stations and a `timeout-partial` warning instead.",
+        "before this, is usually answered with those stations and a `timeout-partial` warning instead.",
     )
     max_concurrent: int = Field(
         description="The most requests under `/api` the server works on at once, else a 503 with `Retry-After`; "

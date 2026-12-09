@@ -145,7 +145,8 @@ def _size_in(content: str | bytes, fmt: str, metadata: ResponseMetadata) -> int:
     """Count the characters a client receives of an answer in `fmt`, the sentence of a CSV included."""
     text = _text(content)
     if fmt in _MEDIA_TYPES:
-        headers = {name.lower(): value for name, value in response_headers(metadata).items()}
+        # the budget is a tool's: its headers are read in process, whole
+        headers = {name.lower(): value for name, value in response_headers(metadata, for_tool=True).items()}
         return structured_size(_MEDIA_TYPES[fmt], text, headers)
     # the structured content is the JSON FastMCP parsed and hands on compact, as the `result` of an object (the schema
     # of the tool is a union): the body may be indented (`pretty`), have a space after each of its separators (the

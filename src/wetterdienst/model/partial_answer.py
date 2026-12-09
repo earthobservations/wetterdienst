@@ -114,7 +114,8 @@ def partial_message(
     )
     if rank is not None:
         text += (
-            f"{read} stations were read and it holds what they returned. The {rank} nearest stations with values were "
+            f"{read} station{'' if read == 1 else 's'} {'was' if read == 1 else 'were'} read and it holds what "
+            f"{'it' if read == 1 else 'they'} returned. The {rank} nearest stations with values were "
             f"asked for and {collected} found. {left} candidate{'' if one else 's'}, nearest first, "
             f"{'was' if one else 'were'} not read: "
         )
@@ -148,11 +149,14 @@ def partial_message(
     return text, named
 
 
-def header_note(message: str, stations: Sequence[str]) -> str:
-    """Give the note of the warning as the header `X-Wetterdienst-Timeout-Partial` has it: at most `HEADER_LIMIT` long.
+def header_note(message: str, stations: Sequence[str], *, has_block: bool = True) -> str:
+    """Give the note of the warning as the header `X-Wetterdienst-Timeout-Partial` is sent: about `HEADER_LIMIT` long.
 
     A note that is longer keeps the words in front of the stations and the first of them, and says how many more there
-    are and where to find them: the warning of the answer names all.
+    are and where to find them. `has_block` is whether the answer holds the `metadata` block (JSON, GeoJSON, compact,
+    NDJSON), where the warning names all of them; a CSV and a chart do not, and are told to ask for JSON. The cap counts
+    characters of the note, before the header is percent-encoded (a backtick is three), so the header is a few
+    characters over it. A tool's answer is not cut: it is carried in process, whole (`response_headers(for_tool=True)`).
     """
     if len(message) <= HEADER_LIMIT:
         return message
@@ -161,8 +165,9 @@ def header_note(message: str, stations: Sequence[str]) -> str:
     if not found:
         return message[: HEADER_LIMIT - 3] + "..."
     head += "stations="
-    ending = " and {} more: see the answer's warning."
-    everything = " (the rest of the note: see the answer's warning)."
+    where = "see the answer's warning" if has_block else "ask for json, which has the whole warning"
+    ending = " and {} more: " + where + "."
+    everything = f" (the rest of the note: {where})."
     room = HEADER_LIMIT - len(head) - max(len(ending.format(len(stations))), len(everything))
     shown: list[str] = []
     used = 0

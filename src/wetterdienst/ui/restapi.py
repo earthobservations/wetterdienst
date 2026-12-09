@@ -797,16 +797,24 @@ def _image_headers(fmt: str) -> dict[str, str]:
     return {"Content-Security-Policy": _SVG_CSP} if fmt == "svg" else {}
 
 
-def _answer(content: str | bytes, fmt: str, metadata: ResponseMetadata) -> Response:
+#: the formats whose answer holds the `metadata` block (its warnings whole), a CSV and a chart do not
+_FORMATS_WITH_A_BLOCK = frozenset({"json", "geojson", "compact", "ndjson"})
+
+
+def _answer(content: str | bytes, fmt: str, metadata: ResponseMetadata, *, tool: bool = False) -> Response:
     """Send a rendered answer with the headers that say what its `metadata` block says, in the one format or the other.
 
     A JSON or GeoJSON answer holds the block in its body and carries the headers too, so that a proxy or a
-    client that reads no body knows the licence, the credit line and the warnings of what it passes on.
+    client that reads no body knows the licence, the credit line and the warnings of what it passes on. `tool` is an
+    MCP tool's request, whose headers are read in process and never sent: its notes are not cut (GH-4676).
     """
     return Response(
         content=content,
         media_type=_MEDIA_TYPES.get(fmt, "application/json"),
-        headers={**response_headers(metadata), **_image_headers(fmt)},
+        headers={
+            **response_headers(metadata, for_tool=tool, has_block=fmt in _FORMATS_WITH_A_BLOCK),
+            **_image_headers(fmt),
+        },
     )
 
 
@@ -2237,9 +2245,10 @@ def _is_streamed(request: ValuesRequest, http_request: Request) -> bool:
     return request.format == "csv" and not is_tool_request(http_request.scope)
 
 
-def _stream_headers(metadata: ResponseMetadata) -> dict[str, str]:
+def _stream_headers(metadata: ResponseMetadata, *, has_block: bool) -> dict[str, str]:
     """Give the headers of a stream: those of the `metadata` block, but the rows, which are not known as it begins."""
-    return {name: value for name, value in response_headers(metadata).items() if name != "X-Wetterdienst-Rows"}
+    headers = response_headers(metadata, has_block=has_block)
+    return {name: value for name, value in headers.items() if name != "X-Wetterdienst-Rows"}
 
 
 def _stream_failure(request: BaseModel, what: str) -> Callable[[Exception], dict[str, Any]]:
@@ -2272,7 +2281,7 @@ def _stream_response(
     return stream_response(
         chunks,
         media_type,
-        _stream_headers(metadata),
+        _stream_headers(metadata, has_block=ndjson),
         context=contextvars.copy_context(),
         timeout=seconds,
         on_timeout=on_timeout,
@@ -2811,7 +2820,7 @@ def values(
             ),
         )
 
-    return _answer(content, request.format, metadata)
+    return _answer(content, request.format, metadata, tool=tool)
 
 
 def _check_statistics_limits(stations: StationsResult, limits: Limits) -> None:
@@ -2927,7 +2936,7 @@ def statistics(
             metadata,
             lambda cut, block: render_statistics(cut, request, metadata=block),
         )
-    return _answer(content, request.format, metadata)
+    return _answer(content, request.format, metadata, tool=is_tool_request(http_request.scope))
 
 
 _ROW_OPTIONS = ("filter", "sort", "first", "by", "max_rows")

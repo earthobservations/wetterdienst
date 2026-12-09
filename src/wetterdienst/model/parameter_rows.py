@@ -326,8 +326,9 @@ class ParameterRows:
         """Tell the stations named by id that have no rows in the answer, once others have (GH-3828).
 
         Only an explicit list of ids: for a point, a box, a name or a rank an empty station is the ordinary case and a
-        ranked walk stops early. Only after a walk read to its end (`warn` is not reached otherwise), so a station
-        never read is never named, but for the stations whose list begins after the window (`late`, GH-4522), which
+        ranked walk stops early. Only after a walk read to its end or one that stopped for time (`partial`,
+        `timeout-partial`, GH-4676: it names the stations it read and none it did not get to), so a station never read
+        is never named, but for the stations whose list begins after the window (`late`, GH-4522), which
         the walk did not read for that reason: they are named with it where any station was read, rows or none, and
         by `no-station-read` where none was. Stations read are not named when no station has rows, which
         `parameter-without-rows` tells where it can (a station that has rows of one parameter and none of another has

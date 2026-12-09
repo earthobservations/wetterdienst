@@ -763,7 +763,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             chosen=chosen,
             ranked_groups=ranked_groups,
             replaces=replaced_selection(self.sr._stations_filter),  # noqa: SLF001
-            rank=self.sr._rank or None,  # noqa: SLF001
+            # only a point's `rank` asks for the N nearest stations with values; a `name` caps its matches by it
+            rank=(self.sr._rank or None) if self.sr._stations_filter == StationsFilter.BY_RANK else None,  # noqa: SLF001
             collected=stations_collected,
         )
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import re
+import time
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
@@ -48,6 +49,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
+
+#: the real clock of the deadline, which every test of `ui` has stopped (`tests/ui/conftest.py`)
+_REAL_NOW = cancellation.now
 
 
 @pytest.fixture
@@ -318,7 +322,14 @@ def test_a_ranking_of_statistics_across_stations_is_said_to_be_of_the_stations_r
 
 
 def test_a_request_that_read_no_station_in_time_is_still_the_504(walk: Walk, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The deadline passes in the first station: it is read to its end, or the timeout is the 504, as it was."""
+    """The deadline passes in the first station: it is read to its end, or the timeout is the 504, as it was.
+
+    The clock moves to a time far past the deadline as the first station begins and the station is held for longer than
+    the timeout (the middleware's own timer is the event loop's), so it does not matter how fast the runner is.
+    """
+    clock = Clock(0)
+    monkeypatch.setattr(cancellation, "now", clock)
+    walk.pace = lambda _station: setattr(clock, "seconds", 1000.0)
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.3")
     walk.hold(ASKED[0])
     try:
@@ -642,7 +653,15 @@ def test_every_selection_that_stations_cannot_be_combined_with_is_named(
 def test_a_station_that_outlasts_the_timeout_is_the_504_with_no_partial_answer(
     walk: Walk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A station read, then one so slow that the timeout comes first: the 504, one response, and the walk ends."""
+    """A station read, then one so slow that the timeout comes first: the 504, one response, and the walk ends.
+
+    The second station begins past the deadline (the clock moves there as it begins) and is held for longer than the
+    timeout, which the event loop's own timer ends: neither depends on the speed of the runner. When the station is let
+    go the walk finds its answer gone and ends, before it asks about the deadline, so no answer in part follows.
+    """
+    clock = Clock(0)
+    monkeypatch.setattr(cancellation, "now", clock)
+    walk.pace = _at_station(clock, ASKED[1], lambda: setattr(clock, "seconds", 1000.0))
     monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.5")
     walk.hold(ASKED[1])
 
@@ -721,9 +740,99 @@ def test_the_header_of_a_long_ask_is_cut_over_rest(walk: Walk, monkeypatch: pyte
     assert f"stations={','.join(LEFT)}" in warning["message"]
 
 
+#: eleven characters, as NOAA's station ids are
+def _many_stations(walk: Walk, monkeypatch: pytest.MonkeyPatch, count: int) -> list[str]:
+    """Make the stub's station list `count` stations of eleven-character ids, and give the ids."""
+    ids = [f"{index:011d}" for index in range(count)]
+    original = DwdObservationRequest._all  # noqa: SLF001
+
+    def many(self: DwdObservationRequest) -> pl.LazyFrame:
+        template = original(self).collect().head(1)
+        return pl.concat(
+            [
+                template.with_columns(pl.lit(station).alias("station_id"), pl.lit(station).alias("name"))
+                for station in ids
+            ]
+        ).lazy()
+
+    monkeypatch.setattr(DwdObservationRequest, "_all", many)
+    # no limit on the stations of a request: the warning names up to 200, which are more than a header may hold
+    monkeypatch.setenv("WD_RESTAPI_MAX_STATIONS", "0")
+    # one second a station: 54 are read before the deadline of 54 seconds
+    _slow(walk, monkeypatch, 1)
+    return ids
+
+
+def test_a_tools_csv_names_every_station_left_and_a_rest_csv_does_not_say_what_is_not_there(
+    walk: Walk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tool is given the whole note, though 100 eleven-character ids are more than a header may hold over HTTP.
+
+    The CSV of the REST API has no block to point to, so its cut header says to ask for JSON; the answer with a block
+    says to see its warning.
+    """
+    ids = _many_stations(walk, monkeypatch, 160)
+    left = ids[54:]
+    assert len(left) == 106
+    arguments = {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": PARAMETERS,
+        "stations": ",".join(ids),
+        "timestamp": "2000-01-01/2000-01-10",
+        "format": "csv",
+    }
+
+    tool = _client_sees("values", arguments)
+
+    sentence = tool.structured_content["result"].split("\n\n", 1)[0]
+    assert f"stations={','.join(left)}" in sentence
+    assert "Partial: The request ran out of time" in sentence
+    assert "see the answer's warning" not in sentence
+
+    over_http = _rest().get("/api/v1/values", params={**_params(ids, sort="value", first="1"), "format": "csv"})
+
+    header = unquote(over_http.headers["x-wetterdienst-timeout-partial"])
+    assert len(header) < 1100
+    assert "see the answer's warning" not in header
+    assert header.endswith("ask for json, which has the whole warning.")
+    shown = header.split("stations=")[1].split(" and ")[0].split(",")
+    assert shown == left[: len(shown)]
+    assert f" and {len(left) - len(shown)} more: " in header
+
+    with_block = _rest().get("/api/v1/values", params={**_params(ids), "format": "json"})
+
+    header = unquote(with_block.headers["x-wetterdienst-timeout-partial"])
+    assert header.endswith("see the answer's warning.")
+    assert _partial_of(with_block.json())["stations"] == left
+
+
+def test_a_name_is_told_plainly_and_a_point_is_told_its_rank(walk: Walk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`filter_by_name` sets a rank of its own: a name has no "nearest stations ... candidates" in its warning."""
+    _slow(walk, monkeypatch, 20)
+    params = {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": PARAMETERS,
+        "timestamp": "2000-01-01/2000-01-10",
+        "name": "0000",
+        "rank": "8",
+    }
+
+    response = _rest().get("/api/v1/values", params=params)
+
+    assert response.status_code == 200, response.text
+    message = _partial_of(response.json())["message"]
+    assert "in place of `name` (and its `rank`)" in message
+    assert "nearest" not in message
+    assert "candidate" not in message
+    assert "stations were read and it holds what they returned" in message
+
+
 def test_the_clock_is_the_one_a_test_replaces() -> None:
-    """The deadline reads `util.cancellation.now`, the monotonic clock unless replaced."""
-    assert isinstance(cancellation.now(), float)
+    """The deadline reads `util.cancellation.now`, the monotonic clock unless replaced (as every test of `ui` does)."""
+    assert abs(_REAL_NOW() - time.monotonic()) < 5
+    assert cancellation.now() == 0.0
     clock = Cancellation()
     assert clock.limit is None
     assert not clock.answer_is_due()

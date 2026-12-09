@@ -455,8 +455,8 @@ what the answer is missing:
   Python answer the whole run) and `timeout-partial` (a `values` or `statistics` request ran out of time and is answered
   with the stations it read instead of a 504: how many of how many were read, and the exact `stations=` to ask next, in
   place of the selection of the request where it named none by `stations`; a CSV and a chart have it in the header
-  `X-Wetterdienst-Timeout-Partial`; see [An answer in part](#an-answer-in-part)). Codes are added as more are told; a client reads the ones it
-  knows.
+  `X-Wetterdienst-Timeout-Partial`; see [An answer in part](#an-answer-in-part)). Codes are added as more are told; a
+  client reads the ones it knows.
 
   `source-data-left-out` is how `interpolate` and `summarize` say that source data was left out of the estimate: one
   warning for the answer, with the causes and how many of the stations read, never one for each station. They read the
@@ -735,7 +735,7 @@ A format with no body to put the block in carries the same in headers, and so do
 | `X-Wetterdienst-Warnings` | the `code` of each warning, comma-separated; left out without warnings |
 | `X-Wetterdienst-Truncated` | the message of the `answer-truncated` warning of an MCP tool's answer; left out otherwise |
 | `X-Wetterdienst-Forecast-From-Now` | the message of the `forecast-from-now` warning of an MCP tool's forecast answer; left out otherwise |
-| `X-Wetterdienst-Timeout-Partial` | the message of the `timeout-partial` warning of an answer in part, with the `stations=` to ask next, cut to about 1,000 characters (the first stations, how many more, and that the answer's warning has them); left out otherwise |
+| `X-Wetterdienst-Timeout-Partial` | the message of the `timeout-partial` warning of an answer in part, with the `stations=` to ask next, cut to about 1,000 characters over HTTP (the first stations, how many more, and where the rest is: the answer's warning, or, for a CSV and a chart, which have none, the same request as `json`); a tool is given it whole; left out otherwise |
 | `X-Wetterdienst-Elevation`, `X-Wetterdienst-Elevation-Corrected` | `request.elevation` and `request.elevation_corrected` (comma-separated) of `interpolate` and `summarize`; each left out where it is `null` or empty |
 
 A text with more than ASCII in it (a credit line such as "© Météo-France"), or a character a header cannot
@@ -1528,8 +1528,8 @@ it is held to `rows` for what it reads, as it was, and a stream does not help it
 exception: it sends the rows as they are read and holds none, so it may match as many rows as `stream_rows` allows; add
 a `sort` and it is held to `rows` like the body of `json`. `max_rows` alone does not raise what may be read: the request
 is read as it was. The number of stations and the timeout hold as they do for every request: a request the timeout ends
-before it has read a station is a 504, and one that has is [answered in part](#an-answer-in-part) with the best of the
-stations read; its walk stops at the station in hand, the rows it held are freed and its place of the cap is free again
+before it has read a station is a 504, and one that has is usually [answered in part](#an-answer-in-part) with the best
+of the stations read (not where a station outlasts the timeout); its walk stops at the station in hand, the rows it held are freed and its place of the cap is free again
 (the rows chosen are not made for nobody). The estimate of rows, and the stations, are those of the request without
 options.
 
@@ -2190,8 +2190,9 @@ asks for them next, in the order of the walk (the order of the station list), as
 ```
 
 In the compact text it is the header line `# warning timeout-partial: ...`; a `csv` and a chart have it in the header
-`X-Wetterdienst-Timeout-Partial` (at most about 1,000 characters: the first stations and how many more, the warning of an
-answer with a block has them all), and an MCP tool in the sentence before a `csv` or `ndjson`. Ask for the stations the
+`X-Wetterdienst-Timeout-Partial` (about 1,000 characters at most: the first stations and how many more, and, since they
+have no block that names them all, to ask for `json`; an answer with a block has the warning whole), and an MCP tool in
+the sentence before a `csv` or `ndjson`, whole, whatever the number of stations. Ask for the stations the
 warning names in a request of their own, and the stations downloaded are cached, so it is likely to be faster.
 
 - **`stations` replaces the selection.** A request takes one selection of stations, so the ask uses `stations` *in place
