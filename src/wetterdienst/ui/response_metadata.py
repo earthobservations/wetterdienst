@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from wetterdienst.metadata.parameter_table import PARAMETERS, Aggregation
 from wetterdienst.model.metadata import TimestampPosition, quality_flags_of
+from wetterdienst.model.partial_answer import header_note
 from wetterdienst.model.processing_note import STATION_IDS_NOTE, processing_note
 from wetterdienst.model.quality_legend import (
     QualityCode,
@@ -1212,17 +1213,28 @@ def response_headers(metadata: ResponseMetadata) -> Mapping[str, str]:
     headers["X-Wetterdienst-Processing"] = _header_text(metadata.processing_note)
     if metadata.warnings:
         headers["X-Wetterdienst-Warnings"] = ", ".join(dict.fromkeys(w["code"] for w in metadata.warnings))
-    # the note of a tool's answer that was cut (GH-4022): a CSV has no block to carry it, and a client that reads
-    # none of the body finds it here; the same for a forecast answer that starts at now (GH-4025) and for a request
-    # that ran out of time and is answered with the stations it read, which names the next ask (GH-4676)
+    return headers | _note_headers(metadata) | _elevation_headers(metadata)
+
+
+def _note_headers(metadata: ResponseMetadata) -> dict[str, str]:
+    """Write the notes of an answer that a CSV has no block to carry, and a client that reads no body finds here.
+
+    The note of a tool's answer that was cut (GH-4022), of a forecast answer that starts at now (GH-4025) and of a
+    request that ran out of time and is answered with the stations it read, which names the next ask (GH-4676).
+    """
+    headers = {}
     for code, name in (
         (ANSWER_TRUNCATED, "X-Wetterdienst-Truncated"),
         (FORECAST_FROM_NOW, "X-Wetterdienst-Forecast-From-Now"),
         (TIMEOUT_PARTIAL, "X-Wetterdienst-Timeout-Partial"),
     ):
-        if note := next((w["message"] for w in metadata.warnings if w["code"] == code), None):
+        if warning := next((w for w in metadata.warnings if w["code"] == code), None):
+            note = warning["message"]
+            if code == TIMEOUT_PARTIAL:
+                # the stations to ask next can be 200: the header names the first and says where the rest is
+                note = header_note(note, warning.get("stations") or [])
             headers[name] = _header_text(note)
-    return headers | _elevation_headers(metadata)
+    return headers
 
 
 def catalogue_headers(metadata: CatalogueMetadata) -> Mapping[str, str]:

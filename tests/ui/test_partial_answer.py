@@ -14,25 +14,37 @@ place of the real one. The server's timeout is 60 seconds, so the walk is due to
 
 from __future__ import annotations
 
+import asyncio
+import datetime as dt
+import re
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
+import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
 from tests.ui.test_mcp_budget import _client_sees
-from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
+from tests.ui.test_operations import _async_client, _no_ambient_settings  # noqa: F401
 from tests.ui.test_row_options_timeout import PARAMETERS, STATIONS, Walk, _params
-from wetterdienst.model.partial_answer import MAX_NAMED, partial_message
+from wetterdienst.model.partial_answer import HEADER_LIMIT, MAX_NAMED, header_note, partial_message, replaced_selection
+from wetterdienst.model.result import StationsFilter
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.ui import restapi
 from wetterdienst.ui.mcp import _mark_tool_requests
 from wetterdienst.util import cancellation
 from wetterdienst.util.cancellation import Cancellation, answer_margin, cancellable, partial_answers
-from wetterdienst.util.response_warnings import begin_response, recorded_warnings
+from wetterdienst.util.response_warnings import (
+    SkipCause,
+    begin_response,
+    note_open_window,
+    note_skipped_download,
+    note_source_fallback,
+    recorded_warnings,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("_no_ambient_settings")
@@ -262,32 +274,47 @@ def test_sort_and_first_choose_among_the_stations_read(walk: Walk, monkeypatch: 
     assert answer["metadata"]["search"]["totals"]["stations_read"] == 1
 
 
+def _statistics_params(**more: str) -> dict[str, str]:
+    return {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": PARAMETERS,
+        "stations": ",".join(ASKED),
+        "timestamp": "2000-01-01/2000-01-10",
+        "aggregate": "max",
+        "by": "year",
+        **more,
+    }
+
+
 def test_statistics_answer_in_part_too(walk: Walk, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The groups of `statistics` are those of the stations read, and the warning says a group may rank higher."""
+    """The groups of `statistics` are those of the stations read; a station's own groups need no ranking warning."""
     _slow(walk, monkeypatch, 20)
 
-    response = _rest().get(
-        "/api/v1/statistics",
-        params={
-            "provider": "dwd",
-            "network": "observation",
-            "parameters": PARAMETERS,
-            "stations": ",".join(ASKED),
-            "timestamp": "2000-01-01/2000-01-10",
-            "aggregate": "max",
-            "by": "year",
-        },
-    )
+    response = _rest().get("/api/v1/statistics", params=_statistics_params())
 
     assert response.status_code == 200, response.text
     answer = response.json()
     warning = _partial_of(answer)
     assert f"stations={','.join(LEFT)}" in warning["message"]
-    assert "a station not read may hold a group that ranks higher" in warning["message"]
+    assert "ranking" not in warning["message"]
     assert warning["stations"] == LEFT
-    stations = {series["station_id"] for series in answer["series"]}
-    assert stations == set(THREE)
+    assert {series["station_id"] for series in answer["series"]} == set(THREE)
     assert "x-wetterdienst-timeout-partial" in response.headers
+
+
+def test_a_ranking_of_statistics_across_stations_is_said_to_be_of_the_stations_read(
+    walk: Walk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`per=none` ranks over the stations: the warning says a station not read may hold a group that ranks higher."""
+    _slow(walk, monkeypatch, 20)
+
+    response = _rest().get("/api/v1/statistics", params=_statistics_params(per="none", sort="-max", first="2"))
+
+    assert response.status_code == 200, response.text
+    message = _partial_of(response.json())["message"]
+    assert "ranking of the groups across stations (`per=none`) is that of the stations read" in message
+    assert "a station not read may hold a group that ranks higher" in message
 
 
 def test_a_request_that_read_no_station_in_time_is_still_the_504(walk: Walk, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -422,6 +449,276 @@ def test_one_station_left_is_worded_in_the_singular() -> None:
     assert "7 of 8 stations" in message
     assert "1 station was not read: ask for it next with stations=00007." in message
     assert "2.5 seconds" in message
+
+
+# --- what the stations read have to say stands ----------------------------------------------------------------------
+
+#: 14 seconds a station: the walk reads four (the clock is at 56 when it asks again, the deadline at 54)
+FOUR = ASKED[:4]
+
+
+def _codes(answer: dict[str, Any]) -> list[str]:
+    return [w["code"] for w in answer["metadata"]["warnings"]]
+
+
+def _warning(answer: dict[str, Any], code: str) -> dict[str, Any]:
+    found = [w for w in answer["metadata"]["warnings"] if w["code"] == code]
+    assert len(found) == 1, answer["metadata"]["warnings"]
+    return found[0]
+
+
+def _at_station(clock: Clock, station: str, then: Callable[[], None]) -> Callable[[str], None]:
+    """Make the time of a station pass and, at `station`, do `then` inside its collection."""
+
+    def pace(read: str) -> None:
+        clock.pace(read)
+        if read == station:
+            then()
+
+    return pace
+
+
+def test_a_file_the_provider_let_go_at_a_station_read_is_told(walk: Walk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Station 3 of 8 lost a file, the deadline comes at the fifth: `file-skipped` names it, and it is not asked for."""
+    clock = _slow(walk, monkeypatch, 14)
+    walk.pace = _at_station(clock, ASKED[2], lambda: note_skipped_download(SkipCause.FAILED))
+
+    answer = _rest().get("/api/v1/values", params=_params(ASKED)).json()
+
+    assert walk.snapshot() == FOUR
+    assert _warning(answer, "file-skipped")["stations"] == [ASKED[2]]
+    assert _warning(answer, "timeout-partial")["stations"] == ASKED[4:]
+    assert ASKED[2] not in _warning(answer, "timeout-partial")["stations"]
+    # the first warning is the one that the answer is in part
+    assert _codes(answer)[0] == "timeout-partial"
+
+
+def test_a_source_that_fell_back_at_a_station_read_is_told(walk: Walk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The mirror a station's file was read from is told, though the walk stopped before the last station."""
+    clock = _slow(walk, monkeypatch, 14)
+    walk.pace = _at_station(
+        clock,
+        ASKED[1],
+        lambda: note_source_fallback(ASKED[1], SkipCause.FAILED, primary="NCEI", secondary="the AWS mirror"),
+    )
+
+    answer = _rest().get("/api/v1/values", params=_params(ASKED)).json()
+
+    assert _warning(answer, "source-fallback")["stations"] == [ASKED[1]]
+    assert _warning(answer, "timeout-partial")["stations"] == ASKED[4:]
+
+
+def test_values_of_a_window_that_had_not_closed_at_a_station_read_are_told(
+    walk: Walk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A value marked incomplete at a station read is told by `window-not-closed`, as for a walk read to its end."""
+    clock = _slow(walk, monkeypatch, 14)
+    closes = dt.datetime(2100, 1, 1, tzinfo=dt.UTC)
+    walk.pace = _at_station(
+        clock,
+        ASKED[3],
+        lambda: note_open_window(f"daily/climate_summary/{PARAMETERS.split('/')[-1]}", 1, closes, returned=True),
+    )
+
+    answer = _rest().get("/api/v1/values", params=_params(ASKED)).json()
+
+    assert _warning(answer, "window-not-closed")["stations"] == [ASKED[3]]
+    assert _warning(answer, "timeout-partial")["stations"] == ASKED[4:]
+
+
+def test_a_named_station_that_begins_after_the_window_is_told_and_not_asked_for(
+    walk: Walk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A station named by id whose list begins after the window is not read: `station-without-rows` says so."""
+    _slow(walk, monkeypatch, 14)
+    original = DwdObservationRequest._all  # noqa: SLF001
+    late = ASKED[1]
+
+    def with_a_late_station(self: DwdObservationRequest) -> pl.LazyFrame:
+        return original(self).with_columns(
+            pl.when(pl.col("station_id") == late)
+            .then(pl.lit(dt.datetime(2020, 1, 1, tzinfo=dt.UTC), pl.Datetime("us", "UTC")))
+            .otherwise(pl.col("start_timestamp"))
+            .alias("start_timestamp")
+        )
+
+    monkeypatch.setattr(DwdObservationRequest, "_all", with_a_late_station)
+
+    answer = _rest().get("/api/v1/values", params=_params(ASKED)).json()
+
+    assert late not in walk.snapshot()
+    assert late in _warning(answer, "station-without-rows")["stations"]
+    assert late not in _warning(answer, "timeout-partial")["stations"]
+
+
+def test_a_named_station_read_with_no_rows_is_told_and_one_not_read_is_not(
+    walk: Walk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A station read that returned nothing while others did is named by `station-without-rows`, none unread is."""
+    _slow(walk, monkeypatch, 14)
+    walk.empty.add(ASKED[1])
+
+    answer = _rest().get("/api/v1/values", params=_params(ASKED)).json()
+
+    assert _warning(answer, "station-without-rows")["stations"] == [ASKED[1]]
+    assert _warning(answer, "timeout-partial")["stations"] == ASKED[4:]
+    # no parameter is said to be without rows: the stations not read may hold it
+    assert "parameter-without-rows" not in _codes(answer)
+
+
+# --- the ask that follows the warning ----------------------------------------------------------------------------
+
+
+def _ask_of(message: str) -> list[str]:
+    match = re.search(r"stations=([0-9A-Za-z,]+)", message)
+    assert match is not None, message
+    return match.group(1).split(",")
+
+
+def test_a_ranked_request_is_told_to_ask_in_place_of_its_selection_and_the_ask_is_accepted(
+    walk: Walk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A point and a `rank` cannot be combined with `stations`: the warning says to drop them, and the ask is a 200."""
+    _slow(walk, monkeypatch, 20)
+    params = {
+        "provider": "dwd",
+        "network": "observation",
+        "parameters": PARAMETERS,
+        "timestamp": "2000-01-01/2000-01-10",
+    }
+    client = _rest()
+
+    first = client.get("/api/v1/values", params={**params, "latitude": "50", "longitude": "8", "rank": "8"})
+
+    assert first.status_code == 200, first.text
+    message = _partial_of(first.json())["message"]
+    assert "in place of `rank` with `latitude` and `longitude`" in message
+    # no total that the walk does not know: it says what was asked for, how many were found and that fewer may fill
+    assert "3 stations were read" in message
+    assert "of 8 stations" not in message
+    assert "The 8 nearest stations with values were asked for and 3 found" in message
+    assert "may fill fewer than the 5 places left" in message
+    ask = _ask_of(message)
+    assert ask == ASKED[3:]
+
+    _slow(walk, monkeypatch, 1)
+    second = client.get("/api/v1/values", params={**params, "stations": ",".join(ask)})
+
+    assert second.status_code == 200, second.text
+    assert _ids_of(second.json()) == ask
+    assert [w["code"] for w in second.json()["metadata"]["warnings"]] == []
+
+
+def test_a_request_of_stations_is_not_told_to_replace_anything(walk: Walk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`stations` is what the ask uses: nothing is dropped."""
+    _slow(walk, monkeypatch, 20)
+
+    message = _partial_of(_rest().get("/api/v1/values", params=_params(ASKED)).json())["message"]
+
+    assert "in place of" not in message
+
+
+@pytest.mark.parametrize(
+    ("filter_", "named"),
+    [
+        (StationsFilter.BY_WMO_ID, "`wmo_id`"),
+        (StationsFilter.BY_NAME, "`name` (and its `rank`)"),
+        (StationsFilter.BY_BBOX, "`left`, `bottom`, `right` and `top`"),
+        (StationsFilter.BY_DISTANCE, "`distance` with `latitude` and `longitude`"),
+        (StationsFilter.ALL, "`all`"),
+        (StationsFilter.BY_STATION_ID, None),
+    ],
+)
+def test_every_selection_that_stations_cannot_be_combined_with_is_named(
+    filter_: StationsFilter, named: str | None
+) -> None:
+    """Each way to select the stations has the words of the request for it, and `stations` has none."""
+    assert replaced_selection(filter_) == named
+
+
+# --- a station that outlasts the timeout --------------------------------------------------------------------------
+
+
+def test_a_station_that_outlasts_the_timeout_is_the_504_with_no_partial_answer(
+    walk: Walk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A station read, then one so slow that the timeout comes first: the 504, one response, and the walk ends."""
+    monkeypatch.setenv("WD_RESTAPI_TIMEOUT", "0.5")
+    walk.hold(ASKED[1])
+
+    async def run() -> Any:  # noqa: ANN401
+        async with _async_client() as client:
+            response = await client.get("/api/v1/values", params=_params(ASKED))
+            walk.release()
+            await walk.until_ended()
+            return response
+
+    response = asyncio.run(run())
+
+    assert response.status_code == 504
+    assert response.json()["type"] == "urn:wetterdienst:problem:request-timeout"
+    assert "timeout-partial" not in response.text
+    assert walk.snapshot() == ASKED[:2]
+    assert walk.completed == 0
+
+
+# --- the header ---------------------------------------------------------------------------------------------------
+
+
+def test_a_long_note_is_cut_for_the_header_and_says_where_the_rest_is(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The header holds at most 1,000 characters: the first stations, how many more, and where the warning is."""
+    # a server with no limit on the stations of a request: the warning names up to 200
+    monkeypatch.setenv("WD_RESTAPI_MAX_STATIONS", "0")
+    unread = [f"{index:05d}" for index in range(200)]
+    message, named = partial_message(
+        read=5, unread=unread, limit_seconds=60, chosen=True, ranked_groups=False, replaces="`all`"
+    )
+    assert len(message) > HEADER_LIMIT
+
+    note = header_note(message, named)
+
+    assert len(note) <= HEADER_LIMIT
+    assert note.startswith(message.split("stations=")[0] + "stations=00000,00001,")
+    shown = note.split("stations=")[1].split(" and ")[0].split(",")
+    assert shown == unread[: len(shown)]
+    assert 10 < len(shown) < 200
+    assert note.endswith(f" and {200 - len(shown)} more: see the answer's warning.")
+
+
+def test_a_note_whose_stations_all_fit_the_header_says_where_the_rest_of_it_is() -> None:
+    """With the default of 100 stations, they all fit: what is cut is the rest of the words."""
+    unread = [f"{index:05d}" for index in range(250)]
+    message, named = partial_message(
+        read=5, unread=unread, limit_seconds=60, chosen=True, ranked_groups=False, replaces="`all`"
+    )
+    assert len(message) > HEADER_LIMIT
+
+    note = header_note(message, named)
+
+    assert len(note) <= HEADER_LIMIT
+    assert f"stations={','.join(named)} (the rest of the note: see the answer's warning)." in note
+
+
+def test_a_short_note_is_the_whole_message_in_the_header() -> None:
+    """Where the message fits, the header is the message."""
+    message, named = partial_message(read=3, unread=["00003"], limit_seconds=60, chosen=False, ranked_groups=False)
+
+    assert header_note(message, named) == message
+
+
+def test_the_header_of_a_long_ask_is_cut_over_rest(walk: Walk, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The REST answer's header is no longer than the cap, with the warning of the body whole."""
+    monkeypatch.setattr("wetterdienst.model.partial_answer.HEADER_LIMIT", 300)
+    _slow(walk, monkeypatch, 20)
+
+    response = _rest().get("/api/v1/values", params=_params(ASKED, sort="-value", first="1", by="year"))
+
+    header = unquote(response.headers["x-wetterdienst-timeout-partial"])
+    assert len(header) <= 300
+    assert header.endswith("(the rest of the note: see the answer's warning).")
+    warning = _partial_of(response.json())
+    assert len(warning["message"]) > 300
+    assert f"stations={','.join(LEFT)}" in warning["message"]
 
 
 def test_the_clock_is_the_one_a_test_replaces() -> None:

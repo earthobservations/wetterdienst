@@ -300,11 +300,17 @@ class ParameterRows:
             return
         self._with_rows.update(df.select("resolution", "dataset", "parameter").unique().iter_rows())
 
-    def warn(self, *, rank_filled: bool = False) -> None:
+    def warn(self, *, rank_filled: bool = False, partial: bool = False) -> None:
         """Tell the stations whose file was let go, and each parameter and dataset that no station read had a row of.
 
         `rank_filled` is whether a rank walk collected as many stations as it was asked for: the candidates it passed
         over are then replaced, not missing.
+
+        `partial` is a walk that stopped for the time of its request with stations unread (`timeout-partial`, GH-4676):
+        what it tells of the stations it read stands (`file-skipped`, `source-fallback`, `other-window-left-out`,
+        `window-not-closed`, and `station-without-rows` for a named station that was read and returned nothing), but
+        `parameter-without-rows` is not told, since a station not read may hold the parameter, and a named station
+        that was not read is not named as one without rows.
         """
         if not self._enabled:
             return
@@ -312,11 +318,11 @@ class ParameterRows:
         self._warn_fell_back(rank_filled=rank_filled)
         self._warn_left_out()
         self._warn_open_window()
-        if not self._skipped_all:
+        if not self._skipped_all and not partial:
             self._warn_without_rows()
-        self._warn_stations_without_rows()
+        self._warn_stations_without_rows(partial=partial)
 
-    def _warn_stations_without_rows(self) -> None:
+    def _warn_stations_without_rows(self, *, partial: bool = False) -> None:
         """Tell the stations named by id that have no rows in the answer, once others have (GH-3828).
 
         Only an explicit list of ids: for a point, a box, a name or a rank an empty station is the ordinary case and a
@@ -348,6 +354,8 @@ class ParameterRows:
                 and station not in self._explained
                 and station not in left_go
                 and station not in self._late
+                # a walk that stopped for time names the stations it read, not those it did not get to
+                and (not partial or station in self._collected)
             ]
             if self._returned
             else []

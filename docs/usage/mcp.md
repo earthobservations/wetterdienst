@@ -432,7 +432,10 @@ time after it has read a station is not a failure: its answer is what the statio
 `timeout-partial` warning (a header line of the compact text; for `csv` and `ndjson` the `X-Wetterdienst-Timeout-Partial`
 header and a "Partial:" in the sentence of the tool) that says how many of how many stations were read and names the
 rest as the `stations=` to call next; with `sort` and `first` the rows are the best of the stations read, and the warning
-says so. Call again with that `stations`, and with the same other arguments. See
+says so. Call again with that `stations`, in place of the `rank`, point, `name`, box or other selection of the call
+(a call takes one selection; the warning names the one to drop), and with the same other arguments. A `rank` call is not
+told how many stations there are in all, since the stations that fill its places are not known: it names the next
+candidates, which may fill fewer places. See
 [An answer in part](restapi.md#an-answer-in-part). A request that a tool is refused for its size is
 asked again for a window or fewer stations (for `interpolate` and `summarize`, which name no stations: a shorter
 window or fewer parameters, or a smaller radius when it reaches too many stations), or made from the library: see

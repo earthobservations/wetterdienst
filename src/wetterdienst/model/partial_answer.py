@@ -9,18 +9,24 @@ set one (`util.cancellation.answer_is_due`, a margin before the timeout, for the
 in one body and opt in) and at least one station was read, it stops, and the request is answered with what was read and
 this one warning, `timeout-partial`:
 
-- how many of how many stations were read, and that the answer holds only what they returned;
-- the stations not read, as the exact `stations=` that asks for them next (in the order of the request), as many as
-  `Settings.restapi_max_stations` lets one request name, at most `MAX_NAMED`, and how many more are left after those;
-- for rows `sort` and `first` chose, or groups `statistics` ranks, that they are those of the stations read: a station
-  not read may hold a better row.
+- how many of how many stations were read, and that the answer holds only what they returned (for a `rank`, how many
+  were read and how many places it has left, with no total, since the stations that fill them are not known);
+- the stations not read, as the exact `stations=` that asks for them next (in the order of the walk, which is the order
+  of the station list), as many as `Settings.restapi_max_stations` lets one request name, at most `MAX_NAMED`, and how
+  many more are left after those. A request that did not select by `stations` is told to ask in place of its own
+  selection, which `stations` cannot be combined with (`replaced_selection`);
+- for rows `sort` and `first` chose across stations, or a ranking of `statistics` across stations (`per=none`), that
+  they are those of the stations read: a station not read may hold a better row. Per-station groups are the stations
+  read's alone and are not told.
 
 The rest of the answer is made of the stations read as it is for any request: the rows, the search (`metadata.search`
-counts the stations read), the other warnings of the stations read. What a walk read to its end says about the whole
-(`parameter-without-rows` for a parameter no station had, `station-without-rows` for a station asked for that returned
-none, `no-station-read`) is not said: the stations not read may hold the rows, and the warning names them. A request
+counts the stations read), and the warnings about the stations read (`file-skipped`, `source-fallback`,
+`other-window-left-out`, `window-not-closed`, `station-without-rows` for a named station that was read and returned
+nothing). What only a walk read to its end can say about the whole (`parameter-without-rows` for a parameter no station
+had, `no-station-read`) is not said: the stations not read may hold the rows, and the warning names them. A request
 whose deadline came before the first station was read is not partial: it goes on to the station in hand and is the 504
-if that is not done in time, as it was.
+if that is not done in time, as it was. The same holds for a station that begins just before the margin and takes
+longer than what is left: the deadline is asked between stations only.
 """
 
 from __future__ import annotations
@@ -40,6 +46,32 @@ log = logging.getLogger(__name__)
 MAX_NAMED = 200
 #: what a server that sets no limit on the stations of a request is taken to allow, which the next request is cut to
 _NO_LIMIT = MAX_NAMED
+#: the longest the note of the warning is in the header `X-Wetterdienst-Timeout-Partial`, which proxies buffer
+HEADER_LIMIT = 1000
+
+#: what each selection of the stations is named by in the request, for the ask that replaces it with `stations`
+_SELECTION_NAMES = {
+    "all": "`all`",
+    "by_wmo_id": "`wmo_id`",
+    "by_wigos_id": "`wigos_id`",
+    "by_icao_id": "`icao_id`",
+    "by_name": "`name` (and its `rank`)",
+    "by_region": "`region`",
+    "by_rank": "`rank` with `latitude` and `longitude`",
+    "by_distance": "`distance` with `latitude` and `longitude`",
+    "by_bbox": "`left`, `bottom`, `right` and `top`",
+    "by_sql": "`sql`",
+}
+
+
+def replaced_selection(stations_filter: object) -> str | None:
+    """Name the selection that the ask for the stations not read replaces, None for a request that named `stations`.
+
+    `stations` cannot be combined with another selection (a point, a `rank`, a `name`, a box, ...), so an ask built from
+    the warning drops it.
+    """
+    value = str(getattr(stations_filter, "value", stations_filter))
+    return _SELECTION_NAMES.get(value)
 
 
 def stations_named(unread: Sequence[str]) -> list[str]:
@@ -61,26 +93,48 @@ def partial_message(
     limit_seconds: float,
     chosen: bool,
     ranked_groups: bool,
+    replaces: str | None = None,
+    rank: int | None = None,
+    collected: int = 0,
 ) -> tuple[str, list[str]]:
     """Word the warning, and give the stations it names for the next request.
 
     `read` is the stations the walk read, `unread` those it did not (the stations it would have read, in the order of
-    the request). `chosen` is rows that `sort` or `first` chose, `ranked_groups` the groups that `statistics` chose
-    or ranked, over stations: both are those of the stations read.
+    the walk). `chosen` is rows that `sort` or `first` chose across stations, `ranked_groups` a ranking of `statistics`
+    across stations: both are those of the stations read. `replaces` names the selection of the request where it is not
+    `stations`, which the ask drops. `rank` is the places of a ranked walk and `collected` those it filled: the stations
+    that fill the rest are not known, so no total is given.
     """
     named = stations_named(unread)
-    total = read + len(unread)
     left = len(unread)
     one = left == 1
     text = (
         f"The request ran out of time (the server answers within {limit_seconds:g} seconds), "
-        f"so this answer is partial: {read} of {total} stations were read and it holds what they returned. "
-        f"{left} station{'' if one else 's'} {'was' if one else 'were'} not read: "
-        f"ask for {'it' if one else 'them'} next with stations={','.join(named)}"
+        "so this answer is partial: "
     )
+    if rank is not None:
+        text += (
+            f"{read} stations were read and it holds what they returned. The {rank} nearest stations with values were "
+            f"asked for and {collected} found. {left} candidate{'' if one else 's'}, nearest first, "
+            f"{'was' if one else 'were'} not read: "
+        )
+    else:
+        text += (
+            f"{read} of {read + left} stations were read and it holds what they returned. "
+            f"{left} station{'' if one else 's'} {'was' if one else 'were'} not read: "
+        )
+    instead = f", in place of {replaces} (a request takes one selection of stations)," if replaces else ""
+    text += f"ask for {'it' if one else 'them'} next{instead} with stations={','.join(named)}"
     if len(named) < left:
-        text += f" (the first {len(named)} of them; {left - len(named)} more follow them in the order of the request)"
+        text += (
+            f" (the first {len(named)} of them; {left - len(named)} more follow them in the order of the station list)"
+        )
     text += "."
+    if rank is not None:
+        text += (
+            f" They may fill fewer than the {max(rank - collected, 0)} places left, since a station without values in "
+            "the window does not count."
+        )
     if chosen:
         text += (
             " The rows `sort` and `first` chose are the best of the stations read: "
@@ -88,10 +142,38 @@ def partial_message(
         )
     if ranked_groups:
         text += (
-            " The groups, `over_groups` and any ranking of them (`sort`, `first`, `per`) are those of the stations "
-            "read: a station not read may hold a group that ranks higher."
+            " The ranking of the groups across stations (`per=none`) is that of the stations read: "
+            "a station not read may hold a group that ranks higher."
         )
     return text, named
+
+
+def header_note(message: str, stations: Sequence[str]) -> str:
+    """Give the note of the warning as the header `X-Wetterdienst-Timeout-Partial` has it: at most `HEADER_LIMIT` long.
+
+    A note that is longer keeps the words in front of the stations and the first of them, and says how many more there
+    are and where to find them: the warning of the answer names all.
+    """
+    if len(message) <= HEADER_LIMIT:
+        return message
+    joined = ",".join(stations)
+    head, found, _ = message.partition(f"stations={joined}")
+    if not found:
+        return message[: HEADER_LIMIT - 3] + "..."
+    head += "stations="
+    ending = " and {} more: see the answer's warning."
+    everything = " (the rest of the note: see the answer's warning)."
+    room = HEADER_LIMIT - len(head) - max(len(ending.format(len(stations))), len(everything))
+    shown: list[str] = []
+    used = 0
+    for station in stations:
+        used += len(station) + (1 if shown else 0)
+        if used > room:
+            break
+        shown.append(station)
+    if len(shown) == len(stations):
+        return head + joined + everything
+    return head + ",".join(shown) + ending.format(len(stations) - len(shown))
 
 
 def warn_timeout_partial(
@@ -101,9 +183,19 @@ def warn_timeout_partial(
     limit_seconds: float,
     chosen: bool = False,
     ranked_groups: bool = False,
+    replaces: str | None = None,
+    rank: int | None = None,
+    collected: int = 0,
 ) -> None:
     """Record the `timeout-partial` warning of the request being served: what was read, and what to ask for next."""
     message, named = partial_message(
-        read=read, unread=unread, limit_seconds=limit_seconds, chosen=chosen, ranked_groups=ranked_groups
+        read=read,
+        unread=unread,
+        limit_seconds=limit_seconds,
+        chosen=chosen,
+        ranked_groups=ranked_groups,
+        replaces=replaces,
+        rank=rank,
+        collected=collected,
     )
     warn_response(log, TIMEOUT_PARTIAL, message, stations=named)

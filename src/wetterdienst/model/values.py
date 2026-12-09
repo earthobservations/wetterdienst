@@ -33,7 +33,7 @@ from wetterdienst.model.judge import (
 )
 from wetterdienst.model.metadata import group_parameters_by_dataset
 from wetterdienst.model.parameter_rows import EstimateLeftOut, ParameterRows
-from wetterdienst.model.partial_answer import warn_timeout_partial
+from wetterdienst.model.partial_answer import replaced_selection, warn_timeout_partial
 from wetterdienst.model.plausibility import REJECTED_TOKEN, leave_out_suspect
 from wetterdienst.model.quality_flags import CALM_TOKEN, QUALITY_FLAGS, RAW_TOKEN
 from wetterdienst.model.request import require_window
@@ -656,9 +656,9 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if self._stations_read and (limit := answer_is_due()) is not None:
                 # the time of a request that answers in part is here, and a station was read: the walk ends with what
                 # it has and names the stations it did not read (GH-4676). Without one it goes on, into the 504
-                self._warn_timeout_partial(
-                    limit, groups[position:], stations_collected, selection, statistics is not None
-                )
+                self._warn_timeout_partial(limit, groups[position:], stations_collected, selection, statistics)
+                # what the stations read have to say stands; what needs the stations not read is left out
+                rows.warn(partial=True)
                 return
             self._stations_read += 1
             available_datasets = self._get_available_datasets(df_station_meta)
@@ -736,12 +736,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         left: list[tuple[Any, pl.DataFrame]],
         stations_collected: int,
         selection: RowSelection | None,
-        statistics: bool,  # noqa: FBT001
+        statistics: StatisticsRun | None,
     ) -> None:
         """Tell that the walk stopped for the time of its request: the stations read, and those it would have read next.
 
         `left` is the stations from the one in hand on. A ranked walk reads as many more as it has places left, so
-        it names no more than that.
+        it names no more than that, and gives no total, since the stations that fill the places are not known.
         """
         unread = [
             cast("str", station_id)
@@ -750,12 +750,21 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         ]
         if self.sr._rank:  # noqa: SLF001
             unread = unread[: self.sr._rank - stations_collected]  # noqa: SLF001
+        # rows chosen across stations are the best of those read; so is the `sort` of a cut (`max_rows`), but a `first`
+        # of each station is the station's own
+        chosen = selection is not None and (
+            not selection.per_station or (bool(selection.sort) and selection.max_rows is not None)
+        )
+        ranked_groups = statistics is not None and not statistics.plan.per_station
         warn_timeout_partial(
             read=self._stations_read,
             unread=unread,
             limit_seconds=limit,
-            chosen=selection is not None and bool(selection.sort or selection.first is not None),
-            ranked_groups=statistics,
+            chosen=chosen,
+            ranked_groups=ranked_groups,
+            replaces=replaced_selection(self.sr._stations_filter),  # noqa: SLF001
+            rank=self.sr._rank or None,  # noqa: SLF001
+            collected=stations_collected,
         )
 
     def _warn_no_station_read(self, groups: list[tuple[Any, pl.DataFrame]], told_left_out: set[str]) -> None:
