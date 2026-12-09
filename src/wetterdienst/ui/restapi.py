@@ -237,6 +237,7 @@ from wetterdienst.ui.streaming import (
     ndjson_stream,
     stream_response,
 )
+from wetterdienst.util.cancellation import partial_answers
 from wetterdienst.util.cli import no_color, setup_logging
 from wetterdienst.util.extras import import_optional
 from wetterdienst.util.hosts import is_loopback, loopback_allowed_hosts, split_listen_address
@@ -2836,14 +2837,16 @@ def _statistics(
     as a station makes them more than that, and not after the last.
     """
     try:
-        result = get_statistics(
-            api=api,
-            request=request,
-            settings=settings,
-            options=options,
-            check=lambda stations_: _check_statistics_limits(stations_, limits),
-            held_groups_limit=limits.max_groups or None,
-        )
+        # the answer is one body: a request that runs out of time is answered with the stations it read, not a 504
+        with partial_answers():
+            result = get_statistics(
+                api=api,
+                request=request,
+                settings=settings,
+                options=options,
+                check=lambda stations_: _check_statistics_limits(stations_, limits),
+                held_groups_limit=limits.max_groups or None,
+            )
         check_chosen_groups(sum(series.frame.height for series in result.series), limits)
     except GroupsOverLimitError as e:
         check_chosen_groups(e.groups, limits, so_far=True)
@@ -3260,16 +3263,18 @@ def _values(
     # what the refusal of the rows chosen says to change: what the request has already is not asked for again
     has = (request.first is not None, request.sort is not None, request.max_rows)
     try:
-        values_ = get_values(
-            api=api,
-            request=request,
-            settings=settings,
-            options=options,
-            check=lambda stations_: _check_values_limits(
-                stations_, limits, streamed=False, chooses=chooses, holds=holds, one_body=True
-            ),
-            held_rows_limit=limits.max_rows if chooses else None,
-        )
+        # the answer is one body: a request that runs out of time is answered with the stations it read, not a 504
+        with partial_answers():
+            values_ = get_values(
+                api=api,
+                request=request,
+                settings=settings,
+                options=options,
+                check=lambda stations_: _check_values_limits(
+                    stations_, limits, streamed=False, chooses=chooses, holds=holds, one_body=True
+                ),
+                held_rows_limit=limits.max_rows if chooses else None,
+            )
         if chooses:
             # read under the stream limit, so that a record can be searched; sent under the limit of one body
             check_chosen_rows(values_.df.height, limits, first=has[0], sort=has[1], max_rows=has[2])

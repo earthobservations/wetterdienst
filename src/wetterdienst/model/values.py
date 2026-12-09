@@ -33,6 +33,7 @@ from wetterdienst.model.judge import (
 )
 from wetterdienst.model.metadata import group_parameters_by_dataset
 from wetterdienst.model.parameter_rows import EstimateLeftOut, ParameterRows
+from wetterdienst.model.partial_answer import warn_timeout_partial
 from wetterdienst.model.plausibility import REJECTED_TOKEN, leave_out_suspect
 from wetterdienst.model.quality_flags import CALM_TOKEN, QUALITY_FLAGS, RAW_TOKEN
 from wetterdienst.model.request import require_window
@@ -57,6 +58,7 @@ from wetterdienst.model.schema import (
 )
 from wetterdienst.model.station_window import NAMED_BY_ID, station_ids_read, warn_left_out, warn_no_station_read
 from wetterdienst.model.unit import UnitConverter
+from wetterdienst.util.cancellation import answer_is_due
 from wetterdienst.util.cancellation import check as check_cancelled
 from wetterdienst.util.datetime import is_plausible_update, newest
 from wetterdienst.util.logging import TqdmToLogger
@@ -572,6 +574,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         the whole answer, and is refused here: use `all`. `max_rows` caps the answer, which `query` has station by
         station: each station's rows are cut to it, and the cap of the whole is the caller's (`all` does it).
 
+        A request that the server holds to a timeout and that may answer in part (`util.cancellation.partial_answers`)
+        has the walk end between two stations, once one is read, where the time to answer is here, with the warning
+        `timeout-partial` (`model.partial_answer`, GH-4676). The library has no such deadline.
+
         Raises:
             RowSelectionError: an option whose text cannot be read, when the walk begins and before any station is.
             RowSelectionRefusedError: a selection that cannot be applied to this request, at the same point.
@@ -598,7 +604,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             if ahead is not None:
                 ahead.close()
 
-    def _query_stations(
+    def _query_stations(  # noqa: C901
         self,
         groups: list[tuple[Any, pl.DataFrame]],
         ahead: FetchAhead | None,
@@ -647,6 +653,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             station_id = cast("str", station_id)
             if self._skips_station(station_id, df_station_meta):
                 continue
+            if self._stations_read and (limit := answer_is_due()) is not None:
+                # the time of a request that answers in part is here, and a station was read: the walk ends with what
+                # it has and names the stations it did not read (GH-4676). Without one it goes on, into the 504
+                self._warn_timeout_partial(
+                    limit, groups[position:], stations_collected, selection, statistics is not None
+                )
+                return
             self._stations_read += 1
             available_datasets = self._get_available_datasets(df_station_meta)
             rows.examine(station_id, available_datasets)
@@ -716,6 +729,34 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         check_cancelled()
         # only a walk read to its end says what it found: a failure raised before it, and one that is stopped is silent
         rows.warn(rank_filled=stations_collected == self.sr._rank)  # noqa: SLF001
+
+    def _warn_timeout_partial(
+        self,
+        limit: float,
+        left: list[tuple[Any, pl.DataFrame]],
+        stations_collected: int,
+        selection: RowSelection | None,
+        statistics: bool,  # noqa: FBT001
+    ) -> None:
+        """Tell that the walk stopped for the time of its request: the stations read, and those it would have read next.
+
+        `left` is the stations from the one in hand on. A ranked walk reads as many more as it has places left, so
+        it names no more than that.
+        """
+        unread = [
+            cast("str", station_id)
+            for (station_id,), meta in left
+            if not self._skips_station(cast("str", station_id), meta)
+        ]
+        if self.sr._rank:  # noqa: SLF001
+            unread = unread[: self.sr._rank - stations_collected]  # noqa: SLF001
+        warn_timeout_partial(
+            read=self._stations_read,
+            unread=unread,
+            limit_seconds=limit,
+            chosen=selection is not None and bool(selection.sort or selection.first is not None),
+            ranked_groups=statistics,
+        )
 
     def _warn_no_station_read(self, groups: list[tuple[Any, pl.DataFrame]], told_left_out: set[str]) -> None:
         """Tell a walk read to its end that read no station (`no-station-read`, GH-4510), for a request's own answer.

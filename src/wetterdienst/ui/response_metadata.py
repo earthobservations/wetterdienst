@@ -50,6 +50,7 @@ from wetterdienst.util.datetime import format_timestamp
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,
     FORECAST_FROM_NOW,
+    TIMEOUT_PARTIAL,
     ResponseWarning,
     recorded_warnings,
 )
@@ -1212,12 +1213,15 @@ def response_headers(metadata: ResponseMetadata) -> Mapping[str, str]:
     if metadata.warnings:
         headers["X-Wetterdienst-Warnings"] = ", ".join(dict.fromkeys(w["code"] for w in metadata.warnings))
     # the note of a tool's answer that was cut (GH-4022): a CSV has no block to carry it, and a client that reads
-    # none of the body finds it here
-    if truncated := next((w["message"] for w in metadata.warnings if w["code"] == ANSWER_TRUNCATED), None):
-        headers["X-Wetterdienst-Truncated"] = _header_text(truncated)
-    # the same for a forecast answer that starts at now (GH-4025)
-    if started := next((w["message"] for w in metadata.warnings if w["code"] == FORECAST_FROM_NOW), None):
-        headers["X-Wetterdienst-Forecast-From-Now"] = _header_text(started)
+    # none of the body finds it here; the same for a forecast answer that starts at now (GH-4025) and for a request
+    # that ran out of time and is answered with the stations it read, which names the next ask (GH-4676)
+    for code, name in (
+        (ANSWER_TRUNCATED, "X-Wetterdienst-Truncated"),
+        (FORECAST_FROM_NOW, "X-Wetterdienst-Forecast-From-Now"),
+        (TIMEOUT_PARTIAL, "X-Wetterdienst-Timeout-Partial"),
+    ):
+        if note := next((w["message"] for w in metadata.warnings if w["code"] == code), None):
+            headers[name] = _header_text(note)
     return headers | _elevation_headers(metadata)
 
 

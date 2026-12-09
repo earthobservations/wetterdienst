@@ -31,7 +31,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
     from pathlib import Path
 
     from wetterdienst.model.result import ValuesResult
@@ -64,6 +64,8 @@ class Walk:
         self.finishes = 0
         self.lock = threading.Lock()
         self._holds: dict[str, threading.Event] = {}
+        #: called with the station as its collection begins, where a test makes time pass (`test_partial_answer.py`)
+        self.pace: Callable[[str], None] | None = None
         walk = self
 
         class Values(DwdObservationValues):
@@ -86,6 +88,8 @@ class Walk:
             ) -> pl.DataFrame:
                 with walk.lock:
                     walk.read.append(station_id)
+                if walk.pace is not None:
+                    walk.pace(station_id)
                 hold = walk._holds.get(station_id)
                 if hold is not None:
                     hold.wait(_HANG)

@@ -18,6 +18,13 @@ Types of changes:
 
 ### Changed
 
+- A `values` or `statistics` request over REST or an MCP tool that runs out of time
+  (`WD_RESTAPI_TIMEOUT`) after it has read a station is no longer a 504: it is a 200 with the rows
+  of the stations read and a `timeout-partial` warning that says how many of how many were read
+  and names the rest as the exact `stations=` to ask next (`X-Wetterdienst-Timeout-Partial` for a
+  CSV). With `sort` and `first` the rows are the best of the stations read. A request that has read
+  no station is still the 504; streams, `interpolate`, `summarize`, Python and the command line
+  are unchanged. A client that took any answer for whole must read `metadata.warnings` (GH-4676)
 - The documentation is read at https://wetterdienst.eobs.org/docs, and Read the Docs redirects
   there. `wetterdienst info` and the `producer` of every answer name that address, the `Link` of
   a deprecated parameter's answer points to its page, and the package metadata has it as

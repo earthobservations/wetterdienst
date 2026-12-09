@@ -427,7 +427,13 @@ id, tries it twice and gives up without an error). A tool's answer is one body a
 a tool, not the higher `stream_rows` of the REST API; what a tool with a `filter` or `first` reads is held to the larger
 of the two, as over REST, and what it holds to `rows`). A tool makes its request to the
 API in process, so it is held to the [limits](restapi.md#limits), the [timeout](restapi.md#timeout) and the
-[concurrency](restapi.md#concurrency) of the server like any request. A request that a tool is refused for its size is
+[concurrency](restapi.md#concurrency) of the server like any request. A `values` or `statistics` call that runs out of
+time after it has read a station is not a failure: its answer is what the stations read returned, with a
+`timeout-partial` warning (a header line of the compact text; for `csv` and `ndjson` the `X-Wetterdienst-Timeout-Partial`
+header and a "Partial:" in the sentence of the tool) that says how many of how many stations were read and names the
+rest as the `stations=` to call next; with `sort` and `first` the rows are the best of the stations read, and the warning
+says so. Call again with that `stations`, and with the same other arguments. See
+[An answer in part](restapi.md#an-answer-in-part). A request that a tool is refused for its size is
 asked again for a window or fewer stations (for `interpolate` and `summarize`, which name no stations: a shorter
 window or fewer parameters, or a smaller radius when it reaches too many stations), or made from the library: see
 [Getting more than the limit](large-requests.md#from-an-assistant).

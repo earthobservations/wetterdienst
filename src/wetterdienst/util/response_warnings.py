@@ -164,6 +164,15 @@ STATIONS_OUTSIDE_WINDOW = "stations-outside-window"
 #: (`interpolate`, `summarize`)
 NO_STATION_READ = "no-station-read"
 
+#: the code of the warning a REST or MCP answer of `values` or `statistics` carries when the request ran out of time
+#: and is answered with what was read instead of a 504 (`model/partial_answer.py`, GH-4676): it says how many of how
+#: many stations were read, names the stations not read as the `stations=` that asks for them next, and, for rows that
+#: `sort`/`first` chose or groups that `statistics` ranks, that they are the best of the stations read. The
+#: `stations` member is the stations that ask names. Only a request that was held to a timeout and read a station is
+#: one; the library and the command line have no deadline, and a request that read none is the 504 as before. The
+#: `message` is also the header `X-Wetterdienst-Timeout-Partial`, for a CSV has no block to carry it
+TIMEOUT_PARTIAL = "timeout-partial"
+
 #: the code of the warning an estimate (`interpolate`, `summarize`) carries for a parameter that no station of its
 #: dataset with a record in the window is within the distance of (GH-4548): the answer has no rows for it because the
 #: ranking finds nothing inside the radius, which is read off the station list before any value is read. The `message`

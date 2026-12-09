@@ -2053,6 +2053,7 @@ _REPORTING_HEADERS = (
     "x-wetterdienst-warnings",
     "x-wetterdienst-truncated",
     "x-wetterdienst-forecast-from-now",
+    "x-wetterdienst-timeout-partial",
     "x-wetterdienst-values-searched",
     "x-wetterdienst-values-expected",
     "x-wetterdienst-rows-matched",
@@ -2163,6 +2164,8 @@ def _report_of(headers: dict[str, str]) -> dict[str, Any]:  # noqa: C901
         report["truncated"] = unquote(truncated)
     if started := headers.get("x-wetterdienst-forecast-from-now"):
         report["forecast_from_now"] = unquote(started)
+    if partial := headers.get("x-wetterdienst-timeout-partial"):
+        report["timeout_partial"] = unquote(partial)
     # how many stations match a list of stations, which a CSV has no block to carry (`counts.stations_matched`)
     if stations_matched := headers.get("x-wetterdienst-stations-matched"):
         report["stations_matched"] = stations_matched
@@ -2203,6 +2206,8 @@ def _sentence_of(media_type: str, size: int, report: dict[str, Any]) -> str:
         sentence += f" Truncated: {report['truncated']}"
     if "forecast_from_now" in report:
         sentence += f" Forecast: {report['forecast_from_now']}"
+    if "timeout_partial" in report:
+        sentence += f" Partial: {report['timeout_partial']}"
     return sentence + _findings_sentence(report)
 
 
