@@ -11,7 +11,6 @@ import QueryEditor from '~/components/QueryEditor.vue'
 import QueryTables from '~/components/QueryTables.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import { extensionNote } from '~/utils/extension-note'
-import { defaultDataset } from '~/utils/query-catalog'
 import { MAX_CHART_ROWS, planChart } from '~/utils/query-chart'
 import { describeRequestError } from '~/utils/request-error'
 import { aboutRows } from '~/utils/row-window'
@@ -97,23 +96,13 @@ const model = computed<CompletionModel>(() => ({ catalog: catalog.value, station
 async function onNeed(needs: Suggestions['needs']) {
   try {
     await Promise.all(needs.coverage.map(key => ensureCoverage(key)))
-    // a list is of a dataset: the network's own default, which needs its datasets
-    await Promise.all(needs.stations.map(async (key) => {
-      await ensureCoverage(key)
-      const dataset = defaultKey(key)
-      if (dataset)
-        await ensureStations(key, [dataset])
-    }))
+    // the lists of the datasets the suggestions named (the query's own, or the network's default for the `stations` table)
+    await Promise.all(needs.stations.map(need => ensureStations(need.network, need.datasets)))
   }
   catch {
     return
   }
   editor.value?.suggestAgain()
-}
-
-/** The dataset whose list stands for a network's stations where the query names no values table of it: the one the `stations` table is of then */
-function defaultKey(key: string): string {
-  return defaultDataset(catalog.value[key]?.datasets ?? [])?.key ?? ''
 }
 
 async function openNetwork(key: string) {
