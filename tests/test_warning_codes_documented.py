@@ -1,6 +1,10 @@
 # Copyright (C) 2018-2025, earthobservations developers.
 # Distributed under the MIT License. See LICENSE for more info.
-"""Every code a response warning can carry is told in the docs of the REST API (GH-3539)."""
+"""Every code a response warning can carry is in the registry and told in the docs of the REST API (GH-3539, GH-3419).
+
+The registry (`wetterdienst/util/warning_codes.py`) is held to the code in both directions, and the page of the docs
+that is written from it (`docs/usage/warnings.md`) is held to the registry.
+"""
 
 from __future__ import annotations
 
@@ -10,10 +14,16 @@ import re
 
 import pytest
 
+from wetterdienst.util.warning_codes import BY_CODE, WARNING_CODES, WARNING_GROUPS
+
 SRC = pathlib.Path(__file__).parent.parent / "src" / "wetterdienst"
 DOCS = pathlib.Path(__file__).parent.parent / "docs" / "usage" / "restapi.md"
+WARNINGS_PAGE = pathlib.Path(__file__).parent.parent / "docs" / "usage" / "warnings.md"
 #: where the code is in the call of each function that raises a warning, by position (it may be given as `code=` too)
 _CODE_ARGUMENT = {"warn_response": 1, "count_response_warning": 0}
+#: the other ways a warning is made, whose code is the first argument: `record_response_warning` records one without a
+#: log line, and a `ResponseWarning` (or the dict that is one) is built where a warning is put into a block by hand
+_RECORDED_ARGUMENT = {"record_response_warning": 0}
 
 
 def _constants(trees: list[ast.Module]) -> dict[str, str]:
@@ -51,21 +61,61 @@ def _code_of(node: ast.expr, constants: dict[str, str]) -> str | None:
     return None
 
 
+def _forwarded(argument: ast.expr | None) -> bool:
+    """Tell whether a code is passed on, not spelled: a parameter named `code`, or a member of another warning.
+
+    A helper that records the warning it is given (`warn_response` calls `record_response_warning(code, ...)`, the
+    station search puts the `warning["code"]` of a warning it was handed into the answer) spells no code: the code is
+    where the warning is made, which is read there.
+    """
+    return (isinstance(argument, ast.Name) and argument.id == "code") or isinstance(argument, ast.Subscript)
+
+
+def _code_argument(node: ast.AST) -> tuple[bool, ast.expr | None]:
+    """Give whether `node` makes a warning and, if it does, the expression of its code (None if it has none).
+
+    A call of `warn_response` or `count_response_warning`, of `record_response_warning`, a `ResponseWarning(code=...)`,
+    or a dict of a `code` and a `message`. The code is the argument at its position, or `code=`.
+    """
+    if isinstance(node, ast.Call):
+        name = getattr(node.func, "id", getattr(node.func, "attr", None))
+        positions = {**_CODE_ARGUMENT, **_RECORDED_ARGUMENT, "ResponseWarning": None}
+        if name not in positions:
+            return False, None
+        keyword = next((kw.value for kw in node.keywords if kw.arg == "code"), None)
+        position = positions[name]
+        if keyword is None and position is not None and len(node.args) > position:
+            return True, node.args[position]
+        # a `ResponseWarning(**fields)` has no code to read where it is made
+        return name != "ResponseWarning" or keyword is not None, keyword
+    if isinstance(node, ast.Dict):
+        keys = [key.value if isinstance(key, ast.Constant) else None for key in node.keys]
+        if "code" in keys and "message" in keys:
+            return True, node.values[keys.index("code")]
+    return False, None
+
+
 def codes_in(trees: list[ast.Module]) -> tuple[set[str], list[int]]:
-    """Give the codes of every call of `warn_response` and `count_response_warning`, and the lines of those not read."""
+    """Give the codes of every warning that is made, and the lines of those that are made with a code not read.
+
+    The calls of `warn_response` and `count_response_warning` are read strictly: the code is spelled there. The warnings
+    put into an answer without a log line (`record_response_warning`, `ResponseWarning(code=...)`, a dict of a `code`
+    and a `message`) may pass a code on from a parameter or from another warning, which is spelled where that is made.
+    """
     constants = _constants(trees)
     codes: set[str] = set()
     unread: list[int] = []
     for tree in trees:
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
+            made, argument = _code_argument(node)
+            if not made:
                 continue
-            name = getattr(node.func, "id", getattr(node.func, "attr", None))
-            if name not in _CODE_ARGUMENT:
+            strict = (
+                isinstance(node, ast.Call)
+                and getattr(node.func, "id", getattr(node.func, "attr", None)) in _CODE_ARGUMENT
+            )
+            if not strict and _forwarded(argument):
                 continue
-            keyword = next((kw.value for kw in node.keywords if kw.arg == "code"), None)
-            position = _CODE_ARGUMENT[name]
-            argument = keyword if keyword is not None else node.args[position] if len(node.args) > position else None
             code = _code_of(argument, constants) if argument is not None else None
             if code is None:
                 unread.append(node.lineno)
@@ -83,6 +133,8 @@ def test_every_warning_code_is_in_the_docs() -> None:
     codes, unread = codes_in(_source_trees())
     assert unread == [], "a code the scan cannot read is one the docs cannot be held to: spell it as a constant"
     assert {"unknown-station", "parameter-without-rows", "missing-value-marker"} <= codes, "the scan finds the codes"
+    # the ones that are made by hand or recorded, which a scan of `warn_response` alone does not find
+    assert {"answer-truncated", "no-alerts-for-place", "station-file-unchecked", "no-area-matched"} <= codes
     text = DOCS.read_text(encoding="utf-8")
     told = set(re.findall(r"`([a-z]+(?:-[a-z]+)+)`", text))
     missing = [
@@ -91,6 +143,69 @@ def test_every_warning_code_is_in_the_docs() -> None:
         if not (any(re.fullmatch(code.replace("*", "[a-z-]+"), name) for name in told) if "*" in code else code in told)
     ]
     assert missing == []
+
+
+def _is_among(code: str, names: set[str]) -> bool:
+    """Tell whether a code of the scan is one of `names`: a pattern (`*-skipped`) is any name it matches."""
+    if "*" in code:
+        return any(re.fullmatch(code.replace("*", "[a-z-]+"), name) for name in names)
+    return code in names
+
+
+# the registry and the code are in step, in both directions
+
+
+def test_every_warning_code_that_is_told_has_an_entry_in_the_registry() -> None:
+    """A code the library tells and the registry lacks is one the page of the docs cannot say what to do about."""
+    codes, _ = codes_in(_source_trees())
+    missing = sorted(code for code in codes if not _is_among(code, set(BY_CODE)))
+    assert missing == [], (
+        "add an entry to WARNING_CODES (wetterdienst/util/warning_codes.py), written from where it is told"
+    )
+
+
+def test_every_entry_of_the_registry_is_a_code_that_is_told() -> None:
+    """An entry no code tells is a page that describes a warning nobody gets: it goes with the code that went."""
+    codes, _ = codes_in(_source_trees())
+    told = {code for code in codes if "*" not in code}
+    patterns = [code for code in codes if "*" in code]
+    unused = sorted(
+        entry for entry in BY_CODE if entry not in told and not any(_is_among(pattern, {entry}) for pattern in patterns)
+    )
+    assert unused == []
+
+
+def test_the_registry_is_well_formed() -> None:
+    """A code once, in a group that is there, in the words of a code, and every text a sentence that ends."""
+    assert len(BY_CODE) == len(WARNING_CODES), "a code is in the registry once"
+    slugs = [group.slug for group in WARNING_GROUPS]
+    assert len(set(slugs)) == len(slugs)
+    positions = [slugs.index(entry.group) for entry in WARNING_CODES]
+    assert positions == sorted(positions), "the entries are in the order of their groups, the order of the page"
+    assert {entry.group for entry in WARNING_CODES} == set(slugs), "every group has an entry"
+    docs = pathlib.Path(__file__).parent.parent / "docs"
+    for entry in WARNING_CODES:
+        assert re.fullmatch(r"[a-z]+(?:-[a-z]+)+", entry.code), f"{entry.code} is no code in the words of the others"
+        for text in (entry.meaning, entry.what_to_do, entry.where):
+            assert text.strip() == text
+            assert text.endswith((".", ")")), f"{entry.code}: a text ends as a sentence does: {text[-20:]!r}"
+        for title, path in entry.see:
+            assert title
+            assert (docs / path.partition("#")[0]).is_file(), f"{entry.code}: {path} is no page of the docs"
+
+
+# the page of the docs says where the codes are, and the pages that explain warnings link to it
+
+
+def test_the_warnings_page_asks_for_the_codes_and_the_pages_that_explain_warnings_link_to_it() -> None:
+    """`docs/usage/warnings.md` has the directive that writes the entries, the pages about warnings link to it."""
+    assert "```{warning-codes}\n```" in WARNINGS_PAGE.read_text(encoding="utf-8")
+    docs = WARNINGS_PAGE.parent
+    for page in ("restapi.md", "mcp.md", "python-api.md", "cli.md", "troubleshooting.md", "index.md"):
+        assert "(warnings.md)" in (docs / page).read_text(encoding="utf-8"), f"{page} links to the page of the codes"
+    start = (docs.parent / "index.md").read_text(encoding="utf-8")
+    assert "(usage/warnings.md)" in start
+    assert re.search(r":caption: Reference\n(?:.*\n)*?usage/warnings\.md\n", start), "it is in the Reference group"
 
 
 # the scan reads every form a code is spelled in
@@ -109,12 +224,27 @@ def test_every_warning_code_is_in_the_docs() -> None:
         ),
         pytest.param('warn_response(log, f"{kind}-skipped", "m")', {"*-skipped"}, id="f-string"),
         pytest.param('mod.warn_response(log, "method-code", "m")', {"method-code"}, id="called as an attribute"),
+        pytest.param('record_response_warning("recorded-code", "m")', {"recorded-code"}, id="recorded"),
+        pytest.param('X = "made-code"\nResponseWarning(code=X, message="m")', {"made-code"}, id="response warning"),
+        pytest.param('{"code": "dict-code", "message": "m"}', {"dict-code"}, id="a dict of code and message"),
     ],
 )
 def test_the_scan_reads_each_form_a_code_is_spelled_in(source: str, expected: set[str]) -> None:
     """A text, a keyword, a constant by name or by attribute, a counted warning and an f-string are all read."""
     codes, unread = codes_in([ast.parse(source)])
     assert (codes, unread) == (expected, [])
+
+
+def test_the_scan_leaves_a_code_that_is_passed_on_to_where_it_is_spelled() -> None:
+    """A helper that records the warning it is given, or the member of another one, spells no code."""
+    assert codes_in([ast.parse('def helper(code):\n    record_response_warning(code, "m")')]) == (set(), [])
+    assert codes_in([ast.parse('record_response_warning(warning["code"], "m")')]) == (set(), [])
+    # a dict that is no warning has no `message`
+    assert codes_in([ast.parse('{"code": "no-warning-here", "name": "m"}')]) == (set(), [])
+    # a code that is computed where a warning is made by hand is one the scan cannot read
+    assert codes_in([ast.parse('record_response_warning(make_code(), "m")')]) == (set(), [1])
+    # the strict calls do not let a forwarded code through
+    assert codes_in([ast.parse('warn_response(log, code, "m")')]) == (set(), [1])
 
 
 def test_the_scan_reports_a_code_it_cannot_read() -> None:

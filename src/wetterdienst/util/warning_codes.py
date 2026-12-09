@@ -1,0 +1,613 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""The warning codes of an answer, each with what it means and what to do about it (GH-3419).
+
+An answer's `metadata.warnings` name what it is missing, or what a caller should read twice, by a `code` that stays
+(`util/response_warnings.py`). This is the list of those codes: the page `docs/usage/warnings.md` is written from it by
+`uv run poe docs:generate`, with one anchor for each code, and `tests/test_warning_codes_documented.py` holds it to the
+code in both directions: a code that is told and has no entry fails, and so does an entry no code tells.
+
+The errors of the REST API are not here. They are problems with a `type` of their own and a status
+(`ui/problems.py`, `PROBLEMS`), which `docs/usage/restapi.md` lists and its own test holds.
+
+What a text says is true of the code that tells the code. A new code is an entry here, in the group it belongs to,
+written from the place that raises it. Nothing here imports anything of the library: the command line's start and
+`import wetterdienst` stay as light as they were.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class WarningCode:
+    """One code of `metadata.warnings`: what it says, where it is told and what a caller can do about it."""
+
+    #: the `code` of the warning, as the answer has it, which is also the anchor of its entry in the docs
+    code: str
+    #: the `slug` of the group of `WARNING_GROUPS` the code is listed under
+    group: str
+    #: what the warning says, in the terms of the answer
+    meaning: str
+    #: what the caller can do, or that there is nothing to do and why
+    what_to_do: str
+    #: the requests and surfaces that tell it: only those it can appear on, as far as the code that tells it knows
+    where: str
+    #: pages of the docs that say more, as `(title, path)`; the path is from the root of `docs/`
+    see: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class WarningGroup:
+    """A kind of warning, to read the list by."""
+
+    slug: str
+    title: str
+    intro: str
+
+
+#: the groups of the page, in its order
+WARNING_GROUPS: tuple[WarningGroup, ...] = (
+    WarningGroup(
+        "stations",
+        "Which stations were read",
+        "The selection of stations is not the answer's: a station named is not there, the window leaves one out, or "
+        "nothing was read.",
+    ),
+    WarningGroup(
+        "parameters",
+        "Parameters and periods",
+        "The request asked for something that does not apply, or that the source does not hold.",
+    ),
+    WarningGroup(
+        "source",
+        "Files and the source",
+        "The provider did not or could not give everything, so the answer may be missing values it would have.",
+    ),
+    WarningGroup(
+        "nulls",
+        "Readings that are null",
+        "A value is null although the source wrote something there. Each of these counts the readings for the whole "
+        "request and names the first stations that have some.",
+    ),
+    WarningGroup(
+        "size",
+        "The size and time of an answer",
+        "The answer is a part of what matched, by a limit of the request or of the surface.",
+    ),
+    WarningGroup(
+        "statistics",
+        "Statistics and flagged readings",
+        "What a group of `statistics`, or a row that was put first, is made of.",
+    ),
+    WarningGroup(
+        "estimates",
+        "Estimates",
+        "`interpolate` and `summarize` give a reason where the answer is empty or null, or built on less than the "
+        "source holds.",
+    ),
+    WarningGroup(
+        "lists",
+        "Lists of stations and networks",
+        "A list, or a network of a search, could not be read in full.",
+    ),
+    WarningGroup(
+        "places",
+        "Alerts, storm cells and radar",
+        "An empty answer is no all-clear.",
+    ),
+)
+
+_COUNTED = "The warning is for the whole request, never one for each station: the message gives the total."
+
+WARNING_CODES: tuple[WarningCode, ...] = (
+    # -- which stations were read
+    WarningCode(
+        "unknown-station",
+        "stations",
+        "A station id the request named is no station of the network for the requested parameters and periods: an "
+        "id of `stations`, or a `wmo_id`, `wigos_id` or `icao_id`. It is left out of the answer. For `issues` it is "
+        "a station that the product (DWD DMO's, or MOSMIX-L) does not cover, so its runs are `[]`.",
+        "Check the id: `stations` lists the stations of the network, and `station-ids` finds the networks that "
+        "have a WMO, WIGOS or ICAO id.",
+        "Every request that selects stations by id, and `issues`.",
+        see=(("Find a station by id", "usage/station_ids.md"),),
+    ),
+    WarningCode(
+        "station-without-rows",
+        "stations",
+        "Stations the request named by id (`stations`) returned no rows while other named stations did. Where at "
+        "least one named station was read, it also names the ones that were not read at all, because their station "
+        "list begins after the window's end: naming a station by id does not read one of those. `stations` has "
+        "their ids, the first ten.",
+        "Look at the window and at what the message says narrowed the request (`periods`, a run, a lead time): the "
+        "values may be in what was left out. A station with no value in the window has none to return.",
+        "`values` and `statistics` for stations named by id. A point, a bounding box, a name, `all`, `interpolate` "
+        "and `summarize` do not tell it: empty stations are their ordinary case.",
+    ),
+    WarningCode(
+        "stations-outside-window",
+        "stations",
+        "Stations of the selection are not read because the window leaves them out: their station list ends more "
+        "than 366 days before the window (732 for annual data), or begins after it. The answer has none of their "
+        "rows. The message gives how many of how many, and names the first ten of each kind.",
+        "To read a station whose list ended before the window, name it by id (`stations`). A station whose list "
+        "begins after the window is not read even then.",
+        "`values` and `statistics`. Not told for ids, a `rank` or a `name`.",
+        see=(("Limits", "usage/restapi.md#limits"),),
+    ),
+    WarningCode(
+        "no-station-read",
+        "stations",
+        "The walk of a `values` or `statistics` request ran to its end and read no station, so the answer has no "
+        "rows. Every station of the selection was left out because its station list begins after the window, or the "
+        "selection holds no station: a name, a bounding box, a distance or a region that matches none. The request "
+        "did not fail.",
+        "Read the message: it names the stations and says whether the window or the selection is the cause. Move "
+        "the window, or change the selection.",
+        "`values` and `statistics`. Not told where `stations-outside-window`, `unknown-station`, "
+        "`positions-unavailable` or `file-skipped` already says it, nor for `interpolate` and `summarize`.",
+        see=(("Limits", "usage/restapi.md#limits"),),
+    ),
+    WarningCode(
+        "station-skipped",
+        "stations",
+        "A station is left out because `skip_empty` is on and the share of actual values in its rows is below "
+        "`skip_threshold`.",
+        "Lower `skip_threshold`, or turn `skip_empty` off, to have the station's rows.",
+        "Requests that read values, with `skip_empty`; `drop_nulls` does not matter.",
+    ),
+    WarningCode(
+        "positions-unavailable",
+        "stations",
+        "A search by place (`rank`, `distance` or a bounding box), or `interpolate` or `summarize` by a point, is "
+        "answered empty because the source gives the stations of the network, or of the dataset, no position. That "
+        "is `dwd/pollen`, and `monthly/climate_correction_factor` of `dwd/derived`. No station is near or far; the "
+        "data has no place.",
+        "Find the stations by `name`, or by id (`stations`).",
+        "Searches by place and estimates by a point on those networks. A search by name or id, and the whole list, "
+        "do not tell it.",
+    ),
+    WarningCode(
+        "position-unplaced",
+        "stations",
+        "A station of `eaufrance/hubeau` is listed with a null position: the source writes it where no swap of "
+        "latitude and longitude puts it in France. A search by place leaves it out, and the warning names it where "
+        "that happens.",
+        "Select the station by id or name: it is in the answer then, with no position.",
+        "`eaufrance/hubeau`, wherever the station is in the answer or a search by place had to leave it out.",
+    ),
+    WarningCode(
+        "step-without-resolution",
+        "stations",
+        "Stations of `eaufrance/hubeau` are left out of the list because the step they report at (seen: 20 and 30 "
+        "minutes, on some days 180 or 240) is one no resolution of the network has. The message gives how many, at "
+        "which steps, and names the first ten.",
+        "There is nothing to change in the request: the network has no resolution those stations belong to. A "
+        "station asked for by id that is one of them gets this warning with its step, beside `unknown-station`.",
+        "`eaufrance/hubeau`: every answer that selects stations, and for a selection by id only the ids asked for.",
+        see=(
+            (
+                "Hub'Eau, stations at a step no resolution has",
+                "data/provider/eaufrance/hubeau/index.md#stations-at-a-step-no-resolution-has",
+            ),
+        ),
+    ),
+    # -- parameters and periods
+    WarningCode(
+        "parameter-without-rows",
+        "parameters",
+        "The request succeeded and the source holds no values of a parameter that was asked for, at any station of "
+        "the answer. It carries `parameter` and the stations it was asked at, the first ten. For a dataset asked for "
+        "whole it is told only where no station has a row of any of its parameters. The message gives the window and "
+        "says where the request narrowed itself (`periods`, a run, a lead time).",
+        "It is no failure: do not ask again in a loop. Widen the window, or ask for the other period, run or lead "
+        "time the message names. A source that is behind cannot be told from one that never reports the parameter.",
+        "`values` and `statistics`. Not told for `interpolate` and `summarize`, for which a station without a "
+        "parameter is the ordinary case.",
+    ),
+    WarningCode(
+        "parameter-ended",
+        "parameters",
+        "The window reaches years in which the source no longer publishes a parameter (the hourly "
+        "`pressure_air_site` of `chmi/observation` after 2024), so there are no values of it from the first of them "
+        "on. The message says what the source publishes instead.",
+        "Shorten the window to the years the source publishes.",
+        "`values` of `chmi/observation`.",
+    ),
+    WarningCode(
+        "period-not-published",
+        "parameters",
+        "A period in `periods` is not published for the requested datasets, so it is skipped. The message lists the "
+        "periods that are. Where none of the periods asked for is published the request fails instead.",
+        "Ask for one of the periods the message lists, or leave `periods` out.",
+        "Every request that takes `periods`.",
+    ),
+    WarningCode(
+        "period-not-narrowing",
+        "parameters",
+        "The provider does not read its data per period, so asking for these `periods` does not narrow what is "
+        "returned: every period the requested datasets publish is read.",
+        "Leave `periods` out, it has no effect for this provider.",
+        "Every request that takes `periods`, for a provider that does not read per period.",
+    ),
+    WarningCode(
+        "deprecated-parameter",
+        "parameters",
+        "The request used the old name of a parameter that was renamed. The name is accepted as an alias. The "
+        "message gives the new name, the release that renamed it, and the earliest release that may remove the "
+        "alias: an alias lasts at least two minor releases and is removed only in a major release.",
+        "Use the new name. A REST answer carries the `Deprecation` header as well, and Python a `DeprecationWarning`.",
+        "Every request that names a parameter.",
+        see=(("Parameter names", "usage/compatibility.md#parameter-names-units-and-timestamps"),),
+    ),
+    # -- files and the source
+    WarningCode(
+        "file-skipped",
+        "source",
+        "The answer may be missing values for want of a file the provider let go: a download that failed or was "
+        "refused, a file withdrawn since the listing, an error page or an empty body answered in its place, a file "
+        "that would not parse, or a directory found empty. There is one warning for the request, with the stations "
+        "whose file was let go (the first ten) and the datasets read at them. For `dwd/observation` and "
+        "`dwd/derived` it is also told, without stations, for a directory of the source that is missing, empty or "
+        "lists no description of its stations while the stations were looked up.",
+        "For a failed download, a withdrawn file, an error page or an empty directory, try again later. For a "
+        "refused download and a file that would not parse retrying will not help: report it to the provider.",
+        "`values` and `history`, for the providers that tell the walk of a file they let go (they are listed in the "
+        "response metadata). Not for each station of `interpolate` and `summarize`: `source-data-left-out`.",
+        see=(("Response metadata", "usage/restapi.md#response-metadata"),),
+    ),
+    WarningCode(
+        "source-fallback",
+        "source",
+        "The provider read the file of some stations from its secondary source because the first failed: for the "
+        "daily data of `noaa/ghcn` the file of NCEI could not be read and the values are those of the AWS mirror, "
+        "whose files of some stations are older, so the most recent days may be missing. The message gives how many "
+        "stations and names the first ten. A 429 is never a fallback.",
+        "If the most recent days matter, ask again later: NCEI's file may be readable again.",
+        "`values`, `interpolate` and `summarize` of `noaa/ghcn`.",
+    ),
+    WarningCode(
+        "other-window-left-out",
+        "source",
+        "The source holds values of a parameter on dates for which it has no value of the series the parameter is. "
+        "The answer leaves them out, since a value of another window would be wrong under the parameter's name: "
+        "`metno/frost` keeps more than one series of the daily and monthly precipitation, temperature extremes and "
+        "means, and `metoffice/observation` has days with only one of the two 12 hour windows its daily temperature "
+        "needs. It carries `parameter` and the first ten stations; the message gives the dates at each station.",
+        "Nothing is missing, so there is nothing to retry.",
+        "`values` of `metno/frost` and `metoffice/observation`, once for each parameter.",
+    ),
+    WarningCode(
+        "window-not-closed",
+        "source",
+        "The source served values of a window that had not closed when the request was served, and does not mark "
+        "them: the day, the month or the year still going on (`metno/frost`, `dmi/observation`). A daily value is "
+        "left out of the answer. A monthly or annual value is returned with `completeness:Incomplete` in its "
+        "`quality_flags`. The message says how many values at which stations, and when the earliest window closes "
+        "(UTC).",
+        "Ask again after the window has closed. The values are not missing at the source.",
+        "`values` of `metno/frost` and `dmi/observation`, once for each parameter.",
+    ),
+    # -- readings that are null
+    WarningCode(
+        "missing-value-marker",
+        "nulls",
+        "Readings are null because the source wrote a marker for a missing value (`-999`, `99.9`, a text such as "
+        "`---`). The message gives how many, and the first five stations with their count. " + _COUNTED,
+        "With `drop_nulls` the readings are not in the answer, and this counts them. Without it the `raw:` token "
+        "of their `quality_flags` keeps the text the source wrote.",
+        "Every request that reads values.",
+        see=(("Special values", "data/special_values.md"),),
+    ),
+    WarningCode(
+        "calm-wind-direction",
+        "nulls",
+        "Wind directions are null because the source wrote 0 for a calm, which has no direction. No reading is "
+        "missing. It is counted apart from the markers. " + _COUNTED,
+        "With `drop_nulls` the readings are not in the answer, and this counts them. Without it `raw:0` in their "
+        "`quality_flags` keeps them.",
+        "Every request that reads values.",
+    ),
+    WarningCode(
+        "rejected-by-plausibility",
+        "nulls",
+        "Values are null because a hard plausibility check rejected the number the source wrote. The message gives "
+        "the count per check; a value that several checks rejected is counted under each. " + _COUNTED,
+        "With `drop_nulls` they are not in the answer. Without it `rejected:<check>` and the number the source "
+        "wrote (`raw:`) are in their `quality_flags`. Set the check to `soft` to keep the values: a soft check "
+        "keeps the value and raises nothing.",
+        "Every request that reads values.",
+        see=(("Plausibility checks", "data/plausibility.md"),),
+    ),
+    # -- the size and time of an answer
+    WarningCode(
+        "rows-capped",
+        "size",
+        "`max_rows` cut the answer: more rows of `values` matched what `filter`, `sort` and `first` chose, or more "
+        "groups of `statistics`, than the answer returns. The message says how many of how many; "
+        "`metadata.search` counts all that matched.",
+        "Raise `max_rows`, or narrow the request with `filter`, `sort` and `first`.",
+        "`values` where rows are chosen, and `statistics`. It is not `answer-truncated`, which is the budget of an "
+        "MCP tool.",
+        see=(("Choose the rows", "usage/restapi.md#choose-the-rows"),),
+    ),
+    WarningCode(
+        "answer-truncated",
+        "size",
+        "An MCP tool's answer was cut to 40,000 characters. The message says how many rows are in the answer, the "
+        "range they cover and how to ask for the rest, with the `timestamp` to ask for next.",
+        "Ask for the rest as the message says, or narrow the request.",
+        "An MCP tool's answer only: the REST API, the command line and Python answer all of it. A CSV carries the "
+        "message as the header `X-Wetterdienst-Truncated`.",
+        see=(("The size of an answer", "usage/mcp.md#the-size-of-an-answer"),),
+    ),
+    WarningCode(
+        "forecast-from-now",
+        "size",
+        "An MCP tool's `values` answer for a forecast network starts at the current hour: the rows of the model run "
+        "that are stamped before it are left out. The message names the `timestamp` window of those rows.",
+        "To have the hours before now, ask for that `timestamp` window, or for a run by its `issue`.",
+        "An MCP tool's `values` answer for a forecast network, without a `timestamp` or with whole days around now. "
+        "The REST API, the command line and Python answer the whole run. A CSV carries the message as the header "
+        "`X-Wetterdienst-Forecast-From-Now`.",
+        see=(("A forecast starts at now", "usage/mcp.md#a-forecast-starts-at-now"),),
+    ),
+    WarningCode(
+        "timeout-partial",
+        "size",
+        "The request ran out of time and is answered with the stations it read instead of a 504. The message says "
+        "how many of how many stations were read, and names the stations that were not as the `stations=` that asks "
+        "for them next. Rows chosen across stations (`sort` and `first`), and groups of `statistics` ranked across "
+        "them, are the best of the stations read.",
+        "Ask again with the `stations=` the message gives; they are in the answer's `stations` too. A request that "
+        "read no station is still the 504.",
+        "`values` and `statistics` answered in one body, over REST and in an MCP tool. A stream, `interpolate`, "
+        "`summarize`, Python and the command line have no deadline. A CSV or a chart carries the message as the "
+        "header `X-Wetterdienst-Timeout-Partial`.",
+        see=(("An answer in part", "usage/restapi.md#an-answer-in-part"),),
+    ),
+    # -- statistics and flagged readings
+    WarningCode(
+        "incomplete-groups",
+        "statistics",
+        "Groups of `statistics` have fewer values than expected. Their `complete` is false, `searched` and "
+        "`expected` say how many values there are and should be, their `mean` and `sum` are null unless "
+        "`max_missing` allows the gap, and the other aggregates are of the values there are. A group with no value "
+        "has none of the aggregates. It is always told when a group is incomplete, whatever is asked.",
+        "To have `mean` and `sum` of the values there are, pass the `max_missing` the message names. Groups that "
+        "lack more than the limit keep none whatever it is; ask for fewer values with a narrower `by` or a shorter "
+        "window.",
+        "`statistics`.",
+        see=(("How complete a group is", "usage/restapi.md#how-complete-a-group-is"),),
+    ),
+    WarningCode(
+        "gaps-allowed",
+        "statistics",
+        "Groups of `statistics` lack values and are in the answer, or ranked, because `max_missing` allows it. "
+        "Their `complete` is true, which says no more than that `max_missing` values lack. The message gives how "
+        "many groups, the most one lacks and what all lack.",
+        "Keep `max_missing` at 0 to rank only groups that have every value, or use `having=complete` with "
+        "`max_missing` 0.",
+        "`statistics`, with a `max_missing` above 0.",
+        see=(("How complete a group is", "usage/restapi.md#how-complete-a-group-is"),),
+    ),
+    WarningCode(
+        "no-values-in-groups",
+        "statistics",
+        "Groups of `statistics` lie before the first or after the last value of their series, so they are not "
+        "listed. They are no gaps of the readings: the series has no value there. The search totals (`groups`) "
+        "count them.",
+        "Nothing to change: no value is missing there.",
+        "`statistics`.",
+    ),
+    WarningCode(
+        "completeness-unknown",
+        "statistics",
+        "How many values a group should have is not known for some series: a forecast, a resolution without a "
+        "fixed step, or a series whose step is coarser than its resolution. Their groups count as complete.",
+        "Do not read `complete` as proof that no value is missing for those series.",
+        "`statistics`.",
+    ),
+    WarningCode(
+        "ties-not-shown",
+        "statistics",
+        "More groups tie with the last one shown (the same value of every `sort` column) and are not shown: `first` "
+        "keeps exactly N, in the order of `by` and then of the station.",
+        "Add a second `sort` column, or raise `first`.",
+        "`statistics`, with `first`.",
+    ),
+    WarningCode(
+        "extreme-flagged",
+        "statistics",
+        "An extreme the answer puts first is a reading whose `quality_flags` mark it as doubtful: `suspect:<check>`, "
+        "`completeness:Incomplete`, or a code the provider words as an estimate or an incomplete value. That is a "
+        "row that `sort` and `first` of `values` chose, or the `min` or `max` of a group of `statistics`. The message "
+        "names the station, the date, the value and the flag. It does not depend on the completeness of a group.",
+        "Read the flag before you use the value as a record.",
+        "`values` with `sort` and `first`, and `statistics`.",
+        see=(("A flagged extreme", "data/quality-flags.md#a-flagged-extreme"),),
+    ),
+    # -- estimates
+    WarningCode(
+        "source-data-left-out",
+        "estimates",
+        "The estimate was made from less than the source holds. One warning for the answer says, at how many of the "
+        "stations the walk read, which of these happened: a file the provider let go (the cases of `file-skipped`), "
+        "dates of another series left out (`other-window-left-out`), values of a window that had not closed "
+        "(`window-not-closed`), and values a hard plausibility check rejected (`rejected-by-plausibility`). It "
+        "carries the first ten stations that were affected.",
+        "Read the cause it names. Where a file was let go, the advice is that of `file-skipped`: a failed download "
+        "may be back later, a refused one or a file that would not parse will not change. Dates of another series "
+        "and a window that had not closed are no missing data.",
+        "`interpolate` and `summarize`, for the providers that tell the walk of a file they let go. An estimate "
+        "without it is no proof that every file was read.",
+        see=(("Response metadata", "usage/restapi.md#response-metadata"),),
+    ),
+    WarningCode(
+        "no-station-within-distance",
+        "estimates",
+        "No station of a parameter's dataset with a record in the window is within the distance of the point, so "
+        "the answer has no rows for the parameter. The message names the distance and the option that set it, the "
+        "nearest station with a record in the window and how far it is (not that it has a value of the parameter, "
+        "which the list does not say), and the value of the option that reaches it. Where no station of the list has "
+        "a record in the window it says so and suggests no distance. One warning for the parameters of a dataset "
+        "that share a distance.",
+        "Raise the option the message names to the value it gives: `interpolation_station_distance_homogeneous`, "
+        "`_heterogeneous` or the per-parameter `interpolation_station_distance` for `interpolate`, `summary_` for "
+        "`summarize` (`geo_station_distance*` in the library).",
+        "`interpolate` and `summarize`. Not told where stations are in reach and hold nothing for the window, nor "
+        "where `positions-unavailable` says the stations have no position.",
+        see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
+    ),
+    WarningCode(
+        "point-not-surrounded",
+        "estimates",
+        "The stations of a parameter gave values and no four of them surround the point, so its rows are null. The "
+        "message says how many stations gave a value within the distance, how near the nearest is and which option "
+        "widens the distance.",
+        "Widen the distance as the message says, or use `summarize`, which needs no station around the point.",
+        "`interpolate`. Not told where four stations surround the point: the nulls are gaps of the readings then.",
+        see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
+    ),
+    WarningCode(
+        "elevation-unknown",
+        "estimates",
+        "The stations of unknown elevation had to be left out of an estimate at an elevation, and what remains "
+        "cannot answer the parameters the message names at that elevation. Where something else was answered, the "
+        "rest of the result stands.",
+        "Ask without `elevation`, which leaves no station out for it.",
+        "`interpolate` and `summarize` with an `elevation`.",
+    ),
+    # -- lists of stations and networks
+    WarningCode(
+        "network-failed",
+        "lists",
+        "A network that `station-ids` asked could not be read or imported, so it is left out of the search and the "
+        "others answer. `searched` names it with the reason. If every network that was asked fails, the answer is a "
+        "502.",
+        "Ask again later: the reason is in the message and in `searched`.",
+        "`station-ids`.",
+        see=(("Find a station by id", "usage/station_ids.md"),),
+    ),
+    WarningCode(
+        "network-rate-limited",
+        "lists",
+        "A network that `station-ids` asked answered 429, so it is left out of the search and the others answer. "
+        "`searched` names it with the wait the provider asks for. If every network that was asked failed or was "
+        "rate-limited, with a 429 among them, the answer is the 503 of a provider's rate limit, with `Retry-After`.",
+        "Ask again after the wait the message names.",
+        "`station-ids`.",
+        see=(("Find a station by id", "usage/station_ids.md"),),
+    ),
+    WarningCode(
+        "network-not-configured",
+        "lists",
+        "A keyed network that `station-ids` would ask needs credentials the server does not hold, so it is not "
+        "asked. It is never a failure.",
+        "Give the server the credentials of the provider (`WD_AUTH__*`) to have it searched.",
+        "`station-ids`.",
+        see=(("Settings and options", "usage/settings.md"),),
+    ),
+    WarningCode(
+        "station-file-unchecked",
+        "lists",
+        "A hit of `station-ids` is at a network that checks the data file of a station (`noaa/ghcn`), and the file "
+        "could not be checked, or the hit is beyond the eight checked for the network. The station stays in the "
+        "answer and may have no data. `stations` names them.",
+        "Ask for the station's values to see whether it has data, or narrow the search so that fewer hits are checked.",
+        "`station-ids`.",
+        see=(("Find a station by id", "usage/station_ids.md"),),
+    ),
+    WarningCode(
+        "network-not-importable",
+        "lists",
+        "A network of `providers` cannot be imported on this server, so it is left out of the list. The message "
+        "names the module that is missing where one is.",
+        "Install the extra the network needs. Nothing else is affected.",
+        "`providers`.",
+    ),
+    WarningCode(
+        "wmo-ids-unavailable",
+        "lists",
+        "The stations of `dwd/observation` and `dwd/derived` are listed without `wmo_id`, because DWD's "
+        "Stationslexikon could not be read or is no longer the table the reader expects.",
+        "Select the stations by their own ids. Ask again later: a failure to read the table is remembered by the "
+        "process for a few minutes only.",
+        "Every answer that lists the stations of `dwd/observation` or `dwd/derived`.",
+        see=(("WMO numbers", "data/provider/dwd/observation/index.md#wmo-numbers-of-the-stations"),),
+    ),
+    WarningCode(
+        "wigos-ids-unavailable",
+        "lists",
+        "The stations of `dwd/observation`, `dwd/derived`, `fmi/observation` and `dmi/observation` are listed "
+        "without the `wigos_id` that WMO's register OSCAR/Surface gives them, because it could not be read or is no "
+        "longer the register of the country.",
+        "Select the stations by their own ids, or ask again later.",
+        "Every answer that lists the stations of those networks.",
+        see=(("WIGOS ids", "data/provider/dwd/observation/index.md#wigos-ids-of-the-stations"),),
+    ),
+    WarningCode(
+        "station-codes-unavailable",
+        "lists",
+        "The stations of `imgw/meteorology` are listed without `short_code`, because IMGW's `wykaz_stacji.csv` could "
+        "not be read or is no longer the list. A request for the `synop` dataset, whose stations the list picks, "
+        "fails instead.",
+        "Select the stations by their own ids, or ask again later.",
+        "Every answer that lists the stations of `imgw/meteorology`.",
+    ),
+    # -- alerts, storm cells and radar
+    WarningCode(
+        "no-alerts-for-place",
+        "places",
+        "`alerts` was asked for a place, a point or a name, that no warning of the snapshot is for. It is an "
+        "answer, not an error. The message says how many warnings the snapshot holds for other places.",
+        "Read it as no warning in force for the place. A warning for another place is not one for this.",
+        "`alerts`.",
+        see=(("Alerts, a place", "data/provider/dwd/alerts/index.md#a-place"),),
+    ),
+    WarningCode(
+        "no-area-matched",
+        "places",
+        "An MCP tool's `alerts` answer for a `name` that matches no area of any warning in force: the name found "
+        "nothing to filter by, which is no all-clear for the place. It is told beside `no-alerts-for-place`.",
+        "Ask by point (`latitude` and `longitude`), which gives the warnings for the place; with a point already "
+        "given, ask again without the name.",
+        "An MCP tool's `alerts` answer. The REST API, the command line and Python tell `no-alerts-for-place` alone.",
+        see=(("Alerts, a place", "data/provider/dwd/alerts/index.md#a-place"),),
+    ),
+    WarningCode(
+        "no-storm-cells-for-place",
+        "places",
+        "`storm_cells` was asked for a place (a point or a bounding box) or a `min_severity` that leaves no cell of "
+        "a scan that has some. It is an answer, not an error, and no quiet sky: the message says how many cells the "
+        "scan holds.",
+        "Widen the place, or lower `min_severity`, to see the cells the scan holds.",
+        "`storm_cells`.",
+        see=(("Storm cells, an empty answer", "data/provider/dwd/storm_cells/index.md#an-empty-answer"),),
+    ),
+    WarningCode(
+        "scan-stale",
+        "places",
+        "The newest scan of `storm_cells` is more than 20 minutes older than the time asked for. DWD publishes one "
+        "every 5 minutes, so scans are missing: DWD's run or its files have stopped, or the time asked for is past "
+        "the last scan. Cells that were there since are not in the answer.",
+        "Do not read an empty answer as an all-clear. Ask again later.",
+        "`storm_cells`.",
+        see=(("Storm cells", "data/provider/dwd/storm_cells/index.md"),),
+    ),
+    WarningCode(
+        "radar-stale",
+        "places",
+        "The newest run of DWD's RV composite that `radar/frames` lists is more than 20 minutes old. DWD publishes "
+        "one every 5 minutes, so runs are missing, the last frame of the loop is not now, and the forecast starts "
+        "from that run.",
+        "Ask again later. An answer that carries it is not cached.",
+        "The frames of the precipitation radar (`radar/frames` of the REST API).",
+        see=(("Radar frames", "data/provider/dwd/radar/index.md#radar-frames-on-the-rest-api"),),
+    ),
+)
+
+#: the entries by code
+BY_CODE: dict[str, WarningCode] = {entry.code: entry for entry in WARNING_CODES}
