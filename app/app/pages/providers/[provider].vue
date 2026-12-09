@@ -255,7 +255,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
                 <h4 class="text-sm font-semibold">
                   {{ t('providers.coverageTitle') }}
                 </h4>
-                <NetworkCoverage :provider="id" :network="network.network" :kind="network.kind" :source="network.copyright" :parameters="network.parameters" />
+                <NetworkCoverage :provider="id" :network="network.network" :kind="network.kind" :source="network.copyright" :parameters="network.parameters" :readable="!lacksCredentials(network)" />
               </template>
               <p v-else class="text-sm text-gray-500 dark:text-gray-400">
                 {{ t('providers.noResolutions') }}

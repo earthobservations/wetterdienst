@@ -26,7 +26,8 @@ Types of changes:
   until then. The language is that of the cookie or the browser, English for a crawler that sends
   none. The `<noscript>` text is the page's own summary now. The widget is still drawn by the
   browser alone. The Docker image needs no change except that the documentation's database is a
-  file in `/tmp` (GH-4668)
+  file in `/tmp`, and a platform's health check should ask `/robots.txt`, not `/`, which waits
+  for the backend (GH-4668)
 - `[Providers]` A provider's page lists the resolutions, datasets and parameters of each network
   in the page itself (the "Show resolutions and datasets" button is gone), with a sentence about
   the provider, how to use the data and the REST API's answers for each network as links. An id

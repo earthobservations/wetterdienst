@@ -16,6 +16,8 @@ const props = defineProps<{
   source: string
   /** How many parameters the network has (`GET /api/providers`) */
   parameters: number
+  /** Whether this server can read the network (it has the credentials the network asks for): the stations of one it cannot are no link to offer */
+  readable?: boolean
 }>()
 
 /** The networks up to this many parameters list each with its description, and have their lists open: they are short */
@@ -117,7 +119,7 @@ const failure = computed(() => error.value ? describeFetchError(error.value) : '
         <li>
           <a :href="`/api/coverage?provider=${provider}&network=${network}`" rel="nofollow" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">{{ t('providers.exampleCoverage', { network }) }}</a>
         </li>
-        <li v-if="firstDataset">
+        <li v-if="firstDataset && readable !== false">
           <a :href="`/api/stations?provider=${provider}&network=${network}&parameters=${firstDataset}&all=true`" rel="nofollow" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">{{ t('providers.exampleStations', { network }) }}</a>
         </li>
       </ul>

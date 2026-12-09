@@ -12,7 +12,17 @@ const { networkKindLabel } = useNetworkKindLabel()
 // a Czech reader looks for it, and a code-point sort puts it last.
 const collator = computed(() => new Intl.Collator(formatLanguage.value, { numeric: true }))
 
-const { data, pending, error, refresh } = useProviders()
+const asked = useProviders()
+const { data, pending, error, refresh } = asked
+// a list that the server could not get is a page to ask for again, not one to index (GH-4668)
+if (import.meta.server) {
+  const event = useRequestEvent()
+  onServerPrefetch(async () => {
+    await asked
+    if (event && error.value)
+      setResponseStatus(event, 503)
+  })
+}
 
 const search = ref('')
 const kind = ref<NetworkKind | undefined>(undefined)
