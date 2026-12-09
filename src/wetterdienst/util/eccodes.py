@@ -166,7 +166,7 @@ def require_bufr(what: str) -> None:
             f'`pip install "wetterdienst[bufr]"` installs both, and with them the compiled eccodes '
             f"library where an `eccodeslib` wheel exists. The lock of uv (`uv add`, `uv sync`) has "
             f"no such library (ecmwf/eccodes-python#150): in your project run "
-            f'`uv add "wetterdienst[bufr]"` and then, on Linux with glibc 2.28 or newer or macOS '
+            f'`uv add "wetterdienst[bufr]"` and then, on x86-64 or arm64 Linux with glibc 2.28 or newer or macOS '
             f"15 or newer, with CPython 3.11 to 3.15 (not free-threaded), "
             f"`uv add \"eccodeslib; sys_platform != 'win32'\"` (a requirement of your project "
             f"from then on); on any other system, and for any installer, install the system's "

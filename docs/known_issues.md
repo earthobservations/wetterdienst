@@ -61,10 +61,11 @@ your project:
 uv add "eccodeslib; sys_platform != 'win32'"
 ```
 
-That makes it a requirement of your project on Linux and macOS (Windows' `eccodes` wheels carry the library). The
-wheels exist for Linux with glibc 2.28 or newer and macOS 15 or newer, CPython 3.11 to 3.15, not free-threaded:
-elsewhere, and for any installer, install your system's ecCodes (`sudo apt install libeccodes0 libeccodes-data`,
-`brew install eccodes`). `findlibs` loads the wheel's library ahead of a system one.
+That makes it a requirement of your project on Linux and macOS (Windows' `eccodes` wheels carry the library).
+The wheels exist for x86-64 and arm64 Linux with glibc 2.28 or newer and for macOS 15 or newer, CPython 3.11 to
+3.15, not free-threaded: elsewhere, and for any installer, install your system's ecCodes (`sudo apt install
+libeccodes0 libeccodes-data`, `brew install eccodes`). `findlibs` loads the wheel's library ahead of a system
+one.
 
 ## Crash at exit with ecCodes and pyproj on Linux
 
