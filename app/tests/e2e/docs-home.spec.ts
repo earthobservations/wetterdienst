@@ -260,14 +260,22 @@ test.describe('the page of a network', () => {
     await expect(page).toHaveURL(/\/explorer\?provider=dwd&network=observation/)
   })
 
-  test('has none on the page of a network the explorer cannot read, once the providers are in', async ({ page }) => {
+  // the server asks for the providers where it draws a page of a network (GH-4668) and the browser takes them from the page's payload: it asks for none
+  test('has none on the page of a network the explorer cannot read, which the providers are in the page for', async ({ page }) => {
+    const asked: string[] = []
+    page.on('request', request => request.url().includes('/api/providers') && asked.push(request.url()))
     for (const path of ['/docs/data/provider/dwd/radar', '/docs/data/provider/dwd/alerts']) {
-      const providers = page.waitForResponse(response => response.url().includes('/api/providers'))
       await page.goto(path)
-      await providers
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
       await expect(page.getByTestId('docs-open-explorer'), path).toHaveCount(0)
     }
+    expect(asked).toEqual([])
+  })
+
+  test('has the button in the page the server sends for a network the explorer can read', async ({ request }) => {
+    const html = await (await request.get('/docs/data/provider/dwd/observation')).text()
+    expect(html).toContain('data-testid="docs-open-explorer"')
+    expect(html).toContain('href="/explorer?provider=dwd&amp;network=observation"')
   })
 
   test('asks for the providers on no other page, which has no button and needs no backend', async ({ page }) => {
