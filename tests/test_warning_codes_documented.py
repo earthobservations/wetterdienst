@@ -115,7 +115,10 @@ def codes_in(trees: list[ast.Module]) -> tuple[set[str], list[int]]:
             id(inner)
             for function in ast.walk(tree)
             if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and any(arg.arg == "code" for arg in [*function.args.args, *function.args.kwonlyargs])
+            and any(
+                arg.arg == "code"
+                for arg in [*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs]
+            )
             for inner in ast.walk(function)
         }
         for node in ast.walk(tree):
@@ -170,6 +173,7 @@ def _is_among(code: str, names: set[str]) -> bool:
 def test_every_warning_code_that_is_told_has_an_entry_in_the_registry() -> None:
     """A code the library tells and the registry lacks is one the page of the docs cannot say what to do about."""
     codes, _ = codes_in(_source_trees())
+    assert not [code for code in codes if "*" in code], "spell each code as a constant, one entry for each"
     missing = sorted(code for code in codes if not _is_among(code, set(BY_CODE)))
     assert missing == [], (
         "add an entry to WARNING_CODES (wetterdienst/util/warning_codes.py), written from where it is told"
@@ -179,11 +183,8 @@ def test_every_warning_code_that_is_told_has_an_entry_in_the_registry() -> None:
 def test_every_entry_of_the_registry_is_a_code_that_is_told() -> None:
     """An entry no code tells is a page that describes a warning nobody gets: it goes with the code that went."""
     codes, _ = codes_in(_source_trees())
-    told = {code for code in codes if "*" not in code}
-    patterns = [code for code in codes if "*" in code]
-    unused = sorted(
-        entry for entry in BY_CODE if entry not in told and not any(_is_among(pattern, {entry}) for pattern in patterns)
-    )
+    assert not [code for code in codes if "*" in code], "spell each code as a constant, one entry for each"
+    unused = sorted(entry for entry in BY_CODE if entry not in codes)
     assert unused == []
 
 
@@ -204,6 +205,15 @@ def test_the_registry_is_well_formed() -> None:
         for title, path in entry.see:
             assert title
             assert (docs / path.partition("#")[0]).is_file(), f"{entry.code}: {path} is no page of the docs"
+
+
+def test_the_deprecated_parameter_entry_says_no_alias_is_declared_only_while_none_is() -> None:
+    """The entry says no alias is declared today: it must stop saying so with the first alias of a rename."""
+    from wetterdienst.metadata.aliases import PARAMETER_ALIASES, PARAMETER_ALIASES_IN_DATASET  # noqa: PLC0415
+
+    in_datasets = any(aliases for datasets in PARAMETER_ALIASES_IN_DATASET.values() for aliases in datasets.values())
+    none_declared = not PARAMETER_ALIASES and not in_datasets
+    assert ("No alias is declared today" in BY_CODE["deprecated-parameter"].meaning) == none_declared
 
 
 # the page of the docs says where the codes are, and the pages that explain warnings link to it

@@ -18,8 +18,8 @@ let the others pass.
 - **Compact** (`format=compact`, and what an MCP tool answers unless asked otherwise): a line of the header for each warning.
 - **CSV and charts over REST**: no place for them, so the `X-Wetterdienst-Warnings` header has the codes, comma-separated.
   A streamed CSV sends its headers before the first row, so they hold only the warnings raised by then: one that is raised
-  when the walk ends (`station-without-rows`, `parameter-without-rows`, `file-skipped`) is not in them. A few codes have a
-  header for the message too, as the entries say.
+  when the walk ends (`station-without-rows`, `parameter-without-rows`, `file-skipped`) is not in them. `timeout-partial`
+  has the header `X-Wetterdienst-Timeout-Partial` for its message too.
 - **Python**: a log line at level `WARNING` for most (some are `INFO`, and some drop to `DEBUG` after the first time a process logs them), and `recorded_warnings()` of
   `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the REST API, the command
   line and the MCP tools do. The warnings that count something over the request (`missing-value-marker`,

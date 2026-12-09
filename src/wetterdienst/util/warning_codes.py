@@ -379,8 +379,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "200). A request that "
         "read no station is still the 504.",
         "`values` and `statistics` answered in one body, over REST and in an MCP tool. A stream, `interpolate`, "
-        "`summarize`, Python and the command line have no deadline. A CSV or a chart carries the message as the "
-        "header `X-Wetterdienst-Timeout-Partial`.",
+        "`summarize`, Python and the command line have no deadline. A CSV or a chart carries the message, cut to "
+        "about 1,000 characters, as the header `X-Wetterdienst-Timeout-Partial` (the whole list of stations comes "
+        "with the same request as `json`), and a tool's answer carries it in the sentence of the result "
+        "(`Partial:`).",
         see=(("An answer in part", "usage/restapi.md#an-answer-in-part"),),
     ),
     # -- statistics and flagged readings
@@ -553,7 +555,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "Stationslexikon could not be read or is no longer the table the reader expects.",
         "Select the stations by their own ids. Ask again later: a failure to read the table is remembered by the "
         "process for a few minutes only.",
-        "Every answer that lists the stations of `dwd/observation` or `dwd/derived`.",
+        "Every answer that lists the stations of `dwd/observation`, or of the datasets of `dwd/derived` that use "
+        "DWD station ids.",
         see=(("WMO numbers", "data/provider/dwd/observation/index.md#wmo-numbers-of-the-stations"),),
     ),
     WarningCode(
@@ -563,7 +566,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "without the `wigos_id` that WMO's register OSCAR/Surface gives them, because it could not be read or is no "
         "longer the register of the country.",
         "Select the stations by their own ids, or ask again later.",
-        "Every answer that lists the stations of those networks.",
+        "Every answer that lists the stations of `dwd/observation`, `fmi/observation` or `dmi/observation`, or of "
+        "the datasets of `dwd/derived` that use DWD station ids.",
         see=(("WIGOS ids", "data/provider/dwd/observation/index.md#wigos-ids-of-the-stations"),),
     ),
     WarningCode(
