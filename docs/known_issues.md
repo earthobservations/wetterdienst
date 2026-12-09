@@ -52,9 +52,9 @@ newer from the release after 0.183.0 on, so an install through them is not affec
 
 On Linux, installing `eccodes` 2.43 or newer with pip, `uv pip` or another installer that reads its
 wheel's dependencies pulls in the `eccodeslib` and `eckitlib` wheels, and `eckitlib` bundles its own
-copy of PROJ. (An install that follows a lock file made without them, such as this project's
-`uv.lock` with `uv sync`, does not get the wheels and uses a system library, so it was never
-affected.) `findlibs` 0.1.3 and older loaded that library globally, so a process that loaded
+copy of PROJ. (An install that follows this project's `uv.lock` with a plain `uv sync` does not get
+the wheels, since the lock holds them only in its `eccodes-library` group, and uses a system library, so
+it was never affected.) `findlibs` 0.1.3 and older loaded that library globally, so a process that loaded
 `eccodes` and then imported `pyproj` (which the `radarplus` extra brings, as do geopandas or
 cartopy) crashed at interpreter exit with `double free or corruption`, `free(): invalid pointer` or
 a segmentation fault, exit status 134 or 139. Files your code wrote and closed are complete, but

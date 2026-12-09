@@ -158,16 +158,6 @@ jobs:
       - name: Install project
         run: uv sync
 
-      - name: Install eccodes (Ubuntu only)
-        if: ${{ startsWith(matrix.os, 'ubuntu') }}
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y libeccodes-dev
-
-      - name: Install eccodes (Mac only)
-        if: ${{ startsWith(matrix.os, 'macos-') }}
-        run: brew install eccodes
-
       - name: Install extras for testing
         run: .github/workflows/install.sh testing
 
@@ -245,11 +235,6 @@ jobs:
       - name: Install project
         run: uv sync
 
-      - name: Install eccodes
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y libeccodes-dev
-
       - name: Install extras for testing
         run: .github/workflows/install.sh testing
 
@@ -265,7 +250,7 @@ jobs:
           uv run poe "test:offline"
 
       # the provider keys are given to this step alone: `uv sync` builds packages of the lock, and
-      # apt, brew and `install.sh` run code that is not ours; none of them may see the keys.
+      # `install.sh` runs code that is not ours; none of them may see the keys.
       # No KNMI EDR key: the remote tests of `knmi/observation` run in one leg of the matrix above (GH-4046)
       - name: Run tests
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
@@ -346,12 +331,6 @@ jobs:
 
       - name: Install project
         run: uv sync
-
-      - name: Install eccodes (Ubuntu only)
-        if: ${{ startsWith(matrix.os, 'ubuntu') }}
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y libeccodes-dev
 
       - name: Install extras for testing
         run: .github/workflows/install.sh testing
