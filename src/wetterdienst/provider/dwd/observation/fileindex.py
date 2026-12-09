@@ -146,12 +146,12 @@ def station_files(
 ) -> pl.DataFrame:
     """Give the rows of the file index of a directory that are a station's, with the index made once for a walk.
 
-    Inside a walk (`remembering_empty_directories`) the index of a directory is made once, split by station, and the
-    next station, period or read of the same station is a lookup: the walk asks for the same directory four times for
-    each station (the hook that fetches ahead and the collection, each for two periods), and the index of a directory
-    of 6,000 files costs 8 to 21 ms to make from the listings cache (GH-4676). Outside one it is made for the call, as
-    it always was. What is raised is what the index raises, `EmptyListingError` included, and is not remembered here
-    (the walk remembers an empty directory itself).
+    Inside a walk (`remembering_empty_directories`) the index of a directory is made once, as one frame sorted by
+    station, and a station is a slice of it; the next station, period or read of the same station is a lookup: the
+    walk asks for the same directory four times for each station (the hook that fetches ahead and the collection,
+    each for two periods), and the index of a directory of 6,000 files costs 8 to 21 ms to make from the listings
+    cache (GH-4676). Outside one it is made for the call, as it always was. What is raised is what the index raises,
+    `EmptyListingError` included, and is not remembered here (the walk remembers an empty directory itself).
 
     Args:
         station_id: the station.
@@ -416,10 +416,11 @@ def remembering_empty_directories(method: _F) -> _F:
     and the lookup a walk makes share it. A walk is a generator, which has no context of its own and may be left open:
     the memory is set around each step of it and not between, so it never outlives the step in the caller's context.
     Only an empty directory is remembered, not an error. A listing with files is not remembered as a listing (the
-    listings cache keeps that), but the file index made of it is, grouped by station, for the stations of the walk
-    (`file_index_of_station`, GH-4676): the walk reads the same directory four times for each station (the hook that
-    fetches ahead and the collection, each for two periods), and each read of a listing of 6,000 files costs 8 to 21 ms.
-    It is dropped when the listing is (`forget_listing_of_missing_file`), so that what follows a 404 is read afresh.
+    listings cache keeps that), but the file index made of it is, as one frame sorted by station (a station is a
+    slice of it) for the walk (`file_index_of_station`, GH-4676): the walk reads the same directory four times for
+    each station (the hook that fetches ahead and the collection, each for two periods), and each read of a listing of
+    6,000 files costs 8 to 21 ms. It is dropped when the listing is (`forget_listing_of_missing_file`), so that what
+    follows a 404 is read afresh.
     """
     if inspect.isgeneratorfunction(method):
 
@@ -452,11 +453,13 @@ def remembering_empty_directories(method: _F) -> _F:
             finally:
                 # the blocks the walk ends with run under the memory too
                 token = _REMEMBERED.set(remembered)
+                token_dropped = _DROPPED.set(dropped)
                 token_listings = _LISTINGS.set(listings)
                 try:
                     steps.close()
                 finally:
                     _LISTINGS.reset(token_listings)
+                    _DROPPED.reset(token_dropped)
                     _REMEMBERED.reset(token)
 
         return cast("_F", generator)

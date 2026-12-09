@@ -4,9 +4,10 @@
 
 The values of a station read the directory of each period twice, once for the fetch-ahead (`_files_ahead`) and once
 for the collection, and each read made the file index of the directory from the cached listing again: 8 to 21 ms for
-6,000 files, over half of what a station cost from a warm cache. The index is now made once for a walk, split by
-station, next to the directories the walk found empty. What a lookup, a direct call and the next request do, and what
-follows a 404, is what it was. The listing, the server and the downloads are stubs: nothing here reaches the network.
+6,000 files, over half of what a station cost from a warm cache. The index is now made once for a walk, as one frame
+sorted by station (a station is a slice of it), next to the directories the walk found empty. What a lookup, a direct
+call and the next request do, and what follows a 404, is what it was. The listing, the server and the downloads are
+stubs: nothing here reaches the network.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from wetterdienst.provider.dwd.observation import DwdObservationRequest, api, fi
 from wetterdienst.provider.dwd.observation.fileindex import (
     EmptyListingError,
     create_file_list_for_climate_observations,
+    forget_description_missing,
     forget_listing_of_missing_file,
     remembering_empty_directories,
 )
@@ -296,11 +298,11 @@ def test_dwd_derived_reads_its_directory_once_for_a_walk(monkeypatch: pytest.Mon
 # --- the real walk ---------------------------------------------------------------------------------------------------
 
 
-def _stations(ids: list[str]) -> pl.DataFrame:
+def _stations(ids: list[str], resolution: str = "daily", dataset: str = "climate_summary") -> pl.DataFrame:
     return pl.DataFrame(
         {
-            "resolution": ["daily"] * len(ids),
-            "dataset": ["climate_summary"] * len(ids),
+            "resolution": [resolution] * len(ids),
+            "dataset": [dataset] * len(ids),
             "station_id": ids,
             "start_timestamp": [dt.datetime(1900, 1, 1, tzinfo=UTC)] * len(ids),
             "end_timestamp": [dt.datetime(2030, 1, 1, tzinfo=UTC)] * len(ids),
@@ -389,3 +391,107 @@ def test_the_rows_of_a_station_are_found_in_an_index_whether_or_not_they_are_one
     assert files.of_station("1").get_column("url").to_list() == ["a", "b", "e"], "three rows in two runs"
     assert files.of_station("4").is_empty()
     assert files.of_station("4").columns == index.columns
+
+
+def test_forget_description_missing_drops_the_memo_of_the_directory(listings: _Listings) -> None:
+    """A directory without a description has its listing dropped, and the index made of it goes with it."""
+
+    @remembering_empty_directories
+    def walk() -> list[list[str]]:
+        seen = [_files("00001")]
+        listings.directories[HISTORICAL] = [_historical("00001", "new")]
+        assert _files("00001") == seen[0], "the memo is kept until the listing is dropped"
+        forget_description_missing(HISTORICAL, Settings(), CacheExpiry.TWELVE_HOURS)
+        seen.append(_files("00001"))
+        return seen
+
+    old, new = walk()
+
+    assert old == [_historical("00001")]
+    assert new == [_historical("00001", "new")]
+    assert listings.forgotten == [HISTORICAL]
+    assert listings.reads_of(HISTORICAL) == 2
+
+
+def test_a_404_met_while_a_walk_is_closed_is_not_dropped_a_second_time(listings: _Listings) -> None:
+    """The blocks a walk ends with run under the same memory, the directories already dropped included."""
+
+    @remembering_empty_directories
+    def walk() -> Iterator[list[str]]:
+        try:
+            forget_listing_of_missing_file(_historical("00001"), Settings(), CacheExpiry.TWELVE_HOURS)
+            yield _files("00001")
+            yield _files("00002")
+        finally:
+            forget_listing_of_missing_file(_historical("00002"), Settings(), CacheExpiry.TWELVE_HOURS)
+
+    steps = walk()
+    next(steps)
+    steps.close()
+
+    # one drop of the directory (both spellings of its URL), not two
+    assert listings.forgotten == [f"{HISTORICAL.rstrip('/')}/", HISTORICAL.rstrip("/")]
+    assert fileindex._DROPPED.get() is None  # noqa: SLF001
+
+
+MINUTES = "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/10_minutes/air_temperature/"
+MINUTES_HISTORICAL = f"{MINUTES}historical/"
+
+
+def _minutes(station_id: str, year: int) -> str:
+    return f"{MINUTES_HISTORICAL}10minutenwerte_TU_{station_id}_{year}0101_{year}1231_hist.zip"
+
+
+def _walk_of_the_minutes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, listings: _Listings) -> list[str]:
+    """Walk the 10 minute values of six stations over 2020: the files the collection asked for."""
+    listings.directories[MINUTES_HISTORICAL] = [
+        _minutes(station_id, year) for station_id in IDS for year in range(2019, 2022)
+    ]
+    downloads: list[str] = []
+
+    def download(remote_files: pl.Series, *_: object, **__: object) -> list[File]:
+        downloads.extend(remote_files.to_list())
+        return []
+
+    def fetch(url: str, **_: object) -> File:
+        return File(url=url, content=BytesIO(b""), status=200)
+
+    monkeypatch.setattr(
+        DwdObservationRequest,
+        "_all",
+        lambda self: _stations(IDS, "10_minutes", "temperature_air").lazy(),  # noqa: ARG005
+    )
+    monkeypatch.setattr(api, "download_climate_observations_data", download)
+    monkeypatch.setattr(fetch_ahead, "download_file", fetch)
+    request = DwdObservationRequest(
+        parameters=[("10_minutes", "temperature_air", "temperature_air_2m")],
+        periods=["historical"],
+        start=dt.datetime(2020, 6, 1, tzinfo=UTC),
+        end=dt.datetime(2020, 8, 1, tzinfo=UTC),
+        settings=Settings(cache_dir=tmp_path / "cache", fetch_ahead=2),
+    ).filter_by_station_id(IDS)
+
+    list(request.values().query())
+    return downloads
+
+
+@pytest.mark.usefixtures("fetch_ahead_wanted")
+def test_the_date_ranges_and_the_file_list_of_a_high_resolution_dataset_share_one_read(
+    listings: _Listings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`_get_historical_date_ranges` and the file list each ask for the index, for the hook and the collection."""
+    asked: list[str] = []
+    original = api.DwdObservationValues._get_historical_date_ranges  # noqa: SLF001
+
+    def spying(self: api.DwdObservationValues, station_id: str, *args: object) -> list[str]:
+        asked.append(station_id)
+        return original(self, station_id, *args)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(api.DwdObservationValues, "_get_historical_date_ranges", spying)
+
+    downloads = _walk_of_the_minutes(monkeypatch, tmp_path, listings)
+
+    # the window of 2020 is the one file of each station, which is what the date ranges select
+    assert downloads == [_minutes(station_id, 2020) for station_id in IDS]
+    assert asked.count("00001") >= 2, "the hook and the collection both asked for the date ranges of a station"
+    assert listings.reads_of(MINUTES_HISTORICAL) == 1

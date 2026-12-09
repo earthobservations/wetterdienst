@@ -23,14 +23,13 @@ Types of changes:
   a deprecated parameter's answer points to its page, and the package metadata has it as
   `Documentation`; the `Homepage` is the app. The PDF of the documentation is no longer built:
   every page is at `/docs/<page>.md` and the whole set at `/llms-full.txt` (GH-3419)
+- Reading the values of many `dwd/observation` or `dwd/derived` stations from a warm cache is
+  about 1.8x faster: a request reads each directory listing once, not four times per station, and
+  a cached listing is no longer parsed entry by entry on every read, which also speeds up every
+  provider that lists with fsspec. No value changes (GH-4676)
 
 ### Fixed
 
-- Reading the values of many `dwd/observation` or `dwd/derived` stations from a warm cache is
-  about 1.8x faster (25 stations of `daily/more_precip`: 3.7 s to 2.0 s): a request reads each
-  directory listing once, not four times per station, and a cached listing is no longer parsed
-  entry by entry on every read, which also speeds up every provider that lists with fsspec. No
-  value changes (GH-4676)
 - The compatibility page said the MCP server has 14 tools; it has 15 (GH-4652)
 
 ## [0.204.0] - 2026-12-08

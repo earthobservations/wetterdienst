@@ -101,7 +101,7 @@ def test_it_answers_as_the_function_of_a_name_and_a_url_does(name: str, url: str
 
 def test_it_answers_as_the_function_does_for_names_made_of_the_pieces_of_a_link() -> None:
     """Names put together at random from the pieces of the hard ones, against every URL."""
-    pieces = ["", ".", "..", "/", "x", "y.zip", "?", "#", "\t", "\n", " ", ":", "%2e", "a", "b", "./"]
+    pieces = ["", ".", "..", "/", "x", "y.zip", "?", "#", "\t", "\n", "\r", " ", ":", "%2e", "a", "b", "./"]
     generator = random.Random(4676)  # noqa: S311
     names = {"".join(generator.choices(pieces, k=generator.randint(0, 5))) for _ in range(4000)}
     for url, name in itertools.product(URLS, sorted(names)):

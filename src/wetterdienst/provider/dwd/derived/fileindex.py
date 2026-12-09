@@ -74,6 +74,9 @@ def create_file_index_for_climate_derived(
     elif dataset in TECHNICAL_DATASETS:
         df_files = df_files.filter(pl.col("filename").str.ends_with(Extension.CSV.value))
         station_regex = STATION_ID_REGEX
+    else:
+        msg = f"Unknown dataset {dataset}."
+        raise ValueError(msg)
 
     df_files = df_files.with_columns(
         pl.col("filename")
