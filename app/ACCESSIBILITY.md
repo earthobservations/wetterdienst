@@ -482,7 +482,7 @@ The documentation's sidebar and the focus after a page is chosen (GH-4653), chec
 | Criterion | Result |
 | --- | --- |
 | 2.4.3 Focus order, 3.2.3 Consistent navigation | The sidebar is the layout of the documentation (`layouts/docs.vue`, which a layout keeps while the page in it changes), so it is not made again with every page: a link chosen by Enter is still in a sidebar that exists, the groups the reader opened stay open and the sidebar stays where it was scrolled to. A page the sidebar does not show (a link in the text, "Next") has the sidebar made anew with its group open and the link in view. |
-| 2.4.3 Focus after a navigation | The new page's `h1` (`tabindex="-1"`, no ring: it is no control) takes the focus when the reader comes to it from another page, the back and forward buttons and a page of the rest of the app included. Not on the first load of a page, and not for a link to a heading of the same page, which takes the focus itself (`useRevealHash`). Tested (`tests/e2e/docs-focus.spec.ts`, `tests/unit/docs-focus.test.ts`). |
+| 2.4.3 Focus after a navigation | The new page's `h1` (`tabindex="-1"`, no ring: it is no control) takes the focus when the reader comes to it from another page, the back and forward buttons and a page of the rest of the app included. Not on the first load of a page (an old address that is led on to another page is the first load too). A link to a heading of another page puts the focus on that heading (the text's headings have no `tabindex`, so it is given `-1`; `useRevealHash` alone only scrolls to it); a link to a heading of the same page is no navigation of the page and moves nothing here. Tested (`tests/e2e/docs-focus.spec.ts`, `tests/unit/docs-focus.test.ts`). |
 
 ### Known not to conform
 

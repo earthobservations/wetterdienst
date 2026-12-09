@@ -69,16 +69,35 @@ const titleId = computed(() => page.value?.titleId)
 useRevealHash({ auto: true, fallback: id => page.value?.aliases?.[id] })
 
 // the heading takes the focus when this page is shown after another (GH-4653, WCAG 2.4.3): the link that was chosen is no longer the page's, and a
-// keyboard and a screen reader go on from the new page's top. Not on the first load of a page, and not where the address has an anchor, whose target
-// takes it (above). `preventScroll`: the router has scrolled the page to its top, or back to where the reader was (the back button)
+// keyboard and a screen reader go on from the new page's top. Not on the first load of a page. Where the address has an anchor the focus goes to its
+// target, which is a heading of the text that has no tabindex (`useRevealHash` focuses only what can have the focus, so it has scrolled to it and no more),
+// and to this page's heading where there is no such target. `preventScroll`: the router has scrolled the page to its top, to the anchor, or back to where
+// the reader was (the back button)
 const heading = ref<HTMLElement | null>(null)
 const arrivedFromAnotherPage = useState('docs:focus-heading', () => false)
-onMounted(() => {
+onMounted(async () => {
   if (!heading.value || !arrivedFromAnotherPage.value)
     return
   arrivedFromAnotherPage.value = false
-  if (!route.hash)
-    heading.value.focus({ preventScroll: true })
+  let target: HTMLElement | null = heading.value
+  if (route.hash) {
+    // after the reveal of the anchor (`useRevealHash`, one tick on)
+    await nextTick()
+    await nextTick()
+    let id = route.hash.slice(1)
+    try {
+      id = decodeURIComponent(id)
+    }
+    catch {}
+    const other = page.value?.aliases?.[id]
+    const anchored = document.getElementById(id) ?? (other ? document.getElementById(other) : null)
+    if (anchored) {
+      if (!anchored.matches('a[href], button, input, select, textarea, summary, [tabindex]'))
+        anchored.setAttribute('tabindex', '-1')
+      target = anchored
+    }
+  }
+  target.focus({ preventScroll: true })
 })
 
 // what the server's shell says of the page (`server/utils/seoHead.ts`, from the build's list of pages, GH-4667), which the script says again: the title

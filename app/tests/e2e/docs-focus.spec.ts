@@ -89,6 +89,28 @@ test.describe('the focus in the documentation', () => {
     await expect(heading(page)).not.toBeFocused()
   })
 
+  test('is not moved where an old address is led on to another page on the first load', async ({ page }) => {
+    await page.goto('/docs/usage/app#run-your-own')
+
+    await expect(page).toHaveURL(/\/docs\/web-app\/run-your-own$/)
+    await expect(heading(page)).toHaveText('Run your own')
+    await expect(heading(page)).not.toBeFocused()
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY')
+  })
+
+  test('is on the heading the link names where a link of the text goes to a heading of another page', async ({ page }) => {
+    await page.goto('/docs/usage/troubleshooting')
+    await expect(heading(page)).toHaveText('Troubleshooting')
+    // a link of the text to an anchor of another page, followed with the keyboard: the link is gone with the page, and the heading it names takes the focus
+    const link = page.getByRole('main').getByRole('link', { name: 'Allowed hosts', exact: true })
+    await link.focus()
+    await page.keyboard.press('Enter')
+
+    await expect(page).toHaveURL(/\/docs\/usage\/restapi#allowed-hosts$/)
+    await expect(page.locator('#allowed-hosts')).toBeFocused()
+    await expect(heading(page)).not.toBeFocused()
+  })
+
   test('is on the heading where the page was reached by a link of another page, and the sidebar shows it', async ({ page }) => {
     await page.goto('/docs')
     const nav = page.locator(SIDEBAR)
