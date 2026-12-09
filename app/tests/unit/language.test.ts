@@ -79,6 +79,9 @@ describe('the pages that have a URL for each language', () => {
     expect(isLocalizedPath('/widget')).toBe(false)
     expect(isLocalizedPath('/widget?station=10381&theme=dark')).toBe(false)
     expect(isLocalizedPath('/documents')).toBe(true)
+    // the router takes `/Docs` for `/docs`
+    expect(isLocalizedPath('/Docs/usage')).toBe(false)
+    expect(isLocalizedPath('/WIDGET')).toBe(false)
   })
 })
 

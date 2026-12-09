@@ -5,7 +5,7 @@ import { DEFAULT_LOCALE, isLocaleCode, LANGUAGE_COOKIE, localeOf, LOCALES } from
  * Waits until the page is in the language the browser's cookie remembers (GH-4669). A visitor who picked a language is taken from the URL with no prefix to
  * the language's URL once the page is up (`app/plugins/remembered-language.client.ts`), and a test that has set the cookie acts on the page after that,
  * not on the English one it was sent: the URL names a language, or, where the page has no URL of each language (the documentation, the widget), `<html lang>` is
- * the language's. A page that is no page of the app is not moved, and not waited for beyond a few seconds.
+ * the language's. A page that is no page of the app is not moved, and is waited for ten seconds in vain: a test that opens one with a language cookie set pays for it.
  *
  * @param page The page that has been asked for
  */

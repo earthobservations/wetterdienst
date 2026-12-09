@@ -21,13 +21,18 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (named !== DEFAULT_LOCALE || route.matched.length === 0)
       return
     const i18n = nuxtApp.$i18n
-    const widget = /^\/widget(?:\/|$)/.test(path)
+    const widget = /^\/widget(?:\/|$)/i.test(path)
     const wanted = widget ? pickLocale(cookie.value, navigator.languages) : cookie.value
     if (!isLocaleCode(wanted) || wanted === i18n.locale.value)
       return
-    if (isLocalizedPath(path))
-      await navigateTo(localizedPath(wanted, route.fullPath), { replace: true })
-    else
+    if (isLocalizedPath(path)) {
+      // A tool puts its state into the query of the address once it is up (`router.replace({ query })`, which keeps the path it finds), and one that does so while this
+      // navigation is under way (the messages of the language are still being loaded) supersedes it: so the move is made again where the page is not in the language yet.
+      for (let attempt = 0; attempt < 3 && splitLocalePath(router.currentRoute.value.path).locale !== wanted; attempt++)
+        await navigateTo(localizedPath(wanted, router.currentRoute.value.fullPath), { replace: true })
+    }
+    else {
       await i18n.setLocale(wanted)
+    }
   })
 })

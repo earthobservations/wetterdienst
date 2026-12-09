@@ -99,7 +99,7 @@ export function localizedPath(locale: LocaleCode, path: string): string {
  * The pages of the app that have no URL of each language: the documentation, which is English only (its text has no translation), and the widget, a
  * frame for other sites and no page to find. Their URLs have no prefix, in every language of the page around them (GH-4669).
  */
-const UNLOCALIZED_PATHS: readonly RegExp[] = [/^\/docs(?:[/?#]|$)/, /^\/widget(?:[/?#]|$)/]
+const UNLOCALIZED_PATHS: readonly RegExp[] = [/^\/docs(?:[/?#]|$)/i, /^\/widget(?:[/?#]|$)/i]
 
 /**
  * Whether a path is of a page that has a URL for each language.

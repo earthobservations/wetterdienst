@@ -24,9 +24,10 @@ Types of changes:
   is its own canonical, and the sitemap lists each language with its alternates. The server
   answers the language of the address, never one read from `Accept-Language` or the cookie, with
   no redirect. Only a language you picked in the menu moves you, in the browser, from an address
-  with no prefix to its own: a browser set to German is shown English until you pick German.
-  Links you have saved keep working and show English; the documentation (English) and the
-  widget have one address each (GH-4669)
+  with no prefix to its own (a language remembered from before, in the same `wd_lang` cookie,
+  does too): a browser set to German is shown English until you pick German. Links you saved
+  keep working and show English; the documentation (English) and the widget have one address
+  each (GH-4669)
 - `[Pages]` The server sends the pages as finished HTML, not an empty shell, so a search engine
   or a link preview reads their text without running a script: the home page, About, Methods,
   Glossary, Measurement, Providers, the REST API, the legal pages and the documentation. A tool's

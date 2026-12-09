@@ -268,6 +268,21 @@ test.describe('the picker', () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(messages('fr').settings.title)
   })
 
+  test('keeps the page, its state and the focus: the same page in another language is not made anew', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await page.goto('/settings')
+    await page.evaluate(() => {
+      ;(document.querySelector('main h1') as HTMLElement & { __kept?: boolean }).__kept = true
+    })
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: 'Français' }).click()
+    await expect(page).toHaveURL(/\/fr\/settings$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+    // the element of the page before the pick is the one after it
+    expect(await page.evaluate(() => (document.querySelector('main h1') as HTMLElement & { __kept?: boolean }).__kept)).toBe(true)
+    await expect(page.getByRole('combobox').first()).toBeVisible()
+  })
+
   test('is the language of the dialect `de-hh`, which is `nds` in the page and has the prefix `/de-hh`', async ({ page, baseURL }) => {
     await mockBackend(page, baseURL!)
     await page.goto('/glossary')

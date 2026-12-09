@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { JSON_LD_SELECTOR } from '#shared/utils/json-ld'
+import { splitLocalePath } from '#shared/utils/locales'
 import { alternateLinks, canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
 import { TOAST_VIEWPORT_CLASS } from '~/composables/useToastInset'
 
@@ -103,11 +104,12 @@ const isWidget = computed(() => isWidgetPath(route.path))
       <main id="content" class="app-main" tabindex="-1">
         <!-- a page names a layout it is shown in (`definePageMeta({ layout })`): the documentation's keeps its sidebar from page to page (GH-4653); the others have none -->
         <NuxtLayout>
-          <NuxtPage />
+          <!-- keyed by the page without the prefix of its language: the same page in another language is patched, not made anew, so that a pick in the menu keeps the tool's state, the focus and the scroll (GH-4669) -->
+          <NuxtPage :page-key="route => splitLocalePath(route.path).path" />
         </NuxtLayout>
       </main>
       <AppFooter />
     </template>
-    <NuxtPage v-else />
+    <NuxtPage v-else :page-key="route => splitLocalePath(route.path).path" />
   </UApp>
 </template>

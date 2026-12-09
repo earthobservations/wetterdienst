@@ -23,12 +23,15 @@ import { loadProviders } from '../utils/seoProviders'
 // The documentation is English, so it has one URL and no alternates.
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('render:html', async (html, { event }) => {
-    const { locale, path } = pageOfRequestPath(event.path)
+    const { locale, path, page } = pageOfRequestPath(event.path)
     const providers = providerIdOfPath(path) === undefined ? [] : await loadProviders(useApiBase())
     // the pages of the documentation are told by the list the build of the documentation wrote (GH-4667); no other path reads it
     const docs = path === '/docs' || path.startsWith('/docs/') ? await loadDocsPages() : []
     const head = seoHead(path, locale, useRuntimeConfig(event).public.siteUrl, providers, docs)
 
+    // an address that is no page (`/de/docs/...`): the 404 page's own head stays, the site's fills what it lacks
+    if (!page)
+      head.known = false
     applySeoHead(html, head)
     // the header says it for a client that asks only for that, and for the widget in every case
     if (head.noindex)
