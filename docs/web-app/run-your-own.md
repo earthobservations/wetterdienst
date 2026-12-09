@@ -66,12 +66,14 @@ HTML it sends: the title, the description, the canonical link and the `og:` and 
 `<noscript>` text with links to the pages, `<html lang>`, and structured data (JSON-LD: `WebSite`, `SoftwareApplication` and
 `Organization` on the home page, a `BreadcrumbList` on every other page that is in the index). Every page of the
 documentation has its own title, description and canonical link, with no query string, and `og:image` is a
-1200 x 630 picture of the app's icon and name (`pnpm gen:og-image` draws it). The server writes them in the language the page will
-show: it picks it as the app does at startup, the language of the `wd_lang` cookie if the visitor chose one, else
-the first language of the `Accept-Language` header that the app has, else German. A request with no
-`Accept-Language` at all, as a crawler sends (a browser always sends one), gets English, the language of the page a
-crawler renders. One URL has one language for the HTML and for the page. `/sitemap.xml` lists
-the pages worth finding (the explorer, the forecast, the climate stripes, the API, the providers, the glossary, the measurement page, the
+1200 x 630 picture of the app's icon and name (`pnpm gen:og-image` draws it). Every language has a URL of its own: English has none
+(`/about`), the other ten languages are prefixed (`/de/about`, `/fr/about`, ..., `/de-hh/about` for Hamburgisch). The server writes the head and the
+page in the language of the URL, whatever `Accept-Language` or cookie the request carries, so a crawler is always given the page it asked for, with
+no redirect and no `Vary`. Each page is its own canonical, names its versions in every language (`hreflang`, which Hamburgisch has as `nds`) and the
+English one as `x-default`, and has the `lang` of `<html>` and the `og:locale` of its language. Only a language a visitor picked in the
+language menu, remembered in the `wd_lang` cookie, moves them, in the browser and from a URL with no prefix to the language's own. The documentation
+(`/docs`), which is English, and the widget have one URL each and no alternates. `/sitemap.xml` lists
+the pages worth finding, each page in every language with its alternates (`xhtml:link`) (the explorer, the forecast, the climate stripes, the API, the providers, the glossary, the measurement page, the
 project and legal pages, the page of each provider and every page of the documentation) and `/robots.txt` names it. A
 `<lastmod>` is written only where a date can be backed: the app's pages have the day of the release the build is of (from
 `CHANGELOG_APP.md`, and none for a build with unreleased entries; `NUXT_APP_LASTMOD` sets it at run time), a page of the documentation

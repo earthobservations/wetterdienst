@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test'
+import type { LocaleCode } from '../../shared/utils/locales'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { rowWidth } from '../../app/utils/header-fit'
+import { localeOf } from '../../shared/utils/locales'
 import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
@@ -23,7 +25,7 @@ async function open(page: Page, baseURL: string, language: string, path = '/') {
   await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
   await mockBackend(page, baseURL)
   await page.goto(path)
-  await expect(page.locator('html')).toHaveAttribute('lang', language)
+  await expect(page.locator('html')).toHaveAttribute('lang', localeOf(language as LocaleCode).tag)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.locator('nav.app-nav')).not.toHaveClass(/app-nav-pending/)
 }

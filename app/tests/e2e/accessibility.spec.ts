@@ -1,8 +1,10 @@
+import type { LocaleCode } from '../../shared/utils/locales'
 import type { Handlers } from './accessibility/mock-backend'
 import type { Locale, Mode, Variant } from './accessibility/scan'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { localeOf, localizedPath } from '../../shared/utils/locales'
 import { exampleScan } from '../helpers/storm-cells-answer'
 import { askHandlers } from './accessibility/ask-backend'
 import { scanHover, scanKeyboard } from './accessibility/interact'
@@ -1324,12 +1326,12 @@ async function open(page: Page, path: string, variant: Variant) {
   // from another page of the app, as a reader does, and the browser asks for them
   if (BACKEND_DRAWN.has(new URL(path, 'http://x').pathname)) {
     await page.goto('/support')
-    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), path)
+    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), localizedPath(variant.locale as LocaleCode, path))
   }
   else {
     await page.goto(path)
   }
-  await expect(page.locator('html')).toHaveAttribute('lang', variant.locale)
+  await expect(page.locator('html')).toHaveAttribute('lang', localeOf(variant.locale as LocaleCode).tag)
   // a scan in the wrong colours would record a baseline of the wrong page
   if (variant.mode === 'dark')
     await expect(page.locator('html')).toHaveClass(/dark/)

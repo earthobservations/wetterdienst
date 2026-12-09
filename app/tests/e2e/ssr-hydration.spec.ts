@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { isLocalizedPath, localizedPath } from '../../shared/utils/locales'
 import { mockBackend } from './accessibility/mock-backend'
 
 // The browser takes over the server's page without changing it (GH-4668): Vue says so on the console where the markup the browser would draw is not the
@@ -36,8 +37,9 @@ const PAGES = [
 
 /** How a visit may differ: the language the browser asks for, its width (a phone has the ⓘ, the tab bar and no header tabs) and what the reader chose before */
 const VISITS = [
-  { name: 'a wide window, English', viewport: { width: 1440, height: 900 }, language: 'en-US' },
-  { name: 'a phone, German', viewport: { width: 390, height: 800 }, language: 'de-DE' },
+  { name: 'a wide window, English', viewport: { width: 1440, height: 900 }, language: 'en-US', locale: 'en' as const },
+  // German is the pages at `/de/...` (GH-4669): the browser's language does not choose it
+  { name: 'a phone, German', viewport: { width: 390, height: 800 }, language: 'de-DE', locale: 'de' as const },
 ]
 
 for (const visit of VISITS) {
@@ -53,7 +55,7 @@ for (const visit of VISITS) {
         })
         page.on('pageerror', error => messages.push(`pageerror: ${String(error).slice(0, 400)}`))
         await mockBackend(page, baseURL!)
-        await page.goto(path, { waitUntil: 'load' })
+        await page.goto(isLocalizedPath(path) ? localizedPath(visit.locale, path) : path, { waitUntil: 'load' })
         // the page has been taken over once the script has run and the requests it made have been answered
         await page.waitForLoadState('networkidle')
         await expect(page.locator('main h1').first()).toBeVisible()
@@ -87,6 +89,28 @@ test.describe('a reader who chose something before', () => {
     await page.waitForLoadState('networkidle')
 
     await expect(page.locator('header nav ul li a').first()).toHaveAttribute('href', '/explorer')
+    expect(messages).toEqual([])
+  })
+})
+
+test.describe('a reader who picked a language before', () => {
+  test.use({ viewport: { width: 1440, height: 900 } })
+
+  test('is sent English by the server and taken to their language after the takeover, with no mismatch', async ({ page, context, baseURL }) => {
+    const messages: string[] = []
+    page.on('console', (message) => {
+      if (['warning', 'error'].includes(message.type()) && /hydrat|mismatch/i.test(message.text()))
+        messages.push(message.text().slice(0, 400))
+    })
+    page.on('pageerror', error => messages.push(`pageerror: ${String(error).slice(0, 400)}`))
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: 'wd_lang', value: 'de', url: baseURL! }])
+    // the page is the server's English one when the script takes it over: the move to `/de/support` is made after it (GH-4669)
+    await page.goto('/support', { waitUntil: 'load' })
+    await expect(page).toHaveURL(/\/de\/support$/)
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('main h1').first()).toBeVisible()
+
     expect(messages).toEqual([])
   })
 })

@@ -10,7 +10,7 @@ import { gotoWaitsForHydration } from './hydration'
 gotoWaitsForHydration(test)
 
 const HOST = 'https://wetterdienst.eobs.org'
-// a German browser: a request with no language at all is told in English (tests/e2e/seo-language.spec.ts)
+// a German browser: the language of a page is the one of its URL, not the browser's (GH-4669, tests/e2e/locale-urls.spec.ts)
 const GERMAN = { 'Accept-Language': 'de-DE,de;q=0.9' }
 
 test.describe('the files', () => {
@@ -47,11 +47,11 @@ test.describe('the files', () => {
 
 test.describe('the shell', () => {
   test('carries the title, description, canonical link and social tags of the path, without a script', async ({ request }) => {
-    const html = await (await request.get('/about', { headers: GERMAN })).text()
+    const html = await (await request.get('/de/about', { headers: GERMAN })).text()
 
     expect(html).toContain('<title>Über uns - Wetterdienst</title>')
     expect(html).toMatch(/<meta name="description" content="[^"]+">/)
-    expect(html).toContain(`href="${HOST}/about"`)
+    expect(html).toContain(`href="${HOST}/de/about"`)
     expect(html).toContain('<meta property="og:title" content="Über uns - Wetterdienst">')
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">')
     expect(html).toContain(`<meta property="og:image" content="${HOST}/og-image.png">`)
@@ -288,17 +288,18 @@ test.describe('the pages of the providers', () => {
   test('has a title, a description, a canonical link and a sitemap entry of its own for every provider', async ({ request }) => {
     const { providers } = await (await request.get('/api/providers')).json() as { providers: { provider: string, name_english: string }[] }
     const sitemap = await (await request.get('/sitemap.xml')).text()
-    const home = await (await request.get('/', { headers: GERMAN })).text()
+    const home = await (await request.get('/de')).text()
     expect(providers.length).toBeGreaterThan(0)
 
     for (const { provider, name_english: name } of providers) {
       expect(sitemap, provider).toContain(`<loc>${HOST}/providers/${provider}</loc>`)
-      const response = await request.get(`/providers/${provider}`, { headers: GERMAN })
+      expect(sitemap, provider).toContain(`<loc>${HOST}/de/providers/${provider}</loc>`)
+      const response = await request.get(`/de/providers/${provider}`)
       expect(response.status(), provider).toBe(200)
       const html = await response.text()
       expect(html, provider).toContain(`<title>${escape(name)} - Wetterdienst</title>`)
-      expect(html, provider).toContain(`rel="canonical" href="${HOST}/providers/${provider}">`)
-      expect(html, provider).toContain(`<meta property="og:url" content="${HOST}/providers/${provider}">`)
+      expect(html, provider).toContain(`rel="canonical" href="${HOST}/de/providers/${provider}">`)
+      expect(html, provider).toContain(`<meta property="og:url" content="${HOST}/de/providers/${provider}">`)
       expect(html, provider).toContain(`<meta property="og:title" content="${escape(name)} - Wetterdienst">`)
       expect(html, provider).toMatch(new RegExp(`<meta name="description" content="${pattern(escape(name))} \\([^"]+\\) bei Wetterdienst: [^"]+">`))
       // none of them is the home page's head
@@ -307,7 +308,7 @@ test.describe('the pages of the providers', () => {
   })
 
   test('says its sentence in English where the visitor asks for it', async ({ request }) => {
-    const html = await (await request.get('/providers/dwd', { headers: { cookie: 'wd_lang=en' } })).text()
+    const html = await (await request.get('/providers/dwd', { headers: GERMAN })).text()
 
     expect(html).toMatch(/<meta name="description" content="[^"]+ \([^"]+\) on Wetterdienst: [^"]+, with licence and credit line\./)
     expect(html).toMatch(/<html\s+lang="en"/)
