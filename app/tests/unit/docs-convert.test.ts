@@ -216,8 +216,8 @@ describe('convertMyst', () => {
   })
 
   it('serves the images of docs/assets itself, and the README\'s copies of them for GitHub too', () => {
-    const result = convertMyst('![a](../assets/summary.png)\n\n<img src="https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/readme-stripes.png" alt="x"/>\n\n![e](https://example.org/e.png)\n', base)
-    expect(result.body).toBe('![a](/_doc-assets/summary.png)\n\n<img src="/_doc-assets/readme-stripes.png" alt="x"/>\n\n[e](https://example.org/e.png)\n')
+    const result = convertMyst('![a](../assets/summary.png)\n\n<img src="https://raw.githubusercontent.com/earthobservations/wetterdienst/main/docs/assets/interpolation.png" alt="x"/>\n\n![e](https://example.org/e.png)\n', base)
+    expect(result.body).toBe('![a](/_doc-assets/summary.png)\n\n<img src="/_doc-assets/interpolation.png" alt="x"/>\n\n[e](https://example.org/e.png)\n')
   })
 
   it('loads no image of another host: a badge is its alt text, a lone image a link', () => {

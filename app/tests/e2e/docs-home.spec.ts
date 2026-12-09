@@ -23,6 +23,19 @@ test.describe('the home of the documentation', () => {
     expect((await page.request.get('/docs.md')).status()).toBe(200)
   })
 
+  test('shows the live climate stripes from the origin it is on, while the Markdown keeps the hosted address (GH-4586)', async ({ page, baseURL }) => {
+    const asked = page.waitForRequest(request => request.url().includes('/stripes.svg?station=02290&start_year=1781'))
+    await page.goto('/docs')
+
+    const picture = page.getByRole('img', { name: /^Warming stripes for Hohenpeißenberg/ })
+    await expect(picture).toHaveAttribute('src', '/stripes.svg?station=02290&start_year=1781')
+    expect(new URL((await asked).url()).origin).toBe(new URL(baseURL!).origin)
+    // `/docs.md` is what "Copy page" and llms.txt hand out: the address is the hosted instance's, for a reader of a file elsewhere
+    const markdown = await (await page.request.get('/docs.md')).text()
+    expect(markdown).toContain('](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)')
+    expect(markdown).not.toContain('](/stripes.svg')
+  })
+
   test('links to the REST API reference, which stays a page of the server', async ({ page }) => {
     await page.goto('/docs')
     await page.getByTestId('docs-rest-reference').click()
@@ -154,7 +167,7 @@ test.describe('the sidebar of the documentation', () => {
     await expect(nav.getByRole('link', { name: 'Providers at a glance', exact: true })).toHaveAttribute('href', '/docs/data/overview')
   })
 
-  test('opens a group the reader asks for, and the group of the page the reader goes to', async ({ page }) => {
+  test('opens a group the reader asks for, and keeps it open (the sidebar is kept from page to page, GH-4653)', async ({ page }) => {
     await page.goto('/docs')
     const nav = page.locator(SIDEBAR)
 
@@ -165,14 +178,28 @@ test.describe('the sidebar of the documentation', () => {
     await nav.getByRole('link', { name: 'REST API', exact: true }).click()
 
     await expect(page).toHaveURL(/\/docs\/usage\/restapi$/)
+    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
-    await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'false')
-    // a page of another group, by a link of the sidebar
+    await expect(nav.getByRole('button', { name: 'Get started', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    // a page of another group, by a link of the sidebar: its group is opened by the reader, and the others stay as they were
     await nav.getByRole('button', { name: 'Run and fix', exact: true }).click()
     await nav.getByRole('link', { name: 'Docker', exact: true }).click()
     await expect(page).toHaveURL(/\/docs\/usage\/docker$/)
+    await expect(nav.getByRole('link', { name: 'Docker', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(nav.getByRole('button', { name: 'Run and fix', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('opens the group of a page reached by a link of another page, which the sidebar did not show', async ({ page }) => {
+    await page.goto('/docs')
+    const nav = page.locator(SIDEBAR)
     await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'false')
+
+    await page.getByRole('main').getByRole('link', { name: 'REST API', exact: true }).first().click()
+
+    await expect(page).toHaveURL(/\/docs\/usage\/restapi$/)
+    await expect(nav.getByRole('button', { name: 'Reference', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(nav.getByRole('link', { name: 'REST API', exact: true })).toHaveAttribute('aria-current', 'page')
   })
 
   test('has previous and next links that follow the walk of the toctrees, page after page, by the links', async ({ page }) => {

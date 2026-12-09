@@ -22,7 +22,7 @@
 import { MOVED_PAGES } from './docs-moved'
 
 /** The images of `docs/assets` that Sphinx published (`_images/` and `_static/`), which the app serves at `/_doc-assets/` */
-export const DOC_IMAGES: readonly string[] = ['interpolation.png', 'readme-stripes.png', 'summary.png', 'icon.svg']
+export const DOC_IMAGES: readonly string[] = ['interpolation.png', 'summary.png', 'icon.svg']
 
 const HOME = '/docs'
 
