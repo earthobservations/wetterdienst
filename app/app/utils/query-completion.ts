@@ -1,6 +1,6 @@
 import type { QueryCatalog, QueryDataset, TableShape } from './query-catalog'
 import type { ListedStation } from './query-planner'
-import { LONG_PART, NAME_ROOT, networkKey, STATIONS_COLUMNS, STATIONS_TABLE, VALUES_COLUMNS, WIDE_KEY_COLUMNS } from './query-catalog'
+import { defaultDataset, LONG_PART, NAME_ROOT, networkKey, STATIONS_COLUMNS, STATIONS_TABLE, VALUES_COLUMNS, WIDE_KEY_COLUMNS } from './query-catalog'
 
 // What the editor of the Query page offers at the cursor (GH-4554), as plain data, so that it is tested without an editor:
 //
@@ -12,7 +12,9 @@ import { LONG_PART, NAME_ROOT, networkKey, STATIONS_COLUMNS, STATIONS_TABLE, VAL
 // - after `parameter =`, `parameter IN (` and `parameter LIKE`, inside a string, the parameters of the datasets the query reads, each
 //   with its unit and the glossary's words about it;
 // - after `name =`, `name IN (` and the like, inside a string, the names of the stations of the networks the query reads (and, for
-//   `station_id`, their ids with the names).
+//   `station_id`, their ids with the names), as the lists of exactly the datasets the query reads of each network (GH-4702): the
+//   planner reads the same lists, so the names are those the query can return (as far as the text is read with regular expressions: a table in a comment or a string counts). A network the query reads only through its `stations`
+//   table has its default dataset's list, the one the planner takes that table for.
 //
 // The words of SQL (keywords, functions) are the editor's own. The text is as far as it has been typed, so it is read with regular
 // expressions, never parsed.
@@ -37,14 +39,20 @@ export interface Suggestions {
   options: Suggestion[]
   /** Whether these are all there is to offer here (a value in a string, a table, a column of an alias), the words of SQL not among them */
   exclusive: boolean
-  /** The networks whose datasets or stations would add to these: the editor reads them and asks again */
-  needs: { coverage: string[], stations: string[] }
+  /** What would add to these: the networks whose datasets, and the lists (of the datasets, by key) of a network's stations. The editor reads them and asks again */
+  needs: { coverage: string[], stations: StationListNeed[] }
+}
+
+export interface StationListNeed {
+  network: string
+  /** The keys of the datasets whose lists the suggestions need, at least one of which is not in hand (the lists are read once, so asking for the held ones too costs nothing) */
+  datasets: string[]
 }
 
 export interface CompletionModel {
   catalog: QueryCatalog
-  /** The stations of a network in hand (`provider.network`), undefined where they are not read */
-  stations: (key: string) => readonly ListedStation[] | undefined
+  /** The stations of the lists of these datasets of a network (`provider.network`) in hand, undefined where one of the lists is not read: never the stations of other datasets' lists */
+  stations: (key: string, datasets: readonly string[]) => readonly ListedStation[] | undefined
 }
 
 interface TableUse {
@@ -86,6 +94,26 @@ function datasetsRead(uses: readonly TableUse[], catalog: QueryCatalog): QueryDa
   return uses.filter(use => use.shape === 'long').flatMap(use => catalog[use.network]?.datasets?.filter(dataset => dataset.key.toLowerCase() === use.table) ?? [])
 }
 
+/**
+ * The datasets whose lists are the stations of a network for this query, as the planner reads them (`stationDatasets` of `planQuery`):
+ * those of the long and wide tables the query names of it, or, where it names none, the default dataset's, which the `stations` table
+ * stands for. Null where the network's datasets are not read yet (asked for in `needs.coverage`).
+ */
+function listsOf(network: string, uses: readonly TableUse[], catalog: QueryCatalog, needs: Suggestions['needs']): string[] | null {
+  const datasets = catalog[network]?.datasets
+  if (datasets === null) {
+    needs.coverage.push(network)
+    return null
+  }
+  if (!datasets)
+    return []
+  const named = uses.filter(use => use.network === network && use.shape !== 'stations')
+  if (!named.length)
+    return defaultDataset(datasets) ? [defaultDataset(datasets)!.key] : []
+  // a table that names no dataset of the network (a mistyped name) is read for nothing
+  return datasets.filter(dataset => named.some(use => use.table === dataset.key.toLowerCase())).map(dataset => dataset.key)
+}
+
 const KEYWORD_BEFORE = /\b(?:FROM|JOIN)\s+$/i
 
 /** Suggestions at `cursor` of `text`, or null where there is nothing of the page's to offer */
@@ -121,9 +149,12 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
     const networks = [...new Set(uses.map(use => use.network))]
     const options: Suggestion[] = []
     for (const key of networks) {
-      const list = model.stations(key)
+      const datasets = listsOf(key, uses, model.catalog, needs)
+      if (!datasets?.length)
+        continue
+      const list = model.stations(key, datasets)
       if (!list) {
-        needs.stations.push(key)
+        needs.stations.push({ network: key, datasets })
         continue
       }
       for (const station of list) {

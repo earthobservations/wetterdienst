@@ -44,6 +44,12 @@ Types of changes:
 
 ### Fixed
 
+- `[Query]` The station names, ids and regions the editor offers inside `name = '…'`,
+  `station_id = '…'` and `region = '…'` now come from the lists of exactly the datasets the query
+  reads of each network, not from the network's default dataset or whatever list was read before:
+  change the `FROM` to another dataset and the names follow it once its list has arrived, with no
+  names of another dataset offered meanwhile. A query that reads only a network's `stations` table
+  still gets its default dataset's list (GH-4702).
 - `[Docs]` Choosing a page of the documentation in the sidebar by keyboard no longer drops the
   focus: the sidebar stays in place from page to page, with the groups you opened and where you
   scrolled it to, and the new page's heading takes the focus (the browser's back and forward
