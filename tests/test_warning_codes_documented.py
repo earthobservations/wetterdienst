@@ -61,8 +61,11 @@ def _code_of(node: ast.expr, constants: dict[str, str]) -> str | None:
     return None
 
 
-def _forwarded(argument: ast.expr | None) -> bool:
+def _forwarded(argument: ast.expr | None, *, in_code_parameter: bool) -> bool:
     """Tell whether a code is passed on, not spelled: a parameter named `code`, or a member of another warning.
+
+    `in_code_parameter` is whether the call is inside a function that has a parameter `code`: a variable of that name
+    elsewhere is a code spelled in the module, which is read.
 
     A helper that records the warning it is given (`warn_response` calls `record_response_warning(code, ...)`, the
     station search puts the `warning["code"]` of a warning it was handed into the answer) spells no code: the code is
@@ -70,7 +73,7 @@ def _forwarded(argument: ast.expr | None) -> bool:
     """
     if isinstance(argument, ast.Subscript):
         return isinstance(argument.slice, ast.Constant) and argument.slice.value == "code"
-    return isinstance(argument, ast.Name) and argument.id == "code"
+    return in_code_parameter and isinstance(argument, ast.Name) and argument.id == "code"
 
 
 def _code_argument(node: ast.AST) -> tuple[bool, ast.expr | None]:
@@ -108,6 +111,13 @@ def codes_in(trees: list[ast.Module]) -> tuple[set[str], list[int]]:
     codes: set[str] = set()
     unread: list[int] = []
     for tree in trees:
+        takes_code = {
+            id(inner)
+            for function in ast.walk(tree)
+            if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and any(arg.arg == "code" for arg in [*function.args.args, *function.args.kwonlyargs])
+            for inner in ast.walk(function)
+        }
         for node in ast.walk(tree):
             made, argument = _code_argument(node)
             if not made:
@@ -116,7 +126,7 @@ def codes_in(trees: list[ast.Module]) -> tuple[set[str], list[int]]:
                 isinstance(node, ast.Call)
                 and getattr(node.func, "id", getattr(node.func, "attr", None)) in _CODE_ARGUMENT
             )
-            if not strict and _forwarded(argument):
+            if not strict and _forwarded(argument, in_code_parameter=id(node) in takes_code):
                 continue
             code = _code_of(argument, constants) if argument is not None else None
             if code is None:
@@ -207,7 +217,9 @@ def test_the_warnings_page_asks_for_the_codes_and_the_pages_that_explain_warning
         assert "(warnings.md)" in (docs / page).read_text(encoding="utf-8"), f"{page} links to the page of the codes"
     start = (docs.parent / "index.md").read_text(encoding="utf-8")
     assert "(usage/warnings.md)" in start
-    assert re.search(r":caption: Reference\n(?:.*\n)*?usage/warnings\.md\n", start), "it is in the Reference group"
+    assert re.search(r":caption: Reference\n(?:(?!```).*\n)*?usage/warnings\.md\n", start), (
+        "it is in the Reference group"
+    )
 
 
 # the scan reads every form a code is spelled in
@@ -245,6 +257,8 @@ def test_the_scan_leaves_a_code_that_is_passed_on_to_where_it_is_spelled() -> No
     assert codes_in([ast.parse('{"code": "no-warning-here", "name": "m"}')]) == (set(), [])
     # a code that is computed where a warning is made by hand is one the scan cannot read
     assert codes_in([ast.parse('record_response_warning(make_code(), "m")')]) == (set(), [1])
+    # a variable of the name `code` outside a function that takes one is spelled in the module
+    assert codes_in([ast.parse('code = "spelled-here"\nrecord_response_warning(code, "m")')]) == ({"spelled-here"}, [])
     # a code looked up in a table is computed, not passed on from another warning
     assert codes_in([ast.parse('record_response_warning(CODES[kind], "m")')]) == (set(), [1])
     # the strict calls do not let a forwarded code through

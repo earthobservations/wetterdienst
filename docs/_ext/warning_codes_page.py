@@ -5,8 +5,8 @@
 The ``warning-codes`` directive of that page is the text of ``warning_codes_markdown``, made from the registry of
 ``wetterdienst.util.warning_codes``: a heading of level 2 for each group, and under it a heading of level 3 for each code,
 whose text is the code, so that the page gives it the anchor ``#<code>`` (``#timeout-partial``) that a link, a message of an
-answer or a search can name. A test holds the registry to the codes the library tells (``tests/test_warning_codes_documented.py``),
-so the page says what the code does.
+answer or a search can name. A test holds the registry to the codes the library tells (``tests/test_warning_codes_documented.py``): the set of
+codes, not the words of an entry, which are written from the place that tells the code.
 
 The generator of the app's pages (``docs/_gen/generate.py``) writes it to ``.docs-generated/``; nothing generated is committed.
 """

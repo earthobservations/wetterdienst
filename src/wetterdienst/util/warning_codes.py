@@ -3,9 +3,10 @@
 """The warning codes of an answer, each with what it means and what to do about it (GH-3419).
 
 An answer's `metadata.warnings` name what it is missing, or what a caller should read twice, by a `code` that stays
-(`util/response_warnings.py`). This is the list of those codes: the page `docs/usage/warnings.md` is written from it by
-`uv run poe docs:generate`, with one anchor for each code, and `tests/test_warning_codes_documented.py` holds it to the
-code in both directions: a code that is told and has no entry fails, and so does an entry no code tells.
+(`util/response_warnings.py`). This is the list of those codes: `uv run poe docs:generate` writes the entries of the
+page `docs/usage/warnings.md` from it (its `warning-codes` directive), with one anchor for each code, and
+`tests/test_warning_codes_documented.py` holds it to the code in both directions: a code that is told and has no
+entry fails, and so does an entry no code tells.
 
 The errors of the REST API are not here. They are problems with a `type` of their own and a status
 (`ui/problems.py`, `PROBLEMS`), which `docs/usage/restapi.md` lists and its own test holds.
@@ -111,7 +112,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "a station that the product (DWD DMO's, or MOSMIX-L) does not cover, so its runs are `[]`.",
         "Check the id: `stations` lists the stations of the network, and `station-ids` finds the networks that "
         "have a WMO, WIGOS or ICAO id.",
-        "Every request that selects stations by id, and `issues`.",
+        "Every request that selects stations by id, and `issues`. Not `interpolate` or `summarize` at a station, "
+        "where an unknown id is an error.",
         see=(("Find a station by id", "usage/station_ids.md"),),
     ),
     WarningCode(
@@ -142,8 +144,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "stations",
         "The walk of a `values` or `statistics` request ran to its end and read no station, so the answer has no "
         "rows. Every station of the selection was left out because its station list begins after the window, or the "
-        "selection holds no station: a name, a bounding box, a distance or a region that matches none. The request "
-        "did not fail.",
+        "selection holds no station: a name, a bounding box, a distance, a region, an SQL filter (command line and "
+        "library) or a network list that matches or holds none. The request did not fail.",
         "Read the message: it names the stations and says whether the window or the selection is the cause. Move "
         "the window, or change the selection.",
         "`values` and `statistics`. Not told where `stations-outside-window`, `unknown-station`, "
@@ -161,10 +163,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "positions-unavailable",
         "stations",
-        "A search by place (`rank`, `distance` or a bounding box), or `interpolate` or `summarize` by a point, is "
-        "answered empty because the source gives the stations of the network, or of the dataset, no position. That "
-        "is `dwd/pollen`, and `monthly/climate_correction_factor` of `dwd/derived`. No station is near or far; the "
-        "data has no place.",
+        "A search by place (`rank`, `distance` or a bounding box), or `interpolate` or `summarize` by a point, finds "
+        "no station of a network or dataset whose source gives its stations no position: `dwd/pollen`, and "
+        "`monthly/climate_correction_factor` of `dwd/derived`. No station is near or far; the data has no place. "
+        "The stations of the other datasets of the request are found.",
         "Find the stations by `name`, or by id (`stations`); `monthly/climate_correction_factor` has no station "
         "names, so by id only.",
         "Searches by place and estimates by a point on those networks. A search by name or id, and the whole list, "
@@ -215,7 +217,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`pressure_air_site` of `chmi/observation` after 2024), so there are no values of it from the first of them "
         "on. The message says what the source publishes instead.",
         "Shorten the window to the years the source publishes.",
-        "`values` and `statistics` of `chmi/observation`.",
+        "`values`, `statistics`, `interpolate` and `summarize` of `chmi/observation`.",
     ),
     WarningCode(
         "period-not-published",
@@ -236,9 +238,11 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "deprecated-parameter",
         "parameters",
-        "The request used the old name of a parameter that was renamed. The name is accepted as an alias. The "
-        "message gives the new name, the release that renamed it, and the earliest release that may remove the "
-        "alias: an alias lasts at least two minor releases and is removed only in a major release.",
+        "The request used the old name of a parameter that was renamed, which is accepted as an alias. The message "
+        "gives the new name, the release that renamed it, and the earliest release that may remove the alias: an "
+        "alias lasts at least two minor releases and is removed only in a major release. No alias is declared "
+        "today: a name renamed before 1.0 is refused with an error that names the new one, so this warning begins "
+        "with the first rename after 1.0.",
         "Use the new name. A REST answer carries the `Deprecation` header as well, and Python a `DeprecationWarning`.",
         "Every request that names a parameter.",
         see=(("Parameter names", "usage/compatibility.md#parameter-names-units-and-timestamps"),),
@@ -249,12 +253,15 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "source",
         "The answer may be missing values for want of a file the provider let go: a download that failed or was "
         "refused, a file withdrawn since the listing, an error page or an empty body answered in its place, a file "
-        "that would not parse, or a directory found empty. There is one warning for the request, with the stations "
-        "whose file was let go (the first ten) and the datasets read at them. For `dwd/observation` and "
-        "`dwd/derived` it is also told, without stations, for a directory of the source that is missing, empty or "
-        "lists no description of its stations while the stations were looked up.",
+        "that would not parse, a file that holds nothing of the station (`dwd/pollen`, `dwd/uvi`), or a directory "
+        "found empty. The walk of values tells one warning for the request, with the stations whose file was let go "
+        "(the first ten) and the datasets read at them. For `dwd/observation` and `dwd/derived` it is also told, "
+        "without stations and once for each directory, for a directory of the source that is missing, empty or "
+        "lists no description of its stations while the stations were looked up, or in `history`. `dwd/road` tells "
+        "it, without stations, for a group report withdrawn since it was listed.",
         "For a failed download, a withdrawn file, an error page or an empty directory, try again later. For a "
-        "refused download and a file that would not parse retrying will not help: report it to the provider.",
+        "refused download, a file that would not parse and a file with no forecast of the station retrying will not "
+        "help: report it to the provider.",
         "`values`, `statistics` and `history`, for the providers that tell the walk of a file they let go (they are "
         "listed in the response metadata), and, for `dwd/observation` and `dwd/derived`, the lookup of the stations "
         "of any request. Not for each station of `interpolate` and `summarize`: `source-data-left-out`.",
@@ -277,7 +284,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "The answer leaves them out, since a value of another window would be wrong under the parameter's name: "
         "`metno/frost` keeps more than one series of the daily and monthly precipitation, temperature extremes and "
         "means, and `metoffice/observation` has days with only one of the two 12 hour windows its daily temperature "
-        "needs. It carries `parameter` and the first ten stations; the message gives the dates at each station.",
+        "needs. It carries `parameter` and the first ten stations; the message gives the number of dates at each "
+        "station.",
         "Nothing is missing, so there is nothing to retry.",
         "`values` and `statistics` of `metno/frost` and `metoffice/observation`, once for each parameter.",
     ),
@@ -338,12 +346,13 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "answer-truncated",
         "size",
-        "An MCP tool's answer was cut to 40,000 characters. The message says how many rows are in the answer, the "
-        "range they cover and how to ask for the rest: the `timestamp` to ask for next where the rows are cut by "
-        "time, otherwise a narrower request.",
+        "An MCP tool's answer was cut to 40,000 characters. The message says how much is in the answer (rows, "
+        "entries, warnings or cells, as the tool cuts), the range it covers and how to ask for the rest: the "
+        "`timestamp` to ask for next where the rows are cut by time, otherwise a narrower request.",
         "Ask for the rest as the message says, or narrow the request.",
-        "An MCP tool's answer only: the REST API, the command line and Python answer all of it. A CSV carries the "
-        "message as the header `X-Wetterdienst-Truncated`.",
+        "An MCP tool's answer only: the REST API, the command line and Python answer all of it. A tool's CSV has the "
+        "message in the sentence of the result (`Truncated:`). A tool's JSON `glossary` has it in the `description` "
+        "of its first entry, since the answer is a bare list.",
         see=(("The size of an answer", "usage/mcp.md#the-size-of-an-answer"),),
     ),
     WarningCode(
@@ -354,8 +363,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "The message names the `timestamp` window of those rows.",
         "To have the hours before now, ask for that `timestamp` window, or for a run by its `issue`.",
         "An MCP tool's `values` answer for a forecast network, without a `timestamp` or with whole days around now. "
-        "The REST API, the command line and Python answer the whole run. A CSV carries the message as the header "
-        "`X-Wetterdienst-Forecast-From-Now`.",
+        "The REST API, the command line and Python answer the whole run. A tool's CSV has the message in the "
+        "sentence of the result (`Forecast:`).",
         see=(("A forecast starts at now", "usage/mcp.md#a-forecast-starts-at-now"),),
     ),
     WarningCode(
@@ -392,7 +401,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "gaps-allowed",
         "statistics",
         "Groups of `statistics` lack values and are in the answer, or ranked, because `max_missing` allows it. "
-        "Their `complete` is true, which says no more than that `max_missing` values lack. The message gives how "
+        "Their `complete` is true, which says only that at most `max_missing` values lack. The message gives how "
         "many groups, the most one lacks and what all lack.",
         "Keep `max_missing` at 0 to rank only groups that have every value, or use `having=complete` with "
         "`max_missing` 0.",
@@ -448,9 +457,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "Read the cause it names. Where a file was let go, the advice is that of `file-skipped`: a failed download "
         "may be back later, a refused one or a file that would not parse will not change. Dates of another series "
         "and a window that had not closed are no missing data.",
-        "`interpolate` and `summarize`. The first three causes are told only for the providers that tell the walk of "
-        "a file they let go, so an estimate "
-        "without it is no proof that every file was read.",
+        "`interpolate` and `summarize`. A file let go is told only by the providers that report one (listed in the "
+        "response metadata), dates of another series only by `metno/frost` and `metoffice/observation`, a window "
+        "that had not closed only by `metno/frost` and `dmi/observation`: an estimate without the warning is no "
+        "proof that every file was read.",
         see=(("Response metadata", "usage/restapi.md#response-metadata"),),
     ),
     WarningCode(
