@@ -322,8 +322,8 @@ docs = [
 
 # The compiled ecCodes library for the test jobs, as a wheel. The `eccodes` wheels ask for it on Linux and macOS
 # (`eccodeslib; platform_system != "Windows"`), but the wheel for Windows, which carries its own, does not, and
-# uv takes one wheel's metadata for all of them: `uv.lock` has no `eccodeslib`, so `uv sync` left the jobs with
-# no library, and they installed one with `apt-get install libeccodes-dev` (~50 packages, GPU and MPI stacks
+# uv takes one wheel's metadata for all of them: the lock has `eccodeslib` for no extra, so `uv sync` left the
+# jobs with no library, and they installed one with `apt-get install libeccodes-dev` (~50 packages, GPU and MPI stacks
 # among them, from a mirror that stalled for 40 minutes) or `brew install eccodes` (GH-4678). Not in `dev`: the
 # wheels exist for manylinux_2_28 and macOS 15 and newer only, and `uv sync` would fail on any other
 # contributor's machine; one who has a library of their own needs nothing from here. `findlibs` loads the
