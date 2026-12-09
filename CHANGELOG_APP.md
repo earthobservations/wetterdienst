@@ -61,6 +61,15 @@ Types of changes:
   The network says so instead, in all 11 languages; a network with its credentials configured, or
   one that needs none, links as before (GH-4647)
 
+### Fixed
+
+- `[Query]` A date or timestamp in a condition on `timestamp` that does not exist (`'2002-08-32'`,
+  `'2023-02-29'`, month 13, hour 25, minute 61; also `'2002-8-32'` and with spaces in front) is
+  named with the reason ("'2002-08-32' is not a date: August has 31 days."), in the page's
+  language, where the query was told to have "no time window". Every failure that leaves no plan
+  (unreadable SQL, an invalid query, the engine failing to start, a refusal before planning) now
+  says "No plan was made for this query" in the plan area, not "Run or plan a query" (GH-4677)
+
 ## [0.62.0] - 2026-12-08
 
 Paired with backend 0.204.0, which it needs for the Heavy-rainfall tool's choice of KOSTRA version

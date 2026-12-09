@@ -3,7 +3,7 @@ import type { SqlToken } from './query-sql'
 import type { RowLimits } from './row-window'
 import { defaultDataset, engineTable, LONG_PART, NAME_ROOT, nearest, networkKey, STATIONS_COLUMNS, STATIONS_TABLE, VALUES_COLUMNS, wideColumns, writtenName } from './query-catalog'
 import { aboutRows, estimateRows } from './row-window'
-import { timestampDate } from './timestamp'
+import { timestampDate, timestampFault } from './timestamp'
 
 // From a query to the REST requests it needs (GH-4554). Pure: the page hands in the query as `utils/query-sql.ts` read it,
 // the catalogue of what can be named, and later the station lists, and gets back what to ask the server for, what is sent and what
@@ -40,6 +40,14 @@ export type RefusalCode
     | 'no-window'
     | 'window-open-start'
     | 'window-empty'
+    | 'invalid-month'
+    | 'invalid-day'
+    | 'invalid-day-zero'
+    | 'invalid-day-february'
+    | 'invalid-hour'
+    | 'invalid-hour-24'
+    | 'invalid-minute'
+    | 'invalid-second'
     | 'no-stations-match'
     | 'unknown-parameter'
     | 'too-many-stations'
@@ -186,6 +194,40 @@ function constant(node: Ast): string | number | undefined {
 /** The casts that apply a text's offset: with no ICU, DuckDB reads these two as the UTC moment, the others as the wall clock of the text */
 const UTC_CASTS = new Set(['TIMESTAMPTZ', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP_NS'])
 
+const MOMENT_CASTS = ['DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP_MS', 'TIMESTAMP_S', 'TIMESTAMP_NS']
+
+/**
+ * Throws {@link QueryRefused} for a text (or a cast of a text to a date or a timestamp) that is written as a date or a timestamp and
+ * names none: `'2002-08-32'`, `'2023-02-29'`, `'2002-13-01'`, `'2002-08-09 25:00:00'`. {@link dayOf} cannot read it, and the condition
+ * it is in would be dropped and the query told to have no window, which it has; DuckDB refuses the same text, but only when it runs the
+ * query, after the values are fetched. Anything else {@link dayOf} cannot read (`'last week'`, a computed value) is left to DuckDB.
+ */
+function refuseInvalidMoment(node: Ast): void {
+  const cast = isNode(node) && node.class === 'CAST' && MOMENT_CASTS.includes(node.cast_type?.id)
+  const text = constant(cast ? node.child : node)
+  if (typeof text !== 'string')
+    return
+  const fault = timestampFault(text, cast && node.cast_type.id === 'DATE')
+  if (!fault)
+    return
+  switch (fault.part) {
+    case 'month':
+      throw new QueryRefused('invalid-month', { literal: text, month: fault.month })
+    case 'day':
+      if (fault.day === 0)
+        throw new QueryRefused('invalid-day-zero', { literal: text })
+      // 29 February depends on the year, so the year is told with it
+      throw new QueryRefused(fault.month === 2 ? 'invalid-day-february' : 'invalid-day', { literal: text, year: fault.year, month: fault.month, days: fault.days })
+    case 'hour':
+      // 24 is read as the end of the day, as 24:00:00 and no other time of it
+      throw fault.hour === 24 ? new QueryRefused('invalid-hour-24', { literal: text }) : new QueryRefused('invalid-hour', { literal: text, hour: fault.hour })
+    case 'minute':
+      throw new QueryRefused('invalid-minute', { literal: text, minute: fault.minute })
+    case 'second':
+      throw new QueryRefused('invalid-second', { literal: text, second: fault.second })
+  }
+}
+
 /**
  * A day (`2020-01-31`) from a text or a cast of a text to a date or a timestamp, or undefined. A text and the casts to DATE,
  * TIMESTAMP, TIMESTAMP_S and TIMESTAMP_MS name the day the text writes, whatever offset follows (this build has no ICU, so DuckDB reads
@@ -195,7 +237,7 @@ const UTC_CASTS = new Set(['TIMESTAMPTZ', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP
 function dayOf(node: Ast): string | undefined {
   let text: unknown
   let utc = false
-  if (isNode(node) && node.class === 'CAST' && ['DATE', 'TIMESTAMP', 'TIMESTAMPTZ', 'TIMESTAMP_WITH_TIME_ZONE', 'TIMESTAMP_MS', 'TIMESTAMP_S', 'TIMESTAMP_NS'].includes(node.cast_type?.id)) {
+  if (isNode(node) && node.class === 'CAST' && MOMENT_CASTS.includes(node.cast_type?.id)) {
     text = constant(node.child)
     utc = UTC_CASTS.has(node.cast_type.id)
   }
@@ -488,6 +530,8 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
           const [target, value] = left ? [left, constant(expr.right)] : right ? [right, constant(expr.left)] : [null, undefined]
           if (!target)
             return expr.type === 'COMPARE_EQUAL' ? yearOf(expr) : null
+          if (target.column === 'timestamp')
+            refuseInvalidMoment(left ? expr.right : expr.left)
           if (target.column === 'timestamp' && expr.type === 'COMPARE_EQUAL')
             return windowOf(target, dayOf(left ? expr.right : expr.left), dayOf(left ? expr.right : expr.left))
           return value !== undefined ? textTest(target, { op: 'in', values: [value], negate: expr.type === 'COMPARE_NOTEQUAL' }) : null
@@ -497,6 +541,8 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
           const target = column(expr.children?.[0])
           if (!target)
             return null
+          if (target.column === 'timestamp')
+            expr.children.slice(1).forEach(refuseInvalidMoment)
           const values = expr.children.slice(1).map(constant)
           if (values.includes(undefined))
             return null
@@ -512,8 +558,11 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
           const target = column(expr.input)
           if (!target)
             return yearOf(expr)
-          if (target.column === 'timestamp')
+          if (target.column === 'timestamp') {
+            refuseInvalidMoment(expr.lower)
+            refuseInvalidMoment(expr.upper)
             return windowOf(target, dayOf(expr.lower), dayOf(expr.upper))
+          }
           const [low, high] = [constant(expr.lower), constant(expr.upper)]
           return typeof low === 'number' && typeof high === 'number' ? textTest(target, { op: 'between', low, high }) : null
         }
@@ -529,6 +578,7 @@ export function analyse(ast: Ast, catalog: QueryCatalog): Analysis {
           const op = left ? cmp : flipped
           const other = left ? expr.right : expr.left
           if (target.column === 'timestamp') {
+            refuseInvalidMoment(other)
             const day = dayOf(other)
             return op.startsWith('>') ? windowOf(target, day, null) : windowOf(target, null, day)
           }

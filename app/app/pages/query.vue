@@ -23,6 +23,7 @@ import { aboutRows } from '~/utils/row-window'
 // what the browser does by itself. The server is never sent SQL.
 
 const { t } = useI18n()
+const formatLanguage = useFormatLanguage()
 useHead({ title: () => t('queryPage.title') })
 
 const { catalog, ensureCoverage, ensureStations, stationsOf } = useQueryCatalog()
@@ -137,7 +138,9 @@ function describeFailure(value: Failure): string {
   switch (value.kind) {
     case 'refused': {
       const { suggestions, ...params } = value.refusal.params
-      return t(`queryPage.refusal.${value.refusal.code}`, { ...params, hint: suggestions ? t('queryPage.didYouMean', { names: String(suggestions) }) : '' })
+      // the month of a date that has no such day, by name, in the language of the page (`Intl` has the names, standing alone)
+      const monthName = typeof params.month === 'number' ? new Intl.DateTimeFormat(formatLanguage.value, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, params.month - 1, 1)) : ''
+      return t(`queryPage.refusal.${value.refusal.code}`, { ...params, monthName, hint: suggestions ? t('queryPage.didYouMean', { names: String(suggestions) }) : '' })
     }
     case 'invalid':
       return t(value.key, value.params ?? {})
@@ -159,7 +162,6 @@ function warningText(warning: { code: string, params: Record<string, string | nu
 
 const reasonText = (reason: string, columns: string[]) => t(`queryPage.local.${reason}`, { columns: columns.join(', ') })
 
-const formatLanguage = useFormatLanguage()
 const nf = computed(() => new Intl.NumberFormat(formatLanguage.value))
 const seconds = (ms: number) => (ms / 1000).toLocaleString(formatLanguage.value, { maximumFractionDigits: 1, minimumFractionDigits: 1 })
 
@@ -332,8 +334,8 @@ watch([view, result], async ([shown, answered]) => {
                   {{ phaseText }}
                 </span>
               </h3>
-              <p v-if="!plan" class="query-plan-empty" data-testid="query-plan-empty">
-                {{ t('queryPage.planEmpty') }}
+              <p v-if="!plan" class="query-plan-empty" :data-testid="failureText ? 'query-plan-none' : 'query-plan-empty'">
+                {{ failureText ? t('queryPage.planNone') : t('queryPage.planEmpty') }}
               </p>
               <div v-else class="query-steps">
                 <div class="query-step" data-testid="query-plan-stations">

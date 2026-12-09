@@ -194,6 +194,150 @@ describe('what is refused', () => {
   })
 })
 
+// A date or a timestamp that does not exist (GH-4677): the planner could not read it, dropped the condition and told the query it had no
+// window, which it had. DuckDB reads the same text and refuses it only when the query runs, after the values were fetched.
+describe('a date or a timestamp that does not exist', () => {
+  const FROM = `SELECT * FROM ${DAILY} WHERE station_id = '01975' AND `
+  const JOINED = `SELECT s.name, w.timestamp, w.value FROM ${DAILY} w JOIN ${STATIONS} s USING (station_id) WHERE s.name IN ('Dresden-Klotzsche', 'Magdeburg') AND `
+
+  it('is named, with why, for the query of the issue, and is not told as a missing window', async () => {
+    const sql = `SELECT s.name, w.timestamp, w.value
+FROM ${DAILY} w
+JOIN ${STATIONS} s USING (station_id)
+WHERE s.name IN ('Dresden-Klotzsche', 'Magdeburg', 'Zinnwald-Georgenfeld')
+  AND w.timestamp BETWEEN '2002-08-09' AND '2002-08-32'
+GROUP BY ALL
+ORDER BY s.name`
+    const error = await refusal(sql)
+    expect(error.code).toBe('invalid-day')
+    expect(error.params).toEqual({ literal: '2002-08-32', year: 2002, month: 8, days: 31 })
+  })
+
+  it.each([
+    ['a day past the end of the month', `timestamp BETWEEN '2002-08-09' AND '2002-08-32'`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['the 31st of a month of 30', `timestamp = '2002-04-31'`, 'invalid-day', { literal: '2002-04-31', year: 2002, month: 4, days: 30 }],
+    ['29 February of a year that is no leap year', `timestamp >= '2023-02-29'`, 'invalid-day-february', { literal: '2023-02-29', year: 2023, month: 2, days: 28 }],
+    ['29 February of a century that is no leap year', `timestamp >= '1900-02-29'`, 'invalid-day-february', { literal: '1900-02-29', year: 1900, month: 2, days: 28 }],
+    ['30 February of a leap year', `timestamp >= '2024-02-30'`, 'invalid-day-february', { literal: '2024-02-30', year: 2024, month: 2, days: 29 }],
+    ['month 13', `timestamp BETWEEN '2002-13-01' AND '2003-01-01'`, 'invalid-month', { literal: '2002-13-01', month: 13 }],
+    ['month 0', `timestamp >= '2002-00-10'`, 'invalid-month', { literal: '2002-00-10', month: 0 }],
+    ['day 0', `timestamp >= '2002-08-00'`, 'invalid-day-zero', { literal: '2002-08-00' }],
+    ['an hour of 25', `timestamp <= '2002-08-09 25:00:00'`, 'invalid-hour', { literal: '2002-08-09 25:00:00', hour: 25 }],
+    ['an hour of 24 that is not the end of the day, told in its own words', `timestamp <= '2002-08-09 24:30:00'`, 'invalid-hour-24', { literal: '2002-08-09 24:30:00' }],
+    ['an hour of 24 with a fraction of a second', `timestamp <= '2002-08-09 24:00:00.5'`, 'invalid-hour-24', { literal: '2002-08-09 24:00:00.5' }],
+    ['an hour of 24 whose seventh digit of fraction is not the end of the day either', `timestamp <= '2002-08-09 24:00:00.9999999'`, 'invalid-hour-24', { literal: '2002-08-09 24:00:00.9999999' }],
+    ['a month of one digit', `timestamp BETWEEN '2002-8-9' AND '2002-8-32'`, 'invalid-day', { literal: '2002-8-32', year: 2002, month: 8, days: 31 }],
+    ['month 13 of one digit for the day', `timestamp >= '2002-13-1'`, 'invalid-month', { literal: '2002-13-1', month: 13 }],
+    ['29 February of a year that is no leap year, of one digit for the month', `timestamp >= '2023-2-29'`, 'invalid-day-february', { literal: '2023-2-29', year: 2023, month: 2, days: 28 }],
+    ['a date with a space in front', `timestamp <= ' 2002-08-32'`, 'invalid-day', { literal: ' 2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a date with a newline in front', `timestamp <= '\n2002-08-32'`, 'invalid-day', { literal: '\n2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a date and a time with a space on both sides', `timestamp <= ' 2002-08-32 10:00:00 '`, 'invalid-day', { literal: ' 2002-08-32 10:00:00 ', year: 2002, month: 8, days: 31 }],
+    ['a time of one digit', `timestamp <= '2002-8-9 25:2:3'`, 'invalid-hour', { literal: '2002-8-9 25:2:3', hour: 25 }],
+    ['a date with a space after it, in a cast to DATE, which reads it', `timestamp >= CAST('2002-08-32 ' AS DATE)`, 'invalid-day', { literal: '2002-08-32 ', year: 2002, month: 8, days: 31 }],
+    ['a cast to TIMESTAMP_S', `timestamp >= CAST('2002-08-32' AS TIMESTAMP_S)`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a cast to TIMESTAMP_MS', `timestamp >= CAST('2023-02-29' AS TIMESTAMP_MS)`, 'invalid-day-february', { literal: '2023-02-29', year: 2023, month: 2, days: 28 }],
+    ['a cast to TIMESTAMP_NS', `timestamp >= CAST('2002-13-01' AS TIMESTAMP_NS)`, 'invalid-month', { literal: '2002-13-01', month: 13 }],
+    ['a cast to TIMESTAMP', `timestamp >= CAST('2002-08-09 25:00:00' AS TIMESTAMP)`, 'invalid-hour', { literal: '2002-08-09 25:00:00', hour: 25 }],
+    ['a minute of 61', `timestamp <= '2002-08-09 23:61:00'`, 'invalid-minute', { literal: '2002-08-09 23:61:00', minute: 61 }],
+    ['a second of 60', `timestamp <= '2002-08-09T23:59:60'`, 'invalid-second', { literal: '2002-08-09T23:59:60', second: 60 }],
+    ['a time on a day that does not exist, told by the day', `timestamp <= '2002-08-32 25:00:00'`, 'invalid-day', { literal: '2002-08-32 25:00:00', year: 2002, month: 8, days: 31 }],
+    ['an offset after a time that is no time', `timestamp <= '2002-08-09 25:00:00+01:00'`, 'invalid-hour', { literal: '2002-08-09 25:00:00+01:00', hour: 25 }],
+    ['a date on the left of the comparison', `'2002-08-32' < timestamp`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['the low end of a BETWEEN', `timestamp BETWEEN '2002-08-32' AND '2002-09-01'`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a date in a list', `timestamp IN ('2002-08-09', '2002-08-32')`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a date in a list that is left out', `timestamp NOT IN ('2002-08-32')`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a date that is compared for inequality', `timestamp <> '2002-08-32'`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a DATE literal', `timestamp >= DATE '2002-08-32'`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a cast to DATE', `timestamp >= CAST('2002-08-32' AS DATE)`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a TIMESTAMP literal', `timestamp >= TIMESTAMP '2002-08-09 25:00:00'`, 'invalid-hour', { literal: '2002-08-09 25:00:00', hour: 25 }],
+    ['a cast to TIMESTAMPTZ', `timestamp >= CAST('2002-08-09 23:61:00+01:00' AS TIMESTAMPTZ)`, 'invalid-minute', { literal: '2002-08-09 23:61:00+01:00', minute: 61 }],
+    ['a branch of an OR', `(timestamp >= '2002-08-32' OR timestamp < '2000-01-01')`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+    ['a window that is otherwise whole', `timestamp >= '2002-08-01' AND timestamp <= '2002-08-32'`, 'invalid-day', { literal: '2002-08-32', year: 2002, month: 8, days: 31 }],
+  ])('names the literal and why: %s', async (_name, condition, code, params) => {
+    const error = await refusal(`${FROM}${condition}`)
+    expect(error.code).toBe(code)
+    expect(error.params).toEqual(params)
+  })
+
+  it('is told before the stations are looked at: the stations are named by their names, whose list is not read', async () => {
+    const error = await refusal(`${JOINED}w.timestamp BETWEEN '2002-08-09' AND '2002-08-32'`, { lists: {} })
+    expect(error.code).toBe('invalid-day')
+  })
+
+  it('is told for a condition of the ON of a join', async () => {
+    const sql = `SELECT * FROM ${DAILY} w JOIN ${STATIONS} s ON s.station_id = w.station_id AND w.timestamp >= '2002-02-30' WHERE s.name = 'Potsdam'`
+    expect((await refusal(sql)).code).toBe('invalid-day-february')
+  })
+
+  it('is told in a subquery, where the query has a table of the providers', async () => {
+    const error = await refusal(`SELECT * FROM (SELECT * FROM ${DAILY} WHERE station_id = '01975' AND timestamp <= '2002-13-01') t`)
+    expect(error.code).toBe('invalid-month')
+  })
+
+  it('is told where it is the only thing the query is refused for, and where the stations are missing too', async () => {
+    expect((await refusal(`SELECT * FROM ${DAILY} WHERE timestamp BETWEEN '2002-08-09' AND '2002-08-32'`)).code).toBe('invalid-day')
+  })
+
+  it.each([
+    ['a leap day', `timestamp BETWEEN '2024-02-29' AND '2024-03-01'`, '2024-02-29', '2024-03-01'],
+    ['a leap day of a century that is one', `timestamp BETWEEN '2000-02-29' AND '2000-03-01'`, '2000-02-29', '2000-03-01'],
+    ['28 February of a year that is no leap year', `timestamp BETWEEN '1900-02-28' AND '1900-03-01'`, '1900-02-28', '1900-03-01'],
+    ['the 31st of a month of 31', `timestamp BETWEEN '2002-08-01' AND '2002-08-31'`, '2002-08-01', '2002-08-31'],
+    ['the 30th of a month of 30', `timestamp BETWEEN '2002-04-01' AND '2002-04-30'`, '2002-04-01', '2002-04-30'],
+    ['the last hour, minute and second', `timestamp BETWEEN '2002-08-09 00:00:00' AND '2002-08-09 23:59:59'`, '2002-08-09', '2002-08-09'],
+    ['a fraction of a second', `timestamp BETWEEN '2002-08-09 00:00:00.000' AND '2002-08-10 23:59:59.999999'`, '2002-08-09', '2002-08-10'],
+    ['a T between the date and the time', `timestamp BETWEEN '2002-08-09T00:00' AND '2002-08-09T12:30'`, '2002-08-09', '2002-08-09'],
+    ['a time with an offset', `timestamp BETWEEN '2020-01-01 22:00:00-05:00' AND '2020-01-02 10:00:00+01:00'`, '2020-01-01', '2020-01-02'],
+    ['a time with a Z', `timestamp BETWEEN '2020-01-01T00:00:00Z' AND '2020-01-31T23:59:59Z'`, '2020-01-01', '2020-01-31'],
+    ['a cast to DATE', `timestamp BETWEEN CAST('2024-02-29' AS DATE) AND DATE '2024-03-05'`, '2024-02-29', '2024-03-05'],
+    ['a cast to TIMESTAMPTZ, by the UTC day', `timestamp BETWEEN CAST('2020-01-01 22:00:00-05:00' AS TIMESTAMPTZ) AND '2020-01-31'`, '2020-01-02', '2020-01-31'],
+    ['a list of days', `timestamp IN ('2024-02-29', '2024-03-02')`, '2024-02-29', '2024-03-02'],
+    ['one day', `timestamp = '2024-02-29'`, '2024-02-29', '2024-02-29'],
+    ['a year', `year(timestamp) = 2024`, '2024-01-01', '2024-12-31'],
+  ])('plans %s as it did', async (_name, condition, start, end) => {
+    const { requests } = await plan(`${FROM}${condition}`)
+    expect(requests).toHaveLength(1)
+    expect(requests[0]!.window).toEqual({ start, end })
+    expect(requests[0]!.query.timestamp).toBe(`${start}/${end}`)
+  })
+
+  it.each([
+    ['a date that is written with one digit for the month and the day, which DuckDB reads', `timestamp BETWEEN '2002-8-1' AND '2002-8-31'`],
+    ['an offset of 25 hours, which DuckDB reads', `timestamp BETWEEN '2002-08-01 00:00:00+25:00' AND '2002-08-09'`],
+    ['a month and a day of one digit that exist, which the planner cannot read as a day either', `timestamp BETWEEN '2024-2-29' AND '2024-3-1'`],
+    ['a date with a space in front that exists', `timestamp BETWEEN ' 2024-02-29' AND '2024-03-01'`],
+    ['a time with a space after it that exists', `timestamp BETWEEN '2024-02-29 00:00:00 ' AND '2024-03-01 10:00:00 '`],
+    ['a time of one digit that exists', `timestamp BETWEEN '2024-02-29 0:0:0' AND '2024-03-01 1:2:3'`],
+    ['24:00:00 with a seventh digit of fraction, which the engine reads as the next midnight', `timestamp BETWEEN '2002-08-01' AND '2002-08-09 24:00:00.0000001'`],
+    ['a date with a space after it and no time, in a comparison, where the engine reads neither it nor its fault', `timestamp BETWEEN '2002-08-09' AND '2002-08-32 '`],
+    ['a tab after a time, which the engine does not read', `timestamp BETWEEN '2002-08-09' AND '2002-08-32 10:00:00\t'`],
+    ['a text that is no date', `timestamp BETWEEN 'last week' AND 'today'`],
+    ['a day and a month with no year', `timestamp BETWEEN '08-01' AND '08-09'`],
+  ])('leaves %s to the window check, as before: no window the planner can send', async (_name, condition) => {
+    const error = await refusal(`${FROM}${condition}`)
+    expect(['no-window', 'window-open-start']).toContain(error.code)
+  })
+
+  it('reads 24:00:00, the end of the day, which DuckDB reads, as no end: the window runs from its start to today, and says so', async () => {
+    const { requests, warnings } = await plan(`${FROM}timestamp >= '2002-08-01' AND timestamp <= '2002-08-09 24:00:00'`)
+    expect(requests[0]!.window!.start).toBe('2002-08-01')
+    expect(requests[0]!.window!.end).not.toBe('2002-08-09')
+    expect(warnings.map(warning => warning.code)).toEqual(['window-until-today'])
+  })
+
+  it('does not look at a date that is no condition on the time of a values table', async () => {
+    const { requests } = await plan(`SELECT * FROM ${DAILY} WHERE station_id = '01975' AND timestamp BETWEEN '2020-01-01' AND '2020-01-31' AND quality_flags <> '2002-08-32'`)
+    expect(requests).toHaveLength(1)
+    const stations = await plan(`SELECT * FROM ${STATIONS} WHERE name = '2002-08-32' OR region = '2023-02-29'`)
+    expect(stations.requests).toEqual([])
+  })
+
+  it('leaves a query with no condition on the time to the check of the window', async () => {
+    const error = await refusal(`${FROM}value > 3`)
+    expect(error.code).toBe('no-window')
+  })
+})
+
 describe('what is sent', () => {
   it('stations by their ids, with no list read', async () => {
     const sql = `SELECT * FROM ${DAILY} WHERE station_id IN ('01975', '03987') AND timestamp BETWEEN '2020-01-01' AND '2020-01-31'`

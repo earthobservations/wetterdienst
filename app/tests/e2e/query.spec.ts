@@ -152,6 +152,24 @@ test.describe('the query page on a wide screen', () => {
     expect(seen.values).toEqual([])
   })
 
+  test('names a date that does not exist, not a missing window, and has no plan that reads the station list only (GH-4677)', async ({ page, baseURL }) => {
+    const seen = await open(page, baseURL!)
+    await run(page, `SELECT s.name, w.timestamp, w.temperature_air_mean_2m
+FROM ${WIDE} w
+JOIN ${STATIONS} s USING (station_id)
+WHERE s.name IN ('Donaueschingen (Landeplatz)', 'Großenkneten')
+  AND w.timestamp BETWEEN '2002-08-09' AND '2002-08-32'
+GROUP BY ALL
+ORDER BY s.name`)
+    await expect(page.getByTestId('query-failure')).toContainText(`'2002-08-32' is not a date: August has 31 days.`)
+    await expect(page.getByTestId('query-failure')).not.toContainText('no time window')
+    await expect(page.getByTestId('query-plan-none')).toBeVisible()
+    await expect(page.getByTestId('query-plan-values')).toHaveCount(0)
+    await run(page, `SELECT * FROM ${WIDE} WHERE station_id = '00011' AND timestamp BETWEEN '2023-02-01' AND '2023-02-29'`)
+    await expect(page.getByTestId('query-failure')).toContainText(`'2023-02-29' is not a date: February 2023 has 28 days.`)
+    expect(seen.values).toEqual([])
+  })
+
   test('runs a station list query with no values asked for, and a condition the browser applies says so', async ({ page, baseURL }) => {
     const seen = await open(page, baseURL!)
     await run(page, `SELECT name, elevation FROM ${STATIONS} WHERE region = 'Bayern' ORDER BY name`)
