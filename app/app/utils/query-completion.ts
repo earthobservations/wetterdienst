@@ -45,7 +45,7 @@ export interface Suggestions {
 
 export interface StationListNeed {
   network: string
-  /** The keys of the datasets whose lists are not in hand */
+  /** The keys of the datasets whose lists the suggestions need, at least one of which is not in hand (the lists are read once, so asking for the held ones too costs nothing) */
   datasets: string[]
 }
 
