@@ -74,6 +74,7 @@ useRevealHash({ auto: true, fallback: id => page.value?.aliases?.[id] })
 // and to this page's heading where there is no such target. `preventScroll`: the router has scrolled the page to its top, to the anchor, or back to where
 // the reader was (the back button)
 const heading = ref<HTMLElement | null>(null)
+const pageRoot = ref<HTMLElement | null>(null)
 const arrivedFromAnotherPage = useState('docs:focus-heading', () => false)
 onMounted(async () => {
   if (!heading.value || !arrivedFromAnotherPage.value)
@@ -90,10 +91,15 @@ onMounted(async () => {
     }
     catch {}
     const other = page.value?.aliases?.[id]
-    const anchored = document.getElementById(id) ?? (other ? document.getElementById(other) : null)
-    if (anchored) {
-      if (!anchored.matches('a[href], button, input, select, textarea, summary, [tabindex]'))
+    // only what the page has (not the shell's `#content`, or the sidebar), and its header, which holds the buttons too, is its heading
+    const inPage = (wanted: string) => pageRoot.value?.querySelector<HTMLElement>(`[id="${CSS.escape(wanted)}"]`) ?? null
+    const anchored = inPage(id) ?? (other ? inPage(other) : null)
+    if (anchored && !anchored.contains(heading.value)) {
+      if (!anchored.matches('a[href], button, input, select, textarea, summary, [tabindex]')) {
+        // a heading of the text is no control: no ring, as for the page's own
         anchored.setAttribute('tabindex', '-1')
+        anchored.style.outline = 'none'
+      }
       target = anchored
     }
   }
@@ -142,7 +148,7 @@ async function copyMarkdown() {
 <template>
   <!-- the layout's grid (`layouts/docs.vue`) gives this page the 8 of its 10 columns that are not the sidebar's: the same grid again, of 8, so that the page and
        its table of contents have the widths they had beside the sidebar -->
-  <div v-if="page">
+  <div v-if="page" ref="pageRoot">
     <UPage :ui="{ root: 'lg:grid-cols-8', center: links.length ? 'lg:col-span-6' : 'lg:col-span-8' }">
       <!-- no description under the title: it is the first paragraph of the page, which the page repeats; it is for the meta tag and llms.txt -->
       <UPageHeader :id="titleId" :as="{ root: 'div', title: 'div' }" :ui="{ root: 'pb-6' }">

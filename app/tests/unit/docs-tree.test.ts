@@ -132,6 +132,7 @@ describe('all of docs/', () => {
       const home = readFileSync(join(root, '.docs-build', 'public', 'docs.md'), 'utf8')
       expect(home).not.toMatch(/https:\/\/(?:img\.shields\.io|codecov\.io|raw\.githubusercontent\.com|static\.pepy\.tech|zenodo\.org\/badge)/)
       // its picture is the app's live climate stripes, which the hosted instance loads from its own origin (GH-4586)
+      expect(home).toContain('![Warming stripes for Hohenpeißenberg')
       expect(home).toContain('](https://wetterdienst.eobs.org/stripes.svg?station=02290&start_year=1781)')
       expect(home).not.toContain('readme-stripes')
       expect(home).not.toContain('readthedocs.io')

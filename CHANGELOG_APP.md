@@ -20,9 +20,9 @@ Types of changes:
 
 - `[Docs]` The picture on the documentation's home is the live climate stripes of Hohenpeißenberg
   (`/stripes.svg`, 1781 to the last complete year) instead of a copy that stopped at 2025, so it
-  follows the data as the years end. The old address of the copy,
-  `/docs/_images/readme-stripes.png`, now leads to the documentation's home
-  (GH-4586).
+  follows the data as the years end. The copy is gone: its old address
+  `/docs/_images/readme-stripes.png` leads to the documentation's home, and
+  `/_doc-assets/readme-stripes.png` is a 404 (GH-4586).
 
 ### Fixed
 
