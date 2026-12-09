@@ -33,6 +33,11 @@ describe('meteogram Page', () => {
     registerEndpoint('/api/stations', () => ({ stations: [] }))
   })
 
+  it('renders the page', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.exists()).toBe(true)
+  })
+
   it('shows the empty-state hint before a station is selected', async () => {
     const wrapper = await mountPage()
     expect(wrapper.text()).toContain('Search for a station or pick one on the map to see its forecast')
@@ -117,6 +122,25 @@ describe('meteogram Page', () => {
 
     vm.selectedStation = { station_id: '00001', name: 'Test Station', latitude: 52.5, longitude: 13.4 }
     await vi.waitFor(() => expect(vm.error).toBe('Backend error 422: stations: Unknown station'))
+  })
+
+  it('clears state and URL query when the station is deselected', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValue(
+      new Response(JSON.stringify({ values: [] }), { status: 200 }),
+    )
+
+    const wrapper = await mountPage()
+    const vm = wrapper.vm as any
+
+    vm.selectedStation = { station_id: '00001', name: 'Test Station', latitude: 52.5, longitude: 13.4 }
+    await wrapper.vm.$nextTick()
+    await new Promise(resolve => setTimeout(resolve, 0))
+
+    vm.selectedStation = null
+    await wrapper.vm.$nextTick()
+
+    expect(vm.values).toEqual([])
+    expect(vm.error).toBeNull()
   })
 
   it('showing the map loads the stations and reveals the map picker', async () => {

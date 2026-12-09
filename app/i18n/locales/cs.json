@@ -770,7 +770,7 @@
     "exampleStations": "Stanice sítě {network} jako JSON",
     "networkSummary": "Síť „{network}“ nabízí {kind} od zdroje {source}. Parametry: {parameters}, datové sady: {datasets}, rozlišení: {resolutions}.",
     "useTitle": "Použití dat",
-    "useText": "Vyber {name} v Exploreru, nebo se zeptej REST API s {providerParam}, sítí a {parametersParam} jako {datasetPath} nebo {parameterPath}. Každá odpověď nese licenci a uvedení zdroje shora.",
+    "useText": "Vyber {name} v Exploreru, nebo se zeptej REST API s {providerParam}, sítí a {parametersParam} jako {datasetPath} nebo {parameterPath}. Každá odpověď nese licenci a uvedení zdroje výše.",
     "noResolutions": "Není to časová řada: není tu co vypisovat.",
     "openExplorer": "Otevřít v průzkumníku",
     "needsCredentials": "Vyžaduje přihlašovací údaje, které tento server nemá, proto se průzkumník nenabízí.",

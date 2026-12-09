@@ -22,7 +22,23 @@ const collator = computed(() => new Intl.Collator(formatLanguage.value, { numeri
 // Not awaited: a top-level `await` makes this page's setup async, which suspends a page change
 // in the browser behind the request, so the loading state below could never be seen. The server waits for
 // the answer all the same (the page is drawn from it, GH-4668).
-const { data: glossary, pending } = useFetch<GlossaryEntry[]>('/api/glossary', API_ANSWER_FOR_PAGE)
+const asked = useFetch<GlossaryEntry[]>('/api/glossary', API_ANSWER_FOR_PAGE)
+const { data: glossary, pending, error, refresh } = asked
+const failure = computed(() => error.value && !glossary.value ? describeFetchError(error.value) : '')
+// a glossary that the server could not get (the backend was down, or slow) is asked for again by the browser, and not kept as an empty one
+onMounted(() => {
+  if (error.value)
+    void refresh()
+})
+if (import.meta.server) {
+  const event = useRequestEvent()
+  onServerPrefetch(async () => {
+    await asked
+    // a page that says "no results" for a glossary that failed is not a page to index: the crawler is told to try again
+    if (event && error.value)
+      setResponseStatus(event, 503)
+  })
+}
 
 // `?q=` is the search the field starts with: the "more" of the search of the header (GH-3790) opens the glossary on what was typed
 const route = useRoute()
@@ -136,6 +152,15 @@ watch([glossary, () => route.hash], async () => {
         </p>
 
         <UEmpty v-if="pending" loading :title="t('glossary.loading')" />
+        <UAlert
+          v-else-if="failure"
+          color="error"
+          variant="subtle"
+          icon="i-ph-warning-circle"
+          :title="t('common.requestFailed')"
+          :description="failure"
+          :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
+        />
         <UEmpty
           v-else-if="!entries.length"
           icon="i-ph-book-open-text"

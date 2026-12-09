@@ -770,7 +770,7 @@
     "exampleStations": "Stacje sieci {network} jako JSON",
     "networkSummary": "Sieć „{network}” oferuje {kind} ze źródła {source}. Parametry: {parameters}, zbiory danych: {datasets}, rozdzielczości: {resolutions}.",
     "useTitle": "Korzystanie z danych",
-    "useText": "Wybierz {name} w Explorerze albo zapytaj REST API z {providerParam}, siecią i {parametersParam} jako {datasetPath} lub {parameterPath}. Każda odpowiedź zawiera licencję i wskazanie źródła z góry.",
+    "useText": "Wybierz {name} w Explorerze albo zapytaj REST API z {providerParam}, siecią i {parametersParam} jako {datasetPath} lub {parameterPath}. Każda odpowiedź zawiera licencję i wskazanie źródła powyżej.",
     "noResolutions": "To nie jest szereg czasowy: nie ma tu czego wymieniać.",
     "openExplorer": "Otwórz w eksploratorze",
     "needsCredentials": "Wymaga danych logowania, których ten serwer nie ma, dlatego eksplorator nie jest oferowany.",

@@ -97,6 +97,11 @@ describe('history Page', () => {
     expect(window.history.length).toBe(entries)
   })
 
+  it('renders the page', async () => {
+    const wrapper = await mountHistory()
+    expect(wrapper.exists()).toBe(true)
+  })
+
   it('restricts provider/network to dwd/observation', async () => {
     const wrapper = await mountHistory()
     const vm = wrapper.vm as any
@@ -212,6 +217,19 @@ describe('history Page', () => {
     expect(wrapper.find('[data-testid="tool-placeholder"]').exists()).toBe(false)
     expect(wrapper.find('.animate-spin').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('No history was found')
+  })
+
+  it('clear() resets fetched history data', async () => {
+    const wrapper = await mountHistory()
+    const vm = wrapper.vm as any
+
+    vm.data = { histories: [{ station_id: '00001', name: { station: [{ station_name: 'Foo' }] } }] }
+    await wrapper.vm.$nextTick()
+
+    vm.clear()
+    await wrapper.vm.$nextTick()
+
+    expect(vm.data).toEqual({ histories: [], stations: [] })
   })
 
   it('clicking Show fetches history, and clicking Reset clears it again', async () => {

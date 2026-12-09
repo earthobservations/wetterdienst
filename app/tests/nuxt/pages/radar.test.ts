@@ -140,6 +140,12 @@ describe('the radar page', () => {
     expect(stage.props.openOn).toEqual([[47.2, 5.8], [55.1, 15.1]])
   })
 
+  it('gives the map the credit of the radar, with the licence as a link to its terms', async () => {
+    const wrapper = await mountRadar()
+    await loaded(wrapper)
+    expect(stage.props.credits).toEqual([{ text: 'Source: Deutscher Wetterdienst', license: { label: 'CC-BY-4.0', url: 'https://creativecommons.org/licenses/by/4.0/' } }])
+  })
+
   it('asks for the loop: the RV composite, the last 120 minutes and the forecast', async () => {
     const wrapper = await mountRadar()
     await loaded(wrapper)

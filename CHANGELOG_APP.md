@@ -24,7 +24,9 @@ Types of changes:
   page has its intro in the HTML, in the About panel that stays closed until you open it; the
   tool itself starts in the browser as before, and so does the settings page, with a loading note
   until then. The language is that of the cookie or the browser, English for a crawler that sends
-  none. The `<noscript>` text is the page's own summary now (GH-4668)
+  none. The `<noscript>` text is the page's own summary now. The widget is still drawn by the
+  browser alone. The Docker image needs no change except that the documentation's database is a
+  file in `/tmp` (GH-4668)
 - `[Providers]` A provider's page lists the resolutions, datasets and parameters of each network
   in the page itself (the "Show resolutions and datasets" button is gone), with a sentence about
   the provider, how to use the data and the REST API's answers for each network as links. An id

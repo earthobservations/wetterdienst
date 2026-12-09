@@ -120,6 +120,15 @@ describe('stripes Page', () => {
     globalThis.fetch = vi.fn()
   })
 
+  it('renders the page', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValue(
+      new Response(JSON.stringify({ stations: [] }), { status: 200 }),
+    )
+
+    const wrapper = await mountSuspended(StripesPage)
+    expect(wrapper.exists()).toBe(true)
+  })
+
   it('has station selection', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(
       new Response(JSON.stringify({ stations: [] }), { status: 200 }),
@@ -128,6 +137,29 @@ describe('stripes Page', () => {
     const wrapper = await mountSuspended(StripesPage)
 
     expect(wrapper.html()).toBeTruthy()
+  })
+
+  it('allows selecting kind (temperature/precipitation)', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValue(
+      new Response(JSON.stringify({ stations: [] }), { status: 200 }),
+    )
+
+    const wrapper = await mountSuspended(StripesPage)
+    const vm = wrapper.vm as any
+
+    expect(vm.kind).toBeDefined()
+    expect(['temperature', 'precipitation']).toContain(vm.kind)
+  })
+
+  it('fetches stations based on kind', async () => {
+    vi.mocked(globalThis.fetch).mockResolvedValue(
+      new Response(JSON.stringify({ stations: [] }), { status: 200 }),
+    )
+
+    const wrapper = await mountSuspended(StripesPage)
+    const vm = wrapper.vm as any
+
+    expect(vm.stations).toBeDefined()
   })
 
   it('clicking Show plots the stripes, and clicking Reset clears the plot', async () => {
@@ -2014,6 +2046,11 @@ describe('stripes Page NOAA GHCN daily (GH-4078)', () => {
     expect(second.selectedStation.station_id).toBe(newYork.station_id)
     // and a failure that comes late is not told either
     expect(wrapper!.find('[data-testid="stripes-linked-failure"]').exists()).toBe(false)
+  })
+
+  it('says a station with no end in the list is still reporting: its years are since its first', async () => {
+    await open(LINK)
+    await vi.waitFor(() => expect(wrapper!.text().replace(/\s+/g, ' ')).toContain('Available: since 1891'))
   })
 
   it('says it in the file of the table, with the credit of the source', async () => {

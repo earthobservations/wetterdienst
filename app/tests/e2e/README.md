@@ -156,7 +156,7 @@ tests/e2e/
   accessibility"), or by putting the `a11y` label on a pull request
 - Scans every page with axe (WCAG 2.2 AA), in light and dark mode and in two languages, and in the
   states a first paint does not show (map, chart, menu, error)
-- Answers every `/api/*` request itself, so it reaches neither the backend nor a provider
+- Answers every `/api/*` request of the browser itself, so it reaches neither the backend nor a provider; the pages that the server draws from the backend (the home page, the glossary, the providers) are reached by a navigation in the browser, since the server's own requests are not the browser's
 - Fails on a violation outside `accessibility/baseline.json`; see [ACCESSIBILITY.md](../../ACCESSIBILITY.md)
 
 ## Environment Variables

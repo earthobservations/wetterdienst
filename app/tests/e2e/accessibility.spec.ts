@@ -1315,9 +1315,20 @@ const STATES: State[] = [
   },
 ]
 
+/** The pages whose text the server asks the backend for */
+const BACKEND_DRAWN = new Set(['/', '/glossary', '/providers', '/providers/dwd'])
+
 /** Opens `path` and waits until the app, in this variant, has taken the page up */
 async function open(page: Page, path: string, variant: Variant) {
-  await page.goto(path)
+  // The server draws these pages from the backend's answers (GH-4668), which the spec does not have and the browser's mock does not reach: they are come to
+  // from another page of the app, as a reader does, and the browser asks for them
+  if (BACKEND_DRAWN.has(path)) {
+    await page.goto('/support')
+    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), path)
+  }
+  else {
+    await page.goto(path)
+  }
   await expect(page.locator('html')).toHaveAttribute('lang', variant.locale)
   // a scan in the wrong colours would record a baseline of the wrong page
   if (variant.mode === 'dark')

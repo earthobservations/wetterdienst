@@ -49,7 +49,8 @@ const resolutions = computed(() => data.value ?? [])
 const summary = computed(() => t('providers.networkSummary', {
   network: props.network,
   kind: te(`seo.kinds.${props.kind}`) ? t(`seo.kinds.${props.kind}`) : props.kind,
-  source: props.source,
+  // "©" is the mark of the line the network's copyright is, not a word of the sentence
+  source: props.source.replace(/^©\s*/, ''),
   parameters: resolutions.value.reduce((sum, resolution) => sum + resolution.datasets.reduce((inner, dataset) => inner + dataset.parameters.length, 0), 0),
   datasets: resolutions.value.reduce((sum, resolution) => sum + resolution.datasets.length, 0),
   resolutions: resolutions.value.map(resolution => resolutionLabel(resolution.name)).join(', '),
@@ -108,10 +109,10 @@ const failure = computed(() => error.value ? describeFetchError(error.value) : '
       <!-- the same data without the app: the answers of the REST API for this network, which a link opens -->
       <ul class="mt-3 list-disc space-y-1 ps-5 text-sm" :aria-label="t('providers.examplesTitle')">
         <li>
-          <a :href="`/api/coverage?provider=${provider}&network=${network}`" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">{{ t('providers.exampleCoverage', { network }) }}</a>
+          <a :href="`/api/coverage?provider=${provider}&network=${network}`" rel="nofollow" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">{{ t('providers.exampleCoverage', { network }) }}</a>
         </li>
         <li v-if="firstDataset">
-          <a :href="`/api/stations?provider=${provider}&network=${network}&parameters=${firstDataset}&all=true`" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">{{ t('providers.exampleStations', { network }) }}</a>
+          <a :href="`/api/stations?provider=${provider}&network=${network}&parameters=${firstDataset}&all=true`" rel="nofollow" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">{{ t('providers.exampleStations', { network }) }}</a>
         </li>
       </ul>
     </template>

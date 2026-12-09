@@ -122,6 +122,9 @@ COPY --from=build /app/.output/ ./
 
 ENV HOST=0.0.0.0
 ENV PORT=4000
+# The documentation is drawn by the server (GH-4668), which asks Nuxt Content's SQLite database, a file it makes at its first query. By default
+# it is made beside the server, which this unprivileged user cannot write; /tmp it can.
+ENV NUXT_CONTENT_DATABASE_FILENAME=/tmp/contents.sqlite
 
 # Run unprivileged, as the backend image does (GH-2770): the server parses what a client sends and proxies it to
 # the backend. It writes nothing (the rate limiter keeps its store in memory) and listens above 1024, so it needs

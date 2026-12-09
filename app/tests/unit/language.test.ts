@@ -102,9 +102,12 @@ describe('the Accept-Language a page is rendered for (GH-4668)', () => {
     expect(acceptLanguageToRenderFor('xx', undefined)).toBe(NO_HEADER_LOCALE)
   })
 
-  it('leaves every other request as it is: a header the module reads as the browser\'s, a cookie it reads first', () => {
-    expect(acceptLanguageToRenderFor(undefined, 'de-DE,de;q=0.9')).toBeUndefined()
+  it('leaves a request as it is where the module reads what the head reads: a list in order, a cookie it reads first', () => {
+    expect(acceptLanguageToRenderFor(undefined, 'de-DE,de')).toBeUndefined()
+    // the weights are read by the head and not by the module: the order of a browser's header is the order of its weights, and is written without them
+    expect(acceptLanguageToRenderFor(undefined, 'de-DE,de;q=0.9')).toBe('de-DE,de')
     expect(acceptLanguageToRenderFor(undefined, 'pt-BR')).toBeUndefined()
+    expect(acceptLanguageToRenderFor(undefined, 'en-GB,en')).toBeUndefined()
     expect(acceptLanguageToRenderFor('de', undefined)).toBeUndefined()
     expect(acceptLanguageToRenderFor('fr', 'pt-BR')).toBeUndefined()
   })
@@ -113,6 +116,12 @@ describe('the Accept-Language a page is rendered for (GH-4668)', () => {
     for (const [cookie, header] of [[undefined, undefined], [undefined, ''], ['xx', undefined]] as const) {
       const given = acceptLanguageToRenderFor(cookie, header)
       expect(pickLocale(cookie, parseAcceptLanguage(given))).toBe(pickRequestLocale(cookie, header))
+    }
+    // a header the module and the head read differently (weights, a language of weight 0, spaces) is given the order the head reads
+    for (const header of ['fr;q=0,en', 'en;q=0.1,de;q=0.9', 'xx, en', 'pt-BR;q=0.2, fr-CH;q=0.9', '*']) {
+      const given = acceptLanguageToRenderFor(undefined, header) ?? header
+      // the module takes the first language that matches, in the order of the header
+      expect(pickLocale(undefined, given.split(',').filter(Boolean)), header).toBe(pickRequestLocale(undefined, header))
     }
   })
 })

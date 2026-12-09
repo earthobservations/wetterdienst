@@ -212,7 +212,9 @@ test.describe('Providers Page', () => {
       }
       await route.fulfill({ response, json: body })
     })
-    await page.goto('/providers/aemet')
+    // the server draws a provider's page from its own answer (GH-4668), which the browser cannot change: the page is come to from another one, so the browser asks
+    await page.goto('/about')
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/providers/aemet'))
 
     await expect(page.getByRole('heading', { name: 'observation', level: 3 })).toBeVisible()
     await expect(page.getByTestId('network-needs-credentials').first()).toHaveText('Needs credentials that this server does not have, so the explorer is not offered.')
