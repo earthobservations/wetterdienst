@@ -50,6 +50,9 @@ Types of changes:
   buttons too, and a page you come to from another page of the app). A page you open from a link in
   the text still opens its group in the sidebar. Opening a page does not move the focus on a first
   load or for a link to a heading of the same page (GH-4653).
+- `[Explorer, History]` The fields of the Data card (provider, network, resolution, dataset,
+  parameters) now fill the card's width, as the fields of the Forecast and the Climate stripes do,
+  not 16 px (32 px on a wide screen) narrower on each side (GH-4698).
 
 ## [0.64.0] - 2026-12-09
 
