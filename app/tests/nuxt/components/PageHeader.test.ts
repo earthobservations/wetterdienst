@@ -22,7 +22,8 @@ describe('the About button of the page header', () => {
     const button = wrapper.find('button[aria-expanded]')
     expect(button.text()).toContain('About the explorer')
     expect(button.attributes('aria-expanded')).toBe('false')
-    expect(button.attributes('aria-controls')).toBeUndefined()
+    // the panel is in the page whether it is open or not, so the button names it all the time
+    expect(button.attributes('aria-controls')).toBe(wrapper.get('.page-about').attributes('id'))
     // in the page, which a crawler reads, and hidden: nothing of it is shown
     const panel = wrapper.get('.page-about')
     expect(panel.text()).toBe('What this is for')

@@ -31,6 +31,7 @@ const PAGES = [
   '/docs',
   '/docs/usage/python-api',
   '/docs/web-app/explorer',
+  '/docs/data/provider/dwd/observation',
 ]
 
 /** How a visit may differ: the language the browser asks for, its width (a phone has the ⓘ, the tab bar and no header tabs) and what the reader chose before */

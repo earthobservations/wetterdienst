@@ -1,9 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
 
 // The keyboard in the documentation (GH-4653, WCAG 2.4.3): the sidebar is the layout's, so a page chosen in it by keyboard does not make the sidebar
 // again (the focus would be lost with the link it was on), and the new page's heading takes the focus. Not on the first load, and not for an anchor
 // of the page. The sidebar keeps what the reader did to it (the groups opened, where it was scrolled to) from page to page.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 test.use({ viewport: { width: 1280, height: 900 } })
 

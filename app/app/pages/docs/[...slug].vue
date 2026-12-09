@@ -47,6 +47,9 @@ const { data: surround } = await useAsyncData(() => `docs:surround:${path.value}
 // a page of a network (`/docs/data/provider/dwd/observation`) opens the explorer on it, where the app has that provider and network
 // (the providers are asked for on those pages only: no other page of the documentation needs them, and none needs the backend)
 const { data: providers, execute: askProviders } = useProviders({ immediate: false })
+// the server waits for them (the page is drawn with the button), and the browser takes them from the payload
+if (import.meta.server && isNetworkPage(path.value))
+  await askProviders()
 watch(path, (current) => {
   if (isNetworkPage(current) && !providers.value)
     void askProviders()

@@ -126,7 +126,7 @@ if (import.meta.client) {
           variant="outline"
           :trailing-icon="showAbout ? 'i-ph-caret-up' : 'i-ph-caret-down'"
           :aria-expanded="showAbout"
-          :aria-controls="showAbout ? aboutId : undefined"
+          :aria-controls="aboutId"
           :ui="{ base: 'max-w-full whitespace-normal text-left', label: 'whitespace-normal' }"
           @click="showAbout = !showAbout"
         />
