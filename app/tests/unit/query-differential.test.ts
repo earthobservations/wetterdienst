@@ -254,6 +254,7 @@ describe('a query on the rows its plan asks for', () => {
     }
   })
 
+  // one DuckDB-WASM load and query per case in a single test: it grows with the cases and with the runner's load
   it('has cases that return rows, so that equal is not equal for being empty', async () => {
     let nonEmpty = 0
     for (const written of Object.values(ALL_CASES)) {
@@ -262,7 +263,7 @@ describe('a query on the rows its plan asks for', () => {
         nonEmpty++
     }
     expect(nonEmpty).toBeGreaterThanOrEqual(Object.keys(ALL_CASES).length - 3)
-  })
+  }, 60_000)
 
   it('asks for less of a wide table where it names columns, and all of it where it does not', () => {
     const fetched = (written: string) => planned(written).requests.map(request => request.fetched)
