@@ -24,6 +24,10 @@ _CODE_ARGUMENT = {"warn_response": 1, "count_response_warning": 0}
 #: the other ways a warning is made, whose code is the first argument: `record_response_warning` records one without a
 #: log line, and a `ResponseWarning` (or the dict that is one) is built where a warning is put into a block by hand
 _RECORDED_ARGUMENT = {"record_response_warning": 0}
+#: the functions that pass a code they were given on into a warning: `warn_response` is called with the code spelled,
+#: `record_response_warning` keeps it, and `_counted_warning` is given the code of a `count_response_warning`. Another
+#: helper that forwards one is a code the scan does not read at its calls, so it is reported
+_FORWARDING_HELPERS = frozenset({"warn_response", "record_response_warning", "_counted_warning"})
 
 
 def _constants(trees: list[ast.Module]) -> dict[str, str]:
@@ -115,6 +119,7 @@ def codes_in(trees: list[ast.Module]) -> tuple[set[str], list[int]]:
             id(inner)
             for function in ast.walk(tree)
             if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and function.name in _FORWARDING_HELPERS
             and any(
                 arg.arg == "code"
                 for arg in [*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs]
@@ -254,7 +259,9 @@ def test_the_scan_reads_each_form_a_code_is_spelled_in(source: str, expected: se
 
 def test_the_scan_leaves_a_code_that_is_passed_on_to_where_it_is_spelled() -> None:
     """A helper that records the warning it is given, or the member of another one, spells no code."""
-    assert codes_in([ast.parse('def helper(code):\n    record_response_warning(code, "m")')]) == (set(), [])
+    assert codes_in([ast.parse('def warn_response(code):\n    record_response_warning(code, "m")')]) == (set(), [])
+    # a helper that is not one of those that forward a code makes its callers' codes unread, so it needs a look
+    assert codes_in([ast.parse('def helper(code):\n    record_response_warning(code, "m")')]) == (set(), [2])
     assert codes_in([ast.parse('record_response_warning(warning["code"], "m")')]) == (set(), [])
     # a dict that is no warning has no `message`
     assert codes_in([ast.parse('{"code": "no-warning-here", "name": "m"}')]) == (set(), [])

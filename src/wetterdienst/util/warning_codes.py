@@ -96,7 +96,7 @@ WARNING_GROUPS: tuple[WarningGroup, ...] = (
     WarningGroup(
         "places",
         "Alerts, storm cells and radar",
-        "An empty answer is no all-clear.",
+        "An empty answer is no all-clear, and an old scan or run is no picture of now.",
     ),
 )
 
@@ -266,8 +266,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "help: report it to the provider.",
         "`values` and `statistics`, for the providers that tell the walk of a file they let go (they are listed in "
         "the response metadata); the lookup of the stations of `dwd/observation` and `dwd/derived`, for any request; "
-        "`history` of `dwd/observation`. Not for each station of `interpolate` and `summarize`: "
-        "`source-data-left-out`.",
+        "the station list of `dwd/road`; `history` of `dwd/observation`. Not for each "
+        "station of `interpolate` and `summarize`: `source-data-left-out`.",
         see=(("Response metadata", "usage/restapi.md#response-metadata"),),
     ),
     WarningCode(
@@ -380,8 +380,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "for them next. Rows chosen across stations (`sort` and `first`), and groups of `statistics` ranked across "
         "them, are the best of the stations read.",
         "Ask again with the `stations=` the message gives (the `stations` member of the warning has them too, up to "
-        "200). A request that "
-        "read no station is still the 504.",
+        "200), in place of the request's own selection (a `rank`, a box, a name), which `stations` cannot be "
+        "combined with. A request that read no station is still the 504.",
         "`values` and `statistics` answered in one body, over REST and in an MCP tool. A stream, `interpolate`, "
         "`summarize`, Python and the command line have no deadline. A CSV or a chart carries the message, cut to "
         "about 1,000 characters, as the header `X-Wetterdienst-Timeout-Partial` (the whole list of stations comes "
@@ -409,7 +409,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "Groups of `statistics` lack values and are in the answer, or ranked, because `max_missing` allows it. "
         "Their `complete` is true, which says only that at most `max_missing` values lack. The message gives how "
         "many groups, the most one lacks and what all lack.",
-        "Keep `max_missing` at 0 to rank only groups that have every value, or use `having=complete` with "
+        "With `mean` or `sum`, keep `max_missing` at 0 to rank only groups that have every value. For `count`, "
+        "`min`, `max`, `earliest` and `latest`, which do not depend on `max_missing`, use `having=complete` with "
         "`max_missing` 0.",
         "`statistics`, with a `max_missing` above 0.",
         see=(("How complete a group is", "usage/restapi.md#how-complete-a-group-is"),),
