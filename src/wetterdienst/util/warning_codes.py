@@ -255,16 +255,19 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "refused, a file withdrawn since the listing, an error page or an empty body answered in its place, a file "
         "that would not parse, a file that holds nothing of the station (`dwd/pollen`, `dwd/uvi`), or a directory "
         "found empty. The walk of values tells one warning for the request, with the stations whose file was let go "
-        "(the first ten) and the datasets read at them. For `dwd/observation` and `dwd/derived` it is also told, "
-        "without stations and once for each directory, for a directory of the source that is missing, empty or "
-        "lists no description of its stations while the stations were looked up, or in `history`. `dwd/road` tells "
-        "it, without stations, for a group report withdrawn since it was listed.",
+        "(the first ten) and the datasets read at them. The lookup of the stations of `dwd/observation` and "
+        "`dwd/derived` also tells it, without stations and once for each directory, for a directory of the source "
+        "that is missing or empty, and for `dwd/observation` one that lists no description of its stations. "
+        "`history` of `dwd/observation` tells it once for each directory that came back empty or missing, with the "
+        "stations whose history was not read (the first ten). `dwd/road` tells it, without stations, for a group "
+        "report withdrawn since it was listed.",
         "For a failed download, a withdrawn file, an error page or an empty directory, try again later. For a "
         "refused download, a file that would not parse and a file with no forecast of the station retrying will not "
         "help: report it to the provider.",
-        "`values`, `statistics` and `history`, for the providers that tell the walk of a file they let go (they are "
-        "listed in the response metadata), and, for `dwd/observation` and `dwd/derived`, the lookup of the stations "
-        "of any request. Not for each station of `interpolate` and `summarize`: `source-data-left-out`.",
+        "`values` and `statistics`, for the providers that tell the walk of a file they let go (they are listed in "
+        "the response metadata); the lookup of the stations of `dwd/observation` and `dwd/derived`, for any request; "
+        "`history` of `dwd/observation`. Not for each station of `interpolate` and `summarize`: "
+        "`source-data-left-out`.",
         see=(("Response metadata", "usage/restapi.md#response-metadata"),),
     ),
     WarningCode(
@@ -274,7 +277,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "daily data of `noaa/ghcn` the file of NCEI could not be read and the values are those of the AWS mirror, "
         "whose files of some stations are older, so the most recent days may be missing. The message gives how many "
         "stations and names the first ten. A 429 is never a fallback.",
-        "If the most recent days matter, ask again later: NCEI's file may be readable again.",
+        "If the most recent days matter, ask again later where the message says the failure may heal: a refused "
+        "download of NCEI's file stays refused.",
         "`values`, `statistics`, `interpolate` and `summarize` of `noaa/ghcn`.",
     ),
     WarningCode(
@@ -282,10 +286,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "source",
         "The source holds values of a parameter on dates for which it has no value of the series the parameter is. "
         "The answer leaves them out, since a value of another window would be wrong under the parameter's name: "
-        "`metno/frost` keeps more than one series of the daily and monthly precipitation, temperature extremes and "
-        "means, and `metoffice/observation` has days with only one of the two 12 hour windows its daily temperature "
-        "needs. It carries `parameter` and the first ten stations; the message gives the number of dates at each "
-        "station.",
+        "`metno/frost` keeps more than one series of the daily and monthly precipitation and mean temperature and "
+        "of the daily temperature extremes, and `metoffice/observation` has days with only one of the two 12 hour "
+        "windows its daily temperature needs. It carries `parameter` and the first ten "
+        "stations; the message gives the number of dates at each station.",
         "Nothing is missing, so there is nothing to retry.",
         "`values` and `statistics` of `metno/frost` and `metoffice/observation`, once for each parameter.",
     ),
@@ -327,8 +331,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "the count per check; a value that several checks rejected is counted under each. " + _COUNTED,
         "With `drop_nulls` they are not in the answer. Without it `rejected:<check>` and the number the source "
         "wrote (`raw:`) are in their `quality_flags`. Set the check to `soft` to keep the values: a soft check "
-        "keeps the value and raises nothing.",
-        "`values` and `statistics`. Not `interpolate` or `summarize`, which do not count them.",
+        "keeps the value and marks it `suspect:<check>` in its `quality_flags`.",
+        "`values` and `statistics`. Not `interpolate` or `summarize`, which tell them in `source-data-left-out`.",
         see=(("Plausibility checks", "data/plausibility.md"),),
     ),
     # -- the size and time of an answer

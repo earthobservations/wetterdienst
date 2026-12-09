@@ -160,13 +160,6 @@ def test_every_warning_code_is_in_the_docs() -> None:
     assert missing == []
 
 
-def _is_among(code: str, names: set[str]) -> bool:
-    """Tell whether a code of the scan is one of `names`: a pattern (`*-skipped`) is any name it matches."""
-    if "*" in code:
-        return any(re.fullmatch(code.replace("*", "[a-z-]+"), name) for name in names)
-    return code in names
-
-
 # the registry and the code are in step, in both directions
 
 
@@ -174,7 +167,7 @@ def test_every_warning_code_that_is_told_has_an_entry_in_the_registry() -> None:
     """A code the library tells and the registry lacks is one the page of the docs cannot say what to do about."""
     codes, _ = codes_in(_source_trees())
     assert not [code for code in codes if "*" in code], "spell each code as a constant, one entry for each"
-    missing = sorted(code for code in codes if not _is_among(code, set(BY_CODE)))
+    missing = sorted(code for code in codes if code not in BY_CODE)
     assert missing == [], (
         "add an entry to WARNING_CODES (wetterdienst/util/warning_codes.py), written from where it is told"
     )
