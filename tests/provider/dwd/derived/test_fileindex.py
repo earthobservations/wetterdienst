@@ -4,19 +4,18 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import pytest
 
 from wetterdienst import Settings
 from wetterdienst.metadata.period import Period
+from wetterdienst.provider.dwd.derived import fileindex as derived_fileindex
 from wetterdienst.provider.dwd.derived.fileindex import (
     create_file_index_for_climate_derived,
     create_file_list_for_climate_derived,
 )
 from wetterdienst.provider.dwd.derived.metadata import DwdDerivedMetadata
 from wetterdienst.provider.dwd.observation import fileindex as dwd_fileindex
-
-if TYPE_CHECKING:
-    import pytest
+from wetterdienst.provider.dwd.observation.metadata import DwdObservationMetadata
 
 _SOIL = "https://opendata.dwd.de/climate_environment/CDC/derived_germany/soil/daily/recent/"
 _RADIATION = (
@@ -79,3 +78,13 @@ def test_radiation_files_are_read_by_their_five_digit_id(monkeypatch: pytest.Mon
     dataset = DwdDerivedMetadata["hourly"]["radiation_global"]
     index = create_file_index_for_climate_derived(dataset, Period.RECENT, Settings(cache_disable=True)).collect()
     assert index["station_id"].to_list() == ["18000", "18001"]
+
+
+def test_a_dataset_of_none_of_the_kinds_is_refused_with_an_error_that_names_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A dataset that is no soil, radiation, sunshine or technical dataset has no pattern for its ids: say so."""
+    monkeypatch.setattr(derived_fileindex, "_build_url_from_dataset_and_period", lambda *_: _SOIL)
+    _serve(monkeypatch, _SOIL, ["derived_germany_soil_daily_recent_v2_44.txt.gz"])
+    dataset = DwdObservationMetadata.daily.climate_summary
+
+    with pytest.raises(ValueError, match="Unknown dataset"):
+        create_file_index_for_climate_derived(dataset, Period.RECENT, Settings(cache_disable=True)).collect()

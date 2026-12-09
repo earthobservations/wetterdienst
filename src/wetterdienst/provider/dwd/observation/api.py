@@ -53,6 +53,7 @@ from wetterdienst.provider.dwd.observation.fileindex import (
     create_file_index_for_climate_observations,
     create_file_list_for_climate_observations,
     directory_of,
+    file_index_of_station,
     remembering_empty_directories,
     warn_skipped_listings,
 )
@@ -419,12 +420,7 @@ class DwdObservationValues(TimeseriesValues):
         settings: Settings,
     ) -> list[str]:
         """Get historical date ranges for a given station id and dataset."""
-        file_index = create_file_index_for_climate_observations(
-            dataset,
-            Period.HISTORICAL,
-            settings,
-        )
-        file_index = file_index.filter(pl.col("station_id").eq(station_id))
+        file_index = file_index_of_station(station_id, dataset, Period.HISTORICAL, settings).lazy()
         # The request interval may be None, if no start and end date
         # is given but rather the entire available data is queried.
         # In this case the interval should overlap with all files
