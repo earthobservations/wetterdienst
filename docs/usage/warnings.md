@@ -17,11 +17,16 @@ let the others pass.
   stream. See [response metadata](restapi.md#response-metadata).
 - **Compact** (`format=compact`, and what an MCP tool answers unless asked otherwise): a line of the header for each warning.
 - **CSV and charts over REST**: no place for them, so the `X-Wetterdienst-Warnings` header has the codes, comma-separated.
-  A few codes have a header for the message too, as the entries say.
-- **Python**: a log line at level `WARNING` (some are `INFO`), and `recorded_warnings()` of
+  A streamed CSV sends its headers before the first row, so they hold only the warnings raised by then: one that is raised
+  when the walk ends (`station-without-rows`, `parameter-without-rows`, `file-skipped`) is not in them. A few codes have a
+  header for the message too, as the entries say.
+- **Python**: a log line at level `WARNING` (some are `INFO`) for most, and `recorded_warnings()` of
   `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the REST API, the command
-  line and the MCP tools do. The results of `interpolate()` and `summarize()` hold no warnings.
-- **Command line**: the same log lines on stderr; `--quiet` keeps the warnings that qualify an answer.
+  line and the MCP tools do. The warnings that count something over the request (`missing-value-marker`,
+  `calm-wind-direction`, `rejected-by-plausibility` and the counted ones of `statistics`) are not logged by the library:
+  they are in `recorded_warnings()` only. The results of `interpolate()` and `summarize()` hold no warnings.
+- **Command line**: the same log lines on stderr, and a line for each counted warning when the values are in;
+  `--quiet` keeps the warnings that qualify an answer.
 
 The errors of the REST API are another thing: an error has no `warnings` block, it is a problem with a `type` of its own
 and a status. They are in the table of [errors](restapi.md#errors).

@@ -117,10 +117,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "station-without-rows",
         "stations",
-        "Stations the request named by id (`stations`) returned no rows while other named stations did. Where at "
-        "least one named station was read, it also names the ones that were not read at all, because their station "
-        "list begins after the window's end: naming a station by id does not read one of those. `stations` has "
-        "their ids, the first ten.",
+        "Stations the request named by id (`stations`, `wmo_id`, `wigos_id` or `icao_id`) returned no rows while "
+        "other named stations did. Where at least one named station was read, it also names the ones that were not "
+        "read at all, because their station list begins after the window's end: naming a station by id does not read "
+        "one of those. `stations` has their ids, the first ten.",
         "Look at the window and at what the message says narrowed the request (`periods`, a run, a lead time): the "
         "values may be in what was left out. A station with no value in the window has none to return.",
         "`values` and `statistics` for stations named by id. A point, a bounding box, a name, `all`, `interpolate` "
@@ -165,7 +165,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "answered empty because the source gives the stations of the network, or of the dataset, no position. That "
         "is `dwd/pollen`, and `monthly/climate_correction_factor` of `dwd/derived`. No station is near or far; the "
         "data has no place.",
-        "Find the stations by `name`, or by id (`stations`).",
+        "Find the stations by `name`, or by id (`stations`); `monthly/climate_correction_factor` has no station "
+        "names, so by id only.",
         "Searches by place and estimates by a point on those networks. A search by name or id, and the whole list, "
         "do not tell it.",
     ),
@@ -182,7 +183,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "step-without-resolution",
         "stations",
         "Stations of `eaufrance/hubeau` are left out of the list because the step they report at (seen: 20 and 30 "
-        "minutes, on some days 180 or 240) is one no resolution of the network has. The message gives how many, at "
+        "minutes) is one no resolution of the network has. The message gives how many, at "
         "which steps, and names the first ten.",
         "There is nothing to change in the request: the network has no resolution those stations belong to. A "
         "station asked for by id that is one of them gets this warning with its step, beside `unknown-station`.",
@@ -214,7 +215,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`pressure_air_site` of `chmi/observation` after 2024), so there are no values of it from the first of them "
         "on. The message says what the source publishes instead.",
         "Shorten the window to the years the source publishes.",
-        "`values` of `chmi/observation`.",
+        "`values` and `statistics` of `chmi/observation`.",
     ),
     WarningCode(
         "period-not-published",
@@ -254,8 +255,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "lists no description of its stations while the stations were looked up.",
         "For a failed download, a withdrawn file, an error page or an empty directory, try again later. For a "
         "refused download and a file that would not parse retrying will not help: report it to the provider.",
-        "`values` and `history`, for the providers that tell the walk of a file they let go (they are listed in the "
-        "response metadata). Not for each station of `interpolate` and `summarize`: `source-data-left-out`.",
+        "`values`, `statistics` and `history`, for the providers that tell the walk of a file they let go (they are "
+        "listed in the response metadata), and, for `dwd/observation` and `dwd/derived`, the lookup of the stations "
+        "of any request. Not for each station of `interpolate` and `summarize`: `source-data-left-out`.",
         see=(("Response metadata", "usage/restapi.md#response-metadata"),),
     ),
     WarningCode(
@@ -266,7 +268,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "whose files of some stations are older, so the most recent days may be missing. The message gives how many "
         "stations and names the first ten. A 429 is never a fallback.",
         "If the most recent days matter, ask again later: NCEI's file may be readable again.",
-        "`values`, `interpolate` and `summarize` of `noaa/ghcn`.",
+        "`values`, `statistics`, `interpolate` and `summarize` of `noaa/ghcn`.",
     ),
     WarningCode(
         "other-window-left-out",
@@ -277,7 +279,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "means, and `metoffice/observation` has days with only one of the two 12 hour windows its daily temperature "
         "needs. It carries `parameter` and the first ten stations; the message gives the dates at each station.",
         "Nothing is missing, so there is nothing to retry.",
-        "`values` of `metno/frost` and `metoffice/observation`, once for each parameter.",
+        "`values` and `statistics` of `metno/frost` and `metoffice/observation`, once for each parameter.",
     ),
     WarningCode(
         "window-not-closed",
@@ -288,7 +290,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`quality_flags`. The message says how many values at which stations, and when the earliest window closes "
         "(UTC).",
         "Ask again after the window has closed. The values are not missing at the source.",
-        "`values` of `metno/frost` and `dmi/observation`, once for each parameter.",
+        "`values` and `statistics` of `metno/frost` and `dmi/observation`, once for each parameter.",
     ),
     # -- readings that are null
     WarningCode(
@@ -298,7 +300,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`---`). The message gives how many, and the first five stations with their count. " + _COUNTED,
         "With `drop_nulls` the readings are not in the answer, and this counts them. Without it the `raw:` token "
         "of their `quality_flags` keeps the text the source wrote.",
-        "Every request that reads values.",
+        "`values` and `statistics`. Not `interpolate` or `summarize`, which do not count them.",
         see=(("Special values", "data/special_values.md"),),
     ),
     WarningCode(
@@ -308,7 +310,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "missing. It is counted apart from the markers. " + _COUNTED,
         "With `drop_nulls` the readings are not in the answer, and this counts them. Without it `raw:0` in their "
         "`quality_flags` keeps them.",
-        "Every request that reads values.",
+        "`values` and `statistics`. Not `interpolate` or `summarize`, which do not count them.",
     ),
     WarningCode(
         "rejected-by-plausibility",
@@ -318,7 +320,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "With `drop_nulls` they are not in the answer. Without it `rejected:<check>` and the number the source "
         "wrote (`raw:`) are in their `quality_flags`. Set the check to `soft` to keep the values: a soft check "
         "keeps the value and raises nothing.",
-        "Every request that reads values.",
+        "`values` and `statistics`. Not `interpolate` or `summarize`, which do not count them.",
         see=(("Plausibility checks", "data/plausibility.md"),),
     ),
     # -- the size and time of an answer
@@ -337,7 +339,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "answer-truncated",
         "size",
         "An MCP tool's answer was cut to 40,000 characters. The message says how many rows are in the answer, the "
-        "range they cover and how to ask for the rest, with the `timestamp` to ask for next.",
+        "range they cover and how to ask for the rest: the `timestamp` to ask for next where the rows are cut by "
+        "time, otherwise a narrower request.",
         "Ask for the rest as the message says, or narrow the request.",
         "An MCP tool's answer only: the REST API, the command line and Python answer all of it. A CSV carries the "
         "message as the header `X-Wetterdienst-Truncated`.",
@@ -346,8 +349,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "forecast-from-now",
         "size",
-        "An MCP tool's `values` answer for a forecast network starts at the current hour: the rows of the model run "
-        "that are stamped before it are left out. The message names the `timestamp` window of those rows.",
+        "An MCP tool's `values` answer for a forecast network starts at the current period of its resolution (the "
+        "current hour, or for `dwd/pollen` and `dwd/uvi` the current day): the rows stamped before it are left out. "
+        "The message names the `timestamp` window of those rows.",
         "To have the hours before now, ask for that `timestamp` window, or for a run by its `issue`.",
         "An MCP tool's `values` answer for a forecast network, without a `timestamp` or with whole days around now. "
         "The REST API, the command line and Python answer the whole run. A CSV carries the message as the header "
@@ -358,10 +362,12 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "timeout-partial",
         "size",
         "The request ran out of time and is answered with the stations it read instead of a 504. The message says "
-        "how many of how many stations were read, and names the stations that were not as the `stations=` that asks "
+        "how many stations were read (of how many, except for a `rank`), and names the stations that were not as the "
+        "`stations=` that asks "
         "for them next. Rows chosen across stations (`sort` and `first`), and groups of `statistics` ranked across "
         "them, are the best of the stations read.",
-        "Ask again with the `stations=` the message gives; they are in the answer's `stations` too. A request that "
+        "Ask again with the `stations=` the message gives (the `stations` member of the warning has them too, up to "
+        "200). A request that "
         "read no station is still the 504.",
         "`values` and `statistics` answered in one body, over REST and in an MCP tool. A stream, `interpolate`, "
         "`summarize`, Python and the command line have no deadline. A CSV or a chart carries the message as the "
@@ -423,10 +429,11 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "statistics",
         "An extreme the answer puts first is a reading whose `quality_flags` mark it as doubtful: `suspect:<check>`, "
         "`completeness:Incomplete`, or a code the provider words as an estimate or an incomplete value. That is a "
-        "row that `sort` and `first` of `values` chose, or the `min` or `max` of a group of `statistics`. The message "
+        "row that `sort` and `first` of `values` chose (also the first row of each series for a `sort` alone, by "
+        "`value` or a parameter), or the `min` or `max` of a group of `statistics`. The message "
         "names the station, the date, the value and the flag. It does not depend on the completeness of a group.",
         "Read the flag before you use the value as a record.",
-        "`values` with `sort` and `first`, and `statistics`.",
+        "`values` with a `sort`, and `statistics` where `min` or `max` is among the aggregates.",
         see=(("A flagged extreme", "data/quality-flags.md#a-flagged-extreme"),),
     ),
     # -- estimates
@@ -441,7 +448,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "Read the cause it names. Where a file was let go, the advice is that of `file-skipped`: a failed download "
         "may be back later, a refused one or a file that would not parse will not change. Dates of another series "
         "and a window that had not closed are no missing data.",
-        "`interpolate` and `summarize`, for the providers that tell the walk of a file they let go. An estimate "
+        "`interpolate` and `summarize`. The first three causes are told only for the providers that tell the walk of "
+        "a file they let go, so an estimate "
         "without it is no proof that every file was read.",
         see=(("Response metadata", "usage/restapi.md#response-metadata"),),
     ),
@@ -563,7 +571,10 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "places",
         "`alerts` was asked for a place, a point or a name, that no warning of the snapshot is for. It is an "
         "answer, not an error. The message says how many warnings the snapshot holds for other places.",
-        "Read it as no warning in force for the place. A warning for another place is not one for this.",
+        "For a point it says that no polygon of a warning in force contains it, apart from the warnings with no "
+        "polygon (the sea, in the community product), which a point cannot find: ask by `name`, or with "
+        "`granularity=district`. A `name` that matches no area says nothing of the place: the names are DWD's "
+        "German ones, so ask by point. Only where the snapshot holds no warning at all is it an all-clear.",
         "`alerts`.",
         see=(("Alerts, a place", "data/provider/dwd/alerts/index.md#a-place"),),
     ),

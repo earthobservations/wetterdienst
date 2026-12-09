@@ -68,7 +68,9 @@ def _forwarded(argument: ast.expr | None) -> bool:
     station search puts the `warning["code"]` of a warning it was handed into the answer) spells no code: the code is
     where the warning is made, which is read there.
     """
-    return (isinstance(argument, ast.Name) and argument.id == "code") or isinstance(argument, ast.Subscript)
+    if isinstance(argument, ast.Subscript):
+        return isinstance(argument.slice, ast.Constant) and argument.slice.value == "code"
+    return isinstance(argument, ast.Name) and argument.id == "code"
 
 
 def _code_argument(node: ast.AST) -> tuple[bool, ast.expr | None]:
@@ -243,6 +245,8 @@ def test_the_scan_leaves_a_code_that_is_passed_on_to_where_it_is_spelled() -> No
     assert codes_in([ast.parse('{"code": "no-warning-here", "name": "m"}')]) == (set(), [])
     # a code that is computed where a warning is made by hand is one the scan cannot read
     assert codes_in([ast.parse('record_response_warning(make_code(), "m")')]) == (set(), [1])
+    # a code looked up in a table is computed, not passed on from another warning
+    assert codes_in([ast.parse('record_response_warning(CODES[kind], "m")')]) == (set(), [1])
     # the strict calls do not let a forwarded code through
     assert codes_in([ast.parse('warn_response(log, code, "m")')]) == (set(), [1])
 
