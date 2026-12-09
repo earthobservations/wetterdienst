@@ -23,6 +23,9 @@ Types of changes:
   a deprecated parameter's answer points to its page, and the package metadata has it as
   `Documentation`; the `Homepage` is the app. The PDF of the documentation is no longer built:
   every page is at `/docs/<page>.md` and the whole set at `/llms-full.txt` (GH-3419)
+- The `stuck` check of the plausibility judge no longer expands the runs of a value its rule
+  exempts (a dry spell of 0.0 mm, a calm wind, no snow), so a warm read of daily precipitation
+  is about 15 % faster (25 Saxon stations: 3.45 s to 2.87 s). Every verdict is unchanged (GH-4676)
 
 ### Fixed
 
