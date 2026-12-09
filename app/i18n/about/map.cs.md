@@ -19,3 +19,7 @@ Ano. Adresa obsahuje vrstvu, rozlišení, datovou sadu, stanici a polohu, takže
 ### Odkud výstrahy pocházejí?
 
 Z oficiálních výstrah DWD pro celé Německo, které se znovu žádají každých 5 minut. Viz [Výstrahy před počasím](/docs/web-app/map#weather-warnings).
+
+### Mohu mapu ovládat klávesnicí?
+
+Z klávesnice posouvej mapu šipkami, přibližuj plusem a mínusem a pak vyber místo uprostřed.

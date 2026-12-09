@@ -19,3 +19,7 @@ Oui. L'adresse contient la couche, la résolution, le jeu de données, la statio
 ### D'où viennent les avertissements ?
 
 Des avertissements officiels du DWD, pour toute l'Allemagne, redemandés toutes les 5 minutes. Voir [Avertissements météo](/docs/web-app/map#weather-warnings).
+
+### Puis-je utiliser la carte au clavier ?
+
+Au clavier, déplace la carte avec les flèches, zoome avec plus et moins, puis choisis le lieu situé à son centre.

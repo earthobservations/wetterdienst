@@ -1,4 +1,4 @@
-Skybrud giver dimensioneringsnedbøren for et punkt i Tyskland: hvor meget regn et regnskyl af en given varighed bringer, som vender tilbage i gennemsnit hvert så og så mange år. En regn på 1 time med en gentagelsesperiode på 100 år er en 100-årsregn. Med disse værdier dimensioneres kloakker og forsinkelsesbassiner.
+Skybrud giver dimensioneringsnedbøren for et punkt i Tyskland: hvor meget regn et regnskyl af en given varighed bringer, som vender tilbage i gennemsnit hvert så og så mange år. En regn på 1 time med en gentagelsesperiode på 100 år er en 100-årsregn. Med disse værdier dimensioneres kloakker, forsinkelsesbassiner og rørunderføringer.
 
 Værdierne er fra KOSTRA-DWD, DWD's statistiske analyse af Tysklands lange målerækker fra nedbørsmålere, på et gitter af celler: 5 km i versionen 2020, den nuværende, og omkring 8 km i den ældre version 2010R. Tabellen er for den celle, som punktet ligger i: varigheder fra 5 minutter til 7 dage efter gentagelsesperioder fra 1 til 100 år, som dybde i mm eller intensitet i l/(s·ha), med DWD's tolerance i procent for 2020. Vælg punktet med navnet på et sted eller på en DWD-station, med din placering eller med et klik på kortet.
 
@@ -19,3 +19,7 @@ Ingen af delene. Værdierne er DWD's skøn for den celle i gitteret, som punktet
 ### Hvorfor er der ingenting for mit punkt?
 
 DWD's gitter dækker Tyskland og en kant på omkring 10 km rundt om det og giver ingen værdier på havet. Vælg et andet punkt.
+
+### Hvad er nedbørsdybden og intensiteten?
+
+Nedbørsdybden er den regn, der falder i løbet af varigheden, i mm (1 mm er 1 liter pr. kvadratmeter). Intensiteten er den samme regn som en rate, i liter pr. sekund og hektar. For KOSTRA-DWD-2020 angiver DWD en tolerance i procent for hver værdi, som tabellen viser under den; den ældre 2010R angiver kun nedbørsdybden, så dens intensitet afledes, og der vises ingen tolerance.

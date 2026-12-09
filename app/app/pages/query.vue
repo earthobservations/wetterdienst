@@ -265,12 +265,8 @@ watch([view, result], async ([shown, answered]) => {
 <template>
   <div class="frame">
     <PageHeader :title="t('queryPage.title')" :lede="t('queryPage.subtitle')" :about-label="t('queryPage.aboutButton')">
-      <template #about>
-        <div class="space-y-3 text-muted">
-          <p>{{ t('queryPage.about1') }}</p>
-          <p>{{ t('queryPage.about2') }}</p>
-          <p>{{ t('queryPage.about3') }}</p>
-        </div>
+      <template #about="{ open }">
+        <ToolAbout tool="query" :open="open" />
       </template>
     </PageHeader>
 

@@ -19,3 +19,7 @@ Ja. Adressen indeholder laget, opløsningen, datasættet, stationen og positione
 ### Hvor kommer varslerne fra?
 
 Fra DWD's officielle varsler for hele Tyskland, hentet igen hvert 5. minut. Se [Vejrvarsler](/docs/web-app/map#weather-warnings).
+
+### Kan jeg bruge kortet med tastaturet?
+
+Med tastaturet flytter du kortet med piletasterne, zoomer med plus og minus og vælger så stedet i dets midte.

@@ -492,15 +492,8 @@ watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([
 <template>
   <div class="frame">
     <PageHeader :title="t('meteogram.title')" :lede="t('meteogram.subtitle')" :about-label="t('meteogram.aboutButton')">
-      <template #about>
-        <div class="space-y-3 text-muted">
-          <p class="text-gray-600 dark:text-gray-400 mb-4">
-            {{ t('meteogram.aboutText1') }}
-          </p>
-          <p class="text-gray-600 dark:text-gray-400">
-            {{ t('meteogram.aboutText2') }}
-          </p>
-        </div>
+      <template #about="{ open }">
+        <ToolAbout tool="forecast" :open="open" />
       </template>
     </PageHeader>
     <div class="page-body">

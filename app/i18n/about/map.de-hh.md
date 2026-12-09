@@ -19,3 +19,7 @@ Jo. De Adress hett de Ebene, de Oplösung, den Datensatz, de Station un de Posit
 ### Woher kamt de Warnungen?
 
 Ut de amtlichen Warnungen vun'n DWD, för heel Düütschland, all 5 Minuten nee afraagt. Kiek [Wedderwarnungen](/docs/web-app/map#weather-warnings).
+
+### Kann ik de Kaart mit de Tastatur bedenen?
+
+Mit de Tastatur bewegst du de Kaart mit de Pielentasten, zoomst mit Plus un Minus un söchst denn den Oort in ehr Midd ut.

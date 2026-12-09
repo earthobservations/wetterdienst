@@ -19,3 +19,7 @@ Yes. The address holds the layer, the resolution, the dataset, the station and t
 ### Where do the warnings come from?
 
 From DWD's official warnings, for the whole of Germany, asked for again every 5 minutes. See [Weather warnings](/docs/web-app/map#weather-warnings).
+
+### Can I use the map with the keyboard?
+
+By keyboard, move the map with the arrow keys and zoom with plus and minus, then pick the place at its centre.

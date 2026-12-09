@@ -30,3 +30,7 @@ Nee. Alleen de verzoeken van het plan worden verstuurd: welke stations, paramete
 ### Wat kan de zoekopdracht niet?
 
 DuckDB laadt geen extensie en leest geen bestand of adres, dus er is geen Parquet en geen tijdzone.
+
+### Wat toont het plan onder de editor?
+
+Het plan onder de editor laat zien wat de server wordt gevraagd en wat de browser zelf doet. Alleen de parameters die de zoekopdracht als kolommen noemt, worden opgevraagd.

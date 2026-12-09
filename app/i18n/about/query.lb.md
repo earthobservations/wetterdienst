@@ -30,3 +30,7 @@ Nee. Geschéckt ginn just d'Ufroe vum Plang: wéi eng Statiounen, Parameter an D
 ### Wat kann d'Ufro net?
 
 DuckDB lued keng Erweiderung a liest keng Datei an keng Adress, dofir gëtt et kee Parquet a keng Zäitzon.
+
+### Wat weist de Plang ënnert dem Editor?
+
+De Plang ënnert dem Editor weist, wat de Server gefrot gëtt a wat de Browser selwer mécht. Gefrot ginn nëmmen d'Parameter, déi d'Ufro als Kolonne nennt.

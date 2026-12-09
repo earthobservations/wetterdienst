@@ -1,4 +1,4 @@
-Ulewy podają opad miarodajny dla punktu w Niemczech: ile deszczu przynosi opad o danym czasie trwania, który wraca średnio co tyle a tyle lat. Deszcz trwający 1 godzinę z okresem powrotu 100 lat to deszcz 100-letni. Według tych wartości wymiaruje się kanalizację i zbiorniki retencyjne.
+Ulewy podają opad miarodajny dla punktu w Niemczech: ile deszczu przynosi opad o danym czasie trwania, który wraca średnio co tyle a tyle lat. Deszcz trwający 1 godzinę z okresem powrotu 100 lat to deszcz 100-letni. Według tych wartości wymiaruje się kanalizację, zbiorniki retencyjne i przepusty.
 
 Wartości pochodzą z KOSTRA-DWD, statystycznej analizy DWD długich serii z deszczomierzy w Niemczech, na siatce komórek: 5 km w wersji 2020, aktualnej, i około 8 km w starszej wersji 2010R. Tabela dotyczy komórki, w której leży punkt: czasy trwania od 5 minut do 7 dni dla okresów powrotu od 1 do 100 lat, jako wysokość w mm lub natężenie w l/(s·ha), z tolerancją DWD w procentach dla 2020. Wybierz punkt po nazwie miejscowości lub stacji DWD, za pomocą swojej lokalizacji albo kliknięciem na mapie.
 
@@ -19,3 +19,7 @@ Ani jedno, ani drugie. Wartości to oszacowania DWD dla komórki siatki, w któr
 ### Dlaczego nie ma nic dla mojego punktu?
 
 Siatka DWD obejmuje Niemcy i pas około 10 km wokół nich, a na morzu nie podaje wartości. Wybierz inny punkt.
+
+### Czym są wysokość opadu i natężenie?
+
+Wysokość opadu to deszcz, który spada w czasie trwania, w mm (1 mm to 1 litr na metr kwadratowy). Natężenie to ten sam deszcz jako tempo, w litrach na sekundę i hektar. W KOSTRA-DWD-2020 DWD podaje przy każdej wartości tolerancję w procentach, którą tabela pokazuje pod nią; starsza wersja 2010R podaje tylko wysokość opadu, więc jej natężenie jest wyliczane, a tolerancji nie pokazano.

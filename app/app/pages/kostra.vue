@@ -222,18 +222,15 @@ const pointSummary = computed(() => {
 <template>
   <div class="frame">
     <PageHeader :title="t('kostra.title')" :lede="t('kostra.subtitle')" :about-label="t('kostra.aboutButton')">
-      <template #about>
-        <div class="space-y-3 text-muted">
-          <p>{{ t('kostra.about1') }}</p>
-          <p>{{ t('kostra.about2') }}</p>
-          <p>{{ t('kostra.about3') }}</p>
+      <template #about="{ open }">
+        <ToolAbout tool="kostra" :open="open">
           <p class="text-sm" data-testid="kostra-sources">
             {{ t('kostra.aboutSources') }}
             <NuxtLink to="https://www.dwd.de/DE/leistungen/kostra_dwd_rasterdaten/kostra_dwd_rasterdaten.html" external target="_blank" rel="noopener" class="text-primary-700 dark:text-primary-500 underline hover:no-underline">
               {{ t('kostra.aboutDwdLink') }}
             </NuxtLink>
           </p>
-        </div>
+        </ToolAbout>
       </template>
     </PageHeader>
 

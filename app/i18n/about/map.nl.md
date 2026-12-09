@@ -19,3 +19,7 @@ Ja. Het adres bevat de laag, de resolutie, de dataset, het station en de positie
 ### Waar komen de waarschuwingen vandaan?
 
 Van de officiële waarschuwingen van de DWD voor heel Duitsland, elke 5 minuten opnieuw opgevraagd. Zie [Weerwaarschuwingen](/docs/web-app/map#weather-warnings).
+
+### Kan ik de kaart met het toetsenbord bedienen?
+
+Met het toetsenbord verplaats je de kaart met de pijltjestoetsen, zoom je met plus en min, en kies je dan de plek in het midden.
