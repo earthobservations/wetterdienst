@@ -385,8 +385,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`values` and `statistics` answered in one body, over REST and in an MCP tool. A stream, `interpolate`, "
         "`summarize`, Python and the command line have no deadline. A CSV or a chart carries the message, cut to "
         "about 1,000 characters, as the header `X-Wetterdienst-Timeout-Partial` (the whole list of stations comes "
-        "with the same request as `json`), and a tool's answer carries it in the sentence of the result "
-        "(`Partial:`).",
+        "with the same request as `json`), and a tool's CSV or NDJSON answer carries it in the sentence of the "
+        "result (`Partial:`).",
         see=(("An answer in part", "usage/restapi.md#an-answer-in-part"),),
     ),
     # -- statistics and flagged readings

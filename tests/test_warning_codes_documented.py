@@ -28,6 +28,9 @@ _RECORDED_ARGUMENT = {"record_response_warning": 0}
 #: `record_response_warning` keeps it, and `_counted_warning` is given the code of a `count_response_warning`. Another
 #: helper that forwards one is a code the scan does not read at its calls, so it is reported
 _FORWARDING_HELPERS = frozenset({"warn_response", "record_response_warning", "_counted_warning"})
+#: the functions that record a warning of another one, by its `warning["code"]`: the station search puts the unchecked
+#: stations it got from its file checks into the answer
+_RE_RECORDERS = frozenset({"find_stations_by_id"})
 
 
 def _constants(trees: list[ast.Module]) -> dict[str, str]:
@@ -65,19 +68,20 @@ def _code_of(node: ast.expr, constants: dict[str, str]) -> str | None:
     return None
 
 
-def _forwarded(argument: ast.expr | None, *, in_code_parameter: bool) -> bool:
+def _forwarded(argument: ast.expr | None, *, in_helper: bool, in_re_recorder: bool) -> bool:
     """Tell whether a code is passed on, not spelled: a parameter named `code`, or a member of another warning.
 
-    `in_code_parameter` is whether the call is inside a function that has a parameter `code`: a variable of that name
-    elsewhere is a code spelled in the module, which is read.
+    `in_helper` is whether the call is inside one of `_FORWARDING_HELPERS` that has a parameter `code` (a variable of
+    that name elsewhere is a code spelled in the module, which is read), `in_re_recorder` whether it is inside one of
+    `_RE_RECORDERS`, which record the `warning["code"]` of a warning they were handed. A subscript anywhere else is a
+    code looked up in a table, which is computed and so unread.
 
-    A helper that records the warning it is given (`warn_response` calls `record_response_warning(code, ...)`, the
-    station search puts the `warning["code"]` of a warning it was handed into the answer) spells no code: the code is
-    where the warning is made, which is read there.
+    A helper that records the warning it is given spells no code: the code is where the warning is made, which is read
+    there.
     """
     if isinstance(argument, ast.Subscript):
-        return isinstance(argument.slice, ast.Constant) and argument.slice.value == "code"
-    return in_code_parameter and isinstance(argument, ast.Name) and argument.id == "code"
+        return in_re_recorder and isinstance(argument.slice, ast.Constant) and argument.slice.value == "code"
+    return in_helper and isinstance(argument, ast.Name) and argument.id == "code"
 
 
 def _code_argument(node: ast.AST) -> tuple[bool, ast.expr | None]:
@@ -115,16 +119,19 @@ def codes_in(trees: list[ast.Module]) -> tuple[set[str], list[int]]:
     codes: set[str] = set()
     unread: list[int] = []
     for tree in trees:
+        functions = [f for f in ast.walk(tree) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))]
         takes_code = {
             id(inner)
-            for function in ast.walk(tree)
-            if isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and function.name in _FORWARDING_HELPERS
+            for function in functions
+            if function.name in _FORWARDING_HELPERS
             and any(
                 arg.arg == "code"
                 for arg in [*function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs]
             )
             for inner in ast.walk(function)
+        }
+        re_records = {
+            id(inner) for function in functions if function.name in _RE_RECORDERS for inner in ast.walk(function)
         }
         for node in ast.walk(tree):
             made, argument = _code_argument(node)
@@ -134,7 +141,9 @@ def codes_in(trees: list[ast.Module]) -> tuple[set[str], list[int]]:
                 isinstance(node, ast.Call)
                 and getattr(node.func, "id", getattr(node.func, "attr", None)) in _CODE_ARGUMENT
             )
-            if not strict and _forwarded(argument, in_code_parameter=id(node) in takes_code):
+            if not strict and _forwarded(
+                argument, in_helper=id(node) in takes_code, in_re_recorder=id(node) in re_records
+            ):
                 continue
             code = _code_of(argument, constants) if argument is not None else None
             if code is None:
@@ -262,7 +271,10 @@ def test_the_scan_leaves_a_code_that_is_passed_on_to_where_it_is_spelled() -> No
     assert codes_in([ast.parse('def warn_response(code):\n    record_response_warning(code, "m")')]) == (set(), [])
     # a helper that is not one of those that forward a code makes its callers' codes unread, so it needs a look
     assert codes_in([ast.parse('def helper(code):\n    record_response_warning(code, "m")')]) == (set(), [2])
-    assert codes_in([ast.parse('record_response_warning(warning["code"], "m")')]) == (set(), [])
+    recorder = 'def find_stations_by_id():\n    record_response_warning(warning["code"], "m")'
+    assert codes_in([ast.parse(recorder)]) == (set(), [])
+    # a `["code"]` of anything else is looked up, not passed on
+    assert codes_in([ast.parse('record_response_warning(warning["code"], "m")')]) == (set(), [1])
     # a dict that is no warning has no `message`
     assert codes_in([ast.parse('{"code": "no-warning-here", "name": "m"}')]) == (set(), [])
     # a code that is computed where a warning is made by hand is one the scan cannot read
