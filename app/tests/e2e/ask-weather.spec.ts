@@ -7,11 +7,15 @@ import { DateTime } from 'luxon'
 import { defaultSeason } from '../../app/utils/answers'
 import { askHandlers, lastSummerYear } from './accessibility/ask-backend'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // Ask the weather (GH-3518): the home page's suggestions, each answered from the data, with the way into the tool
 // that holds it. The backend is the mock of the accessibility spec with the answers of the questions, so nothing here
 // reaches a provider.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 const de = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/de.json', import.meta.url)), 'utf-8'))
@@ -26,7 +30,15 @@ async function home(page: Page, baseURL: string, path = '/', language = 'en') {
     }
     catch {}
   })
-  await page.goto(path)
+  // the server draws the home page with the providers it has asked the backend for (GH-4668), and the answers are made from the mock's: the page is come to from another
+  // one of the app, as a reader does, and the browser asks for them
+  if (new URL(path, 'http://x').pathname === '/') {
+    await page.goto('/about')
+    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), path)
+  }
+  else {
+    await page.goto(path)
+  }
   await expect(page.getByTestId('ask')).toBeVisible()
   return { asked, backend }
 }

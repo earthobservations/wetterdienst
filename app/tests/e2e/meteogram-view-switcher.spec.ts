@@ -1,12 +1,16 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { alternatingRainValues } from './meteogram-days-fixture'
 
 // The forecast's view switcher (Chart / Compact / Table) keeps its place (GH-4124): it is clicked again and again to compare
 // the views, so it must not move under the pointer when the view changes, which it did when the pan/zoom buttons (chart view)
 // and the panels and horizon (every view but the compact) came and went around it. The API is answered by the mock backend, so
 // the spec needs nothing but the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const PAGE = '/meteogram?station=10384&view=chart'
 const VIEWS = ['Chart', 'Compact', 'Table'] as const

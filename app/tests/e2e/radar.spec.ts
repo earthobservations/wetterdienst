@@ -4,12 +4,16 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { exampleScan } from '../helpers/storm-cells-answer'
 import { ApiFailure, defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // The Radar tool (GH-3788), by its main path in a browser: the radar over the map, the loop that starts by itself and is paused by its
 // button, the slider by the keys, the frames loaded a few at a time, a frame that fails dropped from the loop, the thunderstorm cells on
 // top with their list, the tool in the navigation and the phone. The backend is the accessibility spec's mock, which answers the list of
 // the frames and an image for each, so nothing here reaches DWD, and the map's tiles are answered with a pixel.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

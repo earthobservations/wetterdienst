@@ -155,7 +155,13 @@ const dataKinds = computed(() => [
     <!-- The questions people bring, answered here from live data (GH-3518). Straight under the hero, so that they are
          among the first things on the page, and before the description of the data: an answer shows what the data is -->
     <div class="home-section home-ask">
-      <AskTheWeather />
+      <!-- live answers: the browser's alone (GH-4668), the server's page has the questions' place held -->
+      <ClientOnly>
+        <AskTheWeather />
+        <template #fallback>
+          <div class="ask-pending" aria-hidden="true" />
+        </template>
+      </ClientOnly>
     </div>
 
     <!-- What actually arrives when you press a button above: who publishes it, and in what shapes -->
@@ -422,6 +428,10 @@ const dataKinds = computed(() => [
 }
 .home-ask {
   padding-top: 2rem;
+}
+/* the place of the questions until the browser has started them (GH-4668) */
+.ask-pending {
+  min-height: 10rem;
 }
 .home-section:last-child {
   padding-bottom: 4rem;

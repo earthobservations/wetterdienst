@@ -69,3 +69,24 @@ export function pickRequestLocale(cookie: string | undefined, acceptLanguage: st
     return NO_HEADER_LOCALE
   return pickLocale(undefined, parseAcceptLanguage(acceptLanguage))
 }
+
+/**
+ * The `Accept-Language` the page is rendered for, where the request has to be given one (GH-4668). The page is rendered on the server and
+ * `@nuxtjs/i18n` chooses its language there as the cookie, then this header, then the app's default (German); the head of the shell is
+ * `pickRequestLocale`. The module reads the header as a list in the order it is written (it ignores the weights and keeps a language of weight 0),
+ * `pickRequestLocale` by weight, so the request gets the header as `parseAcceptLanguage` reads it, and `Accept-Language: en` where it has none
+ * (a crawler's, whose head is English): the head, `<html lang>` and the text of the page are then one language.
+ *
+ * @param cookie The `wd_lang` cookie, if any
+ * @param acceptLanguage The `Accept-Language` header, if any
+ * @returns The header to set, or undefined where the request has what the module needs
+ */
+export function acceptLanguageToRenderFor(cookie: string | undefined, acceptLanguage: string | undefined): string | undefined {
+  if (isLocaleCode(cookie))
+    return undefined
+  if (acceptLanguage === undefined || acceptLanguage.trim() === '')
+    return NO_HEADER_LOCALE
+  const ordered = parseAcceptLanguage(acceptLanguage).join(',')
+  // a header of no language the head reads (`*`, every one of weight 0) is `*` for the module as well: it reads a language of weight 0 as a language, and an empty header is no header
+  return ordered === acceptLanguage ? undefined : (ordered === '' ? '*' : ordered)
+}

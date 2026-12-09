@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // The choice of the four tools in the phone's tab bar (GH-3846) and the Menu's mark on the pages of its sheet
@@ -11,6 +12,9 @@ import { expectAtLeastPx } from './target-size'
 // their focus, that the choice is kept across a reload, that a storage that fails or holds nonsense leaves the app
 // working with the default, and that the Menu is marked on every page that is in its sheet. At 390 and 320 px, light
 // and dark. The backend is the accessibility spec's mock, so nothing here reaches a provider.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const LOCALES = ['cs', 'da', 'de-hh', 'de', 'en', 'es', 'fr', 'it', 'lb', 'nl', 'pl']
 const messages = Object.fromEntries(LOCALES.map(code => [code, JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${code}.json`, import.meta.url)), 'utf-8'))]))

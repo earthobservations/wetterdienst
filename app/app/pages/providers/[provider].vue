@@ -1,17 +1,29 @@
 <script setup lang="ts">
 import type { ProviderNetwork } from '#shared/types/api'
-import { canonicalUrl, providerPath, providerSeoText } from '#shared/utils/seo'
+import { canonicalUrl, countryName, providerKindsText, providerPath, providerSeoText } from '#shared/utils/seo'
 
 const { t, locale } = useI18n()
 const route = useRoute()
 const config = useRuntimeConfig()
 const { networkKindLabel } = useNetworkKindLabel()
 
-const { data, pending, error, refresh } = useProviders()
+const asked = useProviders()
+const { data, pending, error, refresh } = asked
 
 const id = computed(() => String(route.params.provider ?? '').toLowerCase())
 const provider = computed(() => data.value?.providers.find(candidate => candidate.provider === id.value))
 const failure = computed(() => error.value ? describeFetchError(error.value) : '')
+
+// What the server answers a crawler is told by the status (GH-4668): a provider the backend does not have is a 404, and a list that could not be read is a
+// 503 (try again), so that neither is taken for the page of a provider with an error on it
+if (import.meta.server) {
+  const event = useRequestEvent()
+  onServerPrefetch(async () => {
+    await asked
+    if (event && !provider.value)
+      setResponseStatus(event, error.value ? 503 : 404)
+  })
+}
 
 // The title says which provider this is (WCAG 2.4.2), once the provider is known. The description, the canonical link
 // and the og and twitter tags say the same as the server's shell does for this path (`server/utils/seoHead.ts`,
@@ -32,6 +44,10 @@ useSeoMeta({
   twitterDescription: () => seoText.value?.description,
 })
 
+// the sentence at the head of the page (`providers.summary`): the provider's networks and parameters in numbers, and the kinds of data they are
+const totalParameters = computed(() => provider.value?.networks.reduce((sum, network) => sum + network.parameters, 0) ?? 0)
+const kindsText = computed(() => provider.value ? providerKindsText(provider.value, (key, values) => t(key, values ?? {})) : '')
+
 // the networks that have stations and values, which the explorer can be opened on
 const TIMESERIES = EXPLORER_KINDS
 
@@ -51,8 +67,12 @@ function hasHistory(network: ProviderNetwork): boolean {
 
 // The Clipboard API exists only in a secure context, so the button is there where it works. A browser
 // that refuses the write (no permission, no focus) is left as it was: there is nothing a notice could
-// ask the reader to do about it.
-const canCopy = typeof navigator !== 'undefined' && !!navigator.clipboard?.writeText
+// ask the reader to do about it. Asked once the browser has the page, not while it takes it over from the server's (GH-4668), which has no
+// clipboard to ask: the button is then not in the markup the two must agree on.
+const canCopy = ref(false)
+onMounted(() => {
+  canCopy.value = !!navigator.clipboard?.writeText
+})
 const copied = ref(false)
 let copiedTimer: ReturnType<typeof setTimeout> | undefined
 async function copy(text: string) {
@@ -118,6 +138,10 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
       </PageHeader>
 
       <div class="page-body" data-width="medium">
+        <!-- what this provider is, in a sentence that is its own: its name, its country, how many networks and parameters it has, and the kinds of data -->
+        <p class="text-gray-600 dark:text-gray-400" data-testid="provider-summary">
+          {{ t('providers.summary', { name: provider.name_english, country: provider.country_code === null ? t('providers.multinational') : countryName(provider, locale), networks: provider.networks.length, parameters: totalParameters, kinds: kindsText }) }}
+        </p>
         <UCard>
           <template #header>
             <div class="flex items-center gap-2">
@@ -168,6 +192,9 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
               </dd>
             </div>
           </dl>
+          <p class="mt-4 text-sm text-gray-600 dark:text-gray-400">
+            {{ t('providers.licenceNote') }}
+          </p>
         </UCard>
 
         <UCard>
@@ -179,6 +206,9 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
               </h2>
             </div>
           </template>
+          <p class="mb-4 text-sm text-gray-600 dark:text-gray-400">
+            {{ t('providers.networksIntro') }}
+          </p>
           <ul class="space-y-6">
             <li
               v-for="network in provider.networks"
@@ -222,7 +252,10 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
                 <p class="text-xs text-gray-500 dark:text-gray-400">
                   {{ t('providers.parametersCount', { count: network.parameters }) }}
                 </p>
-                <NetworkCoverage :provider="id" :network="network.network" />
+                <h4 class="text-sm font-semibold">
+                  {{ t('providers.coverageTitle') }}
+                </h4>
+                <NetworkCoverage :provider="id" :network="network.network" :kind="network.kind" :source="network.copyright" :parameters="network.parameters" :readable="!lacksCredentials(network)" />
               </template>
               <p v-else class="text-sm text-gray-500 dark:text-gray-400">
                 {{ t('providers.noResolutions') }}
@@ -257,6 +290,34 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
               </div>
             </li>
           </ul>
+        </UCard>
+
+        <UCard>
+          <template #header>
+            <div class="flex items-center gap-2">
+              <UIcon name="i-ph-terminal-window" class="text-primary-600 dark:text-primary-500 shrink-0" />
+              <h2 class="text-lg font-bold">
+                {{ t('providers.useTitle') }}
+              </h2>
+            </div>
+          </template>
+          <i18n-t keypath="providers.useText" tag="p" class="text-gray-600 dark:text-gray-400" scope="global">
+            <template #name>
+              {{ provider.name_english }}
+            </template>
+            <template #providerParam>
+              <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">provider={{ provider.provider }}</code>
+            </template>
+            <template #parametersParam>
+              <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">parameters</code>
+            </template>
+            <template #datasetPath>
+              <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">resolution/dataset</code>
+            </template>
+            <template #parameterPath>
+              <code class="bg-gray-100 dark:bg-gray-800 px-1 rounded">resolution/dataset/parameter</code>
+            </template>
+          </i18n-t>
         </UCard>
       </div>
     </template>

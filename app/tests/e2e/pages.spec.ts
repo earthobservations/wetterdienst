@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 test.describe('Home Page', () => {
   test('should load the homepage', async ({ page }) => {
@@ -19,7 +23,8 @@ test.describe('Home Page', () => {
 
   // The weather services are the backend's (`/api/providers`), so for a moment there are none to show: the
   // block holds its place with placeholders. What is under the card must not move by more than a row of chips
-  // when the answer comes (a row is a chip of 34px and a gap of 8), however wide the window is.
+  // when the answer comes (a row is a chip of 34px and a gap of 8), however wide the window is. The server draws the page with the answer (GH-4668), so
+  // the moment with none is the one of a reader who comes to the home page from another page of the app, which has not asked for it.
   for (const width of [1280, 768, 375]) {
     test(`keeps the weather services block about as tall before the backend answers as after, at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
@@ -31,7 +36,8 @@ test.describe('Home Page', () => {
         await held
         await route.continue()
       })
-      await page.goto('/')
+      await page.goto('/about')
+      await page.locator('a.brand').click()
       const card = page.getByTestId('home-providers-card')
       await expect(card.getByRole('status')).toBeVisible()
       const before = (await card.boundingBox())!.height
@@ -206,7 +212,9 @@ test.describe('Providers Page', () => {
       }
       await route.fulfill({ response, json: body })
     })
-    await page.goto('/providers/aemet')
+    // the server draws a provider's page from its own answer (GH-4668), which the browser cannot change: the page is come to from another one, so the browser asks
+    await page.goto('/about')
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/providers/aemet'))
 
     await expect(page.getByRole('heading', { name: 'observation', level: 3 })).toBeVisible()
     await expect(page.getByTestId('network-needs-credentials').first()).toHaveText('Needs credentials that this server does not have, so the explorer is not offered.')

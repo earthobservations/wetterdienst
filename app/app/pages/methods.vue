@@ -122,7 +122,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
           {{ t('methods.ownText') }}
         </p>
         <p class="mt-2 text-gray-600 dark:text-gray-400">
-          <i18n-t keypath="methods.measurementText" tag="span">
+          <i18n-t keypath="methods.measurementText" tag="span" scope="global">
             <template #page>
               <NuxtLink to="/measurement" :class="link">
                 {{ t('measurement.title') }}

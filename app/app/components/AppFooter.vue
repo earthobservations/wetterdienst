@@ -8,18 +8,17 @@ import pkg from '../../package.json'
 // navigation is the header's.
 const { t } = useI18n()
 
-// Deliberately not awaited. A top-level `await` in the shell makes its setup async, and with `ssr: false` that
-// suspends the entire app -- header, page and footer -- behind this one request, so every cold load stared at an
-// empty screen until the backend answered. The footer simply has nothing to show for the backend until the answer
-// lands. A page that draws nothing (framed by another origin outside the widget) has no footer, so does not ask.
-const { data: versionData, status: versionStatus } = useFetch<{ version: string }>('/api/version', API_ANSWER)
+// Deliberately not awaited, and not asked on the server (GH-4668): the version is no part of what a page says, so a page the server draws does not wait for
+// the backend for it, and does not fail with it. The browser asks once the page is its own, and the footer has nothing to show for the backend until the
+// answer lands. A page that draws nothing (framed by another origin outside the widget) has no footer, so does not ask.
+const { data: versionData, status: versionStatus } = useFetch<{ version: string }>('/api/version', { ...API_ANSWER, server: false })
 
 const backendVersion = computed(() => {
   const version = versionData.value?.version
   if (version)
     return `v${version}`
-  // still in flight is not the same as answered-but-unusable, and only the latter is "unknown"
-  return versionStatus.value === 'pending' ? '…' : 'unknown'
+  // not yet asked, or still in flight, is not the same as answered-but-unusable, and only the latter is "unknown"
+  return versionStatus.value === 'pending' || versionStatus.value === 'idle' ? '…' : 'unknown'
 })
 const appVersion = pkg.version ? `v${pkg.version}` : 'unknown'
 

@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import * as process from 'node:process'
 
 import tailwindcss from '@tailwindcss/vite'
@@ -10,7 +12,13 @@ import { DEFAULT_SITE_URL } from './shared/utils/seo'
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  ssr: false,
+  ssr: true,
+
+  // The server parses the tools' intros with MDC (`ToolAbout.vue`, GH-4668), whose front-matter reader is `yaml`. @nuxtjs/mdc has Nuxt transpile it, which
+  // puts it into the bundle of the server, and the build of `yaml` that Node resolves (CommonJS, `require("process")`) fails in the ES module the server is.
+  // The build for browsers is plain ESM and needs nothing of Node, which is all a front matter, that the intros do not have, asks of it. `yaml` is a
+  // dependency of the app so that this path is there under pnpm.
+  alias: { yaml: join(dirname(createRequire(import.meta.url).resolve('yaml/package.json')), 'browser', 'index.js') },
 
   typescript: {
     typeCheck: false,
@@ -140,7 +148,7 @@ export default defineNuxtConfig({
   // brands Phosphor has none of (JetBrains, Anthropic, Python). The icons the app names in its own files are
   // bundled with the page as well (`clientBundle.scan`), so a page draws them with its first paint, without a
   // request each. `provider` is set because @nuxt/icon picks `iconify`, which asks
-  // api.iconify.design for every icon, whenever `ssr` is false, as it is here. `localApiEndpoint` is outside
+  // api.iconify.design for every icon, whenever `ssr` is false (it was, until GH-4668); it is kept as it is. `localApiEndpoint` is outside
   // `/api`, which the app proxies to the backend. `fallbackToApi: false` keeps a name that no set has from
   // being asked of the third party: it is an icon missing, not a request.
   icon: {
@@ -213,6 +221,9 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    // The end-to-end suite's build tells where the browser's first render differs from the server's (`tests/e2e/ssr-hydration.spec.ts`, GH-4668): Vue says
+    // so on the console in development, and in a production build only with this on. No other build has it.
+    define: process.env.WD_E2E === '1' ? { __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'true' } : {},
     plugins: [
       tailwindcss() as any,
     ],
@@ -331,6 +342,9 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    // The widget is drawn by the browser alone, as the whole app was before GH-4668: its `?theme=` is the widget's own and must leave the reader's saved scheme as it
+    // is (GH-3619), which the colour-mode module, taking a page the server drew over, would overwrite with its default; and it is a frame for other sites, no page to find.
+    '/widget': { ssr: false },
     // The page is sent with `Cross-Origin-Embedder-Policy: credentialless` (nuxt-security), and a browser then
     // refuses a worker whose script comes without one (`ERR_BLOCKED_BY_RESPONSE`). DuckDB-wasm's worker is a file
     // of the app now (GH-3094), a blob of the page's own before, which took the page's policy. nuxt-security sets

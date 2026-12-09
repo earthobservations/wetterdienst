@@ -11,7 +11,12 @@ const path = computed(() => route.path.replace(/\/$/, '') || '/docs')
 // the file is asked for with the build's id, so that a deploy that changes the toctrees is not served the sidebar of the one before from the
 // browser's cache (the server keeps its hour); a file that is not a list (the app's shell, which answers a missing file with a 200) is no sidebar
 const { app: { buildId } } = useRuntimeConfig()
-const { data: groups } = await useAsyncData('docs:navigation', () => $fetch<unknown>(`${DOCS_NAVIGATION_URL}?v=${encodeURIComponent(buildId)}`, { responseType: 'json' }), { transform: asNavigation, default: () => [] })
+const { data: groups } = await useAsyncData('docs:navigation', () => $fetch<unknown>(`${DOCS_NAVIGATION_URL}?v=${encodeURIComponent(buildId)}`, { responseType: 'json' }), {
+  transform: asNavigation,
+  default: () => [],
+  // not on the server of `nuxt dev`: Nitro's own fetch finds none of the files of `public/` there (the dev server serves them itself), so the sidebar is the browser's
+  server: !import.meta.dev,
+})
 
 // only the group of the current page, and the pages on the way to it, are open when the sidebar is made; the rest are closed until the reader opens
 // them. The sidebar is kept from page to page, so what the reader opened by hand stays open. A page that the sidebar does not show (reached by a link in

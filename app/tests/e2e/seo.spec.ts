@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // What a search engine and a link preview are told (GH-3497): the sitemap and robots.txt, the tags the server writes
 // into the shell, and the page taking those tags over once its script has run, with none of them twice. The shell and
 // the files are read without a browser (what a crawler that runs no script gets); the takeover needs one.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const HOST = 'https://wetterdienst.eobs.org'
 // a German browser: a request with no language at all is told in English (tests/e2e/seo-language.spec.ts)
@@ -53,7 +57,7 @@ test.describe('the shell', () => {
     expect(html).toContain(`<meta property="og:image" content="${HOST}/og-image.png">`)
     expect(html).toContain('<meta property="og:image:width" content="1200">')
     expect(html).toContain('<noscript>')
-    expect(html).toContain('<html lang="de"')
+    expect(html).toMatch(/<html\s+lang="de"/)
   })
 
   test('serves the image of the link preview, as the 1200 x 630 PNG its tags declare', async ({ request }) => {
@@ -306,7 +310,7 @@ test.describe('the pages of the providers', () => {
     const html = await (await request.get('/providers/dwd', { headers: { cookie: 'wd_lang=en' } })).text()
 
     expect(html).toMatch(/<meta name="description" content="[^"]+ \([^"]+\) on Wetterdienst: [^"]+, with licence and credit line\./)
-    expect(html).toContain('<html lang="en"')
+    expect(html).toMatch(/<html\s+lang="en"/)
   })
 
   test('keeps an id the backend does not have out of the sitemap and tells it as the site, as before', async ({ request }) => {
@@ -315,7 +319,8 @@ test.describe('the pages of the providers', () => {
     const html = await response.text()
 
     expect(sitemap).not.toContain('nowhere-at-all')
-    expect(response.status()).toBe(200)
+    // the page of an id the backend does not have is a 404 (GH-4668), told as the site: no canonical link of its own
+    expect(response.status()).toBe(404)
     expect(html).not.toContain('rel="canonical"')
     expect(html).toContain('<title>Wetterdienst – ')
   })

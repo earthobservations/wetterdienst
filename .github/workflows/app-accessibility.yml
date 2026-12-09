@@ -5,8 +5,8 @@ name: App accessibility
 # pull request that carries the `a11y` label, when the label is added and on every push after it.
 #
 # It has no path filter, and nothing here is a required check: a pull request without the label
-# gets a skipped job, which is no check at all. The spec answers every /api/* request itself, so
-# unlike App E2E it needs no backend.
+# gets a skipped job, which is no check at all. The spec answers every /api/* request of the browser itself, so
+# unlike App E2E it needs no backend: the pages that the server draws from the backend (GH-4668) are reached by a navigation in the browser.
 on:
   pull_request:
     types: [ labeled, synchronize ]

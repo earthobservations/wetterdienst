@@ -206,11 +206,13 @@ export function providerIds(providers: readonly SeoProvider[]): string[] {
 }
 
 /** The name of a country in a language, as the browser and Node know it; the backend's English one if they do not. */
-function countryName(provider: SeoProvider, language: string): string {
+export function countryName(provider: SeoProvider, language: string): string {
   if (!provider.country_code)
     return ''
+  // the names of Luxembourgish are those of German: Node has data for `lb`, a browser may not, and the server's text and the browser's must be the same
+  const tag = language === 'lb' ? 'de' : language
   try {
-    return new Intl.DisplayNames([language], { type: 'region' }).of(provider.country_code) ?? provider.country
+    return new Intl.DisplayNames([tag], { type: 'region' }).of(provider.country_code) ?? provider.country
   }
   catch {
     return provider.country
@@ -232,20 +234,30 @@ export function providerSeoText(
   translate: (key: string, values?: Record<string, string>) => string,
 ): { title: string, description: string } {
   const country = countryName(provider, language)
-  // the kinds as nouns in the middle of a sentence (`seo.kinds.*`), not the capitalised names of the home page
+  return {
+    title: `${provider.name_english} - Wetterdienst`,
+    description: translate(PROVIDER_DESCRIPTION_KEY, {
+      provider: country ? `${provider.name_english} (${country})` : provider.name_english,
+      kinds: providerKindsText(provider, translate),
+    }),
+  }
+}
+
+/**
+ * The kinds of data of a provider's networks as a list in the middle of a sentence: "measurements, forecasts and radar" (`seo.kinds.*`, not the
+ * capitalised names of the home page).
+ *
+ * @param provider The provider
+ * @param translate The catalog of the locale
+ * @returns The kinds, each once, joined by the catalog's own word for "and"
+ */
+export function providerKindsText(provider: SeoProvider, translate: (key: string, values?: Record<string, string>) => string): string {
   const kinds = [...new Set(provider.networks.map(network => network.kind))]
     .map(kind => Object.hasOwn(NETWORK_KIND_KEYS, kind) ? translate(`seo.kinds.${kind}`) : kind)
   // joined by the catalog's own word for "and", with no comma before it; `Intl.ListFormat` is not used, since its
   // patterns for some of the app's languages are not words (Luxembourgish prints `a(n)`)
   const last = kinds.pop()
-  const list = kinds.length > 0 ? `${kinds.join(', ')} ${translate(KINDS_AND_KEY)} ${last}` : (last ?? '')
-  return {
-    title: `${provider.name_english} - Wetterdienst`,
-    description: translate(PROVIDER_DESCRIPTION_KEY, {
-      provider: country ? `${provider.name_english} (${country})` : provider.name_english,
-      kinds: list,
-    }),
-  }
+  return kinds.length > 0 ? `${kinds.join(', ')} ${translate(KINDS_AND_KEY)} ${last}` : (last ?? '')
 }
 
 /**
@@ -358,8 +370,8 @@ export function robotsTxt(siteUrl: unknown): string {
 }
 
 /**
- * Whether a path asks for a text or XML file the app does not have. The SPA answers an unknown path with its shell
- * and a 200, which a crawler reads as a (broken) file of that name: a `/sitemap_index.xml` is no HTML page.
+ * Whether a path asks for a text or XML file the app does not have. A page of the app is no answer to it: a crawler that is given HTML
+ * for `/sitemap_index.xml` reads it as a (broken) file of that name.
  *
  * @param path A request path
  * @returns True for a `.xml` or `.txt` path, which is a file or a 404 and never the shell

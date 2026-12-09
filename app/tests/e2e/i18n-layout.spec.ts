@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { ApiFailure, defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // Text that does not fit in the languages whose words run long (GH-2610): German, Dutch, Polish,
 // Luxembourgish, Czech, Low German, Italian and French (the last two scrolled sideways on the stripes and history
@@ -17,6 +18,9 @@ import { ApiFailure, defaultHandlers, mockBackend } from './accessibility/mock-b
 // meteogram, history, glossary, providers, settings, API, about, support, impressum and datenschutz pages as they come.
 //
 // Each page is loaded once and measured at every width.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const LONG_LANGUAGES = ['de', 'nl', 'lb', 'cs', 'pl', 'de-hh', 'it', 'fr'] as const
 const PAGES = ['/', '/explorer', '/stripes', '/meteogram', '/history', '/map', '/kostra', '/query', '/glossary', '/measurement', '/methods', '/providers', '/providers/dwd', '/settings', '/api', '/about', '/support', '/impressum', '/datenschutz']

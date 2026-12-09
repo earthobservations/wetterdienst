@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The language of the shell is the language of the page (GH-4106). The server writes the head of the HTML in the
 // language the app will show the visitor, by the rule the app applies at startup (`shared/utils/language.ts`, the
@@ -7,6 +8,9 @@ import { mockBackend } from './accessibility/mock-backend'
 // read one language for one URL. This drives both for the same visitor: the HTML a request without a script gets, and
 // the page a browser with the same `Accept-Language`, `navigator.languages` and cookie shows. They must agree on the
 // `lang` of `<html>` and on the title.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const COOKIE = 'wd_lang'
 
@@ -74,14 +78,14 @@ test.describe('a request with no language at all', () => {
   test('gets the English head, as the page a crawler renders is English', async ({ request }) => {
     const html = await (await request.get('/about', { headers: { 'Accept-Language': '' } })).text()
 
-    expect(html).toContain('<html lang="en"')
+    expect(html).toMatch(/<html\s+lang="en"/)
     expect(html).toContain('<title>About - Wetterdienst</title>')
   })
 
   test('with a language the app has none of gets the German head, as the app falls back', async ({ request }) => {
     const html = await (await request.get('/about', { headers: { 'Accept-Language': 'pt-BR' } })).text()
 
-    expect(html).toContain('<html lang="de"')
+    expect(html).toMatch(/<html\s+lang="de"/)
     expect(html).toContain('<title>Über uns - Wetterdienst</title>')
   })
 })

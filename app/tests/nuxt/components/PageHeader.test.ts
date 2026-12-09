@@ -13,16 +13,8 @@ async function mountHeader() {
   return wrapper
 }
 
-/** An `about` slot that notes whether the header said it was open each time it was drawn */
-function recording(seen: boolean[]) {
-  return (props: { open: boolean }) => {
-    seen.push(props.open)
-    return 'What this is for'
-  }
-}
-
-// The About button and its panel (GH-3518, GH-3872): the panel is the header's own element under the row, and the
-// button names it while it is open. Where it stands (right-aligned under the button on a wide window, the full
+// The About button and its panel (GH-3518, GH-3872): the panel is the header's own element under the row, in the page from the
+// start and hidden until the button opens it (GH-4668: the server sends its text), and the button names it while it is open. Where it stands (right-aligned under the button on a wide window, the full
 // width on a phone) is a layout, which tests/e2e/page-about.spec.ts measures.
 describe('the About button of the page header', () => {
   it('opens and closes the panel under the header row, and says so', async () => {
@@ -30,37 +22,32 @@ describe('the About button of the page header', () => {
     const button = wrapper.find('button[aria-expanded]')
     expect(button.text()).toContain('About the explorer')
     expect(button.attributes('aria-expanded')).toBe('false')
-    expect(button.attributes('aria-controls')).toBeUndefined()
-    expect(wrapper.find('.page-about').exists()).toBe(false)
+    // the panel is in the page whether it is open or not, so the button names it all the time
+    expect(button.attributes('aria-controls')).toBe(wrapper.get('.page-about').attributes('id'))
+    // in the page, which a crawler reads, and hidden: nothing of it is shown
+    const panel = wrapper.get('.page-about')
+    expect(panel.text()).toBe('What this is for')
+    expect(panel.attributes('style')).toContain('display: none')
 
     await button.trigger('click')
-    const panel = wrapper.find('.page-about')
-    expect(panel.text()).toBe('What this is for')
+    expect(panel.attributes('style') ?? '').not.toContain('display: none')
     expect(button.attributes('aria-expanded')).toBe('true')
     expect(button.attributes('aria-controls')).toBe(panel.attributes('id'))
     // the panel is a sibling of the row, not inside it, so it is as wide as the header and can be put at its edge
     expect(panel.element.parentElement?.tagName).toBe('HEADER')
 
     await button.trigger('click')
-    expect(wrapper.find('.page-about').exists()).toBe(false)
+    expect(panel.attributes('style')).toContain('display: none')
     expect(button.attributes('aria-expanded')).toBe('false')
   })
 
-  // GH-4673: the panel holds what a tool's intro says, fetched when it is first opened: the slot is told whether it is open, and the panel is a region with the button's name
-  it('tells the panel\'s slot whether it is open, and names the panel a region after the button', async () => {
-    const seen: boolean[] = []
-    const wrapper = await mountSuspended(PageHeader, {
-      props: { title: 'Explorer', aboutLabel: 'About the explorer' },
-      slots: { about: recording(seen) },
-    })
-    onTestFinished(() => wrapper.unmount())
-    // closed: the slot is not rendered at all, so nothing in it is built or fetched
-    expect(seen).toEqual([])
-    await wrapper.find('button[aria-expanded]').trigger('click')
-    expect(seen.at(-1)).toBe(true)
+  // GH-4673, GH-4668: the panel holds what a tool's intro says, which the server writes into the page: it is a region with the button's name, and is there while it is closed
+  it('has the panel in the page while it is closed, and names it a region after the button', async () => {
+    const wrapper = await mountHeader()
     const panel = wrapper.get('[data-testid="page-about"]')
     expect(panel.attributes('role')).toBe('region')
     expect(panel.attributes('aria-label')).toBe('About the explorer')
+    expect(panel.attributes('style')).toContain('display: none')
   })
 
   it('is left out of a print, and keeps the shrinking box of its actions', async () => {
@@ -130,25 +117,6 @@ describe('the ⓘ of the page header on a phone', () => {
     // no second About button
     expect(wrapper.findAll('button[aria-expanded]')).toHaveLength(1)
     expect(wrapper.find('[data-print="hide"] button[aria-expanded]').exists()).toBe(false)
-  })
-
-  it('has the slot told that the panel is closed while it is hidden, and open when the ⓘ is pressed (GH-4673)', async () => {
-    const seen: boolean[] = []
-    const host = document.createElement('div')
-    document.body.append(host)
-    const wrapper = await mountSuspended(PageHeader, {
-      props: { title: 'Explorer', aboutLabel: 'About the explorer' },
-      slots: { about: recording(seen) },
-      attachTo: host,
-    })
-    onTestFinished(() => {
-      wrapper.unmount()
-      host.remove()
-    })
-    expect(seen.every(open => open === false)).toBe(true)
-    expect(seen.length).toBeGreaterThan(0)
-    await wrapper.get('[data-testid="page-info"]').trigger('click')
-    expect(seen.at(-1)).toBe(true)
   })
 
   it('says whether the panel is open and which one it controls, which is there all the time', async () => {

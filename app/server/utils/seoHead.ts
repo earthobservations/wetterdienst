@@ -1,9 +1,8 @@
-// The head and a text for a crawler that runs no script (GH-3497). The app is a single-page app (`ssr: false`), so
-// the page it serves is the same shell for every path, and what a page is called and what it is about is set by
-// script, which a link preview (Slack, Mastodon, a messenger) and some search engines do not run. The server writes
-// the tags of the path into the shell as it sends it (`server/plugins/seo-head.ts`), and a `<noscript>` block with
-// the page's name, what it is about and links to the other pages. The script then replaces them in the language
-// the visitor is shown (`app/app.vue`).
+// The head and a text for a client that runs no script (GH-3497, GH-4668). The pages are rendered on the server, so the HTML that a crawler or a link
+// preview (Slack, Mastodon, a messenger) fetches holds the page's text. What the server writes into it here is the head of the path from the lists it
+// holds (`server/plugins/seo-head.ts`) and a `<noscript>` summary of the page. These tags are the head's authority: where the page's own render has a tag
+// of the same name (`app/app.vue` writes the same ones, for the page the script goes on to show in the visitor's language), the server's replaces it, so
+// that each tag is in the page once.
 //
 // The head is written in the language the app will render for the request (GH-4106): the rule that picks it is the
 // app's own (`shared/utils/language.ts`), over the same locales (`shared/utils/locales.ts`) and catalogs, so the
@@ -25,7 +24,7 @@ import nl from '../../i18n/locales/nl.json'
 import pl from '../../i18n/locales/pl.json'
 import { breadcrumbLd, graphLd, jsonLdScript, siteLd } from '../../shared/utils/json-ld'
 import { LOCALES } from '../../shared/utils/locales'
-import { canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerPath, providerSeoText, SEO_ROUTES, siteOrigin } from '../../shared/utils/seo'
+import { canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerIdOfPath, providerPath, providerSeoText, siteOrigin } from '../../shared/utils/seo'
 
 export type SeoLocale = LocaleCode
 
@@ -85,6 +84,15 @@ export function pageTitle(locale: SeoLocale, path: string, providers: readonly S
   return `${message(locale, route.title)} - ${SITE_NAME}`
 }
 
+/** The pages whose tool runs in the browser alone (GH-4668): a visitor with no script has the page's text and is told that the tool needs one */
+const TOOL_PATHS: ReadonlySet<string> = new Set(['/', '/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query', '/settings', '/widget'])
+
+const NOSCRIPT_STYLE = '.app-nav-pending{visibility:visible}.noscript-summary{max-width:80rem;margin:0 auto;padding:.5rem 1rem;font-size:.875rem;line-height:1.4;color:#475569;font-family:sans-serif}.noscript-summary p{margin:.25rem 0}'
+
+function needsScript(path: string): boolean {
+  return TOOL_PATHS.has(normalizePath(path).toLowerCase())
+}
+
 export interface SeoHead {
   /** The `lang` of `<html>` */
   lang: SeoLocale
@@ -98,6 +106,8 @@ export interface SeoHead {
   noscript: string
   /** Whether the page asks to be left out of the index */
   noindex: boolean
+  /** Whether the server knows what the path is: false for a provider's or a documentation page its lists do not name, where the page's own head is kept and the site's only fills what it lacks */
+  known: boolean
 }
 
 /**
@@ -166,15 +176,43 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
   }
   const jsonLd = nodes.length > 0 ? jsonLdScript(graphLd(nodes), normalizePath(path)) : ''
 
-  const links = SEO_ROUTES.map(page =>
-    `<li><a href="${escapeHtml(page.path)}">${escapeHtml(message(locale, page.title === HOME_TITLE_KEY ? 'nav.home' : page.title))}</a></li>`,
-  ).join('')
-  const noscript = `<noscript><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p>`
-    + `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p><nav><ul>${links}`
-    + `<li><a href="/docs.md">${escapeHtml(message(locale, 'common.documentation'))}</a></li>`
-    + `</ul></nav></noscript>`
+  // What a visitor with no script is told (GH-4668): the summary of the page, which is its description, and, for a page with a tool in it, that the tool
+  // needs the script. The page's text, its headings and its links are in the page itself, which the server sends whole.
+  // The header's tabs are hidden until the script has measured them (`app-nav-pending`): with no script they stay, so they are shown; and the summary has the
+  // measure of the page's frame above the header, not the browser's unstyled text.
+  const noscript = `<noscript><style>${NOSCRIPT_STYLE}</style><div class="noscript-summary"><p>${escapeHtml(description)}</p>`
+    + `${needsScript(path) ? `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p>` : ''}</div></noscript>`
 
-  return { lang: locale, title, tags, jsonLd, noscript, noindex }
+  const known = (providerIdOfPath(path) === undefined || provider !== undefined) && (!/^\/docs(?:\/|$)/.test(normalizePath(path)) || docsPage !== undefined)
+  return { lang: locale, title, tags, jsonLd, noscript, noindex, known }
+}
+
+/** A `<meta>` or `<link>` tag: its attributes are read as quoted values, so a `>` inside one (a description that says `a -> b`) does not end the tag */
+const HEAD_TAG = /<(?:meta|link)(?:\s+[^\s=>/]+(?:="[^"]*")?)*\s*\/?>/g
+
+/** The identity of a head tag: `name:description`, `property:og:title` or `canonical`, or undefined for one the server never writes */
+function tagKey(tag: string): string | undefined {
+  const attributes = new Map([...tag.matchAll(/\s([^\s=>/]+)="([^"]*)"/g)].map(match => [match[1]!, match[2]!] as const))
+  if (tag.startsWith('<link'))
+    return attributes.get('rel') === 'canonical' ? 'canonical' : undefined
+  const name = attributes.get('name')
+  const property = attributes.get('property')
+  return name === undefined ? (property === undefined ? undefined : `property:${property}`) : `name:${name}`
+}
+
+/**
+ * The part of the head without the tags that `written` has as well (same `name`, `property` or canonical link).
+ *
+ * @param part A part of the head the page's render wrote
+ * @param written The tags the server writes
+ * @returns The part, with the tags of the same identity left out
+ */
+export function withoutTagsOf(part: string, written: string): string {
+  const keys = new Set([...written.matchAll(HEAD_TAG)].map(match => tagKey(match[0])).filter((key): key is string => key !== undefined))
+  return part.replace(HEAD_TAG, (tag) => {
+    const key = tagKey(tag)
+    return key !== undefined && keys.has(key) ? '' : tag
+  })
 }
 
 /**
@@ -191,7 +229,24 @@ export function applySeoHead(
   head: SeoHead,
 ): void {
   const title = `<title>${escapeHtml(head.title)}</title>`
-  const replaced = sections.head.map(part => part.replace(/<title>[\s\S]*?<\/title>/, () => title))
+  if (!head.known) {
+    // the site's head for a path the lists do not name (they are empty: the backend was slow for the server, or down): the page's own render may know better, as it asked
+    // the backend itself, so what it wrote stays and the site's fills in what it did not
+    const page = sections.head.join('')
+    const present = new Set([...page.matchAll(HEAD_TAG)].map(match => tagKey(match[0])).filter((key): key is string => key !== undefined))
+    if (!/<title>/.test(page))
+      sections.head.push(title)
+    sections.head.push([...head.tags.matchAll(HEAD_TAG)].map(match => match[0]).filter((tag) => {
+      const key = tagKey(tag)
+      return key === undefined || !present.has(key)
+    }).join(''))
+    sections.bodyPrepend.push(head.noscript)
+    if (!sections.htmlAttrs.some(part => /\blang=/.test(part)))
+      sections.htmlAttrs.push(`lang="${head.lang}"`)
+    return
+  }
+  // the page's own render writes the same tags (GH-4668): the ones this writes replace them, so that each is in the page once
+  const replaced = sections.head.map(part => withoutTagsOf(part.replace(/<title>[\s\S]*?<\/title>/, () => title), head.tags))
   sections.head.splice(0, sections.head.length, ...replaced)
   if (!replaced.some(part => part.includes(title)))
     sections.head.push(title)

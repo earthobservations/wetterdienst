@@ -2,11 +2,15 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { chartLayout } from '../../app/utils/meteogram-geometry'
 import { ApiFailure, defaultHandlers, isSnowRequest, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The snow panel of the forecast (GH-4091): for the 15 stations that have DWD's MOSMIX-SNOW, the meteogram gets three plots on
 // its time axis (the new snow as bars, the snow depth and the chance of more than 10 cm as lines) with their source named under
 // the chart. Another station looks as it did. The API is answered by the mock backend (a snow forecast for Z901 and Z914 with
 // values at hours between the steps that the panel must leave out, a forecast for the rest), so the spec needs nothing but the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const SNOW_STATION = '/meteogram?station=Z914&view=chart'
 const OTHER_STATION = '/meteogram?station=10384&view=chart'

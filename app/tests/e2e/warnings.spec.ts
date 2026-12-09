@@ -5,12 +5,16 @@ import { expect, test } from '@playwright/test'
 import { alertsAnswer, emptyAlerts } from '../helpers/warnings-answer'
 import { askHandlers } from './accessibility/ask-backend'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // DWD's weather warnings (GH-4295) by their main paths in a browser: the layer over the map (the chip, the outlines, the legend that
 // says a level by more than colour, the list that is the keyboard's way to a warning, the warning without a polygon listed apart), the banner for
 // the station picked and in the Forecast, the refresh while a page is open, and the question of Ask the weather. The backend is the
 // accessibility spec's mock with the snapshot of `tests/helpers/warnings-answer.ts`, so nothing here reaches DWD.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const catalog = (language: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${language}.json`, import.meta.url)), 'utf-8'))
 const en = catalog('en')

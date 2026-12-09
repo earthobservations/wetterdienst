@@ -3,12 +3,16 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { ApiFailure, defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // The map tool (GH-3650), by its main path in a browser: open the map, pick a place, read what the panel shows of it
 // and follow its links; the layers; the search of the header opening the map on a station; and the phone's navigation
 // with the map in the Menu. The backend is the accessibility spec's mock, so nothing here reaches a provider, and
 // the map's tiles are answered with a pixel.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

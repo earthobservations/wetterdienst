@@ -16,7 +16,7 @@ const route = useRoute()
 // the search is labelled, and the support heart shown, from 90 rem, where the header has room for the word beside
 // the six tools; in rem, so that a reader who has set a larger text size gets the shorter header sooner, as
 // Tailwind's `xl:` does
-const wide = useMediaQuery('(min-width: 90rem)')
+const wide = useHydratedMediaQuery('(min-width: 90rem)')
 
 // ---- the tabs that fit (GH-4500) --------------------------------------------------------------------------------------
 // The row of the tabs is the room between the logo and the search (the nav fills it: `flex-1`, `min-w-0`). Every tab is measured in a copy of the
@@ -31,7 +31,7 @@ const nav = useTemplateRef<HTMLElement>('nav')
 const measure = useTemplateRef<HTMLElement>('measure')
 // the copy of the row the tabs are measured in is there only where the header shows the tabs (from 64 rem, `lg:`): below it there is nothing to
 // measure, and an element with `inert` that is always in the page would be one a phone has no use for (the map's full screen counts the page's `inert`)
-const tabsShown = useMediaQuery('(min-width: 64rem)')
+const tabsShown = useHydratedMediaQuery('(min-width: 64rem)')
 const shown = ref(headerTools.value.length)
 const ready = ref(false)
 const visibleTools = computed(() => headerTools.value.slice(0, shown.value))

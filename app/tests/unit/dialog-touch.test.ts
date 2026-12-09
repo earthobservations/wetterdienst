@@ -340,7 +340,7 @@ describe('the layout under a page that covers the window (GH-3761)', () => {
     expect(rule('.app-main')).toMatch(/calc\(100dvh - var\(--header-height\)\)/)
     expect(rule('html')).toMatch(/scroll-padding-top:\s*calc\(var\(--header-height\) \+ 1rem\)/)
     expect(css).not.toMatch(/var\(--header-height\)[^;]*var\(--safe-top\)/)
-    const map = readFileSync(join(__dirname, '..', '..', 'app', 'pages', 'map.vue'), 'utf8')
+    const map = readFileSync(join(__dirname, '..', '..', 'app', 'components', 'MapTool.vue'), 'utf8')
     expect(map).toContain('top: calc(var(--header-height) + 1rem)')
     // the bar proper has its own measure, which the low window lowers
     expect(css).toMatch(/--header-bar:\s*4rem/)

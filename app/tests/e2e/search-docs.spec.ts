@@ -1,8 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
 
 // The documentation in the search of the header (GH-3419): a group "Documentation" of the pages and sections of `/docs`, found by their headings and opened
 // at them. Its index is a file of the app (`/docs-search.json`), loaded when the search first opens; the other groups are asked of the backend as ever.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const group = (page: Page): Locator => page.getByRole('group', { name: 'Documentation', exact: true })
 

@@ -15,10 +15,10 @@ function stubNitro() {
   vi.stubGlobal('createError', (options: { statusCode: number }) => Object.assign(new Error('error'), options))
 }
 
-async function answer(file: string, path: string, method = 'GET') {
+async function answer(file: string, path: string, method = 'GET', node?: { req: object }) {
   const { default: handler } = await import(/* @vite-ignore */ file)
   try {
-    return await (handler as Handler)({ path, method })
+    return await (handler as Handler)({ path, method, node })
   }
   catch (error) {
     return error
@@ -44,6 +44,22 @@ describe('the routes of nuxt content', () => {
     stubNitro()
     expect(await answer(file, path, 'POST')).toMatchObject({ statusCode: 404 })
     expect(await answer(file, path, 'GET')).toMatchObject({ statusCode: 404 })
+  })
+
+  // GH-4668: the server draws a page of the documentation by asking its own database through this route, as a request it makes to itself (Nitro's local fetch, which
+  // carries `__unenv__`); a request that came over the network is a node `IncomingMessage` that has none, whatever its headers say
+  it('lets the server\'s own POST of a query through, and nothing else of the route', async () => {
+    stubNitro()
+    const internal = { req: { __unenv__: {} } }
+    const network = { req: {} }
+    for (const path of ['/__nuxt_content/docs/query', '/__nuxt_content/docs/query?v=abc']) {
+      expect(await answer(file, path, 'POST', internal), path).toBeUndefined()
+      expect(await answer(file, path, 'POST', network), path).toMatchObject({ statusCode: 404 })
+      expect(await answer(file, path, 'GET', internal), path).toMatchObject({ statusCode: 404 })
+    }
+    // the others of the module stay shut to it too
+    expect(await answer(file, '/__nuxt_content/preview', 'POST', internal)).toMatchObject({ statusCode: 404 })
+    expect(await answer(file, '/__nuxt_content/docs/query/', 'POST', internal)).toMatchObject({ statusCode: 404 })
   })
 
   it.each([

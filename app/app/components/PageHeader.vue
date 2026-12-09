@@ -6,7 +6,7 @@ import { sectionOf } from '~/utils/sections'
 // that the titles of all pages stand on one line under the logo.
 //
 // A tool explains itself in a panel that the "About" button opens under the header (`about` slot, the full width of the page, closed
-// until it is asked for; GH-4673), so the tool starts with the tool and the explanation is one click away. On a phone (GH-4227) the button is a small ⓘ beside the
+// until it is asked for, but in the page from the start, for the server to send; GH-4673, GH-4668), so the tool starts with the tool and the explanation is one click away. On a phone (GH-4227) the button is a small ⓘ beside the
 // title, which gives the room of a row to the tool; it opens the same text, and Escape closes it and gives the focus back
 // to the ⓘ. Wider than the tab bar's breakpoint the button is the labelled one in the row of actions, as it was.
 const props = defineProps<{
@@ -21,8 +21,8 @@ const props = defineProps<{
 }>()
 
 const slots = defineSlots<{
-  /** The panel's text; `open` says whether it is open, so that what it shows can be fetched at the first opening */
-  about?: (props: { open: boolean }) => unknown
+  /** The panel's text, in the page whether the panel is open or not */
+  about?: () => unknown
   actions?: () => unknown
   eyebrow?: () => unknown
   /** In place of the tile: what stands for the page (a provider's flag) */
@@ -126,23 +126,24 @@ if (import.meta.client) {
           variant="outline"
           :trailing-icon="showAbout ? 'i-ph-caret-up' : 'i-ph-caret-down'"
           :aria-expanded="showAbout"
-          :aria-controls="showAbout ? aboutId : undefined"
+          :aria-controls="aboutId"
           :ui="{ base: 'max-w-full whitespace-normal text-left', label: 'whitespace-normal' }"
           @click="showAbout = !showAbout"
         />
       </div>
     </div>
-    <!-- on a phone the panel is always there, hidden, so that what the ⓘ controls exists; the other button names it while it is open -->
+    <!-- the panel is always in the page, hidden until it is asked for (GH-4668): so that what the ⓘ controls exists, and so that its text is in the
+         server's page for a crawler, which opens nothing -->
     <div
-      v-if="slots.about && (phone ? hasAbout : showAbout)"
-      v-show="phone ? showAbout : true"
+      v-if="slots.about && hasAbout"
+      v-show="showAbout"
       :id="aboutId"
       class="page-about"
       role="region"
       :aria-label="aboutLabel"
       data-testid="page-about"
     >
-      <slot name="about" :open="showAbout" />
+      <slot name="about" />
     </div>
   </header>
 </template>

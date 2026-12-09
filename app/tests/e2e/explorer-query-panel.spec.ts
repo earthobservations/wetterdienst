@@ -1,10 +1,14 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The Explorer's SQL panel (GH-4560), in a browser with DuckDB-wasm itself, as the Query page's spec has it: the database is shut before the
 // first query (no extension, no file or address, the settings locked), the rows are loaded as one Arrow table, and a function that lives in
 // an extension says that none is loaded. The API is answered by the mock backend, so the spec needs nothing but the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const PATH = '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=temperature_air_max_2m,temperature_air_mean_2m&mode=station&stations=00011'
 

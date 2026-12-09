@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { pdfTextRuns } from './pdf-text'
 
 // The charts on paper (GH-3558, GH-3518). A printed chart is scaled to the printable width of the sheet, so the type
@@ -9,6 +10,9 @@ import { pdfTextRuns } from './pdf-text'
 // This measures the size of the chart's text in the PDF Chromium prints (`page.pdf`, which only Chromium has: the
 // playwright config runs this spec in a Chromium project), on A4 and Letter with 0.4 in and 1 in margins, rather than
 // estimating it from the zoom. The API is answered by the mock backend, so the spec needs nothing but the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const EXPLORER = '/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=temperature_air_max_2m,temperature_air_mean_2m&mode=station&stations=00011'
 

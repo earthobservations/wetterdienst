@@ -2,7 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import MeteogramPage from '~/pages/meteogram.vue'
+import MeteogramPage from '~/components/MeteogramTool.vue'
 
 // The Forecast with a place found by its name (GH-3791), in a file of its own as the other pages' tests leave their pages mounted. A link with a place and a
 // station (and the run and the display of the chart) must keep all of them whichever of the two lookups it waits for: the page must not write the address

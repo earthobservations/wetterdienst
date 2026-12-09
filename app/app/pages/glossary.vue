@@ -19,10 +19,26 @@ const collator = computed(() => new Intl.Collator(formatLanguage.value, { numeri
 // the whole vocabulary in one call -- around 500 entries, small enough to filter in the browser
 // and it saves a round trip per keystroke
 //
-// Not awaited: a top-level `await` makes this page's setup async, and with `ssr: false` that
-// suspends the page behind the request, so the loading state below could never be seen -- the
-// route simply showed nothing until the answer arrived.
-const { data: glossary, pending } = useFetch<GlossaryEntry[]>('/api/glossary', API_ANSWER)
+// Not awaited: a top-level `await` makes this page's setup async, which suspends a page change
+// in the browser behind the request, so the loading state below could never be seen. The server waits for
+// the answer all the same (the page is drawn from it, GH-4668).
+const asked = useFetch<GlossaryEntry[]>('/api/glossary', API_ANSWER_FOR_PAGE)
+const { data: glossary, pending, error, refresh } = asked
+const failure = computed(() => error.value && !glossary.value ? describeFetchError(error.value) : '')
+// a glossary that the server could not get (the backend was down, or slow) is asked for again by the browser, and not kept as an empty one
+onMounted(() => {
+  if (error.value)
+    void refresh()
+})
+if (import.meta.server) {
+  const event = useRequestEvent()
+  onServerPrefetch(async () => {
+    await asked
+    // a page that says "no results" for a glossary that failed is not a page to index: the crawler is told to try again
+    if (event && error.value)
+      setResponseStatus(event, 503)
+  })
+}
 
 // `?q=` is the search the field starts with: the "more" of the search of the header (GH-3790) opens the glossary on what was typed
 const route = useRoute()
@@ -72,7 +88,7 @@ const entries = computed<GlossaryEntry[]>(() => {
 // scrolls to it, shows it as the one the reader came for (the focus is on it, which is its mark) and keeps the list as it is. An
 // entry that the field or the unit hides is shown: the link names it
 const reveal = useRevealHash()
-watch([glossary, () => route.hash], async () => {
+async function revealNamed() {
   if (!glossary.value || !route.hash)
     return
   let name = route.hash.slice(1)
@@ -90,7 +106,10 @@ watch([glossary, () => route.hash], async () => {
   }
   await nextTick()
   reveal(route.hash)
-}, { immediate: true })
+}
+// not while the page is set up: the server's page has no hash, and the browser's first render must be the server's (GH-4668)
+watch([glossary, () => route.hash], revealNamed)
+onMounted(revealNamed)
 </script>
 
 <template>
@@ -136,6 +155,15 @@ watch([glossary, () => route.hash], async () => {
         </p>
 
         <UEmpty v-if="pending" loading :title="t('glossary.loading')" />
+        <UAlert
+          v-else-if="failure"
+          color="error"
+          variant="subtle"
+          icon="i-ph-warning-circle"
+          :title="t('common.requestFailed')"
+          :description="failure"
+          :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
+        />
         <UEmpty
           v-else-if="!entries.length"
           icon="i-ph-book-open-text"

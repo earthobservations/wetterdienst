@@ -1,8 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
 
 // The documentation in the app (GH-3419): `/docs` is its home, Swagger UI is at `/docs/rest-api/reference`, the app's links lead into
 // the documentation, and the page of a network has a button to the explorer. The providers are the backend's, as they are for the explorer.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
@@ -224,7 +228,10 @@ test.describe('the sidebar of the documentation', () => {
   ] as const) {
     test(`reads the page with no sidebar where the navigation file is ${name}`, async ({ page }) => {
       await page.route('**/docs-navigation.json*', route => route.fulfill(answer))
-      await page.goto('/docs/usage/restapi')
+      // the server draws a page of the documentation with its sidebar and the browser takes the file from the page's payload (GH-4668): the file the
+      // browser asks for is the one of a page it goes to from another, so it goes there
+      await page.goto('/about')
+      await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/docs/usage/restapi'))
 
       await expect(page.getByRole('heading', { level: 1, name: 'REST API' })).toBeVisible()
       await expect(groupButtons(page)).toHaveCount(0)
@@ -234,7 +241,9 @@ test.describe('the sidebar of the documentation', () => {
 
   test('asks for the navigation file with the build\'s id, so that a new deploy is not served the old sidebar', async ({ page }) => {
     const asked = page.waitForRequest(request => request.url().includes('/docs-navigation.json'))
-    await page.goto('/docs')
+    // the server asks for it where it draws the page: the browser asks when it goes to the documentation from another page
+    await page.goto('/about')
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/docs'))
 
     expect(new URL((await asked).url()).searchParams.get('v')).toBeTruthy()
   })
@@ -251,14 +260,22 @@ test.describe('the page of a network', () => {
     await expect(page).toHaveURL(/\/explorer\?provider=dwd&network=observation/)
   })
 
-  test('has none on the page of a network the explorer cannot read, once the providers are in', async ({ page }) => {
+  // the server asks for the providers where it draws a page of a network (GH-4668) and the browser takes them from the page's payload: it asks for none
+  test('has none on the page of a network the explorer cannot read, which the providers are in the page for', async ({ page }) => {
+    const asked: string[] = []
+    page.on('request', request => request.url().includes('/api/providers') && asked.push(request.url()))
     for (const path of ['/docs/data/provider/dwd/radar', '/docs/data/provider/dwd/alerts']) {
-      const providers = page.waitForResponse(response => response.url().includes('/api/providers'))
       await page.goto(path)
-      await providers
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
       await expect(page.getByTestId('docs-open-explorer'), path).toHaveCount(0)
     }
+    expect(asked).toEqual([])
+  })
+
+  test('has the button in the page the server sends for a network the explorer can read', async ({ request }) => {
+    const html = await (await request.get('/docs/data/provider/dwd/observation')).text()
+    expect(html).toContain('data-testid="docs-open-explorer"')
+    expect(html).toContain('href="/explorer?provider=dwd&amp;network=observation"')
   })
 
   test('asks for the providers on no other page, which has no button and needs no backend', async ({ page }) => {

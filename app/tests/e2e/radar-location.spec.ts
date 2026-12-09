@@ -5,12 +5,16 @@ import { expect, test } from '@playwright/test'
 import { radarAnswer } from '../helpers/radar-answer'
 import { exampleScan } from '../helpers/storm-cells-answer'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The reader's own position on the Radar tool (GH-4287), in a browser with a position: the map tool's "Use my location", asked only on a
 // press, the marker over the radar and the cells, the map centred on it, the way to hide it, a position outside the radar, a remembered
 // position, and that no request of the backend carries a coordinate (the radar is the same for everyone). Playwright's `geolocation` and
 // `permissions` context options are the browser's own answer to the Geolocation API; the backend is the accessibility spec's mock, and the
 // map's tiles are answered with a pixel. The position is 53.5412 N, 10.1987 E (Hamburg), which the app rounds to 53.54, 10.2.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

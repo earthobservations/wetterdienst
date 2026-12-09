@@ -4,10 +4,14 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The heavy rainfall finds the point by the name of a DWD precipitation station too (GH-4663), through the running app: the place field with its two groups,
 // Photon's places (the app's own server asks the stand-in, `tests/e2e/mock-photon.mjs`) and the stations of `daily/more_precip` (the backend, here the
 // accessibility spec's mock with a few stations of its own), and the stations with a row that says the places are unavailable where Photon fails, the stations never moving under the pointer. Nothing here reaches a provider.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

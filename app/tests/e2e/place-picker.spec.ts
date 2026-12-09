@@ -7,12 +7,16 @@ import { expect, test } from '@playwright/test'
 import { askHandlers } from './accessibility/ask-backend'
 import { mockBackend } from './accessibility/mock-backend'
 import { rankedStations } from './accessibility/place-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // The place picker of the Forecast, "Ask the weather" and the Explorer's interpolation (GH-3791), through the running app: the field, the app's own
 // server (`GET /_search/places`) and the stand-in for Photon (`tests/e2e/mock-photon.mjs`, which the server is pointed at by `NUXT_PLACES_PHOTON_BASE`).
 // The real Photon is never asked, and `tests/e2e/global-setup.ts` stops the run unless the server says it asks the stand-in. The rest of the backend is the
 // accessibility spec's mock with the `stations` request ranked by the position, as the REST API ranks it, so nothing here reaches a provider either.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 
@@ -291,7 +295,7 @@ test.describe('Ask the weather finds a town', () => {
     await expect(page.getByTestId('place-region')).toHaveText('Bayern, Germany')
     await expect(page.getByTestId('question-rain')).toContainText('Will it rain in Bad Tölz tomorrow?')
     // the link carries the town, so that a shared link needs no search
-    expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ lat: '47.7610', lon: '11.5596', placeName: 'Bad Tölz', placeRegion: 'Bayern, Germany' })
+    await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ lat: '47.7610', lon: '11.5596', placeName: 'Bad Tölz', placeRegion: 'Bayern, Germany' })
     expect([...new URL(page.url()).searchParams.keys()]).not.toContain('place')
 
     // the forecast point, named with its distance from the town

@@ -18,6 +18,23 @@ Types of changes:
 
 ### Changed
 
+- `[Pages]` The server sends the pages as finished HTML, not an empty shell, so a search engine
+  or a link preview reads their text without running a script: the home page, About, Methods,
+  Glossary, Measurement, Providers, the REST API, the legal pages and the documentation. A tool's
+  page has its intro in the HTML, in the About panel that stays closed until you open it; the
+  tool itself starts in the browser as before, and so does the settings page, with a loading note
+  until then. The language is that of the cookie or the browser, English for a crawler that sends
+  none. The `<noscript>` text is the page's own summary now. The widget is still drawn by the
+  browser alone. The Docker image needs no change except that the documentation's database is a
+  file in `/tmp`, and a platform's health check should ask `/robots.txt`, not `/`, which waits
+  for the backend (GH-4668)
+- `[Providers]` A provider's page lists the resolutions, datasets and parameters of each network
+  in the page itself (the "Show resolutions and datasets" button is gone), with a sentence about
+  the provider, how to use the data and the REST API's answers for each network as links. An id
+  the backend does not have is a 404, and a list that cannot be read a 503, and so is the
+  glossary (GH-4668)
+- `[REST API]` The page says how a request works and what an answer carries, in all 11 languages
+  (GH-4668)
 - `[Docs]` The picture on the documentation's home is the live climate stripes of Hohenpeißenberg
   (`/stripes.svg`, 1781 to the last complete year) instead of a copy that stopped at 2025, so it
   follows the data as the years end. The page draws it from the origin it is on, so a self-hosted

@@ -2,7 +2,7 @@ import type { VueWrapper } from '@vue/test-utils'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import MeteogramPage from '~/pages/meteogram.vue'
+import MeteogramPage from '~/components/MeteogramTool.vue'
 
 // In a file of its own: the page's tests of the other file leave their pages mounted, and every one of them
 // answers a change of the URL, which these tests count the requests of.

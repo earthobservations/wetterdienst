@@ -9,6 +9,7 @@ import { scanHover, scanKeyboard } from './accessibility/interact'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
 import { rankedStations } from './accessibility/place-backend'
 import { compareToBaseline, readBaseline, RECORDING, scan, variantKey } from './accessibility/scan'
+import { gotoWaitsForHydration } from './hydration'
 
 // Accessibility, measured: every page, in light and dark and in two languages, scanned with axe
 // against WCAG 2.2 level AA, and again in the states a first paint does not show -- a map with
@@ -23,6 +24,9 @@ import { compareToBaseline, readBaseline, RECORDING, scan, variantKey } from './
 //
 // The baseline is of the production build, which is what CI serves and what `pnpm test:a11y` builds
 // (it sets CI=true): the dev server adds its own overlay.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const MODES: Mode[] = ['light', 'dark']
 const LOCALES: Locale[] = ['en', 'de']
@@ -1311,9 +1315,20 @@ const STATES: State[] = [
   },
 ]
 
+/** The pages whose text the server asks the backend for */
+const BACKEND_DRAWN = new Set(['/', '/glossary', '/providers', '/providers/dwd', '/api'])
+
 /** Opens `path` and waits until the app, in this variant, has taken the page up */
 async function open(page: Page, path: string, variant: Variant) {
-  await page.goto(path)
+  // The server draws these pages from the backend's answers (GH-4668), which the spec does not have and the browser's mock does not reach: they are come to
+  // from another page of the app, as a reader does, and the browser asks for them
+  if (BACKEND_DRAWN.has(new URL(path, 'http://x').pathname)) {
+    await page.goto('/support')
+    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), path)
+  }
+  else {
+    await page.goto(path)
+  }
   await expect(page.locator('html')).toHaveAttribute('lang', variant.locale)
   // a scan in the wrong colours would record a baseline of the wrong page
   if (variant.mode === 'dark')

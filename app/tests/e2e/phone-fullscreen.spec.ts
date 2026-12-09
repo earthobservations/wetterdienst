@@ -3,12 +3,16 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // The narrow layout of the app and the map's full screen (GH-4227), in Chromium: the content runs edge to edge where the
 // tab bar stands, the map fills the window between the bars, the "About" of a tool is an ⓘ beside its title, and the map has a
 // full-screen button (the browser's API where it has one, the app covering the page where it has not). The backend is
 // the accessibility spec's mock; the tiles are a placeholder.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

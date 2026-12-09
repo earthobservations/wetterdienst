@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { defineComponent, h } from 'vue'
 import { useSettings } from '#imports'
 import Meteogram from '~/components/Meteogram.vue'
-import MeteogramPage from '~/pages/meteogram.vue'
+import MeteogramPage from '~/components/MeteogramTool.vue'
 import { fill, messagesOf, OTHER_LANGUAGES } from '../fixtures/catalogs'
 
 /** Shows the map of the station picker: the reader's click on "Map" of its toggle */
@@ -36,11 +36,6 @@ describe('meteogram Page', () => {
   it('renders the page', async () => {
     const wrapper = await mountPage()
     expect(wrapper.exists()).toBe(true)
-  })
-
-  it('displays the forecast heading', async () => {
-    const wrapper = await mountPage()
-    expect(wrapper.text()).toContain('Weather forecast')
   })
 
   it('shows the empty-state hint before a station is selected', async () => {
@@ -146,16 +141,6 @@ describe('meteogram Page', () => {
 
     expect(vm.values).toEqual([])
     expect(vm.error).toBeNull()
-  })
-
-  it('clicking the about toggle reveals the explanatory text', async () => {
-    const wrapper = await mountPage({ attachTo: document.body })
-    expect(wrapper.text()).not.toContain('the multi-day weather forecast of a station as a meteogram')
-
-    const aboutButton = wrapper.findAll('button').find(b => b.text().includes('About the forecast'))
-    await aboutButton!.trigger('click')
-    // the intro is fetched at the first opening (GH-4673)
-    await vi.waitFor(() => expect(wrapper.text()).toContain('the multi-day weather forecast of a station as a meteogram'))
   })
 
   it('showing the map loads the stations and reveals the map picker', async () => {

@@ -1,12 +1,16 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The colours of the page in the charts of the app (GH-3528): the forecast's chart and the widget's, and the focus ring of the
 // controls of the Explorer's chart, in dark mode too. The Explorer's own chart (ECharts, GH-4096) has its colours held in
 // explorer-chart.spec.ts, the stripes' in stripes-chart.spec.ts and the forecast's in meteogram-chart.spec.ts, where the series
 // and the stripes are data and the chrome is the theme's. The API is answered by the mock backend, so the spec needs nothing but
 // the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 type Rgb = [number, number, number]
 

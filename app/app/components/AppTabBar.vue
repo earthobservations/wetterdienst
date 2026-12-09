@@ -47,7 +47,7 @@ watch(() => route.path, () => {
 })
 // the sheet belongs to the narrow layout: past the breakpoint the header shows the tools itself, and a dialog that
 // is hidden with CSS would still hold the focus
-const wide = useMediaQuery('(min-width: 64rem)')
+const wide = useHydratedMediaQuery('(min-width: 64rem)')
 watch(wide, (isWide) => {
   if (isWide)
     open.value = false

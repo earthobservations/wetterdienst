@@ -2,12 +2,16 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { MOSMIX_DRESDEN, pollenValues } from '../helpers/uv-pollen'
 import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The "UV & pollen" panel of the forecast (GH-4501), under the chart of a station in Germany. The API is answered by the mock backend (the UV
 // places Berlin, Dresden, Hamburg and München, the 27 pollen regions with a spring's load, and a station of the observation network near Dresden,
 // which gives it Sachsen and two part-regions), so the spec needs nothing but the app. What it holds is what a component test cannot: the panel in a
 // browser, at a phone's width and in the dark, where nothing may make the page scroll sideways (WCAG 1.4.10) and a number must be legible on its
 // fill (WCAG 1.4.3).
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const DRESDEN = '/meteogram?station=10488&view=chart'
 // Jan Mayen, which is outside the box of Germany

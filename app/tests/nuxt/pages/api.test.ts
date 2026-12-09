@@ -1,16 +1,29 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { setResponseStatus } from 'h3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearNuxtData } from '#app'
 import ApiPage from '~/pages/api.vue'
 
 // the page asks the backend whether it serves an MCP endpoint, through `$fetch` rather than the
 // global one, so the endpoint is registered instead of the fetch being stubbed. Registered once:
 // re-registering the same path in a later test does not replace the handler
 let backend: { version: string, mcp_enabled: boolean, mcp_path?: string | null } = { version: '0.0.0', mcp_enabled: true }
-registerEndpoint('/api/version', () => backend)
+// answers with a 502 as often as a test asks (the server's request failed)
+let failures = 0
+registerEndpoint('/api/version', (event) => {
+  if (failures > 0) {
+    failures--
+    setResponseStatus(event, 502)
+    return { type: 'urn:wetterdienst:problem:backend-unreachable', status: 502 }
+  }
+  return backend
+})
 
 describe('aPI Page', () => {
   beforeEach(() => {
     globalThis.fetch = vi.fn()
+    // the answer about MCP is kept by the page's key for the page's payload: a test starts without the last one's
+    clearNuxtData()
   })
 
   it('renders the page', async () => {
@@ -91,6 +104,17 @@ describe('aPI Page', () => {
 
     expect(text).toContain(`"url": "${window.location.origin}/mcp"`)
     expect(text).not.toContain('/mcp/v1')
+  })
+
+  // GH-4668: the page is drawn by the server, whose answer is the payload; where it was none the browser asks once the page is its own
+  it('asks the backend again after the page is mounted where the first answer was a failure', async () => {
+    backend = { version: '0.0.0', mcp_enabled: true, mcp_path: '/mcp/v1' }
+    failures = 1
+
+    const wrapper = await mountSuspended(ApiPage)
+
+    await vi.waitFor(() => expect(wrapper.text()).toContain('MCP endpoint'))
+    expect(failures).toBe(0)
   })
 
   it('says nothing about MCP when the backend has no such endpoint', async () => {

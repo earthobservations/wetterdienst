@@ -2,10 +2,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // What a tool's About panel shows (GH-4673): the intro in the reader's language, a picture of Wikimedia Commons where one explains something, with the credit its licence
 // asks for under it, and the link to the tool's page of the documentation. The picture is a file of the app itself: no request goes from the page to Wikimedia (the
 // Content-Security-Policy and the privacy policy are as they were), and no `<img>` of any page names another server.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const TOOLS = [
   { path: '/explorer', picture: true },

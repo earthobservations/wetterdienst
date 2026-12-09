@@ -122,21 +122,24 @@ COPY --from=build /app/.output/ ./
 
 ENV HOST=0.0.0.0
 ENV PORT=4000
+# The documentation is drawn by the server (GH-4668), which asks Nuxt Content's SQLite database, a file it makes at its first query. By default
+# it is made beside the server, which this unprivileged user cannot write; /tmp it can.
+ENV NUXT_CONTENT_DATABASE_FILENAME=/tmp/contents.sqlite
 
 # Run unprivileged, as the backend image does (GH-2770): the server parses what a client sends and proxies it to
-# the backend. It writes nothing (the rate limiter keeps its store in memory) and listens above 1024, so it needs
+# the backend. It writes only the documentation's database (below; the rate limiter keeps its store in memory) and listens above 1024, so it needs
 # no more than to read the files above, which `COPY` made world-readable (GH-3091). `node` is in the base image.
 USER node
 
 EXPOSE 4000
 
-# The page at `/`: the app's own answer, served from its files, which asks no backend (the app is not
-# reported unhealthy while the backend restarts) and is outside the rate limit (`isLimited` counts only
-# `/api` and `/mcp`), so a probe every 30 s never counts against a client (GH-3346). The server starts
-# in about a second. It asks the port the server listens on (`PORT`). A platform that defines a health check
-# of its own replaces this one; where it defines none (Coolify's default), a proxy such as Traefik routes by
+# The `robots.txt`: the app's own answer, written by the server from its own configuration, which asks no backend (the app is not
+# reported unhealthy while the backend restarts or hangs: the page at `/` is drawn by the server since GH-4668 and waits for the backend's
+# catalogue for up to 8 s) and is outside the rate limit (`isLimited` counts only `/api` and `/mcp`), so a probe every 30 s never counts
+# against a client (GH-3346). The server starts in about a second. It asks the port the server listens on (`PORT`). A platform that
+# defines a health check of its own replaces this one; where it defines none (Coolify's default), a proxy such as Traefik routes by
 # this one, as it sends traffic to containers that are healthy or have no health state.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --start-interval=1s --retries=3 \
-    CMD ["sh", "-c", "curl --fail --silent --output /dev/null http://127.0.0.1:$PORT/"]
+    CMD ["sh", "-c", "curl --fail --silent --output /dev/null http://127.0.0.1:$PORT/robots.txt"]
 
 CMD ["node", "/app/server/index.mjs"]

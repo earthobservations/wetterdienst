@@ -3,11 +3,15 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
 
 // The bars of the phone hide on scroll and the top bar is slimmer (GH-4226), in Chromium: scrolling down slides the top bar up
 // and the tab bar down, scrolling up or the top brings them back, a focus in either brings both back, the map page keeps them,
 // and a desktop and a tablet are as they were. The backend is the accessibility spec's mock.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

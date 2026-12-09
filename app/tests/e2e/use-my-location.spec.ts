@@ -3,12 +3,16 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // "Use my location" (GH-3651), in a browser with a position: the forecast's station picker and the map. Playwright's
 // `geolocation` and `permissions` context options are the browser's own answer to the Geolocation API; the backend is
 // the accessibility spec's mock, with the `stations` request ranked by the position as the real one ranks it, so that
 // nothing reaches a provider. The position is 53.5412 N, 10.1987 E, which the app rounds to 53.54, 10.2 before it
 // goes anywhere.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 

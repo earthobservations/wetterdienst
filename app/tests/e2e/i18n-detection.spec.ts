@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
 
 // Which language a visitor is shown, as nuxt.config.ts configures it (GH-2610): the `wd_lang` cookie
 // first, then the browser's languages, then German. `tests/nuxt/utils/i18n-detection.test.ts` pins
 // how a browser tag is matched to a locale; this drives a real page load, where the cookie, the
 // browser's languages and the fallback are put together, with the region tags no locale spells out.
-// The app is client-rendered (ssr: false), so navigator.languages takes part and the header does not.
+// The server renders the page (GH-4668) from the cookie and `Accept-Language`, and the browser takes it over from the cookie and navigator.languages: a browser
+// sends the same list in both, so this sends the header as the browser's list too (`locale` sets the first language only), and the two agree.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const localesDir = fileURLToPath(new URL('../../i18n/locales', import.meta.url))
 
@@ -16,6 +21,11 @@ function tagline(locale: string): string {
 }
 
 const COOKIE = 'wd_lang'
+
+/** The header a browser sends for its languages: the first as it is, the others with the weights a browser gives them */
+function acceptLanguage(languages: string[]): string {
+  return languages.map((language, index) => index === 0 ? language : `${language};q=${(1 - index / 10).toFixed(1)}`).join(',')
+}
 
 /** The browser languages, as navigator.languages carries them. */
 const visits: { name: string, languages: string[], cookie?: string, shown: string }[] = [
@@ -37,6 +47,10 @@ for (const { name, languages, cookie, shown } of visits) {
         // the client side reads navigator.languages, which `locale` sets to the first one only
         Object.defineProperty(navigator, 'languages', { get: () => list })
       }, languages)
+      // the page is asked for with the whole list, as a browser sends it (`locale` makes the header the first language only, and wins over the headers of a context)
+      await context.route('**/*', route => route.request().resourceType() === 'document'
+        ? route.continue({ headers: { ...route.request().headers(), 'accept-language': acceptLanguage(languages) } })
+        : route.fallback())
       if (cookie)
         await context.addCookies([{ name: COOKIE, value: cookie, url: baseURL! }])
       await page.goto('/')

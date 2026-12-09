@@ -15,7 +15,8 @@ import { SEARCH_LOCALES, searchIndexFor, searchLabelsFor } from '../../modules/s
 // has, and a reader finds what they see in the language they see it in
 
 const APP = join(__dirname, '..', '..')
-const page = (name: string) => readFileSync(join(APP, 'app', 'pages', `${name}.vue`), 'utf-8')
+// the settings are the browser's alone (GH-4668): the page is the header and the body is a component of its own
+const page = (name: string) => [join(APP, 'app', 'pages', `${name}.vue`), ...(name === 'settings' ? [join(APP, 'app', 'components', 'SettingsBody.vue')] : [])].map(file => readFileSync(file, 'utf-8')).join('\n')
 const catalog = (locale: string) => JSON.parse(readFileSync(join(APP, 'i18n', 'locales', `${locale}.json`), 'utf-8'))
 
 const find = (locale: string, query: string) => bestPerTarget(searchIndex(searchIndexFor(locale), query))

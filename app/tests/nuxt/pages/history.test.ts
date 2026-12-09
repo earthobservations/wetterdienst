@@ -2,9 +2,9 @@ import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createError, getQuery, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useRouter } from '#imports'
+import HistoryPage from '~/components/HistoryTool.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationPicker from '~/components/StationPicker.vue'
-import HistoryPage from '~/pages/history.vue'
 import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
 import { networksAnswer, providersAnswer } from '../fixtures/providers'
 
@@ -100,11 +100,6 @@ describe('history Page', () => {
   it('renders the page', async () => {
     const wrapper = await mountHistory()
     expect(wrapper.exists()).toBe(true)
-  })
-
-  it('displays the station history heading', async () => {
-    const wrapper = await mountHistory()
-    expect(wrapper.text()).toContain('Station history')
   })
 
   it('restricts provider/network to dwd/observation', async () => {
@@ -235,16 +230,6 @@ describe('history Page', () => {
     await wrapper.vm.$nextTick()
 
     expect(vm.data).toEqual({ histories: [], stations: [] })
-  })
-
-  it('clicking the about toggle reveals the explanatory text', async () => {
-    const wrapper = await mountHistory({ attachTo: document.body })
-    expect(wrapper.text()).not.toContain('what happened to a weather station over its life')
-
-    const aboutButton = wrapper.findAll('button').find(b => b.text().includes('About station history'))
-    await aboutButton!.trigger('click')
-    // the intro is fetched at the first opening (GH-4673)
-    await vi.waitFor(() => expect(wrapper.text()).toContain('what happened to a weather station over its life'))
   })
 
   it('clicking Show fetches history, and clicking Reset clears it again', async () => {

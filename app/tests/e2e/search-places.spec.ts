@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import process from 'node:process'
 import { expect, test } from '@playwright/test'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The places the search of the header finds by name (GH-3790, GH-3791), through the running app: the palette, the app's own server
 // (`GET /_search/places`) and a stand-in for Photon (`tests/e2e/mock-photon.mjs`, which the server is pointed at by `NUXT_PLACES_PHOTON_BASE`).
@@ -9,6 +10,9 @@ import { ApiFailure, mockBackend } from './accessibility/mock-backend'
 //
 // The stand-in keeps what it was asked, with the headers, which is what shows that nothing of the reader reaches it: the browser sends its
 // cookie, its referrer and its language to the app's server, and the server asks Photon for the text and nothing else.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const PHOTON = `http://127.0.0.1:${process.env.E2E_PHOTON_PORT || Number(process.env.E2E_PORT || 4000) + 100}`
 

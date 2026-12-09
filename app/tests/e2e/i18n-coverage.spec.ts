@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
 
 // What the backend serves and what the app can name, checked against each other.
 //
@@ -15,6 +16,9 @@ import { expect, test } from '@playwright/test'
 // `app/`. The E2E workflow's path filter already covers `src/wetterdienst/**` for the same reason
 // this test exists -- the suite runs the app against a backend started from there -- so a change
 // that adds a parameter runs this.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 const BACKEND_URL = process.env.BACKEND_URL || 'http://localhost:7890'
 

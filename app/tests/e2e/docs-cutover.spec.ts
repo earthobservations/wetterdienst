@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { gotoWaitsForHydration } from './hydration'
 
 // What the documentation needs to stand alone (GH-3419), through the running app: the addresses it had at Read the Docs, and `llms.txt` with
 // the pages it lists. The search is `search-docs.spec.ts`.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 test.use({ viewport: { width: 1280, height: 900 } })
 

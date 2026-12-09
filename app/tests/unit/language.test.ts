@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NO_HEADER_LOCALE, parseAcceptLanguage, pickLocale, pickRequestLocale } from '../../shared/utils/language'
+import { acceptLanguageToRenderFor, NO_HEADER_LOCALE, parseAcceptLanguage, pickLocale, pickRequestLocale } from '../../shared/utils/language'
 import { DEFAULT_LOCALE, isLocaleCode, LANGUAGE_COOKIE, LOCALES } from '../../shared/utils/locales'
 
 // The language the app opens in (GH-4106), which the server writes the head of the shell in. The rule is the one
@@ -91,5 +91,38 @@ describe('the language the server writes the head in', () => {
     expect(pickRequestLocale('fr', 'pt-BR')).toBe('fr')
     expect(pickRequestLocale('xx', undefined)).toBe('en')
     expect(pickRequestLocale('xx', 'pt-BR')).toBe('de')
+  })
+})
+
+describe('the Accept-Language a page is rendered for (GH-4668)', () => {
+  it('is English for a request with neither a cookie that names a locale nor a header, which is what the head says for it', () => {
+    expect(acceptLanguageToRenderFor(undefined, undefined)).toBe(NO_HEADER_LOCALE)
+    expect(acceptLanguageToRenderFor(undefined, '')).toBe(NO_HEADER_LOCALE)
+    expect(acceptLanguageToRenderFor(undefined, '  ')).toBe(NO_HEADER_LOCALE)
+    expect(acceptLanguageToRenderFor('xx', undefined)).toBe(NO_HEADER_LOCALE)
+  })
+
+  it('leaves a request as it is where the module reads what the head reads: a list in order, a cookie it reads first', () => {
+    expect(acceptLanguageToRenderFor(undefined, 'de-DE,de')).toBeUndefined()
+    // the weights are read by the head and not by the module: the order of a browser's header is the order of its weights, and is written without them
+    expect(acceptLanguageToRenderFor(undefined, 'de-DE,de;q=0.9')).toBe('de-DE,de')
+    expect(acceptLanguageToRenderFor(undefined, 'pt-BR')).toBeUndefined()
+    expect(acceptLanguageToRenderFor(undefined, 'en-GB,en')).toBeUndefined()
+    expect(acceptLanguageToRenderFor('de', undefined)).toBeUndefined()
+    expect(acceptLanguageToRenderFor('fr', 'pt-BR')).toBeUndefined()
+  })
+
+  it('makes the module choose what the head says: the header it asks for is the language the head is written in', () => {
+    for (const [cookie, header] of [[undefined, undefined], [undefined, ''], ['xx', undefined]] as const) {
+      const given = acceptLanguageToRenderFor(cookie, header)
+      expect(pickLocale(cookie, parseAcceptLanguage(given))).toBe(pickRequestLocale(cookie, header))
+    }
+    // a header the module and the head read differently (weights, a language of weight 0, spaces) is given the order the head reads
+    for (const header of ['fr;q=0,en', 'en;q=0.1,de;q=0.9', 'xx, en', 'pt-BR;q=0.2, fr-CH;q=0.9', '*', 'fr;q=0', 'fr;q=0, *', 'en;q=0,de;q=0']) {
+      // as the plugin applies it (a value that is there replaces the header), and as the module reads it: in the order written, weights ignored, `*` no language
+      const given = acceptLanguageToRenderFor(undefined, header) || header
+      const read = given.split(',').map(part => part.split(';')[0]!).filter(tag => tag !== '' && tag !== '*')
+      expect(pickLocale(undefined, read), header).toBe(pickRequestLocale(undefined, header))
+    }
   })
 })

@@ -1,9 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The station picker names a single station once (GH-4151): where only one station can be picked (the forecast, the stripes) the
 // search shows it, so the list has no chip block, and the map, which has no search, says it in one line. Several stations
 // (the explorer) keep their chips. The API is answered by the mock backend, so the spec needs nothing but the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 for (const width of [390, 1280]) {
   test.describe(`at ${width} px`, () => {

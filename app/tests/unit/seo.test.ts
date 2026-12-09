@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applySeoHead, message, pageTitle, seoHead } from '../../server/utils/seoHead'
+import { applySeoHead, message, pageTitle, seoHead, withoutTagsOf } from '../../server/utils/seoHead'
 import { resetProviders } from '../../server/utils/seoProviders'
 import { LOCALES } from '../../shared/utils/locales'
 import {
@@ -251,20 +251,50 @@ describe('the tags of the shell', () => {
     expect(written).not.toContain('a"b')
   })
 
-  it('carry, for a browser without scripts, the name, the description and the links to the pages', () => {
+  it('carry, for a browser without scripts, the summary of the page: its description, and for a tool that the tool needs a script (GH-4668)', () => {
     const { noscript } = seoHead('/about', 'en', DEFAULT_SITE_URL)
 
-    expect(noscript.startsWith('<noscript>')).toBe(true)
-    expect(noscript).toContain('<h1>About - Wetterdienst</h1>')
-    expect(noscript).toContain(message('en', 'seo.pages.about'))
-    expect(noscript).toContain(message('en', 'seo.noscript'))
-    for (const route of SEO_ROUTES)
-      expect(noscript, route.path).toContain(`<a href="${route.path}">`)
-    expect(noscript).not.toContain('/widget')
-    // the documentation is in the app (GH-3419), not at Read the Docs; the link is the home page as Markdown, which reads without a script
-    // (`/docs` is a page of the single-page app, and needs one)
-    expect(noscript).toContain(`<a href="/docs.md">${message('en', 'common.documentation')}</a>`)
-    expect(noscript).not.toContain('readthedocs')
+    expect(noscript).toContain(`<p>${message('en', 'seo.pages.about')}</p></div></noscript>`)
+    expect(noscript).toContain('.app-nav-pending{visibility:visible}')
+    // the page's own heading and links are in the page, which the server sends whole: the summary adds none
+    expect(noscript).not.toContain('<h1>')
+    expect(noscript).not.toContain('<a ')
+    // a page with a tool says that the tool needs the script, a page of text does not
+    for (const route of SEO_ROUTES) {
+      const tool = ['/', '/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query'].includes(route.path)
+      expect(seoHead(route.path, 'en', DEFAULT_SITE_URL).noscript.includes(message('en', 'seo.noscript')), route.path).toBe(tool)
+    }
+    // and each says its own: no two pages have the generic text alone
+    expect(new Set(SEO_ROUTES.filter(route => !['/impressum', '/datenschutz'].includes(route.path)).map(route => seoHead(route.path, 'en', DEFAULT_SITE_URL).noscript)).size).toBe(SEO_ROUTES.length - 2)
+  })
+
+  it('replace the tags the page\'s own render wrote, so that each is in the page once (GH-4668)', () => {
+    const head = seoHead('/about', 'en', DEFAULT_SITE_URL)
+    const sections = {
+      head: ['<title>x</title><meta name="description" content="from the page"><meta property="og:title" content="from the page"><link href="https://elsewhere.example/about" rel="canonical"><meta name="viewport" content="width=device-width">'],
+      bodyPrepend: [] as string[],
+      htmlAttrs: [] as string[],
+    }
+    applySeoHead(sections, head)
+    const written = sections.head.join('')
+
+    expect(written.match(/<meta name="description"/g)).toHaveLength(1)
+    expect(written.match(/<meta property="og:title"/g)).toHaveLength(1)
+    expect(written.match(/rel="canonical"/g)).toHaveLength(1)
+    expect(written).not.toContain('from the page')
+    expect(written).not.toContain('elsewhere.example')
+    // what the server does not write is left alone
+    expect(written).toContain('<meta name="viewport" content="width=device-width">')
+    expect(written.match(/<title>/g)).toHaveLength(1)
+  })
+
+  it('leave no half of a tag where the page\'s own tag has a > in its text (a description that says a -> b)', () => {
+    const written = '<meta name="description" content="x"><meta property="og:description" content="x"><link rel="canonical" href="https://a.example/">'
+    const page = '<meta name="description" content="values > 0 and a -> b"><meta property="og:description" content="1 > 0"><meta name="theme-color" content="#fff"><link href="https://b.example/?a=1&amp;b=2" rel="canonical"><link rel="icon" href="/i.svg">'
+
+    const left = withoutTagsOf(page, written)
+
+    expect(left).toBe('<meta name="theme-color" content="#fff"><link rel="icon" href="/i.svg">')
   })
 
   it('go into the shell: the title of the app is replaced, the tags and the text are added, the language is set', () => {
@@ -345,7 +375,7 @@ describe('the plugin that writes the shell', () => {
 
     expect(english.html.htmlAttrs).toEqual(['lang="en"'])
     expect(english.html.head.join('')).toContain('<title>About - Wetterdienst</title>')
-    expect(english.html.bodyPrepend.join('')).toContain('<h1>About - Wetterdienst</h1>')
+    expect(english.html.bodyPrepend.join('')).toContain(`<p>${message('en', 'seo.pages.about')}</p>`)
     expect(english.html.head.join('')).toContain('<meta property="og:locale" content="en_GB">')
     // a crawler sends no header, and the page it renders is English
     expect(none.html.htmlAttrs).toEqual(['lang="en"'])

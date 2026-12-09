@@ -3,6 +3,7 @@ import type { Handlers } from './accessibility/mock-backend'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The Explorer's chart (GH-4096): Apache ECharts, drawn as SVG, in place of Plotly. Its chrome takes the colours of the page (the
 // legend, the labels of the axes and the readout are the page's text and muted text, 4.5:1 on what is behind them), in dark mode
@@ -10,6 +11,9 @@ import { mockBackend } from './accessibility/mock-backend'
 // darker on the light page where the hue itself is under 3:1 on white). A saved or printed chart is the light one, at the size it
 // is shown at. A long series is cut to what the plot can tell apart. The API is answered by the mock backend, so the spec needs
 // nothing but the app.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 type Rgb = [number, number, number]
 

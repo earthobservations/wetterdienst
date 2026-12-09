@@ -2,11 +2,15 @@ import type { AddressInfo } from 'node:net'
 import { createServer } from 'node:http'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The Content Security Policy keeps a script the page did not write from running (GH-3112). The page's own inline
 // scripts (the import map, the colour mode, the app's data) carry a nonce, the header names that nonce, and
 // `'unsafe-inline'` is not in `script-src`: an inline script that has no nonce is refused, and so is an event handler
 // attribute (`script-src-attr 'none'`).
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 /** The sources of one directive of a policy */
 function directive(policy: string, name: string): string[] {

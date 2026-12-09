@@ -98,7 +98,7 @@ describe('the page of a provider', () => {
     expect(tag(head.tags, /<meta property="og:locale" content="([^"]*)">/)).toBe(locale === 'de' ? 'de_DE' : 'en_GB')
     expect(head.tags).not.toContain('noindex')
     expect(head.noindex).toBe(false)
-    expect(head.noscript).toContain('<h1>German Weather Service - Wetterdienst</h1>')
+    expect(head.noscript).toContain(`<p>${text}</p>`)
     expect(pageTitle(locale, '/providers/dwd', PROVIDERS)).toBe(head.title)
   })
 
@@ -121,7 +121,7 @@ describe('the page of a provider', () => {
     const amp = seoHead('/providers/portugal_x', 'en', DEFAULT_SITE_URL, PROVIDERS)
     expect(amp.title).toBe('Portuguese Institute for Sea and Atmosphere & more - Wetterdienst')
     expect(amp.tags).toContain('content="Portuguese Institute for Sea and Atmosphere &amp; more - Wetterdienst"')
-    expect(amp.noscript).toContain('<h1>Portuguese Institute for Sea and Atmosphere &amp; more - Wetterdienst</h1>')
+    expect(amp.noscript).toContain('Portuguese Institute for Sea and Atmosphere &amp; more')
   })
 
   it('keeps its description to what a search engine shows, for the longest name and the most kinds of the backend, in every language of the app', () => {
@@ -395,18 +395,58 @@ describe('the plugin that writes the shell, on the page of a provider', () => {
     expect(String(fetch.mock.calls[0]![0])).toBe('http://backend.test/api/providers')
   })
 
-  it('writes the head of the site for an id the backend does not have', async () => {
+  // GH-4668: where the lists do not name the path, the page's own head (it asked the backend itself) is kept and the site's fills in what it has not written
+  it('tells an id the backend does not have as the site, and keeps what the page wrote', async () => {
     const { written } = await render('/providers/nothing')
 
-    expect(written).toContain(`<title>${message('en', 'seo.title')}</title>`)
+    expect(written.match(/<title>/g)).toHaveLength(1)
+    expect(written).toContain('<title>Wetterdienst</title>')
+    expect(written).toContain(message('en', 'seo.description'))
     expect(written).not.toContain('rel="canonical"')
   })
 
-  it('writes the head of the site where the backend is down', async () => {
+  it('tells a provider as the site where the backend is down, and keeps what the page wrote', async () => {
     const { written } = await render('/providers/dwd', down)
 
-    expect(written).toContain(`<title>${message('en', 'seo.title')}</title>`)
+    expect(written.match(/<title>/g)).toHaveLength(1)
+    expect(written).toContain('<title>Wetterdienst</title>')
+    expect(written).toContain(message('en', 'seo.description'))
     expect(written).not.toContain('rel="canonical"')
+  })
+
+  it('adds the noscript summary and the language where the path is not named, and for a documentation page the lists lack', async () => {
+    const { applySeoHead, seoHead } = await import('../../server/utils/seoHead')
+    for (const path of ['/providers/dwd', '/docs/usage/x']) {
+      const sections = { head: ['<title>x</title>'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
+
+      applySeoHead(sections, seoHead(path, 'en', DEFAULT_SITE_URL, [], []))
+
+      expect(sections.bodyPrepend.join(''), path).toContain('class="noscript-summary"')
+      expect(sections.htmlAttrs, path).toEqual(['lang="en"'])
+      expect(sections.head.join('').match(/<title>/g), path).toHaveLength(1)
+    }
+  })
+
+  it('tells a visitor with no script that the widget needs one', async () => {
+    const { seoHead } = await import('../../server/utils/seoHead')
+
+    expect(seoHead('/widget', 'en', DEFAULT_SITE_URL).noscript).toContain(message('en', 'seo.noscript'))
+  })
+
+  it('does not write over the head the page wrote for a provider the lists did not name', async () => {
+    const { applySeoHead, seoHead } = await import('../../server/utils/seoHead')
+    const page = '<title>German Weather Service - Wetterdienst</title><meta name="description" content="the page\'s own"><link rel="canonical" href="https://wetterdienst.eobs.org/providers/dwd">'
+    const sections = { head: [page], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
+
+    applySeoHead(sections, seoHead('/providers/dwd', 'en', DEFAULT_SITE_URL, [], []))
+    const written = sections.head.join('')
+
+    expect(written).toContain('<title>German Weather Service - Wetterdienst</title>')
+    expect(written).toContain('content="the page\'s own"')
+    expect(written.match(/<meta name="description"/g)).toHaveLength(1)
+    expect(written.match(/rel="canonical"/g)).toHaveLength(1)
+    // what the page did not write is the site's
+    expect(written).toContain('<meta property="og:site_name" content="Wetterdienst">')
   })
 
   it.each(['/', '/about', '/providers', '/providers/dwd/x', '/stripes?station=1048'])('does not ask the backend for %s', async (path) => {

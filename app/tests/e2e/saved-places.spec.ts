@@ -3,11 +3,15 @@ import { expect, test } from '@playwright/test'
 import { askHandlers } from './accessibility/ask-backend'
 import { mockBackend } from './accessibility/mock-backend'
 import { rankedStations } from './accessibility/place-backend'
+import { gotoWaitsForHydration } from './hydration'
 
 // The saved places (GH-4618) through the running app, with the backend answered in the browser (the accessibility
 // spec's mock, the stations ranked by a position as the REST API ranks them): two places saved in the forecast and
 // switched between, a place of another network used by its position with the nearest station told (and none taken where
 // it is too far), the place `wd-place` kept taken over on the home page, and the dropdown used by the keyboard alone.
+
+// the server's page is on the screen before the script has taken it over (GH-4668): `goto` returns when it has
+gotoWaitsForHydration(test)
 
 test.use({ locale: 'en-US', viewport: { width: 1280, height: 900 } })
 
