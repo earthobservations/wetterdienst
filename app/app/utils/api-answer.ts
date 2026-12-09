@@ -158,8 +158,8 @@ export function rejectUnexpectedAnswer(context: {
 export const API_ANSWER = { onResponse: rejectUnexpectedAnswer }
 
 /**
- * How long the server waits for the backend when it draws a page that needs the backend's catalogue (GH-4668): a page that is
- * drawn there is answered within about this, with an error where the backend did not, never held for as long as a backend that hangs.
+ * How long the server waits for the backend when it draws a page that needs the backend's catalogue (GH-4668): a request that is
+ * made there is answered within about this (a page that asks twice, a provider's list and then each network's coverage, may wait for twice that), with an error where the backend did not, never held for as long as a backend that hangs.
  * The browser sets none: a reader can wait or leave.
  */
 export const SERVER_TIMEOUT_MS = 8000

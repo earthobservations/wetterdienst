@@ -88,7 +88,7 @@ const entries = computed<GlossaryEntry[]>(() => {
 // scrolls to it, shows it as the one the reader came for (the focus is on it, which is its mark) and keeps the list as it is. An
 // entry that the field or the unit hides is shown: the link names it
 const reveal = useRevealHash()
-watch([glossary, () => route.hash], async () => {
+async function revealNamed() {
   if (!glossary.value || !route.hash)
     return
   let name = route.hash.slice(1)
@@ -106,7 +106,10 @@ watch([glossary, () => route.hash], async () => {
   }
   await nextTick()
   reveal(route.hash)
-}, { immediate: true })
+}
+// not while the page is set up: the server's page has no hash, and the browser's first render must be the server's (GH-4668)
+watch([glossary, () => route.hash], revealNamed)
+onMounted(revealNamed)
 </script>
 
 <template>

@@ -24,7 +24,7 @@ import nl from '../../i18n/locales/nl.json'
 import pl from '../../i18n/locales/pl.json'
 import { breadcrumbLd, graphLd, jsonLdScript, siteLd } from '../../shared/utils/json-ld'
 import { LOCALES } from '../../shared/utils/locales'
-import { canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerPath, providerSeoText, siteOrigin } from '../../shared/utils/seo'
+import { canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerIdOfPath, providerPath, providerSeoText, siteOrigin } from '../../shared/utils/seo'
 
 export type SeoLocale = LocaleCode
 
@@ -85,7 +85,7 @@ export function pageTitle(locale: SeoLocale, path: string, providers: readonly S
 }
 
 /** The pages whose tool runs in the browser alone (GH-4668): a visitor with no script has the page's text and is told that the tool needs one */
-const TOOL_PATHS: ReadonlySet<string> = new Set(['/', '/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query', '/settings'])
+const TOOL_PATHS: ReadonlySet<string> = new Set(['/', '/explorer', '/meteogram', '/stripes', '/history', '/map', '/radar', '/kostra', '/query', '/settings', '/widget'])
 
 const NOSCRIPT_STYLE = '.app-nav-pending{visibility:visible}.noscript-summary{max-width:80rem;margin:0 auto;padding:.5rem 1rem;font-size:.875rem;line-height:1.4;color:#475569;font-family:sans-serif}.noscript-summary p{margin:.25rem 0}'
 
@@ -106,6 +106,8 @@ export interface SeoHead {
   noscript: string
   /** Whether the page asks to be left out of the index */
   noindex: boolean
+  /** Whether the server knows what the path is: false for a provider's or a documentation page its lists do not name, where the page's own head is kept and the site's only fills what it lacks */
+  known: boolean
 }
 
 /**
@@ -181,7 +183,8 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
   const noscript = `<noscript><style>${NOSCRIPT_STYLE}</style><div class="noscript-summary"><p>${escapeHtml(description)}</p>`
     + `${needsScript(path) ? `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p>` : ''}</div></noscript>`
 
-  return { lang: locale, title, tags, jsonLd, noscript, noindex }
+  const known = (providerIdOfPath(path) === undefined || provider !== undefined) && (!/^\/docs(?:\/|$)/.test(normalizePath(path)) || docsPage !== undefined)
+  return { lang: locale, title, tags, jsonLd, noscript, noindex, known }
 }
 
 /** A `<meta>` or `<link>` tag: its attributes are read as quoted values, so a `>` inside one (a description that says `a -> b`) does not end the tag */
@@ -226,6 +229,22 @@ export function applySeoHead(
   head: SeoHead,
 ): void {
   const title = `<title>${escapeHtml(head.title)}</title>`
+  if (!head.known) {
+    // the site's head for a path the lists do not name (they are empty: the backend was slow for the server, or down): the page's own render may know better, as it asked
+    // the backend itself, so what it wrote stays and the site's fills in what it did not
+    const page = sections.head.join('')
+    const present = new Set([...page.matchAll(HEAD_TAG)].map(match => tagKey(match[0])).filter((key): key is string => key !== undefined))
+    if (!/<title>/.test(page))
+      sections.head.push(title)
+    sections.head.push([...head.tags.matchAll(HEAD_TAG)].map(match => match[0]).filter((tag) => {
+      const key = tagKey(tag)
+      return key === undefined || !present.has(key)
+    }).join(''))
+    sections.bodyPrepend.push(head.noscript)
+    if (!sections.htmlAttrs.some(part => /\blang=/.test(part)))
+      sections.htmlAttrs.push(`lang="${head.lang}"`)
+    return
+  }
   // the page's own render writes the same tags (GH-4668): the ones this writes replace them, so that each is in the page once
   const replaced = sections.head.map(part => withoutTagsOf(part.replace(/<title>[\s\S]*?<\/title>/, () => title), head.tags))
   sections.head.splice(0, sections.head.length, ...replaced)

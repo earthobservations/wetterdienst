@@ -11,7 +11,8 @@ const kept = new Map<string, Promise<unknown>>()
  * @returns The value, or what `make` rejects with
  */
 export function memoOnServer<T>(key: string, make: () => Promise<T>): Promise<T> {
-  if (!import.meta.server)
+  // the browser has no memory of it, and neither has the development server: a file edited is read again
+  if (!import.meta.server || import.meta.dev)
     return make()
   let held = kept.get(key) as Promise<T> | undefined
   if (!held) {
