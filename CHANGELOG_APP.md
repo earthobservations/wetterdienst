@@ -27,7 +27,8 @@ Types of changes:
   with no prefix to its own (a language remembered from before, in the same `wd_lang` cookie,
   does too): a browser set to German is shown English until you pick German. Links you saved
   keep working and show English; the documentation (English) and the widget have one address
-  each (GH-4669)
+  each, and the widget opens in English, not German, for a browser language the app lacks
+  (GH-4669)
 - `[Pages]` The server sends the pages as finished HTML, not an empty shell, so a search engine
   or a link preview reads their text without running a script: the home page, About, Methods,
   Glossary, Measurement, Providers, the REST API, the legal pages and the documentation. A tool's

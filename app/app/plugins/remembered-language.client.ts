@@ -11,7 +11,7 @@ import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, localiz
 // - The documentation has one URL, in English, and the widget one, for other sites to frame: the language of the page around the documentation's text is
 //   the pick, and the widget's is the pick or else the browser's, as it was before the URLs had a language. Neither changes its URL.
 export default defineNuxtPlugin((nuxtApp) => {
-  // The widget is drawn by the browser alone and has its language before its first render, as it had before the URLs had one: the language the module chooses
+  // The widget is drawn by the browser alone and has its language before its first render, as it had before the URLs had a language: the language the module chooses
   // for the first render (`i18n:beforeLocaleSwitch`) is made the pick or, failing it, the browser's language.
   if (/^\/widget(?:\/|$)/i.test(window.location.pathname)) {
     const cookie = useCookie<string | undefined>(LANGUAGE_COOKIE, { default: () => undefined })

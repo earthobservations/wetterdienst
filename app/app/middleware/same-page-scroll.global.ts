@@ -6,5 +6,6 @@ import { splitLocalePath } from '#shared/utils/locales'
  * with the two routes), so a move between the languages of a page keeps the place; every other move is as it was.
  */
 export default defineNuxtRouteMiddleware((to) => {
-  to.meta.scrollToTop = (next, previous) => splitLocalePath(next.path).path !== splitLocalePath(previous.path).path
+  // (the first page has no page before it: `START_LOCATION` matches nothing, and a first load scrolls to its anchor)
+  to.meta.scrollToTop = (next, previous) => previous.matched.length === 0 || splitLocalePath(next.path).path !== splitLocalePath(previous.path).path
 })

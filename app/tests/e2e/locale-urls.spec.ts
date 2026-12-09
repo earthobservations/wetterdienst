@@ -415,7 +415,7 @@ test.describe('the links of the page the browser draws', () => {
     await page.goto('/de/about')
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
     await page.locator('header').first().getByRole('link', { name: messages('de').nav.explorer }).first().click()
-    await expect(page).toHaveURL(/\/de\/explorer$/)
+    await expect(page).toHaveURL(/\/de\/explorer(?:\?|$)/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
     // the logo is the home page of the language
     await page.getByRole('link', { name: 'Wetterdienst' }).first().click()

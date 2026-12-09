@@ -1,7 +1,7 @@
 // The language of a page whose URL names none (GH-4106, GH-4669). The pages that have a URL for each language are in the language of the URL, never
 // in one the browser asks for: a crawler and a visitor who follow the same link read the same page. The widget, which is drawn by the browser
 // alone and is no page to find, has no prefix and no chrome of the visitor's own: it is in the remembered choice (the `wd_lang` cookie), else in the
-// browser's language, as it was before the URLs had a language.
+// browser's language (English, not German, for a language the app has none of).
 import type { LocaleCode } from './locales'
 // `#i18n-kit/browser` is `@internal` in @nuxtjs/i18n. Reusing the module's own matcher is what keeps the widget matching a browser's language as the app did
 // before the URLs had a language; a minor release of the module may move it, which the build and `pnpm typecheck` would catch (and `tests/unit/language.test.ts` would then fail).

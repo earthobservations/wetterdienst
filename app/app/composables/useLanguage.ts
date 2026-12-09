@@ -1,4 +1,4 @@
-import { isLocaleCode, LANGUAGE_COOKIE } from '#shared/utils/locales'
+import { isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, localizedPath, splitLocalePath } from '#shared/utils/locales'
 
 /**
  * The language the visitor picked, which the app remembers (GH-4669). Only a pick is remembered: a page opened in some language by its URL, a shared link's,
@@ -20,8 +20,16 @@ export function useLanguage() {
     if (!isLocaleCode(code))
       return
     cookie.value = code
-    // (the same page in another language is not scrolled to the top: `middleware/same-page-scroll.global.ts`)
-    await setLocale(code)
+    const route = useRoute()
+    const bare = splitLocalePath(route.fullPath)
+    if (isLocalizedPath(bare.path)) {
+      // the page in the language replaces the page in the history, as the move of a remembered language does: Back leaves the page and does not flip its language
+      // (the same page in another language is not scrolled to the top: `middleware/same-page-scroll.global.ts`)
+      await navigateTo(localizedPath(code, bare.path), { replace: true })
+    }
+    else {
+      await setLocale(code)
+    }
   }
 
   return {
