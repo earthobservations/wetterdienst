@@ -271,10 +271,10 @@ def shape_provider_frame(  # noqa: C901
     if df.is_empty():
         return pl.DataFrame(schema=pl.Schema({**LONG_SCHEMA, **extra}))
     _check_provider_columns(df, provider)
-    declared = _declared_parameter_names(df, dataset)
+    emitted = df.get_column("parameter").cast(pl.String).unique().drop_nulls().to_list()
+    declared = declared_names_of(emitted, dataset)
     if only is not None:
         # the names as the metadata declares them, as the rows that remain are written below
-        emitted = df.get_column("parameter").cast(pl.String).unique().drop_nulls().to_list()
         asked = [name for name in emitted if declared.get(name, name) in only]
         df = df.filter(pl.col("parameter").cast(pl.String).is_in(asked))
         if df.is_empty():

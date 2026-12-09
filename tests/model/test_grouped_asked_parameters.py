@@ -20,6 +20,7 @@ import pytest
 from tests.model.test_relations import MAX, MEAN, MIN, _daily_product
 from tests.provider.value_stubs import _dwd_observation
 from wetterdienst.model.metadata import DatasetModel
+from wetterdienst.model.result import StationsFilter, StationsResult
 from wetterdienst.model.values import declared_names_of, grouped_read, shape_provider_frame
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationValues
@@ -68,9 +69,41 @@ def test_a_request_for_some_parameters_is_the_rows_of_them_in_the_whole_dataset(
     expected = _rows_of(whole, names)
     assert not expected.is_empty()
     assert some.equals(expected)
-    # the sentinels the file writes are told as the source wrote them
-    if not drop_nulls and FORM in asked:
-        assert any("raw:-999" in flags for flags in some["quality_flags"].drop_nulls().to_list())
+    # the sentinels the file writes are told as the source wrote them, of the parameter that has one
+    if not drop_nulls:
+        for parameter in (FORM, SNOW):
+            if parameter in asked:
+                flags = some.filter(pl.col("parameter") == parameter[2])["quality_flags"].drop_nulls().to_list()
+                assert any("raw:-999" in flag for flag in flags), parameter
+
+
+#: three months of `monthly/more_precip` (QN_6 beside its four parameters, stamped by a begin and an end)
+MONTHLY_MORE_PRECIP = (
+    "STATIONS_ID;MESS_DATUM_BEGINN;MESS_DATUM_ENDE;QN_6;MO_NSH;MO_RR;MO_SH_S;MX_RS;eor\n"
+    "      44;20250101;20250131;      10;   2;  41.2;   9;  12.5;eor\n"
+    "      44;20250201;20250228;       3;-999;  -999;  14;   8.0;eor\n"
+    "      44;20250301;20250331;       3;   0;  22.0;-999;   5.1;eor\n"
+)
+
+
+@pytest.mark.parametrize("drop_nulls", [True, False])
+@pytest.mark.parametrize("parameter", ["precipitation_amount", "snow_depth_sum", "precipitation_amount_max"])
+def test_a_monthly_request_for_one_parameter_is_its_rows_in_the_whole_dataset(
+    monkeypatch: pytest.MonkeyPatch, parameter: str, *, drop_nulls: bool
+) -> None:
+    """The same of a monthly dataset, whose quality column is QN_6 and whose stamps are a begin and an end."""
+    whole = _dwd_observation(monkeypatch, "monthly", "precipitation_more", MONTHLY_MORE_PRECIP, drop_nulls=drop_nulls)
+    one = _dwd_observation(
+        monkeypatch,
+        "monthly",
+        "precipitation_more",
+        MONTHLY_MORE_PRECIP,
+        parameters=[("monthly", "precipitation_more", parameter)],
+        drop_nulls=drop_nulls,
+    )
+    expected = _rows_of(whole, [parameter])
+    assert not expected.is_empty()
+    assert one.equals(expected)
 
 
 def test_the_tidy_up_of_a_dataset_is_handed_only_the_parameters_that_are_read(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,6 +176,47 @@ def test_the_core_shapes_only_the_rows_of_the_parameters_it_is_told_to() -> None
     assert declared_names_of(["RSF", "rs", "unknown"], dataset) == {"RSF": "rsf"}
 
 
+def _values_of_a_dataset() -> tuple[DwdObservationValues, DatasetModel]:
+    request = DwdObservationRequest(parameters=[("daily", "precipitation_more")])
+    dataset = request.parameters[0].dataset
+    values = DwdObservationValues(
+        sr=StationsResult(
+            request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL
+        ),
+    )
+    return values, dataset
+
+
 def test_nothing_is_asked_of_a_dataset_outside_the_call_of_the_core() -> None:
     """A provider called by hand, or by a parameter, tidies everything: only the core's own call names what is read."""
+    assert grouped_read() is None
+
+
+def test_what_is_read_is_named_during_the_call_of_the_core_and_only_then(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The collection sees the parameters that are read, and the next call, or a provider by hand, sees none."""
+    seen: list[frozenset[str] | None] = []
+
+    def collect(self, station_id: str, parameter_or_dataset) -> pl.DataFrame:  # noqa: ANN001, ARG001
+        seen.append(grouped_read())
+        return pl.DataFrame()
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", collect)
+    values, dataset = _values_of_a_dataset()
+    values._collect_grouped_dataset("00044", dataset, {"rs", "sh_tag"})  # noqa: SLF001
+    assert seen == [frozenset({"rs", "sh_tag"})]
+    assert grouped_read() is None
+
+
+def test_what_is_read_is_forgotten_when_the_collection_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A collection that fails leaves nothing behind for the next one to be cut by."""
+
+    def collect(self, station_id: str, parameter_or_dataset) -> pl.DataFrame:  # noqa: ANN001, ARG001
+        assert grouped_read() == frozenset({"rs"})
+        message = "the download failed"
+        raise RuntimeError(message)
+
+    monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", collect)
+    values, dataset = _values_of_a_dataset()
+    with pytest.raises(RuntimeError, match="the download failed"):
+        values._collect_grouped_dataset("00044", dataset, {"rs"})  # noqa: SLF001
     assert grouped_read() is None
