@@ -45,6 +45,28 @@ export WD_USE_CERTIFI=true
 This uses Mozilla's curated collection of root certificates instead of your system certificates.
 For more information, see the [settings documentation](usage/settings.md).
 
+## BUFR without the ecCodes library (uv)
+
+DWD road weather is published as BUFR and read with the `eccodes` bindings, which need the compiled ecCodes
+library. pip installs it with `eccodes` 2.43 or newer, as the `eccodeslib` wheel, where one exists, and so does
+`uv pip`. The lock of uv (`uv add`, `uv sync`) does not: it locks `eccodes` for all platforms at once and so
+takes the dependencies of one of its wheels, which does not ask for `eccodeslib` (the Windows wheels carry their
+own library; [ecmwf/eccodes-python#150](https://github.com/ecmwf/eccodes-python/issues/150)). So after `uv add
+"wetterdienst[bufr]"` the environment has the bindings and no library, and a request for road weather data
+fails, telling you so, unless the system has one. (In a checkout of wetterdienst the same holds for `uv sync
+--extra bufr`: see the contributor setup, which has a dependency group for it.) Add the library yourself, in
+your project:
+
+```bash
+uv add "eccodeslib; sys_platform != 'win32'"
+```
+
+That makes it a requirement of your project on Linux and macOS (Windows' `eccodes` wheels carry the library).
+The wheels exist for x86-64 and arm64 Linux with glibc 2.28 or newer and for macOS 15 or newer, CPython 3.11 to
+3.15, not free-threaded: elsewhere, and for any installer, install your system's ecCodes (`sudo apt install
+libeccodes0 libeccodes-data`, `brew install eccodes`). `findlibs` loads the wheel's library ahead of a system
+one.
+
 ## Crash at exit with ecCodes and pyproj on Linux
 
 This applies to `findlibs` older than 0.1.4 only. The `bufr` and `eccodes` extras require 0.1.4 or

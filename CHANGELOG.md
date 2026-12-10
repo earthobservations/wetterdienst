@@ -22,6 +22,16 @@ Types of changes:
   `metadata.warnings` with what it means, what to do and which requests and surfaces tell it,
   and an address of its own (`/docs/usage/warnings#timeout-partial`) (GH-3419)
 
+### Fixed
+
+- The error for BUFR data (DWD road weather) with no ecCodes library now tells a uv user what to do:
+  `uv add "wetterdienst[bufr]"` locks `eccodes` without the library (ecmwf/eccodes-python#150),
+  which pip installs with `eccodes` 2.43 or newer where a wheel exists, so run `uv add
+  "eccodeslib; sys_platform != 'win32'"` (x86-64 or arm64 Linux with glibc 2.28 or newer, macOS 15
+  or newer, CPython 3.11 to 3.15, not free-threaded) or install the system's ecCodes; the message
+  no longer names the dev package `libeccodes-dev`. Documented in the quickstart and the known
+  issues (GH-4695)
+
 ## [0.205.0] - 2026-12-09
 
 ### Changed
