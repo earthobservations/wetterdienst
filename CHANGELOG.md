@@ -24,10 +24,11 @@ Types of changes:
 
 ### Fixed
 
-- The REST API docs said two things that were wrong: `step-without-resolution` of `eaufrance/hubeau`
-  listed steps of 180 or 240 minutes that nothing backs (only 20 and 30 minutes were seen), and
-  `other-window-left-out` named only `metno/frost`, though `metoffice/observation` tells it too for
-  a day with only one of the two 12 hour windows of its daily air temperature (GH-4708)
+- The docs (REST API, troubleshooting and interpolation pages) said two things that were wrong:
+  `step-without-resolution` of `eaufrance/hubeau` listed steps of 180 or 240 minutes that nothing
+  backs (only 20 and 30 minutes were seen), and `other-window-left-out` named only `metno/frost`,
+  though `metoffice/observation` tells it too for a day with only one of the two 12 hour windows
+  of its daily air temperature (GH-4708)
 - The error for BUFR data (DWD road weather) with no ecCodes library now tells a uv user what to do:
   `uv add "wetterdienst[bufr]"` locks `eccodes` without the library (ecmwf/eccodes-python#150),
   which pip installs with `eccodes` 2.43 or newer where a wheel exists, so run `uv add

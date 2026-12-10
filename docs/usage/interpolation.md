@@ -193,7 +193,7 @@ An interpolation and a summary read the stations around the point nearest first,
 enough. A station can lose something on the way: the provider lets a file go (a refused or failed download, a file
 withdrawn since the listing, a maintenance page, a file that would not parse, a directory found empty), so its values
 may be missing; the provider leaves out the dates of another series of the source (`metno/frost` keeps two series of a
-precipitation sum or a temperature extreme, and a date only the other one has would be a value of another window under
+precipitation sum, a temperature extreme or a mean temperature, and a date only the other one has would be a value of another window under
 the parameter's name; `metoffice/observation` has days with only one of the two 12 hour windows of its daily air
 temperature); the values of a day, month or year that has not closed yet are left out (`metno/frost` and
 `dmi/observation` serve them unmarked, and an estimate cannot carry the `completeness:Incomplete` mark that `values`

@@ -474,8 +474,10 @@ what the answer is missing:
     directory; for a refused download (too large, too slow) or a file that would not parse, that retrying will not help
     and that it is worth reporting to the provider; both, grouped, where both occurred;
   - dates of another series of the source (the case of `other-window-left-out`, counted in dates for each parameter):
-    the source holds values for them, nothing is missing there, and they are not read because a value of another
-    window would be wrong under the parameter's name;
+    at `metno/frost` the source holds values for them, in another series, and they are not read because a value of
+    another window would be wrong under the parameter's name; at `metoffice/observation` the source has only one of
+    the two 12 hour windows the day is built from, so the day has no value to give. Nothing of it is a failure to
+    retry;
   - values of a window that had not closed yet (the case of `window-not-closed`, counted in values for each window:
     today, this month, this year): the day's, month's or year's value is partial and may still change, and the source
     does not mark it. They are not missing at the source and come back once the window has closed. An estimate cannot
@@ -497,19 +499,21 @@ what the answer is missing:
   `recorded_warnings()` gives it after `begin_response()`, as the REST API, the command line and the MCP tools do; the
   result of `interpolate()` and `summarize()` holds no warnings.
 
-  `other-window-left-out` says that the source holds values of a parameter on dates the answer has no row for, because
-  the values are of another series than the one the parameter is: `metno/frost` keeps two series of the daily and the
+  `other-window-left-out` says that the answer has no row for dates on which the source holds values of a parameter
+  that are not of the series the parameter is (or, at `metoffice/observation`, holds one half of the window only):
+  `metno/frost` keeps two series of the daily and the
   monthly precipitation sum, 06-06 UTC (the parameter) and 18-18 UTC, and a date that only the 18-18 series has would be
   a sum of another window under the parameter's name; it keeps two of the daily maximum and minimum temperature, 18-18
   UTC (the parameter) and the calendar day, and a date that only the calendar-day series has would be an extreme of
   another window; it keeps two of the daily and monthly mean temperature, the calendar day (the parameter) and 06-06
   UTC, and a date that only the 06-06 series has would be a mean of another window. `metoffice/observation` tells it
-  for its daily maximum and minimum air temperature, which are the 24 hours ending 09Z on the stamped day: a day for which the source has only
-  one of the two 12 hour windows (21-09Z ending 09:00 on the day, 09-21Z ending 21:00 on the day before) and no 24 hour
-  row ending 09:00 is left out, since one half would be an extreme of another window. They are no missing data, so this is not
+  for its daily maximum and minimum air temperature, which are the 24 hours ending 09Z on the stamped day: a day for
+  which the source has only one of the two 12 hour windows (21-09Z ending 09:00 on the day, 09-21Z ending 21:00 on the
+  day before) and no 24 hour row ending 09:00 is left out, since one half would be an extreme of another window; the
+  source has no value of the other half, so there is nothing to retry. They are no failure, so this is not
   `parameter-without-rows`, which is not told of a parameter this one names (a parameter asked for by its name, or any
   parameter of a dataset asked for whole). It carries `parameter` (`resolution/dataset/parameter`) and `stations` (the
-  first ten); its message gives the number of dates at each station and says which series was left out. One for each
+  first ten); its message gives the number of dates at each station and says why they were left out. One for each
   parameter and request. The dates beyond the window of the request are not counted.
 
   `window-not-closed` says that the source served values of a window that had not closed when the request was served,
