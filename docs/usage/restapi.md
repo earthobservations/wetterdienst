@@ -504,7 +504,7 @@ what the answer is missing:
   UTC (the parameter) and the calendar day, and a date that only the calendar-day series has would be an extreme of
   another window; it keeps two of the daily and monthly mean temperature, the calendar day (the parameter) and 06-06
   UTC, and a date that only the 06-06 series has would be a mean of another window. `metoffice/observation` tells it
-  for its daily temperatures, which are the 24 hours ending 09Z on the stamped day: a day for which the source has only
+  for its daily maximum and minimum air temperature, which are the 24 hours ending 09Z on the stamped day: a day for which the source has only
   one of the two 12 hour windows (21-09Z ending 09:00 on the day, 09-21Z ending 21:00 on the day before) and no 24 hour
   row ending 09:00 is left out, since one half would be an extreme of another window. They are no missing data, so this is not
   `parameter-without-rows`, which is not told of a parameter this one names (a parameter asked for by its name, or any
