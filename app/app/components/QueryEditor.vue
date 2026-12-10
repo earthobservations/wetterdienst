@@ -55,14 +55,16 @@ const TYPES: Record<Suggestion['kind'], string> = {
 type Suggestion = Suggestions['options'][number]
 
 /**
- * Set by the Ctrl+Space key, taken by the next `complete`: the reader asking. `context.explicit` is no telling, since CodeMirror keeps it for
- * every later asking of an open list (a quote that ends what is typed of a value, the page's own `suggestAgain`)
+ * When the Ctrl+Space key last asked, taken by the `complete` it starts (CodeMirror runs it a few milliseconds after the key): the reader asking.
+ * `context.explicit` is no telling, since CodeMirror keeps it for every later asking of an open list (a quote that ends what is typed of a
+ * value, the page's own `suggestAgain`); and a key whose list was closed before the source ran (Escape, a blur) must not make the next keystroke one
  */
-let asked = false
+let askedAt = Number.NEGATIVE_INFINITY
+const ASKED_FOR_MS = 500
 
 function complete(context: CompletionContext): CompletionResult | null {
-  const byReader = asked
-  asked = false
+  const byReader = performance.now() - askedAt < ASKED_FOR_MS
+  askedAt = Number.NEGATIVE_INFINITY
   const text = context.state.doc.toString()
   const found = suggest(text, context.pos, props.model)
   if (!found)
@@ -184,9 +186,10 @@ function create(parent: HTMLElement) {
         Prec.highest(keymap.of([{
           key: 'Ctrl-Space',
           run: (editor) => {
-            asked = true
+            askedAt = performance.now()
             const started = startCompletion(editor)
-            asked = started
+            if (!started)
+              askedAt = Number.NEGATIVE_INFINITY
             return started
           },
         }])),

@@ -391,6 +391,7 @@ ORDER BY s.name`)
     // (a keystroke at a time, as a reader types: the editor asks again after each pause, which is the case where a failing list was fetched again)
     await page.keyboard.type('Ham', { delay: 250 })
     await expect(page.locator('.cm-content')).toContainText('s.name = \'Ham')
+    expect(lists).toBe(1)
     // the reader asking is another matter: one request more, though the typing asked for none
     await page.keyboard.press('Control+Space')
     await expect.poll(() => lists).toBe(2)

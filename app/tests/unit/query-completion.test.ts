@@ -361,6 +361,9 @@ describe('the values of a column of the stations', () => {
     expect(options(`${joined} WHERE name = '`).map(option => option.label)).toEqual(['Hamburg-Fuhlsbüttel', 'Val d\'Isère'])
     expect(options(`${joined} WHERE s.name = '`)).toHaveLength(2)
     // `w` is the values table: it has no `name`, whatever the other table of the query has
+    // a table that has an alias is not called by its name
+    expect(options(`SELECT * FROM ${WIDE_TABLE} climate_summary JOIN ${STATIONS} s USING (station_id) WHERE climate_summary.name = '`)).toEqual([])
+    expect(options(`SELECT * FROM ${W}.dwd.observation.daily.climate_summary stations JOIN ${STATIONS} s USING (station_id) WHERE stations.name = '`)).toEqual([])
     // an alias with a dollar sign is an alias
     expect(options(`SELECT * FROM ${WIDE_TABLE} w$1 JOIN ${STATIONS} s USING (station_id) WHERE w$1.name = '`)).toEqual([])
     // by its own name where it has no alias
