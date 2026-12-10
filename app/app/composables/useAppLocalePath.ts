@@ -14,8 +14,12 @@ import { isLocalizedPath } from '#shared/utils/locales'
 export function useAppLocalePath() {
   const localePath = useLocalePath()
   return (to: RouteLocationRaw, locale?: Parameters<typeof localePath>[1]): string => {
-    if (typeof to === 'string')
+    if (typeof to === 'string') {
+      // an address that is no path of the app (`https://`, `mailto:`, `//host`) is not a page: it is as it is
+      if (!to.startsWith('/') || to.startsWith('//'))
+        return to
       return isLocalizedPath(to) ? localePath(to, locale) : to
+    }
     const path = 'path' in to ? to.path : undefined
     if (path === undefined || isLocalizedPath(path))
       return localePath(to, locale)
