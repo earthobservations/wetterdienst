@@ -1,4 +1,4 @@
-import type { Suggestions } from '../../app/utils/query-completion'
+import type { CompletionModel, Suggestions } from '../../app/utils/query-completion'
 import { describe, expect, it } from 'vitest'
 import { suggest, tablesIn } from '../../app/utils/query-completion'
 import { CATALOG, DWD_STATIONS } from '../helpers/query-fixtures'
@@ -260,6 +260,69 @@ describe('the stations of the datasets the query reads', () => {
     const suggestions = suggest(`SELECT * FROM ${W}.dwd.observation.daily.nothing WHERE name = '`, `SELECT * FROM ${W}.dwd.observation.daily.nothing WHERE name = '`.length, over(BOTH))!
     expect(suggestions.options).toEqual([])
     expect(suggestions.needs).toEqual({ coverage: [], stations: [] })
+  })
+})
+
+// the other ids of a station: wmo_id, wigos_id and icao_id (GH-4711)
+describe('the ids of the stations', () => {
+  const LIST = [
+    { station_id: '01975', name: 'Hamburg-Fuhlsbüttel', wmo_id: '10147', wigos_id: '0-20000-0-10147', icao_id: 'EDDH' },
+    { station_id: '03987', name: 'Potsdam', wmo_id: '10379', wigos_id: null, icao_id: null },
+    // a station whose list fills no id, and one with empty ids
+    { station_id: '04411', name: 'Schleswig', wmo_id: null },
+    { station_id: '05792', name: 'Zugspitze', wmo_id: '', wigos_id: '', icao_id: '' },
+    // two stations that share an id, and an id with a quote in it
+    { station_id: '09999', name: 'Hamburg-Nord', wmo_id: '10147', wigos_id: '0-20000-0-10147', icao_id: 'ED\'DH' },
+    { station_id: '09998', name: 'Hamburg-Fuhlsbüttel', wmo_id: '10147', icao_id: 'EDDH' },
+  ]
+  const over = { catalog: CATALOG, stations: () => LIST }
+  const from = `FROM ${W}.dwd.observation.stations s`
+  const options = (text: string, model: { catalog: typeof CATALOG, stations: CompletionModel['stations'] } = over) => suggest(text, text.length, model)!.options
+
+  it('after each column, inside a string: only the ids a list fills, with the name of the station', () => {
+    const wmo = options(`SELECT * ${from} WHERE wmo_id = '`)
+    expect(wmo.map(option => option.label)).toEqual(['10147', '10379'])
+    expect(wmo.find(option => option.label === '10379')!.detail).toBe('Potsdam')
+    expect(wmo[0]!.kind).toBe('station')
+    expect(options(`SELECT * ${from} WHERE wigos_id = '`).map(option => option.label)).toEqual(['0-20000-0-10147'])
+    expect(options(`SELECT * ${from} WHERE icao_id = '`).map(option => [option.label, option.insert])).toEqual([['EDDH', 'EDDH'], ['ED\'DH', 'ED\'\'DH']])
+  })
+
+  it('an id of several stations is once, with each distinct name', () => {
+    expect(options(`SELECT * ${from} WHERE wmo_id = '`)[0]!.detail).toBe('Hamburg-Fuhlsbüttel / Hamburg-Nord')
+    expect(options(`SELECT * ${from} WHERE icao_id = '`)[0]!.detail).toBe('Hamburg-Fuhlsbüttel')
+  })
+
+  it('in every position of a condition, with an alias of the table', () => {
+    for (const condition of ['wmo_id =', 's.wmo_id <>', 's.wmo_id !=', 'wmo_id LIKE', 's.wmo_id NOT LIKE', 'wmo_id ILIKE', 'wmo_id NOT ILIKE', 'WMO_ID IN (', 's.wmo_id NOT IN (', 'wmo_id IN (\'10147\', ']) {
+      expect(options(`SELECT * ${from} WHERE ${condition} '`).map(option => option.label), condition).toEqual(['10147', '10379'])
+    }
+    expect(options(`SELECT * ${from} WHERE s.wigos_id IN ('0-20000-0-10147', '`).map(option => option.label)).toEqual(['0-20000-0-10147'])
+  })
+
+  it('none where no list fills the id, and the names are not affected', () => {
+    const bare = { catalog: CATALOG, stations: () => [{ station_id: '1', name: 'A' }, { station_id: '2', name: 'B', wmo_id: null }] }
+    expect(options(`SELECT * ${from} WHERE wmo_id = '`, bare)).toEqual([])
+    expect(options(`SELECT * ${from} WHERE icao_id = '`, bare)).toEqual([])
+    expect(options(`SELECT * ${from} WHERE name = '`, bare).map(option => option.label)).toEqual(['A', 'B'])
+  })
+
+  it('one id of the stations of two networks, once', () => {
+    const two = { catalog: CATALOG, stations: (key: string) => key === 'dwd.observation' ? [LIST[0]!] : [{ station_id: 'X', name: 'HAMBURG FUHLSBUETTEL', wmo_id: '10147' }] }
+    const offered = options(`SELECT * FROM ${W}.dwd.observation.stations a, ${W}.noaa.ghcn.stations b WHERE wmo_id = '`, two)
+    expect(offered.map(option => option.label)).toEqual(['10147'])
+    expect(offered[0]!.detail).toBe('Hamburg-Fuhlsbüttel / HAMBURG FUHLSBUETTEL')
+  })
+
+  it('follow the lists of the datasets the query reads, and ask for one that is not in hand', () => {
+    const inHand = { catalog: CATALOG, stations: (_key: string, datasets: readonly string[]) => datasets.includes('10_minutes/precipitation') ? [LIST[1]!] : undefined }
+    const minutes = `SELECT * FROM ${W}.dwd.observation.10_minutes.precipitation WHERE wmo_id = '`
+    expect(suggest(minutes, minutes.length, inHand)!.options.map(option => option.label)).toEqual(['10379'])
+    const model = { catalog: CATALOG, stations: (_key: string, datasets: readonly string[]) => datasets.includes('10_minutes/precipitation') ? undefined : LIST }
+    const text = `SELECT * FROM ${W}.dwd.observation.10_minutes.precipitation WHERE wmo_id = '`
+    const suggestions = suggest(text, text.length, model)!
+    expect(suggestions.options).toEqual([])
+    expect(suggestions.needs.stations).toEqual([{ network: 'dwd.observation', datasets: ['10_minutes/precipitation'] }])
   })
 })
 
