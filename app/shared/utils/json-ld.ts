@@ -6,7 +6,7 @@
 // scripts it runs (`script-src`), so it needs no entry in the policy and none was added. nuxt-security puts the request's nonce on every
 // `<script>` of the page, this one included, which does no harm. What it must never be is text that closes the element or the
 // comment: `escapeJsonForHtml`.
-import { LICENSE_URL, ORGANIZATION, SAME_AS } from './seo'
+import { LICENSE_URL, ORGANIZATION, ORGANIZATION_SAME_AS, SAME_AS } from './seo'
 
 // written as code points: the characters themselves in a source file are a line end to an editor and to a linter
 const LINE_SEPARATOR = String.fromCharCode(0x2028)
@@ -87,6 +87,7 @@ export function siteLd({ origin, name, description, language, url = `${origin}/`
       'name': ORGANIZATION.name,
       'url': ORGANIZATION.url,
       'logo': `${origin}/icon-192.png`,
+      'sameAs': [...ORGANIZATION_SAME_AS],
     },
   ]
 }

@@ -14,17 +14,22 @@ import { DEFAULT_LOCALE, isLocalizedPath, LOCALES, localizedPath } from './local
 export const DEFAULT_SITE_URL = 'https://wetterdienst.eobs.org'
 
 /**
- * The profiles of the project elsewhere, which the structured data of the home page names as `sameAs` (GH-4667). The one place to add
- * another; each must be an address of the project's own, not a page that mentions it.
+ * The profiles of the software elsewhere, which the structured data of the home page names as the `sameAs` of its
+ * `SoftwareApplication` (GH-4667). Each must be an address of the software's own, not a page that mentions it. The organisation's
+ * profiles are `ORGANIZATION_SAME_AS`; the tests pin both lists.
  */
 export const SAME_AS: readonly string[] = [
   'https://github.com/earthobservations/wetterdienst',
   'https://pypi.org/project/wetterdienst/',
-  'https://www.linkedin.com/company/75559454/',
 ]
 
 /** The people behind the software, as its licence names them: `Copyright (c) 2018 - 2024 earthobservations` */
 export const ORGANIZATION = { name: 'earthobservations', url: 'https://github.com/earthobservations' } as const
+
+/** The profiles of the organisation elsewhere, which the structured data of the home page names as the `sameAs` of its `Organization` (GH-4667) */
+export const ORGANIZATION_SAME_AS: readonly string[] = [
+  'https://www.linkedin.com/company/75559454/',
+]
 
 /** The licence of the software, as the repository states it (`LICENSE.md`, MIT; the app's licence is the library's) */
 export const LICENSE_URL = 'https://github.com/earthobservations/wetterdienst/blob/main/LICENSE.md'
