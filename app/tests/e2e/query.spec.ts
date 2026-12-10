@@ -321,6 +321,31 @@ ORDER BY s.name`)
     expect(lists.filter(dataset => dataset === 'hourly/temperature_air')).toHaveLength(1)
   })
 
+  test('suggests the WMO, WIGOS and ICAO ids of the stations, with their names, and only of stations whose list fills them (GH-4711)', async ({ page, baseURL }) => {
+    const withIds = DAILY_STATIONS.map(station => station.station_id === '00044'
+      ? { ...station, wmo_id: '10224', wigos_id: '0-20000-0-10224', icao_id: null }
+      : station.station_id === '00071' ? { ...station, wmo_id: '10838', wigos_id: null, icao_id: 'EDSA' } : station)
+    await open(page, baseURL!, '/query', { stations: () => ({ stations: withIds }) })
+    const list = page.locator('.cm-tooltip-autocomplete')
+    await write(page, `SELECT * FROM ${STATIONS} s WHERE s.wmo_id = '`)
+    await page.keyboard.press('Control+Space')
+    // the ids of the stations that have one, each with the name of its station on the right; none of the others' (the ids of the stations are not)
+    await expect(list.locator('li')).toHaveCount(2)
+    await expect(list.locator('li', { hasText: '10224' }).locator('.cm-completionDetail')).toHaveText('Großenkneten')
+    await expect(list.locator('li', { hasText: '10838' }).locator('.cm-completionDetail')).toHaveText('Albstadt-Badkap')
+    await page.keyboard.press('Escape')
+    await write(page, `SELECT * FROM ${STATIONS} s WHERE s.icao_id IN ('`)
+    await page.keyboard.press('Control+Space')
+    await expect(list.locator('li')).toHaveCount(1)
+    await expect(list.locator('li').first()).toContainText('EDSA')
+    await expect(list.locator('li').first().locator('.cm-completionDetail')).toHaveText('Albstadt-Badkap')
+    await page.keyboard.press('Escape')
+    await write(page, `SELECT * FROM ${STATIONS} WHERE wigos_id NOT LIKE '`)
+    await page.keyboard.press('Control+Space')
+    await expect(list.locator('li')).toHaveCount(1)
+    await expect(list.locator('li').first()).toContainText('0-20000-0-10224')
+  })
+
   test('has a table browser that opens a network, filters, and puts a name into the query', async ({ page, baseURL }) => {
     await open(page, baseURL!)
     const tree = page.getByTestId('query-tree')

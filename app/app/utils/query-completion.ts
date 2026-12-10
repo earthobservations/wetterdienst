@@ -12,7 +12,9 @@ import { defaultDataset, LONG_PART, NAME_ROOT, networkKey, STATIONS_COLUMNS, STA
 // - after `parameter =`, `parameter IN (` and `parameter LIKE`, inside a string, the parameters of the datasets the query reads, each
 //   with its unit and the glossary's words about it;
 // - after `name =`, `name IN (` and the like, inside a string, the names of the stations of the networks the query reads (and, for
-//   `station_id`, their ids with the names), as the lists of exactly the datasets the query reads of each network (GH-4702): the
+//   `station_id`, their ids with the names, one for each station; and for `wmo_id`, `wigos_id` and `icao_id` the ids: only a station whose list
+//   fills the id has one, and an id that several stations share (of one network or of two) is offered once, with the names of all of them),
+//   as the lists of exactly the datasets the query reads of each network (GH-4702): the
 //   planner reads the same lists, so the names are those the query can return (as far as the text is read with regular expressions: a table in a comment or a string counts). A network the query reads only through its `stations`
 //   table has its default dataset's list, the one the planner takes that table for.
 //
@@ -27,7 +29,7 @@ export interface Suggestion {
   /** What is put in the text for the part that was typed */
   insert: string
   kind: SuggestionKind
-  /** A short word on the right: a unit, a type, the id of a station */
+  /** A short word on the right: a unit, a type, the id of a station, the names of the stations of an id */
   detail?: string
   /** What the entry says in more words */
   info?: string
@@ -114,6 +116,22 @@ function listsOf(network: string, uses: readonly TableUse[], catalog: QueryCatal
   return datasets.filter(dataset => named.some(use => use.table === dataset.key.toLowerCase())).map(dataset => dataset.key)
 }
 
+const ID_COLUMNS = ['wmo_id', 'wigos_id', 'icao_id'] as const
+const isIdColumn = (column: string): column is typeof ID_COLUMNS[number] => (ID_COLUMNS as readonly string[]).includes(column)
+
+/** The entries of one id as one, its detail the distinct names of the stations that carry it */
+function onePerId(options: readonly Suggestion[]): Suggestion[] {
+  const byId = new Map<string, { option: Suggestion, names: string[] }>()
+  for (const option of options) {
+    const held = byId.get(option.label)
+    if (!held)
+      byId.set(option.label, { option, names: option.detail ? [option.detail] : [] })
+    else if (option.detail && !held.names.includes(option.detail))
+      held.names.push(option.detail)
+  }
+  return [...byId.values()].map(({ option, names }) => ({ ...option, detail: names.join(' / ') || undefined }))
+}
+
 const KEYWORD_BEFORE = /\b(?:FROM|JOIN)\s+$/i
 
 /** Suggestions at `cursor` of `text`, or null where there is nothing of the page's to offer */
@@ -123,7 +141,7 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
   const needs: Suggestions['needs'] = { coverage: [], stations: [] }
 
   // the value of a condition, inside a string: `parameter = 'temp`, `name IN ('Ham', 'Pots`
-  const inString = /(?:\b(?:[A-Z_]\w*\.)?(parameter|name|station_id|region)\s*(?:=|<>|!=|(?:NOT\s+)?(?:LIKE|ILIKE))\s*|\b(?:[A-Z_]\w*\.)?(parameter|name|station_id|region)\s+(?:NOT\s+)?IN\s*\((?:[^)]*,)?\s*)'((?:[^']|'')*)$/i.exec(before)
+  const inString = /(?:\b(?:[A-Z_]\w*\.)?(parameter|name|station_id|region|wmo_id|wigos_id|icao_id)\s*(?:=|<>|!=|(?:NOT\s+)?(?:LIKE|ILIKE))\s*|\b(?:[A-Z_]\w*\.)?(parameter|name|station_id|region|wmo_id|wigos_id|icao_id)\s+(?:NOT\s+)?IN\s*\((?:[^)]*,)?\s*)'((?:[^']|'')*)$/i.exec(before)
   if (inString) {
     const column = (inString[1] ?? inString[2])!.toLowerCase()
     const typed = inString[3]!
@@ -161,6 +179,12 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
         if (column === 'station_id') {
           options.push({ label: station.station_id, insert: station.station_id, kind: 'station', detail: station.name ?? undefined })
         }
+        else if (isIdColumn(column)) {
+          // only a station whose list fills the id has one to offer
+          const id = station[column]
+          if (id)
+            options.push({ label: id, insert: id.replace(/'/g, '\'\''), kind: 'station', detail: station.name ?? undefined })
+        }
         else {
           const value = column === 'region' ? station.region : station.name
           if (value)
@@ -168,8 +192,11 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
         }
       }
     }
-    // a region is the same for many stations
-    const unique = column === 'region' ? [...new Map(options.map(option => [option.label, option])).values()] : options
+    // a region is the same for many stations; an id that several stations share, of one network or of two (a
+    // station of two datasets' lists is one already), is offered once, with the names of its stations
+    const unique = column === 'region'
+      ? [...new Map(options.map(option => [option.label, option])).values()]
+      : isIdColumn(column) ? onePerId(options) : options
     return { from, options: unique, needs, exclusive: true }
   }
 
