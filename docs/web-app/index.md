@@ -12,8 +12,9 @@ pages, the documentation (`/docs`), Swagger UI (`/docs/rest-api/reference`) and 
 `/openapi.json` to the backend, so a browser only ever calls the origin it loaded the page from.
 
 The hosted instance, with the app and the backend, is at [wetterdienst.eobs.org](https://wetterdienst.eobs.org).
-Its pages are shown in the language of the browser or the one chosen in the settings (English, German, French,
-Spanish, Italian, Polish, Dutch, Czech, Danish, Luxembourgish and Hamburgisch).
+Every page has an address in each language (English, German, French, Spanish, Italian, Polish, Dutch, Czech, Danish,
+Luxembourgish and Hamburgisch): English has none, the others are prefixed (`/de/about`). The language you pick in the menu
+is remembered and takes you to its address; the browser's language does not choose one.
 
 ## The tools
 

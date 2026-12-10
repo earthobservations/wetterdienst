@@ -54,26 +54,36 @@ export default defineNuxtPlugin((nuxtApp) => {
         if (stillAsked() && target.locale === DEFAULT_LOCALE && to.matched.length > 0 && isLocalizedPath(target.path) && to.path === from.path)
           return { path: localizedPath(wanted, to.path), query: to.query, hash: to.hash, replace: true }
       })
-      // (a navigation that failed, or was superseded, is not an arrival)
+      // (a navigation that failed, or was superseded, is not an arrival; one to another page, a click on a link while the messages load, ends the move too: the visitor is where they went)
       const done = router.afterEach((to, _from, failure) => {
-        if (!failure && splitLocalePath(to.path).locale === wanted) {
-          // the page has arrived: it is made anew, in the language (what it fetched while it was English is fetched again)
+        if (failure)
+          return
+        // the page has arrived in the language: it is made anew (what it fetched while it was English is fetched again)
+        if (splitLocalePath(to.path).locale === wanted)
           moves.value++
-          release()
-        }
+        release()
       })
-      const timer = setTimeout(release, 10_000)
+      // the header's row of tabs is shown again after ten seconds whatever happens; the guard stays for a minute, for a move that is slow
+      const shown = setTimeout(() => {
+        moving.value = false
+      }, 10_000)
+      const gone = setTimeout(release, 60_000)
       function release() {
         moving.value = false
-        clearTimeout(timer)
+        clearTimeout(shown)
+        clearTimeout(gone)
         stop()
         done()
       }
       await navigateTo(localizedPath(wanted, route.fullPath), { replace: true })
     }
     else {
-      await i18n.setLocale(wanted)
-      moving.value = false
+      try {
+        await i18n.setLocale(wanted)
+      }
+      finally {
+        moving.value = false
+      }
     }
   })
 })
