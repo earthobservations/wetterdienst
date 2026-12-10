@@ -403,7 +403,8 @@ what the answer is missing:
   `station-codes-unavailable` (the stations of `imgw/meteorology` are listed without `short_code` because IMGW's
   `wykaz_stacji.csv` could not be read or is no longer the list; not for `synop`, which it picks the stations of),
   `other-window-left-out` (dates the
-  source has values for that the answer leaves out because they are of another series, see below),
+  answer leaves out because the source has values of them only in another series, or only one half of the window
+  they are built from, see below),
   `window-not-closed` (values of a window that had not closed when the request was served, see below),
   `source-data-left-out` (what an estimate by `interpolate` or `summarize` left out at the stations it read, see
   below), `station-without-rows` (ids of `stations` that returned no rows while others did, or, where another named station was
@@ -610,7 +611,7 @@ what the answer is missing:
   station for (`unknown-station` names it), for a station `file-skipped`
   names (a file that serves every station is every station read's; a station the index says begins after the window
   was not read, is not `file-skipped`'s and is named by its reason), for one `skip_empty` dropped (`station-skipped`), or for one whose dates were
-  left out for another series (`other-window-left-out`: the source holds values of it, which that warning says);
+  left out for another series or a half window (`other-window-left-out`: what the source holds of it, which that warning says);
   `parameter-ended` names a parameter, not a station, and does not keep a station from being named. It is raised
   once the walk has read every station, so a stream that the client stops, a walk that fails and a rank that ends
   early name none; a limit (`max_rows`, `max_stream_rows`) refuses the request before any station is read. A
