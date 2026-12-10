@@ -389,7 +389,8 @@ test.describe('a remembered language', () => {
     await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'pl', url: baseURL! }])
     for (const [path, lang] of [['/de/docs/usage', 'de'], ['/fr/widget', 'fr']] as const) {
       await page.goto(path)
-      await page.waitForTimeout(500)
+      // (the language of the page around the documentation is set a moment after the page is up: the time is for it to be set, if it were)
+      await page.waitForTimeout(1500)
       expect(new URL(page.url()).pathname, path).toBe(path)
       await expect(page.locator('html'), path).toHaveAttribute('lang', lang)
     }

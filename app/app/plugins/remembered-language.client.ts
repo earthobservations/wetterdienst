@@ -28,7 +28,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     const route = useRouter().currentRoute.value
     const { path } = splitLocalePath(route.path)
     const wanted = picked()
-    // an address that is no page (a prefixed `/de/docs/x`, which has no twin) has no route: the module would send it to a made-up address
+    // an address that is no page (a prefixed `/de/docs/x`, which has no twin) has no route: it would be shown in the pick's language, not its address's
     if (route.matched.length === 0 || isLocalizedPath(path) || /^\/widget(?:\/|$)/i.test(path) || !isLocaleCode(wanted) || wanted === nuxtApp.$i18n.locale.value)
       return
     try {
