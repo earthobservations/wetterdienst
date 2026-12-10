@@ -346,6 +346,35 @@ ORDER BY s.name`)
     await expect(list.locator('li').first()).toContainText('0-20000-0-10224')
   })
 
+  test('offers the values of a station column only where a table has it, in double quotes too, and narrows a value with an apostrophe as it is typed (GH-4714)', async ({ page, baseURL }) => {
+    const withApostrophe = DAILY_STATIONS.map(station => station.station_id === '00044'
+      ? { ...station, name: 'Val d\'Isère', icao_id: 'ED\'DH' }
+      : station)
+    await open(page, baseURL!, '/query', { stations: () => ({ stations: withApostrophe }) })
+    const list = page.locator('.cm-tooltip-autocomplete')
+    // a values table has `station_id`, which is offered, and no `name`, which is not
+    await write(page, `SELECT * FROM ${WIDE} WHERE station_id = '`)
+    await page.keyboard.press('Control+Space')
+    await expect(list.locator('li').first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    await write(page, `SELECT * FROM ${WIDE} w WHERE w.name = '`)
+    await page.keyboard.press('Control+Space')
+    await expect(list).toHaveCount(0)
+    // the column in double quotes is the column
+    await write(page, `SELECT * FROM ${STATIONS} s WHERE s."icao_id" = '`)
+    await page.keyboard.press('Control+Space')
+    await expect(list.locator('li')).toHaveCount(1)
+    // the apostrophe is written doubled, shown as it is, and what is typed of it narrows the list
+    await expect(list.locator('li').first()).toContainText('ED\'DH')
+    await page.keyboard.press('Escape')
+    await write(page, `SELECT * FROM ${STATIONS} s WHERE s.name = 'Val d`)
+    await page.keyboard.press('Control+Space')
+    await expect(list.locator('li')).toHaveCount(1)
+    await page.keyboard.type('\'\'Is')
+    await expect(list.locator('li')).toHaveCount(1)
+    await expect(list.locator('li').first()).toContainText('Val d\'Isère')
+  })
+
   test('has a table browser that opens a network, filters, and puts a name into the query', async ({ page, baseURL }) => {
     await open(page, baseURL!)
     const tree = page.getByTestId('query-tree')

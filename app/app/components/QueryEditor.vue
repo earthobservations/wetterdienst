@@ -8,7 +8,7 @@ import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/lang
 import { EditorState, Prec } from '@codemirror/state'
 import { Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, MatchDecorator, placeholder as placeholderExtension, ViewPlugin } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
-import { suggest } from '~/utils/query-completion'
+import { suggest, VALUE_VALID_FOR } from '~/utils/query-completion'
 import { TABLE_NAME } from '~/utils/query-highlight'
 
 // The SQL editor of the Query page (GH-4554): CodeMirror 6 with `@codemirror/lang-sql`, which gives the colours and the words of SQL,
@@ -36,8 +36,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   'run': []
   'plan': []
-  /** The networks whose datasets or stations the suggestions at the cursor lack: the page reads them and the suggestions are asked for again */
-  'need': [needs: Suggestions['needs']]
+  /** The networks whose datasets or stations the suggestions at the cursor lack: the page reads them and the suggestions are asked for again; `explicit` where the reader asked for the suggestions with Ctrl+Space */
+  'need': [needs: Suggestions['needs'], explicit: boolean]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -54,28 +54,35 @@ const TYPES: Record<Suggestion['kind'], string> = {
 }
 type Suggestion = Suggestions['options'][number]
 
+/** Set by Ctrl+Space, taken by the next `complete`: the reader asking is no keystroke, and the page's own `suggestAgain` is no asking either */
+let asked = false
+
 function complete(context: CompletionContext): CompletionResult | null {
+  const byReader = asked
+  asked = false
   const text = context.state.doc.toString()
   const found = suggest(text, context.pos, props.model)
   if (!found)
     return null
   if (found.needs.coverage.length || found.needs.stations.length)
-    emit('need', found.needs)
+    emit('need', found.needs, byReader)
   // only what a word of the text, a table or a quote is being typed for: not after a space or a closing bracket
   if (!context.explicit && !found.options.length)
     return null
   return {
     from: found.from,
     options: found.options.map((option): Completion => ({
-      // the name as it is written, quoted where it needs it, so that what is typed (`"daily/cl`) matches it
-      label: option.kind === 'table' ? option.insert : option.label,
+      // the name as it is written, quoted where it needs it, so that what is typed (`"daily/cl`, `D''Hon`) matches it; the list shows a value as it is
+      label: option.kind === 'table' || option.kind === 'station' ? option.insert : option.label,
+      ...(option.kind === 'station' && option.insert !== option.label ? { displayLabel: option.label } : {}),
       apply: option.insert,
       type: TYPES[option.kind],
       detail: option.detail,
       info: option.info,
       boost: option.kind === 'table' || option.kind === 'parameter' ? 1 : 0,
     })),
-    validFor: /^[^']*$/,
+    // a value with an apostrophe is written with it doubled, which stays within the list as it is typed
+    validFor: VALUE_VALID_FOR,
   }
 }
 
@@ -191,7 +198,15 @@ function create(parent: HTMLElement) {
               return true
             },
           },
-          { key: 'Ctrl-Space', run: startCompletion },
+          {
+            key: 'Ctrl-Space',
+            run: (editor) => {
+              asked = true
+              const started = startCompletion(editor)
+              asked = started
+              return started
+            },
+          },
           // Escape that is not an open suggestion's (the list has closed it by now, or none was open) arms the tab-focus mode itself and
           // goes on: the view arms it only for an Escape no binding handled, and `simplifySelection` (Escape with a selection) is one,
           // so with a selection Escape, then Tab, would not have left the editor
