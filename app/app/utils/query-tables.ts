@@ -48,19 +48,33 @@ export function wideRows(rows: readonly Value[], parameters: readonly string[]):
   }
 }
 
+/** What the lists say of the record they are of, not of the station: the first copy's is the one kept, an empty field of it is no gap to fill from another list */
+const OF_THE_LIST = new Set(['resolution', 'dataset', 'start_timestamp', 'end_timestamp'])
+const isEmpty = (value: unknown) => value === null || value === undefined || value === ''
+
 /**
  * The stations of one or more lists as one: a station of two lists (the daily and the hourly one) is once, as the first list
- * has it. The lists are of different datasets, whose `resolution` and `dataset` the first row of a station names.
+ * has it, whose `resolution` and `dataset` the row names. A field the first copy leaves empty (a `wmo_id`, `wigos_id` or `icao_id` that
+ * only a later list fills, a name, a region) is filled from the first later copy that has it (GH-4713), in a row of its own: the
+ * lists are held for the visit and are never changed. The span of a record (`start_timestamp`, `end_timestamp`, whose null says the
+ * record goes on) is the list's, not the station's, and is not filled.
  */
 export function mergeStations(lists: readonly (readonly Station[])[]): Station[] {
-  const seen = new Set<string>()
+  const at = new Map<string, number>()
   const merged: Station[] = []
   for (const list of lists) {
     for (const station of list) {
-      if (seen.has(station.station_id))
+      const kept = at.get(station.station_id)
+      if (kept === undefined) {
+        at.set(station.station_id, merged.length)
+        merged.push(station)
         continue
-      seen.add(station.station_id)
-      merged.push(station)
+      }
+      const first = merged[kept] as unknown as Record<string, unknown>
+      const later = station as unknown as Record<string, unknown>
+      const fill = Object.keys(later).filter(key => !OF_THE_LIST.has(key) && isEmpty(first[key]) && !isEmpty(later[key]))
+      if (fill.length)
+        merged[kept] = { ...first, ...Object.fromEntries(fill.map(key => [key, later[key]])) } as unknown as Station
     }
   }
   return merged
