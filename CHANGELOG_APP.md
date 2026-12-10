@@ -79,6 +79,12 @@ Types of changes:
 - `[Explorer, History]` The fields of the Data card (provider, network, resolution, dataset,
   parameters) now fill the card's width, as the fields of the Forecast and the Climate stripes do,
   not narrower on each side by the 16 to 32 px of a page container (GH-4698).
+- `[Docs]` A screen reader now reads the documentation in English when the page around it is in
+  another language: the page with its table of contents and the sidebar are marked `lang="en"`,
+  and the copy button of a code block says "Copy code to clipboard" in English, while the header,
+  the footer and the language of the page (`<html lang>`) stay the one you picked. A documentation
+  address that is no page (`/docs/typo`) is shown in the language you picked, as before (GH-4709,
+  GH-4716).
 
 ## [0.64.0] - 2026-12-09
 
