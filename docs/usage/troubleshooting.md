@@ -51,13 +51,15 @@ The usual reasons:
   Leave the parameter out, or ask for another station or window. Where the warning says it is of the periods asked
   for, `periods` may be what left the values out. A station whose file the provider let go (a refused download, a
   maintenance page) is not named: its values may be missing for that, which a later request may clear.
-- **Dates are left out because they are of another series, or of half a window.** The answer carries an `other-window-left-out` warning
-  (`metno/frost`: daily and monthly precipitation, daily maximum and minimum temperature, daily and monthly mean temperature): the source holds values for
-  those dates, in its other series (18-18 UTC for the precipitation, the calendar day for the temperature extremes, 06-06 UTC for the mean temperature),
+- **Dates are left out because they are of another series, or of half a window.** The answer carries an
+  `other-window-left-out` warning (`metno/frost`: daily and monthly precipitation, daily maximum and minimum
+  temperature, daily and monthly mean temperature): the source holds values for those dates,
+  in its other series (18-18 UTC for the precipitation, the calendar day for the temperature extremes, 06-06 UTC for
+  the mean temperature),
   and the parameter is the 06-06 UTC (the 18-18 UTC, the calendar-day) series, so the dates have no row rather than a value of another
-  window. `metoffice/observation` tells it too, for the daily `temperature_air_max_2m` and `temperature_air_min_2m` on a day for which
-  the source has only one of the two 12 hour windows it is built from: the source has no value of the other half. In
-  both the answer is not partial for a failure: do not try again.
+  window. `metoffice/observation` tells it too, for the daily `temperature_air_max_2m` and `temperature_air_min_2m` on
+  a day for which the source has only one of the two 12 hour windows it is built from: the source has no value of the
+  other half. In both the answer is not partial for a failure: do not try again.
 - **Values are left out, or marked incomplete, because their window has not closed.** The answer carries a
   `window-not-closed` warning (`metno/frost`: the daily maximum and minimum temperature until 18 UTC of the date, the
   precipitation sum until 06 UTC, the mean and every other daily element until the end of the date; the monthly values
@@ -96,7 +98,8 @@ The usual reasons:
   the provider could not use (a refused download, a maintenance page, a file that would not parse, a directory found
   empty), whose values may be missing from the estimate (the message names the cause and advises as `file-skipped`
   does: try again later for a download, a page or a directory that may be back; for a refused download or a file that
-  would not parse, a retry gets the same, so report it); dates of another series of the source (`metno/frost`), or of a day with only one of its two 12 hour windows
+  would not parse, a retry gets the same, so report it); dates of another series of the source (`metno/frost`), or of
+  a day with only one of its two 12 hour windows
   (`metoffice/observation`), as `other-window-left-out` says for `values`, which are not a failure, so do not try
   again; values of a window that had not closed yet (`metno/frost` and `dmi/observation`: today, this month or this
   year, as `window-not-closed` says for `values`), which are partial and left out, and come back once the window has closed (ask

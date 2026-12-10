@@ -509,10 +509,11 @@ what the answer is missing:
   UTC (the parameter) and the calendar day, and a date that only the calendar-day series has would be an extreme of
   another window; it keeps two of the daily and monthly mean temperature, the calendar day (the parameter) and 06-06
   UTC, and a date that only the 06-06 series has would be a mean of another window. `metoffice/observation` tells it
-  for its daily `temperature_air_max_2m` and `temperature_air_min_2m`, which are the 24 hours ending 09Z on the stamped day: a day for
-  which the source has only one of the two 12 hour windows (21-09Z ending 09:00 on the day, 09-21Z ending 21:00 on the
-  day before) and no 24 hour row ending 09:00 is left out, since one half would be an extreme of another window; the
-  source has no value of the other half, so there is nothing to retry. They are no failure, so this is not
+  for its daily `temperature_air_max_2m` and `temperature_air_min_2m`, which are the 24 hours ending 09Z on the
+  stamped day: a day for which the source has only one of the two 12 hour windows (21-09Z ending 09:00 on the day,
+  09-21Z ending 21:00 on the day before) and no 24 hour row ending 09:00 is left out, since one half would be an
+  extreme of another window; the source has no value of the other half, so there is nothing to retry. They are no
+  failure, so this is not
   `parameter-without-rows`, which is not told of a parameter this one names (a parameter asked for by its name, or any
   parameter of a dataset asked for whole). It carries `parameter` (`resolution/dataset/parameter`) and `stations` (the
   first ten); its message gives the number of dates at each station and says why they were left out. One for each
@@ -612,7 +613,8 @@ what the answer is missing:
   station for (`unknown-station` names it), for a station `file-skipped`
   names (a file that serves every station is every station read's; a station the index says begins after the window
   was not read, is not `file-skipped`'s and is named by its reason), for one `skip_empty` dropped (`station-skipped`), or for one whose dates were
-  left out for another series or a half window (`other-window-left-out`: what the source holds of it, which that warning says);
+  left out for another series or a half window (`other-window-left-out`: what the source holds of it, which that
+  warning says);
   `parameter-ended` names a parameter, not a station, and does not keep a station from being named. It is raised
   once the walk has read every station, so a stream that the client stops, a walk that fails and a rank that ends
   early name none; a limit (`max_rows`, `max_stream_rows`) refuses the request before any station is read. A
