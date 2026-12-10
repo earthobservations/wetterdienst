@@ -58,6 +58,20 @@ Types of changes:
   change the `FROM` to another dataset and the names follow it once its list has arrived, with no
   names of another dataset offered meanwhile. A query that reads only a network's `stations` table
   still gets its default dataset's list (GH-4702).
+- `[Query]` A station list that cannot be read is no longer asked for again on every keystroke:
+  the editor leaves it alone for 30 seconds (Ctrl+Space asks at once, and so does running the
+  query), and a failing coverage of one network no longer keeps the station lists of the query's
+  other networks from being read (GH-4703).
+- `[Query]` A station that two lists of a query's datasets both hold keeps the ids, the name, the
+  region and the position the first list leaves empty, from the next list that has them, so the
+  `wmo_id`, `wigos_id` and `icao_id` suggestions and the merged stations table no longer lose
+  them (GH-4713).
+- `[Query]` The editor offers the stations' names, regions and ids (`name = '…'`, `region = '…'`,
+  `wmo_id = '…'`, `wigos_id = '…'`, `icao_id = '…'`) only where a table of the query has that
+  column, as `s.name` of a stations table: a query that reads only values tables is offered none,
+  and `w.name` of a values table none either. A column in double quotes (`s."icao_id" = '…'`) is
+  offered the same, and a value with an apostrophe (written `''`, as `Val d''Isère`) stays in the
+  list as you type it (GH-4714).
 - `[Docs]` Choosing a page of the documentation in the sidebar by keyboard no longer drops the
   focus: the sidebar stays in place from page to page, with the groups you opened and where you
   scrolled it to, and the new page's heading takes the focus (the browser's back and forward
