@@ -73,7 +73,7 @@ RUN --mount=type=cache,id=uv,target=/root/.cache/uv \
 # generator exits non-zero for an empty page or no object, and each file below is one the pages include.
 RUN uv run --frozen --group docs python docs/_gen/generate.py --out /w/.docs-generated && \
     cd /w/.docs-generated && \
-    for f in parameter-glossary.md aggregation-definitions.md timestamp-position-definitions.md mosmix-elements.md provider-licenses.md \
+    for f in parameter-glossary.md aggregation-definitions.md timestamp-position-definitions.md mosmix-elements.md provider-licenses.md warning-codes.md \
              manifest.json api/wetterdienst.core.interpolate.md; do \
       test -s "$f" || { echo "the docs stage wrote no $f" >&2; exit 1; }; \
     done

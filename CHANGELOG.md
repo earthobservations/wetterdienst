@@ -16,6 +16,12 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- The docs have a page of the warning codes (Reference, `/docs/usage/warnings`): every code of
+  `metadata.warnings` with what it means, what to do and which requests and surfaces tell it,
+  and an address of its own (`/docs/usage/warnings#timeout-partial`) (GH-3419)
+
 ## [0.205.0] - 2026-12-09
 
 ### Changed
