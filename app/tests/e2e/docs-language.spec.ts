@@ -44,7 +44,7 @@ test.describe('a page of the documentation', () => {
     // the buttons of the page and the copy button of a code block are English too, so they say nothing foreign
     expect(await languageOf(page.getByRole('button', { name: 'Copy page' }))).toBe('en')
     const copyButtons = page.getByRole('button', { name: 'Copy code to clipboard' })
-    expect(await copyButtons.count()).toBeGreaterThan(0)
+    await expect(copyButtons.first()).toBeVisible()
     expect(await languageOf(copyButtons)).toBe('en')
   })
 })
