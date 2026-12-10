@@ -138,7 +138,7 @@ function onePerId(options: readonly Suggestion[]): Suggestion[] {
 const VALUE_COLUMNS = 'parameter|name|station_id|region|wmo_id|wigos_id|icao_id'
 /**
  * `parameter = '`, `s.name LIKE '`, `"icao_id" <> '`, `name IN ('Ham', '`: the qualifier (group 1 or 2, an alias), the column (3, as written, quoted or
- * not) and what has been typed of the value (4). A quoted qualifier is the alias in quotes (`"s"."icao_id"`).
+ * not) and what has been typed of the value (4). A quoted qualifier (`"s"."icao_id"`) is read, but `tablesIn` records only an unquoted alias, so it names no table and the columns of every table of the query are looked at.
  */
 const VALUE_CONDITION = new RegExp(`(?<![\\w$"])(?:(?:"([^"]+)"|([A-Z_][\\w$]*))\\.)?("(?:${VALUE_COLUMNS})"|${VALUE_COLUMNS})(?:\\s*(?:=|<>|!=|(?:NOT\\s+)?(?:LIKE|ILIKE))\\s*|\\s+(?:NOT\\s+)?IN\\s*\\((?:[^)]*,)?\\s*)'((?:[^']|'')*)$`, 'i')
 

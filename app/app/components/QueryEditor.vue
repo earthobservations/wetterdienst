@@ -57,7 +57,7 @@ type Suggestion = Suggestions['options'][number]
 /**
  * When the Ctrl+Space key last asked, taken by the `complete` it starts (CodeMirror runs it a few milliseconds after the key): the reader asking.
  * `context.explicit` is no telling, since CodeMirror keeps it for every later asking of an open list (a quote that ends what is typed of a
- * value, the page's own `suggestAgain`); and a key whose list was closed before the source ran (Escape, a blur) must not make the next keystroke one
+ * value, the page's own `suggestAgain`); and the ask is a moment, not until the next `complete`, so that a key whose list was closed before the source ran does not make a keystroke much later one
  */
 let askedAt = Number.NEGATIVE_INFINITY
 const ASKED_FOR_MS = 500
