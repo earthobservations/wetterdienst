@@ -23,7 +23,7 @@ test.describe('a page of the documentation', () => {
     // the tags are found by what they carry, whatever the order of their attributes
     const tags = html.match(/<div\b[^>]*>/g) ?? []
     expect(tags.some(tag => tag.includes('data-testid="docs-sidebar"') && /\slang="en"/.test(tag)), 'the sidebar').toBe(true)
-    expect(tags.some(tag => /\slang="en"/.test(tag) && !tag.includes('data-testid')), 'the page').toBe(true)
+    expect(tags.some(tag => tag.includes('data-testid="docs-page"') && /\slang="en"/.test(tag)), 'the page').toBe(true)
   })
 
   test('has the chrome in the pick and its own parts in English', async ({ page, context, baseURL }) => {
@@ -46,22 +46,6 @@ test.describe('a page of the documentation', () => {
     const copyButtons = page.getByRole('button', { name: 'Copy code to clipboard' })
     expect(await copyButtons.count()).toBeGreaterThan(0)
     expect(await languageOf(copyButtons)).toBe('en')
-  })
-})
-
-test.describe('the message of a page of the documentation', () => {
-  test('that it could not be copied says it is English, and so does its close button', async ({ page, context, baseURL }) => {
-    await mockBackend(page, baseURL!)
-    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
-    await page.route(url => url.pathname === '/docs/usage/python-api.md', route => route.fulfill({ status: 500, body: 'no' }))
-    await page.goto('/docs/usage/python-api')
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
-    await page.getByRole('button', { name: 'Copy page' }).click()
-
-    const text = page.locator('[data-slot="title"]', { hasText: 'The page could not be copied' })
-    await expect(text).toBeVisible()
-    expect(await text.evaluate(element => element.closest('[lang]')?.getAttribute('lang'))).toBe('en')
-    await expect(page.getByRole('button', { name: 'Close' })).toBeVisible()
   })
 })
 

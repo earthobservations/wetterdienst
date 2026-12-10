@@ -154,8 +154,7 @@ async function copyMarkdown() {
     setTimeout(() => (copied.value = false), 2000)
   }
   catch {
-    // the toast is drawn outside the page (by the app's toaster), so it says its own language, and its close button's label (Nuxt UI's string, in the page's language) is English
-    toast.add({ title: 'The page could not be copied', color: 'error', lang: 'en', close: { 'aria-label': 'Close' } } as Parameters<typeof toast.add>[0])
+    toast.add({ title: 'The page could not be copied', color: 'error' })
   }
 }
 </script>
@@ -165,7 +164,7 @@ async function copyMarkdown() {
        its table of contents have the widths they had beside the sidebar -->
   <!-- the page is English, in a page around it that may be in another language (`lang`, GH-4709, WCAG 3.1.2): the heading, the buttons, the text, the table of
        contents and the neighbours. The words of Nuxt UI inside it follow the page around it, and are set in English where the page has one (`DocsCodeBlock`) -->
-  <div v-if="page" ref="pageRoot" lang="en">
+  <div v-if="page" ref="pageRoot" lang="en" data-testid="docs-page">
     <UPage :ui="{ root: 'lg:grid-cols-8', center: links.length ? 'lg:col-span-6' : 'lg:col-span-8' }">
       <!-- no description under the title: it is the first paragraph of the page, which the page repeats; it is for the meta tag and llms.txt -->
       <UPageHeader :id="titleId" :as="{ root: 'div', title: 'div' }" :ui="{ root: 'pb-6' }">
