@@ -8,7 +8,7 @@ import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/lang
 import { EditorState, Prec } from '@codemirror/state'
 import { Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, MatchDecorator, placeholder as placeholderExtension, ViewPlugin } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
-import { suggest, VALUE_VALID_FOR } from '~/utils/query-completion'
+import { listEntry, suggest, VALUE_VALID_FOR } from '~/utils/query-completion'
 import { TABLE_NAME } from '~/utils/query-highlight'
 
 // The SQL editor of the Query page (GH-4554): CodeMirror 6 with `@codemirror/lang-sql`, which gives the colours and the words of SQL,
@@ -72,10 +72,7 @@ function complete(context: CompletionContext): CompletionResult | null {
   return {
     from: found.from,
     options: found.options.map((option): Completion => ({
-      // the name as it is written, quoted where it needs it, so that what is typed (`"daily/cl`, `D''Hon`) matches it; the list shows a value as it is
-      label: option.kind === 'table' || option.kind === 'station' ? option.insert : option.label,
-      ...(option.kind === 'station' && option.insert !== option.label ? { displayLabel: option.label } : {}),
-      apply: option.insert,
+      ...listEntry(option),
       type: TYPES[option.kind],
       detail: option.detail,
       info: option.info,

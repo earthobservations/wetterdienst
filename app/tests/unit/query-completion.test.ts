@@ -1,6 +1,6 @@
 import type { CompletionModel, Suggestions } from '../../app/utils/query-completion'
 import { describe, expect, it } from 'vitest'
-import { suggest, tablesIn, VALUE_VALID_FOR } from '../../app/utils/query-completion'
+import { listEntry, suggest, tablesIn, VALUE_VALID_FOR } from '../../app/utils/query-completion'
 import { CATALOG, DWD_STATIONS } from '../helpers/query-fixtures'
 
 // What the editor of the Query page offers at the cursor (GH-4554). `|` marks the cursor in the texts.
@@ -380,6 +380,9 @@ describe('the values of a column of the stations', () => {
   it('a value with an apostrophe is listed as it is and put in as SQL wants it, and what is typed of it narrows the list', () => {
     const found = options(`SELECT * FROM ${STATIONS} WHERE name = '`).find(option => option.label === 'Val d\'Isère')!
     expect(found.insert).toBe('Val d\'\'Isère')
+    // the list matches what is typed against the written form and shows the value
+    expect(listEntry(found)).toEqual({ label: 'Val d\'\'Isère', displayLabel: 'Val d\'Isère', apply: 'Val d\'\'Isère' })
+    expect(listEntry(options(`SELECT * FROM ${STATIONS} WHERE name = '`)[0]!)).toEqual({ label: 'Hamburg-Fuhlsbüttel', apply: 'Hamburg-Fuhlsbüttel' })
     for (const typed of ['', 'Val', 'Val d', 'Val d\'\'', 'Val d\'\'Is', 'D\'\'Hondt'])
       expect(VALUE_VALID_FOR.test(typed), typed).toBe(true)
     // a lone quote closes the string

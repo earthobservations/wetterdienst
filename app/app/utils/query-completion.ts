@@ -154,6 +154,20 @@ function hasColumn(use: TableUse, column: string): boolean {
  */
 export const VALUE_VALID_FOR = /^(?:[^']|'')*$/
 
+/**
+ * What the editor's list shows and matches for a suggestion. A table's and a station value's `label` is what is put in the text, as it is
+ * written (`"daily/cl`, `D''Hon`), so that what is typed matches it; a value written with its quote doubled is shown as it is
+ * (`displayLabel`, GH-4714).
+ */
+export function listEntry(option: Suggestion): { label: string, displayLabel?: string, apply: string } {
+  const written = option.kind === 'table' || option.kind === 'station'
+  return {
+    label: written ? option.insert : option.label,
+    ...(option.kind === 'station' && option.insert !== option.label ? { displayLabel: option.label } : {}),
+    apply: option.insert,
+  }
+}
+
 const KEYWORD_BEFORE = /\b(?:FROM|JOIN)\s+$/i
 
 /** Suggestions at `cursor` of `text`, or null where there is nothing of the page's to offer */
