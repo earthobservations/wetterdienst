@@ -193,8 +193,10 @@ An interpolation and a summary read the stations around the point nearest first,
 enough. A station can lose something on the way: the provider lets a file go (a refused or failed download, a file
 withdrawn since the listing, a maintenance page, a file that would not parse, a directory found empty), so its values
 may be missing; the provider leaves out the dates of another series of the source (`metno/frost` keeps two series of a
-precipitation sum or a temperature extreme, and a date only the other one has would be a value of another window under
-the parameter's name); the values of a day, month or year that has not closed yet are left out (`metno/frost` and
+precipitation sum, a temperature extreme or a mean temperature, and a date only the other one has would be a value of
+another window under the parameter's name), or, at `metoffice/observation`, a day of its daily
+`temperature_air_max_2m` or `temperature_air_min_2m` for which the source has only one of the two 12 hour windows; the
+values of a day, month or year that has not closed yet are left out (`metno/frost` and
 `dmi/observation` serve them unmarked, and an estimate cannot carry the `completeness:Incomplete` mark that `values`
 puts on a partial month or year); or a hard [plausibility check](../data/plausibility.md) rejects a value, which the estimate then
 does not use (a value a soft check flags is left out in every mode and is not told). None is a station without a
@@ -204,9 +206,10 @@ of them in `stations`. It is one warning however many stations or causes there a
 is told for a station on its own. The station the walk reads to find that it is done and does not use is not counted.
 The warning names the cause of a file and advises by it as `file-skipped` does: a download, a page or a directory may
 be there later (try again); a refused download or a file that would not parse mostly is not (a retry gets the same:
-report it to the provider). A date of another series never is there, and a window that had not closed comes back once
-it has (ask again then, or end the window before the current period). `values` tells the first three causes with `file-skipped`
-(which names the cause of each file and advises by it as this warning does), `other-window-left-out` and
+report it to the provider). A date of another series or of half a window never is there, and a window that had
+not closed comes back once it has (ask again then, or end the window before the current period). `values` tells the
+first three causes with `file-skipped` (which names the cause of each file and advises by it as this warning does),
+`other-window-left-out` and
 `window-not-closed`, and the fourth with `rejected-by-plausibility`; the
 [response metadata](restapi.md#response-metadata) says what each code carries. In
 Python, read it with `begin_response()` and `recorded_warnings()` from `wetterdienst.util.response_warnings`, or as a
