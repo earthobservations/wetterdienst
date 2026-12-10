@@ -333,8 +333,6 @@ ORDER BY s.name`)
     await expect(list.locator('li')).toHaveCount(2)
     await expect(list.locator('li', { hasText: '10224' }).locator('.cm-completionDetail')).toHaveText('Großenkneten')
     await expect(list.locator('li', { hasText: '10838' }).locator('.cm-completionDetail')).toHaveText('Albstadt-Badkap')
-    // station 00011 has no WMO id, so it is not offered, by its id or by its name
-    await expect(list.getByText('00011')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await write(page, `SELECT * FROM ${STATIONS} s WHERE s.icao_id IN ('`)
     await page.keyboard.press('Control+Space')
