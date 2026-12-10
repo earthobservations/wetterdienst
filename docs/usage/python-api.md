@@ -321,7 +321,8 @@ df
 A station id the request has no station for -- one that does not exist, or has no data for the
 requested parameters and periods -- is left out of the result with a warning naming it (log level
 `WARNING`): the stations that do exist are returned, and when none does the result is empty. The command
-line and the REST API do the same for a list of `--stations` ids.
+line and the REST API do the same for a list of `--stations` ids. The codes of such warnings, and what to do about
+each, are on [Warning codes](warnings.md).
 
 The stations come back in the order of the catalogue, not in the order the ids are given
 (`("00003", "00001")` is `00001`, then `00003`): sort the frame for another order.

@@ -241,7 +241,7 @@ its first row can be at 10:00 (MOSMIX-S and SWSMOS begin at the current or the n
 first rows reports an hour that has passed as the forecast. So `values` for a network whose `kind` is `forecast`
 (`dwd/mosmix`, `dwd/dmo`, `dwd/swsmos`, `dwd/pollen`, `dwd/uvi`; `coverage` and `providers` give the kind) leaves out the rows stamped before
 the current hour, in UTC, and the row stamped at the current hour stays. A `forecast-from-now` warning in
-`metadata.warnings` says that the answer starts at now and names the `timestamp` window that asks for the earlier
+`metadata.warnings` (the codes of all warnings are on [Warning codes](warnings.md)) says that the answer starts at now and names the `timestamp` window that asks for the earlier
 hours of the run; for `csv` and `ndjson`, whose headers are in the sentence and the `_meta` of the result, it is the
 `X-Wetterdienst-Forecast-From-Now` header and the sentence of the tool (an `ndjson` answer also has the block as its
 first line). No row is left out, and no note is attached, where the run begins at or after the current

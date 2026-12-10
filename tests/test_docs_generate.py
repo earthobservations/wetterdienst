@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from wetterdienst.metadata.parameter_table import PARAMETER_TABLE
+from wetterdienst.util.warning_codes import WARNING_CODES, WARNING_GROUPS
 
 # before the modules are loaded, which import them: a collection error would fail the whole run without the group
 pytest.importorskip("griffe")
@@ -42,6 +43,7 @@ def _load(name: str, folder: Path) -> object:
 parameter_glossary = _load("parameter_glossary", _GEN)
 provider_licenses = _load("provider_licenses", _GEN)
 mosmix_elements = _load("mosmix_elements", _GEN)
+warning_codes_page = _load("warning_codes_page", _GEN)
 api_reference = _load("api_reference", _GEN)
 generate = _load("generate", _GEN)
 
@@ -130,6 +132,41 @@ def test_the_mosmix_table_has_a_row_for_each_element_with_the_parameter_as_a_ter
     assert lines[0].startswith("| Element | Parameter | Window | Steps (UTC) | Product |")
     assert len(lines) == 2 + len(rows)
     assert all(f"{{term}}`{row.parameter}`" in line for row, line in zip(rows, lines[2:], strict=True))
+
+
+# --- the warning codes ---------------------------------------------------------------------------------------------
+
+
+def test_the_warning_codes_page_has_a_heading_for_each_code_under_the_heading_of_its_group() -> None:
+    """The anchor of a code is the code: a heading of level 3 of its text, in the order of the registry."""
+    markdown = warning_codes_page.warning_codes_markdown()
+
+    assert re.findall(r"^## (.+)$", markdown, flags=re.MULTILINE) == [group.title for group in WARNING_GROUPS]
+    assert re.findall(r"^### `(.+)`$", markdown, flags=re.MULTILINE) == [entry.code for entry in WARNING_CODES]
+    for entry in WARNING_CODES:
+        for text in (entry.meaning, entry.what_to_do, entry.where):
+            assert text in markdown
+
+
+def test_an_entry_says_what_to_do_and_where_it_is_told_and_links_the_pages_from_the_page() -> None:
+    """The links of an entry are from the root of `docs/`, as the API reference writes them, wherever it is placed."""
+    entry = next(entry for entry in WARNING_CODES if entry.code == "timeout-partial")
+
+    lines = warning_codes_page.entry_markdown(entry)
+
+    assert lines[0] == "### `timeout-partial`"
+    assert f"**What to do.** {entry.what_to_do}" in lines
+    assert f"**Told by.** {entry.where}" in lines
+    assert lines[-2] == "See [An answer in part](docs:usage/restapi.md#an-answer-in-part)."
+
+
+def test_a_group_with_no_entry_is_not_written() -> None:
+    """A heading with nothing under it is no group of the page."""
+    only = [entry for entry in WARNING_CODES if entry.group == "places"]
+
+    markdown = warning_codes_page.warning_codes_markdown(only)
+
+    assert re.findall(r"^## (.+)$", markdown, flags=re.MULTILINE) == ["Alerts, storm cells and radar"]
 
 
 # --- the generator -------------------------------------------------------------------------------------------------
@@ -268,7 +305,7 @@ def test_the_anchor_of_an_object_is_its_path_without_the_dots() -> None:
 
 
 def test_the_generator_writes_every_directive_and_every_object_of_the_docs(tmp_path: Path) -> None:
-    """Over the real docs and source: the five directives of the extensions and the 51 objects of the library pages."""
+    """Over the real docs and source: the six directives of the extensions and the 51 objects of the library pages."""
     manifest = generate.generate(tmp_path)
 
     assert manifest["directives"] == [
@@ -277,6 +314,7 @@ def test_the_generator_writes_every_directive_and_every_object_of_the_docs(tmp_p
         "parameter-glossary",
         "provider-licenses",
         "timestamp-position-definitions",
+        "warning-codes",
     ]
     for name in manifest["directives"]:
         assert (tmp_path / f"{name}.md").read_text(encoding="utf8").strip()

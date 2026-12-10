@@ -17,6 +17,7 @@ to do.
 | [Export](export.md) | writing a result to a file or a database |
 | [Compact format](compact.md) | a result as a text of a header and tables, a tenth of the JSON, for an assistant or a script |
 | [Settings and options](settings.md) | the host's settings and a request's options |
+| [Warning codes](warnings.md) | every code of `metadata.warnings`, what it means and what to do about it |
 
 ## From the command line, the REST API, an assistant or the app
 
