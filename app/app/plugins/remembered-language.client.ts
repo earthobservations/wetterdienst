@@ -60,13 +60,6 @@ export default defineNuxtPlugin((nuxtApp) => {
         if (stillAsked() && target.locale === DEFAULT_LOCALE && to.matched.length > 0 && isLocalizedPath(target.path) && to.path === from.path)
           return { path: localizedPath(wanted, to.path), query: to.query, hash: to.hash, replace: true }
       })
-      // The middleware of a navigation that was superseded goes on loading the messages and then sets the language: on a page with no prefix that is German. While the move
-      // may still be under way, a language set that the page the reader is on does not have is put back to the page's.
-      const unhook = nuxtApp.hook('i18n:localeSwitched', ({ newLocale }) => {
-        const shown = splitLocalePath(router.currentRoute.value.path).locale
-        if (left && !released && newLocale === wanted && shown !== wanted)
-          i18n.locale.value = shown as typeof i18n.locale.value
-      })
       // (a navigation that failed, or was superseded, is not an arrival)
       const done = router.afterEach((to, _from, failure) => {
         if (failure)
@@ -81,25 +74,22 @@ export default defineNuxtPlugin((nuxtApp) => {
           release()
         }
         else {
-          // another page: the header is shown as it is, and the language is kept as the page's own until the move can no longer come
+          // another page: the reader is where they went, and the header is shown
           moving.value = false
-          const shown = splitLocalePath(to.path).locale
-          if (i18n.locale.value !== shown)
-            i18n.locale.value = shown as typeof i18n.locale.value
+          release()
         }
       })
       // the header's row of tabs is shown again after ten seconds whatever happens; the guard stays for a minute, for a move that is slow
-      const shownAgain = setTimeout(() => {
+      setTimeout(() => {
         moving.value = false
       }, 10_000)
       const gone = setTimeout(release, 60_000)
       function release() {
         released = true
         clearTimeout(gone)
-        clearTimeout(shownAgain)
+        // (`shownAgain` is left to come: where the page's arrival has not said it has finished, the header is shown at last)
         stop()
         done()
-        unhook()
       }
       try {
         // The messages first, so that the navigation to the language's page has little left to wait for
@@ -108,9 +98,10 @@ export default defineNuxtPlugin((nuxtApp) => {
           await navigateTo(localizedPath(wanted, route.fullPath), { replace: true })
         }
         else {
-          moving.value = false
-          if (left === false)
-            release()
+          // (the page's arrival owns `moving` where it has been: it is shown when the page has finished)
+          if (!released)
+            moving.value = false
+          release()
         }
       }
       catch (error) {
