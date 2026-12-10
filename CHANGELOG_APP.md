@@ -23,6 +23,8 @@ Types of changes:
   table alias), from the same station lists as the names, each with the station's name on the
   right. Only a station whose list fills the id has one to offer, and an id that two stations
   share is listed once, with both names. (GH-4711)
+- `[Search engines]` The JSON-LD of the home page lists the earthobservations organisation's
+  LinkedIn page as the `sameAs` of its `Organization` (GH-4667)
 
 ### Changed
 
