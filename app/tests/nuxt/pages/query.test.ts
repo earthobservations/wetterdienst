@@ -150,6 +150,9 @@ const mounted: Array<{ unmount: () => void }> = []
 async function mountQuery() {
   const wrapper = await mountSuspended(QueryPage, { route: '/query', attachTo: document.body })
   mounted.push(wrapper)
+  // a query is read against the networks of `GET /api/providers`: run before they have come, it is refused ("dwd is not a provider"),
+  // which a loaded runner met now and then, and the result and its views never came (GH-4715). The list of the tables has them when they are in
+  await vi.waitFor(() => expect(wrapper.find('[data-testid="query-tree"]').text()).toContain('dwd'), { timeout: 20_000 })
   return wrapper
 }
 type Wrapper = Awaited<ReturnType<typeof mountQuery>>
@@ -163,6 +166,11 @@ async function run(wrapper: Wrapper, sql: string, button = 'query-run') {
   await byId(wrapper, button).trigger('click')
   await vi.waitFor(() => expect(byId(wrapper, 'query-phase').exists()).toBe(false), { timeout: 20_000 })
   await flushPromises()
+}
+/** Opens a view of the result, once the result has its button: a click on one that is not there is no click, and the page says why in its failure (GH-4715) */
+async function openView(wrapper: Wrapper, name: 'table' | 'chart' | 'columns') {
+  await vi.waitFor(() => expect(byId(wrapper, `query-view-${name}`).exists(), byId(wrapper, 'query-failure').exists() ? byId(wrapper, 'query-failure').text() : 'the run has no result').toBe(true), { timeout: 20_000 })
+  await byId(wrapper, `query-view-${name}`).trigger('click')
 }
 const valuesAsked = () => asked.filter(entry => entry.path === 'values').map(entry => entry.query)
 
@@ -488,7 +496,7 @@ describe('the views of the result', () => {
     const wrapper = await mountQuery()
     await run(wrapper, `SELECT s.name, round(avg(w.temperature_air_mean_2m), 1) AS temperature_air_mean_2m FROM ${WIDE} w JOIN ${STATIONS_TABLE} s USING (station_id) WHERE s.name IN ('Hamburg-Fuhlsbüttel', 'Potsdam') AND w.timestamp BETWEEN '2020-01-01' AND '2020-01-31' GROUP BY ALL ORDER BY s.name`)
     const before = asked.length
-    await byId(wrapper, 'query-view-chart').trigger('click')
+    await openView(wrapper, 'chart')
     await vi.waitFor(() => expect(echarts.option).not.toBeNull())
     expect(echarts.option!.series[0]).toMatchObject({ type: 'bar', data: [12, 22] })
     expect(echarts.option!.xAxis).toMatchObject({ type: 'category', data: ['Hamburg-Fuhlsbüttel', 'Potsdam'], name: 'name' })
@@ -500,7 +508,7 @@ describe('the views of the result', () => {
   it('draws a line for each station of a result over time, and says nothing is left out where nothing is', async () => {
     const wrapper = await mountQuery()
     await run(wrapper, SERIES)
-    await byId(wrapper, 'query-view-chart').trigger('click')
+    await openView(wrapper, 'chart')
     await vi.waitFor(() => expect(echarts.option?.series?.length).toBe(2))
     expect(echarts.option!.xAxis).toMatchObject({ type: 'time', name: 'timestamp' })
     expect(echarts.option!.series.map((line: { name: string }) => line.name)).toEqual(['01975', '03987'])
@@ -511,7 +519,7 @@ describe('the views of the result', () => {
   it('says why a result has no chart', async () => {
     const wrapper = await mountQuery()
     await run(wrapper, `SELECT station_id, name FROM ${STATIONS_TABLE} WHERE region = 'Bayern'`)
-    await byId(wrapper, 'query-view-chart').trigger('click')
+    await openView(wrapper, 'chart')
     expect(byId(wrapper, 'query-chart-none').text()).toContain('has no column of numbers')
     expect(byId(wrapper, 'query-chart-stage').exists()).toBe(false)
   })
@@ -522,7 +530,7 @@ describe('the views of the result', () => {
     await run(wrapper, SERIES)
     await run(wrapper, SERIES)
     expect(summarize).not.toHaveBeenCalled()
-    await byId(wrapper, 'query-view-columns').trigger('click')
+    await openView(wrapper, 'columns')
     await vi.waitFor(() => expect(byId(wrapper, 'query-column-card').exists()).toBe(true))
     expect(summarize).toHaveBeenCalledTimes(1)
     const cards = byId(wrapper, 'query-columns').findAll('[data-testid="query-column-card"]')
@@ -532,8 +540,8 @@ describe('the views of the result', () => {
     expect(cards[2]!.text()).toContain('Mean')
     expect(cards[1]!.text()).not.toContain('Mean')
     // back and forth: the result is the same, so DuckDB is not asked again
-    await byId(wrapper, 'query-view-table').trigger('click')
-    await byId(wrapper, 'query-view-columns').trigger('click')
+    await openView(wrapper, 'table')
+    await openView(wrapper, 'columns')
     expect(summarize).toHaveBeenCalledTimes(1)
     summarize.mockRestore()
   })
@@ -550,7 +558,7 @@ describe('the views of the result', () => {
   }
   const openChart = async (wrapper: Wrapper, sql: string) => {
     await run(wrapper, sql)
-    await byId(wrapper, 'query-view-chart').trigger('click')
+    await openView(wrapper, 'chart')
     await vi.waitFor(() => expect(echarts.option).not.toBeNull())
     await flushPromises()
   }
@@ -650,7 +658,7 @@ describe('the views of the result', () => {
   it('writes the statistics of an integer column with no thousands separator, and counts the different values exactly', async () => {
     const wrapper = await mountQuery()
     await run(wrapper, `SELECT 2019 AS year, 1234.5 AS amount, i % 3 AS rest FROM range(6) t(i) UNION ALL SELECT 2020, 99999.5, 7`)
-    await byId(wrapper, 'query-view-columns').trigger('click')
+    await openView(wrapper, 'columns')
     await vi.waitFor(() => expect(byId(wrapper, 'query-column-card').exists()).toBe(true))
     const cards = byId(wrapper, 'query-columns').findAll('[data-testid="query-column-card"]')
     const facts = (card: (typeof cards)[number]) => Object.fromEntries(card.findAll('dt').map((term, index) => [term.text(), card.findAll('dd')[index]!.text()]))
@@ -677,7 +685,7 @@ describe('the views of the result', () => {
     const wrapper = await mountQuery()
     await run(wrapper, `SELECT 12345678901234567.891::DECIMAL(38,3) AS d, 9007199254740993::BIGINT AS b, 1.5::DECIMAL(9,2) AS ok`)
     expect(byId(wrapper, 'query-result').findAll('tbody td').map(cell => cell.text())).toEqual(['12345678901234567.891', '9007199254740993', '1.5'])
-    await byId(wrapper, 'query-view-columns').trigger('click')
+    await openView(wrapper, 'columns')
     await vi.waitFor(() => expect(byId(wrapper, 'query-column-card').exists()).toBe(true))
     const cards = byId(wrapper, 'query-columns').findAll('[data-testid="query-column-card"]')
     expect(cards[0]!.text()).toContain('12345678901234567.891')
