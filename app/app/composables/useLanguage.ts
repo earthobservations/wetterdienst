@@ -22,13 +22,19 @@ export function useLanguage() {
     cookie.value = code
     const route = useRoute()
     const bare = splitLocalePath(route.fullPath)
-    if (isLocalizedPath(bare.path)) {
-      // the page in the language replaces the page in the history, as the move of a remembered language does: Back leaves the page and does not flip its language
-      // (the same page in another language is not scrolled to the top: `middleware/same-page-scroll.global.ts`)
-      await navigateTo(localizedPath(code, bare.path), { replace: true })
+    try {
+      if (isLocalizedPath(bare.path)) {
+        // the page in the language replaces the page in the history, as the move of a remembered language does: Back leaves the page and does not flip its language
+        // (the same page in another language is not scrolled to the top: `middleware/same-page-scroll.global.ts`)
+        await navigateTo(localizedPath(code, bare.path), { replace: true })
+      }
+      else {
+        await setLocale(code)
+      }
     }
-    else {
-      await setLocale(code)
+    catch (error) {
+      // the callers do not wait for it: the page stays in the language it was in, and the pick is remembered for the next visit
+      console.error('the page could not be shown in the language the reader picked', error)
     }
   }
 
