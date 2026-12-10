@@ -88,6 +88,26 @@ export function splitLocalePath(path: string): { locale: LocaleCode, path: strin
 }
 
 /**
+ * Whether going from one address to another is to scroll (GH-4669): to the top or to the anchor, as for any other page. The same page in another language is not
+ * another page, so a pick keeps the place the reader is at; a link to it with an anchor that the page has not got yet scrolls to it, and the anchor the page already
+ * had (a chip of the methods page writes one) is where the reader was, not a place to go back to.
+ *
+ * @param next The address that is gone to
+ * @param next.path Its path
+ * @param next.hash Its anchor, `#id`, or an empty text
+ * @param previous The address it is gone from
+ * @param previous.path Its path
+ * @param previous.hash Its anchor
+ * @param previous.matched The pages of the router it matches: none for the first page, which has no page before it
+ * @returns False where the reader keeps the place
+ */
+export function scrollsBetween(next: { path: string, hash: string }, previous: { path: string, hash: string, matched: readonly unknown[] }): boolean {
+  return previous.matched.length === 0
+    || splitLocalePath(next.path).path !== splitLocalePath(previous.path).path
+    || (next.hash !== '' && next.hash !== previous.hash)
+}
+
+/**
  * The path of a page in a language.
  *
  * @param locale The code of a locale

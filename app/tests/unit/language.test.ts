@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pickLocale } from '../../shared/utils/language'
-import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LEGACY_LANGUAGE_COOKIE, LOCALES, localizedPath, splitLocalePath } from '../../shared/utils/locales'
+import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LEGACY_LANGUAGE_COOKIE, LOCALES, localizedPath, scrollsBetween, splitLocalePath } from '../../shared/utils/locales'
 
 // The language of the URLs (GH-4669). English has no prefix and the other ten languages have one; the language of a page is the language of its URL, never
 // one the browser asks for. `pickLocale` is left for the widget, which has no prefix and no chrome of the visitor's own: the remembered pick, else the
@@ -152,5 +152,26 @@ describe('the language of a page that has no prefix and none of its own, the wid
   it('has a code of the table for every answer', () => {
     for (const { code } of LOCALES)
       expect(isLocaleCode(pickLocale(code, []))).toBe(true)
+  })
+})
+
+describe('whether going from one address to another scrolls', () => {
+  const page = (path: string, hash = '', matched = [{}]) => ({ path, hash, matched })
+
+  it('keeps the place between two languages of a page, with the anchor the page already has', () => {
+    expect(scrollsBetween(page('/de/methods'), page('/methods'))).toBe(false)
+    expect(scrollsBetween(page('/fr/methods', '#work-a'), page('/methods', '#work-a'))).toBe(false)
+    expect(scrollsBetween(page('/methods'), page('/de/methods', '#work-a'))).toBe(false)
+  })
+
+  it('scrolls to an anchor that is new, in the same page or another language of it', () => {
+    expect(scrollsBetween(page('/de/about', '#people'), page('/about'))).toBe(true)
+    expect(scrollsBetween(page('/methods', '#work-b'), page('/methods', '#work-a'))).toBe(true)
+  })
+
+  it('scrolls to another page, and for the first page, as ever', () => {
+    expect(scrollsBetween(page('/de/about'), page('/support'))).toBe(true)
+    expect(scrollsBetween(page('/about'), page('/de/support'))).toBe(true)
+    expect(scrollsBetween(page('/de'), page('/', '', []))).toBe(true)
   })
 })
