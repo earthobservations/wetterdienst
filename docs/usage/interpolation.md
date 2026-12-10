@@ -205,7 +205,7 @@ of them in `stations`. It is one warning however many stations or causes there a
 is told for a station on its own. The station the walk reads to find that it is done and does not use is not counted.
 The warning names the cause of a file and advises by it as `file-skipped` does: a download, a page or a directory may
 be there later (try again); a refused download or a file that would not parse mostly is not (a retry gets the same:
-report it to the provider). A date of another series never is there, and a window that had not closed comes back once
+report it to the provider). A date of another series or of half a window never is there, and a window that had not closed comes back once
 it has (ask again then, or end the window before the current period). `values` tells the first three causes with `file-skipped`
 (which names the cause of each file and advises by it as this warning does), `other-window-left-out` and
 `window-not-closed`, and the fourth with `rejected-by-plausibility`; the

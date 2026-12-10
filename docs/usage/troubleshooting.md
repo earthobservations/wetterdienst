@@ -55,7 +55,7 @@ The usual reasons:
   (`metno/frost`: daily and monthly precipitation, daily maximum and minimum temperature, daily and monthly mean temperature): the source holds values for
   those dates, in its other series (18-18 UTC for the precipitation, the calendar day for the temperature extremes, 06-06 UTC for the mean temperature),
   and the parameter is the 06-06 UTC (the 18-18 UTC, the calendar-day) series, so the dates have no row rather than a value of another
-  window. `metoffice/observation` tells it too, for the daily maximum and minimum air temperature on a day for which
+  window. `metoffice/observation` tells it too, for the daily `temperature_air_max_2m` and `temperature_air_min_2m` on a day for which
   the source has only one of the two 12 hour windows it is built from: the source has no value of the other half. In
   both the answer is not partial for a failure: do not try again.
 - **Values are left out, or marked incomplete, because their window has not closed.** The answer carries a
