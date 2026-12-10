@@ -50,6 +50,7 @@ export function wideRows(rows: readonly Value[], parameters: readonly string[]):
 
 /** What the lists say of the record they are of, not of the station: the first copy's is the one kept, an empty field of it is no gap to fill from another list */
 const OF_THE_LIST = new Set(['resolution', 'dataset', 'start_timestamp', 'end_timestamp'])
+const POSITION = new Set(['latitude', 'longitude'])
 const isEmpty = (value: unknown) => value === null || value === undefined || value === ''
 
 /**
@@ -72,7 +73,9 @@ export function mergeStations(lists: readonly (readonly Station[])[]): Station[]
       }
       const first = merged[kept] as unknown as Record<string, unknown>
       const later = station as unknown as Record<string, unknown>
-      const fill = Object.keys(later).filter(key => !OF_THE_LIST.has(key) && isEmpty(first[key]) && !isEmpty(later[key]))
+      // the position is one thing: a point of one list is not mixed with the other's, so it is filled only where the first has none of it
+      const position = ['latitude', 'longitude'].every(key => isEmpty(first[key]) && !isEmpty(later[key])) ? ['latitude', 'longitude'] : []
+      const fill = [...Object.keys(later).filter(key => !OF_THE_LIST.has(key) && !POSITION.has(key) && isEmpty(first[key]) && !isEmpty(later[key])), ...position]
       if (fill.length)
         merged[kept] = { ...first, ...Object.fromEntries(fill.map(key => [key, later[key]])) } as unknown as Station
     }

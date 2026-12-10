@@ -51,4 +51,11 @@ describe('mergeStations', () => {
     ])
     expect(merged[0]).toMatchObject({ resolution: 'daily', dataset: null, end_timestamp: null, start_timestamp: null })
   })
+
+  it('fills the position as a whole: the point of one list is not mixed with another\'s', () => {
+    const mixed = mergeStations([[station({ latitude: null })], [station({ latitude: 53.63, longitude: 10.01 })]])
+    expect(mixed[0]).toMatchObject({ latitude: null, longitude: 9.99 })
+    const none = mergeStations([[station({ latitude: null, longitude: null })], [station({ latitude: 53.63, longitude: 10.01 })]])
+    expect(none[0]).toMatchObject({ latitude: 53.63, longitude: 10.01 })
+  })
 })

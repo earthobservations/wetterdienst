@@ -203,7 +203,7 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
     }
     // only a table that has the column offers its values: `name` is a column of a stations table, never of a values table (GH-4714);
     // `s.name` is the column of the table `s` stands for, where the query says which that is
-    const named = qualifier ? uses.filter(use => use.alias === qualifier) : []
+    const named = qualifier ? uses.filter(use => use.alias === qualifier || use.parts.at(-1) === qualifier) : []
     const holders = (named.length ? named : uses).filter(use => hasColumn(use, column))
     const networks = [...new Set(holders.map(use => use.network))]
     const options: Suggestion[] = []

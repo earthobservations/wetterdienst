@@ -3,7 +3,7 @@ import type { Handlers } from './accessibility/mock-backend'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { STATIONS as DAILY_STATIONS, defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { ApiFailure, STATIONS as DAILY_STATIONS, defaultHandlers, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // The Query page (GH-4554), by its main path in a browser, with DuckDB-wasm itself: a query is written, the plan names the one request
@@ -373,6 +373,26 @@ ORDER BY s.name`)
     await page.keyboard.type('\'\'Is')
     await expect(list.locator('li')).toHaveCount(1)
     await expect(list.locator('li').first()).toContainText('Val d\'Isère')
+  })
+
+  test('does not ask again for a station list that failed on every keystroke, but at once when Ctrl+Space asks (GH-4703)', async ({ page, baseURL }) => {
+    let lists = 0
+    await open(page, baseURL!, '/query', {
+      stations: () => {
+        lists++
+        return new ApiFailure(500, 'the source is down')
+      },
+    })
+    await write(page, `SELECT * FROM ${STATIONS} s WHERE s.name = '`)
+    await page.keyboard.press('Control+Space')
+    await expect.poll(() => lists).toBe(1)
+    // typed characters ask the suggestions again, which leaves the failed list alone
+    await page.keyboard.type('Ham')
+    await expect(page.locator('.cm-content')).toContainText('s.name = \'Ham')
+    expect(lists).toBe(1)
+    // the reader asking is another matter
+    await page.keyboard.press('Control+Space')
+    await expect.poll(() => lists).toBe(2)
   })
 
   test('has a table browser that opens a network, filters, and puts a name into the query', async ({ page, baseURL }) => {

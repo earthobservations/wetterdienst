@@ -36,7 +36,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   'run': []
   'plan': []
-  /** The networks whose datasets or stations the suggestions at the cursor lack: the page reads them and the suggestions are asked for again; `explicit` where the reader asked for the suggestions with Ctrl+Space */
+  /** The networks whose datasets or stations the suggestions at the cursor lack: the page reads them and the suggestions are asked for again; `explicit` where the reader asked for the suggestions (Ctrl+Space) */
   'need': [needs: Suggestions['needs'], explicit: boolean]
 }>()
 
@@ -54,12 +54,12 @@ const TYPES: Record<Suggestion['kind'], string> = {
 }
 type Suggestion = Suggestions['options'][number]
 
-/** Set by Ctrl+Space, taken by the next `complete`: the reader asking is no keystroke, and the page's own `suggestAgain` is no asking either */
-let asked = false
+/** Set by `suggestAgain`: the page's own asking again, which is no asking by the reader (Ctrl+Space, or the editor's other keys for it, are `context.explicit`) */
+let again = false
 
 function complete(context: CompletionContext): CompletionResult | null {
-  const byReader = asked
-  asked = false
+  const byReader = context.explicit && !again
+  again = false
   const text = context.state.doc.toString()
   const found = suggest(text, context.pos, props.model)
   if (!found)
@@ -195,15 +195,7 @@ function create(parent: HTMLElement) {
               return true
             },
           },
-          {
-            key: 'Ctrl-Space',
-            run: (editor) => {
-              asked = true
-              const started = startCompletion(editor)
-              asked = started
-              return started
-            },
-          },
+          { key: 'Ctrl-Space', run: startCompletion },
           // Escape that is not an open suggestion's (the list has closed it by now, or none was open) arms the tab-focus mode itself and
           // goes on: the view arms it only for an Escape no binding handled, and `simplifySelection` (Escape with a selection) is one,
           // so with a selection Escape, then Tab, would not have left the editor
@@ -261,8 +253,10 @@ defineExpose({
   },
   /** Asks for the suggestions at the cursor again, once what they were missing has been read */
   suggestAgain() {
-    if (view && view.hasFocus)
+    if (view && view.hasFocus) {
+      again = true
       startCompletion(view)
+    }
   },
 })
 </script>
