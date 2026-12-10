@@ -75,11 +75,27 @@ export default defineNuxtPlugin((nuxtApp) => {
         stop()
         done()
       }
-      await navigateTo(localizedPath(wanted, route.fullPath), { replace: true })
+      try {
+        // The messages first: the navigation to the language's page then waits for no request, and a link clicked in the meantime cannot leave a page with no prefix
+        // to be put into the language when they have come (the middleware of a navigation that was superseded goes on loading and then sets the language).
+        await i18n.loadLocaleMessages(wanted)
+        if (router.currentRoute.value.fullPath === route.fullPath && stillAsked())
+          await navigateTo(localizedPath(wanted, route.fullPath), { replace: true })
+        else
+          release()
+      }
+      catch (error) {
+        // the page stays as it is, in English, and the app goes on
+        console.error('the page could not be moved to the language the reader picked', error)
+        release()
+      }
     }
     else {
       try {
         await i18n.setLocale(wanted)
+      }
+      catch (error) {
+        console.error('the page could not be shown in the language the reader picked', error)
       }
       finally {
         moving.value = false

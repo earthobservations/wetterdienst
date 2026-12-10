@@ -16,7 +16,10 @@ async function languageSettled(page: Page): Promise<void> {
   const codes = LOCALES.map(locale => locale.code).filter(code => code !== DEFAULT_LOCALE)
   await page.waitForFunction(({ tag, codes }) => {
     const path = location.pathname.toLowerCase()
-    return codes.some(code => path === `/${code}` || path.startsWith(`/${code}/`)) || document.documentElement.lang === tag
+    // the move is over (the app says so in its state), and the page is made anew in the language
+    const state = (window as unknown as { useNuxtApp?: () => { payload: { state: Record<string, unknown> } } }).useNuxtApp?.().payload.state
+    const arrived = !state?.['$slanguage-moving']
+    return arrived && (codes.some(code => path === `/${code}` || path.startsWith(`/${code}/`)) || document.documentElement.lang === tag)
   }, { tag: localeOf(cookie).tag, codes }, { timeout: 10_000 }).catch(() => {})
 }
 

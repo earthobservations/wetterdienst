@@ -103,8 +103,9 @@ test.describe('the places of the search', () => {
     const [request] = await asked(text)
     expect(new URL(request!.url, 'http://x').searchParams.get('lang')).toBe('de')
     // a language Photon has none of is asked for in English
+    // (the address with no prefix: the page at `/de` is German whatever the cookie says)
     await page.context().addCookies([{ name: 'wd_lang_pick', value: 'cs', url: baseURL! }])
-    await page.reload()
+    await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('combobox')).toBeFocused()
