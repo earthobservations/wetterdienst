@@ -9,10 +9,7 @@ const route = useRoute()
 // the page without the prefix of its language, which the list of the pages is written in (GH-4669)
 const pagePath = usePagePath()
 // the page's key: its path without the prefix of its language, so that a page in another language is patched, not made anew (one function: the key is watched by identity)
-// The page the remembered language moves to is made anew, once (`plugins/remembered-language.client.ts`): what it fetched in the language it was sent in (a text of DWD's, say) is to be
-// fetched in the language it is shown in. A pick in the menu keeps the page.
-const languageMoves = useState('language-moves', () => 0)
-const pageKey = (page: { path: string }) => `${splitLocalePath(page.path).path}#${languageMoves.value}`
+const pageKey = (page: { path: string }) => splitLocalePath(page.path).path
 
 // a toast over the footer must not hide the link the focus is on (GH-3575)
 useToastInset()

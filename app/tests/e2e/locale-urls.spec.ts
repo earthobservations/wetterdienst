@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { languageMoveScript } from '../../shared/utils/language-move'
 import { DEFAULT_LOCALE, LANGUAGE_COOKIE, localeOf, LOCALES, localizedPath } from '../../shared/utils/locales'
 import { SEO_ROUTES } from '../../shared/utils/seo'
 import { mockBackend } from './accessibility/mock-backend'
@@ -313,39 +314,85 @@ test.describe('the picker', () => {
 })
 
 test.describe('a remembered language', () => {
-  test('moves the visitor from the URL with no prefix to the language\'s URL, once the page is up, while the server\'s page for it stays English', async ({ page, context, baseURL, request }) => {
+  test('takes the visitor from the URL with no prefix to the language\'s URL before the app starts, with one replace and no loop, while the server\'s page stays English', async ({ page, context, baseURL, request }) => {
     await mockBackend(page, baseURL!)
     await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
 
-    // what the server sends for this visitor: English, as for anyone
+    // what the server sends for this visitor: English, as for anyone, with the script that takes the visitor on
     const raw = await (await request.get('/glossary', { headers: { Cookie: `${LANGUAGE_COOKIE}=de` }, maxRedirects: 0 })).text()
     expect(raw).toMatch(/<html[^>]*\slang="en"/)
     expect(raw).toContain(`<title>${messages('en').glossary.title} - Wetterdienst</title>`)
+    expect(raw).toContain(languageMoveScript())
 
+    const documents: string[] = []
+    page.on('request', (made) => {
+      if (made.resourceType() === 'document')
+        documents.push(new URL(made.url()).pathname + new URL(made.url()).search)
+    })
     await page.goto('/glossary?topic=temperature#top')
     await expect(page).toHaveURL(/\/de\/glossary\?topic=temperature#top$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
     await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(messages('de').glossary.title)
+    // the page the app drew is the German one, and the address was replaced once
+    await page.waitForTimeout(500)
+    expect(documents).toEqual(['/glossary?topic=temperature', '/de/glossary?topic=temperature'])
     // the pick is still the pick
     expect((await context.cookies()).find(cookie => cookie.name === LANGUAGE_COOKIE)?.value).toBe('de')
   })
 
-  test('moves from the home page too, to `/de`', async ({ page, context, baseURL }) => {
+  test('takes the home page to `/de`, and a page of a provider with it', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
     await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
     await page.goto('/')
     await expect(page).toHaveURL(/\/de$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+    await page.goto('/providers/dwd')
+    await expect(page).toHaveURL(/\/de\/providers\/dwd$/)
   })
 
-  test('replaces the page in the history: Back does not return to a page that moves on again', async ({ page, context, baseURL }) => {
+  test('does nothing for a cookie that names no language of the app, or English', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
-    await page.goto('/support')
+    for (const value of ['xx', 'en', 'DE', 'de%2Fx']) {
+      await context.addCookies([{ name: LANGUAGE_COOKIE, value, url: baseURL! }])
+      const documents: string[] = []
+      const record = (made: { resourceType: () => string, url: () => string }) => made.resourceType() === 'document' && documents.push(new URL(made.url()).pathname)
+      page.on('request', record)
+      await page.goto('/glossary')
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+      await page.waitForTimeout(300)
+      await expect(page, value).toHaveURL(/\/glossary$/)
+      expect(documents, value).toEqual(['/glossary'])
+      page.off('request', record)
+    }
+  })
+
+  test('leaves the documentation, the widget, the files and an address that is no page as they are, whatever the pick', async ({ page, context, baseURL, request }) => {
+    await mockBackend(page, baseURL!)
     await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
-    await page.goto('/glossary')
-    await expect(page).toHaveURL(/\/de\/glossary$/)
-    await page.goBack()
-    await expect(page).toHaveURL(/\/support$/)
+    for (const path of ['/docs', '/docs/usage/python-api', '/widget', '/nothing-here']) {
+      const raw = await (await request.get(path, { headers: { Cookie: `${LANGUAGE_COOKIE}=de` }, maxRedirects: 0 })).text()
+      expect(raw, path).not.toContain(languageMoveScript())
+      await page.goto(path)
+      await page.waitForTimeout(300)
+      expect(new URL(page.url()).pathname, path).toBe(path)
+    }
+    for (const path of ['/sitemap.xml', '/robots.txt', '/llms.txt', '/docs/usage/python-api.md']) {
+      const response = await request.get(path, { headers: { Cookie: `${LANGUAGE_COOKIE}=de` }, maxRedirects: 0 })
+      expect(response.status(), path).toBe(200)
+      expect(await response.text(), path).not.toContain(languageMoveScript())
+    }
+    // and an address with a prefix is never sent with the script, so it cannot run twice
+    expect(await (await request.get('/de/glossary')).text()).not.toContain(languageMoveScript())
+  })
+
+  test('is run under the content security policy: the element has the nonce of the response, and the policy allows no inline script without it', async ({ request }) => {
+    const response = await request.get('/glossary')
+    const html = await response.text()
+    const nonce = /<script nonce="([^"]+)">\(function\(\)\{try\{var m=/.exec(html)?.[1]
+    expect(nonce, 'the script has a nonce').toBeTruthy()
+    const policy = response.headers()['content-security-policy'] ?? ''
+    expect(policy).toContain(`'nonce-${nonce}'`)
+    expect(policy.match(/script-src[^;]*/)?.[0]).not.toContain('unsafe-inline')
   })
 
   test('does not move a URL that names a language, and does not change the pick', async ({ page, context, baseURL }) => {

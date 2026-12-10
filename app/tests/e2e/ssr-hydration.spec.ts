@@ -96,7 +96,7 @@ test.describe('a reader who chose something before', () => {
 test.describe('a reader who picked a language before', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('is sent English by the server and taken to their language after the takeover, with no mismatch', async ({ page, context, baseURL }) => {
+  test('is taken to their language before the app starts, and the page the app draws has no mismatch', async ({ page, context, baseURL }) => {
     const messages: string[] = []
     page.on('console', (message) => {
       if (['warning', 'error'].includes(message.type()) && /hydrat|mismatch/i.test(message.text()))
@@ -105,7 +105,7 @@ test.describe('a reader who picked a language before', () => {
     page.on('pageerror', error => messages.push(`pageerror: ${String(error).slice(0, 400)}`))
     await mockBackend(page, baseURL!)
     await context.addCookies([{ name: 'wd_lang_pick', value: 'de', url: baseURL! }])
-    // the page is the server's English one when the script takes it over: the move to `/de/support` is made after it (GH-4669)
+    // the server's English page carries the script that replaces the address with `/de/support` before the app starts (GH-4669): the app only ever draws the German one
     await page.goto('/support', { waitUntil: 'load' })
     await expect(page).toHaveURL(/\/de\/support$/)
     await page.waitForLoadState('networkidle')

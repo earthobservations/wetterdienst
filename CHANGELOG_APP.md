@@ -31,11 +31,13 @@ Types of changes:
   languages (`hreflang`, English as `x-default`) and is its own canonical, and the sitemap lists
   each with its alternates. The server answers the language of the address, never one read from
   `Accept-Language` or a cookie, with no redirect. Only a language you picked in the menu moves
-  you, in the browser, from an address with no prefix to its own; it is remembered in a new
-  cookie, `wd_lang_pick`; the old `wd_lang` is expired, so a language picked before is to be
-  picked again. Links you saved show English; the documentation (English) and the widget have one
-  address each, and the widget opens in English, not German, for a browser language the app
+  you: a script of the page, before the app starts, replaces an address with no prefix with its
+  own. The pick is remembered in a new cookie, `wd_lang_pick`; the old `wd_lang` is expired, so a
+  language picked before is to be picked again. The documentation (English) and the widget have
+  one address each, and the widget opens in English, not German, for a browser language the app
   lacks (GH-4669)
+- `[Privacy]` The privacy policy names the language cookie by its new name, `wd_lang_pick`, and is
+  dated 10 December 2026 (GH-4669)
 - `[Pages]` The server sends the pages as finished HTML, not an empty shell, so a search engine
   or a link preview reads their text without running a script: the home page, About, Methods,
   Glossary, Measurement, Providers, the REST API, the legal pages and the documentation. A tool's

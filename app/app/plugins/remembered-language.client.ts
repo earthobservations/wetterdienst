@@ -1,126 +1,39 @@
-import type { Ref } from 'vue'
 import { pickLocale } from '#shared/utils/language'
-import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LEGACY_LANGUAGE_COOKIE, localizedPath, splitLocalePath } from '#shared/utils/locales'
+import { isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LEGACY_LANGUAGE_COOKIE, splitLocalePath } from '#shared/utils/locales'
 
-// A visitor who has picked a language is taken to it (GH-4669), in the browser and once the page is up: the page the server sent is the one the URL names,
-// English for a URL with no prefix, whoever asked and whatever their browser says; a crawler is never moved, since none keeps a cookie and none picks a language.
-// Only the remembered pick moves anyone: not `Accept-Language`, and not a language a page was merely opened in (the cookie is written by the picker alone,
-// `composables/useLanguage.ts`). Only a URL with no prefix moves: one that names a language (`/fr/about`, a link someone shared) is shown in it.
+// What the app does with the language a visitor picked (GH-4669), apart from the picker itself (`composables/useLanguage.ts`):
 //
-// - A page that has a URL for each language goes to its URL in the language (`/about` to `/de/about`), replacing the one in the history, so that Back
-//   does not return to a page that moves on again.
-// - The documentation has one URL, in English, and the widget one, for other sites to frame: the language of the page around the documentation's text is
-//   the pick, and the widget's is the pick or else the browser's, as it was before the URLs had a language. Neither changes its URL.
+// - The page of an address with no prefix is taken to the language of the pick before the app starts, by a script of the head that the server sends with it
+//   (`shared/utils/language-move.ts`): the app is never drawn in the wrong language first, and nothing here moves a page that has been shown.
+// - The documentation, which is English and has one URL, has the page around its text in the language of the pick; the widget, which is drawn by the browser alone,
+//   has the pick or else the browser's language, before its first render.
+// - The cookie the module wrote before the URLs had a language (`wd_lang`) held a guess for every visitor and is no pick: nothing reads it, and it is expired where it is found.
 export default defineNuxtPlugin((nuxtApp) => {
-  // The cookie of the module's detection (`wd_lang`) held a guess for every visitor and is no pick: it is not read, and it is expired where it is found
   if (document.cookie.split('; ').some(entry => entry.startsWith(`${LEGACY_LANGUAGE_COOKIE}=`)))
     document.cookie = `${LEGACY_LANGUAGE_COOKIE}=; path=/; max-age=0; samesite=lax`
-  // The widget is drawn by the browser alone and has its language before its first render, as it had before the URLs had a language: the language the module chooses
-  // for the first render (`i18n:beforeLocaleSwitch`) is made the pick or, failing it, the browser's language.
+
+  const picked = () => document.cookie.split('; ').find(entry => entry.startsWith(`${LANGUAGE_COOKIE}=`))?.slice(LANGUAGE_COOKIE.length + 1)
+
+  // The widget has its language before its first render: the language the module chooses for the first render (`i18n:beforeLocaleSwitch`) is made the pick or, failing it,
+  // the browser's language.
   if (/^\/widget(?:\/|$)/i.test(window.location.pathname)) {
-    const cookie = useCookie<string | undefined>(LANGUAGE_COOKIE, { default: () => undefined })
     nuxtApp.hook('i18n:beforeLocaleSwitch', (data) => {
       if (data.initialSetup)
-        data.newLocale = pickLocale(cookie.value, navigator.languages)
+        data.newLocale = pickLocale(picked(), navigator.languages)
     })
   }
+
+  // The documentation: the page around its text follows the pick once the page is the browser's (its text is English whatever the page around it says).
   nuxtApp.hook('app:mounted', async () => {
-    // read when the page is up: the cookie as the browser holds it now (not before the first `await`: the header's row of tabs is told it is to wait in this tick)
-    const cookie = { value: document.cookie.split('; ').find(entry => entry.startsWith(`${LANGUAGE_COOKIE}=`))?.slice(LANGUAGE_COOKIE.length + 1) }
-    const router = useRouter()
-    const route = router.currentRoute.value
-    const { locale: named, path } = splitLocalePath(route.path)
-    // a URL that names a language is in it; and an address that is no page has nothing to show in another one
-    if (named !== DEFAULT_LOCALE || route.matched.length === 0)
+    const { path } = splitLocalePath(useRouter().currentRoute.value.path)
+    const wanted = picked()
+    if (isLocalizedPath(path) || /^\/widget(?:\/|$)/i.test(path) || !isLocaleCode(wanted) || wanted === nuxtApp.$i18n.locale.value)
       return
-    const i18n = nuxtApp.$i18n
-    const widget = /^\/widget(?:\/|$)/i.test(path)
-    const wanted = widget ? pickLocale(cookie.value, navigator.languages) : cookie.value
-    if (!isLocaleCode(wanted) || wanted === i18n.locale.value)
-      return
-    // while the page is on its way to the language, the header's row of tabs is not shown: it would be measured in the language it leaves and change with the move
-    const moving = nuxtApp.runWithContext(() => useState('language-moving', () => false)) as Ref<boolean>
-    moving.value = true
-    const moves = nuxtApp.runWithContext(() => useState('language-moves', () => 0)) as Ref<number>
-    if (isLocalizedPath(path)) {
-      // A tool puts its state into the query of the address once it is up (`router.replace({ query })`, which keeps the path it finds, still the one with no prefix while this
-      // navigation is under way: the messages of the language are being loaded), and that navigation supersedes this one, and sets the language back. So until the page is in
-      // the language, a navigation to a page with no prefix is made to the page in the language (query and anchor kept), whoever makes it. It is not for long: the guard is
-      // gone when the page has arrived, or after ten seconds, and it is for the pages that have a URL for each language only.
-      // (only the navigations of a page to itself, which is what a tool makes, and only while the pick is still the one asked for: the picker writes the cookie first)
-      const stillAsked = () => document.cookie.split('; ').includes(`${LANGUAGE_COOKIE}=${wanted}`)
-      const bare = (at: string) => splitLocalePath(at).path
-      // the reader went to another page while the language was being loaded (a click on a link): they are where they went, and the move is not made
-      let left = false
-      let released = false
-      const stop = router.beforeEach((to, from) => {
-        if (bare(to.path) !== bare(from.path))
-          left = true
-        const target = splitLocalePath(to.path)
-        if (stillAsked() && target.locale === DEFAULT_LOCALE && to.matched.length > 0 && isLocalizedPath(target.path) && to.path === from.path)
-          return { path: localizedPath(wanted, to.path), query: to.query, hash: to.hash, replace: true }
-      })
-      // (a navigation that failed, or was superseded, is not an arrival)
-      const done = router.afterEach((to, _from, failure) => {
-        if (failure)
-          return
-        stop()
-        if (splitLocalePath(to.path).locale === wanted) {
-          // the page has arrived in the language: it is made anew (what it fetched while it was English is fetched again), and the header's row is shown when it is there
-          moves.value++
-          nuxtApp.hooks.hookOnce('page:finish', () => {
-            moving.value = false
-          })
-          release()
-        }
-        else {
-          // another page: the reader is where they went, and the header is shown
-          moving.value = false
-          release()
-        }
-      })
-      // the header's row of tabs is shown again after ten seconds whatever happens; the guard stays for a minute, for a move that is slow
-      setTimeout(() => {
-        moving.value = false
-      }, 10_000)
-      const gone = setTimeout(release, 60_000)
-      function release() {
-        released = true
-        clearTimeout(gone)
-        // (`shownAgain` is left to come: where the page's arrival has not said it has finished, the header is shown at last)
-        stop()
-        done()
-      }
-      try {
-        // The messages first, so that the navigation to the language's page has little left to wait for
-        await i18n.loadLocaleMessages(wanted)
-        if (!released && !left && router.currentRoute.value.fullPath === route.fullPath && stillAsked()) {
-          await navigateTo(localizedPath(wanted, route.fullPath), { replace: true })
-        }
-        else {
-          // (the page's arrival owns `moving` where it has been: it is shown when the page has finished)
-          if (!released)
-            moving.value = false
-          release()
-        }
-      }
-      catch (error) {
-        // the page stays as it is, in English, and the app goes on
-        console.error('the page could not be moved to the language the reader picked', error)
-        moving.value = false
-        release()
-      }
+    try {
+      await nuxtApp.$i18n.setLocale(wanted)
     }
-    else {
-      try {
-        await i18n.setLocale(wanted)
-      }
-      catch (error) {
-        console.error('the page could not be shown in the language the reader picked', error)
-      }
-      finally {
-        moving.value = false
-      }
+    catch (error) {
+      console.error('the page could not be shown in the language the reader picked', error)
     }
   })
 })

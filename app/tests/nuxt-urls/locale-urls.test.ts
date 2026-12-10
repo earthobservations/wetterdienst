@@ -135,89 +135,11 @@ describe('the picker', () => {
   })
 })
 
-describe('a remembered language', () => {
+describe('the page around the documentation, and the cookie of before', () => {
   /** What the plugin does once the page is up */
   const mounted = () => useNuxtApp().callHook('app:mounted', useNuxtApp().vueApp)
 
-  it('moves a page with no prefix to its URL in the language, keeping the query and the anchor', async () => {
-    document.cookie = 'wd_lang_pick=de; path=/'
-    await useRouter().push('/glossary?topic=temperature#top')
-    await mounted()
-    await vi.waitFor(() => expect(here()).toBe('/de/glossary?topic=temperature#top'))
-    expect(useNuxtApp().$i18n.locale.value).toBe('de')
-  })
-
-  it('is not undone by a tool that writes its state to the query while the move is under way: that navigation goes to the language\'s page too', async () => {
-    document.cookie = 'wd_lang_pick=de; path=/'
-    await useRouter().push('/glossary')
-    const move = mounted()
-    // a moment on, as a tool is (the move is on its way, the messages of the language are being loaded)
-    await new Promise(resolve => setTimeout(resolve, 0))
-    // what a tool does (`router.replace({ query })`): relative to the page it is on, which has no prefix yet
-    void useRouter().replace({ query: { topic: 'wind' } }).catch(() => {})
-    await move
-    await vi.waitFor(() => expect(here()).toBe('/de/glossary?topic=wind'))
-    await new Promise(resolve => setTimeout(resolve, 100))
-    expect(here()).toBe('/de/glossary?topic=wind')
-    expect(useNuxtApp().$i18n.locale.value).toBe('de')
-  })
-
-  it('leaves the reader where they went: a link clicked while the language loads is not undone by the move, and the page keeps its own language', async () => {
-    document.cookie = 'wd_lang_pick=de; path=/'
-    await useRouter().push('/about')
-    // the messages of the language are slow to come
-    const i18n = useNuxtApp().$i18n
-    const load = i18n.loadLocaleMessages.bind(i18n)
-    const slow = vi.spyOn(i18n, 'loadLocaleMessages').mockImplementation(async (locale) => {
-      await new Promise(resolve => setTimeout(resolve, 100))
-      return load(locale)
-    })
-    const move = mounted()
-    await useRouter().push('/support')
-    await move
-    slow.mockRestore()
-    await new Promise(resolve => setTimeout(resolve, 200))
-    expect(here()).toBe('/support')
-    expect(useNuxtApp().$i18n.locale.value).toBe('en')
-  })
-
-  it('moves the home page to `/de`', async () => {
-    document.cookie = 'wd_lang_pick=de; path=/'
-    await mounted()
-    await vi.waitFor(() => expect(here()).toBe('/de'))
-  })
-
-  it('does not move a URL that names a language', async () => {
-    document.cookie = 'wd_lang_pick=de; path=/'
-    await useRouter().push('/fr/about')
-    await mounted()
-    await new Promise(resolve => setTimeout(resolve, 50))
-    expect(here()).toBe('/fr/about')
-    expect(useNuxtApp().$i18n.locale.value).toBe('fr')
-  })
-
-  it('does not read the cookie the module wrote before the URLs had a language', async () => {
-    document.cookie = 'wd_lang=de; path=/'
-    await useRouter().push('/about')
-    await mounted()
-    await new Promise(resolve => setTimeout(resolve, 50))
-    expect(here()).toBe('/about')
-    expect(useNuxtApp().$i18n.locale.value).toBe('en')
-    document.cookie = 'wd_lang=; path=/; max-age=0'
-  })
-
-  it('does not move anyone with no cookie, or one that names no language, or English', async () => {
-    for (const value of ['', 'xx', 'en']) {
-      document.cookie = `wd_lang_pick=${value}; path=/`
-      await useRouter().push('/about')
-      await mounted()
-      await new Promise(resolve => setTimeout(resolve, 50))
-      expect(here(), value).toBe('/about')
-      expect(useNuxtApp().$i18n.locale.value, value).toBe('en')
-    }
-  })
-
-  it('shows the documentation in the language without moving it', async () => {
+  it('shows the documentation in the language of the pick without moving it', async () => {
     document.cookie = 'wd_lang_pick=de; path=/'
     await useRouter().push('/docs/usage/python-api')
     await mounted()
@@ -225,14 +147,32 @@ describe('a remembered language', () => {
     expect(here()).toBe('/docs/usage/python-api')
   })
 
-  it('replaces the page in the history', async () => {
-    await useRouter().push('/support')
+  it('does not move a page of the app once it is shown: that is the head\'s script, before the app (tests/unit/language-move.test.ts)', async () => {
     document.cookie = 'wd_lang_pick=de; path=/'
     await useRouter().push('/about')
-    const length = window.history.length
     await mounted()
-    await vi.waitFor(() => expect(here()).toBe('/de/about'))
-    expect(window.history.length).toBe(length)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(here()).toBe('/about')
+    expect(useNuxtApp().$i18n.locale.value).toBe('en')
+  })
+
+  it('does not read the cookie the module wrote before the URLs had a language', async () => {
+    document.cookie = 'wd_lang=de; path=/'
+    await useRouter().push('/docs/usage/python-api')
+    await mounted()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(useNuxtApp().$i18n.locale.value).toBe('en')
+    document.cookie = 'wd_lang=; path=/; max-age=0'
+  })
+
+  it('does nothing for a cookie that names no language, or English', async () => {
+    for (const value of ['', 'xx', 'en']) {
+      document.cookie = `wd_lang_pick=${value}; path=/`
+      await useRouter().push('/docs/usage/python-api')
+      await mounted()
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(useNuxtApp().$i18n.locale.value, value).toBe('en')
+    }
   })
 })
 

@@ -352,10 +352,11 @@ describe('the structured data of the shell', () => {
   it('goes into the head as an element of its own, after the tags, and is left out where there is none', () => {
     const sections = { head: ['<title>x</title>'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
     applySeoHead(sections, seoHead('/', 'en', DEFAULT_SITE_URL))
-    expect(sections.head).toHaveLength(3)
-    expect(sections.head[2]!.startsWith('<script type="application/ld+json" data-path="/">')).toBe(true)
+    // (the script that takes a visitor who picked a language to it is the first element, `tests/unit/language-move.test.ts`)
+    expect(sections.head).toHaveLength(4)
+    expect(sections.head[3]!.startsWith('<script type="application/ld+json" data-path="/">')).toBe(true)
     // the tags hold no script: nuxt-security reads each element of the head for the tags it puts the nonce on
-    expect(sections.head[1]).not.toContain('<script')
+    expect(sections.head[2]).not.toContain('<script')
 
     const none = { head: ['<title>x</title>'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
     applySeoHead(none, seoHead('/widget', 'en', DEFAULT_SITE_URL))

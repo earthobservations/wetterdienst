@@ -12,7 +12,8 @@ import { loadProviders } from '../utils/seoProviders'
 //
 // The head is in the language of the URL (GH-4669): `/de/about` is German and `/about` English, whatever the request's cookie or
 // `Accept-Language` say, which the page's render ignores as well. So the response is the same for every client, needs no `Vary`, and a crawler is
-// always given the page it asked for. Only the visitor's own remembered choice moves them to another URL, in the browser, once the page is up.
+// always given the page it asked for. Only the visitor's own remembered choice moves them to another URL, by a script that goes first in the head of an address with no prefix (`shared/utils/language-move.ts`):
+// the page that is sent is the same for everyone, and the visitor's browser replaces the address before the app starts.
 //
 // The page of a provider (`/providers/dwd`) is told by its provider, which the backend's list says (GH-4119,
 // `server/utils/seoProviders.ts`): a request for such a path reads the list, held in the process, and no other

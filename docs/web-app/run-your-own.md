@@ -71,7 +71,7 @@ documentation has its own title, description and canonical link, with no query s
 page in the language of the URL, whatever `Accept-Language` or cookie the request carries, so a crawler is always given the page it asked for, with
 no redirect and no `Vary`. Each page is its own canonical, names its versions in every language (`hreflang`, which Hamburgisch has as `nds`) and the
 English one as `x-default`, and has the `lang` of `<html>` and the `og:locale` of its language. Only a language a visitor picked in the
-language menu, remembered in the `wd_lang_pick` cookie, moves them, in the browser and from a URL with no prefix to the language's own. The documentation
+language menu, remembered in the `wd_lang_pick` cookie, moves them: a script that goes first in the head of a page with no prefix (given the nonce of the response, so the content security policy is as it was) replaces the address with the language's own, before the app starts, and it does nothing for a crawler, which has no cookie. The documentation
 (`/docs`), which is English, and the widget have one URL each and no alternates. `/sitemap.xml` lists
 the pages worth finding, each page in every language with its alternates (`xhtml:link`) (the explorer, the forecast, the climate stripes, the API, the providers, the glossary, the measurement page, the
 project and legal pages, the page of each provider and every page of the documentation) and `/robots.txt` names it. A

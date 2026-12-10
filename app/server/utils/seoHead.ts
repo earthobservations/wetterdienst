@@ -24,7 +24,8 @@ import lb from '../../i18n/locales/lb.json'
 import nl from '../../i18n/locales/nl.json'
 import pl from '../../i18n/locales/pl.json'
 import { breadcrumbLd, graphLd, jsonLdScript, siteLd } from '../../shared/utils/json-ld'
-import { isLocalizedPath, localeOf, localizedPath, splitLocalePath } from '../../shared/utils/locales'
+import { languageMoveScript } from '../../shared/utils/language-move'
+import { DEFAULT_LOCALE, isLocalizedPath, localeOf, localizedPath, splitLocalePath } from '../../shared/utils/locales'
 import { alternateLinks, canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerIdOfPath, providerPath, providerSeoText, siteOrigin } from '../../shared/utils/seo'
 
 export type SeoLocale = LocaleCode
@@ -121,6 +122,8 @@ export interface SeoHead {
   noscript: string
   /** Whether the page asks to be left out of the index */
   noindex: boolean
+  /** The script that takes a visitor who picked a language to the page in it (`shared/utils/language-move.ts`), put first in `<head>`; empty for a page that has no URL of another language, an address that has a prefix and one that is no page */
+  earlyScript: string
   /** Whether the server knows what the path is: false for a provider's or a documentation page its lists do not name, where the page's own head is kept and the site's only fills what it lacks */
   known: boolean
 }
@@ -202,7 +205,9 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
     + `${needsScript(path) ? `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p>` : ''}</div></noscript>`
 
   const known = (providerIdOfPath(path) === undefined || provider !== undefined) && (!/^\/docs(?:\/|$)/.test(normalizePath(path)) || docsPage !== undefined)
-  return { lang: localeOf(locale).tag, title, tags, jsonLd, noscript, noindex, known }
+  // the page of an address with no prefix that is a page with a URL for each language: the index's pages, a provider's of the list, and the settings
+  const moves = locale === DEFAULT_LOCALE && isLocalizedPath(normalizePath(path)) && (route !== undefined || provider !== undefined || noindex)
+  return { lang: localeOf(locale).tag, title, tags, jsonLd, noscript, noindex, earlyScript: moves ? languageMoveScript() : '', known }
 }
 
 /** A `<meta>` or `<link>` tag: its attributes are read as quoted values, so a `>` inside one (a description that says `a -> b`) does not end the tag */
@@ -271,6 +276,9 @@ export function applySeoHead(
   sections.head.splice(0, sections.head.length, ...replaced)
   if (!replaced.some(part => part.includes(title)))
     sections.head.push(title)
+  // the first thing of the head: where the visitor picked a language, the page is replaced by the one in it before anything else is read (the element gets the nonce of the response, as the structured data's does)
+  if (head.earlyScript)
+    sections.head.unshift(`<script>${head.earlyScript}</script>`)
   sections.head.push(head.tags)
   // a head element of its own: nuxt-security reads each element for its tags to put the nonce on, which stays out of the page's tags
   if (head.jsonLd)

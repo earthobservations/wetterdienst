@@ -137,7 +137,7 @@ export default defineNuxtConfig({
     vueI18n: 'i18n.config.ts',
     // No detection, so no redirect, on the server or in the browser: the language of a URL is the language it names, whoever asks, a crawler
     // included (GH-4669). What the visitor picked is remembered by the app itself (`app/plugins/remembered-language.client.ts`, the `wd_lang_pick` cookie),
-    // and only it moves them, in the browser, once the page is up. The module's cookie would be written for any language a page is opened in, a shared link's too.
+    // and only it moves them: a script of the head, before the app starts (`shared/utils/language-move.ts`). The module's cookie would be written for any language a page is opened in, a shared link's too.
     detectBrowserLanguage: false,
   },
 
