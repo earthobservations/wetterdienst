@@ -26,6 +26,7 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
+const localePath = useAppLocalePath()
 const { env } = useQuestions()
 const { data: providerList } = useProviders()
 
@@ -153,7 +154,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
                   <span>{{ t(rule.own ? 'ask.explain.compare' : 'ask.explain.source') }}</span>
                   <ul class="cite-list flex flex-wrap gap-x-1.5">
                     <li v-for="cite in rule.cites" :key="cite.key">
-                      <NuxtLink :to="cite.to" :class="link">
+                      <NuxtLink :to="localePath(cite.to)" :class="link">
                         {{ cite.label }}
                       </NuxtLink>
                     </li>
@@ -202,7 +203,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
               </template>
             </dl>
             <p v-if="explorer" class="mt-2">
-              <NuxtLink :to="explorer" :class="link" data-testid="explanation-explorer">
+              <NuxtLink :to="localePath(explorer)" :class="link" data-testid="explanation-explorer">
                 {{ t('ask.explain.open') }}
               </NuxtLink>
             </p>
@@ -214,12 +215,12 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
             </h5>
             <ul class="mt-1.5 space-y-2" data-testid="explanation-terms">
               <li v-for="term in topics" :key="term.topic">
-                <NuxtLink :to="measurementPath(term.topic)" :lang="lang" :class="link">
+                <NuxtLink :to="localePath(measurementPath(term.topic))" :lang="lang" :class="link">
                   {{ term.title }}
                 </NuxtLink>
                 <span class="text-muted">: <span :lang="lang">{{ term.summary }}</span></span>
                 <template v-if="term.glossary">
-                  {{ ' ' }}<NuxtLink :to="{ path: '/glossary', query: { topic: term.topic } }" :class="link">
+                  {{ ' ' }}<NuxtLink :to="localePath({ path: '/glossary', query: { topic: term.topic } })" :class="link">
                     {{ t('measurement.fieldsLink') }}
                   </NuxtLink>
                 </template>
@@ -239,7 +240,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
           </section>
 
           <p>
-            <NuxtLink :to="methodPath(chip.id)" :class="link" class="font-semibold" data-testid="explanation-full">
+            <NuxtLink :to="localePath(methodPath(chip.id))" :class="link" class="font-semibold" data-testid="explanation-full">
               {{ t('ask.explain.full') }}
             </NuxtLink>
           </p>

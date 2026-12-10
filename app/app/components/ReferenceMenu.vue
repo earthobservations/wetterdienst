@@ -4,12 +4,13 @@ import { inSection, REFERENCE_MENU } from '~/utils/sections'
 // The reference of the wide header (GH-3518): the providers, the glossary, the measurement and methods pages, the API and the documentation (GH-4672), each with the sentence that
 // says what it is for. A disclosure of links (`useNavDisclosure`, which the "More" menu of the tools shares).
 const { t } = useI18n()
-const route = useRoute()
+const localePath = useAppLocalePath()
+const pagePath = usePagePath()
 const root = useTemplateRef<HTMLElement>('root')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const { open, panelId, onFocusout } = useNavDisclosure(root, trigger)
 
-const current = computed(() => REFERENCE_MENU.some(section => inSection(section, route.path)))
+const current = computed(() => REFERENCE_MENU.some(section => inSection(section, pagePath.value)))
 </script>
 
 <template>
@@ -35,9 +36,9 @@ const current = computed(() => REFERENCE_MENU.some(section => inSection(section,
       <ul class="flex flex-col gap-0.5">
         <li v-for="section in REFERENCE_MENU" :key="section.key">
           <NuxtLink
-            :to="section.to"
+            :to="localePath(section.to)"
             class="flex items-start gap-3 rounded-lg p-3 hover:bg-elevated aria-[current=page]:bg-elevated"
-            :aria-current="inSection(section, route.path) ? 'page' : undefined"
+            :aria-current="inSection(section, pagePath) ? 'page' : undefined"
             @click="open = false"
           >
             <ToolTile tile="navy" :icon="section.icon" size="2.25rem" />

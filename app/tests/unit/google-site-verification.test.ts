@@ -99,7 +99,7 @@ describe('the middleware', () => {
     const response = await fetch(`${app}/${NAME}.html`)
 
     expect(response.headers.get('cache-control')).toBe('public, max-age=3600')
-    // seo-head's `render:html` hook adds `Vary: Cookie, Accept-Language` and, for some paths, `X-Robots-Tag`
+    // seo-head's `render:html` hook adds `X-Robots-Tag` for some paths
     expect(response.headers.get('vary')).toBeNull()
     expect(response.headers.get('x-robots-tag')).toBeNull()
     expect(await response.text()).toBe(LINE)

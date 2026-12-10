@@ -1,11 +1,13 @@
 <script setup lang="ts">
-const { t, locale, setLocale } = useI18n()
+const { t, locale } = useI18n()
+const { pick: pickLanguage } = useLanguage()
+const localePath = useAppLocalePath()
 const colorMode = useColorMode()
 
 const languageItems = languageSelectItems()
 const selectedLanguage = computed({
   get: () => locale.value,
-  set: (v: string) => setLocale(v as typeof locale.value),
+  set: (v: string) => void pickLanguage(v),
 })
 
 const themeOptions = computed(() => [
@@ -65,7 +67,7 @@ const themeOptions = computed(() => [
         <USeparator />
 
         <UButton
-          to="/settings"
+          :to="localePath('/settings')"
           :label="t('settings.title')"
           icon="i-ph-sliders-horizontal"
           color="neutral"

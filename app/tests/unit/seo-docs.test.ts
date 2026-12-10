@@ -15,6 +15,7 @@ import { applySeoHead, message, seoHead } from '../../server/utils/seoHead'
 import { resetProviders } from '../../server/utils/seoProviders'
 import { cutAtWord, DOCS_DESCRIPTION_LIMIT, DOCS_PAGES_FILE, docsPagesOf } from '../../shared/utils/docs-pages'
 import { escapeJsonForHtml, jsonLdScript } from '../../shared/utils/json-ld'
+import { LOCALES, localizedPath } from '../../shared/utils/locales'
 import {
   DEFAULT_SITE_URL,
   docsTrail,
@@ -47,7 +48,7 @@ const PROVIDERS: SeoProvider[] = [
 ]
 
 const locs = (xml: string) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]!)
-const entries = (xml: string) => [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?<\/url>/g)].map(match => [match[1], match[2]])
+const entries = (xml: string) => [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?(?:<xhtml:link [^>]*\/>)*<\/url>/g)].map(match => [match[1], match[2]])
 
 /** The paths of the pages of `app/pages`, as the router makes them from the file names; a `[param]` page is left out. */
 function pagePaths(directory = join(APP, 'app', 'pages'), prefix = ''): string[] {
@@ -133,7 +134,8 @@ describe('the sitemap with the documentation', () => {
   it('lists every page of the documentation after the pages of the app and of the providers, each once', () => {
     const urls = locs(sitemapXml(DEFAULT_SITE_URL, providerIds(PROVIDERS), { docs: DOCS }))
 
-    expect(urls).toHaveLength(SEO_ROUTES.length + PROVIDERS.length + DOCS.length)
+    // the pages of the app and of the providers have a URL for each language, the documentation, which is English, one (GH-4669)
+    expect(urls).toHaveLength((SEO_ROUTES.length + PROVIDERS.length) * LOCALES.length + DOCS.length)
     expect(urls.slice(-DOCS.length)).toEqual(DOCS.map(page => `${DEFAULT_SITE_URL}${page.route}`))
     expect(urls).toContain(`${DEFAULT_SITE_URL}/docs`)
     expect(new Set(urls).size).toBe(urls.length)
@@ -151,14 +153,17 @@ describe('the sitemap with the documentation', () => {
     expect(rows.find(([loc]) => loc === `${DEFAULT_SITE_URL}/docs`)).toEqual([`${DEFAULT_SITE_URL}/docs`, '2026-12-01'])
     expect(rows.find(([loc]) => loc === `${DEFAULT_SITE_URL}/docs/usage`)).toEqual([`${DEFAULT_SITE_URL}/docs/usage`, undefined])
     // every `<url>` is read by the pattern, so none has a lastmod that is not in the form `YYYY-MM-DD`
-    expect(rows).toHaveLength(SEO_ROUTES.length + DOCS.length)
+    expect(rows).toHaveLength(SEO_ROUTES.length * LOCALES.length + DOCS.length)
   })
 
   it('writes the day of the app\'s release for the pages of the app, and for no page of a provider', () => {
     const rows = entries(sitemapXml(DEFAULT_SITE_URL, ['dwd'], { appLastmod: '2026-12-08' }))
-    for (const route of SEO_ROUTES)
-      expect(rows.find(([loc]) => loc === `${DEFAULT_SITE_URL}${route.path}`)?.[1], route.path).toBe('2026-12-08')
+    for (const route of SEO_ROUTES) {
+      for (const { code } of LOCALES)
+        expect(rows.find(([loc]) => loc === `${DEFAULT_SITE_URL}${localizedPath(code, route.path)}`)?.[1], `${code} ${route.path}`).toBe('2026-12-08')
+    }
     expect(rows.find(([loc]) => loc === `${DEFAULT_SITE_URL}/providers/dwd`)).toEqual([`${DEFAULT_SITE_URL}/providers/dwd`, undefined])
+    expect(rows.find(([loc]) => loc === `${DEFAULT_SITE_URL}/de/providers/dwd`)).toEqual([`${DEFAULT_SITE_URL}/de/providers/dwd`, undefined])
   })
 
   it('writes no lastmod that is no date', () => {
@@ -193,12 +198,15 @@ describe('the sitemap and the routes of the app', () => {
       expect(appPages.length).toBe(SEO_ROUTES.length)
       const urls = locs(sitemapXml(DEFAULT_SITE_URL, providerIds(PROVIDERS), { docs, appLastmod: '2026-12-08' }))
 
-      expect(urls).toHaveLength(appPages.length + PROVIDERS.length + docs.length)
+      // the pages of the app and the providers' have a URL for each language, the documentation's pages (English) one (GH-4669)
+      expect(urls).toHaveLength((appPages.length + PROVIDERS.length) * LOCALES.length + docs.length)
       expect(new Set(urls).size).toBe(urls.length)
       expect(urls.filter(url => url.includes('?') || url.includes('#'))).toEqual([])
-      // the page of every route is in it
-      for (const path of appPages)
-        expect(urls, path).toContain(`${DEFAULT_SITE_URL}${path === '/' ? '/' : path}`)
+      // the page of every route is in it, in every language
+      for (const path of appPages) {
+        for (const { code } of LOCALES)
+          expect(urls, `${code} ${path}`).toContain(`${DEFAULT_SITE_URL}${localizedPath(code, path)}`)
+      }
       for (const page of docs)
         expect(urls, page.route).toContain(`${DEFAULT_SITE_URL}${page.route}`)
     }
@@ -280,10 +288,11 @@ describe('the structured data of the shell', () => {
     expect(graph['@context']).toBe('https://schema.org')
     const byType = Object.fromEntries(graph['@graph'].map((node: any) => [node['@type'], node]))
     expect(Object.keys(byType).sort()).toEqual(['Organization', 'SoftwareApplication', 'WebSite'])
-    expect(byType.WebSite).toMatchObject({ name: 'Wetterdienst', url: 'https://wetterdienst.eobs.org/', inLanguage: 'de-DE' })
+    // the page's own address, in the language of the page (GH-4669)
+    expect(byType.WebSite).toMatchObject({ name: 'Wetterdienst', url: 'https://wetterdienst.eobs.org/de', inLanguage: 'de' })
     expect(byType.SoftwareApplication).toMatchObject({
       name: 'Wetterdienst',
-      url: 'https://wetterdienst.eobs.org/',
+      url: 'https://wetterdienst.eobs.org/de',
       operatingSystem: 'Web',
       applicationCategory: 'ReferenceApplication',
       offers: { '@type': 'Offer', 'price': '0', 'priceCurrency': 'EUR' },
@@ -343,10 +352,11 @@ describe('the structured data of the shell', () => {
   it('goes into the head as an element of its own, after the tags, and is left out where there is none', () => {
     const sections = { head: ['<title>x</title>'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
     applySeoHead(sections, seoHead('/', 'en', DEFAULT_SITE_URL))
-    expect(sections.head).toHaveLength(3)
-    expect(sections.head[2]!.startsWith('<script type="application/ld+json" data-path="/">')).toBe(true)
+    // (the script that takes a visitor who picked a language to it is the first element, `tests/unit/language-move.test.ts`)
+    expect(sections.head).toHaveLength(4)
+    expect(sections.head[3]!.startsWith('<script type="application/ld+json" data-path="/">')).toBe(true)
     // the tags hold no script: nuxt-security reads each element of the head for the tags it puts the nonce on
-    expect(sections.head[1]).not.toContain('<script')
+    expect(sections.head[2]).not.toContain('<script')
 
     const none = { head: ['<title>x</title>'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
     applySeoHead(none, seoHead('/widget', 'en', DEFAULT_SITE_URL))

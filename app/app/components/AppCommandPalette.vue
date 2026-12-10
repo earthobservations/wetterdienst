@@ -62,7 +62,9 @@ const props = withDefaults(defineProps<{
 }>(), { mode: 'search' })
 const emit = defineEmits<{ done: [], place: [place: Place], town: [town: PlaceMatch] }>()
 
-const { t, locale, setLocale } = useI18n()
+const { t, locale } = useI18n()
+const { pick: pickLanguage } = useLanguage()
+const localePath = useAppLocalePath()
 const colorMode = useColorMode()
 const { data: providerList } = useProviders()
 const { questionText } = useQuestions()
@@ -445,7 +447,7 @@ const pageGroups = computed<PaletteGroup[]>(() => {
         icon: 'i-ph-translate',
         current: locale.value === language.value,
         run: () => {
-          void setLocale(language.value as typeof locale.value)
+          void pickLanguage(language.value)
         },
       })),
     },
@@ -721,7 +723,7 @@ function choose(item: PaletteItem | undefined) {
   else if (item.external && item.to)
     window.open(item.to, '_blank', 'noopener')
   else if (item.to)
-    void navigateTo(item.to)
+    void navigateTo(localePath(item.to))
 }
 
 /** The pointer is over an option: it is the highlight, and the reader's choice */

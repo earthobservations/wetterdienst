@@ -1,8 +1,10 @@
+import type { LocaleCode } from '../../shared/utils/locales'
 import type { Handlers } from './accessibility/mock-backend'
 import type { Locale, Mode, Variant } from './accessibility/scan'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { localeOf, localizedPath } from '../../shared/utils/locales'
 import { exampleScan } from '../helpers/storm-cells-answer'
 import { askHandlers } from './accessibility/ask-backend'
 import { scanHover, scanKeyboard } from './accessibility/interact'
@@ -1324,12 +1326,12 @@ async function open(page: Page, path: string, variant: Variant) {
   // from another page of the app, as a reader does, and the browser asks for them
   if (BACKEND_DRAWN.has(new URL(path, 'http://x').pathname)) {
     await page.goto('/support')
-    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), path)
+    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), localizedPath(variant.locale as LocaleCode, path))
   }
   else {
     await page.goto(path)
   }
-  await expect(page.locator('html')).toHaveAttribute('lang', variant.locale)
+  await expect(page.locator('html')).toHaveAttribute('lang', localeOf(variant.locale as LocaleCode).tag)
   // a scan in the wrong colours would record a baseline of the wrong page
   if (variant.mode === 'dark')
     await expect(page.locator('html')).toHaveClass(/dark/)
@@ -1384,8 +1386,8 @@ for (const variant of VARIANTS) {
     test.use({ locale: variant.locale === 'en' ? 'en-US' : 'de-DE' })
 
     test.beforeEach(async ({ context, baseURL }) => {
-      // the app's own choice of language, which `detectBrowserLanguage` keeps in this cookie
-      await context.addCookies([{ name: 'wd_lang', value: variant.locale, url: baseURL! }])
+      // the language picked, which the app remembers in this cookie and moves a page with no prefix to
+      await context.addCookies([{ name: 'wd_lang_pick', value: variant.locale, url: baseURL! }])
       // and the colour mode as the settings page keeps it: `colorScheme` is no way to ask for it, as the
       // app follows the system by default and Playwright's Firefox answers `light` to `prefers-color-scheme` whatever it is given
       await context.addInitScript((mode) => {
@@ -1464,7 +1466,7 @@ test.describe('keyboard operation', () => {
   const variant: Variant = { mode: 'light', locale: 'en' }
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   })
 
   test('the station picker opens, searches, selects and closes by keys', async ({ page, baseURL }) => {
@@ -1660,7 +1662,7 @@ test.describe('chart controls by keyboard', () => {
   const variant: Variant = { mode: 'light', locale: 'en' }
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   })
 
   test('the toolbar of the stripes is reached by Tab, named, and operated by Enter and Space', async ({ page, baseURL }) => {
@@ -2248,7 +2250,7 @@ test.describe('page titles', () => {
   test.use({ locale: 'en-US' })
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   })
 
   test('every page has a title of its own', async ({ page, baseURL }) => {
@@ -2285,7 +2287,7 @@ test.describe('reflow at 320 px', () => {
   test.use({ locale: 'en-US', viewport: { width: 320, height: 640 } })
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   })
 
   for (const target of PAGES) {

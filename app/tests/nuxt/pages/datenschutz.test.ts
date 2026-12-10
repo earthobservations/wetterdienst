@@ -40,7 +40,7 @@ describe('privacy policy page', () => {
       expect(text).toContain('Hetzner')
       expect(text).toContain('Art. 6 Abs. 1 lit. f DSGVO')
       expect(text).toContain('Hamburgische Beauftragte für Datenschutz und Informationsfreiheit')
-      expect(text).toContain('wd_lang')
+      expect(text).toContain('wd_lang_pick')
       expect(wrapper.find('[lang]').attributes('lang')).toBe('de')
     })
 

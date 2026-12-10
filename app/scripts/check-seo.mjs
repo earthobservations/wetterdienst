@@ -106,7 +106,8 @@ if (new Set(locs).size !== locs.length)
   failures.push(`sitemap: ${locs.length - new Set(locs).size} URL(s) listed twice`)
 for (const loc of locs.filter(loc => /[?#]/.test(loc)))
   failures.push(`sitemap: ${loc} has a query string or a fragment`)
-const lastmods = [...sitemap.text.matchAll(/<url><loc>[^<]+<\/loc><lastmod>([^<]+)<\/lastmod><\/url>/g)].length
+// (a page that has a URL for each language lists its alternates after the date, GH-4669)
+const lastmods = [...sitemap.text.matchAll(/<url><loc>[^<]+<\/loc><lastmod>([^<]+)<\/lastmod>(?:<xhtml:link [^>]*\/>)*<\/url>/g)].length
 process.stdout.write(`sitemap: ${locs.length} URLs, ${lastmods} with lastmod\n`)
 process.stdout.write('status\twords\threflang\tld+json\tog:image\tpath\ttitle\tcanonical\n')
 

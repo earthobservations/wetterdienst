@@ -73,6 +73,7 @@ import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
 // stations are there, and the map is moved to it.
 
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const creditLine = useCreditLine()
 const formatLanguage = useFormatLanguage()
 const route = useRoute()
@@ -1042,7 +1043,7 @@ function takeAddress(query: Record<string, unknown>) {
                   {{ t('mapTool.at', { name: stationName(forecastPoint.station), distance: formatDistance(forecastPoint.distance, formatLanguage) }) }}
                 </p>
                 <MapForecast :station="forecastPoint.station" />
-                <UButton :to="forecastLink(forecastPoint.station.station_id)" :label="t('mapTool.openForecast')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                <UButton :to="localePath(forecastLink(forecastPoint.station.station_id))" :label="t('mapTool.openForecast')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
               </template>
               <p v-else-if="forecast.status.value === 'pending' || forecast.status.value === 'idle'" class="map-card-note" role="status">
                 {{ t('common.loading') }}
@@ -1068,7 +1069,7 @@ function takeAddress(query: Record<string, unknown>) {
               <template v-if="layer === 'ghcn'">
                 <template v-if="ghcnStripesPossible(selected) && noStripes !== selected.station_id">
                   <MapStripes :station-id="selected.station_id" :station-name="stationName(selected)" ghcn @none="onNoStripes(selected.station_id, $event)" />
-                  <UButton :to="stripesLink(selected.station_id, true)" :label="t('mapTool.openStripes')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                  <UButton :to="localePath(stripesLink(selected.station_id, true))" :label="t('mapTool.openStripes')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
                 </template>
                 <p v-else class="map-card-note" data-testid="map-stripes-none">
                   {{ t('mapTool.stripesNone') }}
@@ -1085,7 +1086,7 @@ function takeAddress(query: Record<string, unknown>) {
                   {{ t('mapTool.at', { name: stationName(stripesPoint.station), distance: formatDistance(stripesPoint.distance, formatLanguage) }) }}
                 </p>
                 <MapStripes :station-id="stripesPoint.station.station_id" :station-name="stationName(stripesPoint.station)" />
-                <UButton :to="stripesLink(stripesPoint.station.station_id)" :label="t('mapTool.openStripes')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                <UButton :to="localePath(stripesLink(stripesPoint.station.station_id))" :label="t('mapTool.openStripes')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
               </template>
               <p v-else-if="stripes.status.value === 'pending' || stripes.status.value === 'idle'" class="map-card-note" role="status">
                 {{ t('common.loading') }}
@@ -1114,7 +1115,7 @@ function takeAddress(query: Record<string, unknown>) {
                     · {{ measuredFor(selected) }}
                   </template>
                 </p>
-                <UButton :to="measurementsLink(GHCN_SOURCE, selected.station_id, GHCN_NETWORK)" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                <UButton :to="localePath(measurementsLink(GHCN_SOURCE, selected.station_id, GHCN_NETWORK))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
               </template>
               <template v-else-if="measuredPoint">
                 <p class="map-card-note">
@@ -1146,8 +1147,8 @@ function takeAddress(query: Record<string, unknown>) {
                   />
                 </div>
                 <div class="flex flex-col items-start">
-                  <UButton :to="measurementsLink(source, measuredPoint.station.station_id)" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
-                  <UButton :to="historyLink(source, measuredPoint.station.station_id)" :label="t('mapTool.openHistory')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                  <UButton :to="localePath(measurementsLink(source, measuredPoint.station.station_id))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                  <UButton :to="localePath(historyLink(source, measuredPoint.station.station_id))" :label="t('mapTool.openHistory')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
                 </div>
               </template>
               <p v-else-if="measured.status.value === 'pending' || measured.status.value === 'idle'" class="map-card-note" role="status">

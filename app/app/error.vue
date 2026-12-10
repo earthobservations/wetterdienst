@@ -9,6 +9,7 @@ import NuxtErrorPage from '#app/components/nuxt-error-page.vue'
 const props = defineProps<{ error: NuxtError }>()
 
 const { t, locale } = useI18n()
+const localePath = useAppLocalePath()
 const router = useRouter()
 
 const blank = useFrameBlank()
@@ -48,7 +49,8 @@ useHead(() => notFound.value && !blank.value
         {{ t('notFound.text') }}
       </p>
       <div class="flex flex-wrap items-center justify-center gap-3">
-        <UButton to="/" icon="i-ph-house" :label="t('notFound.home')" />
+        <!-- a full load, not a navigation of the app: the page that is sent for the address of the home page has the script of the head that takes a reader who picked a language to it (GH-4669), which a 404 has not -->
+        <UButton :to="localePath('/')" external icon="i-ph-house" :label="t('notFound.home')" />
         <UButton
           v-if="canGoBack"
           icon="i-ph-arrow-left"

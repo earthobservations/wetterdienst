@@ -373,7 +373,7 @@ what the answer is missing:
   stations and names the first ten, which `stations` carries; a station read so is not one `parameter-without-rows` or
   `station-without-rows` says the source holds nothing for. A 429 is never a fallback, it is a `ProviderRateLimitError`),
   `step-without-resolution` (stations left out of the list because the step they report at is one no
-  resolution of the network has (seen: 20 and 30 minutes, on some days 180 or 240): `eaufrance/hubeau`.
+  resolution of the network has (seen: 20 and 30 minutes): `eaufrance/hubeau`.
   The message gives how many, at which steps and names the first ten, which `stations` carries too.
   Every answer that selects stations tells it, whatever the resolution asked for, but one selected by
   `stations`, which is told only of the ids it asked for that were left out, with their steps; none is told
@@ -403,7 +403,8 @@ what the answer is missing:
   `station-codes-unavailable` (the stations of `imgw/meteorology` are listed without `short_code` because IMGW's
   `wykaz_stacji.csv` could not be read or is no longer the list; not for `synop`, which it picks the stations of),
   `other-window-left-out` (dates the
-  source has values for that the answer leaves out because they are of another series, see below),
+  answer leaves out because the source has values of them only in another series, or only one half of the window
+  they are built from, see below),
   `window-not-closed` (values of a window that had not closed when the request was served, see below),
   `source-data-left-out` (what an estimate by `interpolate` or `summarize` left out at the stations it read, see
   below), `station-without-rows` (ids of `stations` that returned no rows while others did, or, where another named station was
@@ -473,9 +474,12 @@ what the answer is missing:
     `file-skipped` (below): try again later for a failed download, a withdrawn file, a maintenance page or an empty
     directory; for a refused download (too large, too slow) or a file that would not parse, that retrying will not help
     and that it is worth reporting to the provider; both, grouped, where both occurred;
-  - dates of another series of the source (the case of `other-window-left-out`, counted in dates for each parameter):
-    the source holds values for them, nothing is missing there, and they are not read because a value of another
-    window would be wrong under the parameter's name;
+  - dates of another series of the source or of half a window (the case of
+    `other-window-left-out`, counted in dates for each parameter):
+    at `metno/frost` the source holds values for them, in another series, and they are not read because a value of
+    another window would be wrong under the parameter's name; at `metoffice/observation` the source has only one of
+    the two 12 hour windows the day is built from, so the day has no value to give. Nothing of it is a failure to
+    retry;
   - values of a window that had not closed yet (the case of `window-not-closed`, counted in values for each window:
     today, this month, this year): the day's, month's or year's value is partial and may still change, and the source
     does not mark it. They are not missing at the source and come back once the window has closed. An estimate cannot
@@ -497,16 +501,22 @@ what the answer is missing:
   `recorded_warnings()` gives it after `begin_response()`, as the REST API, the command line and the MCP tools do; the
   result of `interpolate()` and `summarize()` holds no warnings.
 
-  `other-window-left-out` says that the source holds values of a parameter on dates the answer has no row for, because
-  the values are of another series than the one the parameter is: `metno/frost` keeps two series of the daily and the
+  `other-window-left-out` says that the answer has no row for dates on which the source holds values of a parameter
+  that are not of the series the parameter is (or, at `metoffice/observation`, holds one half of the window only):
+  `metno/frost` keeps two series of the daily and the
   monthly precipitation sum, 06-06 UTC (the parameter) and 18-18 UTC, and a date that only the 18-18 series has would be
   a sum of another window under the parameter's name; it keeps two of the daily maximum and minimum temperature, 18-18
   UTC (the parameter) and the calendar day, and a date that only the calendar-day series has would be an extreme of
   another window; it keeps two of the daily and monthly mean temperature, the calendar day (the parameter) and 06-06
-  UTC, and a date that only the 06-06 series has would be a mean of another window. They are no missing data, so this is not
+  UTC, and a date that only the 06-06 series has would be a mean of another window. `metoffice/observation` tells it
+  for its daily `temperature_air_max_2m` and `temperature_air_min_2m`, which are the 24 hours ending 09Z on the
+  stamped day: a day for which the source has only one of the two 12 hour windows (21-09Z ending 09:00 on the day,
+  09-21Z ending 21:00 on the day before) and no 24 hour row ending 09:00 is left out, since one half would be an
+  extreme of another window; the source has no value of the other half, so there is nothing to retry. They are no
+  failure, so this is not
   `parameter-without-rows`, which is not told of a parameter this one names (a parameter asked for by its name, or any
   parameter of a dataset asked for whole). It carries `parameter` (`resolution/dataset/parameter`) and `stations` (the
-  first ten); its message gives the number of dates at each station and says which series was left out. One for each
+  first ten); its message gives the number of dates at each station and says why they were left out. One for each
   parameter and request. The dates beyond the window of the request are not counted.
 
   `window-not-closed` says that the source served values of a window that had not closed when the request was served,
@@ -603,7 +613,8 @@ what the answer is missing:
   station for (`unknown-station` names it), for a station `file-skipped`
   names (a file that serves every station is every station read's; a station the index says begins after the window
   was not read, is not `file-skipped`'s and is named by its reason), for one `skip_empty` dropped (`station-skipped`), or for one whose dates were
-  left out for another series (`other-window-left-out`: the source holds values of it, which that warning says);
+  left out for another series or a half window (`other-window-left-out`: what the source holds of it, which that
+  warning says);
   `parameter-ended` names a parameter, not a station, and does not keep a station from being named. It is raised
   once the walk has read every station, so a stream that the client stops, a walk that fails and a rank that ends
   early name none; a limit (`max_rows`, `max_stream_rows`) refuses the request before any station is read. A

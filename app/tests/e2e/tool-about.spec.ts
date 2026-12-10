@@ -24,7 +24,7 @@ const TOOLS = [
 
 for (const { path, picture } of TOOLS) {
   test(`${path}: the About panel has the intro${picture ? ', a picture with its credit' : ' and no picture'}, and asks nobody else for a file`, async ({ page, baseURL, context }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
     const requested: string[] = []
     page.on('request', request => requested.push(request.url()))
     await page.setViewportSize({ width: 1280, height: 900 })
@@ -80,7 +80,7 @@ for (const { path, picture } of TOOLS) {
 }
 
 test('the intro is in German for a reader of German, with the credit under the picture', async ({ page, baseURL, context }) => {
-  await context.addCookies([{ name: 'wd_lang', value: 'de', url: baseURL! }])
+  await context.addCookies([{ name: 'wd_lang_pick', value: 'de', url: baseURL! }])
   await page.setViewportSize({ width: 1280, height: 900 })
   await mockBackend(page, baseURL!)
   await page.goto('/kostra')
@@ -94,7 +94,7 @@ test('the intro is in German for a reader of German, with the credit under the p
 })
 
 test('the About page lists the credit of every picture, with the licence and the page of the file', async ({ page, baseURL, context }) => {
-  await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+  await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   await mockBackend(page, baseURL!)
   await page.goto('/about')
   const list = page.getByTestId('about-pictures')

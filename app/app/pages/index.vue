@@ -2,6 +2,7 @@
 import { TOOLS } from '~/utils/sections'
 
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 
 // The tools, as tiles (app/utils/sections.ts): the first thing the home page offers, beside
 // the sentence that says what the site is. Explorer is a first-class entry point here (not hidden behind an
@@ -139,7 +140,7 @@ const dataKinds = computed(() => [
         <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           <!-- five cards in two columns: the last stands alone in its row, so it is the width of the two, which reads as meant -->
           <li v-for="task in tasks" :key="task.key" class="sm:[&:last-child:nth-child(odd)]:col-span-2">
-            <NuxtLink :to="task.to" class="tool-card group">
+            <NuxtLink :to="localePath(task.to)" class="tool-card group">
               <ToolTile :tile="task.tile" :icon="task.icon" size="3rem" />
               <span class="tool-card-title">
                 {{ task.title }}
@@ -198,7 +199,7 @@ const dataKinds = computed(() => [
         </p>
         <ul v-else class="flex flex-wrap gap-2" data-testid="home-providers">
           <li v-for="provider in providers" :key="provider.key">
-            <NuxtLink :to="`/providers/${provider.key}`" class="chip">
+            <NuxtLink :to="localePath(`/providers/${provider.key}`)" class="chip">
               <span aria-hidden="true">{{ provider.flag }}</span>
               {{ provider.name }}
             </NuxtLink>
@@ -206,10 +207,10 @@ const dataKinds = computed(() => [
         </ul>
         <p class="text-sm text-muted mt-4">
           {{ t('home.dataProvidersDesc') }}
-          <NuxtLink to="/glossary" class="text-primary underline hover:no-underline">
+          <NuxtLink :to="localePath('/glossary')" class="text-primary underline hover:no-underline">
             {{ t('home.glossaryHint') }}
           </NuxtLink>{{ ' ' }}
-          <NuxtLink to="/providers" class="text-primary underline hover:no-underline">
+          <NuxtLink :to="localePath('/providers')" class="text-primary underline hover:no-underline">
             {{ t('home.providersLink') }}
           </NuxtLink>
         </p>
@@ -307,7 +308,7 @@ const dataKinds = computed(() => [
         </div>
         <!-- The project and the people behind it live on their own page, so the home page can stay about the data -->
         <UButton
-          to="/about"
+          :to="localePath('/about')"
           variant="link"
           icon="i-ph-info"
           trailing-icon="i-ph-arrow-right"

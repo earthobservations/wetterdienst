@@ -46,7 +46,7 @@ function entries(text: string): Entry[] {
 test.describe('the footer', () => {
   test('links the file, next to the privacy policy', async ({ page, context, baseURL }) => {
     // the label is in the language of the page, whatever the language of the browser
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
     await page.goto('/')
     await page.waitForLoadState('networkidle')
 

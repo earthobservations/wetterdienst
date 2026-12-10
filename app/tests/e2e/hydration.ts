@@ -1,4 +1,25 @@
 import type { test as base, Page } from '@playwright/test'
+import { DEFAULT_LOCALE, isLocaleCode, LANGUAGE_COOKIE, localeOf, LOCALES } from '../../shared/utils/locales'
+
+/**
+ * Waits until the page is in the language the browser's cookie remembers (GH-4669). A visitor who picked a language is taken from the URL with no prefix to
+ * the language's URL by a script of the head, before the app starts (`shared/utils/language-move.ts`), and a test that has set the cookie acts on the page after
+ * that, not on the English one it was sent: the URL names a language, or, where the page has no URL of each language (the documentation, the widget), `<html lang>`
+ * is the language's (the page around the documentation follows the pick once it is up). A page that is no page of the app is not moved, and is waited for ten
+ * seconds in vain: a test that opens one with a language cookie set pays for it.
+ *
+ * @param page The page that has been asked for
+ */
+async function languageSettled(page: Page): Promise<void> {
+  const cookie = (await page.context().cookies()).find(entry => entry.name === LANGUAGE_COOKIE)?.value
+  if (!isLocaleCode(cookie) || cookie === DEFAULT_LOCALE)
+    return
+  const codes = LOCALES.map(locale => locale.code).filter(code => code !== DEFAULT_LOCALE)
+  await page.waitForFunction(({ tag, codes }) => {
+    const path = location.pathname.toLowerCase()
+    return codes.some(code => path === `/${code}` || path.startsWith(`/${code}/`)) || document.documentElement.lang === tag
+  }, { tag: localeOf(cookie).tag, codes }, { timeout: 10_000 }).catch(() => {})
+}
 
 /**
  * Waits until the browser has taken the page over from the server's (GH-4668). The server's page is on the screen at once, with nothing in it yet
@@ -18,6 +39,8 @@ export async function hydrated(page: Page): Promise<void> {
     if (isApp && error instanceof Error && error.name === 'TimeoutError')
       throw error
   })
+  if (await page.evaluate(() => Boolean(document.getElementById('__nuxt'))).catch(() => false))
+    await languageSettled(page)
 }
 
 /**

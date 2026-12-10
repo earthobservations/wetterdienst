@@ -256,7 +256,7 @@ test.describe('stripes of GHCN daily read from the mirror of NOAA\'s data on AWS
     test(`say it in ${language} within the width of a phone`, async ({ page, context, baseURL }) => {
       const catalog = JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${language}.json`, import.meta.url)), 'utf8')) as { common: { fetch: string }, stripes: { mirrorNoteEnds: string } }
       const expected = catalog.stripes.mirrorNoteEnds.replace('{year}', '2024')
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.setViewportSize({ width: 320, height: 844 })
       await mirrorStub(page, baseURL)
       await page.goto('/stripes?kind=temperature&provider=noaa&network=ghcn&station=USW00094728')

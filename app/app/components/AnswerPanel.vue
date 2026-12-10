@@ -32,6 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:choice': [param: string, value: string], 'effective': [choices: Choices] }>()
 
 const { t, locale } = useI18n()
+const localePath = useAppLocalePath()
 const { place } = usePlace()
 const formatLanguage = useFormatLanguage()
 const { env, questionText } = useQuestions()
@@ -352,7 +353,7 @@ const onSelect = (param: string, event: Event) => onChoice(param, (event.target 
 
         <ul v-if="view?.list" class="grid gap-2 sm:grid-cols-2" :data-testid="view.list.testId">
           <li v-for="item in view.list.items" :key="item.key">
-            <NuxtLink :to="item.to" class="answer-source">
+            <NuxtLink :to="localePath(item.to)" class="answer-source">
               <span class="text-xl leading-none" aria-hidden="true">{{ item.mark }}</span>
               <span class="min-w-0 flex-1">
                 <span class="block font-semibold text-highlighted">{{ item.title }}</span>
@@ -400,7 +401,7 @@ const onSelect = (param: string, event: Event) => onChoice(param, (event.target 
     <!-- into the tool that holds the data, with the tool's tile: the colour says which tool it is -->
     <ul v-if="actions.length && status !== 'loading' && status !== 'far'" class="mt-6 flex flex-wrap gap-2" :aria-label="t('ask.leadsTo')" data-testid="answer-actions">
       <li v-for="action in actions" :key="action.key">
-        <NuxtLink :to="action.to" class="answer-action">
+        <NuxtLink :to="localePath(action.to)" class="answer-action">
           <ToolTile v-if="toolOf(action)" :tile="toolOf(action)!.tile" :icon="toolOf(action)!.icon" size="1.75rem" />
           <UIcon v-else name="i-ph-code" class="size-5 shrink-0 text-toned" />
           <span>{{ action.label }}</span>

@@ -320,11 +320,12 @@ test.describe('Privacy Policy Page', () => {
     await expect(page.getByText('Hetzner').first()).toBeVisible()
   })
 
-  test('should be German with a German browser and English with an English one', async ({ browser }) => {
-    for (const [locale, heading] of [['de-DE', 'Datenschutzerklärung'], ['en-GB', 'Privacy policy']] as const) {
+  test('should be German at its German address and English at the one with no prefix, whatever language the browser asks for', async ({ browser }) => {
+    // the language is the URL's, not the browser's (GH-4669)
+    for (const [locale, path, heading] of [['de-DE', '/de/datenschutz', 'Datenschutzerklärung'], ['en-GB', '/datenschutz', 'Privacy policy'], ['de-DE', '/datenschutz', 'Privacy policy']] as const) {
       const context = await browser.newContext({ locale })
       const page = await context.newPage()
-      await page.goto('/datenschutz')
+      await page.goto(path)
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
       await context.close()

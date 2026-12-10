@@ -1,57 +1,118 @@
 import { describe, expect, it } from 'vitest'
-import { acceptLanguageToRenderFor, NO_HEADER_LOCALE, parseAcceptLanguage, pickLocale, pickRequestLocale } from '../../shared/utils/language'
-import { DEFAULT_LOCALE, isLocaleCode, LANGUAGE_COOKIE, LOCALES } from '../../shared/utils/locales'
+import { pickLocale } from '../../shared/utils/language'
+import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LEGACY_LANGUAGE_COOKIE, LOCALES, localizedPath, scrollsBetween, splitLocalePath } from '../../shared/utils/locales'
 
-// The language the app opens in (GH-4106), which the server writes the head of the shell in. The rule is the one
-// `@nuxtjs/i18n` applies in the browser (nuxt.config.ts `detectBrowserLanguage`): the `wd_lang` cookie if it names a
-// locale, else the browser's first language that a locale matches, else German. `tests/e2e/seo-language.spec.ts`
-// holds the server's answer to the page's, in a browser; this pins the rule and the header's reading.
+// The language of the URLs (GH-4669). English has no prefix and the other ten languages have one; the language of a page is the language of its URL, never
+// one the browser asks for. `pickLocale` is left for the widget, which has no prefix and no chrome of the visitor's own: the remembered pick, else the
+// browser's language. `tests/e2e/locale-urls.spec.ts` drives the URLs in a browser.
 
-describe('the languages of an Accept-Language header', () => {
-  it('are listed by weight, then by position', () => {
-    expect(parseAcceptLanguage('en-GB,en;q=0.9,de;q=0.8')).toEqual(['en-GB', 'en', 'de'])
-    expect(parseAcceptLanguage('de;q=0.5, fr;q=0.9, en')).toEqual(['en', 'fr', 'de'])
-    expect(parseAcceptLanguage('de;q=0.9, fr;q=0.9')).toEqual(['de', 'fr'])
+describe('the language of the URLs with no prefix', () => {
+  it('is English, which is the x-default of every page', () => {
+    expect(DEFAULT_LOCALE).toBe('en')
   })
 
-  it('leave out a language of weight 0, the wildcard and what is empty', () => {
-    expect(parseAcceptLanguage('en;q=0, de')).toEqual(['de'])
-    expect(parseAcceptLanguage('*')).toEqual([])
-    expect(parseAcceptLanguage('')).toEqual([])
-    expect(parseAcceptLanguage(undefined)).toEqual([])
-    expect(parseAcceptLanguage(',,de,')).toEqual(['de'])
+  it('has a prefix for each of the other languages, which is the code of the cookie', () => {
+    expect(LOCALES.map(locale => locale.code).filter(code => code !== DEFAULT_LOCALE)).toHaveLength(10)
+    // a new name: the cookie the module wrote for every visitor (`wd_lang`) was a guess, and is no pick
+    expect(LANGUAGE_COOKIE).toBe('wd_lang_pick')
+    expect(LEGACY_LANGUAGE_COOKIE).toBe('wd_lang')
+    expect(LANGUAGE_COOKIE).not.toBe(LEGACY_LANGUAGE_COOKIE)
+  })
+
+  it('has a language tag that tells the languages apart, for `lang` and `hreflang`', () => {
+    const tags = LOCALES.map(locale => locale.tag)
+    expect(new Set(tags).size).toBe(tags.length)
+    // Hamburgisch is Low German, not a region of German
+    expect(LOCALES.find(locale => locale.code === 'de-hh')?.tag).toBe('nds')
+    expect(LOCALES.find(locale => locale.code === 'de-hh')?.ogLocale).toBe('nds_DE')
+    for (const locale of LOCALES)
+      expect(locale.ogLocale, locale.code).toMatch(/^[a-z]{2,3}_[A-Z]{2}$/)
   })
 })
 
-describe('the language the app opens in', () => {
-  it('is German for a browser with no language at all, which is the app\'s fallback', () => {
-    expect(pickLocale(undefined, parseAcceptLanguage(undefined))).toBe('de')
-    expect(DEFAULT_LOCALE).toBe('de')
+describe('the language a path names', () => {
+  it('is the prefix of the path, and the page without it', () => {
+    expect(splitLocalePath('/de/about')).toEqual({ locale: 'de', path: '/about' })
+    expect(splitLocalePath('/de-hh/providers/dwd')).toEqual({ locale: 'de-hh', path: '/providers/dwd' })
+    expect(splitLocalePath('/fr')).toEqual({ locale: 'fr', path: '/' })
+    expect(splitLocalePath('/fr/')).toEqual({ locale: 'fr', path: '/' })
+    expect(splitLocalePath('/pl?ask=rain')).toEqual({ locale: 'pl', path: '/?ask=rain' })
+    expect(splitLocalePath('/cs/explorer?mode=station#top')).toEqual({ locale: 'cs', path: '/explorer?mode=station#top' })
+  })
+
+  it('is English for a path with no prefix, and for English\'s own, which is no page', () => {
+    expect(splitLocalePath('/about')).toEqual({ locale: 'en', path: '/about' })
+    expect(splitLocalePath('/')).toEqual({ locale: 'en', path: '/' })
+    expect(splitLocalePath('/en/about')).toEqual({ locale: 'en', path: '/en/about' })
+  })
+
+  it('takes only a whole segment that names a language', () => {
+    expect(splitLocalePath('/deutsch')).toEqual({ locale: 'en', path: '/deutsch' })
+    expect(splitLocalePath('/de-x/about')).toEqual({ locale: 'en', path: '/de-x/about' })
+    expect(splitLocalePath('/dex')).toEqual({ locale: 'en', path: '/dex' })
+    expect(splitLocalePath('/docs/de/x')).toEqual({ locale: 'en', path: '/docs/de/x' })
+  })
+
+  it('reads the prefix as the router does, in any case', () => {
+    expect(splitLocalePath('/DE/about')).toEqual({ locale: 'de', path: '/about' })
+  })
+
+  it('is written back by `localizedPath`', () => {
+    for (const { code } of LOCALES) {
+      for (const path of ['/', '/about', '/providers/dwd', '/explorer?mode=station#x', '/?ask=rain'])
+        expect(splitLocalePath(localizedPath(code, path)), `${code} ${path}`).toEqual({ locale: code, path })
+    }
+    expect(localizedPath('de', '/about')).toBe('/de/about')
+    expect(localizedPath('de', '/')).toBe('/de')
+    expect(localizedPath('de', '/?ask=rain')).toBe('/de?ask=rain')
+    expect(localizedPath('en', '/about')).toBe('/about')
+    expect(localizedPath('en', '/')).toBe('/')
+  })
+})
+
+describe('the pages that have a URL for each language', () => {
+  it('are all but the documentation and the widget', () => {
+    expect(isLocalizedPath('/about')).toBe(true)
+    expect(isLocalizedPath('/')).toBe(true)
+    expect(isLocalizedPath('/providers/dwd')).toBe(true)
+    expect(isLocalizedPath('/api')).toBe(true)
+    expect(isLocalizedPath('/docs')).toBe(false)
+    expect(isLocalizedPath('/docs/usage/python-api')).toBe(false)
+    expect(isLocalizedPath('/docs?x=1')).toBe(false)
+    expect(isLocalizedPath('/widget')).toBe(false)
+    expect(isLocalizedPath('/widget?station=10381&theme=dark')).toBe(false)
+    expect(isLocalizedPath('/documents')).toBe(true)
+    // the router takes `/Docs` for `/docs`
+    expect(isLocalizedPath('/Docs/usage')).toBe(false)
+    expect(isLocalizedPath('/WIDGET')).toBe(false)
+  })
+})
+
+describe('the language of a page that has no prefix and none of its own, the widget\'s', () => {
+  it('is English for a browser with no language at all', () => {
+    expect(pickLocale(undefined, [])).toBe('en')
   })
 
   it('is the first language of the browser that the app has', () => {
-    expect(pickLocale(undefined, parseAcceptLanguage('en-US,en;q=0.9'))).toBe('en')
-    expect(pickLocale(undefined, parseAcceptLanguage('de-AT,de;q=0.9'))).toBe('de')
-    expect(pickLocale(undefined, parseAcceptLanguage('fr-CH, de;q=0.8'))).toBe('fr')
-    expect(pickLocale(undefined, parseAcceptLanguage('pt-BR,pt;q=0.9,en-US;q=0.8'))).toBe('en')
-    expect(pickLocale(undefined, parseAcceptLanguage('en;q=0.9,de;q=0.5'))).toBe('en')
-    expect(pickLocale(undefined, parseAcceptLanguage('de;q=0.9'))).toBe('de')
+    expect(pickLocale(undefined, ['en-US', 'en'])).toBe('en')
+    expect(pickLocale(undefined, ['de-AT', 'de'])).toBe('de')
+    expect(pickLocale(undefined, ['fr-CH', 'de'])).toBe('fr')
+    expect(pickLocale(undefined, ['pt-BR', 'pt', 'de-DE'])).toBe('de')
   })
 
-  it('is German for languages the app has none of', () => {
-    expect(pickLocale(undefined, parseAcceptLanguage('pt-BR,zh-Hans-CN;q=0.8'))).toBe('de')
+  it('is English for languages the app has none of', () => {
+    expect(pickLocale(undefined, ['pt-BR', 'zh-Hans-CN'])).toBe('en')
   })
 
   it('is the language of the cookie over the browser\'s', () => {
     expect(pickLocale('fr', ['en-US'])).toBe('fr')
     expect(pickLocale('de-hh', ['en-US'])).toBe('de-hh')
-    expect(pickLocale('en', [])).toBe('en')
+    expect(pickLocale('en', ['de'])).toBe('en')
   })
 
-  it('ignores a cookie that names no locale of the app, as the module does', () => {
-    expect(pickLocale('xx', ['en-US'])).toBe('en')
+  it('ignores a cookie that names no locale of the app', () => {
+    expect(pickLocale('xx', ['fr'])).toBe('fr')
     expect(pickLocale('', ['fr'])).toBe('fr')
-    // the module takes the code as it is written
     expect(pickLocale('EN', ['fr'])).toBe('fr')
   })
 
@@ -60,69 +121,57 @@ describe('the language the app opens in', () => {
     expect(pickLocale(undefined, ['de-hh'])).toBe('de')
   })
 
+  it.each([
+    ['en', 'en'],
+    ['en-US', 'en'],
+    ['en-GB', 'en'],
+    ['de', 'de'],
+    ['de-DE', 'de'],
+    ['de-AT', 'de'],
+    ['de-CH', 'de'],
+    ['fr-CH', 'fr'],
+    ['es-MX', 'es'],
+    ['pl-PL', 'pl'],
+    ['cs', 'cs'],
+    ['da-DK', 'da'],
+    ['nl-BE', 'nl'],
+    ['lb', 'lb'],
+    ['it-CH', 'it'],
+    ['DE-at', 'de'],
+    ['EN-gb', 'en'],
+  ])('matches the tag %s of a browser to %s, region tags no locale spells out included', (tag, expected) => {
+    expect(pickLocale(undefined, [tag])).toBe(expected)
+  })
+
+  it('keeps the browser\'s order between the languages it lists', () => {
+    expect(pickLocale(undefined, ['pt-BR', 'fr-CA', 'en'])).toBe('fr')
+    expect(pickLocale(undefined, ['de-AT', 'en-GB'])).toBe('de')
+    expect(pickLocale(undefined, ['en-GB', 'de-AT'])).toBe('en')
+  })
+
   it('has a code of the table for every answer', () => {
     for (const { code } of LOCALES)
       expect(isLocaleCode(pickLocale(code, []))).toBe(true)
-    expect(LANGUAGE_COOKIE).toBe('wd_lang')
   })
 })
 
-describe('the language the server writes the head in', () => {
-  it('is English for a request with no header, as a crawler sends (deliberate: its rendered page is English)', () => {
-    expect(NO_HEADER_LOCALE).toBe('en')
-    expect(pickRequestLocale(undefined, undefined)).toBe('en')
-    expect(pickRequestLocale(undefined, '')).toBe('en')
-    expect(pickRequestLocale(undefined, '  ')).toBe('en')
+describe('whether going from one address to another scrolls', () => {
+  const page = (path: string, hash = '', matched = [{}]) => ({ path, hash, matched })
+
+  it('keeps the place between two languages of a page, with the anchor the page already has', () => {
+    expect(scrollsBetween(page('/de/methods'), page('/methods'))).toBe(false)
+    expect(scrollsBetween(page('/fr/methods', '#work-a'), page('/methods', '#work-a'))).toBe(false)
+    expect(scrollsBetween(page('/methods'), page('/de/methods', '#work-a'))).toBe(false)
   })
 
-  it('is German for a header that names no language the app has, as the app falls back', () => {
-    expect(pickRequestLocale(undefined, 'pt-BR,pt;q=0.9')).toBe('de')
-    expect(pickRequestLocale(undefined, '*')).toBe('de')
+  it('scrolls to an anchor that is new, in the same page or another language of it', () => {
+    expect(scrollsBetween(page('/de/about', '#people'), page('/about'))).toBe(true)
+    expect(scrollsBetween(page('/methods', '#work-b'), page('/methods', '#work-a'))).toBe(true)
   })
 
-  it('is the app\'s answer for a header that names a language', () => {
-    expect(pickRequestLocale(undefined, 'de')).toBe('de')
-    expect(pickRequestLocale(undefined, 'en-GB,en;q=0.9,de;q=0.8')).toBe('en')
-    expect(pickRequestLocale(undefined, 'fr-CH,de;q=0.8')).toBe('fr')
-  })
-
-  it('is the language of the cookie over both', () => {
-    expect(pickRequestLocale('de', undefined)).toBe('de')
-    expect(pickRequestLocale('fr', 'pt-BR')).toBe('fr')
-    expect(pickRequestLocale('xx', undefined)).toBe('en')
-    expect(pickRequestLocale('xx', 'pt-BR')).toBe('de')
-  })
-})
-
-describe('the Accept-Language a page is rendered for (GH-4668)', () => {
-  it('is English for a request with neither a cookie that names a locale nor a header, which is what the head says for it', () => {
-    expect(acceptLanguageToRenderFor(undefined, undefined)).toBe(NO_HEADER_LOCALE)
-    expect(acceptLanguageToRenderFor(undefined, '')).toBe(NO_HEADER_LOCALE)
-    expect(acceptLanguageToRenderFor(undefined, '  ')).toBe(NO_HEADER_LOCALE)
-    expect(acceptLanguageToRenderFor('xx', undefined)).toBe(NO_HEADER_LOCALE)
-  })
-
-  it('leaves a request as it is where the module reads what the head reads: a list in order, a cookie it reads first', () => {
-    expect(acceptLanguageToRenderFor(undefined, 'de-DE,de')).toBeUndefined()
-    // the weights are read by the head and not by the module: the order of a browser's header is the order of its weights, and is written without them
-    expect(acceptLanguageToRenderFor(undefined, 'de-DE,de;q=0.9')).toBe('de-DE,de')
-    expect(acceptLanguageToRenderFor(undefined, 'pt-BR')).toBeUndefined()
-    expect(acceptLanguageToRenderFor(undefined, 'en-GB,en')).toBeUndefined()
-    expect(acceptLanguageToRenderFor('de', undefined)).toBeUndefined()
-    expect(acceptLanguageToRenderFor('fr', 'pt-BR')).toBeUndefined()
-  })
-
-  it('makes the module choose what the head says: the header it asks for is the language the head is written in', () => {
-    for (const [cookie, header] of [[undefined, undefined], [undefined, ''], ['xx', undefined]] as const) {
-      const given = acceptLanguageToRenderFor(cookie, header)
-      expect(pickLocale(cookie, parseAcceptLanguage(given))).toBe(pickRequestLocale(cookie, header))
-    }
-    // a header the module and the head read differently (weights, a language of weight 0, spaces) is given the order the head reads
-    for (const header of ['fr;q=0,en', 'en;q=0.1,de;q=0.9', 'xx, en', 'pt-BR;q=0.2, fr-CH;q=0.9', '*', 'fr;q=0', 'fr;q=0, *', 'en;q=0,de;q=0']) {
-      // as the plugin applies it (a value that is there replaces the header), and as the module reads it: in the order written, weights ignored, `*` no language
-      const given = acceptLanguageToRenderFor(undefined, header) || header
-      const read = given.split(',').map(part => part.split(';')[0]!).filter(tag => tag !== '' && tag !== '*')
-      expect(pickLocale(undefined, read), header).toBe(pickRequestLocale(undefined, header))
-    }
+  it('scrolls to another page, and for the first page, as ever', () => {
+    expect(scrollsBetween(page('/de/about'), page('/support'))).toBe(true)
+    expect(scrollsBetween(page('/about'), page('/de/support'))).toBe(true)
+    expect(scrollsBetween(page('/de'), page('/', '', []))).toBe(true)
   })
 })

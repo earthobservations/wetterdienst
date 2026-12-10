@@ -61,7 +61,7 @@ test.describe('the SQL panel', () => {
     const origin = new URL(baseURL!).origin
     const seen = watch(page, origin)
     // the panel's texts are looked for in English
-    await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: origin }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: origin }])
     const workers: string[] = []
     page.on('worker', worker => workers.push(worker.url()))
     await mockBackend(page, baseURL!)

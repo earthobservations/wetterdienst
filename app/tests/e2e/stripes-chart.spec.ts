@@ -831,7 +831,7 @@ test.describe('the stripes as bars', () => {
   for (const language of ['fr', 'cs', 'de', 'nl', 'pl', 'it', 'lb', 'de-hh'] as const) {
     test(`has a switch that fits the chart's block in ${language}, in a 320 px window`, async ({ page, baseURL, context }) => {
       const catalog = JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${language}.json`, import.meta.url)), 'utf-8'))
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.setViewportSize({ width: 320, height: 844 })
       await mockBackend(page, baseURL!)
       await page.goto(`${PATH}&variant=bars_scale`)
@@ -994,7 +994,7 @@ test.describe('the switch of the four views at 320 px', () => {
   for (const language of ['en', 'de', 'de-hh', 'fr', 'es', 'it', 'nl', 'pl', 'cs', 'da', 'lb'] as const) {
     test(`fits its segments with a margin, and keeps 44 px targets and its keys, in ${language}`, async ({ page, baseURL, context }) => {
       const catalog = JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${language}.json`, import.meta.url)), 'utf-8'))
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.setViewportSize({ width: 320, height: 844 })
       await mockBackend(page, baseURL!)
       await page.goto(`${PATH}&variant=bars_scale`)

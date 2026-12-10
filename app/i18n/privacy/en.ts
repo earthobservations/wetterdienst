@@ -9,7 +9,7 @@ import type { PrivacyPolicy } from './de'
 
 export const privacy: PrivacyPolicy = {
   title: 'Privacy policy',
-  updated: 'Last updated: 4 December 2026',
+  updated: 'Last updated: 10 December 2026',
   binding: 'This is a translation. The German version (Datenschutzerklärung) is the legally binding one.',
   intro: 'This policy describes which personal data is processed when you visit wetterdienst.eobs.org and when you use the REST API and the MCP server of Wetterdienst. There are no user accounts, no registration, no analytics or tracking services and no advertising.',
   controller: {
@@ -24,7 +24,7 @@ export const privacy: PrivacyPolicy = {
       icon: 'i-ph-hard-drives',
       title: 'Hosting and processing on behalf of the controller',
       paragraphs: [
-        'The service consists of two applications: the backend (REST API and MCP server, https://wetterdienst-backend.eobs.org) and this web app (https://wetterdienst.eobs.org). The web app\'s server forwards requests to /api and /mcp to the backend.',
+        'The service consists of two applications: the backend (REST API and MCP server) and this web app (https://wetterdienst.eobs.org). The backend has no public address of its own; the web app\'s server forwards requests to /api and /mcp to it within the server\'s internal network.',
         'Both run on servers of Hetzner Online GmbH (Industriestr. 25, 91710 Gunzenhausen) in Germany. Hetzner processes data as a processor on behalf of the controller under a data processing agreement (Art. 28 GDPR). The applications are deployed with the self-hosted software Coolify; it is not a third party.',
       ],
     },
@@ -33,7 +33,7 @@ export const privacy: PrivacyPolicy = {
       icon: 'i-ph-notebook',
       title: 'Log data',
       paragraphs: [
-        'The backend writes one line per request to its container log. It contains the request line with the full URL including the query string, and a timestamp. The query string holds what the request asks for, such as provider, parameters, station IDs and coordinates. The client address shown there is the internal address of the reverse proxy in front of it, not the visitor\'s.',
+        'The backend writes one line per request to its container log. It contains the request line with the full URL including the query string, and a timestamp. The query string holds what the request asks for, such as provider, parameters, station IDs and coordinates. The client address shown there is the internal address of the web app\'s server, which forwards the request, not the visitor\'s.',
         'The reverse proxy (Traefik) keeps no access log. The web app\'s server writes next to no logs. Logs are not exported to third parties, and there is no analytics software and no analysis of traffic.',
         'To protect against overload, the web app\'s server counts requests to the data endpoints per client address in memory only, for a short window (five minutes by default). The counters are neither stored nor logged.',
         'No fixed retention period is configured. The size of the container log is capped (at most three files of 10 MB per container); when the cap is reached, the oldest lines are overwritten. How long a line is kept therefore depends on traffic. At the latest, the log is deleted when the container is replaced at the next deployment (for example with every release).',
@@ -49,7 +49,7 @@ export const privacy: PrivacyPolicy = {
         'The cookie and local storage are necessary for the web app to work (the language, colour scheme and display you choose, and the places you save) and are set without your consent (Section 25(2) no. 2 TDDDG). Where personal data is processed in the process, the legal basis is Art. 6(1)(f) GDPR. The entry localStorage wd-location is the exception: it is set only if you tick "Remember my position in this browser" next to "Use my location", and it is based on your consent (Section 25(1) TDDDG; see "Location").',
       ],
       items: [
-        'Cookie wd_lang: stores the language of the interface. Lifetime 365 days, path /, SameSite=Lax.',
+        'Cookie wd_lang_pick: stores the language of the interface. Lifetime 365 days, path /, SameSite=Lax.',
         'localStorage wd_settings: your display settings (parameter names, units, the display of the climate stripes and which tools are in the tab bar of the phone layout).',
         'localStorage meteogram.view: whether the meteogram is shown as a chart, in its compact view or as a table. A value stored earlier under meteogram.compact is taken over once and deleted.',
         'localStorage wd-station-picker: whether the station picker in the explorer, the history, the forecast and the climate stripes shows the list or the map (for each tool separately).',

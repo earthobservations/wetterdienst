@@ -47,6 +47,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const { position, failure, busy, remember, notKept, notKeptCount, withdrawn, remembered, locate, rememberPosition, forget } = useMyLocation()
 
 /** The box and its note: a position is in hand and nothing is stored */
@@ -174,7 +175,7 @@ watch(remembered, (now) => {
       />
       <p :id="noteId" class="text-xs text-gray-600 dark:text-gray-400" data-testid="use-my-location-note">
         {{ t(use === 'radar' ? 'location.noteRadar' : use === 'kostra' ? 'location.noteKostra' : 'location.note') }}
-        <NuxtLink to="/datenschutz#location" target="_blank" class="text-primary-700 dark:text-primary-500 underline hover:no-underline" data-testid="use-my-location-privacy">
+        <NuxtLink :to="localePath('/datenschutz#location')" target="_blank" class="text-primary-700 dark:text-primary-500 underline hover:no-underline" data-testid="use-my-location-privacy">
           {{ t('location.privacyLink') }}
         </NuxtLink>
       </p>

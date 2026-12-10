@@ -53,7 +53,7 @@ async function open(page: Page, baseURL: string, path = '/query', handlers: Hand
       seen.policy.push(message.text())
   })
   const defaults = defaultHandlers()
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   await mockBackend(page, baseURL, {
     // two stations, three days each: the means are 11 and 22
     values: (url) => {
@@ -551,7 +551,7 @@ test.describe('the query page on a phone', () => {
 
 test.describe('the navigation', () => {
   test('lists the query among the tools and opens it from the home page', async ({ page, baseURL }) => {
-    await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
     await mockBackend(page, baseURL!)
     await page.goto('/')
     await page.getByRole('main').getByRole('link', { name: new RegExp(en.queryPage.title) }).first().click()

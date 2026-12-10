@@ -18,7 +18,7 @@ const PARAMETERS = 'temperature_air_mean_2m,precipitation_height'
 const path = (stations: string) => `/explorer?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=${PARAMETERS}&mode=station&stations=${stations}`
 
 async function showDetails(page: Page, baseURL: string, stations: string, language = 'en') {
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   await mockBackend(page, baseURL)
   await page.goto(path(stations))
   const messages = language === 'de' ? de : en

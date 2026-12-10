@@ -44,6 +44,21 @@ export default defineConfig({
           // waits on a condition (`vi.waitFor`), not on this. The unit project keeps the default.
           testTimeout: 15_000,
           hookTimeout: 30_000,
+          // The components and pages of these tests choose their language with `setLocale(code)` and mount (`mountSuspended` replaces the route with `/`). With a URL for each
+          // language (GH-4669) the language is the URL's, so the mount would take every test back to English; the URLs are held by their own project, `nuxt-urls`.
+          environmentOptions: { nuxt: { overrides: { i18n: { strategy: 'no_prefix' } } } },
+        },
+      }),
+      await defineVitestProject({
+        test: {
+          name: 'nuxt-urls',
+          include: ['tests/nuxt-urls/**/*.{test,spec}.ts'],
+          environment: 'nuxt',
+          // the settings of the project above, with the strategy of the app's own configuration: a URL for each language (GH-4669)
+          setupFiles: ['tests/setup/storage.ts'],
+          expect: { requireAssertions: true },
+          testTimeout: 15_000,
+          hookTimeout: 30_000,
         },
       }),
     ],

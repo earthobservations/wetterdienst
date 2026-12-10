@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test'
+import type { LocaleCode } from '../../shared/utils/locales'
 import type { Asked } from './accessibility/ask-backend'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { DateTime } from 'luxon'
 import { defaultSeason } from '../../app/utils/answers'
+import { localizedPath } from '../../shared/utils/locales'
 import { askHandlers, lastSummerYear } from './accessibility/ask-backend'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
@@ -22,7 +24,7 @@ const de = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/de.
 
 async function home(page: Page, baseURL: string, path = '/', language = 'en') {
   const asked: Asked[] = []
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   const backend = await mockBackend(page, baseURL, askHandlers(asked))
   await page.addInitScript(() => {
     try {
@@ -34,7 +36,7 @@ async function home(page: Page, baseURL: string, path = '/', language = 'en') {
   // one of the app, as a reader does, and the browser asks for them
   if (new URL(path, 'http://x').pathname === '/') {
     await page.goto('/about')
-    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), path)
+    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), localizedPath(language as LocaleCode, path))
   }
   else {
     await page.goto(path)
@@ -335,7 +337,7 @@ test.describe('the explanation under an answer (GH-3764)', () => {
     await expect(page.getByTestId('explanation-button')).toHaveText(de.ask.explain.button)
     await expect(page.getByTestId('explanation-numbers')).toContainText('Vorhersagepunkt')
     await expect(page.getByTestId('explanation-note')).toHaveCount(0)
-    await page.context().addCookies([{ name: 'wd_lang', value: 'fr', url: baseURL! }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'fr', url: baseURL! }])
     await page.goto('/?ask=rain')
     await page.getByTestId('explanation-button').click()
     // a language with no text of its own: the note, and the text in English, marked as such

@@ -30,7 +30,7 @@ const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.
 const PAGE_OFFSET = 240
 
 async function home(page: Page, baseURL: string) {
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   // the place dialog lists the stations of a name: eight, so that its list is the one that overflows
   const handlers = askHandlers()
   const stations = Array.from({ length: 8 }, (_, index) => ({ ...STATIONS[index % STATIONS.length]!, station_id: `9000${index}`, name: `Teststation ${index + 1}` }))

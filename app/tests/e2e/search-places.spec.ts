@@ -28,7 +28,7 @@ async function asked(prefix: string): Promise<PhotonRequest[]> {
 const fresh = (text: string) => `${text} ${Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('')}`
 
 async function openSearch(page: Page, baseURL: string, language = 'en') {
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   // the places are the real route's: the stand-in for the backend lets that one request through to the app's server
   await mockBackend(page, baseURL, { '_search/places': async (_url, route) => (await route.fetch()).json() })
   await page.goto('/')
@@ -103,8 +103,9 @@ test.describe('the places of the search', () => {
     const [request] = await asked(text)
     expect(new URL(request!.url, 'http://x').searchParams.get('lang')).toBe('de')
     // a language Photon has none of is asked for in English
-    await page.context().addCookies([{ name: 'wd_lang', value: 'cs', url: baseURL! }])
-    await page.reload()
+    // (the address with no prefix: the page at `/de` is German whatever the cookie says)
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'cs', url: baseURL! }])
+    await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('combobox')).toBeFocused()
@@ -157,7 +158,7 @@ test.describe('the places of the search', () => {
   })
 
   test('are shown no group where the operator has switched the search of places off (the server says so), and are not asked for again', async ({ page, baseURL }) => {
-    await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
     let requests = 0
     await mockBackend(page, baseURL!, {
       '_search/places': (url) => {
@@ -179,7 +180,7 @@ test.describe('the places of the search', () => {
   })
 
   test('are a problem the palette says in its live region where the server cannot ask Photon, and leave the rest of the search', async ({ page, baseURL }) => {
-    await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
     await mockBackend(page, baseURL!, {
       '_search/places': () => new ApiFailure(503, 'busy', { type: 'urn:wetterdienst:problem:places-busy', title: 'Service Unavailable', status: 503 }),
     })
