@@ -16,6 +16,14 @@ Types of changes:
 
 ## [Unreleased]
 
+### Added
+
+- `[Query]` The editor also offers the WMO, WIGOS and ICAO ids of the stations inside
+  `wmo_id = '…'`, `wigos_id = '…'` and `icao_id = '…'` (and `<>`, `!=`, `LIKE`, `IN (…`, with a
+  table alias), from the same station lists as the names, each with the station's name on the
+  right. Only a station whose list fills the id has one to offer, and an id that two stations
+  share is listed once, with both names. (GH-4711)
+
 ### Changed
 
 - `[Pages]` The server sends the pages as finished HTML, not an empty shell, so a search engine
