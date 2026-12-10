@@ -71,7 +71,7 @@ LONG_LANGUAGES.forEach((language) => {
   test.describe(`${language}`, () => {
     for (const path of PAGES) {
       test(`${path} fits at ${VIEWPORTS.map(viewport => `${viewport.width}px`).join(' and ')}`, async ({ page, context, baseURL }) => {
-        await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+        await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
         await page.setViewportSize({ width: VIEWPORTS[0]!.width, height: VIEWPORTS[0]!.height })
         await page.goto(path)
         await page.waitForLoadState('load')
@@ -157,7 +157,7 @@ async function settle(page: Page) {
 for (const language of OTHER_LANGUAGES) {
   for (const path of REFLOW_PAGES) {
     test(`${path} in ${language} does not scroll or clip sideways at 320px`, async ({ page, context, baseURL }) => {
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.setViewportSize({ width: 320, height: 844 })
       await page.goto(path)
       await expect(page.locator('h1').first()).toBeVisible({ timeout: 30_000 })
@@ -224,7 +224,7 @@ for (const language of ['en', ...LONG_LANGUAGES]) {
   ]) {
     test(`/explorer with ${name} in ${language} does not scroll or clip sideways at 320px`, async ({ page, context, baseURL }) => {
       await mockBackend(page, baseURL!, handlers)
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.setViewportSize({ width: 320, height: 844 })
       await page.goto(path)
       await expect(page.getByText('Donaueschingen').first()).toBeVisible({ timeout: 30_000 })
@@ -261,7 +261,7 @@ for (const language of ['en', ...LONG_LANGUAGES]) {
 for (const language of ['pl', 'cs', 'fr', 'lb']) {
   test(`/explorer at 1152px has the lead time row inside its card in ${language}`, async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!, withDmo())
-    await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
     await page.setViewportSize({ width: 1152, height: 900 })
     await page.goto(EXPLORER_WITH_LEAD_TIME)
     const card = page.getByTestId('lead-time')
@@ -281,7 +281,7 @@ for (const language of ['pl', 'cs', 'fr', 'lb']) {
 // "Systémový") were cut where the buttons were as wide as each other and no wider than the row allowed
 for (const language of ['pl', 'cs']) {
   test(`/settings in ${language} shows the theme buttons in full at 390px`, async ({ page, context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/settings')
     await expect(page.locator('h1').first()).toBeVisible({ timeout: 30_000 })
@@ -305,7 +305,7 @@ LONG_LANGUAGES.forEach((language) => {
   for (const path of PICKER_PAGES) {
     test(`the station picker's map and toggle on ${path.split('?')[0]} in ${language} fit at 320px`, async ({ page, context, baseURL }) => {
       await mockBackend(page, baseURL!)
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.addInitScript(() => localStorage.setItem('wd-station-picker', JSON.stringify({ explorer: 'map', stripes: 'map', forecast: 'map' })))
       await page.setViewportSize({ width: 320, height: 844 })
       await page.goto(path)
@@ -350,7 +350,7 @@ LONG_LANGUAGES.forEach((language) => {
   for (const { view, ready } of METEOGRAM_VIEWS) {
     test(`the forecast's ${view} view in ${language} fits at ${VIEWPORTS.map(viewport => `${viewport.width}px`).join(' and ')}`, async ({ page, context, baseURL }) => {
       await mockBackend(page, baseURL!)
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.setViewportSize({ width: VIEWPORTS[0]!.width, height: VIEWPORTS[0]!.height })
       await page.goto(`/meteogram?station=01001&view=${view}`)
       await expect(page.locator(ready).first()).toBeVisible({ timeout: 30_000 })
@@ -380,7 +380,7 @@ LONG_LANGUAGES.forEach((language) => {
     test(`the stripes' ${variant} view in ${language} fits at ${VIEWPORTS.map(viewport => `${viewport.width}px`).join(' and ')}`, async ({ page, context, baseURL }) => {
       const catalog = JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${language}.json`, import.meta.url)), 'utf-8'))
       await mockBackend(page, baseURL!)
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.setViewportSize({ width: VIEWPORTS[0]!.width, height: VIEWPORTS[0]!.height })
       await page.goto(`/stripes?kind=temperature&station=00011&variant=${variant}`)
       await page.getByRole('button', { name: catalog.common.fetch, exact: true }).click()
@@ -401,7 +401,7 @@ LONG_LANGUAGES.forEach((language) => {
 test.describe('the header', () => {
   for (const language of ALL_LANGUAGES) {
     test(`holds the six tools, the reference, the search and the settings in ${language} at 1024 and 1280 px`, async ({ page, context, baseURL }) => {
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await mockBackend(page, baseURL!)
       await page.goto('/history')
       await expect(page.locator('header .nav-tab').first()).toBeVisible({ timeout: 30_000 })
@@ -431,7 +431,7 @@ for (const language of ['en', ...LONG_LANGUAGES]) {
   for (const path of POSITION_STORED) {
     test(`${path} in ${language} with a position stored, closed and open, fits at 320px`, async ({ page, context, baseURL }) => {
       await mockBackend(page, baseURL!, {})
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await context.addInitScript(() => localStorage.setItem('wd-location', JSON.stringify({ latitude: 53.54, longitude: 10.2 })))
       await page.setViewportSize({ width: 320, height: 844 })
       await page.goto(path)
@@ -463,7 +463,7 @@ for (const language of ['en', ...LONG_LANGUAGES]) {
 for (const language of ['en', ...LONG_LANGUAGES]) {
   test(`/map station card with the option to keep the position, then the Stored control, in ${language}, fits at 320px`, async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!, {})
-    await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
     await context.grantPermissions(['geolocation'])
     await context.setGeolocation({ latitude: 53.5412, longitude: 10.1987 })
     await page.setViewportSize({ width: 320, height: 844 })
@@ -548,7 +548,7 @@ for (const language of ['en', ...LONG_LANGUAGES]) {
   test(`/history with the backend's providers unreadable says it could not be reached, with a Retry, within the fields' edges in ${language}`, async ({ page, context, baseURL }) => {
     const unreachable = () => new ApiFailure(503, 'Service Unavailable')
     await mockBackend(page, baseURL!, { providers: unreachable, coverage: unreachable })
-    await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
     await page.setViewportSize({ width: 320, height: 844 })
     await page.goto('/history')
     const title = page.getByText(bannerText(language, 'backendUnreachable'), { exact: true })
@@ -561,7 +561,7 @@ for (const language of ['en', ...LONG_LANGUAGES]) {
   test(`/history with a list of providers without DWD shows the banner of its provider within the fields' edges in ${language}`, async ({ page, context, baseURL }) => {
     const list = await defaultHandlers().providers!(new URL(baseURL!), undefined as never) as { providers: Array<{ provider: string }> }
     await mockBackend(page, baseURL!, { providers: () => ({ ...list, providers: list.providers.filter(p => p.provider !== 'dwd') }) })
-    await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
     await page.setViewportSize({ width: 320, height: 844 })
     await page.goto('/history')
     const title = page.getByText(bannerText(language, 'providerRestrictionUnavailable'), { exact: true })

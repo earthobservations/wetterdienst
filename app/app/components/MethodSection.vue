@@ -26,6 +26,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ anchor: [id: string] }>()
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const explanation = computed(() => props.chip.explanation)
 const params = computed(() => ruleParams(explanation.value.rules, props.textLanguage))
 const headingId = computed(() => `${props.chip.id}-title`)
@@ -53,7 +54,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
         {{ method.title }}
       </h3>
       <NuxtLink
-        :to="methodPath(chip.id)"
+        :to="localePath(methodPath(chip.id))"
         class="mt-1 shrink-0 rounded-md p-1 text-muted hover:text-highlighted"
         :aria-label="t('measurement.linkTo', { title: method.title })"
         :title="t('measurement.linkTo', { title: method.title })"
@@ -70,7 +71,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
       {{ note }}
     </p>
     <p class="mt-3 text-sm">
-      <NuxtLink :to="{ path: '/', query: { ask: chip.id } }" :class="link" data-testid="method-ask">
+      <NuxtLink :to="localePath({ path: '/', query: { ask: chip.id } })" :class="link" data-testid="method-ask">
         {{ t('methods.ask') }}
       </NuxtLink>
       <span class="text-muted"> · {{ t('methods.ownCount', { own: ownCount, total: rules.length }) }}</span>
@@ -121,7 +122,7 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
               <span class="text-muted">{{ t(rule.own ? 'ask.explain.compare' : 'ask.explain.source') }}</span>
               <ul class="cite-list flex flex-wrap gap-x-1.5">
                 <li v-for="cite in rule.cites" :key="cite.key">
-                  <NuxtLink :to="cite.to" :class="link">
+                  <NuxtLink :to="localePath(cite.to)" :class="link">
                     {{ cite.label }}
                   </NuxtLink>
                 </li>
@@ -154,11 +155,11 @@ const link = 'text-primary-700 dark:text-primary-500 underline hover:no-underlin
         </h4>
         <ul class="mt-2 space-y-2">
           <li v-for="topic in explanation.topics" :key="topic" class="text-gray-600 dark:text-gray-400">
-            <NuxtLink :to="measurementPath(topic)" :lang="lang" :class="link">
+            <NuxtLink :to="localePath(measurementPath(topic))" :lang="lang" :class="link">
               {{ measurement[topic].title }}
             </NuxtLink>: <span :lang="lang">{{ measurement[topic].summary }}</span>
             <template v-if="parameterPatterns(topic).length">
-              {{ ' ' }}<NuxtLink :to="{ path: '/glossary', query: { topic } }" :class="link">
+              {{ ' ' }}<NuxtLink :to="localePath({ path: '/glossary', query: { topic } })" :class="link">
                 {{ t('measurement.fieldsLink') }}
               </NuxtLink>
             </template>

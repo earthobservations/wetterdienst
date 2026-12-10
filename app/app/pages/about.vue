@@ -3,6 +3,7 @@ import { aboutImageOf } from '~/utils/about-images'
 import { INTRO_TOOLS } from '~/utils/tool-intros'
 
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 
 // the title says which page this is: WCAG 2.4.2, and what a screen reader announces after a navigation
 useHead({ title: () => t('about.title') })
@@ -247,7 +248,7 @@ const pictures = computed(() => INTRO_TOOLS.flatMap((tool) => {
             {{ t('about.linkPypi') }}
           </UButton>
           <UButton
-            to="/support"
+            :to="localePath('/support')"
             size="sm"
             variant="outline"
             icon="i-ph-heart"

@@ -43,7 +43,7 @@ async function open(page: Page, baseURL: string, scheme: 'light' | 'dark' = 'lig
   const defaults = defaultHandlers()
   if (scheme === 'dark')
     await page.context().addInitScript(() => localStorage.setItem('nuxt-color-mode', 'dark'))
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   await mockBackend(page, baseURL, {
     values: (url) => {
       const [from, to] = (url.searchParams.get('timestamp') ?? '').split('/').map(part => Date.parse(part))

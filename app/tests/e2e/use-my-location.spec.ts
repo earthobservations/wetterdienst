@@ -55,7 +55,7 @@ function onlyTheStationsOwn() {
 
 async function open(page: Page, baseURL: string, path: string, title: string) {
   asked.length = 0
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   await mockBackend(page, baseURL, ranked())
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
@@ -228,7 +228,7 @@ test.describe('the stored position and the browser\'s permission (GH-4014)', () 
       navigator.permissions.query = async () => ({ state: 'denied' }) as PermissionStatus
     })
     asked.length = 0
-    await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
     await mockBackend(page, baseURL!, ranked())
     await page.goto('/?ask=rain')
     await expect(page.getByTestId('use-my-location-withdrawn')).toHaveText(en.location.withdrawn)

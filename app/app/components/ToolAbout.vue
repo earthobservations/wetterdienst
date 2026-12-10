@@ -2,7 +2,7 @@
 import type { MDCNode, MDCRoot } from '@nuxtjs/mdc'
 import type { IntroTool, ToolIntro } from '~/utils/tool-intros'
 import { aboutImageOf, largestFile, srcsetOf } from '~/utils/about-images'
-import { INTRO_DOCS, loadToolIntro, parseIntro } from '~/utils/tool-intros'
+import { INTRO_DOCS, loadToolIntro, localizeIntroLink, parseIntro } from '~/utils/tool-intros'
 
 // What a tool's "About" shows (GH-4673): the intro of the tool in the reader's language (`i18n/about/<tool>.<language>.md`, GH-4672: a lead, an
 // example with its link, and a few questions as a FAQ), a picture where one explains something, what the page adds (its sources), and the link to
@@ -34,10 +34,13 @@ interface Parsed {
  * The tree with every code block made reachable by the keyboard: a block wider than its column scrolls sideways, and a box that scrolls has to be
  * focusable (WCAG 2.1.1) and, being focusable, has a name. The prose component of a block passes the attributes on to its `<pre>`.
  */
-function scrollable<T extends MDCRoot | MDCNode>(node: T, label: string): T {
+function scrollable<T extends MDCRoot | MDCNode>(node: T, label: string, language: string): T {
   const element = node as { type: string, tag?: string, props?: Record<string, unknown>, children?: MDCNode[] }
-  const children = element.children?.map(child => scrollable(child, label))
-  const props = element.type === 'element' && element.tag === 'pre' ? { ...element.props, 'tabindex': '0', 'role': 'group', 'aria-label': label } : element.props
+  const children = element.children?.map(child => scrollable(child, label, language))
+  let props = element.type === 'element' && element.tag === 'pre' ? { ...element.props, 'tabindex': '0', 'role': 'group', 'aria-label': label } : element.props
+  // a link to a page of the app goes to the page in the language of the intro (GH-4669): the files write the routes alone, the same in every language
+  if (element.type === 'element' && element.tag === 'a' && typeof element.props?.href === 'string')
+    props = { ...element.props, href: localizeIntroLink(element.props.href, language) }
   return { ...element, ...(children ? { children } : {}), ...(props ? { props } : {}) } as unknown as T
 }
 
@@ -45,7 +48,7 @@ async function parseIntroOf(tool: IntroTool, language: string, codeLabel: string
   const intro = parseIntro(await loadToolIntro(tool, language))
   const { parseMarkdown } = await import('@nuxtjs/mdc/runtime')
   // no table of contents, no heading taken for a title, no highlighter: the parts are paragraphs, lists, links and the odd code
-  const parse = async (markdown: string) => scrollable((await parseMarkdown(markdown, { toc: false, contentHeading: false, highlight: false })).body, codeLabel)
+  const parse = async (markdown: string) => scrollable((await parseMarkdown(markdown, { toc: false, contentHeading: false, highlight: false })).body, codeLabel, language)
   const [lead, example, faq] = await Promise.all([
     parse(intro.lead),
     parse(intro.example.body),

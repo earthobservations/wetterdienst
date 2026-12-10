@@ -1,7 +1,9 @@
 import type { Locator, Page } from '@playwright/test'
+import type { LocaleCode } from '../../shared/utils/locales'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { localeOf } from '../../shared/utils/locales'
 import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 import { expectAtLeastPx } from './target-size'
@@ -37,7 +39,7 @@ interface Options {
 
 async function open(page: Page, baseURL: string, path: string, options: Options = {}) {
   const { language = 'en', mode = 'light', settings, blockedStorage } = options
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   await page.addInitScript(({ mode, settings, blockedStorage }) => {
     if (blockedStorage) {
       const refuse = () => {
@@ -56,7 +58,7 @@ async function open(page: Page, baseURL: string, path: string, options: Options 
   }, { mode, settings, blockedStorage })
   await mockBackend(page, baseURL)
   await page.goto(path)
-  await expect(page.locator('html')).toHaveAttribute('lang', language)
+  await expect(page.locator('html')).toHaveAttribute('lang', localeOf(language as LocaleCode).tag)
   // the first page of a dev server's run is compiled on request
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 })
 }

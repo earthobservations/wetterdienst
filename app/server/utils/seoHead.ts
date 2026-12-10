@@ -4,9 +4,10 @@
 // of the same name (`app/app.vue` writes the same ones, for the page the script goes on to show in the visitor's language), the server's replaces it, so
 // that each tag is in the page once.
 //
-// The head is written in the language the app will render for the request (GH-4106): the rule that picks it is the
-// app's own (`shared/utils/language.ts`), over the same locales (`shared/utils/locales.ts`) and catalogs, so the
-// shell and the page agree about the language of one URL.
+// The head is written in the language of the URL (GH-4106, GH-4669): `/de/about` is German and `/about` English, whoever asks and with whatever
+// `Accept-Language` or cookie, which is what the app renders for the URL as well (`shared/utils/locales.ts` and the catalogs are the same
+// for both), so the shell and the page agree about the language of one URL, and a crawler is always told the page it asked for. The tags
+// that name the page's other languages (`hreflang`) are written here too.
 import type { SeoDocsPage } from '../../shared/utils/docs-pages'
 import type { Crumb } from '../../shared/utils/json-ld'
 import type { LocaleCode } from '../../shared/utils/locales'
@@ -23,8 +24,9 @@ import lb from '../../i18n/locales/lb.json'
 import nl from '../../i18n/locales/nl.json'
 import pl from '../../i18n/locales/pl.json'
 import { breadcrumbLd, graphLd, jsonLdScript, siteLd } from '../../shared/utils/json-ld'
-import { LOCALES } from '../../shared/utils/locales'
-import { canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerIdOfPath, providerPath, providerSeoText, siteOrigin } from '../../shared/utils/seo'
+import { languageMoveScript } from '../../shared/utils/language-move'
+import { DEFAULT_LOCALE, isLocalizedPath, localeOf, localizedPath, splitLocalePath } from '../../shared/utils/locales'
+import { alternateLinks, canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerIdOfPath, providerPath, providerSeoText, siteOrigin } from '../../shared/utils/seo'
 
 export type SeoLocale = LocaleCode
 
@@ -47,9 +49,23 @@ function translate(locale: SeoLocale, key: string, values: Record<string, string
   return message(locale, key).replace(/\{(\w+)\}/g, (slot, name: string) => values[name] ?? slot)
 }
 
-/** `og:locale` takes a language and a territory with an underscore: the locale's `de-DE`, as `de_DE` (`app/app.vue`) */
+/** `og:locale` takes a language and a territory with an underscore (`de_DE`, `nds_DE` for Low German), as the table of the locales has it (`app/app.vue`) */
 function ogLocale(locale: SeoLocale): string {
-  return (LOCALES.find(entry => entry.code === locale)?.language ?? 'de-DE').replace('-', '_')
+  return localeOf(locale).ogLocale
+}
+
+/**
+ * The language and the page a request path is (GH-4669): the prefix says the language and is not part of the page's path.
+ *
+ * @param requestPath The path of the request, `/de/about`
+ * @returns The language, the path of the page without the prefix, and whether the URL is a page at all: the documentation and the widget have no URL of
+ * another language than English (`/de/docs/usage` is no page, and is told as one the server does not know)
+ */
+export function pageOfRequestPath(requestPath: string): { locale: SeoLocale, path: string, page: boolean } {
+  const split = splitLocalePath(normalizePath(requestPath))
+  if (!isLocalizedPath(split.path) && split.path !== normalizePath(requestPath))
+    return { locale: split.locale, path: normalizePath(requestPath), page: false }
+  return { ...split, page: true }
 }
 
 /** Text as it may stand in HTML, in an attribute as well. */
@@ -94,8 +110,8 @@ function needsScript(path: string): boolean {
 }
 
 export interface SeoHead {
-  /** The `lang` of `<html>` */
-  lang: SeoLocale
+  /** The `lang` of `<html>`: the language tag of the page (`de`, and `nds` for `de-hh`) */
+  lang: string
   /** The `<title>` text, not escaped */
   title: string
   /** The tags to put in `<head>` (not the title) */
@@ -106,6 +122,8 @@ export interface SeoHead {
   noscript: string
   /** Whether the page asks to be left out of the index */
   noindex: boolean
+  /** The script that takes a visitor who picked a language to the page in it (`shared/utils/language-move.ts`), put first in `<head>`; empty for a page that has no URL of another language, an address that has a prefix and one that is no page */
+  earlyScript: string
   /** Whether the server knows what the path is: false for a provider's or a documentation page its lists do not name, where the page's own head is kept and the site's only fills what it lacks */
   known: boolean
 }
@@ -113,8 +131,8 @@ export interface SeoHead {
 /**
  * What the shell of a path says about the page.
  *
- * @param path The request path
- * @param locale The language
+ * @param path The path of the page, without the prefix of its language (`pageOfRequestPath` takes it off a request's)
+ * @param locale The language of the page
  * @param siteUrl The `siteUrl` of the runtime configuration
  * @param providers The providers of the backend (`server/utils/seoProviders.ts`), none if its list is not known
  * @param docs The pages of the documentation (`server/utils/seoDocs.ts`), none if the build has none: such a path is then told as the site
@@ -133,6 +151,8 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
   const title = docsPage ? pageTitle(locale, path, [], docs) : (providerText?.title ?? pageTitle(locale, path))
   const canonicalPath = docsPage?.route ?? (provider ? providerPath(provider.provider) : route?.path)
   const origin = siteOrigin(siteUrl)
+  // the page's versions in every language, which each of them names (itself included), with `x-default` for the English one (GH-4669)
+  const alternates = canonicalPath ? alternateLinks(siteUrl, canonicalPath) : []
   const image = `${origin}${OG_IMAGE.path}`
   const meta = (attribute: 'name' | 'property', name: string, content: string) =>
     `<meta ${attribute}="${name}" content="${escapeHtml(content)}">`
@@ -140,12 +160,13 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
   const tags = [
     meta('name', 'description', description),
     ...(noindex ? [meta('name', 'robots', 'noindex')] : []),
-    ...(canonicalPath ? [`<link rel="canonical" href="${escapeHtml(canonicalUrl(siteUrl, canonicalPath))}">`] : []),
+    ...(canonicalPath ? [`<link rel="canonical" href="${escapeHtml(canonicalUrl(siteUrl, canonicalPath, locale))}">`] : []),
+    ...alternates.map(link => `<link rel="alternate" hreflang="${link.hreflang}" href="${escapeHtml(link.href)}">`),
     meta('property', 'og:type', 'website'),
     meta('property', 'og:site_name', SITE_NAME),
     meta('property', 'og:title', title),
     meta('property', 'og:description', description),
-    ...(canonicalPath ? [meta('property', 'og:url', canonicalUrl(siteUrl, canonicalPath))] : []),
+    ...(canonicalPath ? [meta('property', 'og:url', canonicalUrl(siteUrl, canonicalPath, locale))] : []),
     meta('property', 'og:locale', ogLocale(locale)),
     meta('property', 'og:image', image),
     meta('property', 'og:image:type', 'image/png'),
@@ -160,7 +181,7 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
   ].join('')
 
   // the structured data: what the site is on the home page, and the place in the site of every other page that is in the index
-  const crumb = (name: string, canonical: string): Crumb => ({ name, url: canonicalUrl(siteUrl, canonical) })
+  const crumb = (name: string, canonical: string): Crumb => ({ name, url: canonicalUrl(siteUrl, canonical, locale) })
   const home = crumb(message(locale, 'nav.home'), '/')
   let nodes: unknown[] = []
   if (!noindex && docsPage) {
@@ -171,10 +192,10 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
   }
   else if (!noindex && route) {
     nodes = route.path === '/'
-      ? siteLd({ origin, name: SITE_NAME, description: message(locale, 'seo.description'), language: (LOCALES.find(entry => entry.code === locale)?.language ?? 'de-DE') })
+      ? siteLd({ origin, name: SITE_NAME, description: message(locale, 'seo.description'), language: localeOf(locale).tag, url: canonicalUrl(siteUrl, '/', locale) })
       : [breadcrumbLd([home, crumb(message(locale, route.title), route.path)])]
   }
-  const jsonLd = nodes.length > 0 ? jsonLdScript(graphLd(nodes), normalizePath(path)) : ''
+  const jsonLd = nodes.length > 0 ? jsonLdScript(graphLd(nodes), requestPathOf(path, locale)) : ''
 
   // What a visitor with no script is told (GH-4668): the summary of the page, which is its description, and, for a page with a tool in it, that the tool
   // needs the script. The page's text, its headings and its links are in the page itself, which the server sends whole.
@@ -184,7 +205,9 @@ export function seoHead(path: string, locale: SeoLocale, siteUrl: unknown, provi
     + `${needsScript(path) ? `<p>${escapeHtml(message(locale, 'seo.noscript'))}</p>` : ''}</div></noscript>`
 
   const known = (providerIdOfPath(path) === undefined || provider !== undefined) && (!/^\/docs(?:\/|$)/.test(normalizePath(path)) || docsPage !== undefined)
-  return { lang: locale, title, tags, jsonLd, noscript, noindex, known }
+  // the page of an address with no prefix that is a page with a URL for each language: the index's pages, a provider's of the list, and the settings
+  const moves = locale === DEFAULT_LOCALE && isLocalizedPath(normalizePath(path)) && (route !== undefined || provider !== undefined || noindex)
+  return { lang: localeOf(locale).tag, title, tags, jsonLd, noscript, noindex, earlyScript: moves ? languageMoveScript() : '', known }
 }
 
 /** A `<meta>` or `<link>` tag: its attributes are read as quoted values, so a `>` inside one (a description that says `a -> b`) does not end the tag */
@@ -193,8 +216,11 @@ const HEAD_TAG = /<(?:meta|link)(?:\s+[^\s=>/]+(?:="[^"]*")?)*\s*\/?>/g
 /** The identity of a head tag: `name:description`, `property:og:title` or `canonical`, or undefined for one the server never writes */
 function tagKey(tag: string): string | undefined {
   const attributes = new Map([...tag.matchAll(/\s([^\s=>/]+)="([^"]*)"/g)].map(match => [match[1]!, match[2]!] as const))
-  if (tag.startsWith('<link'))
+  if (tag.startsWith('<link')) {
+    if (attributes.get('rel') === 'alternate' && attributes.has('hreflang'))
+      return `alternate:${attributes.get('hreflang')}`
     return attributes.get('rel') === 'canonical' ? 'canonical' : undefined
+  }
   const name = attributes.get('name')
   const property = attributes.get('property')
   return name === undefined ? (property === undefined ? undefined : `property:${property}`) : `name:${name}`
@@ -250,6 +276,9 @@ export function applySeoHead(
   sections.head.splice(0, sections.head.length, ...replaced)
   if (!replaced.some(part => part.includes(title)))
     sections.head.push(title)
+  // the first thing of the head: where the visitor picked a language, the page is replaced by the one in it before anything else is read (the element gets the nonce of the response, as the structured data's does)
+  if (head.earlyScript)
+    sections.head.unshift(`<script>${head.earlyScript}</script>`)
   sections.head.push(head.tags)
   // a head element of its own: nuxt-security reads each element for its tags to put the nonce on, which stays out of the page's tags
   if (head.jsonLd)
@@ -259,7 +288,8 @@ export function applySeoHead(
     sections.htmlAttrs.push(`lang="${head.lang}"`)
 }
 
-/** The path of a request line, as the app's pages know it. */
-export function requestPath(url: string | undefined): string {
-  return normalizePath(url ?? '/')
+/** The path of a page as it is requested in its language (`/about` is `/de/about` for German; the documentation has no prefix): what the browser's `route.path` is, which the page compares the structured data's path with */
+function requestPathOf(path: string, locale: SeoLocale): string {
+  const bare = normalizePath(path)
+  return isLocalizedPath(bare) ? normalizePath(localizedPath(locale, bare)) : bare
 }

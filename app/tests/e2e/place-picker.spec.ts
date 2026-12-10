@@ -45,7 +45,7 @@ function noPlaceSearch(page: Page): () => string[] {
 
 /** The mock backend with the stations ranked by a position and the places of the app's own server (the stand-in for Photon answers it) */
 async function backend(page: Page, baseURL: string, language = 'en', stationQueries: Array<Record<string, string>> = [], questions: Asked[] = []) {
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   return mockBackend(page, baseURL, {
     ...rankedStations(askHandlers(questions), stationQueries),
     '_search/places': async (_url, route) => (await route.fetch()).json(),

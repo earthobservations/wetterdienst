@@ -8,6 +8,7 @@ import { isTopic, measurementPath, TOPIC_GROUPS } from '~/utils/measurement'
 // English (`i18n/measurement/`), not in the eleven catalogs of the interface; a reader of another language sees the
 // entry in English, with a note, and a reader of Low German or Luxembourgish in German (as the privacy policy is shown).
 const { t, locale } = useI18n()
+const localePath = useAppLocalePath()
 const route = useRoute()
 
 // the title says which page this is: WCAG 2.4.2, and what a screen reader announces after a navigation
@@ -74,7 +75,7 @@ watch(() => route.hash, (hash) => {
             <ol class="mt-1 space-y-1">
               <li v-for="topic in group.topics" :key="topic">
                 <NuxtLink
-                  :to="measurementPath(topic)"
+                  :to="localePath(measurementPath(topic))"
                   :lang="lang"
                   class="text-primary-700 dark:text-primary-500 underline hover:no-underline"
                   @click="onAnchor(topic)"

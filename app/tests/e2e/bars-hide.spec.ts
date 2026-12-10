@@ -22,7 +22,7 @@ async function open(page: Page, baseURL: string, path: string, size: { width: nu
   await page.setViewportSize(size)
   if (options.reducedMotion)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   await mockBackend(page, baseURL)
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 20_000 })

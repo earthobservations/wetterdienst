@@ -182,7 +182,7 @@ test.describe('on a phone, in German (the longest labels), with every panel on',
   const WIDTHS = [320, 390]
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'de', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'de', url: baseURL! }])
   })
 
   for (const width of WIDTHS) {

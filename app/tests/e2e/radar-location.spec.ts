@@ -27,7 +27,7 @@ const shown = (position: string) => en.radar.positionShown.replace('{position}',
 /** Opens the radar page; `answered` waits for the list of the frames, which a test that presses before it has come does not */
 async function open(page: Page, baseURL: string, handlers = {}, answered = true) {
   toOrigin.length = 0
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   await mockBackend(page, baseURL, handlers)
   page.on('request', (request) => {
     if (request.url().startsWith(baseURL) && ['document', 'fetch', 'xhr'].includes(request.resourceType()))
@@ -273,7 +273,7 @@ test.describe('the box that keeps the position, on the radar', () => {
 
   test('is not offered for a position that came from another page this visit, and is after a press on the radar', async ({ page, baseURL }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
     await mockBackend(page, baseURL!, {})
     await page.goto('/meteogram')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.meteogram.title)

@@ -7,6 +7,7 @@ import pkg from '../../package.json'
 // every page in the same order (WCAG 3.2.6). The groups are lists under headings, not landmarks of their own: the
 // navigation is the header's.
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 
 // Deliberately not awaited, and not asked on the server (GH-4668): the version is no part of what a page says, so a page the server draws does not wait for
 // the backend for it, and does not fail with it. The browser asks once the page is its own, and the footer has nothing to show for the backend until the
@@ -66,7 +67,7 @@ const year = new Date().getFullYear()
         </h2>
         <ul class="footer-list">
           <li v-for="tool in TOOLS" :key="tool.key">
-            <NuxtLink :to="tool.to" class="footer-link">
+            <NuxtLink :to="localePath(tool.to)" class="footer-link">
               {{ t(tool.label) }}
             </NuxtLink>
           </li>
@@ -79,7 +80,7 @@ const year = new Date().getFullYear()
         </h2>
         <ul class="footer-list">
           <li v-for="section in REFERENCE" :key="section.key">
-            <NuxtLink :to="section.to" class="footer-link">
+            <NuxtLink :to="localePath(section.to)" class="footer-link">
               {{ t(section.label) }}
             </NuxtLink>
           </li>
@@ -92,12 +93,12 @@ const year = new Date().getFullYear()
         </h2>
         <ul class="footer-list">
           <li>
-            <NuxtLink to="/about" class="footer-link">
+            <NuxtLink :to="localePath('/about')" class="footer-link">
               {{ t('footer.about') }}
             </NuxtLink>
           </li>
           <li>
-            <NuxtLink to="/support" class="footer-link">
+            <NuxtLink :to="localePath('/support')" class="footer-link">
               {{ t('nav.support') }}
             </NuxtLink>
           </li>
@@ -120,12 +121,12 @@ const year = new Date().getFullYear()
         <span>{{ t('footer.copyright', { year }) }}</span>
         <ul class="flex flex-wrap gap-x-5 gap-y-1 sm:ms-auto">
           <li>
-            <NuxtLink to="/impressum" class="footer-link">
+            <NuxtLink :to="localePath('/impressum')" class="footer-link">
               {{ t('footer.legal') }}
             </NuxtLink>
           </li>
           <li>
-            <NuxtLink to="/datenschutz" class="footer-link">
+            <NuxtLink :to="localePath('/datenschutz')" class="footer-link">
               {{ t('footer.privacy') }}
             </NuxtLink>
           </li>

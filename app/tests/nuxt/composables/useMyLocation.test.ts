@@ -1117,7 +1117,7 @@ describe('another tab', () => {
     // the entries differ from this tab's, but no event says so: only the event of another key comes
     localStorage.removeItem(LOCATION_STORAGE_KEY)
     localStorage.setItem('wd-place', JSON.stringify({ ...STORED_PLACE, fromPosition: false }))
-    otherTab('wd_lang', 'de')
+    otherTab('wd_lang_pick', 'de')
     expect(location.position).toEqual(STORED)
     expect(place.value).toEqual(STORED_PLACE)
   })

@@ -46,18 +46,20 @@ export interface SiteLdInput {
   name: string
   /** What it is, in the visitor's language */
   description: string
-  /** The language of the page as a tag: `de-DE` */
+  /** The language of the page as a tag: `de`, `nds` */
   language: string
+  /** The address of the page in its language (GH-4669), `https://wetterdienst.eobs.org/de`; the home page's, `${origin}/`, where it is left out. The `@id` of a node is the same in every language. */
+  url?: string
 }
 
 /** The graph of the home page: the site, the software it is the web app of, and the organization behind the software */
-export function siteLd({ origin, name, description, language }: SiteLdInput): unknown[] {
+export function siteLd({ origin, name, description, language, url = `${origin}/` }: SiteLdInput): unknown[] {
   const organization = `${origin}/#organization`
   return [
     {
       '@type': 'WebSite',
       '@id': `${origin}/#website`,
-      'url': `${origin}/`,
+      url,
       name,
       description,
       'inLanguage': language,
@@ -65,7 +67,7 @@ export function siteLd({ origin, name, description, language }: SiteLdInput): un
     {
       '@type': 'SoftwareApplication',
       '@id': `${origin}/#software`,
-      'url': `${origin}/`,
+      url,
       name,
       description,
       // the values schema.org and Google list for an application's category have none for weather; the site is a reference for data

@@ -39,7 +39,7 @@ export interface PrivacyPolicy {
 
 export const privacy: PrivacyPolicy = {
   title: 'Datenschutzerklärung',
-  updated: 'Stand: 4. Dezember 2026',
+  updated: 'Stand: 10. Dezember 2026',
   intro: 'Diese Erklärung beschreibt, welche personenbezogenen Daten beim Besuch von wetterdienst.eobs.org und bei der Nutzung der REST-API und des MCP-Servers von Wetterdienst verarbeitet werden. Es gibt keine Benutzerkonten, keine Registrierung, keine Analyse- oder Tracking-Dienste und keine Werbung.',
   controller: {
     title: 'Verantwortlicher',
@@ -53,7 +53,7 @@ export const privacy: PrivacyPolicy = {
       icon: 'i-ph-hard-drives',
       title: 'Hosting und Auftragsverarbeitung',
       paragraphs: [
-        'Der Dienst besteht aus zwei Anwendungen: dem Backend (REST-API und MCP-Server, https://wetterdienst-backend.eobs.org) und dieser Web-App (https://wetterdienst.eobs.org). Der Server der Web-App leitet Anfragen an /api und /mcp an das Backend weiter.',
+        'Der Dienst besteht aus zwei Anwendungen: dem Backend (REST-API und MCP-Server) und dieser Web-App (https://wetterdienst.eobs.org). Das Backend hat keine eigene öffentliche Adresse; der Server der Web-App leitet Anfragen an /api und /mcp innerhalb des internen Netzes des Servers an das Backend weiter.',
         'Beide laufen auf Servern der Hetzner Online GmbH (Industriestr. 25, 91710 Gunzenhausen) in Deutschland. Hetzner verarbeitet Daten als Auftragsverarbeiter im Auftrag des Verantwortlichen auf Grundlage eines Vertrags zur Auftragsverarbeitung (Art. 28 DSGVO). Bereitgestellt werden die Anwendungen mit der selbst betriebenen Software Coolify; sie ist kein Dritter.',
       ],
     },
@@ -62,7 +62,7 @@ export const privacy: PrivacyPolicy = {
       icon: 'i-ph-notebook',
       title: 'Protokolldaten (Logs)',
       paragraphs: [
-        'Das Backend schreibt für jede Anfrage eine Zeile in sein Container-Protokoll. Sie enthält die Anfragezeile mit der vollständigen URL einschließlich Query-String und einen Zeitstempel. Im Query-String stehen die Angaben der Abfrage, etwa Anbieter, Parameter, Stationskennungen und Koordinaten. Die dort angezeigte Client-Adresse ist die interne Adresse des vorgeschalteten Reverse-Proxys, nicht die des Besuchers.',
+        'Das Backend schreibt für jede Anfrage eine Zeile in sein Container-Protokoll. Sie enthält die Anfragezeile mit der vollständigen URL einschließlich Query-String und einen Zeitstempel. Im Query-String stehen die Angaben der Abfrage, etwa Anbieter, Parameter, Stationskennungen und Koordinaten. Die dort angezeigte Client-Adresse ist die interne Adresse des Servers der Web-App, der die Anfrage weiterleitet, nicht die des Besuchers.',
         'Der Reverse-Proxy (Traefik) führt kein Zugriffsprotokoll. Der Server der Web-App schreibt praktisch keine Protokolle. Es gibt keinen Log-Export an Dritte, keine Analyse-Software und keine Auswertung des Datenverkehrs.',
         'Zum Schutz vor Überlastung zählt der Server der Web-App die Anfragen an die Daten-Schnittstellen je Client-Adresse ausschließlich im Arbeitsspeicher, für ein kurzes Zeitfenster (standardmäßig fünf Minuten). Die Zähler werden nicht gespeichert und nicht protokolliert.',
         'Eine feste Speicherdauer ist nicht eingestellt. Die Größe des Container-Protokolls ist begrenzt (höchstens drei Dateien zu je 10 MB je Container); ist die Grenze erreicht, werden die ältesten Zeilen überschrieben. Wie lange eine Zeile erhalten bleibt, hängt daher vom Datenverkehr ab. Spätestens wird das Protokoll gelöscht, wenn der Container bei der nächsten Bereitstellung ersetzt wird (etwa bei jedem Release).',
@@ -78,7 +78,7 @@ export const privacy: PrivacyPolicy = {
         'Cookie und lokaler Speicher sind für die Funktion der Web-App erforderlich (Sprache, Farbschema und Darstellung, die Sie wählen, und die Orte, die Sie speichern) und werden ohne Ihre Einwilligung gesetzt (§ 25 Abs. 2 Nr. 2 TDDDG). Soweit dabei personenbezogene Daten verarbeitet werden, ist die Rechtsgrundlage Art. 6 Abs. 1 lit. f DSGVO. Ausgenommen ist der Eintrag localStorage wd-location: Er wird nur gesetzt, wenn Sie bei „Meinen Standort verwenden“ das Häkchen „Meinen Standort in diesem Browser merken“ setzen, und beruht auf Ihrer Einwilligung (§ 25 Abs. 1 TDDDG; siehe „Standort“).',
       ],
       items: [
-        'Cookie wd_lang: speichert die Sprache der Oberfläche. Laufzeit 365 Tage, Pfad /, SameSite=Lax.',
+        'Cookie wd_lang_pick: speichert die Sprache der Oberfläche. Laufzeit 365 Tage, Pfad /, SameSite=Lax.',
         'localStorage wd_settings: Ihre Darstellungseinstellungen (Parameterbezeichnungen, Einheiten, die Anzeige der Klimastreifen und welche Werkzeuge in der Leiste der Smartphone-Ansicht stehen).',
         'localStorage meteogram.view: ob das Meteogramm als Diagramm, in der kompakten Ansicht oder als Tabelle gezeigt wird. Ein früher gespeicherter Wert von meteogram.compact wird einmalig übernommen und gelöscht.',
         'localStorage wd-station-picker: ob die Stationsauswahl im Explorer, im Verlauf, in der Vorhersage und bei den Klimastreifen die Liste oder die Karte zeigt (für jedes Werkzeug einzeln).',

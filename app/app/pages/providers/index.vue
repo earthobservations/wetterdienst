@@ -2,6 +2,7 @@
 import type { NetworkKind, Provider } from '#shared/types/api'
 
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 const formatLanguage = useFormatLanguage()
 
 // the title says which page this is: WCAG 2.4.2, and what a screen reader announces after a navigation
@@ -111,7 +112,7 @@ function parameterCount(provider: Provider): number {
         </p>
         <ul class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           <li v-for="provider in providers" :key="provider.provider">
-            <NuxtLink :to="`/providers/${provider.provider}`" class="group block h-full">
+            <NuxtLink :to="localePath(`/providers/${provider.provider}`)" class="group block h-full">
               <UCard
                 class="h-full transition-shadow group-hover:ring-2 group-hover:ring-primary"
                 :ui="{ body: 'flex flex-col gap-2 h-full' }"

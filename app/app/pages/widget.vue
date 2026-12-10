@@ -11,7 +11,11 @@ import { unitsOfAnswer } from '~/utils/units'
 // the request of the forecast page, which the map's panel and the widget make as well
 const MOSMIX = MOSMIX_METEOGRAM
 
+// the widget is a frame for other sites and no page to find: one URL, with no prefix of a language (GH-4669)
+defineI18nRoute(false)
+
 const { t } = useI18n()
+const localePath = useAppLocalePath()
 
 // the title says which page this is: WCAG 2.4.2, and what a screen reader announces after a navigation
 useHead({ title: () => t('nav.meteogram') })
@@ -144,7 +148,7 @@ onMounted(async () => {
         <span v-if="station" class="text-xs text-gray-500 dark:text-gray-400 shrink-0">({{ station.station_id }})</span>
       </div>
       <a
-        :href="station ? `/meteogram?station=${station.station_id}` : '/meteogram'"
+        :href="localePath(station ? `/meteogram?station=${station.station_id}` : '/meteogram')"
         target="_blank"
         rel="noopener"
         class="inline-flex items-center gap-1 text-xs text-primary-700 hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300 shrink-0 ml-2"

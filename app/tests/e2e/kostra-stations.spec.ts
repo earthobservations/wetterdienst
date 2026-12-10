@@ -39,7 +39,7 @@ function gate() {
 
 /** `places`: what Photon does (the stand-in answers, the search fails as it does after its 4 seconds) or, with a `held` gate, answers where the test lets it */
 async function open(page: Page, baseURL: string, places: 'photon' | 'failing' | { held: Promise<void> } = 'photon') {
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   const backend = await mockBackend(page, baseURL, {
     '_search/places': places === 'failing'
       ? () => new ApiFailure(504, 'The place search did not answer within 4 seconds.')

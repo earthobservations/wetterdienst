@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test'
+import type { LocaleCode } from '../../shared/utils/locales'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { rowWidth } from '../../app/utils/header-fit'
+import { localeOf } from '../../shared/utils/locales'
 import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
@@ -15,28 +17,31 @@ gotoWaitsForHydration(test)
 const LANGUAGES = ['en', 'de', 'de-hh', 'fr', 'es', 'it', 'nl', 'pl', 'cs', 'da', 'lb'] as const
 const WIDTHS = [1024, 1280, 1440]
 /** The tools in the order of the header, by their link */
+// The links of a page in a language have its prefix (GH-4669); what these tests hold is which tool each is, so they are read without it
+const PREFIX = String.raw`^\/(?:de-hh|de|fr|es|it|pl|nl|cs|da|lb)(?=\/|$)`
+const bare = (href: string) => href.replace(new RegExp(PREFIX), '') || '/'
 const ORDER = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/map', '/kostra', '/query']
 
 const messages = (code: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${code}.json`, import.meta.url)), 'utf-8'))
 
 async function open(page: Page, baseURL: string, language: string, path = '/') {
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   await mockBackend(page, baseURL)
   await page.goto(path)
-  await expect(page.locator('html')).toHaveAttribute('lang', language)
+  await expect(page.locator('html')).toHaveAttribute('lang', localeOf(language as LocaleCode).tag)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await expect(page.locator('nav.app-nav')).not.toHaveClass(/app-nav-pending/)
 }
 
 /** What the header measures its row from, and what it shows: the natural widths of the tabs, and the tabs in the row and in the menu */
 function readHeader(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate((prefix) => {
     const nav = document.querySelector<HTMLElement>('nav.app-nav')!
     const layer = document.querySelector<HTMLElement>('.nav-measure')!
     const list = layer.querySelector<HTMLElement>('[data-measure="list"]')!
     const row = layer.querySelector<HTMLElement>('[data-measure="row"]')!
     const width = (el: Element) => el.getBoundingClientRect().width
-    const tabs = [...nav.querySelectorAll<HTMLAnchorElement>('ul > li > a.nav-tab')].map(link => link.getAttribute('href')!)
+    const tabs = [...nav.querySelectorAll<HTMLAnchorElement>('ul > li > a.nav-tab')].map(link => link.getAttribute('href')!.replace(new RegExp(prefix), '') || '/')
     return {
       room: width(nav),
       navOverflows: nav.scrollWidth - nav.clientWidth,
@@ -52,7 +57,7 @@ function readHeader(page: Page) {
       navRight: nav.getBoundingClientRect().right,
       actionsLeft: nav.parentElement!.lastElementChild!.getBoundingClientRect().left,
     }
-  })
+  }, PREFIX)
 }
 
 for (const language of LANGUAGES) {
@@ -67,7 +72,7 @@ for (const language of LANGUAGES) {
         let inMenu: string[] = []
         if (header.hasMore) {
           await page.getByTestId('nav-more-button').click()
-          inMenu = await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
+          inMenu = (await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))).map(bare)
           await page.keyboard.press('Escape')
         }
         expect([...header.tabs, ...inMenu], `${language} at ${width}px`).toEqual(ORDER)
@@ -135,7 +140,7 @@ test.describe('the More menu', () => {
     const bar = await button.evaluate(el => getComputedStyle(el, '::after').content)
     expect(bar).not.toBe('none')
     await button.click()
-    await expect(page.getByTestId('nav-more-panel').locator('a[href="/kostra"]')).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('nav-more-panel').locator('a[href$="/kostra"]')).toHaveAttribute('aria-current', 'page')
     // and a tool whose tab is in the row does not mark it
     await page.keyboard.press('Escape')
     await page.goto('/explorer')
@@ -168,7 +173,7 @@ test.describe('the More menu', () => {
     expect(header.tabs[0]).toBe('/kostra')
     expect(header.hasMore).toBe(true)
     await page.getByTestId('nav-more-button').click()
-    const inMenu = await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
+    const inMenu = (await page.getByTestId('nav-more-panel').locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')!))).map(bare)
     expect([...header.tabs, ...inMenu]).toEqual(['/kostra', '/map', '/history', '/radar', '/stripes', '/explorer', '/meteogram', '/query'])
   })
 
@@ -195,17 +200,17 @@ test.describe('the More menu', () => {
 
 /** Records, on every frame, whether the row of tabs is seen and which tabs it has (a script of the page, from before its first script) */
 async function recordFrames(page: Page) {
-  await page.addInitScript(() => {
+  await page.addInitScript((prefix) => {
     const frames: Array<[string, string]> = []
     ;(window as any).__headerFrames = frames
     const tick = () => {
       const nav = document.querySelector('nav.app-nav')
       if (nav)
-        frames.push([getComputedStyle(nav).visibility, [...nav.querySelectorAll('ul a, [data-testid="nav-more-button"]')].map(el => el.getAttribute('href') ?? 'more').join(' ')])
+        frames.push([getComputedStyle(nav).visibility, [...nav.querySelectorAll('ul a, [data-testid="nav-more-button"]')].map(el => (el.getAttribute('href') ?? 'more').replace(new RegExp(prefix), '')).join(' ')])
       requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
-  })
+  }, PREFIX)
 }
 const framesOf = (page: Page): Promise<Array<[string, string]>> => page.evaluate(() => (window as any).__headerFrames)
 

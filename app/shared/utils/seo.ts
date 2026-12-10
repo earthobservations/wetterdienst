@@ -3,6 +3,8 @@
 // One list for the browser (`app/app.vue`, the tags of the page the visitor is on), the server (`server/plugins/
 // seo-head.ts`, the tags of the HTML a crawler that runs no script gets, and the two files), and the tests.
 import type { SeoDocsPage } from './docs-pages'
+import type { LocaleCode } from './locales'
+import { DEFAULT_LOCALE, isLocalizedPath, LOCALES, localizedPath } from './locales'
 
 /**
  * The origin the hosted instance answers on. It is the default of `runtimeConfig.public.siteUrl`
@@ -290,16 +292,44 @@ export function siteOrigin(value: unknown): string {
 }
 
 /**
- * The canonical link of a page.
+ * The canonical link of a page, in a language (GH-4669): each language's page is its own canonical, `/de/about` for `/de/about` and `/about` for English.
+ * The pages with no language (the documentation) have the one URL.
  *
  * @param siteUrl The `siteUrl` of the runtime configuration
- * @param path The path of the page
- * @returns The absolute URL; the home page's ends in the slash of the root
+ * @param path The path of the page, without a prefix of a language
+ * @param locale The language of the page, English where it is left out
+ * @returns The absolute URL; the home page's ends in the slash of the root in English (`/`) and is `/de` in the other languages
  */
-export function canonicalUrl(siteUrl: unknown, path: string): string {
+export function canonicalUrl(siteUrl: unknown, path: string, locale: LocaleCode = DEFAULT_LOCALE): string {
   const route = findSeoRoute(path)
   const wanted = route ? route.path : normalizePath(path)
-  return `${siteOrigin(siteUrl)}${wanted}`
+  return `${siteOrigin(siteUrl)}${isLocalizedPath(wanted) ? localizedPath(locale, wanted) : wanted}`
+}
+
+/** An alternate of a page: the language it is in (the `hreflang`; `x-default` for the page no language is asked for) and its address */
+export interface AlternateLink {
+  hreflang: string
+  href: string
+}
+
+/**
+ * The versions of a page in every language (GH-4669): an alternate for each language, the page's own included (each page names itself, which a set of
+ * alternates must), and `x-default`, which is the English page, the one that has no prefix. The same set stands on every page of the set, and in the sitemap.
+ *
+ * @param siteUrl The `siteUrl` of the runtime configuration
+ * @param path The path of the page, without a prefix of a language
+ * @returns The alternates in the order of the language menu and `x-default` last; none for a page that has one language (the documentation)
+ */
+export function alternateLinks(siteUrl: unknown, path: string): AlternateLink[] {
+  const route = findSeoRoute(path)
+  const wanted = route ? route.path : normalizePath(path)
+  if (!isLocalizedPath(wanted))
+    return []
+  const origin = siteOrigin(siteUrl)
+  return [
+    ...LOCALES.map(locale => ({ hreflang: locale.tag, href: `${origin}${localizedPath(locale.code, wanted)}` })),
+    { hreflang: 'x-default', href: `${origin}${wanted}` },
+  ]
 }
 
 /**
@@ -328,7 +358,8 @@ export interface SitemapOptions {
 }
 
 /**
- * The sitemap of the indexed pages (https://www.sitemaps.org/protocol.html): their canonical URLs, each once, and a `lastmod` where
+ * The sitemap of the indexed pages (https://www.sitemaps.org/protocol.html): their canonical URLs, each once (a page that has a URL for each language
+ * has one entry for each language, each with the alternates of the set, GH-4669), and a `lastmod` where
  * there is a date to back it (GH-4667): the app's own pages have the day of the release the build is of, a page of the documentation
  * the day of the last commit of its source and of the files it includes (none for a page whose text the code generates), and a provider's page none, since the backend's list makes it. No `changefreq` or
  * `priority`, which the app has no true value for.
@@ -347,11 +378,21 @@ export function sitemapXml(siteUrl: unknown, providers: readonly string[] = [], 
     ...(options.docs ?? []).map(page => ({ path: page.route, lastmod: page.lastmod && DAY.test(page.lastmod) ? page.lastmod : undefined })),
   ]
   const seen = new Set<string>()
-  const urls = entries.filter(entry => !seen.has(entry.path) && !!seen.add(entry.path)).map(({ path, lastmod }) =>
-    `  <url><loc>${escapeXml(`${siteOrigin(siteUrl)}${path}`)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`)
+  const origin = siteOrigin(siteUrl)
+  // a page that has a URL for each language is listed once for each, and each lists all of them
+  // (https://developers.google.com/search/docs/specialty/international/localized-versions): the alternates are the same on every URL of the set, and name the page itself
+  const urls = entries.filter(entry => !seen.has(entry.path) && !!seen.add(entry.path)).flatMap(({ path, lastmod }) => {
+    const alternates = alternateLinks(siteUrl, path)
+    const links = alternates.map(link => `<xhtml:link rel="alternate" hreflang="${link.hreflang}" href="${escapeXml(link.href)}"/>`).join('')
+    const stamp = lastmod ? `<lastmod>${lastmod}</lastmod>` : ''
+    if (alternates.length === 0)
+      return [`  <url><loc>${escapeXml(`${origin}${path}`)}</loc>${stamp}</url>`]
+    // the English page, which is the `x-default`, first
+    return [DEFAULT_LOCALE, ...LOCALES.map(locale => locale.code).filter(code => code !== DEFAULT_LOCALE)].map(code => `  <url><loc>${escapeXml(`${origin}${localizedPath(code, path)}`)}</loc>${stamp}${links}</url>`)
+  })
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
     ...urls,
     '</urlset>',
     '',

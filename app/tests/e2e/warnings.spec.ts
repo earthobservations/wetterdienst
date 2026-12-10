@@ -20,7 +20,7 @@ const catalog = (language: string) => JSON.parse(readFileSync(fileURLToPath(new 
 const en = catalog('en')
 
 async function open(page: Page, baseURL: string, path: string, handlers = {}, language = 'en') {
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   const asked: string[] = []
   page.on('request', (request) => {
     const url = new URL(request.url())
@@ -376,7 +376,7 @@ test.describe('the question "Are there warnings here?"', () => {
 
   async function home(pageToOpen: Page, baseURL: string, path = '/', language = 'en', handlers = {}) {
     const asked: Array<{ path: string, query: Record<string, string> }> = []
-    await pageToOpen.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+    await pageToOpen.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
     const backend = await mockBackend(pageToOpen, baseURL, { ...askHandlers(asked), ...handlers })
     await pageToOpen.addInitScript(() => {
       try {

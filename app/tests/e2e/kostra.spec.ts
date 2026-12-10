@@ -18,7 +18,7 @@ const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.
 const ZINNWALD = '/kostra?lat=50.7313&lon=13.7516'
 
 async function open(page: Page, baseURL: string, path = ZINNWALD) {
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   await mockBackend(page, baseURL)
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.kostra.title)

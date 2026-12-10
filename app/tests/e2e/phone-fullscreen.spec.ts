@@ -18,7 +18,7 @@ const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.
 
 async function open(page: Page, baseURL: string, path: string, size: { width: number, height: number }, title = en.mapTool.title) {
   await page.setViewportSize(size)
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   const backend = await mockBackend(page, baseURL)
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
@@ -354,7 +354,7 @@ test.describe('the "About" of a tool on a phone', () => {
   for (const [path, title] of [['/explorer', en.explorer.title], ['/meteogram', en.meteogram.title], ['/history', en.history.title], ['/stripes', en.stripes.title]] as const) {
     test(`${path}: is an ⓘ beside the title, which opens the text, and Escape closes it and returns the focus`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width: 390, height: 844 })
-      await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+      await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
       await mockBackend(page, baseURL!)
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)

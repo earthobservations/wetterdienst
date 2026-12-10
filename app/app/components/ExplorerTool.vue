@@ -17,6 +17,7 @@ import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } fro
 import { requestUnitTargets } from '~/utils/unit-targets'
 
 const { t, te } = useI18n()
+const localePath = useAppLocalePath()
 // the number fields format and parse in the language's tag (`de-LU` for `lb`, which Chrome has no data for): Nuxt UI gives
 // them the bare code (GH-4037)
 const formatLanguage = useFormatLanguage()
@@ -862,7 +863,7 @@ function removeParameterDistance(id: string, paramName: string) {
                   <UIcon name="i-ph-gear-six" class="w-4 h-4 text-primary-600 dark:text-primary-500" aria-hidden="true" />
                   <span data-testid="app-settings-summary-text">{{ settingsSummary }}</span>
                   <span aria-hidden="true">—</span>
-                  <NuxtLink to="/settings" class="underline text-primary-700 dark:text-primary-400">
+                  <NuxtLink :to="localePath('/settings')" class="underline text-primary-700 dark:text-primary-400">
                     {{ t('explorer.settingsChange') }}
                   </NuxtLink>
                 </p>

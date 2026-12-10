@@ -7,6 +7,20 @@
 // questions and the text below each the answer. The headings are in the language of the file; the structure is what `parseIntro` reads. Links in a file
 // are routes of the app (`/explorer?...`, `/docs/...`), the same in every language: `tests/unit/tool-intros.test.ts` holds the files to that.
 
+import { isLocaleCode, isLocalizedPath, localizedPath } from '../../shared/utils/locales'
+
+/**
+ * The address a link of an intro leads to in the language the intro is shown in (GH-4669): a route of the app that has a page for each language gets the
+ * prefix (`/stripes?station=1` is `/de/stripes?station=1` in German); the documentation, which is English, and every address that is no route of the app are as written.
+ *
+ * @param href The link as the file has it
+ * @param language The code of the locale the intro is shown in
+ * @returns The address to link to
+ */
+export function localizeIntroLink(href: string, language: string): string {
+  return href.startsWith('/') && !href.startsWith('//') && isLocaleCode(language) && isLocalizedPath(href) ? localizedPath(language, href) : href
+}
+
 /** The language the intros are written in, which a language that has none falls back to, as the catalogs do (`fallbackLocale` of `i18n.config.ts`) */
 export const INTRO_SOURCE_LANGUAGE = 'en'
 
