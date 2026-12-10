@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ContentSurroundLink } from '@nuxt/ui'
 import { canonicalUrl } from '#shared/utils/seo'
+import DocsCodeBlock from '~/components/DocsCodeBlock.vue'
 
 // A page of the documentation (GH-3419): a file of `../docs`, converted by `modules/docs` and rendered by Nuxt Content. The navigation is
 // the toctrees of `docs/` (`/docs-navigation.json`: the captions of the root's toctrees are its groups), the table of contents the page's
@@ -138,6 +139,8 @@ useSeoMeta({
 })
 
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
+// one object, not one for each render: ContentRenderer reads its tags again where this changes
+const contentComponents = { pre: DocsCodeBlock }
 const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 const toast = useToast()
@@ -159,7 +162,9 @@ async function copyMarkdown() {
 <template>
   <!-- the layout's grid (`layouts/docs.vue`) gives this page the 8 of its 10 columns that are not the sidebar's: the same grid again, of 8, so that the page and
        its table of contents have the widths they had beside the sidebar -->
-  <div v-if="page" ref="pageRoot">
+  <!-- the page is English, in a page around it that may be in another language (`lang`, GH-4709, WCAG 3.1.2): the heading, the buttons, the text, the table of
+       contents and the neighbours. The words of Nuxt UI inside it follow the page around it, and are set in English where the page has one (`DocsCodeBlock`) -->
+  <div v-if="page" ref="pageRoot" lang="en" data-testid="docs-page">
     <UPage :ui="{ root: 'lg:grid-cols-8', center: links.length ? 'lg:col-span-6' : 'lg:col-span-8' }">
       <!-- no description under the title: it is the first paragraph of the page, which the page repeats; it is for the meta tag and llms.txt -->
       <UPageHeader :id="titleId" :as="{ root: 'div', title: 'div' }" :ui="{ root: 'pb-6' }">
@@ -213,7 +218,7 @@ async function copyMarkdown() {
             <DocsSidebar :blocks="blocks" class="pt-2" />
           </template>
         </UCollapsible>
-        <ContentRenderer :value="rendered!" />
+        <ContentRenderer :value="rendered!" :components="contentComponents" />
         <USeparator class="my-8" />
         <UContentSurround :surround="surround ?? []" />
       </UPageBody>
