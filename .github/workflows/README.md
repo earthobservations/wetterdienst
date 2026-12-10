@@ -83,7 +83,7 @@ that does not change.
 ## Docs CI
 
 `docs.yml` holds the documentation the app serves (`app/modules/docs`, `/docs`): it tests the generators of the
-pages the code makes (`docs/_gen`, `docs/_ext`: the API reference, the parameter glossary, the tables), and converts
+pages the code makes (`docs/_gen`: the API reference, the parameter glossary, the tables), and converts
 every page of `docs/` with the app's converter, so a broken toctree, a link to a missing anchor or a `{term}` that does
 not resolve is a red check on the pull request that made it. There is no Sphinx build and no PDF. The page filter is
 `docs/**`, the README, changelog and licence the pages include, `src/**` (the API pages and the parameter glossary are

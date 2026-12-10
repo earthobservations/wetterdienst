@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test'
+import type { Handlers } from './accessibility/mock-backend'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
+import { STATIONS as DAILY_STATIONS, defaultHandlers, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // The Query page (GH-4554), by its main path in a browser, with DuckDB-wasm itself: a query is written, the plan names the one request
@@ -40,7 +41,7 @@ interface Seen {
   policy: string[]
 }
 
-async function open(page: Page, baseURL: string, path = '/query'): Promise<Seen> {
+async function open(page: Page, baseURL: string, path = '/query', handlers: Handlers = {}): Promise<Seen> {
   const seen: Seen = { values: [], foreign: [], policy: [] }
   const origin = new URL(baseURL).origin
   page.on('request', (request) => {
@@ -73,6 +74,7 @@ async function open(page: Page, baseURL: string, path = '/query'): Promise<Seen>
       }
     },
     version: defaults.version!,
+    ...handlers,
   })
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.queryPage.title)
@@ -270,6 +272,53 @@ ORDER BY s.name`)
     await expect(list).toContainText('Großenkneten')
     await page.keyboard.press('Escape')
     await expect(list).toHaveCount(0)
+  })
+
+  test('suggests the stations of the dataset the query reads, and follows the dataset when the FROM changes (GH-4702)', async ({ page, baseURL }) => {
+    // the hourly list has a station that the daily one (the network's default dataset) has not, and lacks the daily ones
+    const hourly = [{ ...DAILY_STATIONS[0]!, station_id: '04911', name: 'Albrechtsburg-Stundenmess', region: 'Sachsen' }]
+    const hourlyList = (() => {
+      let release!: () => void
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return { held, release }
+    })()
+    const lists: string[] = []
+    await open(page, baseURL!, '/query', {
+      stations: async (url) => {
+        const dataset = url.searchParams.get('parameters') ?? ''
+        lists.push(dataset)
+        // the hourly list is held until the test lets it go
+        if (dataset === 'hourly/temperature_air') {
+          await hourlyList.held
+          return { stations: hourly }
+        }
+        return { stations: DAILY_STATIONS }
+      },
+    })
+    const list = page.locator('.cm-tooltip-autocomplete')
+    const HOURLY = 'wetterdienst.dwd.observation.hourly.temperature_air'
+    await write(page, `SELECT * FROM ${WIDE} w JOIN ${STATIONS} s USING (station_id) WHERE s.name = 'Alb`)
+    await page.keyboard.press('Control+Space')
+    await expect(list).toContainText('Albstadt-Badkap')
+    // the FROM is changed to the hourly dataset: its list is asked for, and while it is held no name of the daily list is offered
+    await write(page, `SELECT * FROM ${HOURLY} w JOIN ${STATIONS} s USING (station_id) WHERE s.name = 'Alb`)
+    await page.keyboard.press('Control+Space')
+    await expect.poll(() => lists).toContain('hourly/temperature_air')
+    // nothing is offered: the list is closed, not showing the daily names
+    await expect(list).toHaveCount(0)
+    hourlyList.release()
+    await expect(list).toContainText('Albrechtsburg-Stundenmess')
+    await expect(list.getByText('Albstadt-Badkap')).toHaveCount(0)
+    // the lists are read once for the visit: the daily one is not asked for again when the FROM goes back
+    await page.keyboard.press('Escape')
+    await write(page, `SELECT * FROM ${WIDE} w JOIN ${STATIONS} s USING (station_id) WHERE s.name = 'Alb`)
+    await page.keyboard.press('Control+Space')
+    await expect(list).toContainText('Albstadt-Badkap')
+    await expect(list.getByText('Albrechtsburg-Stundenmess')).toHaveCount(0)
+    expect(lists.filter(dataset => dataset === 'daily/climate_summary')).toHaveLength(1)
+    expect(lists.filter(dataset => dataset === 'hourly/temperature_air')).toHaveLength(1)
   })
 
   test('has a table browser that opens a network, filters, and puts a name into the query', async ({ page, baseURL }) => {

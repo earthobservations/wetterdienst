@@ -85,11 +85,13 @@ export function useQueryCatalog() {
     return mergeStations(await Promise.all(datasets.map(dataset => ensureList(key, dataset))))
   }
 
-  /** What of a network's stations is in hand, from whichever lists were read (for the suggestions) */
-  function stationsOf(key: string): readonly ListedStation[] | undefined {
+  /** The stations of the lists of these datasets of a network, all of which must be in hand (for the suggestions); the lists of other datasets are no part of it */
+  function stationsOf(key: string, datasets: readonly string[]): readonly ListedStation[] | undefined {
     void listsVersion.value
-    const held = [...listsHeld.entries()].filter(([id]) => id.startsWith(`${key}|`)).map(([, list]) => list)
-    return held.length ? mergeStations(held) : undefined
+    const held = datasets.map(dataset => listsHeld.get(`${key}|${dataset}`))
+    if (!datasets.length || held.some(list => !list))
+      return undefined
+    return held.length === 1 ? held[0] : mergeStations(held as Station[][])
   }
 
   return { catalog, providersStatus: status, ensureCoverage, ensureStations, stationsOf, keyOf: networkKey }

@@ -11,7 +11,7 @@ const model = {
     // the datasets of this one are not read yet
     'noaa.ghcn': { ...CATALOG['noaa.ghcn']!, datasets: null },
   },
-  stations: (key: string) => key === 'dwd.observation' ? DWD_STATIONS : undefined,
+  stations: (key: string, _datasets: readonly string[]) => key === 'dwd.observation' ? DWD_STATIONS : undefined,
 }
 
 function at(marked: string): Suggestions | null {
@@ -178,9 +178,88 @@ describe('stations', () => {
   })
 
   it('ask for the list of a network that is not read', () => {
+    // the datasets of the network are not known yet: they are asked for, and the list after them
     const suggestions = at(`SELECT * FROM ${W}.noaa.ghcn.stations WHERE name = '|`)!
     expect(suggestions.options).toEqual([])
-    expect(suggestions.needs.stations).toEqual(['noaa.ghcn'])
+    expect(suggestions.needs).toEqual({ coverage: ['noaa.ghcn'], stations: [] })
+    const known = suggest(`SELECT * FROM ${W}.noaa.ghcn.stations WHERE name = '`, `SELECT * FROM ${W}.noaa.ghcn.stations WHERE name = '`.length, { catalog: CATALOG, stations: () => undefined })!
+    expect(known.needs).toEqual({ coverage: [], stations: [{ network: 'noaa.ghcn', datasets: ['daily/data'] }] })
+  })
+})
+
+// the lists of the stations follow the datasets the query reads (GH-4702): two datasets of one network with stations that differ
+describe('the stations of the datasets the query reads', () => {
+  const DAILY = [
+    { station_id: '00001', name: 'Alsfeld', region: 'Hessen' },
+    { station_id: '00002', name: 'Arnsberg', region: 'Nordrhein-Westfalen' },
+  ]
+  const TEN_MINUTES = [
+    { station_id: '00002', name: 'Arnsberg', region: 'Nordrhein-Westfalen' },
+    { station_id: '00003', name: 'Aachen', region: 'Nordrhein-Westfalen' },
+  ]
+  const HELD: Record<string, typeof DAILY> = { 'daily/climate_summary': DAILY, '10_minutes/precipitation': TEN_MINUTES }
+  const asked: string[][] = []
+  // a list is in hand for a dataset that is in `held`; the model never hands another dataset's stations
+  function over(held: readonly string[]) {
+    asked.length = 0
+    return {
+      catalog: CATALOG,
+      stations: (_key: string, datasets: readonly string[]) => {
+        asked.push([...datasets])
+        const lists = datasets.map(dataset => held.includes(dataset) ? HELD[dataset] : undefined)
+        return lists.some(list => !list) ? undefined : [...new Map(lists.flatMap(list => list!).map(station => [station.station_id, station])).values()]
+      },
+    }
+  }
+  const names = (text: string, model: ReturnType<typeof over>) => suggest(text, text.length, model)!.options.map(option => option.label)
+  const DAILY_TABLE = `${W}.dwd.observation.daily.climate_summary`
+  const MINUTES_TABLE = `${W}.dwd.observation.10_minutes.precipitation`
+  const BOTH = ['daily/climate_summary', '10_minutes/precipitation']
+
+  it('are those of the dataset the query names, and no other', () => {
+    const model = over(BOTH)
+    expect(names(`SELECT * FROM ${MINUTES_TABLE} WHERE name = '`, model)).toEqual(['Arnsberg', 'Aachen'])
+    expect(asked).toEqual([['10_minutes/precipitation']])
+    expect(names(`SELECT * FROM ${DAILY_TABLE} WHERE name = '`, model)).toEqual(['Alsfeld', 'Arnsberg'])
+    // a long table names its dataset as a wide one does, and the ids and the regions follow the same list
+    expect(names(`SELECT * FROM ${MINUTES_TABLE}.long WHERE station_id = '`, model)).toEqual(['00002', '00003'])
+    expect(names(`SELECT * FROM ${MINUTES_TABLE} WHERE region = '`, model)).toEqual(['Nordrhein-Westfalen'])
+    expect(names(`SELECT * FROM ${DAILY_TABLE} WHERE name IN ('Alsfeld', '`, model)).toEqual(['Alsfeld', 'Arnsberg'])
+  })
+
+  it('are the union of the lists of the datasets a query reads, a station of two once', () => {
+    const model = over(BOTH)
+    expect(names(`SELECT * FROM ${DAILY_TABLE} d JOIN ${MINUTES_TABLE}.long m USING (station_id) WHERE name = '`, model)).toEqual(['Alsfeld', 'Arnsberg', 'Aachen'])
+    expect(asked).toEqual([BOTH])
+  })
+
+  it('are those of the default dataset where the query reads the stations table alone, as the planner reads it', () => {
+    const model = over(BOTH)
+    expect(names(`SELECT * FROM ${W}.dwd.observation.stations WHERE name = '`, model)).toEqual(['Alsfeld', 'Arnsberg'])
+    expect(asked).toEqual([['daily/climate_summary']])
+  })
+
+  it('are those of the dataset a query reads together with the stations table, not the default dataset\'s', () => {
+    const model = over(BOTH)
+    expect(names(`SELECT * FROM ${MINUTES_TABLE} m JOIN ${W}.dwd.observation.stations s USING (station_id) WHERE s.name = '`, model)).toEqual(['Arnsberg', 'Aachen'])
+  })
+
+  it('are asked for, and no name of another dataset offered, where the list of the dataset is not in hand', () => {
+    // the daily list is in hand and the 10-minute one is not: the query reads the 10-minute one
+    const model = over(['daily/climate_summary'])
+    const suggestions = suggest(`SELECT * FROM ${MINUTES_TABLE} WHERE name = '`, `SELECT * FROM ${MINUTES_TABLE} WHERE name = '`.length, model)!
+    expect(suggestions.options).toEqual([])
+    expect(suggestions.needs).toEqual({ coverage: [], stations: [{ network: 'dwd.observation', datasets: ['10_minutes/precipitation'] }] })
+    // of two datasets, one is missing: nothing is offered of the other, and both are named for the reader to ask for
+    const both = suggest(`SELECT * FROM ${DAILY_TABLE} d JOIN ${MINUTES_TABLE} m USING (station_id) WHERE name = '`, `SELECT * FROM ${DAILY_TABLE} d JOIN ${MINUTES_TABLE} m USING (station_id) WHERE name = '`.length, model)!
+    expect(both.options).toEqual([])
+    expect(both.needs.stations).toEqual([{ network: 'dwd.observation', datasets: BOTH }])
+  })
+
+  it('are none where a table names no dataset of the network, and nothing is asked for', () => {
+    const suggestions = suggest(`SELECT * FROM ${W}.dwd.observation.daily.nothing WHERE name = '`, `SELECT * FROM ${W}.dwd.observation.daily.nothing WHERE name = '`.length, over(BOTH))!
+    expect(suggestions.options).toEqual([])
+    expect(suggestions.needs).toEqual({ coverage: [], stations: [] })
   })
 })
 
