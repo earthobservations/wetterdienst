@@ -373,7 +373,7 @@ what the answer is missing:
   stations and names the first ten, which `stations` carries; a station read so is not one `parameter-without-rows` or
   `station-without-rows` says the source holds nothing for. A 429 is never a fallback, it is a `ProviderRateLimitError`),
   `step-without-resolution` (stations left out of the list because the step they report at is one no
-  resolution of the network has (seen: 20 and 30 minutes, on some days 180 or 240): `eaufrance/hubeau`.
+  resolution of the network has (seen: 20 and 30 minutes): `eaufrance/hubeau`.
   The message gives how many, at which steps and names the first ten, which `stations` carries too.
   Every answer that selects stations tells it, whatever the resolution asked for, but one selected by
   `stations`, which is told only of the ids it asked for that were left out, with their steps; none is told
@@ -503,7 +503,10 @@ what the answer is missing:
   a sum of another window under the parameter's name; it keeps two of the daily maximum and minimum temperature, 18-18
   UTC (the parameter) and the calendar day, and a date that only the calendar-day series has would be an extreme of
   another window; it keeps two of the daily and monthly mean temperature, the calendar day (the parameter) and 06-06
-  UTC, and a date that only the 06-06 series has would be a mean of another window. They are no missing data, so this is not
+  UTC, and a date that only the 06-06 series has would be a mean of another window. `metoffice/observation` tells it
+  for its daily temperatures, which are the 24 hours ending 09Z on the stamped day: a day for which the source has only
+  one of the two 12 hour windows (21-09Z ending 09:00 on the day, 09-21Z ending 21:00 on the day before) and no 24 hour
+  row ending 09:00 is left out, since one half would be an extreme of another window. They are no missing data, so this is not
   `parameter-without-rows`, which is not told of a parameter this one names (a parameter asked for by its name, or any
   parameter of a dataset asked for whole). It carries `parameter` (`resolution/dataset/parameter`) and `stations` (the
   first ten); its message gives the number of dates at each station and says which series was left out. One for each
