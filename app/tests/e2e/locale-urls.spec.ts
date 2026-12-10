@@ -257,10 +257,10 @@ test.describe('the picker', () => {
 
   test('on the settings page too, with its query and anchor kept, and the choice is shown to the next visit', async ({ page, baseURL }) => {
     await mockBackend(page, baseURL!)
-    await page.goto('/settings')
+    await page.goto('/settings?x=1#bar')
     await page.getByRole('combobox').first().click()
     await page.getByRole('option', { name: 'Français' }).click()
-    await expect(page).toHaveURL(/\/fr\/settings$/)
+    await expect(page).toHaveURL(/\/fr\/settings\?x=1#bar$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
 
     // the next visit, to the page with no prefix: the remembered language is shown, at its URL
@@ -272,16 +272,19 @@ test.describe('the picker', () => {
   test('keeps the page, its state and the focus: the same page in another language is not made anew', async ({ page, baseURL }) => {
     await mockBackend(page, baseURL!)
     await page.goto('/settings')
-    await page.evaluate(() => {
+    const entries = await page.evaluate(() => {
       ;(document.querySelector('main h1') as HTMLElement & { __kept?: boolean }).__kept = true
+      return history.length
     })
     await page.getByRole('combobox').first().click()
     await page.getByRole('option', { name: 'Français' }).click()
     await expect(page).toHaveURL(/\/fr\/settings$/)
+    // the page in the language replaced the one in the history
+    expect(await page.evaluate(() => history.length)).toBe(entries)
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
     // the element of the page before the pick is the one after it
     expect(await page.evaluate(() => (document.querySelector('main h1') as HTMLElement & { __kept?: boolean }).__kept)).toBe(true)
-    await expect(page.getByRole('combobox').first()).toBeVisible()
+    await expect(page.getByRole('combobox').first()).toBeFocused()
   })
 
   test('keeps the place on the page: the same page in another language is not scrolled to the top', async ({ page, baseURL }) => {
@@ -385,6 +388,17 @@ test.describe('a remembered language', () => {
     expect(await (await request.get('/de/glossary')).text()).not.toContain(languageMoveScript())
   })
 
+  test('takes a reader of a 404 who picked a language to the home page in it: the link is a full load, which the script of the head moves', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
+    // a 404 is not moved (it is no page), so it is in English; its link to the home page is
+    await page.goto('/nothing-here')
+    await expect(page.getByRole('link', { name: messages('en').notFound.home })).toBeVisible()
+    await page.getByRole('link', { name: messages('en').notFound.home }).click()
+    await expect(page).toHaveURL(/\/de$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  })
+
   test('is run under the content security policy: the element has the nonce of the response, and the policy allows no inline script without it', async ({ request }) => {
     const response = await request.get('/glossary')
     const html = await response.text()
@@ -460,15 +474,19 @@ test.describe('a remembered language', () => {
   test('moves the widget\'s language, and not its URL', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
     await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
-    // the language is there before the first render: the document never says English
+    // the language is there before the first render: what the widget draws is never English (the shell is sent with `lang="en"`, which the app sets only if it differs,
+    // so the text of every state the page passes through is recorded, not the attribute)
     await page.addInitScript(() => {
       const seen: string[] = []
-      ;(window as unknown as { __langs: string[] }).__langs = seen
-      new MutationObserver(() => seen.push(document.documentElement.lang)).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
+      ;(window as unknown as { __texts: string[] }).__texts = seen
+      new MutationObserver(() => seen.push(document.body?.textContent ?? '')).observe(document, { subtree: true, childList: true, characterData: true })
     })
     await page.goto('/widget')
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
-    expect((await page.evaluate(() => (window as unknown as { __langs: string[] }).__langs)).filter(lang => lang === 'en')).toEqual([])
+    await expect(page.getByText(messages('de').meteogram.title).first()).toBeVisible()
+    const texts = await page.evaluate(() => (window as unknown as { __texts: string[] }).__texts)
+    expect(texts.some(text => text.includes(messages('de').meteogram.title)), 'it was drawn in German').toBe(true)
+    expect(texts.filter(text => text.includes(messages('en').meteogram.title)), 'and never in English').toEqual([])
     await expect(page).toHaveURL(/\/widget$/)
   })
 })

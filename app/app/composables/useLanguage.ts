@@ -9,6 +9,7 @@ import { isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, localizedPath, splitLoc
 export function useLanguage() {
   const cookie = useCookie<string | undefined>(LANGUAGE_COOKIE, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', default: () => undefined })
   const { locale, setLocale } = useI18n()
+  const router = useRouter()
 
   /**
    * Remembers a language and moves to the current page in it: another URL for a page that has one for each language (`/about` and `/de/about`), the same one for
@@ -20,8 +21,8 @@ export function useLanguage() {
     if (!isLocaleCode(code))
       return
     cookie.value = code
-    const route = useRoute()
-    const bare = splitLocalePath(route.fullPath)
+    // (the router's current route: `useRoute()` outside of setup is the one of the page that has finished, not of a navigation that is under way)
+    const bare = splitLocalePath(router.currentRoute.value.fullPath)
     try {
       if (isLocalizedPath(bare.path)) {
         // the page in the language replaces the page in the history, as the move of a remembered language does: Back leaves the page and does not flip its language
