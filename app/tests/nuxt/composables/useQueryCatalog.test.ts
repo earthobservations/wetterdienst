@@ -74,6 +74,16 @@ describe('what the suggestions ask for', () => {
     expect(askedOf('stations')).toHaveLength(3)
   })
 
+  it('keeps a failure for the list, not for the datasets a need names it with', async () => {
+    failing.add('stations|dwd')
+    const { ensureForSuggestions } = await catalogWith('dwd.observation')
+    await ensureForSuggestions({ coverage: [], stations: [{ network: 'dwd.observation', datasets: ['daily/climate_summary', 'hourly/air_temperature'] }] })
+    const first = askedOf('stations').length
+    // the query reads one dataset less: its list is the one that failed
+    await ensureForSuggestions(need('dwd.observation'))
+    expect(askedOf('stations')).toHaveLength(first)
+  })
+
   it('asks again at once where the reader asks for the suggestions, and a run of the query always asks', async () => {
     failing.add('stations|dwd')
     const { ensureForSuggestions, ensureStations } = await catalogWith('dwd.observation')

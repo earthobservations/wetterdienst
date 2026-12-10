@@ -54,12 +54,15 @@ const TYPES: Record<Suggestion['kind'], string> = {
 }
 type Suggestion = Suggestions['options'][number]
 
-/** Set by `suggestAgain`: the page's own asking again, which is no asking by the reader (Ctrl+Space, or the editor's other keys for it, are `context.explicit`) */
-let again = false
+/**
+ * Set by the Ctrl+Space key, taken by the next `complete`: the reader asking. `context.explicit` is no telling, since CodeMirror keeps it for
+ * every later asking of an open list (a quote that ends what is typed of a value, the page's own `suggestAgain`)
+ */
+let asked = false
 
 function complete(context: CompletionContext): CompletionResult | null {
-  const byReader = context.explicit && !again
-  again = false
+  const byReader = asked
+  asked = false
   const text = context.state.doc.toString()
   const found = suggest(text, context.pos, props.model)
   if (!found)
@@ -177,6 +180,16 @@ function create(parent: HTMLElement) {
         closeBrackets(),
         EditorView.lineWrapping,
         props.placeholder ? placeholderExtension(props.placeholder) : [],
+        // Ctrl+Space is the reader's asking, which the editor's own binding of it (added by `autocompletion`, ahead of the page's keys) would not tell
+        Prec.highest(keymap.of([{
+          key: 'Ctrl-Space',
+          run: (editor) => {
+            asked = true
+            const started = startCompletion(editor)
+            asked = started
+            return started
+          },
+        }])),
         autocompletion({ override: [complete, words], activateOnTyping: true, icons: false, closeOnBlur: true }),
         // the keys of the page come first, then the editor's; Tab accepts a suggestion where one is open (it is no key of the list's own),
         // else indents, and in the tab-focus mode (after Escape) it is not ours at all
@@ -195,7 +208,6 @@ function create(parent: HTMLElement) {
               return true
             },
           },
-          { key: 'Ctrl-Space', run: startCompletion },
           // Escape that is not an open suggestion's (the list has closed it by now, or none was open) arms the tab-focus mode itself and
           // goes on: the view arms it only for an Escape no binding handled, and `simplifySelection` (Escape with a selection) is one,
           // so with a selection Escape, then Tab, would not have left the editor
@@ -253,10 +265,8 @@ defineExpose({
   },
   /** Asks for the suggestions at the cursor again, once what they were missing has been read */
   suggestAgain() {
-    if (view && view.hasFocus) {
-      again = true
+    if (view && view.hasFocus)
       startCompletion(view)
-    }
   },
 })
 </script>

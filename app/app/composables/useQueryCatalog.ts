@@ -17,7 +17,7 @@ const listsAsked = new Map<string, Promise<Station[]>>()
 const listsHeld = new Map<string, Station[]>()
 /** Bumped when a list arrives, for what reads `stationsOf`: module-level like `listsHeld`, so a list read through one instance moves them all (GH-4704) */
 const listsVersion = ref(0)
-/** When what the suggestions asked for last failed, by what it was (`coverage|key`, `stations|key|datasets`), so that the next keystroke does not ask again (GH-4703) */
+/** When what the suggestions asked for last failed, by what it was (`coverage|key`, `stations|key|dataset`), so that the next keystroke does not ask again (GH-4703) */
 const needsFailed = new Map<string, number>()
 /** How long the suggestions leave a failed read alone; a run of the query, which always asks, and Ctrl+Space, which is asked for, do not wait */
 export const SUGGESTION_RETRY_MS = 30_000
@@ -96,19 +96,21 @@ export function useQueryCatalog() {
    * `explicit`: Ctrl+Space is the reader asking). Answers whether something came, so that the suggestions are asked for again.
    */
   async function ensureForSuggestions(needs: Suggestions['needs'], explicit = false): Promise<boolean> {
-    const now = Date.now()
+    // a failure is kept for each list (and coverage) that failed, so that a need that names the same list among other datasets is left alone too
     const reads = [
-      ...needs.coverage.map(key => ({ id: `coverage|${key}`, read: () => ensureCoverage(key) })),
+      ...needs.coverage.map(key => ({ ids: [`coverage|${key}`], read: () => ensureCoverage(key) })),
       // the lists of the datasets the suggestions named (the query's own, or the network's default for the `stations` table)
-      ...needs.stations.map(need => ({ id: `stations|${need.network}|${need.datasets.join(',')}`, read: () => ensureStations(need.network, need.datasets) })),
-    ].filter(({ id }) => explicit || now - (needsFailed.get(id) ?? -Infinity) >= SUGGESTION_RETRY_MS)
+      ...needs.stations.map(need => ({ ids: need.datasets.map(dataset => `stations|${need.network}|${dataset}`), read: () => ensureStations(need.network, need.datasets) })),
+    ].filter(({ ids }) => explicit || ids.every(id => Date.now() - (needsFailed.get(id) ?? -Infinity) >= SUGGESTION_RETRY_MS))
     const settled = await Promise.allSettled(reads.map(({ read }) => read()))
     settled.forEach((outcome, index) => {
-      const { id } = reads[index]!
-      if (outcome.status === 'rejected')
-        needsFailed.set(id, Date.now())
-      else
-        needsFailed.delete(id)
+      for (const id of reads[index]!.ids) {
+        if (outcome.status === 'fulfilled')
+          needsFailed.delete(id)
+        // a list of the need that did arrive is no failure
+        else if (!(id.startsWith('stations|') && listsHeld.has(id.slice('stations|'.length))))
+          needsFailed.set(id, Date.now())
+      }
     })
     return settled.some(outcome => outcome.status === 'fulfilled')
   }

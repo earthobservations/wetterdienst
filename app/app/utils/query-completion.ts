@@ -140,7 +140,7 @@ const VALUE_COLUMNS = 'parameter|name|station_id|region|wmo_id|wigos_id|icao_id'
  * `parameter = '`, `s.name LIKE '`, `"icao_id" <> '`, `name IN ('Ham', '`: the qualifier (group 1 or 2, an alias), the column (3, as written, quoted or
  * not) and what has been typed of the value (4). A quoted qualifier is the alias in quotes (`"s"."icao_id"`).
  */
-const VALUE_CONDITION = new RegExp(`(?<![\\w$"])(?:(?:"([^"]+)"|([A-Z_]\\w*))\\.)?("(?:${VALUE_COLUMNS})"|${VALUE_COLUMNS})(?:\\s*(?:=|<>|!=|(?:NOT\\s+)?(?:LIKE|ILIKE))\\s*|\\s+(?:NOT\\s+)?IN\\s*\\((?:[^)]*,)?\\s*)'((?:[^']|'')*)$`, 'i')
+const VALUE_CONDITION = new RegExp(`(?<![\\w$"])(?:(?:"([^"]+)"|([A-Z_][\\w$]*))\\.)?("(?:${VALUE_COLUMNS})"|${VALUE_COLUMNS})(?:\\s*(?:=|<>|!=|(?:NOT\\s+)?(?:LIKE|ILIKE))\\s*|\\s+(?:NOT\\s+)?IN\\s*\\((?:[^)]*,)?\\s*)'((?:[^']|'')*)$`, 'i')
 
 /** Whether a table has a column of those whose values are offered: a stations table the columns of the stations, a long table those of the values, a wide table its key columns (its other columns are parameters, which are no column of these) */
 function hasColumn(use: TableUse, column: string): boolean {

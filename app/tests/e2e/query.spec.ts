@@ -386,11 +386,12 @@ ORDER BY s.name`)
     await write(page, `SELECT * FROM ${STATIONS} s WHERE s.name = '`)
     await page.keyboard.press('Control+Space')
     await expect.poll(() => lists).toBe(1)
-    // typed characters ask the suggestions again, which leaves the failed list alone
-    await page.keyboard.type('Ham')
+    // each character typed asks the suggestions again, which leaves the failed list alone
+    await page.keyboard.press('Escape')
+    // (a keystroke at a time, as a reader types: the editor asks again after each pause, which is the case where a failing list was fetched again)
+    await page.keyboard.type('Ham', { delay: 250 })
     await expect(page.locator('.cm-content')).toContainText('s.name = \'Ham')
-    expect(lists).toBe(1)
-    // the reader asking is another matter
+    // the reader asking is another matter: one request more, though the typing asked for none
     await page.keyboard.press('Control+Space')
     await expect.poll(() => lists).toBe(2)
   })

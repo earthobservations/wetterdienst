@@ -73,7 +73,7 @@ export function mergeStations(lists: readonly (readonly Station[])[]): Station[]
       }
       const first = merged[kept] as unknown as Record<string, unknown>
       const later = station as unknown as Record<string, unknown>
-      // the position is one thing: a point of one list is not mixed with the other's, so it is filled only where the first has none of it
+      // the point is one thing: the latitude of one list is not mixed with the longitude of another, so it is filled only where the first has neither (the elevation is a field of its own)
       const position = ['latitude', 'longitude'].every(key => isEmpty(first[key]) && !isEmpty(later[key])) ? ['latitude', 'longitude'] : []
       const fill = [...Object.keys(later).filter(key => !OF_THE_LIST.has(key) && !POSITION.has(key) && isEmpty(first[key]) && !isEmpty(later[key])), ...position]
       if (fill.length)
