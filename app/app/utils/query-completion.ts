@@ -12,8 +12,9 @@ import { defaultDataset, LONG_PART, NAME_ROOT, networkKey, STATIONS_COLUMNS, STA
 // - after `parameter =`, `parameter IN (` and `parameter LIKE`, inside a string, the parameters of the datasets the query reads, each
 //   with its unit and the glossary's words about it;
 // - after `name =`, `name IN (` and the like, inside a string, the names of the stations of the networks the query reads (and, for
-//   `station_id`, `wmo_id`, `wigos_id` and `icao_id`, their ids with the names: only a station whose list fills the id has one, and an id of two
-//   stations is once, with both names), as the lists of exactly the datasets the query reads of each network (GH-4702): the
+//   `station_id`, their ids with the names, one for each station; and for `wmo_id`, `wigos_id` and `icao_id` the ids: only a station whose list
+//   fills the id has one, and an id that several stations share (of one network or of two) is offered once, with the names of all of them),
+//   as the lists of exactly the datasets the query reads of each network (GH-4702): the
 //   planner reads the same lists, so the names are those the query can return (as far as the text is read with regular expressions: a table in a comment or a string counts). A network the query reads only through its `stations`
 //   table has its default dataset's list, the one the planner takes that table for.
 //
@@ -28,7 +29,7 @@ export interface Suggestion {
   /** What is put in the text for the part that was typed */
   insert: string
   kind: SuggestionKind
-  /** A short word on the right: a unit, a type, the id of a station */
+  /** A short word on the right: a unit, a type, the id of a station, the names of the stations of an id */
   detail?: string
   /** What the entry says in more words */
   info?: string
@@ -191,8 +192,8 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
         }
       }
     }
-    // a region is the same for many stations; an id the same for the stations of two networks (a station of two datasets' lists is one) is
-    // offered once, with the names of its stations
+    // a region is the same for many stations; an id that several stations share, of one network or of two (a
+    // station of two datasets' lists is one already), is offered once, with the names of its stations
     const unique = column === 'region'
       ? [...new Map(options.map(option => [option.label, option])).values()]
       : isIdColumn(column) ? onePerId(options) : options

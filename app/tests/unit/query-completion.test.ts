@@ -315,6 +315,9 @@ describe('the ids of the stations', () => {
   })
 
   it('follow the lists of the datasets the query reads, and ask for one that is not in hand', () => {
+    const inHand = { catalog: CATALOG, stations: (_key: string, datasets: readonly string[]) => datasets.includes('10_minutes/precipitation') ? [LIST[1]!] : undefined }
+    const minutes = `SELECT * FROM ${W}.dwd.observation.10_minutes.precipitation WHERE wmo_id = '`
+    expect(suggest(minutes, minutes.length, inHand)!.options.map(option => option.label)).toEqual(['10379'])
     const model = { catalog: CATALOG, stations: (_key: string, datasets: readonly string[]) => datasets.includes('10_minutes/precipitation') ? undefined : LIST }
     const text = `SELECT * FROM ${W}.dwd.observation.10_minutes.precipitation WHERE wmo_id = '`
     const suggestions = suggest(text, text.length, model)!

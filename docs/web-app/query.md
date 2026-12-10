@@ -33,7 +33,7 @@ A forecast network is read for its latest issue and needs no window.
 
 ## Editing and running
 
-Suggestions offer the names of the tables after `wetterdienst.` (the providers, networks, resolutions, datasets, `stations` and `long`), the columns of the tables of the query (the parameters with their unit and the glossary's words), the parameters of a long table's `parameter =`, and the names, ids and regions of stations; **Run** is Ctrl+Enter (Cmd+Enter), **Plan** shows the plan without asking for the values.
+Suggestions offer the names of the tables after `wetterdienst.` (the providers, networks, resolutions, datasets, `stations` and `long`), the columns of the tables of the query (the parameters with their unit and the glossary's words), the parameters of a long table's `parameter =`, and the names, ids (`station_id`, `wmo_id`, `wigos_id` and `icao_id`, where the station list has them) and regions of stations; **Run** is Ctrl+Enter (Cmd+Enter), **Plan** shows the plan without asking for the values.
 
 ## The result
 
