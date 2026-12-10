@@ -135,7 +135,7 @@ it), a failure is still written (a line for a provider that cannot be reached, a
 code is the one the command would have had, `0`, `1` or `2`.
 
 What it keeps besides the errors are the warnings that qualify the answer, the lines that are also in the `warnings` of
-the `metadata` block of JSON and GeoJSON output (see [response metadata](restapi.md#response-metadata)): they tell a
+the `metadata` block of JSON and GeoJSON output (see [response metadata](restapi.md#response-metadata), and [Warning codes](warnings.md) for each code): they tell a
 partial answer from a whole one, and CSV and a file `--target` carry no such block, so stderr is where a script reads
 them. It keeps one more sentence, `Nothing was written to --target.`, which a command that found no data to write to its
 `--target` says: a scheduled run that wrote nothing must not look like one that did (the `--target` is left as it
