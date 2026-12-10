@@ -96,19 +96,22 @@ export function useQueryCatalog() {
    * `explicit`: Ctrl+Space is the reader asking). Answers whether something came, so that the suggestions are asked for again.
    */
   async function ensureForSuggestions(needs: Suggestions['needs'], explicit = false): Promise<boolean> {
-    // a failure is kept for each list (and coverage) that failed, so that a need that names the same list among other datasets is left alone too
+    // a failure is kept for each list (and coverage) that failed, so that a need that names the same list among other datasets is left alone too;
+    // a list that has arrived since is no failure, whatever was kept of it
+    const held = (id: string) => id.startsWith('stations|') && listsHeld.has(id.slice('stations|'.length))
+    const worthAsking = (id: string) => held(id) || Date.now() - (needsFailed.get(id) ?? -Infinity) >= SUGGESTION_RETRY_MS
     const reads = [
       ...needs.coverage.map(key => ({ ids: [`coverage|${key}`], read: () => ensureCoverage(key) })),
       // the lists of the datasets the suggestions named (the query's own, or the network's default for the `stations` table)
       ...needs.stations.map(need => ({ ids: need.datasets.map(dataset => `stations|${need.network}|${dataset}`), read: () => ensureStations(need.network, need.datasets) })),
-    ].filter(({ ids }) => explicit || ids.every(id => Date.now() - (needsFailed.get(id) ?? -Infinity) >= SUGGESTION_RETRY_MS))
+    ].filter(({ ids }) => explicit || ids.every(worthAsking))
     const settled = await Promise.allSettled(reads.map(({ read }) => read()))
     settled.forEach((outcome, index) => {
       for (const id of reads[index]!.ids) {
-        if (outcome.status === 'fulfilled')
-          needsFailed.delete(id)
         // a list of the need that did arrive is no failure
-        else if (!(id.startsWith('stations|') && listsHeld.has(id.slice('stations|'.length))))
+        if (outcome.status === 'fulfilled' || held(id))
+          needsFailed.delete(id)
+        else
           needsFailed.set(id, Date.now())
       }
     })

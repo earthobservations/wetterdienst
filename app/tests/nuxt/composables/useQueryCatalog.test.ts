@@ -84,6 +84,19 @@ describe('what the suggestions ask for', () => {
     expect(askedOf('stations')).toHaveLength(first)
   })
 
+  it('asks for a list that never failed, though another list of its need once did and has been read since', async () => {
+    failing.add('stations|dwd')
+    const { ensureForSuggestions, ensureStations } = await catalogWith('dwd.observation')
+    await ensureForSuggestions(need('dwd.observation'))
+    // mended, and read by a run of the query: the list is in hand
+    failing.clear()
+    await ensureStations('dwd.observation', ['daily/climate_summary'])
+    const before = askedOf('stations').length
+    // a dataset more is joined within the wait: its list is the one to read
+    expect(await ensureForSuggestions({ coverage: [], stations: [{ network: 'dwd.observation', datasets: ['daily/climate_summary', 'hourly/air_temperature'] }] })).toBe(true)
+    expect(askedOf('stations')).toHaveLength(before + 1)
+  })
+
   it('asks again at once where the reader asks for the suggestions, and a run of the query always asks', async () => {
     failing.add('stations|dwd')
     const { ensureForSuggestions, ensureStations } = await catalogWith('dwd.observation')
