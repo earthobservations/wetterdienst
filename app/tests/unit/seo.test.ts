@@ -242,7 +242,7 @@ describe('the tags of the shell', () => {
     const written = sections.head.join('')
     expect(written).toContain('<title>a &lt; b &amp; &quot;c&quot;</title>')
     // what is given is not put into a script: the only one is the move to the pick's language, which holds no part of it
-    expect(written.match(/<script>/g)).toHaveLength(1)
+    expect(written.toLowerCase().split('<script>')).toHaveLength(2)
     expect(written).not.toContain('example.org/"><script>')
     expect(written).toContain('<link rel="canonical" href="https://example.org/">')
   })

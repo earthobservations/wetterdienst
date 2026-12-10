@@ -103,10 +103,10 @@ describe('the pages that are sent with the script', () => {
     const sections = { head: ['<meta charset="utf-8"><title>x</title>'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
     applySeoHead(sections, seoHead('/about', 'en', DEFAULT_SITE_URL))
     expect(sections.head[0]).toBe(`<script>${languageMoveScript()}</script>`)
-    expect(sections.head.join('').match(/<script>/g)).toHaveLength(1)
+    expect(sections.head.join('').toLowerCase().split('<script>')).toHaveLength(2)
 
     const none = { head: ['<meta charset="utf-8">'], bodyPrepend: [] as string[], htmlAttrs: [] as string[] }
     applySeoHead(none, seoHead('/de/about', 'de', DEFAULT_SITE_URL))
-    expect(none.head.join('')).not.toContain('<script>')
+    expect(none.head.join('').toLowerCase()).not.toContain('<script')
   })
 })

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { localizedPath } from '../../shared/utils/locales'
 import { MOSMIX_DRESDEN, pollenValues } from '../helpers/uv-pollen'
 import { defaultHandlers, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
@@ -130,12 +131,11 @@ test.describe('at a station in Germany', () => {
   }
 })
 
+// Polish is the pages at `/pl/...` (GH-4669): the browser's language does not choose it
 test.describe('in Polish, at a phone\'s width', () => {
-  test.use({ locale: 'pl-PL' })
-
   test('breaks the long class names at a hyphen, in the page\'s language, never between two letters', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await open(page, baseURL!)
+    await open(page, baseURL!, localizedPath('pl', DRESDEN))
     await expect(page.locator('html')).toHaveAttribute('lang', /^pl/)
     await expect(page.getByTestId('pollen-part').getByRole('heading', { level: 4 })).toHaveText('Obciążenie pyłkiem: Saksonia')
     const labels = page.getByTestId('pollen-class')
