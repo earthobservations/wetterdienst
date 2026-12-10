@@ -1,7 +1,8 @@
 // A visitor who has picked a language is taken to it before the page starts (GH-4669). The server sends the page of an address with no prefix in English, for every
 // visitor; with it goes a few lines of script, the first thing of its head, which reads the cookie of the pick and, if it names another language of the app, replaces the
-// address with the same page in that language (`location.replace`: one more load, no entry in the history). The app is never drawn in the wrong language first, no tool is
-// up to write its state into the address, and nothing is moved after the page is the visitor's. The server redirects nobody and reads neither the cookie nor
+// address with the same page in that language (`location.replace`: one more load, no entry in the history). The replace is started before anything of the app is read, so
+// in practice the app is not drawn in the wrong language and no tool is up to write its state into the address (a navigation that has been started is not waited for:
+// on a very slow server the English page may be seen for a moment); nothing is moved after the page is the visitor's. The server redirects nobody and reads neither the cookie nor
 // `Accept-Language`: a crawler has no cookie, so the script does nothing for it.
 //
 // It is sent only with the pages that have a URL for each language and are pages (`server/utils/seoHead.ts`), never with an address that has a prefix, so it cannot
