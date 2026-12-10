@@ -147,6 +147,21 @@ describe('a remembered language', () => {
     expect(useNuxtApp().$i18n.locale.value).toBe('de')
   })
 
+  it('is not undone by a tool that writes its state to the query while the move is under way: that navigation goes to the language\'s page too', async () => {
+    document.cookie = 'wd_lang_pick=de; path=/'
+    await useRouter().push('/glossary')
+    const move = mounted()
+    // a moment on, as a tool is (the move is on its way, the messages of the language are being loaded)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    // what a tool does (`router.replace({ query })`): relative to the page it is on, which has no prefix yet
+    void useRouter().replace({ query: { topic: 'wind' } }).catch(() => {})
+    await move
+    await vi.waitFor(() => expect(here()).toBe('/de/glossary?topic=wind'))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(here()).toBe('/de/glossary?topic=wind')
+    expect(useNuxtApp().$i18n.locale.value).toBe('de')
+  })
+
   it('moves the home page to `/de`', async () => {
     document.cookie = 'wd_lang_pick=de; path=/'
     await mounted()

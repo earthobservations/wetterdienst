@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test'
+import type { LocaleCode } from '../../shared/utils/locales'
 import type { Asked } from './accessibility/ask-backend'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { DateTime } from 'luxon'
 import { defaultSeason } from '../../app/utils/answers'
+import { localizedPath } from '../../shared/utils/locales'
 import { askHandlers, lastSummerYear } from './accessibility/ask-backend'
 import { ApiFailure, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
@@ -34,7 +36,7 @@ async function home(page: Page, baseURL: string, path = '/', language = 'en') {
   // one of the app, as a reader does, and the browser asks for them
   if (new URL(path, 'http://x').pathname === '/') {
     await page.goto('/about')
-    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), path)
+    await page.evaluate(to => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(to), localizedPath(language as LocaleCode, path))
   }
   else {
     await page.goto(path)

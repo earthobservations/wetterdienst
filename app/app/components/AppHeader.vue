@@ -36,6 +36,8 @@ const measure = useTemplateRef<HTMLElement>('measure')
 const tabsShown = useHydratedMediaQuery('(min-width: 64rem)')
 const shown = ref(headerTools.value.length)
 const ready = ref(false)
+// the page is on its way to the language the reader picked (`plugins/remembered-language.client.ts`, GH-4669): the row is shown when it is there, measured in it
+const moving = useState('language-moving', () => false)
 const visibleTools = computed(() => headerTools.value.slice(0, shown.value))
 const moreTools = computed(() => headerTools.value.slice(shown.value))
 
@@ -104,7 +106,7 @@ watch([headerTools, () => t('shell.more'), tabsShown], () => void nextTick(fit))
         <span class="wordmark lg:max-xl:sr-only text-lg font-bold tracking-tight text-highlighted max-sm:text-base">Wetterdienst</span>
       </NuxtLink>
 
-      <nav ref="nav" :aria-label="t('shell.mainNav')" class="app-nav hidden h-full items-center gap-1 lg:flex" :class="{ 'app-nav-pending': !ready }">
+      <nav ref="nav" :aria-label="t('shell.mainNav')" class="app-nav hidden h-full items-center gap-1 lg:flex" :class="{ 'app-nav-pending': !ready || moving }">
         <ul class="flex h-full items-center gap-1">
           <li v-for="tool in visibleTools" :key="tool.key" class="h-full flex items-center">
             <NuxtLink

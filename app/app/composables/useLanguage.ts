@@ -2,7 +2,7 @@ import { isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, localizedPath, splitLoc
 
 /**
  * The language the visitor picked, which the app remembers (GH-4669). Only a pick is remembered: a page opened in some language by its URL, a shared link's,
- * leaves the choice as it was. The cookie is `wd_lang_pick` as it was when the module wrote it for every language a page was shown in; a year, for this site's pages.
+ * leaves the choice as it was. The cookie is `wd_lang_pick`, written by the picker alone (the module's `wd_lang` was a guess for every visitor, and is no pick); a year, for this site's pages.
  *
  * @returns The remembered code (undefined if none, or one that names no language of the app), and `pick`, which remembers a language and shows the current page in it
  */

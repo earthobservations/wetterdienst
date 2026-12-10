@@ -1,3 +1,4 @@
+import type { Ref } from 'vue'
 import { pickLocale } from '#shared/utils/language'
 import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LEGACY_LANGUAGE_COOKIE, localizedPath, splitLocalePath } from '#shared/utils/locales'
 
@@ -24,8 +25,8 @@ export default defineNuxtPlugin((nuxtApp) => {
     })
   }
   nuxtApp.hook('app:mounted', async () => {
-    // read when the page is up: the cookie as the browser holds it now
-    const cookie = await nuxtApp.runWithContext(() => useCookie<string | undefined>(LANGUAGE_COOKIE, { default: () => undefined }))
+    // read when the page is up: the cookie as the browser holds it now (not before the first `await`: the header's row of tabs is told it is to wait in this tick)
+    const cookie = { value: document.cookie.split('; ').find(entry => entry.startsWith(`${LANGUAGE_COOKIE}=`))?.slice(LANGUAGE_COOKIE.length + 1) }
     const router = useRouter()
     const route = router.currentRoute.value
     const { locale: named, path } = splitLocalePath(route.path)
@@ -37,14 +38,42 @@ export default defineNuxtPlugin((nuxtApp) => {
     const wanted = widget ? pickLocale(cookie.value, navigator.languages) : cookie.value
     if (!isLocaleCode(wanted) || wanted === i18n.locale.value)
       return
+    // while the page is on its way to the language, the header's row of tabs is not shown: it would be measured in the language it leaves and change with the move
+    const moving = nuxtApp.runWithContext(() => useState('language-moving', () => false)) as Ref<boolean>
+    moving.value = true
+    const moves = nuxtApp.runWithContext(() => useState('language-moves', () => 0)) as Ref<number>
     if (isLocalizedPath(path)) {
-      // A tool puts its state into the query of the address once it is up (`router.replace({ query })`, which keeps the path it finds), and one that does so while this
-      // navigation is under way (the messages of the language are still being loaded) supersedes it: so the move is made again where the page is not in the language yet.
-      for (let attempt = 0; attempt < 3 && splitLocalePath(router.currentRoute.value.path).locale !== wanted; attempt++)
-        await navigateTo(localizedPath(wanted, router.currentRoute.value.fullPath), { replace: true })
+      // A tool puts its state into the query of the address once it is up (`router.replace({ query })`, which keeps the path it finds, still the one with no prefix while this
+      // navigation is under way: the messages of the language are being loaded), and that navigation supersedes this one, and sets the language back. So until the page is in
+      // the language, a navigation to a page with no prefix is made to the page in the language (query and anchor kept), whoever makes it. It is not for long: the guard is
+      // gone when the page has arrived, or after ten seconds, and it is for the pages that have a URL for each language only.
+      // (only the navigations of a page to itself, which is what a tool makes, and only while the pick is still the one asked for: the picker writes the cookie first)
+      const stillAsked = () => document.cookie.split('; ').includes(`${LANGUAGE_COOKIE}=${wanted}`)
+      const stop = router.beforeEach((to, from) => {
+        const target = splitLocalePath(to.path)
+        if (stillAsked() && target.locale === DEFAULT_LOCALE && to.matched.length > 0 && isLocalizedPath(target.path) && to.path === from.path)
+          return { path: localizedPath(wanted, to.path), query: to.query, hash: to.hash, replace: true }
+      })
+      // (a navigation that failed, or was superseded, is not an arrival)
+      const done = router.afterEach((to, _from, failure) => {
+        if (!failure && splitLocalePath(to.path).locale === wanted) {
+          // the page has arrived: it is made anew, in the language (what it fetched while it was English is fetched again)
+          moves.value++
+          release()
+        }
+      })
+      const timer = setTimeout(release, 10_000)
+      function release() {
+        moving.value = false
+        clearTimeout(timer)
+        stop()
+        done()
+      }
+      await navigateTo(localizedPath(wanted, route.fullPath), { replace: true })
     }
     else {
       await i18n.setLocale(wanted)
+      moving.value = false
     }
   })
 })

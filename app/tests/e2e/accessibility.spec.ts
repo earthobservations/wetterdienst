@@ -1386,7 +1386,7 @@ for (const variant of VARIANTS) {
     test.use({ locale: variant.locale === 'en' ? 'en-US' : 'de-DE' })
 
     test.beforeEach(async ({ context, baseURL }) => {
-      // the app's own choice of language, which `detectBrowserLanguage` keeps in this cookie
+      // the language picked, which the app remembers in this cookie and moves a page with no prefix to
       await context.addCookies([{ name: 'wd_lang_pick', value: variant.locale, url: baseURL! }])
       // and the colour mode as the settings page keeps it: `colorScheme` is no way to ask for it, as the
       // app follows the system by default and Playwright's Firefox answers `light` to `prefers-color-scheme` whatever it is given
