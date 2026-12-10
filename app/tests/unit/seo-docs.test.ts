@@ -299,7 +299,7 @@ describe('the structured data of the shell', () => {
       license: 'https://github.com/earthobservations/wetterdienst/blob/main/LICENSE.md',
     })
     expect(byType.SoftwareApplication.sameAs).toEqual([...SAME_AS])
-    expect(SAME_AS).toEqual(['https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst/'])
+    expect(SAME_AS).toEqual(['https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst/', 'https://www.linkedin.com/company/75559454/'])
     // the organization is the one the software's licence names, and the software names it as its author
     expect(byType.Organization).toMatchObject({ name: 'earthobservations', url: 'https://github.com/earthobservations' })
     expect(byType.SoftwareApplication.author).toEqual({ '@id': byType.Organization['@id'] })

@@ -15,11 +15,12 @@ export const DEFAULT_SITE_URL = 'https://wetterdienst.eobs.org'
 
 /**
  * The profiles of the project elsewhere, which the structured data of the home page names as `sameAs` (GH-4667). The one place to add
- * another (LinkedIn, when the maintainer gives its address); each must be an address of the project's own, not a page that mentions it.
+ * another; each must be an address of the project's own, not a page that mentions it.
  */
 export const SAME_AS: readonly string[] = [
   'https://github.com/earthobservations/wetterdienst',
   'https://pypi.org/project/wetterdienst/',
+  'https://www.linkedin.com/company/75559454/',
 ]
 
 /** The people behind the software, as its licence names them: `Copyright (c) 2018 - 2024 earthobservations` */

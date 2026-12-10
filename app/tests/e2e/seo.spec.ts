@@ -129,7 +129,7 @@ test.describe('the documentation and the structured data', () => {
     expect(nodes.WebSite.url).toBe(`${HOST}/`)
     expect(nodes.SoftwareApplication.operatingSystem).toBe('Web')
     expect(nodes.SoftwareApplication.offers.price).toBe('0')
-    expect(nodes.SoftwareApplication.sameAs).toEqual(['https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst/'])
+    expect(nodes.SoftwareApplication.sameAs).toEqual(['https://github.com/earthobservations/wetterdienst', 'https://pypi.org/project/wetterdienst/', 'https://www.linkedin.com/company/75559454/'])
     // the policy is not loosened for it: the nonce it names is the one on the script, and `'unsafe-inline'` is not in `script-src`
     const nonce = response.headers()['content-security-policy']!.match(/'nonce-([^']+)'/)?.[1]
     expect(html).toContain(`<script nonce="${nonce}" type="application/ld+json" data-path="/">`)
