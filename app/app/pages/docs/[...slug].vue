@@ -139,6 +139,8 @@ useSeoMeta({
 })
 
 // the documentation is English (it has no catalogue of its own), so the words are here, not in `t()`
+// one object, not one for each render: ContentRenderer reads its tags again where this changes
+const contentComponents = { pre: DocsCodeBlock }
 const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
 const toast = useToast()
@@ -152,7 +154,8 @@ async function copyMarkdown() {
     setTimeout(() => (copied.value = false), 2000)
   }
   catch {
-    toast.add({ title: 'The page could not be copied', color: 'error' })
+    // the toast is drawn outside the page (by the app's toaster), so it says its own language, and its close button's label (Nuxt UI's string, in the page's language) is English
+    toast.add({ title: 'The page could not be copied', color: 'error', lang: 'en', close: { 'aria-label': 'Close' } } as Parameters<typeof toast.add>[0])
   }
 }
 </script>
@@ -216,7 +219,7 @@ async function copyMarkdown() {
             <DocsSidebar :blocks="blocks" class="pt-2" />
           </template>
         </UCollapsible>
-        <ContentRenderer :value="rendered!" :components="{ pre: DocsCodeBlock }" />
+        <ContentRenderer :value="rendered!" :components="contentComponents" />
         <USeparator class="my-8" />
         <UContentSurround :surround="surround ?? []" />
       </UPageBody>
