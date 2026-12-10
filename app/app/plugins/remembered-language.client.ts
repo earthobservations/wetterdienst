@@ -49,44 +49,74 @@ export default defineNuxtPlugin((nuxtApp) => {
       // gone when the page has arrived, or after ten seconds, and it is for the pages that have a URL for each language only.
       // (only the navigations of a page to itself, which is what a tool makes, and only while the pick is still the one asked for: the picker writes the cookie first)
       const stillAsked = () => document.cookie.split('; ').includes(`${LANGUAGE_COOKIE}=${wanted}`)
+      const bare = (at: string) => splitLocalePath(at).path
+      // the reader went to another page while the language was being loaded (a click on a link): they are where they went, and the move is not made
+      let left = false
+      let released = false
       const stop = router.beforeEach((to, from) => {
+        if (bare(to.path) !== bare(from.path))
+          left = true
         const target = splitLocalePath(to.path)
         if (stillAsked() && target.locale === DEFAULT_LOCALE && to.matched.length > 0 && isLocalizedPath(target.path) && to.path === from.path)
           return { path: localizedPath(wanted, to.path), query: to.query, hash: to.hash, replace: true }
       })
-      // (a navigation that failed, or was superseded, is not an arrival; one to another page, a click on a link while the messages load, ends the move too: the visitor is where they went)
+      // The middleware of a navigation that was superseded goes on loading the messages and then sets the language: on a page with no prefix that is German. While the move
+      // may still be under way, a language set that the page the reader is on does not have is put back to the page's.
+      const unhook = nuxtApp.hook('i18n:localeSwitched', ({ newLocale }) => {
+        const shown = splitLocalePath(router.currentRoute.value.path).locale
+        if (left && !released && newLocale === wanted && shown !== wanted)
+          i18n.locale.value = shown as typeof i18n.locale.value
+      })
+      // (a navigation that failed, or was superseded, is not an arrival)
       const done = router.afterEach((to, _from, failure) => {
         if (failure)
           return
-        // the page has arrived in the language: it is made anew (what it fetched while it was English is fetched again)
-        if (splitLocalePath(to.path).locale === wanted)
+        stop()
+        if (splitLocalePath(to.path).locale === wanted) {
+          // the page has arrived in the language: it is made anew (what it fetched while it was English is fetched again), and the header's row is shown when it is there
           moves.value++
-        release()
+          nuxtApp.hooks.hookOnce('page:finish', () => {
+            moving.value = false
+          })
+          release()
+        }
+        else {
+          // another page: the header is shown as it is, and the language is kept as the page's own until the move can no longer come
+          moving.value = false
+          const shown = splitLocalePath(to.path).locale
+          if (i18n.locale.value !== shown)
+            i18n.locale.value = shown as typeof i18n.locale.value
+        }
       })
       // the header's row of tabs is shown again after ten seconds whatever happens; the guard stays for a minute, for a move that is slow
-      const shown = setTimeout(() => {
+      const shownAgain = setTimeout(() => {
         moving.value = false
       }, 10_000)
       const gone = setTimeout(release, 60_000)
       function release() {
-        moving.value = false
-        clearTimeout(shown)
+        released = true
         clearTimeout(gone)
+        clearTimeout(shownAgain)
         stop()
         done()
+        unhook()
       }
       try {
-        // The messages first: the navigation to the language's page then waits for no request, and a link clicked in the meantime cannot leave a page with no prefix
-        // to be put into the language when they have come (the middleware of a navigation that was superseded goes on loading and then sets the language).
+        // The messages first, so that the navigation to the language's page has little left to wait for
         await i18n.loadLocaleMessages(wanted)
-        if (router.currentRoute.value.fullPath === route.fullPath && stillAsked())
+        if (!released && !left && router.currentRoute.value.fullPath === route.fullPath && stillAsked()) {
           await navigateTo(localizedPath(wanted, route.fullPath), { replace: true })
-        else
-          release()
+        }
+        else {
+          moving.value = false
+          if (left === false)
+            release()
+        }
       }
       catch (error) {
         // the page stays as it is, in English, and the app goes on
         console.error('the page could not be moved to the language the reader picked', error)
+        moving.value = false
         release()
       }
     }

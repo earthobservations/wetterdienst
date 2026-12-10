@@ -162,6 +162,25 @@ describe('a remembered language', () => {
     expect(useNuxtApp().$i18n.locale.value).toBe('de')
   })
 
+  it('leaves the reader where they went: a link clicked while the language loads is not undone by the move, and the page keeps its own language', async () => {
+    document.cookie = 'wd_lang_pick=de; path=/'
+    await useRouter().push('/about')
+    // the messages of the language are slow to come
+    const i18n = useNuxtApp().$i18n
+    const load = i18n.loadLocaleMessages.bind(i18n)
+    const slow = vi.spyOn(i18n, 'loadLocaleMessages').mockImplementation(async (locale) => {
+      await new Promise(resolve => setTimeout(resolve, 100))
+      return load(locale)
+    })
+    const move = mounted()
+    await useRouter().push('/support')
+    await move
+    slow.mockRestore()
+    await new Promise(resolve => setTimeout(resolve, 200))
+    expect(here()).toBe('/support')
+    expect(useNuxtApp().$i18n.locale.value).toBe('en')
+  })
+
   it('moves the home page to `/de`', async () => {
     document.cookie = 'wd_lang_pick=de; path=/'
     await mounted()
