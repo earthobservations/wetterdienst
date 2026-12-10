@@ -25,9 +25,11 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   // The documentation: the page around its text follows the pick once the page is the browser's (its text is English whatever the page around it says).
   nuxtApp.hook('app:mounted', async () => {
-    const { path } = splitLocalePath(useRouter().currentRoute.value.path)
+    const route = useRouter().currentRoute.value
+    const { path } = splitLocalePath(route.path)
     const wanted = picked()
-    if (isLocalizedPath(path) || /^\/widget(?:\/|$)/i.test(path) || !isLocaleCode(wanted) || wanted === nuxtApp.$i18n.locale.value)
+    // an address that is no page (a prefixed `/de/docs/x`, which has no twin) has no route: the module would send it to a made-up address
+    if (route.matched.length === 0 || isLocalizedPath(path) || /^\/widget(?:\/|$)/i.test(path) || !isLocaleCode(wanted) || wanted === nuxtApp.$i18n.locale.value)
       return
     try {
       await nuxtApp.$i18n.setLocale(wanted)

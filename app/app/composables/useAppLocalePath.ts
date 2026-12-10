@@ -13,6 +13,7 @@ import { isLocalizedPath } from '#shared/utils/locales'
  */
 export function useAppLocalePath() {
   const localePath = useLocalePath()
+  const router = useRouter()
   return (to: RouteLocationRaw, locale?: Parameters<typeof localePath>[1]): string => {
     if (typeof to === 'string') {
       // an address that is no path of the app (`https://`, `mailto:`, `//host`) is not a page: it is as it is
@@ -24,6 +25,6 @@ export function useAppLocalePath() {
     if (path === undefined || isLocalizedPath(path))
       return localePath(to, locale)
     // a route location of a page with one URL (`{ path: '/docs', query }`): written out as its address
-    return useRouter().resolve(to).fullPath
+    return router.resolve(to).fullPath
   }
 }

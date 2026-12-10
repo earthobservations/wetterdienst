@@ -384,6 +384,13 @@ test.describe('a remembered language', () => {
       expect(response.status(), path).toBe(200)
       expect(await response.text(), path).not.toContain(languageMoveScript())
     }
+    // a prefixed address that has no twin (a 404) is left where it is, whatever the pick: the page around the documentation does not send it elsewhere
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'fr', url: baseURL! }])
+    for (const path of ['/de/docs/usage', '/fr/widget']) {
+      await page.goto(path)
+      await page.waitForTimeout(300)
+      expect(new URL(page.url()).pathname, path).toBe(path)
+    }
     // and an address with a prefix is never sent with the script, so it cannot run twice
     expect(await (await request.get('/de/glossary')).text()).not.toContain(languageMoveScript())
   })
