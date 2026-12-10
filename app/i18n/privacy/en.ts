@@ -24,7 +24,7 @@ export const privacy: PrivacyPolicy = {
       icon: 'i-ph-hard-drives',
       title: 'Hosting and processing on behalf of the controller',
       paragraphs: [
-        'The service consists of two applications: the backend (REST API and MCP server, https://wetterdienst-backend.eobs.org) and this web app (https://wetterdienst.eobs.org). The web app\'s server forwards requests to /api and /mcp to the backend.',
+        'The service consists of two applications: the backend (REST API and MCP server) and this web app (https://wetterdienst.eobs.org). The backend has no public address of its own; the web app\'s server forwards requests to /api and /mcp to it within the server\'s internal network.',
         'Both run on servers of Hetzner Online GmbH (Industriestr. 25, 91710 Gunzenhausen) in Germany. Hetzner processes data as a processor on behalf of the controller under a data processing agreement (Art. 28 GDPR). The applications are deployed with the self-hosted software Coolify; it is not a third party.',
       ],
     },
@@ -33,7 +33,7 @@ export const privacy: PrivacyPolicy = {
       icon: 'i-ph-notebook',
       title: 'Log data',
       paragraphs: [
-        'The backend writes one line per request to its container log. It contains the request line with the full URL including the query string, and a timestamp. The query string holds what the request asks for, such as provider, parameters, station IDs and coordinates. The client address shown there is the internal address of the reverse proxy in front of it, not the visitor\'s.',
+        'The backend writes one line per request to its container log. It contains the request line with the full URL including the query string, and a timestamp. The query string holds what the request asks for, such as provider, parameters, station IDs and coordinates. The client address shown there is the internal address of the web app\'s server, which forwards the request, not the visitor\'s.',
         'The reverse proxy (Traefik) keeps no access log. The web app\'s server writes next to no logs. Logs are not exported to third parties, and there is no analytics software and no analysis of traffic.',
         'To protect against overload, the web app\'s server counts requests to the data endpoints per client address in memory only, for a short window (five minutes by default). The counters are neither stored nor logged.',
         'No fixed retention period is configured. The size of the container log is capped (at most three files of 10 MB per container); when the cap is reached, the oldest lines are overwritten. How long a line is kept therefore depends on traffic. At the latest, the log is deleted when the container is replaced at the next deployment (for example with every release).',

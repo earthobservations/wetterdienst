@@ -36,8 +36,9 @@ Types of changes:
   language picked before is to be picked again. The documentation (English) and the widget have
   one address each, and the widget opens in English, not German, for a browser language the app
   lacks (GH-4669)
-- `[Privacy]` The privacy policy names the language cookie by its new name, `wd_lang_pick`, and is
-  dated 10 December 2026 (GH-4669)
+- `[Privacy]` The privacy policy names the language cookie by its new name, `wd_lang_pick`, says
+  that the backend has no public address of its own and that the address in its log is that of
+  the web app's server, and is dated 10 December 2026 (GH-4669)
 - `[Pages]` The server sends the pages as finished HTML, not an empty shell, so a search engine
   or a link preview reads their text without running a script: the home page, About, Methods,
   Glossary, Measurement, Providers, the REST API, the legal pages and the documentation. A tool's
