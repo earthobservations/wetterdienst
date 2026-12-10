@@ -24,7 +24,7 @@ async function chooseAllLists(page: Page) {
 }
 
 async function open(page: Page, baseURL: string, path: string, language = 'en') {
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   await mockBackend(page, baseURL)
   await page.goto(path)
   await expect(page.locator('html')).toHaveAttribute('lang', localeOf(language as LocaleCode).tag)

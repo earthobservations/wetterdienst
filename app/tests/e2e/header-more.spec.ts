@@ -25,7 +25,7 @@ const ORDER = ['/meteogram', '/explorer', '/stripes', '/radar', '/history', '/ma
 const messages = (code: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../i18n/locales/${code}.json`, import.meta.url)), 'utf-8'))
 
 async function open(page: Page, baseURL: string, language: string, path = '/') {
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   await mockBackend(page, baseURL)
   await page.goto(path)
   await expect(page.locator('html')).toHaveAttribute('lang', localeOf(language as LocaleCode).tag)

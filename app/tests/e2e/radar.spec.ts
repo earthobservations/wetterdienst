@@ -18,7 +18,7 @@ gotoWaitsForHydration(test)
 const en = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/en.json', import.meta.url)), 'utf-8'))
 
 async function open(page: Page, baseURL: string, handlers = {}, path = '/radar', title = en.radar.title) {
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   const backend = await mockBackend(page, baseURL, handlers)
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
@@ -325,7 +325,7 @@ test.describe('the Radar in the navigation', () => {
       await page.setViewportSize({ width: 320, height: 700 })
       await page.emulateMedia({ reducedMotion: 'reduce' })
       for (const language of ['de', 'fr', 'pl', 'cs', 'lb', 'de-hh', 'nl', 'da', 'es', 'it']) {
-        await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+        await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
         await mockBackend(page, baseURL!, {})
         await page.goto('/radar')
         await expect(page.getByTestId('radar-newest')).toBeVisible()

@@ -78,7 +78,7 @@ export const privacy: PrivacyPolicy = {
         'Cookie und lokaler Speicher sind für die Funktion der Web-App erforderlich (Sprache, Farbschema und Darstellung, die Sie wählen, und die Orte, die Sie speichern) und werden ohne Ihre Einwilligung gesetzt (§ 25 Abs. 2 Nr. 2 TDDDG). Soweit dabei personenbezogene Daten verarbeitet werden, ist die Rechtsgrundlage Art. 6 Abs. 1 lit. f DSGVO. Ausgenommen ist der Eintrag localStorage wd-location: Er wird nur gesetzt, wenn Sie bei „Meinen Standort verwenden“ das Häkchen „Meinen Standort in diesem Browser merken“ setzen, und beruht auf Ihrer Einwilligung (§ 25 Abs. 1 TDDDG; siehe „Standort“).',
       ],
       items: [
-        'Cookie wd_lang: speichert die Sprache der Oberfläche. Laufzeit 365 Tage, Pfad /, SameSite=Lax.',
+        'Cookie wd_lang_pick: speichert die Sprache der Oberfläche. Laufzeit 365 Tage, Pfad /, SameSite=Lax.',
         'localStorage wd_settings: Ihre Darstellungseinstellungen (Parameterbezeichnungen, Einheiten, die Anzeige der Klimastreifen und welche Werkzeuge in der Leiste der Smartphone-Ansicht stehen).',
         'localStorage meteogram.view: ob das Meteogramm als Diagramm, in der kompakten Ansicht oder als Tabelle gezeigt wird. Ein früher gespeicherter Wert von meteogram.compact wird einmalig übernommen und gelöscht.',
         'localStorage wd-station-picker: ob die Stationsauswahl im Explorer, im Verlauf, in der Vorhersage und bei den Klimastreifen die Liste oder die Karte zeigt (für jedes Werkzeug einzeln).',

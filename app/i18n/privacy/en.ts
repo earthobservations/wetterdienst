@@ -49,7 +49,7 @@ export const privacy: PrivacyPolicy = {
         'The cookie and local storage are necessary for the web app to work (the language, colour scheme and display you choose, and the places you save) and are set without your consent (Section 25(2) no. 2 TDDDG). Where personal data is processed in the process, the legal basis is Art. 6(1)(f) GDPR. The entry localStorage wd-location is the exception: it is set only if you tick "Remember my position in this browser" next to "Use my location", and it is based on your consent (Section 25(1) TDDDG; see "Location").',
       ],
       items: [
-        'Cookie wd_lang: stores the language of the interface. Lifetime 365 days, path /, SameSite=Lax.',
+        'Cookie wd_lang_pick: stores the language of the interface. Lifetime 365 days, path /, SameSite=Lax.',
         'localStorage wd_settings: your display settings (parameter names, units, the display of the climate stripes and which tools are in the tab bar of the phone layout).',
         'localStorage meteogram.view: whether the meteogram is shown as a chart, in its compact view or as a table. A value stored earlier under meteogram.compact is taken over once and deleted.',
         'localStorage wd-station-picker: whether the station picker in the explorer, the history, the forecast and the climate stripes shows the list or the map (for each tool separately).',

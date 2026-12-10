@@ -39,7 +39,7 @@ interface Options {
 
 async function open(page: Page, baseURL: string, path: string, options: Options = {}) {
   const { language = 'en', mode = 'light', settings, blockedStorage } = options
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   await page.addInitScript(({ mode, settings, blockedStorage }) => {
     if (blockedStorage) {
       const refuse = () => {

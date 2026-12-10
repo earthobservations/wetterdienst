@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pickLocale } from '../../shared/utils/language'
-import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LOCALES, localizedPath, splitLocalePath } from '../../shared/utils/locales'
+import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LEGACY_LANGUAGE_COOKIE, LOCALES, localizedPath, splitLocalePath } from '../../shared/utils/locales'
 
 // The language of the URLs (GH-4669). English has no prefix and the other ten languages have one; the language of a page is the language of its URL, never
 // one the browser asks for. `pickLocale` is left for the widget, which has no prefix and no chrome of the visitor's own: the remembered pick, else the
@@ -13,7 +13,10 @@ describe('the language of the URLs with no prefix', () => {
 
   it('has a prefix for each of the other languages, which is the code of the cookie', () => {
     expect(LOCALES.map(locale => locale.code).filter(code => code !== DEFAULT_LOCALE)).toHaveLength(10)
-    expect(LANGUAGE_COOKIE).toBe('wd_lang')
+    // a new name: the cookie the module wrote for every visitor (`wd_lang`) was a guess, and is no pick
+    expect(LANGUAGE_COOKIE).toBe('wd_lang_pick')
+    expect(LEGACY_LANGUAGE_COOKIE).toBe('wd_lang')
+    expect(LANGUAGE_COOKIE).not.toBe(LEGACY_LANGUAGE_COOKIE)
   })
 
   it('has a language tag that tells the languages apart, for `lang` and `hreflang`', () => {

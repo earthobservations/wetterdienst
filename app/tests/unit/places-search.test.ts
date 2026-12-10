@@ -413,7 +413,7 @@ describe('the route', () => {
       'x-forwarded-for': '203.0.113.7',
       'x-real-ip': '203.0.113.7',
       'forwarded': 'for=203.0.113.7',
-      'cookie': 'wd_lang=de',
+      'cookie': 'wd_lang_pick=de',
       'referer': 'https://wetterdienst.eobs.org/map',
       'origin': 'https://wetterdienst.eobs.org',
       'accept-language': 'de-DE,de;q=0.9',
@@ -426,7 +426,7 @@ describe('the route', () => {
     expect(Object.keys(headers).sort()).toEqual(['accept', 'user-agent'])
     expect(headers['user-agent']).toBe(PLACES_USER_AGENT)
     // and nothing of it in the address either: the text, the language, the limit
-    expect(JSON.stringify([...asked[0]!.url.searchParams])).not.toMatch(/203\.0\.113|wd_lang|Mozilla|secret/)
+    expect(JSON.stringify([...asked[0]!.url.searchParams])).not.toMatch(/203\.0\.113|wd_lang_pick|Mozilla|secret/)
     expect([...asked[0]!.url.searchParams.keys()].sort()).toEqual(['lang', 'limit', 'q'])
   })
 

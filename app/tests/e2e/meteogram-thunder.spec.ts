@@ -131,7 +131,7 @@ test.describe('the title of the panel, in every language', () => {
   const LANGUAGES = ['en', 'de', 'de-hh', 'es', 'fr', 'it', 'lb', 'nl', 'pl', 'cs', 'da']
   for (const language of LANGUAGES) {
     test(`fits the panel in ${language}`, async ({ page, baseURL, context, browserName }) => {
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await page.setViewportSize({ width: 320, height: 844 })
       await open(page, baseURL!, '/meteogram?station=10384&view=chart')
       await expect(page.locator('.mg-canvas[data-drawn="true"]')).toBeVisible({ timeout: 60_000 })

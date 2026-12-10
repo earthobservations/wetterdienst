@@ -1387,7 +1387,7 @@ for (const variant of VARIANTS) {
 
     test.beforeEach(async ({ context, baseURL }) => {
       // the app's own choice of language, which `detectBrowserLanguage` keeps in this cookie
-      await context.addCookies([{ name: 'wd_lang', value: variant.locale, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: variant.locale, url: baseURL! }])
       // and the colour mode as the settings page keeps it: `colorScheme` is no way to ask for it, as the
       // app follows the system by default and Playwright's Firefox answers `light` to `prefers-color-scheme` whatever it is given
       await context.addInitScript((mode) => {
@@ -1466,7 +1466,7 @@ test.describe('keyboard operation', () => {
   const variant: Variant = { mode: 'light', locale: 'en' }
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   })
 
   test('the station picker opens, searches, selects and closes by keys', async ({ page, baseURL }) => {
@@ -1662,7 +1662,7 @@ test.describe('chart controls by keyboard', () => {
   const variant: Variant = { mode: 'light', locale: 'en' }
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   })
 
   test('the toolbar of the stripes is reached by Tab, named, and operated by Enter and Space', async ({ page, baseURL }) => {
@@ -2250,7 +2250,7 @@ test.describe('page titles', () => {
   test.use({ locale: 'en-US' })
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   })
 
   test('every page has a title of its own', async ({ page, baseURL }) => {
@@ -2287,7 +2287,7 @@ test.describe('reflow at 320 px', () => {
   test.use({ locale: 'en-US', viewport: { width: 320, height: 640 } })
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
   })
 
   for (const target of PAGES) {

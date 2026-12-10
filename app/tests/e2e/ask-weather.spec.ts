@@ -22,7 +22,7 @@ const de = JSON.parse(readFileSync(fileURLToPath(new URL('../../i18n/locales/de.
 
 async function home(page: Page, baseURL: string, path = '/', language = 'en') {
   const asked: Asked[] = []
-  await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL }])
   const backend = await mockBackend(page, baseURL, askHandlers(asked))
   await page.addInitScript(() => {
     try {
@@ -335,7 +335,7 @@ test.describe('the explanation under an answer (GH-3764)', () => {
     await expect(page.getByTestId('explanation-button')).toHaveText(de.ask.explain.button)
     await expect(page.getByTestId('explanation-numbers')).toContainText('Vorhersagepunkt')
     await expect(page.getByTestId('explanation-note')).toHaveCount(0)
-    await page.context().addCookies([{ name: 'wd_lang', value: 'fr', url: baseURL! }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'fr', url: baseURL! }])
     await page.goto('/?ask=rain')
     await page.getByTestId('explanation-button').click()
     // a language with no text of its own: the note, and the text in English, marked as such

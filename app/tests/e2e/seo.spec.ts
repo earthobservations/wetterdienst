@@ -168,8 +168,8 @@ test.describe('the documentation and the structured data', () => {
 
   test('is taken over by the page of the documentation with one canonical link and og:url, and the title the server sent', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
-    const html = await (await page.request.get('/docs/usage/python-api', { headers: { cookie: 'wd_lang=en' } })).text()
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
+    const html = await (await page.request.get('/docs/usage/python-api', { headers: { cookie: 'wd_lang_pick=en' } })).text()
     const sent = /<title>([^<]*)<\/title>/.exec(html)![1]!
 
     await page.goto('/docs/usage/python-api?utm_source=x')
@@ -190,7 +190,7 @@ test.describe('the documentation and the structured data', () => {
 
   test('leaves one canonical link, one og:url and no structured data of the page before after a move from the home page to a page of the documentation', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
 
     await page.goto('/')
     await page.waitForLoadState('networkidle')
@@ -239,7 +239,7 @@ test.describe('the page taking the tags over', () => {
 
   test('has each tag once after a direct load and after a client-side navigation', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
 
     await page.goto('/about')
     await page.waitForLoadState('networkidle')
@@ -266,7 +266,7 @@ test.describe('the page taking the tags over', () => {
 
   test('drops the noindex of the shell when the visitor leaves a page that had it', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
 
     await page.goto('/settings')
     await page.waitForLoadState('networkidle')
@@ -328,7 +328,7 @@ test.describe('the pages of the providers', () => {
 
   test('is taken over by the page with each tag once, and the title of the provider', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
-    await context.addCookies([{ name: 'wd_lang', value: 'en', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL! }])
 
     await page.goto('/providers/dwd')
     await page.waitForLoadState('networkidle')

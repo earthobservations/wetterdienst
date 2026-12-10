@@ -8,7 +8,7 @@ import { mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
 // A URL for each language (GH-4669): English has none, so `/about` is English and every link ever given out shows it; the other ten languages are prefixed
-// (`/de/about`). The server renders the language of the URL, whoever asks, with no redirect and no `Vary`; only a language the visitor picked (the `wd_lang`
+// (`/de/about`). The server renders the language of the URL, whoever asks, with no redirect and no `Vary`; only a language the visitor picked (the `wd_lang_pick`
 // cookie, written by the picker alone) moves them, in the browser, once the page is up, and only from a URL with no prefix. The pages are read without a browser
 // (what a crawler gets) and with one (what a visitor does).
 
@@ -356,6 +356,23 @@ test.describe('a remembered language', () => {
     await page.waitForTimeout(500)
     await expect(page).toHaveURL(/\/fr\/glossary$/)
     expect((await context.cookies()).find(cookie => cookie.name === LANGUAGE_COOKIE)?.value).toBe('de')
+  })
+
+  test('is not guessed from the cookie the module wrote before: an old `wd_lang=de` moves nobody and is expired', async ({ page, context, baseURL, request }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: 'wd_lang', value: 'de', url: baseURL! }])
+    // the server never read it
+    const raw = await (await request.get('/glossary', { headers: { Cookie: 'wd_lang=de' }, maxRedirects: 0 })).text()
+    expect(raw).toMatch(/<html[^>]*\slang="en"/)
+
+    await page.goto('/glossary')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL(/\/glossary$/)
+    // the old cookie is gone, and no pick was made in its place
+    const cookies = await context.cookies()
+    expect(cookies.find(cookie => cookie.name === 'wd_lang')).toBeUndefined()
+    expect(cookies.find(cookie => cookie.name === LANGUAGE_COOKIE)).toBeUndefined()
   })
 
   test('is not written by a page that is only opened in a language: a link someone shared leaves no pick behind', async ({ page, context, baseURL }) => {

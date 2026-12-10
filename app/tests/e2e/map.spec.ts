@@ -30,7 +30,7 @@ const STRIPES_NEAR = {
 }
 
 async function open(page: Page, baseURL: string, path = '/map', handlers = {}, title = en.mapTool.title) {
-  await page.context().addCookies([{ name: 'wd_lang', value: 'en', url: baseURL }])
+  await page.context().addCookies([{ name: 'wd_lang_pick', value: 'en', url: baseURL }])
   const backend = await mockBackend(page, baseURL, handlers)
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
@@ -977,7 +977,7 @@ test.describe('the layers panel at 320 px', () => {
 
   for (const language of ['en', 'de', 'de-hh', 'fr', 'es', 'it', 'nl', 'pl', 'cs', 'da', 'lb']) {
     test(`fits the window's width, whole, in ${language}`, async ({ page, baseURL }) => {
-      await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await mockBackend(page, baseURL!, GROUPED)
       await page.goto('/map')
       await expect(page.getByTestId('map-count')).toBeAttached()
@@ -1005,7 +1005,7 @@ test.describe('the map tool at 320 px', () => {
   // the longer languages: a link of a card that did not wrap pushed the page sideways (Open the measurements in the Explorer)
   for (const language of ['en', 'de', 'de-hh', 'lb', 'nl', 'pl', 'cs', 'it', 'fr']) {
     test(`does not scroll sideways with a station picked, in ${language}`, async ({ page, baseURL }) => {
-      await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await mockBackend(page, baseURL!, STRIPES_NEAR)
       await page.goto('/map?station=10384&lat=52.9&lon=13.0')
       await expect(page.getByTestId('map-card-measured').getByRole('link').first()).toBeVisible()
@@ -1016,7 +1016,7 @@ test.describe('the map tool at 320 px', () => {
   }
 
   test('leaves the map to the map on the measurements layer: one button of 44 px over it, and the choices of the source in its panel', async ({ page, baseURL }) => {
-    await page.context().addCookies([{ name: 'wd_lang', value: 'nl', url: baseURL! }])
+    await page.context().addCookies([{ name: 'wd_lang_pick', value: 'nl', url: baseURL! }])
     await mockBackend(page, baseURL!)
     await page.goto('/map?layer=measured')
     const button = page.getByTestId('map-layers-button')
@@ -1157,7 +1157,7 @@ for (const width of [320, 390]) {
     for (const language of ['en', 'de', 'de-hh', 'fr', 'es', 'it', 'nl', 'pl', 'cs', 'da', 'lb']) {
       for (const path of ['/map', '/map?layer=measured']) {
         test(`is whole in the panel in ${language}, ${path === '/map' ? 'the forecast' : 'the measurements'}`, async ({ page, baseURL }) => {
-          await page.context().addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+          await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
           await mockBackend(page, baseURL!, GROUPED)
           await page.goto(path)
           await expect(page.getByTestId('map-layers-button')).toBeVisible()

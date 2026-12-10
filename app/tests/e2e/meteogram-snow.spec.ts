@@ -427,7 +427,7 @@ test.describe('the titles in every language, at 320 px', () => {
   const LANGUAGES = ['en', 'de', 'de-hh', 'es', 'fr', 'it', 'lb', 'nl', 'pl', 'cs', 'da']
   for (const language of LANGUAGES) {
     test(`fit the plots they name in ${language}`, async ({ page, baseURL, context, browserName }) => {
-      await context.addCookies([{ name: 'wd_lang', value: language, url: baseURL! }])
+      await context.addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
       await open(page, baseURL!, SNOW_STATION, { width: 320, height: 844 })
       // the lines of the titles, turned: those of one plot have the one centre; the plots from the top are wind, precipitation,
       // the new snow, the depth, the chance, the clouds, the temperature and the pressure

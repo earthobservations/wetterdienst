@@ -32,18 +32,18 @@ function inApp(component: object, route: string) {
 }
 
 function cookie(): string | undefined {
-  return document.cookie.split('; ').find(entry => entry.startsWith('wd_lang='))?.slice('wd_lang='.length)
+  return document.cookie.split('; ').find(entry => entry.startsWith('wd_lang_pick='))?.slice('wd_lang_pick='.length)
 }
 
 beforeEach(async () => {
   globalThis.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ version: '0.0.0' }), { status: 200 }))
-  document.cookie = 'wd_lang=; path=/; max-age=0'
+  document.cookie = 'wd_lang_pick=; path=/; max-age=0'
   await useRouter().push('/')
   await vi.waitFor(() => expect(useNuxtApp().$i18n.locale.value).toBe('en'))
 })
 
 afterEach(async () => {
-  document.cookie = 'wd_lang=; path=/; max-age=0'
+  document.cookie = 'wd_lang_pick=; path=/; max-age=0'
   await useRouter().push('/')
 })
 
@@ -140,7 +140,7 @@ describe('a remembered language', () => {
   const mounted = () => useNuxtApp().callHook('app:mounted', useNuxtApp().vueApp)
 
   it('moves a page with no prefix to its URL in the language, keeping the query and the anchor', async () => {
-    document.cookie = 'wd_lang=de; path=/'
+    document.cookie = 'wd_lang_pick=de; path=/'
     await useRouter().push('/glossary?topic=temperature#top')
     await mounted()
     await vi.waitFor(() => expect(here()).toBe('/de/glossary?topic=temperature#top'))
@@ -148,13 +148,13 @@ describe('a remembered language', () => {
   })
 
   it('moves the home page to `/de`', async () => {
-    document.cookie = 'wd_lang=de; path=/'
+    document.cookie = 'wd_lang_pick=de; path=/'
     await mounted()
     await vi.waitFor(() => expect(here()).toBe('/de'))
   })
 
   it('does not move a URL that names a language', async () => {
-    document.cookie = 'wd_lang=de; path=/'
+    document.cookie = 'wd_lang_pick=de; path=/'
     await useRouter().push('/fr/about')
     await mounted()
     await new Promise(resolve => setTimeout(resolve, 50))
@@ -162,9 +162,19 @@ describe('a remembered language', () => {
     expect(useNuxtApp().$i18n.locale.value).toBe('fr')
   })
 
+  it('does not read the cookie the module wrote before the URLs had a language', async () => {
+    document.cookie = 'wd_lang=de; path=/'
+    await useRouter().push('/about')
+    await mounted()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(here()).toBe('/about')
+    expect(useNuxtApp().$i18n.locale.value).toBe('en')
+    document.cookie = 'wd_lang=; path=/; max-age=0'
+  })
+
   it('does not move anyone with no cookie, or one that names no language, or English', async () => {
     for (const value of ['', 'xx', 'en']) {
-      document.cookie = `wd_lang=${value}; path=/`
+      document.cookie = `wd_lang_pick=${value}; path=/`
       await useRouter().push('/about')
       await mounted()
       await new Promise(resolve => setTimeout(resolve, 50))
@@ -174,7 +184,7 @@ describe('a remembered language', () => {
   })
 
   it('shows the documentation in the language without moving it', async () => {
-    document.cookie = 'wd_lang=de; path=/'
+    document.cookie = 'wd_lang_pick=de; path=/'
     await useRouter().push('/docs/usage/python-api')
     await mounted()
     await vi.waitFor(() => expect(useNuxtApp().$i18n.locale.value).toBe('de'))
@@ -183,7 +193,7 @@ describe('a remembered language', () => {
 
   it('replaces the page in the history', async () => {
     await useRouter().push('/support')
-    document.cookie = 'wd_lang=de; path=/'
+    document.cookie = 'wd_lang_pick=de; path=/'
     await useRouter().push('/about')
     const length = window.history.length
     await mounted()

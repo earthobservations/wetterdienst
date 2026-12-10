@@ -4,7 +4,7 @@
 // file before Nuxt exists, so it imports nothing of the app.
 
 export interface AppLocale {
-  /** The code of the locale: the value of the `wd_lang` cookie and the prefix of its URLs */
+  /** The code of the locale: the value of the `wd_lang_pick` cookie and the prefix of its URLs */
   code: string
   /** The BCP 47 tag the browser's languages are matched against, and the numbers and dates are written in */
   language: string
@@ -41,8 +41,14 @@ export type LocaleCode = typeof LOCALES[number]['code']
  */
 export const DEFAULT_LOCALE: LocaleCode = 'en'
 
-/** The cookie that remembers the language a visitor picked. */
-export const LANGUAGE_COOKIE = 'wd_lang'
+/** The cookie that remembers the language a visitor picked: written by the picker alone (GH-4669), and the only one that moves anyone to a language. */
+export const LANGUAGE_COOKIE = 'wd_lang_pick'
+
+/**
+ * The cookie `@nuxtjs/i18n` wrote before the URLs had a language, for every visitor, a guess from the browser's languages included (GH-4669). It is no pick, so it is
+ * read by nothing and the app expires it where it finds it.
+ */
+export const LEGACY_LANGUAGE_COOKIE = 'wd_lang'
 
 /**
  * Whether a text is the code of a locale of the app, as `@nuxtjs/i18n` takes a cookie: exactly.

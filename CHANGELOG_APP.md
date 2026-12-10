@@ -19,15 +19,14 @@ Types of changes:
 ### Changed
 
 - `[Language]` Every language has its own address: English has none (`/about`), the other ten are
-  prefixed (`/de/about`, `/fr/about`, `/de-hh/about`), so a search engine can index each of them.
-  Every page names its versions in the other languages (`hreflang`, English as `x-default`) and
-  is its own canonical, and the sitemap lists each language with its alternates. The server
-  answers the language of the address, never one read from `Accept-Language` or the cookie, with
-  no redirect. Only a language you picked in the menu moves you, in the browser, from an address
-  with no prefix to its own (a language remembered from before in `wd_lang` does too): a browser
-  set to German is shown English until you pick German. Links you saved keep working and show
-  English; the documentation (English) and the widget have one address each, and the widget
-  opens in English, not German, for a browser language the app lacks (GH-4669)
+  prefixed (`/de/about`, `/fr/about`, `/de-hh/about`). Every page names its versions in the other
+  languages (`hreflang`, English as `x-default`) and is its own canonical, and the sitemap lists
+  each with its alternates. The server answers the language of the address, never one read from
+  `Accept-Language` or a cookie, with no redirect. Only a language you picked in the menu moves
+  you, in the browser, from an address with no prefix to its own; it is remembered in a new
+  cookie, `wd_lang_pick`, and the old `wd_lang`, a guess for every visitor, is expired. Links you
+  saved show English; the documentation (English) and the widget have one address each, and the
+  widget opens in English, not German, for a browser language the app lacks (GH-4669)
 - `[Pages]` The server sends the pages as finished HTML, not an empty shell, so a search engine
   or a link preview reads their text without running a script: the home page, About, Methods,
   Glossary, Measurement, Providers, the REST API, the legal pages and the documentation. A tool's

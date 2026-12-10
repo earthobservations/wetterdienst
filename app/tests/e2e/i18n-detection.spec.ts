@@ -5,7 +5,7 @@ import { LOCALES, localizedPath } from '../../shared/utils/locales'
 import { gotoWaitsForHydration } from './hydration'
 
 // Which language a visitor is shown (GH-2610, GH-4669): the language of the URL, and nothing the browser sends. `/de` is German and `/` English, whatever the
-// browser's languages are (there is no guessing from them: a crawler and a visitor who follow one link read one page); the `wd_lang` cookie of a visitor who
+// browser's languages are (there is no guessing from them: a crawler and a visitor who follow one link read one page); the `wd_lang_pick` cookie of a visitor who
 // picked a language moves them from a URL with no prefix to the language's own, in the browser, and only a cookie that names a language of the app does.
 // `tests/e2e/locale-urls.spec.ts` drives the URLs, the picker and the server's side of it; this drives what a first load shows with the browser's own languages.
 
@@ -19,7 +19,7 @@ function tagline(locale: string): string {
   return JSON.parse(readFileSync(`${localesDir}/${locale}.json`, 'utf-8')).home.tagline
 }
 
-const COOKIE = 'wd_lang'
+const COOKIE = 'wd_lang_pick'
 
 /** The header a browser sends for its languages: the first as it is, the others with the weights a browser gives them */
 function acceptLanguage(languages: string[]): string {
@@ -72,7 +72,7 @@ test.describe('the URL of a language', () => {
 test.describe('picking a language', () => {
   test.use({ locale: 'en-US' })
 
-  test('is remembered in the wd_lang cookie for the next visit', async ({ page, context }) => {
+  test('is remembered in the wd_lang_pick cookie for the next visit', async ({ page, context }) => {
     await page.goto('/settings')
     await expect(page.getByRole('heading', { name: 'Settings' }).first()).toBeVisible()
     // the language select on the settings page: choose Deutsch

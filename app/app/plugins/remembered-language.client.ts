@@ -1,5 +1,5 @@
 import { pickLocale } from '#shared/utils/language'
-import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, localizedPath, splitLocalePath } from '#shared/utils/locales'
+import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, LEGACY_LANGUAGE_COOKIE, localizedPath, splitLocalePath } from '#shared/utils/locales'
 
 // A visitor who has picked a language is taken to it (GH-4669), in the browser and once the page is up: the page the server sent is the one the URL names,
 // English for a URL with no prefix, whoever asked and whatever their browser says; a crawler is never moved, since none keeps a cookie and none picks a language.
@@ -11,6 +11,9 @@ import { DEFAULT_LOCALE, isLocaleCode, isLocalizedPath, LANGUAGE_COOKIE, localiz
 // - The documentation has one URL, in English, and the widget one, for other sites to frame: the language of the page around the documentation's text is
 //   the pick, and the widget's is the pick or else the browser's, as it was before the URLs had a language. Neither changes its URL.
 export default defineNuxtPlugin((nuxtApp) => {
+  // The cookie of the module's detection (`wd_lang`) held a guess for every visitor and is no pick: it is not read, and it is expired where it is found
+  if (document.cookie.split('; ').some(entry => entry.startsWith(`${LEGACY_LANGUAGE_COOKIE}=`)))
+    document.cookie = `${LEGACY_LANGUAGE_COOKIE}=; path=/; max-age=0; samesite=lax`
   // The widget is drawn by the browser alone and has its language before its first render, as it had before the URLs had a language: the language the module chooses
   // for the first render (`i18n:beforeLocaleSwitch`) is made the pick or, failing it, the browser's language.
   if (/^\/widget(?:\/|$)/i.test(window.location.pathname)) {

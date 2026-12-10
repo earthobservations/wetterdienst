@@ -104,7 +104,7 @@ test.describe('a reader who picked a language before', () => {
     })
     page.on('pageerror', error => messages.push(`pageerror: ${String(error).slice(0, 400)}`))
     await mockBackend(page, baseURL!)
-    await context.addCookies([{ name: 'wd_lang', value: 'de', url: baseURL! }])
+    await context.addCookies([{ name: 'wd_lang_pick', value: 'de', url: baseURL! }])
     // the page is the server's English one when the script takes it over: the move to `/de/support` is made after it (GH-4669)
     await page.goto('/support', { waitUntil: 'load' })
     await expect(page).toHaveURL(/\/de\/support$/)
