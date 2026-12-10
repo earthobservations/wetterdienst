@@ -1,5 +1,6 @@
 import type { GlossaryEntry, ProviderNetworkCoverageResponse, Station, StationsResponse } from '#shared/types/api'
 import type { QueryCatalog } from '~/utils/query-catalog'
+import type { Suggestions } from '~/utils/query-completion'
 import type { ListedStation } from '~/utils/query-planner'
 import { API_ANSWER, API_FETCH } from '~/utils/api-answer'
 import { catalogOf, datasetsOf, networkKey } from '~/utils/query-catalog'
@@ -14,6 +15,12 @@ import { mergeStations } from '~/utils/query-tables'
 const coverageAsked = new Map<string, Promise<void>>()
 const listsAsked = new Map<string, Promise<Station[]>>()
 const listsHeld = new Map<string, Station[]>()
+/** Bumped when a list arrives, for what reads `stationsOf`: module-level like `listsHeld`, so a list read through one instance moves them all (GH-4704) */
+const listsVersion = ref(0)
+/** When what the suggestions asked for last failed, by what it was (`coverage|key`, `stations|key|dataset`), so that the next keystroke does not ask again (GH-4703) */
+const needsFailed = new Map<string, number>()
+/** How long the suggestions leave a failed read alone; a run of the query, which always asks, and Ctrl+Space, which is asked for, do not wait */
+export const SUGGESTION_RETRY_MS = 30_000
 let glossaryAsked: Promise<readonly GlossaryEntry[]> | null = null
 
 /** The glossary, once for the visit: it is only for the units and the words of a parameter, so a page without it has them without */
@@ -25,8 +32,6 @@ function glossary(): Promise<readonly GlossaryEntry[]> {
 export function useQueryCatalog() {
   const { data: providers, status } = useProviders()
   const catalog = ref<QueryCatalog>({})
-  /** Bumped when a list arrives, for what reads `stationsOf` */
-  const listsVersion = ref(0)
 
   watch(providers, (answer) => {
     // the datasets that were read stay where the networks are the same
@@ -85,6 +90,34 @@ export function useQueryCatalog() {
     return mergeStations(await Promise.all(datasets.map(dataset => ensureList(key, dataset))))
   }
 
+  /**
+   * Reads what the suggestions lacked (`Suggestions['needs']`), each need on its own: one that fails does not stop the others, and is not asked
+   * again by the next keystroke, which would fetch a whole station list for every character, but after `SUGGESTION_RETRY_MS` (or at once where
+   * `explicit`: Ctrl+Space is the reader asking). Answers whether something came, so that the suggestions are asked for again.
+   */
+  async function ensureForSuggestions(needs: Suggestions['needs'], explicit = false): Promise<boolean> {
+    // a failure is kept for each list (and coverage) that failed, so that a need that names the same list among other datasets is left alone too;
+    // a list that has arrived since is no failure, whatever was kept of it
+    const held = (id: string) => id.startsWith('stations|') && listsHeld.has(id.slice('stations|'.length))
+    const worthAsking = (id: string) => held(id) || Date.now() - (needsFailed.get(id) ?? -Infinity) >= SUGGESTION_RETRY_MS
+    const reads = [
+      ...needs.coverage.map(key => ({ ids: [`coverage|${key}`], read: () => ensureCoverage(key) })),
+      // the lists of the datasets the suggestions named (the query's own, or the network's default for the `stations` table)
+      ...needs.stations.map(need => ({ ids: need.datasets.map(dataset => `stations|${need.network}|${dataset}`), read: () => ensureStations(need.network, need.datasets) })),
+    ].filter(({ ids }) => explicit || ids.every(worthAsking))
+    const settled = await Promise.allSettled(reads.map(({ read }) => read()))
+    settled.forEach((outcome, index) => {
+      for (const id of reads[index]!.ids) {
+        // a list of the need that did arrive is no failure
+        if (outcome.status === 'fulfilled' || held(id))
+          needsFailed.delete(id)
+        else
+          needsFailed.set(id, Date.now())
+      }
+    })
+    return settled.some(outcome => outcome.status === 'fulfilled')
+  }
+
   /** The stations of the lists of these datasets of a network, all of which must be in hand (for the suggestions); the lists of other datasets are no part of it */
   function stationsOf(key: string, datasets: readonly string[]): readonly ListedStation[] | undefined {
     void listsVersion.value
@@ -94,7 +127,7 @@ export function useQueryCatalog() {
     return held.length === 1 ? held[0] : mergeStations(held as Station[][])
   }
 
-  return { catalog, providersStatus: status, ensureCoverage, ensureStations, stationsOf, keyOf: networkKey }
+  return { catalog, providersStatus: status, ensureCoverage, ensureStations, ensureForSuggestions, stationsOf, keyOf: networkKey }
 }
 
 /** Forgets what was read, for the tests: the lists and the coverages are kept for the visit, which a test is not */
@@ -102,5 +135,7 @@ export function forgetQueryCaches() {
   coverageAsked.clear()
   listsAsked.clear()
   listsHeld.clear()
+  needsFailed.clear()
+  listsVersion.value = 0
   glossaryAsked = null
 }

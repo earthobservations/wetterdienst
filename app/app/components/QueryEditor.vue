@@ -8,7 +8,7 @@ import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/lang
 import { EditorState, Prec } from '@codemirror/state'
 import { Decoration, drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, MatchDecorator, placeholder as placeholderExtension, ViewPlugin } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
-import { suggest } from '~/utils/query-completion'
+import { listEntry, suggest, VALUE_VALID_FOR } from '~/utils/query-completion'
 import { TABLE_NAME } from '~/utils/query-highlight'
 
 // The SQL editor of the Query page (GH-4554): CodeMirror 6 with `@codemirror/lang-sql`, which gives the colours and the words of SQL,
@@ -36,8 +36,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: string]
   'run': []
   'plan': []
-  /** The networks whose datasets or stations the suggestions at the cursor lack: the page reads them and the suggestions are asked for again */
-  'need': [needs: Suggestions['needs']]
+  /** The networks whose datasets or stations the suggestions at the cursor lack: the page reads them and the suggestions are asked for again; `explicit` where the reader asked for the suggestions (Ctrl+Space) */
+  'need': [needs: Suggestions['needs'], explicit: boolean]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -54,28 +54,37 @@ const TYPES: Record<Suggestion['kind'], string> = {
 }
 type Suggestion = Suggestions['options'][number]
 
+/**
+ * When the Ctrl+Space key last asked, taken by the `complete` it starts (CodeMirror runs it a few milliseconds after the key): the reader asking.
+ * `context.explicit` is no telling, since CodeMirror keeps it for every later asking of an open list (a quote that ends what is typed of a
+ * value, the page's own `suggestAgain`); and the ask is a moment, not until the next `complete`, so that a key whose list was closed before the source ran does not make a keystroke much later one
+ */
+let askedAt = Number.NEGATIVE_INFINITY
+const ASKED_FOR_MS = 500
+
 function complete(context: CompletionContext): CompletionResult | null {
+  const byReader = performance.now() - askedAt < ASKED_FOR_MS
+  askedAt = Number.NEGATIVE_INFINITY
   const text = context.state.doc.toString()
   const found = suggest(text, context.pos, props.model)
   if (!found)
     return null
   if (found.needs.coverage.length || found.needs.stations.length)
-    emit('need', found.needs)
+    emit('need', found.needs, byReader)
   // only what a word of the text, a table or a quote is being typed for: not after a space or a closing bracket
   if (!context.explicit && !found.options.length)
     return null
   return {
     from: found.from,
     options: found.options.map((option): Completion => ({
-      // the name as it is written, quoted where it needs it, so that what is typed (`"daily/cl`) matches it
-      label: option.kind === 'table' ? option.insert : option.label,
-      apply: option.insert,
+      ...listEntry(option),
       type: TYPES[option.kind],
       detail: option.detail,
       info: option.info,
       boost: option.kind === 'table' || option.kind === 'parameter' ? 1 : 0,
     })),
-    validFor: /^[^']*$/,
+    // a value with an apostrophe is written with it doubled, which stays within the list as it is typed
+    validFor: VALUE_VALID_FOR,
   }
 }
 
@@ -173,6 +182,17 @@ function create(parent: HTMLElement) {
         closeBrackets(),
         EditorView.lineWrapping,
         props.placeholder ? placeholderExtension(props.placeholder) : [],
+        // Ctrl+Space is the reader's asking, which the editor's own binding of it (added by `autocompletion`, ahead of the page's keys) would not tell
+        Prec.highest(keymap.of([{
+          key: 'Ctrl-Space',
+          run: (editor) => {
+            askedAt = performance.now()
+            const started = startCompletion(editor)
+            if (!started)
+              askedAt = Number.NEGATIVE_INFINITY
+            return started
+          },
+        }])),
         autocompletion({ override: [complete, words], activateOnTyping: true, icons: false, closeOnBlur: true }),
         // the keys of the page come first, then the editor's; Tab accepts a suggestion where one is open (it is no key of the list's own),
         // else indents, and in the tab-focus mode (after Escape) it is not ours at all
@@ -191,7 +211,6 @@ function create(parent: HTMLElement) {
               return true
             },
           },
-          { key: 'Ctrl-Space', run: startCompletion },
           // Escape that is not an open suggestion's (the list has closed it by now, or none was open) arms the tab-focus mode itself and
           // goes on: the view arms it only for an Escape no binding handled, and `simplifySelection` (Escape with a selection) is one,
           // so with a selection Escape, then Tab, would not have left the editor

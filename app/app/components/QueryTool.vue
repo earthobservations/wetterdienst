@@ -24,7 +24,7 @@ import { aboutRows } from '~/utils/row-window'
 const { t } = useI18n()
 const formatLanguage = useFormatLanguage()
 
-const { catalog, ensureCoverage, ensureStations, stationsOf } = useQueryCatalog()
+const { catalog, ensureCoverage, ensureStations, ensureForSuggestions, stationsOf } = useQueryCatalog()
 const { phase, detail, plan, result, failure, credits, answerWarnings, units, sums, busy, run, cancel, exportCsv, chartRows, summarize } = useQueryRunner(catalog, ensureCoverage, ensureStations)
 
 const EXAMPLES = [
@@ -93,16 +93,9 @@ const tablesOpen = ref(false)
 const model = computed<CompletionModel>(() => ({ catalog: catalog.value, stations: stationsOf }))
 
 /** The suggestions at the cursor lacked the datasets or the stations of a network: read them and ask again */
-async function onNeed(needs: Suggestions['needs']) {
-  try {
-    await Promise.all(needs.coverage.map(key => ensureCoverage(key)))
-    // the lists of the datasets the suggestions named (the query's own, or the network's default for the `stations` table)
-    await Promise.all(needs.stations.map(need => ensureStations(need.network, need.datasets)))
-  }
-  catch {
-    return
-  }
-  editor.value?.suggestAgain()
+async function onNeed(needs: Suggestions['needs'], explicit = false) {
+  if (await ensureForSuggestions(needs, explicit))
+    editor.value?.suggestAgain()
 }
 
 async function openNetwork(key: string) {

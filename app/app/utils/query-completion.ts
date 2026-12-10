@@ -11,7 +11,9 @@ import { defaultDataset, LONG_PART, NAME_ROOT, networkKey, STATIONS_COLUMNS, STA
 //   words), and anywhere else the columns of the tables of the query;
 // - after `parameter =`, `parameter IN (` and `parameter LIKE`, inside a string, the parameters of the datasets the query reads, each
 //   with its unit and the glossary's words about it;
-// - after `name =`, `name IN (` and the like, inside a string, the names of the stations of the networks the query reads (and, for
+// - after `name =`, `name IN (` and the like (the column may be in double quotes, `s."icao_id" = '`), inside a string, the names of the stations of the
+//   networks the query reads, where a table of the query has that column (a stations table: a values table has `station_id` and no `name`, `region` or id
+//   of the WMO, WIGOS or ICAO, GH-4714; `s.name` is the column of the table `s` stands for) (and, for
 //   `station_id`, their ids with the names, one for each station; and for `wmo_id`, `wigos_id` and `icao_id` the ids: only a station whose list
 //   fills the id has one, and an id that several stations share (of one network or of two) is offered once, with the names of all of them),
 //   as the lists of exactly the datasets the query reads of each network (GH-4702): the
@@ -132,6 +134,40 @@ function onePerId(options: readonly Suggestion[]): Suggestion[] {
   return [...byId.values()].map(({ option, names }) => ({ ...option, detail: names.join(' / ') || undefined }))
 }
 
+/** The columns whose values the editor offers inside a string */
+const VALUE_COLUMNS = 'parameter|name|station_id|region|wmo_id|wigos_id|icao_id'
+/**
+ * `parameter = '`, `s.name LIKE '`, `"icao_id" <> '`, `name IN ('Ham', '`: the qualifier (group 1 or 2, an alias), the column (3, as written, quoted or
+ * not) and what has been typed of the value (4). A quoted qualifier (`"s"."icao_id"`) is read, but `tablesIn` records only an unquoted alias, so it names no table and the columns of every table of the query are looked at.
+ */
+const VALUE_CONDITION = new RegExp(`(?<![\\w$"])(?:(?:"([^"]+)"|([A-Z_][\\w$]*))\\.)?("(?:${VALUE_COLUMNS})"|${VALUE_COLUMNS})(?:\\s*(?:=|<>|!=|(?:NOT\\s+)?(?:LIKE|ILIKE))\\s*|\\s+(?:NOT\\s+)?IN\\s*\\((?:[^)]*,)?\\s*)'((?:[^']|'')*)$`, 'i')
+
+/** Whether a table has a column of those whose values are offered: a stations table the columns of the stations, a long table those of the values, a wide table its key columns (its other columns are parameters, which are no column of these) */
+function hasColumn(use: TableUse, column: string): boolean {
+  const columns = use.shape === 'stations' ? STATIONS_COLUMNS : use.shape === 'long' ? VALUES_COLUMNS : WIDE_KEY_COLUMNS
+  return columns.some(entry => entry.name === column)
+}
+
+/**
+ * What is typed of a value still fits the list of values: no quote but the doubled one, which is how a value with an apostrophe is
+ * written (`D''Hondt`, GH-4714); a lone quote ends the string and the list with it
+ */
+export const VALUE_VALID_FOR = /^(?:[^']|'')*$/
+
+/**
+ * What the editor's list shows and matches for a suggestion. A table's and a station value's `label` is what is put in the text, as it is
+ * written (`"daily/cl`, `D''Hon`), so that what is typed matches it; a value written with its quote doubled is shown as it is
+ * (`displayLabel`, GH-4714).
+ */
+export function listEntry(option: Suggestion): { label: string, displayLabel?: string, apply: string } {
+  const written = option.kind === 'table' || option.kind === 'station'
+  return {
+    label: written ? option.insert : option.label,
+    ...(option.kind === 'station' && option.insert !== option.label ? { displayLabel: option.label } : {}),
+    apply: option.insert,
+  }
+}
+
 const KEYWORD_BEFORE = /\b(?:FROM|JOIN)\s+$/i
 
 /** Suggestions at `cursor` of `text`, or null where there is nothing of the page's to offer */
@@ -140,11 +176,12 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
   const uses = tablesIn(text)
   const needs: Suggestions['needs'] = { coverage: [], stations: [] }
 
-  // the value of a condition, inside a string: `parameter = 'temp`, `name IN ('Ham', 'Pots`
-  const inString = /(?:\b(?:[A-Z_]\w*\.)?(parameter|name|station_id|region|wmo_id|wigos_id|icao_id)\s*(?:=|<>|!=|(?:NOT\s+)?(?:LIKE|ILIKE))\s*|\b(?:[A-Z_]\w*\.)?(parameter|name|station_id|region|wmo_id|wigos_id|icao_id)\s+(?:NOT\s+)?IN\s*\((?:[^)]*,)?\s*)'((?:[^']|'')*)$/i.exec(before)
+  // the value of a condition, inside a string: `parameter = 'temp`, `name IN ('Ham', 'Pots`, `s."icao_id" = '`
+  const inString = VALUE_CONDITION.exec(before)
   if (inString) {
-    const column = (inString[1] ?? inString[2])!.toLowerCase()
-    const typed = inString[3]!
+    const qualifier = (inString[1] ?? inString[2])?.toLowerCase()
+    const column = unquote(inString[3]!).toLowerCase()
+    const typed = inString[4]!
     const from = cursor - typed.length
     if (column === 'parameter') {
       const read = datasetsRead(uses, model.catalog)
@@ -164,7 +201,11 @@ export function suggest(text: string, cursor: number, model: CompletionModel): S
       }
       return { from, options, needs, exclusive: true }
     }
-    const networks = [...new Set(uses.map(use => use.network))]
+    // only a table that has the column offers its values: `name` is a column of a stations table, never of a values table (GH-4714);
+    // `s.name` is the column of the table `s` stands for, where the query says which that is (a table with no alias by its own last name)
+    const named = qualifier ? uses.filter(use => use.alias === qualifier || (use.alias === '' && use.parts.at(-1) === qualifier)) : []
+    const holders = (named.length ? named : uses).filter(use => hasColumn(use, column))
+    const networks = [...new Set(holders.map(use => use.network))]
     const options: Suggestion[] = []
     for (const key of networks) {
       const datasets = listsOf(key, uses, model.catalog, needs)
