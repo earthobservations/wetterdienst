@@ -32,8 +32,9 @@ It is not told where it would say what is not so:
   `other-window-left-out` says which, once, with the stations and the dates, for the dataset asked for whole as for
   the parameter asked for by its name;
 - a parameter whose values the provider left out because their window had not closed when the request was served
-  (`note_open_window`, `returned` false): the source has them, and `window-not-closed` says so, once, with the
-  stations and the number of values.
+  (`note_open_window`, `returned` false): the source has them, or has half of the window and the next release the
+  rest (`metoffice/observation`'s 1 January), and `window-not-closed` says so, once, with the stations and the
+  number of values.
 
 What it says is limited to what is known: the window, and what narrowed the request (`periods`, a run, a lead time,
 for the datasets they narrowed). It says nothing of the source being behind for a window that reaches the present:
@@ -217,6 +218,9 @@ class ParameterRows:
         self._open: dict[str, dict[str, int]] = {}
         self._open_closes: dict[str, dt.datetime] = {}
         self._open_returned: dict[str, bool] = {}
+        #: for a window an event completes instead of a clock closing it, what completes it as the provider words it
+        #: (`note_open_window`'s ``completed_by``), by parameter: it takes the place of the closing time
+        self._open_completed_by: dict[str, str] = {}
 
     def examine(self, station_id: str, datasets: Iterator[DatasetModel] | list[DatasetModel]) -> None:
         """Note that the station is read for these datasets, which the station index lists it for."""
@@ -253,23 +257,41 @@ class ParameterRows:
             self._named.add(parameter)
             self._explained.add(station_id)
 
-        def open_window(parameter: str, count: int, closes: dt.datetime, returned: bool) -> None:  # noqa: FBT001
-            stations = self._open.setdefault(parameter, {})
-            stations[station_id] = stations.get(station_id, 0) + count
-            self._open_closes[parameter] = min(closes, self._open_closes.get(parameter, closes))
-            self._open_returned[parameter] = returned
-            if not returned and self._estimate is not None:
-                self._estimate.open_window(station_id, parameter, count)
-            if not returned:
-                # the source has values there, left out: no `parameter-without-rows`, no `station-without-rows`
-                self._named.add(parameter)
-                self._explained.add(station_id)
-
         self._collected[station_id] = None
         if self._estimate is not None:
             self._estimate.collected(station_id)
 
-        return collecting(skipped, self._named, left_out, open_window, functools.partial(self._fall_back, station_id))
+        return collecting(
+            skipped,
+            self._named,
+            left_out,
+            functools.partial(self._open_window, station_id),
+            functools.partial(self._fall_back, station_id),
+        )
+
+    def _open_window(
+        self,
+        station_id: str,
+        parameter: str,
+        count: int,
+        closes: dt.datetime | None,
+        returned: bool,  # noqa: FBT001
+        completed_by: str | None,
+    ) -> None:
+        """Note that the station has values of a window that had not closed (`note_open_window`)."""
+        stations = self._open.setdefault(parameter, {})
+        stations[station_id] = stations.get(station_id, 0) + count
+        if closes is not None:
+            self._open_closes[parameter] = min(closes, self._open_closes.get(parameter, closes))
+        if completed_by is not None:
+            self._open_completed_by[parameter] = completed_by
+        self._open_returned[parameter] = returned
+        if not returned and self._estimate is not None:
+            self._estimate.open_window(station_id, parameter, count, completed_by=completed_by)
+        if not returned:
+            # the source has values there, left out: no `parameter-without-rows`, no `station-without-rows`
+            self._named.add(parameter)
+            self._explained.add(station_id)
 
     def _fall_back(self, station_id: str, cause: SkipCause, primary: str, secondary: str) -> None:
         """Note that the file of the station was read from the provider's secondary source (`note_source_fallback`)."""
@@ -482,13 +504,27 @@ class ParameterRows:
         The source serves the value of a period that is still going on and marks nothing (`note_open_window`): it may
         still change. A value left out is not missing at the source, and a value returned is marked in its
         `quality_flags`. One warning for each parameter, with the stations (the first ten) and the values counted at
-        each, and the time the earliest of the windows closes (UTC).
+        each, and the time the earliest of the windows closes (UTC). A window that no clock closes (`completed_by`: the
+        Met Office's day that the next release completes) says what completes it instead of a time, and that what is
+        there is half of it.
         """
         for parameter, stations in self._open.items():
             listed = list(stations)[:MAX_STATIONS_LISTED]
             counts = ", ".join(f"{station} {stations[station]}" for station in listed)
             more = f", and {len(stations) - len(listed)} more" if len(stations) > len(listed) else ""
             total = sum(stations.values())
+            one = total == 1
+            if parameter in self._open_completed_by:
+                completed_by = self._open_completed_by[parameter]
+                message = (
+                    f"{total} {'value' if one else 'values'} of {parameter} ({counts}{more}) "
+                    f"{'is' if one else 'are'} left out of the answer: the window had not closed in the source when "
+                    f"the request was served, and the rest of it comes with {completed_by}. Until then the source "
+                    f"holds only part of {'it' if one else 'them'}, which is no value of the window. "
+                    f"{'It is' if one else 'They are'} not missing for good: ask again once it is out."
+                )
+                warn_response(log, WINDOW_NOT_CLOSED, message, parameter=parameter, stations=listed)
+                continue
             closes = self._open_closes[parameter].astimezone(dt.UTC)
             when = f"{closes:%Y-%m-%d %H:%M} UTC"
             if self._open_returned[parameter]:
@@ -668,13 +704,16 @@ class EstimateLeftOut:
       missing; a file that every station is read from (`whole_request`) is every station's.
     - `other-window-left-out`'s: dates of a parameter for which the source has no value of its window: it has only
       another series (`metno/frost`, no missing data) or only part of the window (`metoffice/observation`, no value
-      of the window in the release read). They are left out so that a value of another window is not given under
+      of the window in the release read, and none in the next: a half-window day whose other half the next release
+      brings is `window-not-closed`'s). They are left out so that a value of another window is not given under
       this parameter's name; counted in dates for each parameter.
     - `window-not-closed`'s, for the values the provider left out of the answer (`note_open_window`, `returned`
       false): values of a window that had not closed yet (today, this month, this year), counted in values for each
-      resolution. An estimate cannot carry the incomplete mark of a value the source serves before its window closes,
-      so the provider leaves those out of an estimate (`metno/frost`: the month and the year too, which `values`
-      returns marked) and they are told here (GH-3883).
+      resolution. An estimate cannot carry the incomplete mark of a value the source serves before its window
+      closes, so the provider leaves those out of an estimate (`metno/frost`: the month and the year too, which
+      `values` returns marked) and they are told here (GH-3883). The days a later release completes
+      (`completed_by`: `metoffice/observation`'s 1 January after the last MIDAS Open release, GH-4727) are counted
+      in values for each event, in a sentence of their own.
     - `rejected-by-plausibility`'s: values a hard plausibility check made null (`REJECTED_TOKEN`), counted in values and
       by check. What a soft check flags (`suspect:`) is left out by the estimate itself, whatever the mode, and is not
       counted here.
@@ -710,6 +749,9 @@ class EstimateLeftOut:
         #: the values of a window that had not closed that the provider left out, by what the window is (`today`, ...)
         #: and then by station
         self._open: dict[str, dict[str, int]] = {}
+        #: the values of a window that an event has yet to complete (`note_open_window`'s ``completed_by``), by what
+        #: completes it as the provider words it and then by station
+        self._awaiting: dict[str, dict[str, int]] = {}
 
     def collected(self, station_id: str) -> None:
         """Note that the walk reads the station, which a file that serves every station was let go for."""
@@ -734,11 +776,16 @@ class EstimateLeftOut:
         stations = self._dates.setdefault(parameter, {})
         stations[station_id] = stations.get(station_id, 0) + count
 
-    def open_window(self, station_id: str, parameter: str, count: int) -> None:
+    def open_window(self, station_id: str, parameter: str, count: int, *, completed_by: str | None = None) -> None:
         """Note that the provider left `count` values of `parameter` out of the station: their window had not closed.
 
-        ``parameter`` is `resolution/dataset/parameter`, and its resolution says which window it was.
+        ``parameter`` is `resolution/dataset/parameter`, and its resolution says which window it was. A window that an
+        event completes (``completed_by``) is counted by that event, not by the resolution.
         """
+        if completed_by is not None:
+            stations = self._awaiting.setdefault(completed_by, {})
+            stations[station_id] = stations.get(station_id, 0) + count
+            return
         window = _OPEN_WINDOWS.get(parameter.split("/", maxsplit=1)[0], "the current period")
         stations = self._open.setdefault(window, {})
         stations[station_id] = stations.get(station_id, 0) + count
@@ -782,6 +829,9 @@ class EstimateLeftOut:
         for stations in self._open.values():
             stations.pop(station_id, None)
         self._open = {window: stations for window, stations in self._open.items() if stations}
+        for stations in self._awaiting.values():
+            stations.pop(station_id, None)
+        self._awaiting = {event: stations for event, stations in self._awaiting.items() if stations}
 
     def warn(self) -> None:
         """Tell, in one warning, what was left out and at how many of the stations read; nothing if nothing was.
@@ -794,10 +844,13 @@ class EstimateLeftOut:
         other = [station for station in self._collected if any(station in dates for dates in self._dates.values())]
         rejected = [station for station in self._collected if station in self._rejected]
         open_ = [station for station in self._collected if any(station in windows for windows in self._open.values())]
+        awaiting = [
+            station for station in self._collected if any(station in events for events in self._awaiting.values())
+        ]
         affected = [
             station
             for station in self._collected
-            if station in files or station in other or station in rejected or station in open_
+            if station in files or station in other or station in rejected or station in open_ or station in awaiting
         ]
         if not affected:
             return
@@ -835,6 +888,7 @@ class EstimateLeftOut:
                 f"{'It is' if one else 'They are'} not missing at the source and {'comes' if one else 'come'} back "
                 "once the window has closed."
             )
+        sentences.extend(self._awaiting_sentences(awaiting))
         if rejected:
             total = sum(self._rejected[station][0] for station in rejected)
             checks: dict[str, int] = {}
@@ -857,6 +911,22 @@ class EstimateLeftOut:
                 f"estimate. {advise_on_skip_causes(causes)}"
             )
         warn_response(log, SOURCE_DATA_LEFT_OUT, " ".join(sentences), stations=affected[:MAX_STATIONS_LISTED])
+
+    def _awaiting_sentences(self, awaiting: list[str]) -> list[str]:
+        """Word, for each event that completes a window, the values left out of it at the stations that have them."""
+        sentences = []
+        for event, held in self._awaiting.items():
+            stations = [station for station in awaiting if station in held]
+            total = sum(held.values())
+            one = total == 1
+            sentences.append(
+                f"{total} {'value' if one else 'values'} at {self._count(stations)} {'was' if one else 'were'} of a "
+                f"window that had not closed in the source yet and {'is' if one else 'are'} left out: the rest of "
+                f"{'it' if one else 'them'} comes with {event}, and until then the source holds only part of "
+                f"{'it' if one else 'them'}, which is no value of the window. "
+                f"{'It is' if one else 'They are'} not missing for good: ask again once it is out."
+            )
+        return sentences
 
     def _warn_fell_back(self) -> None:
         """Tell the stations read from the secondary source that the estimate used, once (`source-fallback`)."""

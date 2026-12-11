@@ -429,15 +429,17 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: whether `query` tells, at the end of the walk, the parameters of the request that no station had a row of
     #: (`parameter-without-rows`, GH-3539); a caller that reads stations only to estimate between them (interpolation,
     #: summary) sets it False, as a station without a parameter is what it expects there; the stations whose file the
-    #: provider let go (`file-skipped`, GH-3552) and the dates left out for another series (`other-window-left-out`) are
-    #: told by the same walk and so are left out there too; the estimate tells them once (`_left_out_of_estimate`)
+    #: provider let go (`file-skipped`, GH-3552), the dates left out for another series or for half of a window
+    #: (`other-window-left-out`) and the values of a window that had not closed (`window-not-closed`) are told by the
+    #: same walk and so are left out there too; the estimate tells them once (`_left_out_of_estimate`)
     _warn_without_rows: bool = field(default=True, init=False, repr=False, compare=False)
     #: where an estimate (interpolation, summary) has the walk tell what it left out at each station it reads: the
-    #: stations whose file the provider let go, those whose dates of another series were left out and those whose values
-    #: of a window that had not closed were left out, which the estimate tells once as `source-data-left-out` when its
-    #: walk is over (`EstimateLeftOut`, GH-3848, GH-3883). It also says that the values are read for an estimate:
-    #: `metno/frost` leaves the monthly and annual value of an open window out of one, as it does a daily value,
-    #: and `dmi/observation` the day, the month and the year still running (`model/open_window.py`)
+    #: stations whose file the provider let go, those whose dates of another series or of half a window were left out
+    #: and those whose values of a window that had not closed were left out (a window a clock closes, or the Met
+    #: Office's 1 January that the next release completes), which the estimate tells once as `source-data-left-out`
+    #: when its walk is over (`EstimateLeftOut`, GH-3848, GH-3883, GH-4727). It also says that the values are read for
+    #: an estimate: `metno/frost` leaves the monthly and annual value of an open window out of one, as it does a daily
+    #: value, and `dmi/observation` the day, the month and the year still running (`model/open_window.py`)
     _left_out_of_estimate: EstimateLeftOut | None = field(default=None, init=False, repr=False, compare=False)
     #: whether `all` is the caller of `query`, which finishes what the walk reduces station by station: a grouping that
     #: spans stations (`by=year`) and the order of `sort` are the whole answer's, and `query` alone cannot give them

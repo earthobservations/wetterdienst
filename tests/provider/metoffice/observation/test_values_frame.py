@@ -21,6 +21,8 @@ from wetterdienst.provider.metoffice.observation import api as metoffice_api
 from wetterdienst.util.response_warnings import (
     OTHER_WINDOW_LEFT_OUT,
     PARAMETER_WITHOUT_ROWS,
+    STATION_WITHOUT_ROWS,
+    WINDOW_NOT_CLOSED,
     begin_response,
     recorded_warnings,
 )
@@ -230,6 +232,107 @@ def test_a_12_hour_station_has_the_09_09z_day_and_a_day_without_a_half_is_told_n
     assert not any("not missing at the source" in w["message"] for w in told)
     # a day that was left out is no "the source has no values"
     assert [w for w in recorded_warnings() if w["code"] == PARAMETER_WITHOUT_ROWS] == []
+
+
+_NEW_YEAR_FILES = {
+    2000: _badc(
+        _TEMPERATURE_HEADER,
+        "2000-12-30 09:00:00,12,NCM,1.0,6,0.1,6\n"
+        "2000-12-30 21:00:00,12,NCM,2.0,6,0.2,6\n"
+        "2000-12-31 09:00:00,12,NCM,3.0,6,0.3,6\n"
+        "2000-12-31 21:00:00,12,NCM,4.0,6,0.4,6\n",
+    ),
+}
+
+
+def test_1_january_after_the_last_release_is_a_window_that_has_not_closed_not_a_half_window_for_good(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The 09-21Z row ending 21:00 on 31 December is 1 January's, and its 21-09Z half is in the next release (GH-4727).
+
+    The release read ends with 2000, so the 31st is whole (the 30th's evening and the 31st's night), the 30th has no
+    evening before it and is a half window for good, and 1 January has the evening of the 31st and not its night: the
+    next release brings it, so it is told as `window-not-closed` and not as `other-window-left-out`.
+    """
+    begin_response()
+    df = _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_FILES,
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2000, 12, 30, tzinfo=_UTC),
+    )
+
+    assert df.sort("parameter", "timestamp").select("parameter", "timestamp", "value").rows() == [
+        ("temperature_air_max_2m", _day(2000, 12, 31), 3.0),
+        ("temperature_air_min_2m", _day(2000, 12, 31), 0.2),
+    ]
+    half = [w for w in recorded_warnings() if w["code"] == OTHER_WINDOW_LEFT_OUT]
+    assert all("on 1 date that the answer leaves out (00001 1)" in w["message"] for w in half)
+    assert sorted(w["parameter"] for w in half) == [
+        "daily/temperature/temperature_air_max_2m",
+        "daily/temperature/temperature_air_min_2m",
+    ]
+    awaiting = [w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED]
+    assert sorted(w["parameter"] for w in awaiting) == [
+        "daily/temperature/temperature_air_max_2m",
+        "daily/temperature/temperature_air_min_2m",
+    ]
+    for warning in awaiting:
+        assert warning["stations"] == ["00001"]
+        message = warning["message"]
+        assert f"1 value of {warning['parameter']} (00001 1) is left out of the answer" in message
+        assert "comes with the next MIDAS Open release" in message
+        assert "202507" in message
+        assert "ask again once it is out" in message
+        assert "UTC" not in message
+    assert [w for w in recorded_warnings() if w["code"] in {PARAMETER_WITHOUT_ROWS, STATION_WITHOUT_ROWS}] == []
+
+
+def test_a_window_that_only_reaches_1_january_after_the_last_release_tells_nothing_of_half_a_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With no other half-window day in the window, `other-window-left-out` is not told at all (GH-4727)."""
+    begin_response()
+    df = _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_FILES,
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2000, 12, 31, tzinfo=_UTC),
+    )
+
+    assert df["timestamp"].unique().to_list() == [_day(2000, 12, 31)]
+    assert [w for w in recorded_warnings() if w["code"] == OTHER_WINDOW_LEFT_OUT] == []
+    assert len([w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED]) == 2
+
+
+def test_a_window_that_ends_before_1_january_tells_nothing_of_the_next_release(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The day is told only where the window reaches it (GH-4727)."""
+    begin_response()
+    _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_FILES,
+        end=dt.datetime(2000, 12, 31, tzinfo=_UTC),
+        start=dt.datetime(2000, 12, 31, tzinfo=_UTC),
+    )
+
+    assert [w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED] == []
+
+
+def test_the_parameter_not_asked_for_is_not_told_as_waiting_for_the_next_release(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The dataset is read whole, and `window-not-closed` names the parameters of the answer only (GH-4727)."""
+    begin_response()
+    _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_FILES,
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2000, 12, 31, tzinfo=_UTC),
+        parameters=[("daily", "temperature", "temperature_air_max_2m")],
+    )
+
+    told = [w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED]
+    assert [w["parameter"] for w in told] == ["daily/temperature/temperature_air_max_2m"]
 
 
 def test_a_24_hour_station_and_a_mixed_day_are_the_24_hour_row(monkeypatch: pytest.MonkeyPatch) -> None:
