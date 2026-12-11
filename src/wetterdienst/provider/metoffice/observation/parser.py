@@ -10,6 +10,8 @@ downloaded from the archive during scoping (see ``fileindex.py``).
 
 from __future__ import annotations
 
+import datetime as dt
+
 import polars as pl
 
 from wetterdienst.model.quality_flags import Sentinel, join_quality_flags, null_sentinels
@@ -320,7 +322,8 @@ def climatological_days(
     - else the extreme of the ``night`` row ending 09:00 on ``D`` and the ``day`` row ending 21:00 on ``D-1``,
       the ``max`` or, for ``min_columns``, the ``min``, whose `quality_flags` are those of the half that gave it;
     - else, with only one of the halves, no value: the day is the second return, which the provider tells
-      (`note_left_out`), and is never an answer of "no values".
+      (`note_left_out`, or `note_open_window` with ``completed_by`` for the 1 January the next release completes,
+      which `split_days_a_release_completes` takes out of it), and is never an answer of "no values".
 
     A column in ``night_only`` is never reported in the ``day`` half, so its 12 hour day needs the ``night`` row alone
     (the extreme of both where a ``day`` row has a value). A day whose rows are all an `NA` is the null with its text,
@@ -403,31 +406,52 @@ def climatological_days(
 
 
 def split_days_a_release_completes(
-    left_out: pl.DataFrame, rows: pl.DataFrame, release_year: int | None
-) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Split the days left out by the one the next MIDAS Open release completes from the ones nothing will (GH-4727).
+    days: pl.DataFrame, left_out: pl.DataFrame, rows: pl.DataFrame, release_year: int | None
+) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
+    """Take the 1 January that the next MIDAS Open release completes out of the days and the days left out (GH-4727).
 
     A release holds the years up to the last complete one, and the 09-21Z row ending 21:00 on 31 December of that year
     is stamped 1 January of the next (`climatological_days`), whose 21-09Z row ending 09:00 is in the next release's
-    file of the next year. So the 1 January of ``release_year`` (the year of the release's version tag, which holds
-    the years before it) that begins after every row of the station (``rows``, the ones that `climatological_days`
-    was given) has the day half and not the night half only because the release ends there, and the next release
-    fills it. Any other day with one half is left out for good: a 1 January of an earlier year (a station that
-    closed, or has no file of that year, which no release will bring), and one where the station's rows go on after
-    it, where the file of that year has the day and the night half of it missing. ``release_year`` None (a version
-    tag that is no year) awaits nothing.
+    file of the next year; the 24 hour row of a 24 hour station ending 09:00 on 1 January is in that file too. So the
+    1 January of ``release_year`` (the year of the release's version tag, which holds the years before it) that begins
+    after every row of the station (``rows``, the ones that `climatological_days` was given) is absent, or has the day
+    half and not the night half, only because the release ends there, and the next release fills it. It is awaited
+    for each parameter that reports up to the end of the release: whose rows include a 24 hour row ending 09:00 or a
+    row ending 21:00 on 31 December of the year before, with a value, an `NA` or a blank. A parameter with no row
+    there (a station that stopped earlier, or reports that day in neither window) is awaiting nothing; where the
+    station's rows end on that evening because it closed, the release will not bring the day and the metadata cannot
+    tell the two apart (a station that closed on 31 December of the release's last year is told to ask again).
+
+    Any other day with one half is left out for good: a 1 January of an earlier year (a station that closed, or has no
+    file of that year, which no release will bring), and one where the station's rows go on after it, where the file
+    of that year has the day and the night half of it missing. ``release_year`` None (a version tag that is no year)
+    awaits nothing.
+
+    The awaited day is taken out of ``left_out`` (a half window), and out of ``days`` where it is the null of an `NA`
+    evening row, which `climatological_days` keeps as a day with its text and no value, and which would be no row of
+    a window that has not closed.
 
     Returns:
-        ``left_out`` as ``(half_window, awaiting_release)``: the days that stay left out for a half, and the days
-        that the next release completes; each a frame without rows when there is none.
+        ``(days, half_window, awaiting_release)``: the days without the awaited ones, the days that stay left out for a
+        half, and the days that the next release completes as ``(parameter, timestamp)``; the last two are frames
+        without rows when there is none.
 
     """
-    if left_out.is_empty() or rows.is_empty():
-        return left_out, left_out.clear()
-    boundary = (
-        (pl.col("timestamp").dt.month() == 1)
-        & (pl.col("timestamp").dt.day() == 1)
-        & (pl.col("timestamp").dt.year() == (release_year if release_year is not None else 0))
-        & (pl.col("timestamp") > rows["end_time"].max())
+    awaiting = left_out.clear()
+    if release_year is None or rows.is_empty():
+        return days, left_out, awaiting
+    first_day = dt.datetime(release_year, 1, 1, tzinfo=dt.UTC)
+    if first_day <= rows.select(pl.col("end_time").max()).item():
+        return days, left_out, awaiting
+    new_years_eve = dt.date(release_year - 1, 12, 31)
+    reporting = (
+        rows.filter((pl.col("end_time").dt.date() == new_years_eve) & pl.col("window").is_in([_WINDOW_24, _WINDOW_DAY]))
+        .select("parameter")
+        .unique()
+        .sort("parameter")
     )
-    return left_out.filter(~boundary), left_out.filter(boundary)
+    if reporting.is_empty():
+        return days, left_out, awaiting
+    awaiting = reporting.with_columns(pl.lit(first_day, dtype=_LEFT_OUT_SCHEMA["timestamp"]).alias("timestamp"))
+    boundary = (pl.col("timestamp") == first_day) & pl.col("parameter").is_in(reporting["parameter"].to_list())
+    return days.filter(~boundary), left_out.filter(~boundary), awaiting

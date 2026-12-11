@@ -989,12 +989,24 @@ def test_metoffice_debug_line_of_a_missing_file_names_the_url_without_its_query(
     assert "download=1" not in message
 
 
-def _split(rows: bytes, release_year: int | None = 2001) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Split the days left out of a daily temperature file of `rows` into half windows and days a release completes."""
+def _split_days(
+    rows: bytes, release_year: int | None = 2001
+) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame, pl.DataFrame]:
+    """Split the days of `rows` as the provider does: ``(days, half window, awaiting, whole)``.
+
+    ``whole`` is the days `climatological_days` built, before the split, to compare with.
+    """
     content = _badc(b"Conventions,G,BADC-CSV,1\n", _TEMPERATURE_HEADER, rows)
     window_rows = parse_window_rows(content, time_column="ob_end_time", columns=["max_air_temp", "min_air_temp"])
-    _, left_out = climatological_days(window_rows, _MIN)
-    return split_days_a_release_completes(left_out, window_rows, release_year)
+    whole, left_out = climatological_days(window_rows, _MIN)
+    days, half_window, awaiting = split_days_a_release_completes(whole, left_out, window_rows, release_year)
+    return days, half_window, awaiting, whole
+
+
+def _split(rows: bytes, release_year: int | None = 2001) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Split the days left out of a daily temperature file of `rows` into half windows and days a release completes."""
+    _, half_window, awaiting, _ = _split_days(rows, release_year)
+    return half_window, awaiting
 
 
 def test_1_january_after_the_last_row_has_the_evening_of_new_years_eve_and_waits_for_the_next_release() -> None:
@@ -1049,4 +1061,58 @@ def test_nothing_left_out_splits_into_nothing() -> None:
     assert half_window.is_empty()
     assert awaiting.is_empty()
     empty = pl.DataFrame(schema={"parameter": pl.String, "timestamp": pl.Datetime("us", "UTC")})
-    assert [frame.is_empty() for frame in split_days_a_release_completes(empty, empty, 2001)] == [True, True]
+    assert [frame.is_empty() for frame in split_days_a_release_completes(empty, empty, empty, 2001)] == [True] * 3
+
+
+_NEW_YEAR = dt.datetime(2001, 1, 1, tzinfo=UTC)
+
+
+def test_1_january_of_a_24_hour_station_has_no_row_and_waits_for_the_next_release() -> None:
+    """The 24 hour row ending 09:00 on 1 January is in the next year's file, the day is absent (GH-4741)."""
+    days, half_window, awaiting, whole = _split_days(
+        b"2000-12-30 09:00:00,24,DLY3208,2.0,6,0.5,6\n2000-12-31 09:00:00,24,DLY3208,3.0,6,1.0,6\n"
+    )
+    assert half_window.is_empty()
+    assert awaiting.sort("parameter").rows() == [("max_air_temp", _NEW_YEAR), ("min_air_temp", _NEW_YEAR)]
+    assert days.equals(whole)
+    assert whole["timestamp"].max() == dt.datetime(2000, 12, 31, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("rows", "release_year"),
+    [
+        pytest.param(b"2000-06-14 09:00:00,24,DLY3208,2.0,6,0.5,6\n", 2001, id="the station's rows end mid-year"),
+        pytest.param(b"2000-12-30 09:00:00,24,DLY3208,2.0,6,0.5,6\n", 2001, id="the last row is not of 31 December"),
+        pytest.param(b"2000-12-31 09:00:00,24,DLY3208,3.0,6,1.0,6\n", 2012, id="a release of a later year"),
+        pytest.param(b"2000-12-31 09:00:00,24,DLY3208,3.0,6,1.0,6\n", None, id="a release of no year"),
+        pytest.param(
+            b"2000-12-31 09:00:00,24,DLY3208,3.0,6,1.0,6\n2001-01-01 09:00:00,24,DLY3208,2.0,6,0.5,6\n",
+            2001,
+            id="the station has a row of 1 January",
+        ),
+    ],
+)
+def test_a_24_hour_station_that_does_not_reach_the_end_of_the_release_waits_for_nothing(
+    rows: bytes, release_year: int | None
+) -> None:
+    """Only a station that reports up to 31 December of the release's last year is told to wait (GH-4741)."""
+    _, half_window, awaiting, _ = _split_days(rows, release_year)
+    assert half_window.is_empty()
+    assert awaiting.is_empty()
+
+
+def test_an_na_evening_row_on_new_years_eve_is_the_day_that_waits_for_the_next_release() -> None:
+    """The `NA` of the row ending 21:00 on 31 December is a day with its text and no value to `climatological_days`.
+
+    It is the 1 January that the next release completes, as a row with a value would be: it is taken out of the days,
+    which would hold it as a null of no window that had not closed (GH-4741).
+    """
+    days, half_window, awaiting, whole = _split_days(
+        b"2000-12-30 21:00:00,12,NCM,2.0,6,0.5,6\n2000-12-31 09:00:00,12,NCM,3.0,6,1.0,6\n"
+        b"2000-12-31 21:00:00,12,NCM,NA,NA,NA,NA\n"
+    )
+    assert whole.filter(pl.col("timestamp") == _NEW_YEAR).height == 2
+    assert whole.filter(pl.col("timestamp") == _NEW_YEAR)["value"].null_count() == 2
+    assert days["timestamp"].unique().to_list() == [dt.datetime(2000, 12, 31, tzinfo=UTC)]
+    assert half_window.is_empty()
+    assert awaiting.sort("parameter").rows() == [("max_air_temp", _NEW_YEAR), ("min_air_temp", _NEW_YEAR)]
