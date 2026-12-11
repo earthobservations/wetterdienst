@@ -14,7 +14,7 @@ De neegste binnen 100 km vun den Oort. Een Station, de noch meldt, kummt vör ee
 
 ### Kann ik delen, wat ik sehn do?
 
-Jo. De Adress hett de Ebene, de Oplösung, den Datensatz, de Station un de Position, so dat een Link datsülve Kaart opmaakt.
+Jo. De Adress hett de Ebene, de Oplösung, den Datensatz, de Station un de Position, so dat een Link de sülve Kaart opmaakt.
 
 ### Woher kamt de Warnungen?
 

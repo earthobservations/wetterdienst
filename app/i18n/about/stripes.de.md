@@ -14,7 +14,7 @@ Ein Jahr ohne Wert bleibt leer. Bei einer Station von GHCN daily zählt ein Mona
 
 ### Welche Temperatur verwenden die Streifen von GHCN daily?
 
-Die Temperatur eines Tages ist die Mitte aus Höchst- und Tiefstwert, kein 24-Stunden-Mittel, und sie wird für jeden Tag der Zeitreihe verwendet: Für die Anomalien zählt eine gleichbleibende Methode mehr als die Genauigkeit des einzelnen Tages, denn ein gleichbleibender Fehler hebt sich gegen den eigenen Bezugswert der Station auf, während ein Methodenwechsel als falscher Sprung erschiene. Nur eine Station ohne Tag mit beiden Werten nutzt das Tagesmittel (TAVG).
+Die Temperatur eines Tages ist die Mitte aus Höchst- und Tiefstwert, kein 24-Stunden-Mittel, und sie wird für jeden Tag der Zeitreihe verwendet: Für die Abweichungen zählt eine gleichbleibende Methode mehr als die Genauigkeit des einzelnen Tages, denn ein gleichbleibender Fehler hebt sich gegen den eigenen Bezugswert der Station auf, während ein Methodenwechsel als falscher Sprung erschiene. Nur eine Station ohne Tag mit beiden Werten nutzt das Tagesmittel (TAVG).
 
 ### Kann ich die Streifen einer Station in einer README oder auf einer Webseite zeigen?
 

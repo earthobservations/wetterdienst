@@ -310,7 +310,7 @@
       "support": "Soutenir Wetterdienst : signaler un problème, contribuer du code ou faire un don.",
       "map": "Une carte des stations du Service météorologique allemand : choisis une station ou un point quelconque pour voir ses prévisions, ses bandes climatiques et ses mesures.",
       "radar": "Le radar de précipitations du DWD sur l'Allemagne, en boucle sur les deux dernières heures, avec la prévision des deux prochaines et les cellules orageuses par-dessus.",
-      "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe de 5 minutes à 7 jours et à quelle fréquence, en tableau et en courbes, en mm ou en l/(s·ha).",
+      "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe sur des durées de 5 minutes à 7 jours et à quelle fréquence, en tableau et en courbes, en mm ou en l/(s·ha).",
       "query": "SQL sur les données météo de nombreux fournisseurs : nomme dans une requête les stations, les paramètres et les dates, et elle s'exécute dans ton navigateur sur les lignes que le serveur envoie."
     }
   },

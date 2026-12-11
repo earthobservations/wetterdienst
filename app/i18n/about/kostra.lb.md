@@ -4,7 +4,7 @@ D'Wäerter sinn déi vu KOSTRA-DWD, der statistescher Auswäertung vun de laange
 
 ## Beispill
 
-A Berlin (52.52 N, 13.40 E) ass [de 60-Minutten-Reen, deen all 100 Joer erëmkënnt](/kostra?lat=52.52&lon=13.4), a KOSTRA-DWD-2020 48,9 mm, dat sinn 135,8 l/(s·ha) bei enger Toleranz vun 25 %. Dat méi alt 2010R gëtt fir deeselwechte Punkt 55,1 mm un.
+Zu Berlin (52.52 N, 13.40 E) ass [de 60-Minutten-Reen, deen all 100 Joer erëmkënnt](/kostra?lat=52.52&lon=13.4), a KOSTRA-DWD-2020 48,9 mm, dat sinn 135,8 l/(s·ha) bei enger Toleranz vun 25 %. Dat méi alt 2010R gëtt fir deeselwechte Punkt 55,1 mm un.
 
 ## Froen
 

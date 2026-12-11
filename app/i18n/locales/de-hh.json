@@ -285,7 +285,7 @@
     "title": "Wetterdienst – apen Wedder- un Klimadaten vun nationale Wedderdeenste",
     "description": "Apen Wedder- un Klimadaten vun nationale Wedderdeenste in een Format: Explorer, Wedderutsicht, Klimastrepen, REST-API un MCP-Server. Apen Quelltext un gratis.",
     "noscript": "Wetterdienst bruukt JavaScript, üm Daten to wiesen.",
-    "imageAlt": "Wetterdienst: dat Logo vun de App, veer Kacheln mit Sünn, Regen, Wind un Thermometer, daneven de Namen vun Wedderdeensten as DWD, NOAA, Météo-France un MeteoSwiss",
+    "imageAlt": "Wetterdienst: dat Logo vun de App, veer Kacheln mit Sünn, Regen, Wind un Thermometer, daneven de Namen vun Wedderdeenste as DWD, NOAA, Météo-France un MeteoSwiss",
     "providerDescription": "{provider} bi Wetterdienst: {kinds}, mit Lizenz un Quellenangaav. In'n Explorer oder över de REST-API opmaken.",
     "kinds": {
       "observation": "Meetweerten",

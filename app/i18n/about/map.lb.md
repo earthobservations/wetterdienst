@@ -4,7 +4,7 @@ Wiel eng Statioun oder klick op e beléiwege Punkt: De Panel weist d'Warnunge fi
 
 ## Beispill
 
-[Maach d'Kaart bei Hamburg-Fuhlsbüttel op](/map?layer=measured&station=01975), der Miessstatioun 01975 vum DWD, fir d'Warnunge fir hir Plaz a Linke zu hire Miessungen an hirem Historique ze gesinn.
+[Maach d'Kaart bei Hamburg-Fuhlsbüttel op](/map?layer=measured&station=01975), der Miessstatioun 01975 vum DWD, fir d'Warnunge fir hir Plaz a Linken zu hire Miessungen an hirem Historique ze gesinn.
 
 ## Froen
 

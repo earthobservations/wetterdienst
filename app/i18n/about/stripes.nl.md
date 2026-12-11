@@ -14,7 +14,7 @@ Een jaar zonder waarde blijft leeg. Bij een station van GHCN daily telt een maan
 
 ### Welke temperatuur gebruiken de strepen van GHCN daily?
 
-De temperatuur van een dag is het midden van het maximum en het minimum, geen gemiddelde over 24 uur, en wordt voor elke dag van de reeks gebruikt: voor de afwijkingen telt een vaste methode zwaarder dan de nauwkeurigheid van elke dag, want een constante afwijking valt weg tegen de eigen referentie van het station, terwijl een wisseling van methode als een valse sprong zou verschijnen. Alleen een station zonder enige dag met beide waarden gebruikt het daggemiddelde (TAVG).
+De temperatuur van een dag is het midden van het maximum en het minimum, geen gemiddelde over 24 uur, en wordt voor elke dag van de reeks gebruikt: voor de afwijkingen telt een vaste methode zwaarder dan de nauwkeurigheid van elke dag, want een constante fout valt weg tegen de eigen referentie van het station, terwijl een wisseling van methode als een valse sprong zou verschijnen. Alleen een station zonder enige dag met beide waarden gebruikt het daggemiddelde (TAVG).
 
 ### Kan ik de strepen van een station in een README of op een webpagina tonen?
 

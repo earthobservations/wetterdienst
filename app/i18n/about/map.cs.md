@@ -4,7 +4,7 @@ Vyber stanici nebo klikni na libovolný bod: panel ukáže výstrahy pro místo,
 
 ## Příklad
 
-[Otevři mapu u stanice Hamburg-Fuhlsbüttel](/map?layer=measured&station=01975), měřicí stanici DWD 01975, a uvidíš výstrahy pro její místo a odkazy na její měření a historii.
+[Otevři mapu u stanice Hamburg-Fuhlsbüttel](/map?layer=measured&station=01975), měřicí stanice DWD 01975, a uvidíš výstrahy pro její místo a odkazy na její měření a historii.
 
 ## Otázky
 
