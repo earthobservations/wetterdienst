@@ -61,10 +61,10 @@ The usual reasons:
   a day for which the source has only one of the two 12 hour windows it is built from: the source has no value of the
   other half. In both the answer is not partial for a failure: do not try again. The one exception is the 1 January
   after the last MIDAS Open release at `metoffice/observation`: that day is told as `window-not-closed` (below), as the
-  next release brings its other half.
+  next release brings the rest of it.
 - **Values are left out, or marked incomplete, because their window has not closed.** The answer carries a
-  `window-not-closed` warning (`metoffice/observation`: the daily maximum and minimum temperature of 1 January after
-  the last MIDAS Open release, whose other half comes with the next one; `metno/frost`: the daily maximum and minimum temperature until 18 UTC of the date, the
+  `window-not-closed` warning (`metoffice/observation`: the daily maximum, minimum and grass minimum temperature of 1 January after
+  the last MIDAS Open release, whose rest comes with the next one; `metno/frost`: the daily maximum and minimum temperature until 18 UTC of the date, the
   precipitation sum until 06 UTC, the mean and every other daily element until the end of the date; the monthly values
   until the last day of the month at the same hours; `dmi/observation`: the day, the month and the year still
   running). The sources serve them as they stand and mark nothing, so a daily value of such a window is left out, and
@@ -108,7 +108,7 @@ The usual reasons:
   (`metoffice/observation`), as `other-window-left-out` says for `values`, which are not a failure, so do not try
   again; values of a window that had not closed yet (`metno/frost` and `dmi/observation`: today, this month or this
   year, as `window-not-closed` says for `values`; `metoffice/observation`: 1 January after the last MIDAS Open
-  release, whose other half the next release brings), which are partial and left out, and come back once the window
+  release, whose rest the next release brings), which are partial and left out, and come back once the window
   has closed (ask again then, or end the window before the current period); and values a hard plausibility check rejected, which the
   estimate does not use. It is one warning, whatever the number of stations or causes, and an estimate tells none of
   `file-skipped`, `other-window-left-out` and `window-not-closed` of a station.

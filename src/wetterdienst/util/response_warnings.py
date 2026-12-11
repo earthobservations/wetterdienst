@@ -104,8 +104,9 @@ OTHER_WINDOW_LEFT_OUT = "other-window-left-out"
 #: marked `completeness:Incomplete` in its `quality_flags` (`returned` true); DMI serves the day, the month and the
 #: year still running the same way (GH-4087: the day left out, the month and the year marked). The Met Office's
 #: daily temperature of 1 January after the last MIDAS Open release has the 09-21Z half ending 21:00 on 31 December and
-#: not the 21-09Z half that the next release brings: that day is left out and told with what completes it
-#: (`completed_by`, GH-4727). Not missing data: ask again once the window has closed
+#: not the 21-09Z half that the next release brings (a 24 hour station has no row of it at all, and the grass
+#: minimum's `NA` evening has no value): that day is left out and told with what completes it (`completed_by`,
+#: GH-4727, GH-4741). Not missing data: ask again once the window has closed
 WINDOW_NOT_CLOSED = "window-not-closed"
 
 #: the code of the one warning an estimate (`interpolate`, `summarize`) tells of the source data its walk left out
@@ -409,11 +410,12 @@ def note_open_window(
     the earliest window closes, ``closes``, which is UTC. A parameter whose values were left out is no "the source has
     no values" (`parameter-without-rows`).
 
-    A window that no clock closes is the second kind (``completed_by``, ``closes`` None): the source holds part of it
-    and the rest comes with an event, which the warning names in the provider's words (the Met Office's day stamped
-    1 January after the last MIDAS Open release, whose 09-21Z half ending 21:00 on 31 December is in it and whose
-    21-09Z half comes with the next release). The provider words the event without a date it does not know, and such
-    a value is always left out (``returned`` false): the library has no mark for a value that is half of its window.
+    A window that no clock closes is the second kind (``completed_by``, ``closes`` None): the source holds part of it,
+    or none, and the rest comes with an event, which the warning names in the provider's words (the Met Office's day
+    stamped 1 January after the last MIDAS Open release, whose 09-21Z half ending 21:00 on 31 December is in it and
+    whose 21-09Z half comes with the next release, as does the 24 hour row of a station that reports one a day). The
+    provider words the event without a date it does not know, and such a value is always left out (``returned``
+    false): the library has no mark for a value that is half of its window.
 
     ``parameter`` is `resolution/dataset/parameter`. Nothing happens outside the collection of a station.
     """
