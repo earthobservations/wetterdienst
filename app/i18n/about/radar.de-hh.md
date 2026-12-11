@@ -26,4 +26,4 @@ Een Wedderradar schickt Funkimpulsen ut un töövt op dat Echo, dat Regen, Snee 
 
 ### Wat stöört dat Bild?
 
-Gebäuden, Heuvel un Bargen geven Grundechos, de keen Regen sünd un wegmaakt warrt mööt (7.5.3, 7.9). Bargen köönt den Straal afschatten, so dat Nedderslag dorachter to lütt schätzt warrt (7.9). Wo Snee smölt, stöört een Schicht, in de Ies un Water mischt sünd, dat Echo (7.10.4.1, 7.10.4.2).
+Gebäuden, Heuvel un Bargen geven Grundechos, de keen Regen sünd un wegmaakt warrn mööt (7.5.3, 7.9). Bargen köönt den Straal afschatten, so dat Nedderslag dorachter to lütt schätzt warrt (7.9). Wo Snee smölt, stöört een Schicht, in de Ies un Water mischt sünd, dat Echo (7.10.4.1, 7.10.4.2).

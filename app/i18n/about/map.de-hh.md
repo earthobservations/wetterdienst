@@ -4,7 +4,7 @@ Söök di een Station ut oder klick op een beleevigen Punkt: Dat Feld wiest de W
 
 ## Bispill
 
-[Maak de Kaart bi Hamburg-Fuhlsbüttel op](/map?layer=measured&station=01975), de Meetstation 01975 vun'n DWD, üm de Warnungen för ehr Oort un Links to ehr Meetweerten un ehr Chronik to sehn.
+[Maak de Kaart bi Hamburg-Fuhlsbüttel op](/map?layer=measured&station=01975), de Meetstation 01975 vun'n DWD, üm de Warnungen för ehren Oort un Links to ehr Meetweerten un ehr Chronik to sehn.
 
 ## Fragen
 
