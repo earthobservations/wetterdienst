@@ -169,8 +169,10 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
       catch (error) {
         throw new EngineStartError(error instanceof Error ? error.message : String(error))
       }
+      // DuckDB is up: what is still waited for is the list, which the page says (a run that was cancelled or replaced meanwhile says nothing)
+      if (!current())
+        return
       try {
-        // DuckDB is up: what is still waited for is the list, which the page says
         phase.value = 'providers'
         await providersRead
       }

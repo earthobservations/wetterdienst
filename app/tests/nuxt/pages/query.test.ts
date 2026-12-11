@@ -506,6 +506,30 @@ ORDER BY s.name`
       expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
     })
 
+    it('leaves the panel idle when the run was cancelled while DuckDB started and the providers were still on their way', async () => {
+      providersGate = gate().promise
+      const engineGate = gate()
+      const original = QueryEngine.start.bind(QueryEngine)
+      const spy = vi.spyOn(QueryEngine, 'start').mockImplementation(async (...args) => {
+        await engineGate.promise
+        return original(...args)
+      })
+      engineSpy = spy
+      const wrapper = await mountQuery(false)
+      await write(wrapper, MEAN)
+      await byId(wrapper, 'query-run').trigger('click')
+      await vi.waitFor(() => expect(byId(wrapper, 'query-phase').text()).toContain('Starting DuckDB'))
+      await byId(wrapper, 'query-cancel').trigger('click')
+      expect(byId(wrapper, 'query-phase').exists()).toBe(false)
+      // DuckDB is up now, and the providers are not: the cancelled run says nothing
+      engineGate.open()
+      await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+      await flushPromises()
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(byId(wrapper, 'query-phase').exists()).toBe(false)
+      expect(byId(wrapper, 'query-run').attributes('disabled')).toBeUndefined()
+    })
+
     it('tells a request for them that failed in the Run panel, with the way out, and asks again at the next run', async () => {
       providersStatus = 502
       const wrapper = await mountQuery(false)
