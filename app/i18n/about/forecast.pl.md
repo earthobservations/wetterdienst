@@ -8,7 +8,7 @@ Hamburg-Fuhlsbüttel to stacja MOSMIX 10147: [otwórz jej prognozę](/meteogram?
 
 ## Pytania
 
-### Jak często prognoza jest odnawiana?
+### Jak często prognoza jest aktualizowana?
 
 MOSMIX-L ma nowy przebieg co 6 godzin. DWD publikuje przebieg godzinę lub dwie po jego terminie.
 

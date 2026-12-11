@@ -1,10 +1,10 @@
-Strona Zapytanie uruchamia SQL na danych każdego dostawcy, w twojej przeglądarce, za pomocą DuckDB. Napisz `SELECT` na tabelach o nazwach `wetterdienst`, potem dostawca, sieć i tabela: `wetterdienst.dwd.observation.stations` to stacje sieci, a `wetterdienst.dwd.observation.daily.climate_summary` to zbiór danych z kolumną dla każdego parametru. Dodaj `.long`, aby mieć wiersz dla każdej wartości, z jej znacznikami jakości. Czasy są w UTC.
+Strona Zapytanie uruchamia SQL na danych każdego dostawcy, w twojej przeglądarce, za pomocą DuckDB. Napisz `SELECT` na tabelach, których nazwa zaczyna się od `wetterdienst`, a potem podaje dostawcę, sieć i tabelę: `wetterdienst.dwd.observation.stations` to stacje sieci, a `wetterdienst.dwd.observation.daily.climate_summary` to zbiór danych z kolumną dla każdego parametru. Dodaj `.long`, aby mieć wiersz dla każdej wartości, z jej znacznikami jakości. Czasy są w UTC.
 
 Strona odczytuje z zapytania, jakie stacje, parametry i daty wskazuje, prosi serwer dokładnie o nie tymi samymi żądaniami, jakie wysyła Eksplorator, a resztę (złączenia, grupowania, obliczenia) wykonuje w przeglądarce. Wynik to tabela, wykres lub statystyki jego kolumn i można go pobrać jako CSV.
 
 ## Przykład
 
-Średnia temperatura każdego roku od 1995 do 2024 w Hamburg-Fuhlsbüttel i Potsdam (pierwszy z przykładów strony, który możesz [otworzyć na stronie](/query)):
+Średnia temperatura każdego roku od 1995 do 2024 na stacjach Hamburg-Fuhlsbüttel i Potsdam (pierwszy z przykładów strony, który możesz [otworzyć na stronie](/query)):
 
 ```sql
 SELECT year(w.timestamp) AS year, s.name,

@@ -10,7 +10,7 @@ Zapis Hohenpeißenberg (stacja DWD 02290) sięga 1781 roku: [jej paski od 1781](
 
 ### Dlaczego rok jest pusty?
 
-Rok bez wartości zostaje pusty. W stacji GHCN daily miesiąc się liczy, gdy brakuje najwyżej 10 dni, rok potrzebuje wszystkich 12 miesięcy, a rok, który nie spełnia zasad, jest luką.
+Rok bez wartości zostaje pusty. W przypadku stacji GHCN daily miesiąc jest liczony, gdy brakuje najwyżej 10 dni, rok potrzebuje wszystkich 12 miesięcy, a rok, który nie spełnia zasad, jest luką.
 
 ### Jakiej temperatury używają paski GHCN daily?
 
