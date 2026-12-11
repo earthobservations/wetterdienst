@@ -286,13 +286,16 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "other-window-left-out",
         "source",
-        "The source holds values of a parameter on dates for which it has no value of the series the parameter is. "
-        "The answer leaves them out, since a value of another window would be wrong under the parameter's name: "
-        "`metno/frost` keeps more than one series of the daily and monthly precipitation and mean temperature and "
-        "of the daily temperature extremes, and `metoffice/observation` has days with only one of the two 12 hour "
-        "windows its daily temperature needs. It carries `parameter` and the first ten "
-        "stations; the message gives the number of dates at each station.",
-        "Nothing is missing, so there is nothing to retry.",
+        "The source has no value of the window a parameter is on some dates, and the answer leaves them out, since "
+        "a value of another window would be wrong under the parameter's name. `metno/frost` keeps more than one "
+        "series of the daily and monthly precipitation and mean temperature and of the daily temperature extremes, "
+        "and holds values of the other series for those dates; `metoffice/observation` has days with only one of "
+        "the two 12 hour windows its daily temperature needs, and holds no value of the 24 hours for them. It "
+        "carries `parameter` and the first ten stations; the message gives the number of dates at each station and "
+        "says which of the two it is.",
+        "Read the message: it says whether the source holds values of another series for those dates (they are "
+        "not read) or has no value of the parameter's window there. Either way a value of another window would be "
+        "wrong under the parameter's name.",
         "`values` and `statistics` of `metno/frost` and `metoffice/observation`, once for each parameter.",
     ),
     WarningCode(
@@ -464,16 +467,17 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "estimates",
         "The estimate was made from less than the source holds. One warning for the answer says, at how many of the "
         "stations the walk read, which of these happened: a file the provider let go (the cases of `file-skipped`), "
-        "dates of another series left out (`other-window-left-out`), values of a window that had not closed "
-        "(`window-not-closed`), and values a hard plausibility check rejected (`rejected-by-plausibility`). It "
-        "carries the first ten stations that were affected.",
+        "dates of another series or of half a window left out (`other-window-left-out`), values of a window that "
+        "had not closed (`window-not-closed`), and values a hard plausibility check rejected "
+        "(`rejected-by-plausibility`). It carries the first ten stations that were affected.",
         "Read the cause it names. Where a file was let go, the advice is that of `file-skipped`: a failed download "
         "may be back later, a refused one or a file that would not parse will not change. Dates of another series "
-        "and a window that had not closed are no missing data.",
+        "are not missing at the source, and dates of half a window have no value of the window there; a window "
+        "that had not closed comes back once it has closed.",
         "`interpolate` and `summarize`. A file let go is told only by the providers that report one (listed in the "
-        "response metadata), dates of another series only by `metno/frost` and `metoffice/observation`, a window "
-        "that had not closed only by `metno/frost` and `dmi/observation`: an estimate without the warning is no "
-        "proof that every file was read.",
+        "response metadata), dates of another series or of half a window only by `metno/frost` and "
+        "`metoffice/observation`, a window that had not closed only by `metno/frost` and `dmi/observation`: an "
+        "estimate without the warning is no proof that every file was read.",
         see=(("Response metadata", "usage/restapi.md#response-metadata"),),
     ),
     WarningCode(

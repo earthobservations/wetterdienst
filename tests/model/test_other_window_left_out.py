@@ -141,13 +141,59 @@ def test_a_disabled_walk_says_nothing() -> None:
     assert _told() == []
 
 
+# a source that holds no value of the window (`metoffice/observation`: one of the two 12 hour halves of the day)
+
+HALF = "these days have only one of the two 12 hour windows"
+
+
+def test_a_source_without_a_value_of_the_window_does_not_say_it_holds_values() -> None:
+    """The Met Office has no value of the 24 hours for a day with one half: "not missing at the source" is wrong."""
+    request = _dwd_stations(("00001", "00002")).request
+    rows = ParameterRows(request, None, None)
+    dataset = request.metadata["daily"]["climate_summary"]
+    for station, count in {"00001": 1, "00002": 3}.items():
+        rows.examine(station, [dataset])
+        with rows.collecting(station):
+            note_left_out(NAME, count, HALF, source_holds=False)
+    begin_response()
+
+    rows.warn()
+
+    (warning,) = _told()
+    assert warning["parameter"] == NAME
+    assert warning["stations"] == ["00001", "00002"]
+    message = warning["message"]
+    assert message.startswith(
+        f"The source has no value of {NAME} on 4 dates that the answer leaves out (00001 1, 00002 3): "
+    )
+    assert f"{HALF}. The answer has no row for them" in message
+    assert "rather than a value of another window under this name" in message
+    for wrong in ("not missing at the source", "has values of", "holds values"):
+        assert wrong not in message
+
+
+def test_a_single_date_of_a_source_without_a_value_is_singular() -> None:
+    """One date reads "on 1 date that the answer leaves out"."""
+    request = _dwd_stations(("00001",)).request
+    rows = ParameterRows(request, None, None)
+    rows.examine("00001", [request.metadata["daily"]["climate_summary"]])
+    with rows.collecting("00001"):
+        note_left_out(NAME, 1, HALF, source_holds=False)
+    begin_response()
+
+    rows.warn()
+
+    (warning,) = _told()
+    assert "on 1 date that the answer leaves out (00001 1)" in warning["message"]
+
+
 # the hook of the provider
 
 
 def test_the_hook_reaches_the_walk_that_is_collecting_and_no_other() -> None:
     """The callback is the block's alone: restored to the outer walk after an inner one, gone after both."""
-    told: list[tuple[str, int, str]] = []
-    other: list[tuple[str, int, str]] = []
+    told: list[tuple[str, int, str, bool]] = []
+    other: list[tuple[str, int, str, bool]] = []
 
     with collecting(lambda *_: None, None, lambda *args: told.append(args)):
         note_left_out("a", 1, "x")
@@ -156,13 +202,24 @@ def test_the_hook_reaches_the_walk_that_is_collecting_and_no_other() -> None:
         note_left_out("c", 3, "z")
     note_left_out("d", 4, "w")
 
-    assert told == [("a", 1, "x"), ("c", 3, "z")]
-    assert other == [("b", 2, "y")]
+    assert told == [("a", 1, "x", True), ("c", 3, "z", True)]
+    assert other == [("b", 2, "y", True)]
+
+
+def test_the_hook_hands_over_whether_the_source_holds_the_dates() -> None:
+    """`source_holds` is true unless the provider says the source has no value of the window (the Met Office)."""
+    told: list[tuple[str, int, str, bool]] = []
+
+    with collecting(lambda *_: None, None, lambda *args: told.append(args)):
+        note_left_out("a", 1, "x", source_holds=False)
+        note_left_out("b", 2, "y")
+
+    assert told == [("a", 1, "x", False), ("b", 2, "y", True)]
 
 
 def test_the_hook_ignores_a_count_that_is_not_a_date() -> None:
     """No dates, no warning: a count of 0 or less is not noted."""
-    told: list[tuple[str, int, str]] = []
+    told: list[tuple[str, int, str, bool]] = []
 
     with collecting(lambda *_: None, None, lambda *args: told.append(args)):
         note_left_out("a", 0, "x")

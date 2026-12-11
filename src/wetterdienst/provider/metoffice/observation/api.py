@@ -97,7 +97,8 @@ _MIN_COLUMNS = frozenset({"min_air_temp", "min_grss_temp"})
 # both halves would leave the grass minimum out at every 12 hour station)
 _NIGHT_ONLY_COLUMNS = frozenset({"min_grss_temp"})
 
-# the reason `other-window-left-out` gives for a day the daily temperature has only one 12 hour half of
+# the reason `other-window-left-out` gives for a day the daily temperature has only one 12 hour half of: the source has
+# no value of the window (`source_holds=False`), unlike Frost's dates that only the other series has
 _LEFT_OUT_BECAUSE = (
     "these days have only one of the two 12 hour windows (21-09Z ending 09:00 on the day, 09-21Z ending 21:00 on the "
     "day before) and no 24 hour row ending 09:00, and this parameter is the 24 hours ending 09Z on the day, which "
@@ -335,7 +336,7 @@ class MetOfficeObservationValues(TimeseriesValues):
         left_out = left_out.filter(pl.col("timestamp").is_between(start, end))
         for raw_column, count in left_out.group_by("parameter").len().sort("parameter").iter_rows():
             if raw_column in asked:
-                note_left_out(asked[raw_column], count, _LEFT_OUT_BECAUSE)
+                note_left_out(asked[raw_column], count, _LEFT_OUT_BECAUSE, source_holds=False)
 
 
 @dataclass
