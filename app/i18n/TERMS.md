@@ -114,8 +114,58 @@ parenthesis, the end of the text; `Statiounen:`, `Statiounen, déi`). What follo
   `Stonnen`; the snow depth is the exception, `an {unit}`, written for its default `cm`, spoken
   `Zentimeter`, and wrong for a user who sets `mm`), `×2` as `mol zwee` (`a ×2`), and a
   slot that always shows one fixed string by that string (`a {parametersParam}`: `parameters`).
-- A word that is German and not Luxembourgish (`Zeilen`, `Aufgaben`) is not touched here; it is
-  listed below as a word to replace.
+- A word that is German and not Luxembourgish is not touched by the n-rule; it is replaced, see
+  below (`Zeilen` is `Reien`, `Quelle` `Quellen`, `Sorte` `Zort`, `alle Arten` `all Aarten`), or listed in
+  the tables further down as a word to replace.
+
+## Luxembourgish endings and genders
+
+Found in the review of the n-rule pass (GH-4744). The authority is the LOD (Lëtzebuerger Online
+Dictionnaire, lod.lu): its declension tables for the adjectives, its gender for the nouns. No native
+reader (decision 2026-12-11), so a word the LOD does not list is named below with the gender the
+catalog already gave it.
+
+**Adjectives and participles.** One declension, with or without an article; the written `-en` then
+follows the n-rule (`-e` before a consonant but `d h n t z`, `-en` before a vowel, `d h n t z` and a
+pause).
+
+| | singular | plural |
+| --- | --- | --- |
+| masculine, all cases | `-en`: `de leschten Hierscht`, `en neie Modelllaaf`, `Éischten Heeschnëtt` | |
+| feminine, nominative and accusative | none: `déi nootst Statioun`, `eng net erlaabt Operatioun` | |
+| feminine, dative | `-er`: `vun der nootster Statioun` | |
+| neuter, nominative and accusative | `-t` where the stem allows it (`e wäisst Gebai`, `Mëttlert Sättigungsdefizit`), none after a stem on `t` (`dat éischt Wuert`) | |
+| neuter, dative | `-en`: `an engem eenzege Format` | |
+| nominative and accusative | | none: `déi ausgewielt Statiounen`, `Geschat Wäerter` |
+| dative | | `-en`: `bei den ausgewielte Parameteren` |
+
+- The dative of the masculine and the neuter is `-en`, not the German `-em` (the LOD gives `neien`,
+  `kalen`, `schwéieren`): `vun > {amount} neie Schnéi`, `viru schwéiere Wieder`, `aus signifikante
+  Wieder`, `vu vergaangene Reen`.
+- A weak participle has no ending where a feminine or a plural has none (`ausgewielt`, `gewielt`,
+  `gefrot`, `geschat`, `genannt`, `erlaabt`); a strong one is its `-en` form with the n-rule
+  (`Gewise Statiounen`, from `gewisen`).
+- `eegen` has its stem `n`: `keng eegen Héicht`, `seng eegen Datei`, but `keng eege Prognos`.
+- A hyphenated compound is read by its first sound, a number by its spoken form: `Stäerksten
+  Ee-Meil-Wandstouss`, `Stäerksten 1-Minutt-Wandstouss` (`ee`), `Stäerksten 2-Minutte-Wandstouss`
+  (`zwee`), but `Stäerkste 5-Sekonne-Wandstouss` (`fënnef`).
+
+**Genders** (LOD unless noted). Feminine: `Fënster` (and so `Zäitfënster`; plural `Fënsteren`,
+`Fënstere`), `Rei` (plural `Reien`, `Reie`; a row of a table or a list, which replaces the German
+`Zeile`; `Zeil` is the LOD's word for a line of text and stays there, `d'Zeil ënner dem Diagramm`),
+`Quell`, `Zort`, `Aart`, `Héicht`, `Schnéihéicht`, `Déift`, `Datei`, `Schauer`, `Schleif`, `Zell`,
+`Sich`, `Ufro`, `Äntwert`. Masculine: `Tool` (so `Iwwer dësen Tool`), `Resümee` (`den deegleche
+Klimaresümee`), `Observatoire`, `Programm`, `Schnëtt` (`Heeschnëtt`), `Fall` (`Nolfall`,
+`Blaarfall`), `Drock` (`Dampdrock`, `Loftdrock`), `Stand` (`Waasserstand`), `Niwwel`, `Damp`,
+`Hierscht`, `Wanter`, `Summer`, `Schnéi`, `Wandstouss`, `Feeler`, `Rechteck`. Neuter: `Netzwierk`
+(`hiert Netzwierk`), `Gebai`, `Fréijoer`, `Joer`, `Enn`, `Wuert`, `Bild`, `Wierk`, `Instrument`.
+Not in the LOD, so the gender the catalog already had: `Ofloss` and `Scan` (masculine, as the German
+`Abfluss` and `Scan`), `Schnëttstell` (feminine, as `Stell`), `Modelllaaf` (masculine).
+
+The LOD also settles that some words the earlier review took for German are Luxembourgish: `Warnung`
+(plural `Warnungen`, `Warnunge`), `Korrektur` (`Korrekturen`, `Korrekture`), `Aufgab` (`Aufgaben`,
+`Aufgabe`: `Allgemeng Aufgabe wéi`), `Gewässer`, the compass points, `verfügbar` (one form is kept,
+`disponibel`, which the catalog already used), `wiesselhaft`.
 
 ## Counts
 
@@ -381,13 +431,10 @@ the language, not a decision; `pl`, `cs`, `lb` and `de-hh` are as unreviewed as 
 
 | Locale | Key | Now | Suggestion | Sure |
 | --- | --- | --- | --- | --- |
-| `lb` | `api.endpoints.coverage`, `explorer.available`, `stripes.available`, `widget.noData`, `meteogram.chart.noData`, `query.availableColumns`, `dataViewer.noChartData`, `history.lb.md`, `history.datasetHint`, `impressum.openSourceText` | `verfügbar`, `Verfügbar` (German) | `disponibel`, which `parameterSelection.*RestrictionUnavailable` already use | high |
 | `lb` | `stripes.showDataAvailability`, `stripes.plotDataAvailability` | `Datverfügbarkeet` | `Disponibilitéit vun den Daten` | medium |
-| `lb` | `api.endpoints.history`, `history.lb.md`, `history.missingDataHistory`, `history.colMissingCount` | `fehlend`, `fehlenden` | `feelend`, `feelenden` | medium |
-| `lb` | `api.endpoints.history`, `history.subtitle`, `history.lb.md`, `history.deviceHistory`, `history.colDeviceType`, `history.colDeviceHeight` | `Gerät`, `Geräter`, `Gerätehistorique` | `Apparat`, `Apparater`, `Apparatehistorique` | medium |
+| `lb` | `api.endpoints.history`, `history.subtitle`, `history.lb.md`, `history.deviceHistory`, `history.colDeviceType`, `history.colDeviceHeight` | `Gerät`, `Geräter`, `Gerätehistorique` (the LOD lists `Gerät` too, so it is not wrong, only the one German-looking word of the history page) | `Apparat`, `Apparater`, `Apparatehistorique` | low |
 | `lb` | `home.featureAnalysisTitle` | `Resumé`, where the rest of the catalog writes `Resümee` | one spelling | medium |
 | `lb` | `impressum.disclaimerTitle` | `Haftungsausschloss` (German) | a Luxembourgish word for the disclaimer | low |
-| `lb` | `dataViewer.rowsPerPage`, `dataViewer.copiedRows`, `query.success` | `Zeile`, `Zeil`, `Zeilen` (German) | `Rei`, `Reien` | low |
 | `lb` | `forecast.lb.md`, `meteogram.chart.panelCloud`, `meteogram.chart.summaryAvgCloud`, `meteogram.chart.summaryMaxGust`, `meteogram.chart.seriesWindGust` | `Bewölkung`, `Bö` (German) | the Luxembourgish words for cloud cover and gust | low |
 | `de-hh` | `nav.history`, `history.title`, `history.subtitle`, `history.aboutButton`, `history.stationHistoryTitle` | `Chronik`, `Stationschronik`, where the rest of the page says `Verloop` | one word, `Verloop` as `de` now has `Verlauf` | medium |
 | `de-hh` | `common.backendError`, `support.reportTitle`, `history.error`, `api.endpoints.history` | `Fehler`, `fehlende` where the catalog also has `Feller` | the Low German spelling | low |
@@ -440,7 +487,7 @@ the language, not a decision; `pl`, `cs`, `lb` and `de-hh` are as unreviewed as 
 | `de` | `radar.observed`, `radar.valueObserved` | `Gemessen` for the radar's "observed" (the catalog says `Messwerte`, `Messungen`) | `Beobachtet`, which DWD uses for an analysis | low |
 | `de-hh` | `radar.observed`, `radar.valueObserved`, `radar.playerLabel`, `radar.aboutSources` | `Meten` (a guess at the participle of `meten`), `Radarloop` (an English loan), `Quellen` (German) | Low German words for these | low |
 | `nl` | `radar.observed`, `radar.valueObserved` | `Waargenomen` where the UI otherwise says `metingen` | `Gemeten`, which settles the `waarneming`/`observatie` question above the same way | low |
-| `lb` | `radar.lb.md`, `radar.aboutSources` | `Kënnen` for "skill" of a nowcast, `Verdeelunge vun den Drëpsgréissten` for "drop-size distributions", `Quellen` (German) | the weather service's Luxembourgish words for these | low |
+| `lb` | `radar.lb.md`, `radar.aboutSources` | `Kënnen` for "skill" of a nowcast, `Verdeelunge vun den Drëpsgréissten` for "drop-size distributions" | the weather service's Luxembourgish words for these | low |
 | `pl`, `cs` | `radar.observed`, `radar.valueObserved` | `Zaobserwowane`, `Naměřeno` | `Zmierzone` / `Pozorováno` | low |
 
 The fourth pass (GH-2610) read the 514 strings added or changed since the third in each of the eleven
@@ -454,8 +501,7 @@ name of "Ask the weather" in `methods.*`). The long texts of `measurement/` and 
 | Locale | Key | Now | Suggestion | Sure |
 | --- | --- | --- | --- | --- |
 | `lb` | `radar.stepBack` | `Virescht Bild` (`Virescht` means "at first") | `Viregt Bild` or another word for "previous" | medium |
-| `lb` | `shell.placeKinds.water`, `radar.cellsCompass.*`, `mapTool.fullscreenEnter`, `mapTool.fullscreenExit`, `warnings.fromOpen`, `ask.day.dayLabel`, `ask.day.sun.mixed` | `Gewässer`, `Norden`, `Nordosten`, `Südosten` ..., `Vollbild`, `ab {from}`, `Datum` for "Day", `Wiesselhaft` (German) | Luxembourgish words for body of water, the compass points, full screen, "from", day, changeable | low |
-| `lb` | `measurement.sourcesTitle`, `measurement.editionTitle`, `radar.aboutSources` | `Quellen`, `Quellen an Ausgab` (German plural) | one Luxembourgish form (`Quell` elsewhere) | medium |
+| `lb` | `mapTool.fullscreenEnter`, `mapTool.fullscreenExit`, `ask.day.dayLabel` | `Vollbild`, `Datum` for "Day" (the LOD has `Gewässer`, `Norden`, `Nordosten`, `Südosten` and the other compass points, `ab` and `wiesselhaft`, so those are Luxembourgish and no longer listed) | Luxembourgish words for full screen and day | low |
 | `lb` | `measurement.topics.sunshine`, `valueDetails.sumNote`, glossary `sunshine_duration` | `Sonnenscheindauer` (the UI and the parameter label agree; German spelling) next to `Sonnendauer` in eleven other labels and `Sonneschäin` in the dataset | one Luxembourgish form: `Sonneschäindauer` or `Sonnendauer` | medium |
 | `lb` | `ask.day.noteAskedMeasure`, `ask.season.noteAskedSeason` | `Amplaz gëtt gewisen:` against `Amplaz gewisen:` | one form | low |
 | `lb` | glossary (two labels) | `séch` | `sech`, as the UI text writes it | medium |
@@ -489,7 +535,7 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 
 | Locale | Key | Now | Suggestion | Sure |
 | --- | --- | --- | --- | --- |
-| `lb` | `annual_*`, `immediate_*` (about 100 labels) | `Jahresmelder: Rüben`, `Mais`, `Hafer`, `Weißkohl`, `frühe Reife`: the German label, 101 datasets equal to `de` | translate the prefix and the plants (`Jahresmelder`/`Sofortmelder` have no Luxembourgish word here yet) | high that it is German |
+| `lb` | `annual_*`, `immediate_*` (about 100 labels) | `Jahresmelder: Rüben`, `Mais`, `Hafer`, `Weißkohl`, `frühe Reife`: the German label, 101 datasets equal to `de`; only the bracketed parts are Luxembourgish since GH-4744 (`(all Aarten)`, `(Zort onbekannt)`, `(all Zorten)`, `(ouni Zortenangab)`) | translate the prefix and the plants (`Jahresmelder`/`Sofortmelder` have no Luxembourgish word here yet) | high that it is German |
 | `lb` | `cloud_cover_*`, `cloud_cover_total*`, `cloudiness` | `Bewölkungsgrad`, `Gesamtbewölkung`, `Bewölkung` (German) | the Luxembourgish word for cloud cover, as for the UI row above | low |
 | `lb` | `*_manual`, `phenology_flowering_end_observation_area`, `road_surface_condition*`, `precipitation_amount_normal`, `temperature_dew_point*`, `temperature_wind_chill` | `Aebeobachtung`, `Beobachtungsgebitt`, `Fahrbunn`, `Klimanormalwäert`, `Taupunkt`, `Windchill` | a Luxembourgish word each | low |
 | `lb` | `sunshine_duration`, `sunshine_duration_*` | `Sonnenscheindauer` (parameter, dataset) next to `Sonnendauer` (the other eleven) | one word, `Sonnenschäindauer` as the dataset `sun` is `Sonnenschäin` | medium |
@@ -513,7 +559,6 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 | `it` | `phenology_planting_beginning` | `Trapianto, inizio` (transplanting) | `Messa a dimora, inizio` | low |
 | `pl` | `weather_type_*` | `Typ pogody`, where `precipitation_form` is `Rodzaj opadu` and `cloud_type` `Rodzaj chmur` | `Rodzaj` or `Typ` throughout | low |
 | `cs` | `temperature_wind_chill` | `Pocitová teplota větrem` | `Pocitová teplota (wind chill)` | low |
-| `lb` | `discharge_*`, `precipitation_amount_max*`, `weather_type_heavy_fog`, `weather_type_ice_fog_freezing_fog`, `snow_depth_max`, `snow_depth_new_max`, `frozen_ground_layer_thickness_max_month` | `Maximalen Ofloss`, `Mëttleren Ofloss`, `Héchsten Nidderschlag`, `dichten Niwwel`, `Gréisste Schnéihéicht`, `Gréissten Frostschichtdicht` | the file's own pattern: masculine `-e` (`Maximale Ofloss`, `Héchste Nidderschlag`, `dichte Niwwel`), feminine no ending (`Gréisst Schnéihéicht`) | medium |
 | `lb` | `tassel_tip_visible` | `Fändelschéiwen, Ufank` | `Spëtz vum Fändel ze gesinn` | low |
 | `lb` | `evapotranspiration_last_24h`, `evapotranspiration_potential_*` | `Verdonstung`, `Potenziell Verdonstung` (the label of `evaporation_amount`) | a word of its own for evapotranspiration | low |
 | `de, nl, da` | `cloud_height_layer1` | `Wolkenuntergrenze (1. Schicht)`, `Wolkenbasis (1e laag)`, `Skybase (1. lag)`; the "(1st layer)" form of en | the form of layers 2 to 4 (`..., Schicht 1`, `..., laag 1`) | low |
