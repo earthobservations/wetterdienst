@@ -422,7 +422,7 @@ const UI_SAME: Record<string, Same> = {
   'impressum.githubLabel': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: NAME },
   'impressum.disclaimerTitle': { en: ['nl'], why: COGNATE },
   'impressum.openSourceTitle': { en: ['da', 'fr', 'it'], why: COGNATE },
-  'api.title': { en: ['cs', 'de-hh', 'de'], why: NAME },
+  'api.title': { en: ['cs', 'de-hh', 'de', 'pl'], why: NAME },
   'api.paramHeader': { en: ['da', 'de-hh', 'de', 'lb', 'nl'], why: COGNATE },
   'api.descHeader': { en: ['fr'], why: COGNATE },
   'glossary.parametersTitle': { en: ['nl'], why: COGNATE },

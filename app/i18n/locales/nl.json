@@ -648,7 +648,7 @@
   },
   "glossary": {
     "title": "Woordenlijst",
-    "subtitle": "Wat elke parameter meet en in welke eenheid de waarden terugkomen",
+    "subtitle": "Wat elke parameter meet en in welke eenheid de waarden worden geleverd",
     "parametersTitle": "Parameters",
     "searchPlaceholder": "Zoek op naam of beschrijving…",
     "allUnitTypes": "Alle grootheden",
@@ -1024,7 +1024,7 @@
     "plotDataAvailability": "Gegevensbeschikbaarheid",
     "plotSource": "Bron: Deutscher Wetterdienst",
     "plotSourceGhcn": "Bron: NOAA NCEI, GHCN-Daily",
-    "methodMidrange": "Berekend uit het midden van het dagelijkse maximum en minimum, niet uit een gemiddelde over 24 uur. Eén methode voor de hele reeks, zodat er geen sprong ontstaat waar het daggemiddelde van een station begint of ophoudt, en een constante afwijking wegvalt in de anomalieën.",
+    "methodMidrange": "Berekend uit het midden van het dagelijkse maximum en minimum, niet uit een gemiddelde over 24 uur. Eén methode voor de hele reeks, zodat er geen sprong ontstaat waar het daggemiddelde van een station begint of ophoudt, en een constante fout wegvalt in de afwijkingen.",
     "methodTavg": "Berekend uit het daggemiddelde van het station (TAVG): het heeft geen dag met een maximum en een minimum waarvan het midden te nemen is.",
     "mirrorNote": "Gelezen van de mirror van de NOAA-gegevens op AWS; de meest recente dagen kunnen ontbreken.",
     "mirrorNoteEnds": "Gelezen van de mirror van de NOAA-gegevens op AWS; de meest recente dagen kunnen ontbreken. De daar gelezen reeks eindigt in {year}.",

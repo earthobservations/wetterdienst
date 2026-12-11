@@ -105,7 +105,7 @@
     "leadsTo": "D'Daten am Instrument opmaachen",
     "explain": {
       "button": "Wéi ass dës Äntwert entstanen?",
-      "failed": "D'Erklärung konnt net gelueden ginn.",
+      "failed": "D'Erklärung konnt net geluede ginn.",
       "numbers": "D'Zuelen, déi benotzt goufen",
       "rules": "D'Reegelen a vu wou se kommen",
       "data": "D'Donnéeën",
@@ -311,7 +311,7 @@
       "support": "Ënnerstëtz Wetterdienst: mell e Problem, dréi Code bäi oder spend.",
       "map": "Eng Kaart vun de Statioune vum Däitsche Wiederdéngscht: Wiel eng Statioun oder e beléiwege Punkt a kuck d'Prognos, d'Klimasträifen an d'Miessungen derzou.",
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
-      "kostra": "De Bemiessungsniwwerschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen a 5 Minutten bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
+      "kostra": "De Bemiessungsnidderschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen a 5 Minutte bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
       "query": "SQL iwwer d'Wiederdaten vu ville Ubidder: Nenn an enger Ufro d'Statiounen, Parameter an Datumer, an si leeft an dengem Browser op de Zeilen, déi de Server schéckt."
     }
   },
@@ -798,7 +798,7 @@
     "explorer": "Wiel Parameteren aus, wiel dann eng Statioun oder e Punkt, iwwer d'Sich oder op der Kaart, a klick op „Weisen“, fir d'Daten ze lueden",
     "stripes": "Sich eng Statioun oder wiel eng op der Kaart a klick op „Weisen“, fir Klimasträifen ze erstellen",
     "history": "Sich Statiounen oder wiel se op der Kaart a klick op „Weisen“, fir hiren Historique ze lueden",
-    "kostra": "Sich eng Plaz, benotz deng Positioun oder klick op d'Kaart, fir de Bemiessungsniwwerschlag vun deem Punkt ze gesinn",
+    "kostra": "Sich eng Plaz, benotz deng Positioun oder klick op d'Kaart, fir de Bemiessungsnidderschlag vun deem Punkt ze gesinn",
     "query": "Schreif eng Ufro an féier se aus, da steet hiert Resultat hei"
   },
   "meteogram": {
@@ -1704,7 +1704,7 @@
   },
   "kostra": {
     "title": "Staarkreen",
-    "subtitle": "De Bemiessungsniwwerschlag (KOSTRA) vum DWD fir e Punkt an Däitschland: wéi vill Reen an enger bestëmmter Zäit fält a wéi dacks",
+    "subtitle": "De Bemiessungsnidderschlag (KOSTRA) vum DWD fir e Punkt an Däitschland: wéi vill Reen an enger bestëmmter Zäit fält a wéi dacks",
     "aboutButton": "Iwwer Staarkreen",
     "aboutSources": "Quell a Method:",
     "aboutDwdLink": "DWD: KOSTRA-DWD, Rasterdaten",
@@ -1716,13 +1716,13 @@
     "pointMap": "Op der Kaart: {point}",
     "pointStation": "DWD-Statioun {name}, ID {id} ({point})",
     "positionUsed": "Deng Positioun ass elo de Punkt. Si gëtt net an d'Adress vun der Säit geschriwwen.",
-    "mapLabel": "Kaart fir de Punkt vum Bemiessungsniwwerschlag ze wielen. E Klick wielt e Punkt; d'Zell vum DWD-Raster, an där en ass, ass ëmrandt.",
+    "mapLabel": "Kaart fir de Punkt vum Bemiessungsnidderschlag ze wielen. E Klick wielt e Punkt; d'Zell vum DWD-Raster, an där en ass, ass ëmrandt.",
     "pointMarker": "Gewielte Punkt",
     "loading": "D'Tabelle vum DWD ginn gelies … déi éischt Ufro dauert e puer Sekonnen.",
-    "outside": "Fir dëse Punkt gëtt et keen Bemiessungsniwwerschlag. Dat DWD-Raster deckt Däitschland an e Rand vun ongeféier 10 km drëm of a gëtt um Mier keng Wäerter. Wiel en anere Punkt.",
-    "failed": "De Bemiessungsniwwerschlag konnt net gelueden ginn.",
-    "resultTitle": "Bemiessungsniwwerschlag vum gewielte Punkt",
-    "resultHeading": "Bemiessungsniwwerschlag",
+    "outside": "Fir dëse Punkt gëtt et kee Bemiessungsnidderschlag. Dat DWD-Raster deckt Däitschland an e Rand vun ongeféier 10 km drëm of a gëtt um Mier keng Wäerter. Wiel en anere Punkt.",
+    "failed": "De Bemiessungsnidderschlag konnt net geluede ginn.",
+    "resultTitle": "Bemiessungsnidderschlag vum gewielte Punkt",
+    "resultHeading": "Bemiessungsnidderschlag",
     "cell": "DWD-Rasterzell {cell}, Mëtt {centre}",
     "quantitySwitch": "De Reen weisen als",
     "versionSwitch": "Versioun vun der Statistik",
@@ -1737,7 +1737,7 @@
     "noUncertaintyNote": "{edition}: d'Intensitéit ass aus der Reenhéicht an der Dauer ofgeleet; den DWD gëtt fir dës Versioun keng Onsécherheet un.",
     "uncertaintyLabel": "Onsécherheet",
     "noValue": "kee Wäert",
-    "tableLabel": "Tabell vum Bemiessungsniwwerschlag; scrollt op d'Säit",
+    "tableLabel": "Tabell vum Bemiessungsnidderschlag; scrollt op d'Säit",
     "tableCaption": "{quantity} a {unit}: {durations} Dauere vun engem Reen no {periods} Widderkéierperioden",
     "chartLabel": "Diagramm: {quantity} a {unit} iwwer der Dauer vum Reen, eng Kurv fir all Widderkéierperiod. Mat de Feiltasten liest du d'Wäerter vun enger Dauer.",
     "chartNotDrawn": "D'Diagramm konnt net gezeechent ginn.",
@@ -1921,7 +1921,7 @@
   },
   "toolAbout": {
     "more": "Méi an der Dokumentatioun",
-    "failed": "D'Aleedung konnt net gelueden ginn.",
+    "failed": "D'Aleedung konnt net geluede ginn.",
     "publicDomain": "Gemeinfrei",
     "commons": "Wikimedia Commons",
     "creditsTitle": "Bildnoweis",

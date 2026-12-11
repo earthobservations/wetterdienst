@@ -323,6 +323,7 @@ in the catalogs and glossaries; the rows left the "Open" list.
 | `de-hh` | fresh snow | `Neeschnee`, `Neeschneehööch`, `Neeschnee-Wateräquivalent` | `Niesnee`, `Niesneehööchde`, `Niesnee-Wateräquivalent` |
 | `de-hh` | snow depth | `Snééhööchd`, `Snehööch` | `Sneehööchde` (the UI had it already) |
 | `de-hh` | height in a compound | `-hööch`, `-hööchd` (`Seehööchd`, `Grashööch`, `Bülgenhööch`, `Pegelhööch`, `Stationshööchd`, ...) | `-hööchde`; the bare `Hööchd` and the `Hööchst-` of "highest" are other words and stay |
+| `de-hh` | hill (radar ground echoes, `radar.de-hh.md`, GH-4734) | `Heuvel` (Dutch/Westphalian) | `Anhöchten` (`Anhöchte`, de.wiktionary's Low German for Hügel next to `Barg`): a landform, not a height, so it is not the `-hööchde` of a measured height |
 | `de-hh` | degree in a compound; day and hour | `Köhlgraddaag`, `Heizgraddaag`, `Köhlgradstunnen`, `Gradstünnen`, `Graddag Celsius`, `Swoorgrad` | `Köhlgraaddaag`, `Heizgraaddaag`, `Köhlgraadstünn`, `Graadstünn`, `Graaddaag Celsius`, `Swoorgraad`; the day is `daag` and the hour `stünn`, as most of them had it |
 | `de-hh` | humidity | `Luftfuchtigkeit`, `Fuchttemperatur`, `Fuchtigkeit`, `Fuchtthermometer`, `fuchten` | `Luftfüchtigkeit`, `Füchttemperatur`, `Füchtigkeit`, `Füchtthermometer`, `füchten` |
 

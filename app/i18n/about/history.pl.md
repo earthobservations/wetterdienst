@@ -18,4 +18,4 @@ Dziś publikuje ją tylko sieć obserwacyjna DWD. Żądanie dla innej sieci koń
 
 ### Czy mogę odczytać te same dane z kodu?
 
-Tak. Strona prosi o nie API REST jako `GET /api/history`; zobacz [Historia stacji](/docs/usage/station_history).
+Tak. Strona prosi o nie REST API jako `GET /api/history`; zobacz [Historia stacji](/docs/usage/station_history).
