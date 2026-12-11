@@ -1,6 +1,6 @@
 De Afraag-Siet föhrt SQL över de Daten vun all Anbeders ut, in dienen Browser, mit DuckDB. Schriev een `SELECT` över Tabellen mit de Naams `wetterdienst`, denn de Anbeder, dat Nettwark un de Tabell: `wetterdienst.dwd.observation.stations` sünd de Stationen vun een Nettwark, un `wetterdienst.dwd.observation.daily.climate_summary` is een Datensatz mit een Spalt för elkeen Parameter. Hang `.long` an för een Reeg för elkeen Weert, mit sien Kwaliteetskennteken. Tieden sünd in UTC.
 
-De Siet liest ut de Afraag, wecke Stationen, Parameter un Daten se nömmt, fraagt den Server genau dorna mit de sülvigen Anfragen as de Explorer un föhrt den Rest (Joins, Gruppen, Utreken) in'n Browser ut. Dat Ergebnis is een Tabell, een Diagramm oder de Statistik vun ehre Spalten un laat sik as CSV runnerladen.
+De Siet liest ut de Afraag, wecke Stationen, Parameter un Datumsangaven se nömmt, fraagt den Server genau dorna mit de sülvigen Anfragen as de Explorer un föhrt den Rest (Joins, Gruppen, Utreken) in'n Browser ut. Dat Ergebnis is een Tabell, een Diagramm oder de Statistik vun ehr Spalten un laat sik as CSV runnerladen.
 
 ## Bispill
 
@@ -25,7 +25,7 @@ Een Afraag mutt seggen, wecke Stationen se will, mit ehr Kennen, ehren Naam, ehr
 
 ### Warrt mien SQL an den Server schickt?
 
-Nee. Schickt warrt blots de Anfragen vun den Plan: wecke Stationen, Parameter un Daten de Afraag nömmt.
+Nee. Schickt warrt blots de Anfragen vun den Plan: wecke Stationen, Parameter un Datumsangaven de Afraag nömmt.
 
 ### Wat kann de Afraag nich?
 
