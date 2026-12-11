@@ -35,7 +35,7 @@ import { sumsUp } from '~/utils/value-details'
 //
 // The server is sent the requests of step 2 and 3, nothing else: no SQL, and never more than the plan names.
 
-export type Phase = 'idle' | 'starting' | 'planning' | 'stations' | 'fetching' | 'loading' | 'running'
+export type Phase = 'idle' | 'starting' | 'providers' | 'planning' | 'stations' | 'fetching' | 'loading' | 'running'
 
 /** Why a run did not give a result, as data: the page words it in the language it is in when it shows it */
 export type Failure
@@ -86,7 +86,7 @@ export interface Answered extends QueryResult {
 /** DuckDB could not be started: told as that, not as a query that failed */
 class EngineStartError extends Error {}
 
-const ACTIVE: Phase[] = ['starting', 'planning', 'stations', 'fetching', 'loading', 'running']
+const ACTIVE: Phase[] = ['starting', 'providers', 'planning', 'stations', 'fetching', 'loading', 'running']
 
 /** The rows of a result the chart reads at a time: a run that begins meanwhile waits for this many */
 const CHART_CHUNK = 100_000
@@ -170,6 +170,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () =
         throw new EngineStartError(error instanceof Error ? error.message : String(error))
       }
       try {
+        // DuckDB is up: what is still waited for is the list, which the page says
+        phase.value = 'providers'
         await providersRead
       }
       catch (error) {

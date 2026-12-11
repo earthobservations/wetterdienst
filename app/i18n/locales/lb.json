@@ -1811,6 +1811,7 @@
     "didYouMean": "Hues du {names} gemengt?",
     "phase": {
       "starting": "DuckDB gëtt gestart…",
+      "providers": "D'Lëscht vun den Ubidder gëtt gelies…",
       "planning": "D'Ufro gëtt gelies…",
       "stations": "D'Lëscht vun de Statiounen vu(n) {network} gëtt gelies…",
       "fetching": "De Server gëtt no de Wäerter vu(n) {table} gefrot ({done} vun {total})…",
@@ -1827,7 +1828,7 @@
     "serverSaid": "De Server huet gesot: {message}",
     "parseFailed": "DuckDB kann dës Ufro net liesen: {message}",
     "startFailed": "DuckDB konnt net gestart ginn: {error}",
-    "providersFailed": "D'Lëscht vun den Ubidder konnt net gelies ginn ({detail}). Féier d'Ufro nach eng Kéier aus, fir et nach eng Kéier ze probéieren.",
+    "providersFailed": "D'Lëscht vun den Ubidder konnt net gelies ginn ({detail}). Probéier et nach eng Kéier.",
     "requestFailed": "De Server konnt d'Wäerter vu(n) {table} net ginn. {detail}",
     "runFailed": "D'Ufro ass feelgeschloen: {message}",
     "refusal": {

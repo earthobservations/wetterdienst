@@ -1811,6 +1811,7 @@
     "didYouMean": "Meintest du {names}?",
     "phase": {
       "starting": "DuckDB wird gestartet …",
+      "providers": "Die Liste der Anbieter wird gelesen …",
       "planning": "Die Abfrage wird gelesen …",
       "stations": "Die Stationsliste von {network} wird gelesen …",
       "fetching": "Der Server wird nach den Werten von {table} gefragt ({done} von {total}) …",
@@ -1827,7 +1828,7 @@
     "serverSaid": "Der Server sagte: {message}",
     "parseFailed": "DuckDB kann diese Abfrage nicht lesen: {message}",
     "startFailed": "DuckDB konnte nicht gestartet werden: {error}",
-    "providersFailed": "Die Liste der Anbieter konnte nicht gelesen werden ({detail}). Führe die Abfrage noch einmal aus, um es erneut zu versuchen.",
+    "providersFailed": "Die Liste der Anbieter konnte nicht gelesen werden ({detail}). Versuche es noch einmal.",
     "requestFailed": "Der Server konnte die Werte von {table} nicht liefern. {detail}",
     "runFailed": "Die Abfrage ist fehlgeschlagen: {message}",
     "refusal": {

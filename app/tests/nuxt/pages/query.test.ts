@@ -482,7 +482,7 @@ ORDER BY s.name`
       return { spy, done: () => vi.waitFor(() => expect(starts.length).toBeGreaterThan(0), { timeout: 20_000 }).then(() => Promise.all(starts)) }
     }
 
-    it('is waited for by a run that comes before it: the page says it is starting, and the query runs once the providers are in (GH-4721)', async () => {
+    it('is waited for by a run that comes before it: the page says it reads the list, and the query runs once the providers are in (GH-4721)', async () => {
       const gate_ = gate()
       providersGate = gate_.promise
       const engine = engineStarted()
@@ -492,7 +492,7 @@ ORDER BY s.name`
       // DuckDB is up and the providers have not come: the run is still starting, and has refused nothing
       await engine.done()
       await new Promise(resolve => setTimeout(resolve, 100))
-      expect(byId(wrapper, 'query-phase').text()).toContain('Starting DuckDB')
+      expect(byId(wrapper, 'query-phase').text()).toContain('Reading the list of providers')
       expect(byId(wrapper, 'query-failure').exists()).toBe(false)
       expect(asked.filter(entry => entry.path === 'stations' || entry.path === 'values')).toEqual([])
       gate_.open()
@@ -514,7 +514,7 @@ ORDER BY s.name`
       const failure = byId(wrapper, 'query-failure').text()
       expect(failure).toContain('The list of providers could not be read (')
       expect(failure).toContain('(The backend is not reachable)')
-      expect(failure).toContain('Run the query again')
+      expect(failure).toContain('Try again.')
       expect(failure).not.toContain('is not a provider')
       expect(asked.filter(entry => entry.path === 'stations' || entry.path === 'values')).toEqual([])
       const askedBefore = asked.filter(entry => entry.path === 'providers').length

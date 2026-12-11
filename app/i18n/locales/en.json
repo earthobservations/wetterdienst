@@ -1811,6 +1811,7 @@
     "didYouMean": "Did you mean {names}?",
     "phase": {
       "starting": "Starting DuckDB…",
+      "providers": "Reading the list of providers…",
       "planning": "Reading the query…",
       "stations": "Reading the station list of {network}…",
       "fetching": "Asking the server for the values of {table} ({done} of {total})…",
@@ -1827,7 +1828,7 @@
     "serverSaid": "The server said: {message}",
     "parseFailed": "DuckDB cannot read this query: {message}",
     "startFailed": "DuckDB could not be started: {error}",
-    "providersFailed": "The list of providers could not be read ({detail}). Run the query again to try once more.",
+    "providersFailed": "The list of providers could not be read ({detail}). Try again.",
     "requestFailed": "The server could not give the values of {table}. {detail}",
     "runFailed": "The query failed: {message}",
     "refusal": {

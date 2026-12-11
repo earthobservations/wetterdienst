@@ -127,7 +127,7 @@ async function openNetwork(key: string) {
   }
 }
 
-const PHASES = new Set(['starting', 'planning', 'stations', 'fetching', 'loading', 'running'])
+const PHASES = new Set(['starting', 'providers', 'planning', 'stations', 'fetching', 'loading', 'running'])
 const phaseText = computed(() => PHASES.has(phase.value) ? t(`queryPage.phase.${phase.value}`, detail.value) : '')
 
 const failureText = computed(() => failure.value ? describeFailure(failure.value) : '')
