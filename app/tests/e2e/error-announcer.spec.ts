@@ -38,6 +38,8 @@ test.describe('an error that is shown by the app', () => {
       await expect(page).toHaveTitle(title)
       // `app.vue`'s announcer has gone with the page, so this is the error page's, and there is one
       expect(await page.locator('.nuxt-route-announcer').count()).toBe(1)
+      // on the announcer itself: `<html lang>` is `en` as well, so the language the region is read in would be `en` without it
+      await expect(page.locator('.nuxt-route-announcer')).toHaveAttribute('lang', 'en')
       await expect.poll(async (): Promise<Announcer> => {
         const region = page.locator('.nuxt-route-announcer [aria-live]')
         return { language: await region.evaluate(element => element.closest('[lang]')?.getAttribute('lang')), text: (await region.textContent())?.trim() }
