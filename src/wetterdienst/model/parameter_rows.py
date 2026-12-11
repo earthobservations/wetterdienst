@@ -28,8 +28,9 @@ It is not told where it would say what is not so:
   missing values may be missing for that: the other stations still count, and where none is left nothing is said;
 - a parameter another warning already names (`parameter-ended`);
 - a parameter whose values the provider left out because they are of another window (`note_left_out`): the source has
-  them, and `other-window-left-out` says so, once, with the stations and the dates, for the dataset asked for whole
-  as for the parameter asked for by its name;
+  values of another series for them (`metno/frost`) or only part of the window (`metoffice/observation`), and
+  `other-window-left-out` says which, once, with the stations and the dates, for the dataset asked for whole as for
+  the parameter asked for by its name;
 - a parameter whose values the provider left out because their window had not closed when the request was served
   (`note_open_window`, `returned` false): the source has them, and `window-not-closed` says so, once, with the
   stations and the number of values.
@@ -63,8 +64,8 @@ the other stations have: at least one returned rows, and the stations named had 
   of them were null and `drop_nulls` left them out (with `drop_nulls=False` the
   station has rows).
 - It leaves out the stations another warning explains, those of `file-skipped`, `station-skipped`,
-  `other-window-left-out` (the source holds values of them, of another series) and `window-not-closed` (of a window
-  that had not closed, left out), and the ones with
+  `other-window-left-out` (the source holds values of them, of another series, or only part of the window) and
+  `window-not-closed` (of a window that had not closed, left out), and the ones with
   a row of any requested parameter (a parameter with no row at a station that has others is `parameter-without-rows`'s,
   if no station has it).
 - Nothing is told where every station is empty, which `parameter-without-rows` tells where it can, nor for an id the
@@ -208,6 +209,8 @@ class ParameterRows:
         #: (`resolution/dataset/parameter`) and then by station, and the clause that says which series it was
         self._left_out: dict[str, dict[str, int]] = {}
         self._left_out_because: dict[str, str] = {}
+        #: whether the source holds values for the dates of the parameter (another series) or none of its window
+        self._left_out_held: dict[str, bool] = {}
         #: the values a provider found of a window that had not closed (`note_open_window`), by parameter and then by
         #: station, the earliest time a window of them closes, and whether the provider returned them (marked) or left
         #: them out
@@ -237,14 +240,16 @@ class ParameterRows:
             if self._estimate is not None:
                 self._estimate.skipped(station_id, cause, whole_request=whole_request)
 
-        def left_out(parameter: str, count: int, because: str) -> None:
+        def left_out(parameter: str, count: int, because: str, source_holds: bool) -> None:  # noqa: FBT001
             stations = self._left_out.setdefault(parameter, {})
             stations[station_id] = stations.get(station_id, 0) + count
             self._left_out_because[parameter] = because
+            self._left_out_held[parameter] = source_holds
             if self._estimate is not None:
-                self._estimate.left_out(station_id, parameter, count)
-            # the source has values there: `parameter-without-rows` must not say it has none, nor
-            # `station-without-rows` that the station has no values of it: `other-window-left-out` says why
+                self._estimate.left_out(station_id, parameter, count, source_holds=source_holds)
+            # the source has values of another window there, or part of this one: `parameter-without-rows` must not
+            # say it has none, nor `station-without-rows` that the station has no values of it:
+            # `other-window-left-out` says why
             self._named.add(parameter)
             self._explained.add(station_id)
 
@@ -441,26 +446,35 @@ class ParameterRows:
     def _warn_left_out(self) -> None:
         """Tell, for each parameter a provider left the rows of another window out of, the stations and the dates.
 
-        The source holds values for those dates, which the answer does not have, and it is no gap in the source: the
-        values are another window's and would be wrong under the parameter's name. One warning for each parameter,
-        with the stations (the first ten) and the dates counted at each. A station whose rows were the candidate of a
-        rank walk that passed it over for the next is still named: the dates were left out of its frame.
+        The source has no value of the parameter's window for those dates, and the answer has no row for them: what
+        the source holds is another window's and would be wrong under the parameter's name. What the message says of
+        the source depends on the cause (`note_left_out`'s ``source_holds``): where the source holds values of another
+        series (`metno/frost`) they are not missing there; where it holds only part of the window
+        (`metoffice/observation`: one of the two 12 hour halves of a day) it has no value of the window and there is
+        nothing to retry. One warning for each parameter, with the stations (the first ten) and the dates counted at
+        each. A station whose rows were the candidate of a rank walk that passed it over for the next is still named:
+        the dates were left out of its frame.
         """
         for parameter, stations in self._left_out.items():
             listed = list(stations)[:MAX_STATIONS_LISTED]
             dates = ", ".join(f"{station} {stations[station]}" for station in listed)
             more = f", and {len(stations) - len(listed)} more" if len(stations) > len(listed) else ""
             total = sum(stations.values())
-            these = "dates that are" if total != 1 else "date that is"
-            warn_response(
-                log,
-                OTHER_WINDOW_LEFT_OUT,
-                f"The source has values of {parameter} on {total} {these} not in the answer ({dates}{more}): "
-                f"{self._left_out_because[parameter]}. They are not missing at the source, and the answer has no row "
-                "for them rather than a value of another window under this name.",
-                parameter=parameter,
-                stations=listed,
-            )
+            if self._left_out_held[parameter]:
+                these = "dates that are" if total != 1 else "date that is"
+                message = (
+                    f"The source has values of {parameter} on {total} {these} not in the answer ({dates}{more}): "
+                    f"{self._left_out_because[parameter]}. They are not missing at the source, and the answer has no "
+                    "row for them rather than a value of another window under this name."
+                )
+            else:
+                these = "dates" if total != 1 else "date"
+                message = (
+                    f"The source has no value of {parameter} on {total} {these} that the answer leaves out "
+                    f"({dates}{more}): {self._left_out_because[parameter]}. There is nothing to retry, and the answer "
+                    "has no row for them rather than a value of another window under this name."
+                )
+            warn_response(log, OTHER_WINDOW_LEFT_OUT, message, parameter=parameter, stations=listed)
 
     def _warn_open_window(self) -> None:
         """Tell, for each parameter whose values are of a window that had not closed, the stations and the values.
@@ -652,9 +666,10 @@ class EstimateLeftOut:
     - `file-skipped`'s cause: the provider let a file go (a refused or failed download, a file withdrawn since the
       listing, a maintenance page, a file that would not parse, a directory found empty), so the station's values may be
       missing; a file that every station is read from (`whole_request`) is every station's.
-    - `other-window-left-out`'s: dates of a parameter that only another series of the source has, which are no missing
-      data and are left out so that a value of another window is not given under this parameter's name; counted in dates
-      for each parameter.
+    - `other-window-left-out`'s: dates of a parameter for which the source has no value of its window: it has only
+      another series (`metno/frost`, no missing data) or only part of the window (`metoffice/observation`, nothing to
+      retry). They are left out so that a value of another window is not given under this parameter's name; counted in
+      dates for each parameter.
     - `window-not-closed`'s, for the values the provider left out of the answer (`note_open_window`, `returned`
       false): values of a window that had not closed yet (today, this month, this year), counted in values for each
       resolution. An estimate cannot carry the incomplete mark of a value the source serves before its window closes,
@@ -688,6 +703,8 @@ class EstimateLeftOut:
         self._fallback_sources: tuple[str, str] | None = None
         #: the dates left out, by parameter (`resolution/dataset/parameter`) and then by station
         self._dates: dict[str, dict[str, int]] = {}
+        #: whether the source holds values for the dates of a parameter (another series) or none of its window
+        self._dates_held: dict[str, bool] = {}
         #: the values a hard check made null, by station: the count, and the count by check
         self._rejected: dict[str, tuple[int, dict[str, int]]] = {}
         #: the values of a window that had not closed that the provider left out, by what the window is (`today`, ...)
@@ -707,8 +724,12 @@ class EstimateLeftOut:
         self._fell_back.setdefault(station_id, {})[cause] = None
         self._fallback_sources = (primary, secondary)
 
-    def left_out(self, station_id: str, parameter: str, count: int) -> None:
-        """Note that the provider left `count` dates of `parameter` out of the station: they are of another series."""
+    def left_out(self, station_id: str, parameter: str, count: int, *, source_holds: bool = True) -> None:
+        """Note that the provider left `count` dates of `parameter` out of the station: they are of another window.
+
+        ``source_holds`` is whether the source holds values for them, of another series, or has none of the window.
+        """
+        self._dates_held[parameter] = source_holds
         stations = self._dates.setdefault(parameter, {})
         stations[station_id] = stations.get(station_id, 0) + count
 
@@ -781,13 +802,27 @@ class EstimateLeftOut:
             return
         read = len(self._collected)
         sentences = [f"Source data was left out of this estimate at {len(affected)} of the {read} stations it read."]
-        if other:
-            dates = ", ".join(f"{sum(stations.values())} of {parameter}" for parameter, stations in self._dates.items())
-            sentences.append(
-                f"Dates of another series of the source were left out at {self._count(other)}: {dates}. "
-                "The source holds values for them, so nothing is missing there, but they are not read: a value of "
-                "another window would be wrong under the parameter's name."
-            )
+        for held in (True, False):
+            parameters = [parameter for parameter in self._dates if self._dates_held[parameter] is held]
+            stations = [
+                station for station in other if any(station in self._dates[parameter] for parameter in parameters)
+            ]
+            if not stations:
+                continue
+            dates = ", ".join(f"{sum(self._dates[parameter].values())} of {parameter}" for parameter in parameters)
+            if held:
+                sentences.append(
+                    f"Dates of another series of the source were left out at {self._count(stations)}: {dates}. "
+                    "The source holds values for them, so nothing is missing there, but they are not read: a value of "
+                    "another window would be wrong under the parameter's name."
+                )
+            else:
+                sentences.append(
+                    f"Dates for which the source has no value of the window the parameter is were left out at "
+                    f"{self._count(stations)}: {dates}. The source has only part of the window there, so there is "
+                    "nothing to read or to retry, and a value of another window would be wrong under the parameter's "
+                    "name."
+                )
         if open_:
             total = sum(sum(stations.values()) for stations in self._open.values())
             windows = ", ".join(f"{sum(stations.values())} for {window}" for window, stations in self._open.items())

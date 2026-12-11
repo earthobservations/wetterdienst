@@ -681,6 +681,57 @@ def test_both_causes_are_one_warning_that_counts_the_stations_of_each() -> None:
     assert "left out at 2 stations (A, B): the download failed. The values of these stations may be missing" in message
 
 
+def test_a_day_with_half_a_window_is_told_as_no_value_of_the_window_not_as_values_the_source_holds() -> None:
+    """The Met Office has no value of the 24 hours for a day with one 12 hour half (GH-4717): it is not "held"."""
+    left_out = EstimateLeftOut()
+    from wetterdienst.model.parameter_rows import ParameterRows  # noqa: PLC0415
+
+    rows = ParameterRows(_dwd_request(), None, None, enabled=False, left_out=left_out)
+    for station, count in {"A": 2, "B": 1}.items():
+        with rows.collecting(station):
+            note_left_out("daily/temperature/temperature_air_max_2m", count, "one half", source_holds=False)
+    with rows.collecting("C"):
+        pass
+    begin_response()
+
+    left_out.warn()
+
+    (warning,) = recorded_warnings()
+    message = warning["message"]
+    assert warning["stations"] == ["A", "B"]
+    assert "at 2 of the 3 stations it read." in message
+    assert (
+        "Dates for which the source has no value of the window the parameter is were left out at 2 stations (A, B): "
+        "3 of daily/temperature/temperature_air_max_2m. The source has only part of the window there, so there is "
+        "nothing to read or to retry" in message
+    )
+    for wrong in ("The source holds values for them", "nothing is missing there", "another series"):
+        assert wrong not in message
+
+
+def test_dates_of_another_series_and_of_half_a_window_are_told_each_by_its_own_sentence() -> None:
+    """Parameters whose dates the source holds and those it does not are not counted into one sentence."""
+    left_out = EstimateLeftOut()
+    from wetterdienst.model.parameter_rows import ParameterRows  # noqa: PLC0415
+
+    rows = ParameterRows(_dwd_request(), None, None, enabled=False, left_out=left_out)
+    with rows.collecting("A"):
+        note_left_out(_FROST_NAME, 4, "another series")
+    with rows.collecting("B"):
+        note_left_out("daily/temperature/temperature_air_min_2m", 1, "one half", source_holds=False)
+    begin_response()
+
+    left_out.warn()
+
+    (warning,) = recorded_warnings()
+    message = warning["message"]
+    assert f"Dates of another series of the source were left out at 1 station (A): 4 of {_FROST_NAME}. " in message
+    assert (
+        "were left out at 1 station (B): 1 of daily/temperature/temperature_air_min_2m. The source has only part"
+        in message
+    )
+
+
 def test_the_listing_of_stations_is_capped_and_the_count_is_whole() -> None:
     """A walk over many stations lists the first ten and counts them all, in one warning."""
     stations = tuple(f"{number:05d}" for number in range(1, 26))

@@ -24,6 +24,11 @@ Types of changes:
 
 ### Fixed
 
+- `other-window-left-out` of `metoffice/observation` (a day with only one of the two 12 hour
+  windows of `temperature_air_max_2m` or `temperature_air_min_2m`) no longer says that the source
+  has values for the day and that they are not missing: the message says the source has no value of
+  the window and there is nothing to retry, and the estimate's `source-data-left-out` says the same
+  for it. `metno/frost`'s messages are unchanged (GH-4717)
 - The docs (REST API, troubleshooting and interpolation pages) said two things that were wrong:
   `step-without-resolution` of `eaufrance/hubeau` listed steps of 180 or 240 minutes that nothing
   backs (only 20 and 30 minutes were seen), and `other-window-left-out` named only `metno/frost`,

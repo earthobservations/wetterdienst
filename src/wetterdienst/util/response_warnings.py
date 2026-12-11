@@ -91,9 +91,10 @@ STATION_WITHOUT_ROWS = "station-without-rows"
 FILE_SKIPPED = "file-skipped"
 
 #: the code of the warning that names the parameters whose rows of another window the provider left out of the answer
-#: (`note_left_out`): the source holds values for those dates, but of a series that is not the one the parameter is
-#: (Frost's 18-18 UTC precipitation beside the 06-06 UTC one, its calendar-day temperature extreme beside the 18-18
-#: UTC one): no missing data, and no values of the parameter
+#: (`note_left_out`): for those dates the source has no value of the window the parameter is. Either it holds values
+#: of another series (`source_holds`: Frost's 18-18 UTC precipitation beside the 06-06 UTC one, its calendar-day
+#: temperature extreme beside the 18-18 UTC one), or it holds only part of the window (the Met Office's daily
+#: temperature of a day with one of its two 12 hour halves): no missing data to retry, and no value of the parameter
 OTHER_WINDOW_LEFT_OUT = "other-window-left-out"
 
 #: the code of the warning that counts the values whose window had not closed when the request was served (GH-3856):
@@ -106,11 +107,11 @@ WINDOW_NOT_CLOSED = "window-not-closed"
 
 #: the code of the one warning an estimate (`interpolate`, `summarize`) tells of the source data its walk left out
 #: (GH-3848): the stations it read whose file the provider let go (`note_skipped_download`), those whose dates of
-#: another series were left out (`note_left_out`), those whose values of a window that had not closed the provider left
-#: out (`note_open_window`, GH-3883) and those with values a hard plausibility check rejected, counted by
-#: cause, in one warning for the answer. An estimate reads the stations around a point as candidates, so it tells none
-#: of `file-skipped`, `other-window-left-out` and `window-not-closed` of each station, nor `parameter-without-rows`,
-#: which a station without a parameter is the ordinary case of
+#: another series or half a window were left out (`note_left_out`), those whose values of a window that had not
+#: closed the provider left out (`note_open_window`, GH-3883) and those with values a hard plausibility check
+#: rejected, counted by cause, in one warning for the answer. An estimate reads the stations around a point as
+#: candidates, so it tells none of `file-skipped`, `other-window-left-out` and `window-not-closed` of each station, nor
+#: `parameter-without-rows`, which a station without a parameter is the ordinary case of
 SOURCE_DATA_LEFT_OUT = "source-data-left-out"
 
 #: the code of the warning an MCP tool's `values` or `stations` answer carries when it was cut to the size budget
@@ -326,7 +327,7 @@ _FELL_BACK: ContextVar[Callable[[SkipCause, str, str], None] | None] = ContextVa
 _SKIPPING: ContextVar[Callable[[bool, SkipCause], None] | None] = ContextVar("wetterdienst_skipping", default=None)
 #: what a provider tells when it leaves the rows of another window out of the station being collected
 #: (`note_left_out`), set like `_SKIPPING`
-_LEFT_OUT: ContextVar[Callable[[str, int, str], None] | None] = ContextVar("wetterdienst_left_out", default=None)
+_LEFT_OUT: ContextVar[Callable[[str, int, str, bool], None] | None] = ContextVar("wetterdienst_left_out", default=None)
 #: what a provider tells when the station being collected has values of a window that had not closed
 #: (`note_open_window`), set like `_SKIPPING`
 _OPEN_WINDOW: ContextVar[Callable[[str, int, datetime, bool], None] | None] = ContextVar(
@@ -338,7 +339,7 @@ _OPEN_WINDOW: ContextVar[Callable[[str, int, datetime, bool], None] | None] = Co
 def collecting(
     note: Callable[[bool, SkipCause], None],
     named: set[str] | None = None,
-    left_out: Callable[[str, int, str], None] | None = None,
+    left_out: Callable[[str, int, str, bool], None] | None = None,
     open_window: Callable[[str, int, datetime, bool], None] | None = None,
     fell_back: Callable[[SkipCause, str, str], None] | None = None,
 ) -> Iterator[None]:
@@ -367,23 +368,29 @@ def collecting(
         _SKIPPING.reset(skipping)
 
 
-def note_left_out(parameter: str, count: int, because: str) -> None:
+def note_left_out(parameter: str, count: int, because: str, *, source_holds: bool = True) -> None:
     """Tell that the provider left `count` dates of `parameter` out of the station being collected: another window's.
 
-    For a source that holds more than one series of a parameter that differ in the window they sum or extremise
-    (Frost's `PT6H` and `PT18H` precipitation, `PT0H` and `PT18H` temperature extremes, `PT0H` and `PT6H` mean
-    temperature) and returns one. A date that
-    only the other series has is left out, as a value of the other window under this parameter's name would be wrong,
-    and the answer then has no row for it although the source has values: `OTHER_WINDOW_LEFT_OUT` says so once the
-    walk is over (`ParameterRows.warn`), which is the difference to a parameter the source holds nothing of
-    (`parameter-without-rows`, which does not name a parameter this was told of).
+    For a source whose value for a date is not of the window the parameter is, so that the date is left out, as a
+    value of another window under this parameter's name would be wrong, and the answer then has no row for it:
+    `OTHER_WINDOW_LEFT_OUT` says so once the walk is over (`ParameterRows.warn`), which is the difference to a
+    parameter the source holds nothing of (`parameter-without-rows`, which does not name a parameter this was told
+    of). Two kinds of source do that, which the message tells apart by ``source_holds``:
 
-    ``parameter`` is `resolution/dataset/parameter`, ``because`` says which series was left out and which one is
-    returned, as a clause of the warning. Nothing happens outside the collection of a station.
+    - the source holds more than one series of a parameter that differ in the window they sum or extremise and the
+      provider returns one (Frost's `PT6H` and `PT18H` precipitation, `PT0H` and `PT18H` temperature extremes, `PT0H`
+      and `PT6H` mean temperature): a date that only the other series has is left out, and the source does have
+      values for it (``source_holds`` true, the default);
+    - the source holds only part of the window (the Met Office's daily temperature is the 24 hours ending 09Z, and a
+      day with one of its two 12 hour halves and no 24 hour row has no value of that window): the source has no value
+      of the window for the date, so there is nothing to retry (``source_holds`` false).
+
+    ``parameter`` is `resolution/dataset/parameter`, ``because`` says which series or half was left out and which
+    window is returned, as a clause of the warning. Nothing happens outside the collection of a station.
     """
     note = _LEFT_OUT.get()
     if note is not None and count > 0:
-        note(parameter, count, because)
+        note(parameter, count, because, source_holds)
 
 
 def note_open_window(parameter: str, count: int, closes: datetime, *, returned: bool) -> None:
