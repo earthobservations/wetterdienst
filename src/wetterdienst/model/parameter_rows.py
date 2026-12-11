@@ -730,7 +730,7 @@ class EstimateLeftOut:
         ``source_holds`` is whether the source holds values for them, of another series, or has none of the window.
         """
         # one network's parameter is always left out for the one cause, so the last call's answer is the answer
-        self._dates_held[parameter] = source_holds
+        self._dates_held[parameter] = bool(source_holds)
         stations = self._dates.setdefault(parameter, {})
         stations[station_id] = stations.get(station_id, 0) + count
 
