@@ -390,7 +390,7 @@ def note_left_out(parameter: str, count: int, because: str, *, source_holds: boo
     """
     note = _LEFT_OUT.get()
     if note is not None and count > 0:
-        note(parameter, count, because, source_holds)
+        note(parameter, count, because, bool(source_holds))
 
 
 def note_open_window(parameter: str, count: int, closes: datetime, *, returned: bool) -> None:

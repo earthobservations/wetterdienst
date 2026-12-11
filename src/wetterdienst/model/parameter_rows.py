@@ -729,6 +729,7 @@ class EstimateLeftOut:
 
         ``source_holds`` is whether the source holds values for them, of another series, or has none of the window.
         """
+        # one network's parameter is always left out for the one cause, so the last call's answer is the answer
         self._dates_held[parameter] = source_holds
         stations = self._dates.setdefault(parameter, {})
         stations[station_id] = stations.get(station_id, 0) + count
@@ -818,10 +819,9 @@ class EstimateLeftOut:
                 )
             else:
                 sentences.append(
-                    f"Dates for which the source has no value of the window the parameter is were left out at "
-                    f"{self._count(stations)}: {dates}. The source has only part of the window there, so there is "
-                    "nothing to read or to retry, and a value of another window would be wrong under the parameter's "
-                    "name."
+                    f"Dates for which the source has only part of the parameter's window were left out at "
+                    f"{self._count(stations)}: {dates}. There is no value of the window there, so there is nothing "
+                    "to retry, and a value of another window would be wrong under the parameter's name."
                 )
         if open_:
             total = sum(sum(stations.values()) for stations in self._open.values())

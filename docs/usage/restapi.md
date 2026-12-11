@@ -495,7 +495,7 @@ what the answer is missing:
   number of causes. A station that the walk read once it was done and did not use, because it had enough nearer
   ones, is not counted, whether it came back with rows or, as a station whose file was lost does, with none, nor is one
   it never read. A cause is told only where the provider tells it to the walk: a file let go by the providers
-  listed under `parameter-without-rows` above (`aemet/observation` to `wsv/pegel`), dates of another series or of
+  listed under `parameter-without-rows` below (`aemet/observation` to `wsv/pegel`), dates of another series or of
   half a window by `metno/frost` and `metoffice/observation` only, and a window that had not closed by `metno/frost`
   and `dmi/observation` only, so an estimate without the warning is no proof that every file was read. It is told
   next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation` or `dwd/derived` found empty, below) still
