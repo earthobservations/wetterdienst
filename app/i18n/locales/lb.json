@@ -311,7 +311,7 @@
       "support": "Ënnerstëtz Wetterdienst: mell e Problem, dréi Code bäi oder spend.",
       "map": "Eng Kaart vun de Statioune vum Däitsche Wiederdéngscht: Wiel eng Statioun oder e beléiwege Punkt a kuck d'Prognos, d'Klimasträifen an d'Miessungen derzou.",
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
-      "kostra": "De Bemiessungsnidderschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen a 5 Minutten bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
+      "kostra": "De Bemiessungsnidderschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen a 5 Minutte bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
       "query": "SQL iwwer d'Wiederdaten vu ville Ubidder: Nenn an enger Ufro d'Statiounen, Parameter an Datumer, an si leeft an dengem Browser op de Zeilen, déi de Server schéckt."
     }
   },

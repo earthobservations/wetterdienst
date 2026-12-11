@@ -66,10 +66,10 @@ Types of changes:
 
 ### Fixed
 
-- `[Translations]` Leftovers of that review settled: Luxembourgish n-rule endings in three
-  intros and `Bemiessungsnidderschlag` for the KOSTRA term, Low German `Anhöchten` for hills,
-  one Polish wording for the credit line and `REST API`, and Dutch and Italian strings that
-  disagreed with the corrected intros. (GH-4734)
+- `[Translations]` Leftovers of the translation review (GH-4697) settled: Luxembourgish n-rule
+  endings in three intros and `Bemiessungsnidderschlag` for the KOSTRA term, Low German
+  `Anhöchten` for hills, one Polish wording for the credit line and `REST API`, and Dutch and
+  Italian strings that disagreed with the corrected intros. (GH-4734)
 - `[Translations]` The texts the server renders for readers without script were reviewed in all
   ten non-English languages: the tools' "About" intros, the provider pages, the REST API page's
   introduction and the page descriptions. Wrong words (Low German "wedder ... noch", "Regen" for
