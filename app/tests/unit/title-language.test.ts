@@ -12,15 +12,17 @@ describe('the language of the title', () => {
 
   it('is the language of the text of the locale on the pages that follow it, `nds` for the Low German of `de-hh`', () => {
     for (const { code, tag } of LOCALES) {
-      for (const path of ['/', '/glossary', '/about', '/providers', '/explorer'])
+      for (const path of ['/', '/glossary', '/about', '/providers', '/providers/dwd', '/explorer'])
         expect(titleLanguage(path, code, tag), `${code} ${path}`).toBe(tag)
     }
     expect(titleLanguage('/glossary', 'de-hh', 'nds')).toBe('nds')
   })
 
-  it.each(['/providers/dwd', '/providers/dwd/'])('is English on the page of a provider (%s), whose title is the provider\'s English name', (path) => {
-    for (const { code, tag } of LOCALES)
-      expect(titleLanguage(path, code, tag), `${code} ${path}`).toBe('en')
+  it('does not tell the router\'s case from the path: `/Docs/usage` and `/Privacy` are the pages of `/docs/usage` and `/privacy`', () => {
+    expect(titleLanguage('/Docs/usage/python-api', 'de', 'de')).toBe('en')
+    expect(titleLanguage('/DOCS', 'de', 'de')).toBe('en')
+    expect(titleLanguage('/Privacy', 'fr', 'fr')).toBe('en')
+    expect(titleLanguage('/Datenschutz', 'de-hh', 'nds')).toBe('de')
   })
 
   it('does not take a page that only starts like the documentation for it', () => {

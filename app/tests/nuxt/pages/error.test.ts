@@ -70,12 +70,17 @@ describe('the error page', () => {
         await (harness.vm as any).setLocale(code)
         await nextTick()
         const page = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
-        await vi.waitFor(() => expect(document.documentElement.lang, code).toBe(tag))
-        // the head entry of a page goes with the page
-        page.unmount()
+        try {
+          await vi.waitFor(() => expect(document.documentElement.lang, code).toBe(tag))
+        }
+        finally {
+          // the head entry of a page goes with the page
+          page.unmount()
+        }
       }
     }
     finally {
+      harness.unmount()
       await (harness.vm as any).setLocale('en')
     }
   })
