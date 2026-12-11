@@ -309,8 +309,8 @@
       "about": "À propos du projet open source Wetterdienst et des personnes qui le maintiennent.",
       "support": "Soutenir Wetterdienst : signaler un problème, contribuer du code ou faire un don.",
       "map": "Une carte des stations du Service météorologique allemand : choisis une station ou un point quelconque pour voir ses prévisions, ses bandes climatiques et ses mesures.",
-      "radar": "Le radar de précipitations du DWD sur l'Allemagne en boucle des deux dernières heures, avec la prévision des deux prochaines et les cellules orageuses par-dessus.",
-      "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe en 5 minutes à 7 jours et à quelle fréquence, en tableau et en courbes, en mm ou en l/(s·ha).",
+      "radar": "Le radar de précipitations du DWD sur l'Allemagne, en boucle sur les deux dernières heures, avec la prévision des deux prochaines et les cellules orageuses par-dessus.",
+      "kostra": "Les précipitations de projet (KOSTRA) du DWD pour tout point en Allemagne : combien de pluie tombe de 5 minutes à 7 jours et à quelle fréquence, en tableau et en courbes, en mm ou en l/(s·ha).",
       "query": "SQL sur les données météo de nombreux fournisseurs : nomme dans une requête les stations, les paramètres et les dates, et elle s'exécute dans ton navigateur sur les lignes que le serveur envoie."
     }
   },
@@ -599,7 +599,7 @@
     "title": "API REST",
     "subtitle": "Accéder aux données météo de façon programmatique",
     "introTitle": "Comment fonctionne une requête",
-    "introText": "L'API REST est ce sur quoi cette application tourne elle-même : l'explorateur, les graphiques et les cartes lui demandent leurs données, et ton propre programme peut le faire aussi. La plupart des réseaux n'ont besoin ni de compte ni de clé. Une requête nomme un fournisseur, un réseau et les paramètres voulus, écrits {datasetPath} pour un jeu de données entier ou {parameterPath} pour une seule mesure, et peut restreindre la réponse par stations, par une date ou une plage de dates, ou par un point et une distance. Les points d'accès ci-dessous répondent pour les fournisseurs, la couverture, les stations, les historiques, les valeurs et les estimations entre stations.",
+    "introText": "L'API REST est ce sur quoi cette application tourne elle-même : l'explorateur, les graphiques et les cartes lui demandent leurs données, et ton propre programme peut le faire aussi. La plupart des réseaux n'ont besoin ni de compte ni de clé. Une requête nomme un fournisseur, un réseau et les paramètres voulus, écrits {datasetPath} pour un jeu de données entier ou {parameterPath} pour une seule mesure, et peut restreindre la réponse par stations, par une date ou une plage de dates, ou par un point et une distance. Les points d'accès ci-dessous donnent accès aux fournisseurs, à la couverture, aux stations, aux historiques, aux valeurs et aux estimations entre stations.",
     "answersTitle": "Ce que contient une réponse",
     "answersText": "Chaque réponse contient, à côté des données, un bloc de métadonnées : la version de l'API, la licence et la mention de la source du fournisseur, une note sur ce que Wetterdienst a fait des données, et d'éventuels avertissements. Transmets la mention de la source quand tu publies les données obtenues. Une requête qui échoue reçoit en réponse un document de problème JSON avec un type, un statut et l'identifiant de la requête, pour qu'un programme distingue une requête refusée d'une panne ; une réponse sans lignes est une réponse, pas une erreur.",
     "referenceText": "La référence complète de chaque point d'accès et de chaque option est le document OpenAPI de ce serveur, que la documentation présente comme une page interactive.",
@@ -631,7 +631,7 @@
       "summarizeDwd": "Synthèse climatique quotidienne d'observation DWD"
     },
     "mcpTitle": "Point d'accès MCP",
-    "mcpText": "Wetterdienst parle aussi le Model Context Protocol : les assistants IA peuvent interroger les données météo comme des outils — trouver une station, puis lire ses mesures. Les mêmes points d'accès que ci-dessus sont exposés, via le transport HTTP en flux.",
+    "mcpText": "Wetterdienst parle aussi le Model Context Protocol : les assistants IA peuvent interroger les données météo comme des outils — trouver une station, puis lire ses mesures. Les mêmes points d'accès que ci-dessus sont exposés, via le transport Streamable HTTP.",
     "mcpUrlLabel": "URL du point d'accès",
     "mcpClientLabel": "Configuration du client",
     "mcpNoAuth": "Aucune clé d'API ni compte n'est nécessaire.",
@@ -768,7 +768,7 @@
     "examplesTitle": "Exemples avec l'API REST",
     "exampleCoverage": "Résolutions, jeux de données et paramètres de {network} en JSON",
     "exampleStations": "Stations de {network} en JSON",
-    "networkSummary": "Le réseau « {network} » propose {kind} de {source}. Paramètres : {parameters}, jeux de données : {datasets}, résolutions : {resolutions}.",
+    "networkSummary": "Le réseau « {network} » (source : {source}) propose ce type de données : {kind}. Paramètres : {parameters}, jeux de données : {datasets}, résolutions : {resolutions}.",
     "useTitle": "Utiliser les données",
     "useText": "Choisis {name} dans l'explorateur, ou interroge l'API REST avec {providerParam}, un réseau et {parametersParam} sous la forme {datasetPath} ou {parameterPath}. Chaque réponse porte la licence et la mention de la source ci-dessus.",
     "noResolutions": "Pas une série temporelle : rien à lister ici.",

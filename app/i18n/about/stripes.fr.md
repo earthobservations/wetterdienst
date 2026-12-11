@@ -1,6 +1,6 @@
 Les bandes climatiques, aussi appelées bandes du réchauffement, montrent comment le climat d'une station a changé. Chaque bande est une année : pour la température, bleue pour une année plus fraîche que la référence et rouge pour une plus chaude ; pour les précipitations, brune pour une année plus sèche et bleu-vert pour une plus humide. L'outil les dessine pour la température ou pour les précipitations des années d'une station du service météorologique allemand (DWD), et dans le monde entier pour les stations de GHCN daily de NOAA, dont il construit les années à partir des valeurs quotidiennes selon les règles de l'OMM.
 
-Les couleurs suivent la méthode d'Ed Hawkins : la moyenne de 1971 à 2000 est le centre de l'échelle, qui s'étend sur 2,6 écarts types (calculés de 1901 à 2000) de chaque côté en 16 couleurs. Elles sont calculées à partir de tout le relevé de la station, de sorte qu'une année garde sa couleur quelles que soient les années affichées. En plus des bandes, la page dessine des barres et un tableau de chaque année avec sa valeur, son anomalie et sa classe.
+Les couleurs suivent la méthode d'Ed Hawkins : la moyenne de 1971 à 2000 est le centre de l'échelle, qui s'étend sur 2,6 écarts types (calculés de 1901 à 2000) de chaque côté en 16 couleurs. Elles sont calculées à partir de tout le relevé de la station, de sorte qu'une année garde sa couleur quelles que soient les années affichées. En plus des bandes, la page dessine des barres et un tableau de chaque année avec sa valeur, son écart et sa classe.
 
 ## Exemple
 
@@ -14,7 +14,7 @@ Une année sans valeur reste vide. Pour une station de GHCN daily, un mois compt
 
 ### Quelle température les bandes de GHCN daily utilisent-elles ?
 
-La température d'un jour est le milieu de son maximum et de son minimum, et non une moyenne sur 24 heures, et elle est utilisée pour chaque jour de l'enregistrement : pour les anomalies, une méthode constante compte plus que l'exactitude de chaque jour, car un biais constant s'annule par rapport à la référence propre de la station, alors qu'un changement de méthode apparaîtrait comme un faux saut. Seule une station sans aucun jour ayant les deux valeurs utilise la moyenne quotidienne (TAVG).
+La température d'un jour est le milieu de son maximum et de son minimum, et non une moyenne sur 24 heures, et elle est utilisée pour chaque jour de l'enregistrement : pour les écarts, une méthode constante compte plus que l'exactitude de chaque jour, car un biais constant s'annule par rapport à la référence propre de la station, alors qu'un changement de méthode apparaîtrait comme un faux saut. Seule une station sans aucun jour ayant les deux valeurs utilise la moyenne quotidienne (TAVG).
 
 ### Puis-je montrer les bandes d'une station dans un README ou sur une page web ?
 

@@ -1,10 +1,10 @@
-Les Fortes pluies donnent la précipitation de projet d'un point en Allemagne : la quantité de pluie qu'apporte une averse d'une durée donnée qui revient, en moyenne, tous les tant d'années. Une pluie d'1 heure de période de retour 100 ans est une pluie centennale. On dimensionne les réseaux d'assainissement, les bassins de rétention et les ouvrages de franchissement avec ces valeurs.
+Les Fortes pluies donnent la précipitation de projet d'un point en Allemagne : la quantité de pluie qu'apporte une averse d'une durée donnée qui revient, en moyenne, tous les tant d'années. Une pluie d'1 heure de période de retour 100 ans est une pluie centennale. On dimensionne les réseaux d'assainissement, les bassins de rétention et les ponceaux avec ces valeurs.
 
 Les valeurs sont celles de KOSTRA-DWD, l'analyse statistique des longues séries de pluviomètres de l'Allemagne par le DWD, sur une grille de mailles : 5 km dans la version 2020, la version actuelle, et environ 8 km dans l'ancienne version 2010R. Le tableau est celui de la maille qui contient le point : des durées de 5 minutes à 7 jours par des périodes de retour de 1 à 100 ans, en hauteur en mm ou en intensité en l/(s·ha), avec la tolérance du DWD en pourcentage pour 2020. Choisis le point par le nom d'un lieu ou d'une station DWD, avec ta position, ou par un clic sur la carte.
 
 ## Exemple
 
-À Berlin (52.52 N, 13.40 E), [la pluie de 60 minutes qui revient tous les 100 ans](/kostra?lat=52.52&lon=13.4) vaut 48,9 mm dans KOSTRA-DWD-2020, soit 135,8 l/(s·ha) avec une tolérance de 25 %. L'ancienne version 2010R donne 55,1 mm pour le même point.
+À Berlin (52,52 N, 13,40 E), [la pluie de 60 minutes qui revient tous les 100 ans](/kostra?lat=52.52&lon=13.4) vaut 48,9 mm dans KOSTRA-DWD-2020, soit 135,8 l/(s·ha) avec une tolérance de 25 %. L'ancienne version 2010R donne 55,1 mm pour le même point.
 
 ## Questions
 
