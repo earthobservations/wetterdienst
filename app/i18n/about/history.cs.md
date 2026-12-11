@@ -18,4 +18,4 @@ Dnes ji zveřejňuje jen pozorovací síť DWD. Požadavek na jinou síť dostan
 
 ### Mohu stejná data číst z kódu?
 
-Ano. Stránka je žádá od REST API jako `GET /api/history`; viz [Historie stanice](/docs/usage/station_history).
+Ano. Stránka si je vyžádá od REST API jako `GET /api/history`; viz [Historie stanice](/docs/usage/station_history).

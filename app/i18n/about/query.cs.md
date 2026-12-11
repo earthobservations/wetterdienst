@@ -1,10 +1,10 @@
-Stránka Dotaz spouští SQL nad daty každého poskytovatele, ve tvém prohlížeči, pomocí DuckDB. Napiš `SELECT` nad tabulkami jmenujícími se `wetterdienst`, pak poskytovatel, síť a tabulka: `wetterdienst.dwd.observation.stations` jsou stanice sítě a `wetterdienst.dwd.observation.daily.climate_summary` je datová sada se sloupcem pro každý parametr. Přidej `.long` pro řádek na každou hodnotu s jejími příznaky kvality. Časy jsou v UTC.
+Stránka Dotaz spouští SQL nad daty každého poskytovatele, ve tvém prohlížeči, pomocí DuckDB. Napiš `SELECT` nad tabulkami, jejichž název začíná `wetterdienst` a pokračuje poskytovatelem, sítí a tabulkou: `wetterdienst.dwd.observation.stations` jsou stanice sítě a `wetterdienst.dwd.observation.daily.climate_summary` je datová sada se sloupcem pro každý parametr. Přidej `.long` pro řádek na každou hodnotu s jejími příznaky kvality. Časy jsou v UTC.
 
-Stránka z dotazu zjistí, které stanice, parametry a data jmenuje, požádá o přesně ty server stejnými požadavky, jaké posílá Průzkumník, a zbytek (spojení, seskupení, výpočty) provede v prohlížeči. Výsledek je tabulka, graf nebo statistiky jeho sloupců a stáhne se jako CSV.
+Stránka z dotazu zjistí, které stanice, parametry a data jmenuje, požádá server o přesně ty stejnými požadavky, jaké posílá Průzkumník, a zbytek (spojení, seskupení, výpočty) provede v prohlížeči. Výsledek je tabulka, graf nebo statistiky jeho sloupců a stáhne se jako CSV.
 
 ## Příklad
 
-Průměrná teplota každého roku od 1995 do 2024 v Hamburg-Fuhlsbüttel a Potsdam (první z příkladů stránky, který můžeš [otevřít na stránce](/query)):
+Průměrná teplota každého roku od 1995 do 2024 ve stanicích Hamburg-Fuhlsbüttel a Potsdam (první z příkladů stránky, který můžeš [otevřít na stránce](/query)):
 
 ```sql
 SELECT year(w.timestamp) AS year, s.name,
