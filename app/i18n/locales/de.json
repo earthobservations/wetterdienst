@@ -311,7 +311,7 @@
       "map": "Eine Karte der Stationen des Deutschen Wetterdienstes: Wähle eine Station oder einen beliebigen Punkt und sieh Vorhersage, Klimastreifen und Messwerte dazu.",
       "radar": "Das Niederschlagsradar des DWD über Deutschland als Schleife der letzten zwei Stunden mit der Vorhersage der nächsten zwei und den Gewitterzellen darüber.",
       "kostra": "Der Bemessungsniederschlag (KOSTRA) des DWD für jeden Punkt in Deutschland: wie viel Regen in 5 Minuten bis 7 Tagen fällt und wie oft, als Tabelle und als Kurven, in mm oder l/(s·ha).",
-      "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Daten, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt."
+      "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Zeiträume, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt."
     }
   },
   "values": {
@@ -599,9 +599,9 @@
     "title": "REST API",
     "subtitle": "Wetterdaten programmatisch abrufen",
     "introTitle": "So funktioniert eine Anfrage",
-    "introText": "Die REST-API ist das, worauf diese App selbst läuft: Der Explorer, die Diagramme und die Karten fragen sie nach ihren Daten, und dein eigenes Programm kann es auch. Die meisten Netzwerke brauchen weder Konto noch Schlüssel. Eine Anfrage nennt einen Anbieter, ein Netzwerk und die gewünschten Parameter, geschrieben als {datasetPath} für einen ganzen Datensatz oder {parameterPath} für eine einzelne Messgröße, und kann die Antwort nach Stationen, nach einem Datum oder Zeitraum oder nach einem Punkt und einer Entfernung eingrenzen. Die Endpunkte unten antworten für Anbieter, Abdeckung, Stationen, Historien, Werte und Schätzungen zwischen Stationen.",
+    "introText": "Die REST-API ist das, worauf diese App selbst läuft: Der Explorer, die Diagramme und die Karten fragen sie nach ihren Daten, und dein eigenes Programm kann es auch. Die meisten Netzwerke brauchen weder Konto noch Schlüssel. Eine Anfrage nennt einen Anbieter, ein Netzwerk und die gewünschten Parameter, geschrieben als {datasetPath} für einen ganzen Datensatz oder {parameterPath} für eine einzelne Messgröße, und kann die Antwort nach Stationen, nach einem Datum oder Zeitraum oder nach einem Punkt und einer Entfernung eingrenzen. Die Endpunkte unten liefern Antworten zu Anbietern, Abdeckung, Stationen, Stationsverläufen, Werten und Schätzungen zwischen Stationen.",
     "answersTitle": "Was eine Antwort enthält",
-    "answersText": "Jede Antwort enthält neben den Daten einen Metadatenblock: die Version der API, die Lizenz und den Quellenhinweis des Anbieters, einen Hinweis darauf, was Wetterdienst mit den Daten gemacht hat, und etwaige Warnungen. Gib den Quellenhinweis weiter, wenn du die erhaltenen Daten veröffentlichst. Eine Anfrage, die scheitert, wird mit einem JSON-Problemdokument beantwortet, das einen Typ, einen Status und die Kennung der Anfrage hat, damit ein Programm eine abgelehnte Anfrage von einem Ausfall unterscheiden kann; eine Antwort ohne Zeilen ist eine Antwort, kein Fehler.",
+    "answersText": "Jede Antwort enthält neben den Daten einen Metadatenblock: die Version der API, die Lizenz und die Quellenangabe des Anbieters, einen Hinweis darauf, was Wetterdienst mit den Daten gemacht hat, und etwaige Warnungen. Gib die Quellenangabe weiter, wenn du die erhaltenen Daten veröffentlichst. Eine Anfrage, die scheitert, wird mit einem JSON-Problemdokument beantwortet, das einen Typ, einen Status und die Kennung der Anfrage hat, damit ein Programm eine abgelehnte Anfrage von einem Ausfall unterscheiden kann; eine Antwort ohne Zeilen ist eine Antwort, kein Fehler.",
     "referenceText": "Die vollständige Referenz jedes Endpunkts und jeder Option ist das OpenAPI-Dokument dieses Servers, das die Dokumentation als interaktive Seite zeigt.",
     "referenceLink": "REST-API-Referenz öffnen",
     "endpointsTitle": "Endpunkte",
@@ -763,14 +763,14 @@
     "networksIntro": "Jedes Netzwerk ist eine eigene Quelle mit eigenen Auflösungen, Datensätzen und Parametern. Öffne es im Explorer oder hole dieselben Daten über die REST-API.",
     "source": "Quelle",
     "coverageTitle": "Auflösungen, Datensätze und Parameter",
-    "summary": "{name} ({country}) ist einer der Wetterdienste, deren Daten Wetterdienst liest: {kinds}. Netzwerke: {networks}, Parameter: {parameters}. Diese Seite nennt die Lizenz und den Quellenhinweis, den du bei der Nutzung der Daten angibst, und für jedes Netzwerk die Auflösungen, Datensätze und Parameter, die es bietet.",
-    "licenceNote": "Die Lizenz ist die, die der Anbieter nennt. Wetterdienst legt Lizenz und Quellenhinweis jeder Antwort bei, die aus den Daten dieses Anbieters stammt, damit du sie weitergeben kannst.",
+    "summary": "{name} ({country}) ist einer der Wetterdienste, deren Daten Wetterdienst liest: {kinds}. Netzwerke: {networks}, Parameter: {parameters}. Diese Seite nennt die Lizenz und die Quellenangabe, die du bei der Nutzung der Daten angibst, und für jedes Netzwerk die Auflösungen, Datensätze und Parameter, die es bietet.",
+    "licenceNote": "Die Lizenz ist die, die der Anbieter nennt. Wetterdienst legt Lizenz und Quellenangabe jeder Antwort bei, die aus den Daten dieses Anbieters stammt, damit du sie weitergeben kannst.",
     "examplesTitle": "Beispiele mit der REST-API",
     "exampleCoverage": "Auflösungen, Datensätze und Parameter von {network} als JSON",
     "exampleStations": "Stationen von {network} als JSON",
     "networkSummary": "Das Netzwerk „{network}“ bietet {kind} von {source}. Parameter: {parameters}, Datensätze: {datasets}, Auflösungen: {resolutions}.",
     "useTitle": "Die Daten nutzen",
-    "useText": "Wähle {name} im Explorer oder frage die REST-API mit {providerParam}, einem Netzwerk und {parametersParam} als {datasetPath} oder {parameterPath} ab. Jede Antwort trägt die Lizenz und den Quellenhinweis von oben.",
+    "useText": "Wähle {name} im Explorer oder frage die REST-API mit {providerParam}, einem Netzwerk und {parametersParam} als {datasetPath} oder {parameterPath} ab. Jede Antwort trägt die Lizenz und die Quellenangabe von oben.",
     "noResolutions": "Keine Zeitreihe: hier gibt es nichts aufzulisten.",
     "openExplorer": "Im Explorer öffnen",
     "needsCredentials": "Braucht Zugangsdaten, die dieser Server nicht hat; der Explorer wird dafür nicht angeboten.",

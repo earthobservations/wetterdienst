@@ -14,7 +14,7 @@ Interpolation schätzt die Werte eines Punktes aus den Stationen um ihn herum. Z
 
 ### Gibt es ein Limit für das, was ich lesen kann?
 
-Der Explorer hält die Limits der REST API ein: Eine Antwort hat standardmäßig höchstens 500.000 Zeilen, und ein CSV-Download liefert bis zu 10.000.000 im Stream. Ist eine Auswahl größer, beginnt der Explorer mit dem neuesten Fenster, das passt, und sagt es dir; Daten, die du eintippst, bleiben erhalten. Siehe [Große Auswahlen](/docs/web-app/explorer#large-selections).
+Der Explorer hält die Limits der REST API ein: Eine Antwort hat standardmäßig höchstens 500.000 Zeilen, und ein CSV-Download liefert bis zu 10.000.000 im Stream. Ist eine Auswahl größer, beginnt der Explorer mit dem neuesten Fenster, das passt, und sagt es dir; Datumsangaben, die du eintippst, bleiben erhalten. Siehe [Große Auswahlen](/docs/web-app/explorer#large-selections).
 
 ### Rechnet er Einheiten um?
 

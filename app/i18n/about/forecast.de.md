@@ -1,6 +1,6 @@
 Die Vorhersage zeigt die mehrtägige Wetterprognose einer Station als Meteogramm. Dafür nutzt sie MOSMIX des DWD, eine statistische Nachbearbeitung, die numerische Wettervorhersage und Stationsbeobachtungen zu kalibrierten stündlichen Vorhersagen für mehr als 5.000 Orte in Deutschland und weltweit verbindet.
 
-Das Diagramm hat ein Feld für Temperatur und Taupunkt, für Windgeschwindigkeit und Böen mit meteorologischen Windfähnchen, für den Niederschlag nach Phase (Regen, Mix, Schnee), für die Bewölkung nach Höhe und für den Luftdruck, mit den Wettersymbolen von Yr über den Stunden. Tag und Nacht sind nach der Lage der Station schattiert. Wähle eine Station nach Name oder Nummer, oder suche einen Ort: Es wird die nächste Vorhersagestation im Umkreis von 50 km mit ihrer Entfernung gezeigt.
+Das Diagramm hat einen Bereich für Temperatur und Taupunkt, für Windgeschwindigkeit und Böen mit meteorologischen Windfähnchen, für den Niederschlag nach Phase (Regen, Schneeregen, Schnee), für die Bewölkung nach Höhe und für den Luftdruck, mit den Wettersymbolen von Yr über den Stunden. Tag und Nacht sind nach der Lage der Station schattiert. Wähle eine Station nach Name oder Nummer, oder suche einen Ort: Es wird die nächste Vorhersagestation im Umkreis von 50 km mit ihrer Entfernung gezeigt.
 
 ## Beispiel
 
