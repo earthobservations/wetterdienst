@@ -287,7 +287,7 @@
     "description": "Open weer- en klimaatdata van nationale weerdiensten in één formaat: verkenner, weersverwachting, klimaatstrepen, REST-API en MCP-server. Open source en gratis.",
     "noscript": "Wetterdienst heeft JavaScript nodig om data te tonen.",
     "imageAlt": "Wetterdienst: het logo van de app, vier tegels met zon, regen, wind en thermometer, naast de namen van weerdiensten zoals DWD, NOAA, Météo-France en MeteoSwiss",
-    "providerDescription": "{provider} in Wetterdienst: {kinds}, met licentie en bronvermelding. Open in de Verkenner of via de REST API.",
+    "providerDescription": "{provider} in Wetterdienst: {kinds}, met licentie en bronvermelding. Open in de Verkenner of via de REST-API.",
     "kinds": {
       "observation": "metingen",
       "forecast": "verwachtingen",
@@ -304,7 +304,7 @@
       "history": "Hoe een DWD-station in de loop van de tijd is veranderd: naam, locatie en instrumenten.",
       "api": "De REST-API en de MCP-server van Wetterdienst: formaten en voorbeelden voor stations, waarden en interpolatie.",
       "providers": "De nationale weerdiensten achter de data: land, licentie, de bronvermelding en wat ieder aanbiedt.",
-      "glossary": "Wat elke weer- en klimaatparameter meet en in welke eenheid de waarden terugkomen, doorzoekbaar op naam en grootheid.",
+      "glossary": "Wat elke weer- en klimaatparameter meet en in welke eenheid de waarden worden geleverd, doorzoekbaar op naam en grootheid.",
       "measurement": "Hoe het weer wordt gemeten: instrumenten, hoe een meting een waarde wordt, wat het getal zegt en waar aanbieders verschillen, met bronnen.",
       "methods": "Hoe de antwoorden van “Vraag het weer” tot stand komen: stappen en getallen van elke methode, de gepubliceerde bronnen en de eigen keuzes van wetterdienst.",
       "about": "Over het open-sourceproject Wetterdienst en de mensen die het onderhouden.",
@@ -312,7 +312,7 @@
       "map": "Een kaart van de stations van de Duitse weerdienst: kies een station of een willekeurig punt voor de verwachting, de klimaatstrepen en de metingen.",
       "radar": "De neerslagradar van de DWD boven Duitsland als lus van de afgelopen twee uur, met de verwachting voor de komende twee en de onweerscellen erbovenop.",
       "kostra": "De ontwerpneerslag (KOSTRA) van de DWD voor elk punt in Duitsland: hoeveel regen er valt in 5 minuten tot 7 dagen en hoe vaak, als tabel en als krommen, in mm of l/(s·ha).",
-      "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en data, en ze draait in je browser op de rijen die de server stuurt."
+      "query": "SQL over de weergegevens van veel aanbieders: noem in een zoekopdracht de stations, parameters en datums, en ze draait in je browser op de rijen die de server stuurt."
     }
   },
   "values": {
@@ -600,7 +600,7 @@
     "title": "REST-API",
     "subtitle": "Krijg programmatisch toegang tot weergegevens",
     "introTitle": "Hoe een verzoek werkt",
-    "introText": "De REST-API is waarop deze app zelf draait: de explorer, de grafieken en de kaarten vragen er hun gegevens aan, en je eigen programma kan dat ook. De meeste netwerken hebben geen account en geen sleutel nodig. Een verzoek noemt een aanbieder, een netwerk en de gewenste parameters, geschreven als {datasetPath} voor een hele dataset of {parameterPath} voor één meting, en kan het antwoord beperken tot stations, een datum of datumbereik, of een punt en een afstand. De eindpunten hieronder antwoorden voor aanbieders, dekking, stations, geschiedenissen, waarden en schattingen tussen stations.",
+    "introText": "Deze app draait zelf op de REST-API: de verkenner, de grafieken en de kaarten vragen er hun gegevens aan, en je eigen programma kan dat ook. De meeste netwerken hebben geen account en geen sleutel nodig. Een verzoek noemt een aanbieder, een netwerk en de gewenste parameters, geschreven als {datasetPath} voor een hele dataset of {parameterPath} voor één meting, en kan het antwoord beperken tot stations, een datum of datumbereik, of een punt en een afstand. De eindpunten hieronder leveren aanbieders, dekking, stations, geschiedenissen, waarden en schattingen tussen stations.",
     "answersTitle": "Wat een antwoord bevat",
     "answersText": "Elk antwoord bevat naast de gegevens een metadatablok: de versie van de API, de licentie en de bronvermelding van de aanbieder, een opmerking over wat Wetterdienst met de gegevens deed en eventuele waarschuwingen. Geef de bronvermelding door als je de gekregen gegevens publiceert. Een verzoek dat mislukt, krijgt een JSON-probleemdocument als antwoord met een type, een status en de id van het verzoek, zodat een programma een geweigerd verzoek van een storing kan onderscheiden; een antwoord zonder rijen is een antwoord, geen fout.",
     "referenceText": "De volledige referentie van elk eindpunt en elke optie is het OpenAPI-document van deze server, dat de documentatie als interactieve pagina toont.",
@@ -761,7 +761,7 @@
     "copy": "Kopiëren",
     "copied": "Gekopieerd",
     "networksTitle": "Netwerken",
-    "networksIntro": "Elk netwerk is een eigen bron, met eigen resoluties, datasets en parameters. Open het in de explorer, of haal dezelfde gegevens uit de REST-API.",
+    "networksIntro": "Elk netwerk is een eigen bron, met eigen resoluties, datasets en parameters. Open het in de verkenner, of haal dezelfde gegevens uit de REST-API.",
     "source": "Bron",
     "coverageTitle": "Resoluties, datasets en parameters",
     "summary": "{name} ({country}) is een van de weerdiensten waarvan Wetterdienst de gegevens leest: {kinds}. Netwerken: {networks}, parameters: {parameters}. Deze pagina geeft de licentie en de bronvermelding die je noemt als je de gegevens gebruikt, en per netwerk de resoluties, datasets en parameters die het biedt.",
@@ -771,7 +771,7 @@
     "exampleStations": "Stations van {network} als JSON",
     "networkSummary": "Het netwerk “{network}” biedt {kind} van {source}. Parameters: {parameters}, datasets: {datasets}, resoluties: {resolutions}.",
     "useTitle": "De gegevens gebruiken",
-    "useText": "Kies {name} in de explorer, of vraag de REST-API met {providerParam}, een netwerk en {parametersParam} als {datasetPath} of {parameterPath}. Elk antwoord bevat de licentie en de bronvermelding hierboven.",
+    "useText": "Kies {name} in de verkenner, of vraag de REST-API met {providerParam}, een netwerk en {parametersParam} als {datasetPath} of {parameterPath}. Elk antwoord bevat de licentie en de bronvermelding hierboven.",
     "noResolutions": "Geen tijdreeks: hier valt niets op te sommen.",
     "openExplorer": "Openen in de verkenner",
     "needsCredentials": "Heeft inloggegevens nodig die deze server niet heeft; de verkenner wordt er daarom niet voor aangeboden.",

@@ -18,4 +18,4 @@ Kun DWD's observationsnetværk udgiver en i dag. En forespørgsel om et andet ne
 
 ### Kan jeg læse de samme data fra kode?
 
-Ja. Siden beder REST API'et om dem som `GET /api/history`; se [Stationshistorik](/docs/usage/station_history).
+Ja. Siden beder REST-API'et om dem som `GET /api/history`; se [Stationshistorik](/docs/usage/station_history).

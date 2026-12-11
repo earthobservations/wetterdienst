@@ -1,4 +1,4 @@
-De Explorer finnt Wedderstationen op een Kaart un liest ehre Beobachten, ahn dat du Code schrievst. Söök di een Anbeder un een Nettwark ut, denn een Oplösung, een Datensatz un Parameter, un söök di denn Stationen op de Kaart ut. Een Datenwieser wiest dat Ergebnis as Tabell un as Diagramm un laadt dat as CSV, JSON oder GeoJSON runner. Dorünner geven de Weertendetails för elkeen Parameter un elkeen utsöchte Station de Tahl, dat Sietst, dat Hööchst, dat Middel un de Summ an.
+De Explorer finnt Wedderstationen op een Kaart un liest ehr Beobachten, ahn dat du Code schrievst. Söök di een Anbeder un een Nettwark ut, denn een Oplösung, een Datensatz un Parameter, un söök di denn Stationen op de Kaart ut. Een Datenansicht wiest dat Ergebnis as Tabell un as Diagramm un laadt dat as CSV, JSON oder GeoJSON runner. Dorünner geven de Weertendetails för elkeen Parameter un elkeen utsöchte Station de Tahl, dat Sietst, dat Hööchst, dat Middel un de Summ an.
 
 He hett dree Modi. **Station** liest de Meetweerten vun de Stationen, de du utsöchst. **Interpolatschoon** schätt de Weerten vun een Punkt ut de Stationen rundeumto. **Tosamenfaat** nimmt to elkeen Tietstempel de neegste Station, de een Weert hett.
 
@@ -8,18 +8,18 @@ Zinnwald-Georgenfeld (Station 05779) hett den Regen vun de Floot vun'n August 20
 
 ## Fragen
 
-### Wat is de Ünnerscheed twischen Interpolatschoon un Tosamenfaat?
+### Wat is de Ünnerscheed twüschen Interpolatschoon un Tosamenfaat?
 
 Interpolatschoon schätt de Weerten vun een Punkt ut de Stationen rundeumto. Tosamenfaat nimmt to elkeen Tietstempel de neegste Station, de een Weert hett. Elkeen gifft een Reeg för den Punkt, nich een för elkeen Station. Kiek [Interpolatschoon & Tosamenfaat](/docs/usage/interpolation).
 
 ### Gifft dat een Grenz för dat, wat ik lesen kann?
 
-De Explorer höllt sik an de Grenzen vun de REST API: Een Antwoort hett standardmäßig hööchstens 500.000 Reegen, un een CSV-Download streemt bit to 10.000.000. Is een Utwahl gröter, fangt de Explorer mit dat jüngste Finster an, dat passt, un seggt di dat; Daten, de du intippst, blievt beholen. Kiek [Groote Utwahlen](/docs/web-app/explorer#large-selections).
+De Explorer höllt sik an de Grenzen vun de REST API: Een Antwoort hett as Standard hööchstens 500.000 Reegen, un een CSV-Download streemt bit to 10.000.000. Is een Utwahl gröter, fangt de Explorer mit dat jüngste Finster an, dat passt, un seggt di dat; Datumsangaven, de du intippst, blievt beholen. Kiek [Groote Utwahlen](/docs/web-app/explorer#large-selections).
 
-### Reken he Eenheiten üm?
+### Reekt he Eenheiten üm?
 
 He folgt de Eenheiten, de du in de [Instellungen](/docs/web-app/search-and-settings#settings-and-units) fastleggst.
 
 ### Gifft dat Tipps för dat Bruken?
 
-Wessel twüschen de Modi un söök Stationen op de Kaart ut – oder giff een Oort för Interpolatschoon/Tosamenfaat in. Giff bi Bedarf een Tietruum an (Interpolatschoon, Tosamenfaat oder Daten mit hööge Oplösung). Hööge Oplösungen (1/5/10 Minuten) maakt väl Weerten – grenz den Tietruum in, dormit de Afraag överschaubor blifft. Vör den Export: Kiek di de Ergebnisgrött in de Datenansicht an un nimm bi Bedarf Stationen, Parameter oder Tietruum trüch. Över de Instellungen stüürst du Eenheitenümreken, Ergebnisform (lang/breet) un de Optschonen för Interpolatschoon un Tosamenfaat. Interpolatschoon un Tosamenfaat richt sik na de Entfernen vun nahe Stationen un na parameterspezifische Weerten – ünner „Verwiederte Instellungen“ kannst du doran dreihn un kriggst betere Schätten. De tohörigen API-Anfragen finnst du op de [REST-API-Siet](/api).
+Wessel twüschen de Modi un söök Stationen op de Kaart ut – oder giff een Oort för Interpolatschoon/Tosamenfaat in. Giff bi Bedarf een Tietruum an (Interpolatschoon, Tosamenfaat oder Daten mit hööge Oplösung). Hööge Oplösungen (1/5/10 Minuten) maakt väl Weerten – grenz den Tietruum in, dormit de Afraag överschaubor blifft. Vör den Export: Kiek di de Ergebnisgrött in de Datenansicht an un nimm bi Bedarf Stationen, Parameter oder Tietruum trüch. Över de Instellungen stüürst du Eenheitenümreken, Ergebnisform (lang/breet) un de Optschonen för Interpolatschoon un Tosamenfaat. Interpolatschoon un Tosamenfaat richt sik na de Afstand vun nahe Stationen un na parameterspezifische Weerten – ünner „Verwiederte Instellungen“ kannst du doran dreihn un kriggst betere Schätten. De tohörigen API-Anfragen finnst du op de [REST-API-Siet](/api).

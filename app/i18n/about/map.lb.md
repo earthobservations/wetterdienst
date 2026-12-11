@@ -4,13 +4,13 @@ Wiel eng Statioun oder klick op e beléiwege Punkt: De Panel weist d'Warnunge fi
 
 ## Beispill
 
-[Maach d'Kaart bei Hamburg-Fuhlsbüttel op](/map?layer=measured&station=01975), der Miessstatioun 01975 vum DWD, fir d'Warnunge fir hir Plaz a Linke zu hire Miessungen an hirem Historique ze gesinn.
+[Maach d'Kaart bei Hamburg-Fuhlsbüttel op](/map?layer=measured&station=01975), der Miessstatioun 01975 vum DWD, fir d'Warnunge fir hir Plaz a Linken zu hire Miessungen an hirem Historique ze gesinn.
 
 ## Froen
 
 ### Wéi eng Statioun wielt e Klick?
 
-Déi nootst bannent 100 km vun der Plaz. Eng Statioun, déi nach mellt, kënnt virun enger, déi opgehalen huet, an déi nootst zougemaach gëtt just ugebueden, wann keng meldend a Reechwäit ass. Ass keng Statioun bannent 100 km, seet de Panel et.
+Déi nootst bannent 100 km vun der Plaz. Eng Statioun, déi nach mellt, kënnt virun enger, déi opgehalen huet, an déi nootst zougemaach gëtt just ugebueden, wann keng mellend a Reechwäit ass. Ass keng Statioun bannent 100 km, seet de Panel et.
 
 ### Kann ech deelen, wat ech gesinn?
 
@@ -20,6 +20,6 @@ Jo. D'Adress huet d'Schicht, d'Opléisung, den Datesaz, d'Statioun an d'Positiou
 
 Aus den amtleche Warnunge vum DWD, fir ganz Däitschland, all 5 Minutten nei gefrot. Kuck [Wiederwarnungen](/docs/web-app/map#weather-warnings).
 
-### Kann ech d'Kaart mat der Tastatur bedienen?
+### Kann ech d'Kaart mat der Tastatur bedéngen?
 
-Mat der Tastatur beweegs du d'Kaart mat de Feilen, zoomst mat Plus a Minus a wiels dann d'Plaz an hirer Mëtt.
+Mat der Tastatur beweegs du d'Kaart mat de Feiltasten, zooms mat Plus a Minus a wiels dann d'Plaz an hirer Mëtt.

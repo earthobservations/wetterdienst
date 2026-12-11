@@ -22,4 +22,4 @@ De los avisos oficiales del DWD, para toda Alemania, que se piden de nuevo cada 
 
 ### ¿Puedo usar el mapa con el teclado?
 
-Con el teclado, mueve el mapa con las flechas, acércalo con más y menos, y elige después el lugar de su centro.
+Con el teclado, mueve el mapa con las flechas, acércalo o aléjalo con más y menos, y elige después el lugar de su centro.

@@ -14,7 +14,7 @@ Ingen af delene. Værdierne er DWD's skøn for den celle i gitteret, som punktet
 
 ### Hvilken version skal jeg bruge?
 
-2020, medmindre en plan, en standard eller en godkendelse nævner 2010R. De to er forskellig statistik over forskellige data, så samme punkt har forskellige værdier i dem.
+2020, medmindre en plan, en standard eller en godkendelse nævner 2010R. De to er forskellige statistikker over forskellige data, så samme punkt har forskellige værdier i dem.
 
 ### Hvorfor er der ingenting for mit punkt?
 

@@ -1,10 +1,10 @@
 Mapa pokazuje stacje Niemieckiej Służby Meteorologicznej (DWD): punkty, dla których tworzy ona prognozę (MOSMIX), albo stacje, które mierzą, dla rozdzielczości i zbioru danych wybranych obok chipów nad mapą. NOAA GHCN daily to trzecia warstwa, z ponad 130 000 stacji na całym świecie, które mają własne paski klimatyczne i wartości dobowe. Chip Ostrzeżenia dodaje ostrzeżenia pogodowe DWD.
 
-Wybierz stację albo kliknij dowolny punkt: panel pokazuje ostrzeżenia dla miejsca, prognozę najbliższej stacji prognostycznej jako wiersze dni i paski klimatyczne najbliższej stacji, która je ma. Odsyła też do pomiarów w Eksploratorze i do historii stacji, każdy do najbliższej stacji dla rozdzielczości i zbioru danych warstwy, już wybranej. Panel znajduje stację po nazwie lub numerze i wymienia te w pobliżu środka mapy.
+Wybierz stację albo kliknij dowolny punkt: panel pokazuje ostrzeżenia dla miejsca, prognozę najbliższej stacji prognostycznej jako wiersze dni i paski klimatyczne najbliższej stacji, która je ma. Odsyła też do pomiarów w Eksploratorze i do historii stacji, w obu przypadkach z najbliższą stacją dla rozdzielczości i zbioru danych warstwy, już wybraną. Panel znajduje stację po nazwie lub numerze i wymienia te w pobliżu środka mapy.
 
 ## Przykład
 
-[Otwórz mapę w Hamburg-Fuhlsbüttel](/map?layer=measured&station=01975), stacji pomiarowej DWD 01975, aby zobaczyć ostrzeżenia dla jej miejsca i odnośniki do jej pomiarów i historii.
+[Otwórz mapę przy stacji Hamburg-Fuhlsbüttel](/map?layer=measured&station=01975), stacji pomiarowej DWD 01975, aby zobaczyć ostrzeżenia dla jej miejsca i odnośniki do jej pomiarów i historii.
 
 ## Pytania
 

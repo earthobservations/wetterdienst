@@ -1,4 +1,4 @@
-De Geschiedenis toont wat er met een weerstation is gebeurd tijdens zijn bestaan: het kan zijn hernoemd, van beheerder zijn veranderd, zijn verplaatst, zijn instrumenten vervangen hebben gekregen of perioden met ontbrekende gegevens hebben gehad. Elke wijziging is een record met tijdstempel.
+De Geschiedenis toont wat er met een weerstation is gebeurd tijdens zijn bestaan: het kan zijn hernoemd, van beheerder zijn veranderd, zijn verplaatst, nieuwe instrumenten hebben gekregen of perioden met ontbrekende gegevens hebben gehad. Elke wijziging is een record met tijdstempel.
 
 De geschiedenis is alleen beschikbaar voor het waarnemingsnetwerk van de DWD, de Duitse weerdienst. Kies een resolutie en een dataset om de stations te filteren en kies dan een of meer stations. Er zijn vijf secties: naam (namen van station en beheerder), parameter (wat er werd gemeten, in de tijd), apparaat (instrumenten en methoden), geografie (locatie en hoogte) en ontbrekende gegevens (hiaten in de reeks).
 
@@ -18,4 +18,4 @@ Alleen het waarnemingsnetwerk van de DWD publiceert er vandaag een. Een verzoek 
 
 ### Kan ik dezelfde gegevens uit code lezen?
 
-Ja. De pagina vraagt ze op bij de REST API, als `GET /api/history`; zie [Stationsgeschiedenis](/docs/usage/station_history).
+Ja. De pagina vraagt ze op bij de REST-API, als `GET /api/history`; zie [Stationsgeschiedenis](/docs/usage/station_history).

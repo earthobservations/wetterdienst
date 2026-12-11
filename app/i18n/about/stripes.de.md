@@ -1,6 +1,6 @@
 Klimastreifen, auch Wärmestreifen genannt, zeigen, wie sich das Klima einer Station verändert hat. Jeder Streifen ist ein Jahr: für die Temperatur blau für ein Jahr, das kühler war als die Referenz, und rot für ein wärmeres; für den Niederschlag braun für ein trockeneres und blaugrün für ein feuchteres Jahr. Das Werkzeug zeichnet sie für die Temperatur oder für den Niederschlag der Jahre einer Station des Deutschen Wetterdienstes (DWD) und weltweit für die Stationen von NOAA GHCN daily, deren Jahre es nach den Regeln der WMO aus den Tageswerten bildet.
 
-Die Farben folgen der Methode von Ed Hawkins: Der Mittelwert von 1971 bis 2000 ist die Mitte der Skala, die nach beiden Seiten 2,6 Standardabweichungen (berechnet aus 1901 bis 2000) in 16 Farben umfasst. Die Farben werden aus der gesamten Reihe der Station berechnet, daher behält ein Jahr seine Farbe, egal welche Jahre gezeigt werden. Neben den Streifen zeichnet die Seite Balken und eine Tabelle jedes Jahres mit Wert, Anomalie und Klasse.
+Die Farben folgen der Methode von Ed Hawkins: Der Mittelwert von 1971 bis 2000 ist die Mitte der Skala, die nach beiden Seiten 2,6 Standardabweichungen (berechnet aus 1901 bis 2000) in 16 Farben umfasst. Die Farben werden aus der gesamten Reihe der Station berechnet, daher behält ein Jahr seine Farbe, egal welche Jahre gezeigt werden. Neben den Streifen zeichnet die Seite Balken und eine Tabelle jedes Jahres mit Wert, Abweichung und Klasse.
 
 ## Beispiel
 
@@ -14,7 +14,7 @@ Ein Jahr ohne Wert bleibt leer. Bei einer Station von GHCN daily zählt ein Mona
 
 ### Welche Temperatur verwenden die Streifen von GHCN daily?
 
-Die Temperatur eines Tages ist die Mitte aus Höchst- und Tiefstwert, kein 24-Stunden-Mittel, und sie wird für jeden Tag der Zeitreihe verwendet: Für die Anomalien zählt eine gleichbleibende Methode mehr als die Genauigkeit des einzelnen Tages, denn ein gleichbleibender Fehler hebt sich gegen den eigenen Bezugswert der Station auf, während ein Methodenwechsel als falscher Sprung erschiene. Nur eine Station ohne Tag mit beiden Werten nutzt das Tagesmittel (TAVG).
+Die Temperatur eines Tages ist die Mitte aus Höchst- und Tiefstwert, kein 24-Stunden-Mittel, und sie wird für jeden Tag der Zeitreihe verwendet: Für die Abweichungen zählt eine gleichbleibende Methode mehr als die Genauigkeit des einzelnen Tages, denn ein gleichbleibender Fehler hebt sich gegen den eigenen Bezugswert der Station auf, während ein Methodenwechsel als falscher Sprung erschiene. Nur eine Station ohne Tag mit beiden Werten nutzt das Tagesmittel (TAVG).
 
 ### Kann ich die Streifen einer Station in einer README oder auf einer Webseite zeigen?
 

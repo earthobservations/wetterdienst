@@ -1,6 +1,6 @@
 La Cronologia mostra ciò che è successo a una stazione meteo nel corso della sua vita: può essere stata rinominata, aver cambiato gestore, essere stata spostata, aver visto sostituiti i suoi strumenti o aver attraversato periodi con dati mancanti. Ogni cambiamento è un record con marca temporale.
 
-La cronologia è disponibile solo per la rete di osservazione del DWD, il Servizio meteorologico tedesco. Scegli una risoluzione e un dataset per filtrare le stazioni, poi seleziona una o più stazioni. Sono disponibili cinque sezioni: nome (nomi della stazione e del gestore), parametro (che cosa è stato misurato, nel tempo), dispositivo (strumenti e metodi), geografia (posizione e quota) e dati mancanti (lacune nel registro).
+La cronologia è disponibile solo per la rete di osservazione del DWD, il Servizio meteorologico tedesco. Scegli una risoluzione e un dataset per filtrare le stazioni, poi seleziona una o più stazioni. Sono disponibili cinque sezioni: nome (nomi della stazione e del gestore), parametro (che cosa è stato misurato, nel tempo), dispositivo (strumenti e metodi), geografia (posizione e quota) e dati mancanti (lacune nella serie).
 
 ## Esempio
 
@@ -18,4 +18,4 @@ Oggi solo la rete di osservazione del DWD ne pubblica una. A una richiesta per u
 
 ### Posso leggere gli stessi dati dal codice?
 
-Sì. La pagina li chiede alla REST API, come `GET /api/history`; vedi [Cronologia di una stazione](/docs/usage/station_history).
+Sì. La pagina li chiede all'API REST, come `GET /api/history`; vedi [Cronologia di una stazione](/docs/usage/station_history).

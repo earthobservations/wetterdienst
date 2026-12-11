@@ -14,7 +14,7 @@ Jeho paprsek se se vzdáleností zvedá, takže daleko přechází nad nízkými
 
 ### Jak dobrá je předpověď?
 
-Extrapoluje nedávný pohyb deště a předpokládá, že se žádná ozvěna nevyvíjí. WMO označuje zdatnost příkladu takového nowcastu v prvních 20 až 30 minutách za velmi vysokou (7.10.3).
+Extrapoluje nedávný pohyb deště a předpokládá, že se žádná ozvěna nevyvíjí. WMO označuje úspěšnost příkladu takového nowcastu v prvních 20 až 30 minutách za velmi vysokou (7.10.3).
 
 ### Posílá stránka mou polohu někam?
 

@@ -14,7 +14,7 @@ Interpolation estime les valeurs d'un point à partir des stations qui l'entoure
 
 ### Y a-t-il une limite à ce que je peux lire ?
 
-L'Explorateur est tenu aux limites de la REST API : une réponse compte au plus 500 000 lignes par défaut, et un téléchargement CSV en diffuse jusqu'à 10 000 000. Quand une sélection est plus grande, l'Explorateur commence par la fenêtre la plus récente qui tient et le dit ; les dates que tu saisis sont conservées. Voir [Grandes sélections](/docs/web-app/explorer#large-selections).
+L'Explorateur est tenu aux limites de l'API REST : une réponse compte au plus 500 000 lignes par défaut, et un téléchargement CSV en diffuse jusqu'à 10 000 000. Quand une sélection est plus grande, l'Explorateur commence par la fenêtre la plus récente qui tient et le dit ; les dates que tu saisis sont conservées. Voir [Grandes sélections](/docs/web-app/explorer#large-selections).
 
 ### Convertit-il les unités ?
 

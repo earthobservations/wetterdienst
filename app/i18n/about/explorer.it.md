@@ -14,7 +14,7 @@ Interpolazione stima i valori di un punto dalle stazioni che lo circondano. Sint
 
 ### C'è un limite a ciò che posso leggere?
 
-L'Esploratore è soggetto ai limiti della REST API: una risposta ha al massimo 500.000 righe per impostazione predefinita, e un download CSV ne trasmette fino a 10.000.000. Dove una selezione è più grande, l'Esploratore parte dalla finestra più recente che ci sta e lo dice; le date che scrivi vengono mantenute. Vedi [Selezioni grandi](/docs/web-app/explorer#large-selections).
+L'Esploratore è soggetto ai limiti dell'API REST: una risposta ha al massimo 500.000 righe per impostazione predefinita, e un download CSV ne trasmette fino a 10.000.000. Dove una selezione è più grande, l'Esploratore parte dalla finestra più recente che ci sta e lo dice; le date che scrivi vengono mantenute. Vedi [Selezioni grandi](/docs/web-app/explorer#large-selections).
 
 ### Converte le unità?
 

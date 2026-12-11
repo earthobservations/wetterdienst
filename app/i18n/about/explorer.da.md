@@ -14,7 +14,7 @@ Interpolation estimerer værdierne for et punkt ud fra stationerne omkring det. 
 
 ### Er der en grænse for, hvad jeg kan læse?
 
-Udforskeren holder sig til REST API'ets grænser: et svar er som standard højst 500.000 rækker, og en CSV-download streamer op til 10.000.000. Hvor et valg er større, begynder Udforskeren med det nyeste vindue, der passer, og siger det; datoer, du skriver, bevares. Se [Store valg](/docs/web-app/explorer#large-selections).
+Udforskeren holder sig til REST-API'ets grænser: et svar er som standard højst 500.000 rækker, og en CSV-download streamer op til 10.000.000. Hvor et udvalg er større, begynder Udforskeren med det nyeste vindue, der passer, og siger det; datoer, du skriver, bevares. Se [Store udvalg](/docs/web-app/explorer#large-selections).
 
 ### Omregner den enheder?
 
@@ -22,4 +22,4 @@ Den følger de enheder, du indstiller i [Indstillinger](/docs/web-app/search-and
 
 ### Er der tips til brugen?
 
-Skift mellem tilstande, og vælg stationer på kortet eller indtast en manuel placering til interpolation/opsummering. Angiv et datointerval, når det kræves (interpolation, opsummering eller højopløsningsdata). Højfrekvensopløsninger (1/5/10 minutter) producerer mange værdier — begræns datointervallet for at holde forespørgslerne rimelige. Hvis du planlægger at eksportere, så forhåndsvis resultatets størrelse i datafremviseren og reducer stationer/parametre eller interval om nødvendigt. Brug indstillingerne til at styre enhedskonvertering, resultatets form (lang/bred) og interpolations-/opsummeringsmuligheder. Både interpolation og opsummering respekterer afstanden til nærliggende stationer og afstande pr. parameter — juster dem under Avancerede indstillinger for bedre estimater. De tilsvarende API-forespørgsler finder du på [REST API-siden](/api).
+Skift mellem tilstande, og vælg stationer på kortet eller indtast en manuel placering til interpolation/opsummering. Angiv et datointerval, når det kræves (interpolation, opsummering eller højopløsningsdata). Højfrekvensopløsninger (1/5/10 minutter) producerer mange værdier — begræns datointervallet for at holde forespørgslerne rimelige. Hvis du planlægger at eksportere, så forhåndsvis resultatets størrelse i datafremviseren og reducer stationer/parametre eller interval om nødvendigt. Brug indstillingerne til at styre enhedskonvertering, resultatets form (lang/bred) og interpolations-/opsummeringsmuligheder. Både interpolation og opsummering respekterer afstanden til nærliggende stationer og afstande pr. parameter — juster dem under Avancerede indstillinger for bedre estimater. De tilsvarende API-forespørgsler finder du på [REST-API-siden](/api).

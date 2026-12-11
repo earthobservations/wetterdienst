@@ -10,7 +10,7 @@ W Berlinie (52.52 N, 13.40 E) [60-minutowy deszcz, który wraca co 100 lat](/kos
 
 ### Czy to pomiar, czy prognoza?
 
-Ani jedno, ani drugie. Wartości to oszacowania DWD dla komórki siatki, w której leży punkt, statystyki deszczów z przeszłości. Tolerancja to to, czego metoda nie wie; nie jest marginesem bezpieczeństwa.
+Ani jedno, ani drugie. Wartości to oszacowania DWD dla komórki siatki, w której leży punkt, statystyki deszczów z przeszłości. Tolerancja wyraża to, czego metoda nie wie; nie jest marginesem bezpieczeństwa.
 
 ### Której wersji użyć?
 

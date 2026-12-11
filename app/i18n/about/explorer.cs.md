@@ -12,7 +12,7 @@ Zinnwald-Georgenfeld (stanice 05779) naměřila déšť povodně v srpnu 2002. [
 
 Interpolace odhaduje hodnoty bodu ze stanic kolem něj. Sumarizace bere v každém časovém okamžiku nejbližší stanici, která má hodnotu. Každá dává pro bod jednu řadu, ne jednu pro každou stanici. Viz [Interpolace a sumarizace](/docs/usage/interpolation).
 
-### Je omezeno, co mohu číst?
+### Existuje limit toho, co mohu číst?
 
 Průzkumník se řídí limity REST API: odpověď má ve výchozím stavu nejvýše 500 000 řádků a stažení CSV streamuje až 10 000 000. Kde je výběr větší, Průzkumník začne nejnovějším oknem, které se vejde, a řekne to; data, která napíšeš, zůstanou zachována. Viz [Velké výběry](/docs/web-app/explorer#large-selections).
 

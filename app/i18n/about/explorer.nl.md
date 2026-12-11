@@ -14,7 +14,7 @@ Interpolatie schat de waarden van een punt uit de stations eromheen. Samenvattin
 
 ### Is er een grens aan wat ik kan lezen?
 
-De Verkenner houdt zich aan de grenzen van de REST API: een antwoord telt standaard hooguit 500.000 rijen, en een CSV-download streamt tot 10.000.000. Waar een selectie groter is, begint de Verkenner met het nieuwste venster dat past en zegt dat; datums die je typt blijven behouden. Zie [Grote selecties](/docs/web-app/explorer#large-selections).
+De Verkenner houdt zich aan de grenzen van de REST-API: een antwoord telt standaard hooguit 500.000 rijen, en een CSV-download streamt tot 10.000.000. Waar een selectie groter is, begint de Verkenner met het nieuwste venster dat past en zegt dat; datums die je typt blijven behouden. Zie [Grote selecties](/docs/web-app/explorer#large-selections).
 
 ### Rekent hij eenheden om?
 
@@ -22,4 +22,4 @@ Hij volgt de eenheden die je instelt bij de [Instellingen](/docs/web-app/search-
 
 ### Zijn er tips voor het gebruik?
 
-Wissel tussen modi en selecteer stations op de kaart of voer een handmatige locatie in voor interpolatie/samenvatting. Geef een datumbereik op wanneer dat vereist is (interpolatie, samenvatting of hogeresolutiegegevens). Hogefrequentieresoluties (1/5/10 minuten) leveren veel waarden op — beperk het datumbereik om de aanvragen redelijk te houden. Als je van plan bent te exporteren, bekijk dan de grootte van het resultaat in de gegevensviewer en verminder zo nodig stations/parameters of het bereik. Gebruik de instellingen om eenheidsconversie, de vorm van het resultaat (lang/breed) en de interpolatie-/samenvattingsopties te beheren. Zowel interpolatie als samenvatting houden rekening met de afstand van nabijgelegen stations en afstanden per parameter — pas deze aan onder Geavanceerde instellingen voor betere schattingen. Voor de gelijkwaardige API-verzoeken, zie de [REST API-pagina](/api).
+Wissel tussen modi en selecteer stations op de kaart of voer een handmatige locatie in voor interpolatie/samenvatting. Geef een datumbereik op wanneer dat vereist is (interpolatie, samenvatting of hogeresolutiegegevens). Hogefrequentieresoluties (1/5/10 minuten) leveren veel waarden op — beperk het datumbereik om de aanvragen redelijk te houden. Als je van plan bent te exporteren, bekijk dan de grootte van het resultaat in de gegevensviewer en verminder zo nodig stations/parameters of het bereik. Gebruik de instellingen om eenheidsconversie, de vorm van het resultaat (lang/breed) en de interpolatie-/samenvattingsopties te beheren. Zowel interpolatie als samenvatting houden rekening met de afstand van nabijgelegen stations en afstanden per parameter — pas deze aan onder Geavanceerde instellingen voor betere schattingen. Voor de gelijkwaardige API-verzoeken, zie de [REST-API-pagina](/api).

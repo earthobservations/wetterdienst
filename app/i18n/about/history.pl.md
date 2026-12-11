@@ -10,7 +10,7 @@ Hamburg-Fuhlsbüttel to stacja DWD 01975: [otwórz jej historię](/history?provi
 
 ### Dlaczego stacja ma historię?
 
-Stacja zmienia się w ciągu swojego istnienia, a historia to to, co dostawca o tym publikuje. To miejsce, w którym warto szukać, gdy seria ma skok, którego pogoda nie tłumaczy.
+Stacja zmienia się w ciągu swojego istnienia, a historia jest tym, co dostawca o tym publikuje. To miejsce, w którym warto szukać, gdy seria ma skok, którego pogoda nie tłumaczy.
 
 ### Które stacje ją mają?
 

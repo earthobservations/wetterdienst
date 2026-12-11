@@ -1,6 +1,6 @@
 Klimaatstrepen, ook opwarmingsstrepen genoemd, laten zien hoe het klimaat van één station is veranderd. Elke streep is één jaar: voor de temperatuur blauw voor een jaar koeler dan de referentie en rood voor een warmer jaar; voor de neerslag bruin voor een droger en blauwgroen voor een natter jaar. Het hulpmiddel tekent ze voor de temperatuur of de neerslag van de jaren van een station van de Duitse weerdienst (DWD), en wereldwijd voor de stations van GHCN daily van NOAA, waarvan het de jaren uit de dagwaarden opbouwt volgens de WMO-regels.
 
-De kleuren volgen de methode van Ed Hawkins: het gemiddelde van 1971 tot 2000 is het midden van de schaal, die naar beide kanten 2,6 standaarddeviaties (berekend uit 1901 tot 2000) beslaat in 16 kleuren. Ze worden berekend uit de hele reeks van het station, dus een jaar behoudt zijn kleur welke jaren er ook getoond worden. Naast de strepen tekent de pagina staven en een tabel van elk jaar met zijn waarde, anomalie en klasse.
+De kleuren volgen de methode van Ed Hawkins: het gemiddelde van 1971 tot 2000 is het midden van de schaal, die naar beide kanten 2,6 standaardafwijkingen (berekend uit 1901 tot 2000) beslaat in 16 kleuren. Ze worden berekend uit de hele reeks van het station, dus een jaar behoudt zijn kleur welke jaren er ook getoond worden. Naast de strepen tekent de pagina staven en een tabel van elk jaar met zijn waarde, afwijking en klasse.
 
 ## Voorbeeld
 
@@ -14,7 +14,7 @@ Een jaar zonder waarde blijft leeg. Bij een station van GHCN daily telt een maan
 
 ### Welke temperatuur gebruiken de strepen van GHCN daily?
 
-De temperatuur van een dag is het midden van het maximum en het minimum, geen gemiddelde over 24 uur, en wordt voor elke dag van de reeks gebruikt: voor de anomalieën telt een vaste methode zwaarder dan de nauwkeurigheid van elke dag, want een constante afwijking valt weg tegen de eigen referentie van het station, terwijl een wisseling van methode als een valse sprong zou verschijnen. Alleen een station zonder enige dag met beide waarden gebruikt het daggemiddelde (TAVG).
+De temperatuur van een dag is het midden van het maximum en het minimum, geen gemiddelde over 24 uur, en wordt voor elke dag van de reeks gebruikt: voor de afwijkingen telt een vaste methode zwaarder dan de nauwkeurigheid van elke dag, want een constante fout valt weg tegen de eigen referentie van het station, terwijl een wisseling van methode als een valse sprong zou verschijnen. Alleen een station zonder enige dag met beide waarden gebruikt het daggemiddelde (TAVG).
 
 ### Kan ik de strepen van een station in een README of op een webpagina tonen?
 

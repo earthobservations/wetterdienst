@@ -4,7 +4,7 @@ Söök di een Station ut oder klick op een beleevigen Punkt: Dat Feld wiest de W
 
 ## Bispill
 
-[Maak de Kaart bi Hamburg-Fuhlsbüttel op](/map?layer=measured&station=01975), de Meetstation 01975 vun'n DWD, um de Warnungen för ehren Oort un Links to ehre Meetweerten un ehre Chronik to sehn.
+[Maak de Kaart bi Hamburg-Fuhlsbüttel op](/map?layer=measured&station=01975), de Meetstation 01975 vun'n DWD, üm de Warnungen för ehren Oort un Links to ehr Meetweerten un ehr Chronik to sehn.
 
 ## Fragen
 
@@ -14,7 +14,7 @@ De neegste binnen 100 km vun den Oort. Een Station, de noch meldt, kummt vör ee
 
 ### Kann ik delen, wat ik sehn do?
 
-Jo. De Adress hett de Ebene, de Oplösung, den Datensatz, de Station un de Position, so dat een Link datsülve Kaart opmaakt.
+Jo. De Adress hett de Ebene, de Oplösung, den Datensatz, de Station un de Position, so dat een Link de sülve Kaart opmaakt.
 
 ### Woher kamt de Warnungen?
 
