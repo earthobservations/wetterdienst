@@ -19,6 +19,8 @@ const echarts = vi.hoisted(() => ({
   draws: 0,
   disposed: 0,
 }))
+/** How often the page asked the editor for its suggestions again (GH-4722) */
+const editorCalls = vi.hoisted(() => ({ suggestAgain: 0 }))
 vi.mock('~/utils/echarts-loader', () => ({
   loadEcharts: () => ({
     init: (element: HTMLElement) => ({
@@ -48,7 +50,7 @@ vi.mock('~/components/QueryEditor.vue', async () => {
       props: { modelValue: String, label: String },
       emits: ['update:modelValue', 'run', 'plan', 'need'],
       setup(props, { emit, expose }) {
-        expose({ focus: () => {}, insert: (text: string) => emit('update:modelValue', `${props.modelValue}${text}`), suggestAgain: () => {} })
+        expose({ focus: () => {}, insert: (text: string) => emit('update:modelValue', `${props.modelValue}${text}`), suggestAgain: () => void editorCalls.suggestAgain++ })
         return () => h('textarea', { 'data-testid': 'query-editor-stand-in', 'aria-label': props.label, 'value': props.modelValue, 'onInput': (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value), 'onKeydown': (event: KeyboardEvent) => event.key === 'Enter' && event.ctrlKey && emit('run') })
       },
     }),
@@ -78,6 +80,11 @@ const COVERAGE = {
 
 const asked: { path: string, query: Record<string, string> }[] = []
 let valuesStatus = 200
+/** What the list of providers is answered with: held until a gate is opened, or refused with this status (GH-4721) */
+let providersGate: Promise<void> | null = null
+let providersStatus = 200
+/** The station list is held until this is opened */
+let stationsGate: Promise<void> | null = null
 function valuesAnswer(query: Record<string, string>) {
   const stations = query.stations!.split(',')
   const values: Value[] = stations.flatMap((station_id, index) => [1, 2, 3].map(day => ({
@@ -98,10 +105,15 @@ function valuesAnswer(query: Record<string, string>) {
   }
 }
 for (const path of ['coverage', 'glossary', 'stations', 'values', 'version', 'providers']) {
-  registerEndpoint(`/api/${path}`, (event) => {
+  registerEndpoint(`/api/${path}`, async (event) => {
     const query = getQuery(event) as Record<string, string>
     asked.push({ path, query })
     if (path === 'providers') {
+      await providersGate
+      if (providersStatus !== 200) {
+        setResponseStatus(event, providersStatus)
+        return { type: 'urn:wetterdienst:problem:upstream', title: 'Bad Gateway', status: providersStatus, detail: 'The backend is not reachable.' }
+      }
       // AEMET needs a key that this server does not have
       const answer = providersAnswer()
       for (const network of answer.providers.find(provider => provider.provider === 'aemet')?.networks ?? [])
@@ -112,8 +124,10 @@ for (const path of ['coverage', 'glossary', 'stations', 'values', 'version', 'pr
       return COVERAGE
     if (path === 'glossary')
       return [{ name: 'temperature_air_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Mean air temperature at 2 m height.', aggregation: 'mean' }]
-    if (path === 'stations')
+    if (path === 'stations') {
+      await stationsGate
       return { stations: STATIONS }
+    }
     if (path === 'version')
       return { version: 'test', limits: { max_rows: 500_000, max_stations: 100, max_stream_rows: 10_000_000 } }
     if (valuesStatus !== 200) {
@@ -147,9 +161,11 @@ function gate() {
 }
 
 const mounted: Array<{ unmount: () => void }> = []
-async function mountQuery() {
+async function mountQuery(waitForProviders = true) {
   const wrapper = await mountSuspended(QueryPage, { route: '/query', attachTo: document.body })
   mounted.push(wrapper)
+  if (!waitForProviders)
+    return wrapper
   // a query is read against the networks of `GET /api/providers`: run before they have come, it is refused ("dwd is not a provider"),
   // which a loaded runner met now and then, and the result and its views never came (GH-4715). The list of the tables has them when they are in
   await vi.waitFor(() => expect(wrapper.find('[data-testid="query-tree"]').text()).toContain('dwd'), { timeout: 20_000 })
@@ -178,6 +194,10 @@ afterEach(() => {
   mounted.splice(0).forEach(wrapper => wrapper.unmount())
   asked.length = 0
   valuesStatus = 200
+  providersGate = null
+  providersStatus = 200
+  stationsGate = null
+  editorCalls.suggestAgain = 0
   forgetQueryCaches()
   clearNuxtData()
 })
@@ -417,6 +437,83 @@ ORDER BY s.name`
     check.mockRestore()
     expect(byId(wrapper, 'query-failure').exists() ? byId(wrapper, 'query-failure').text() : '').toBe('')
     expect(byId(wrapper, 'query-count').text()).toBe('Rows: 1')
+  })
+
+  it('asks the editor for its suggestions again once for the keystrokes that waited for the same list (GH-4722)', async () => {
+    const wrapper = await mountQuery()
+    const list = gate()
+    stationsGate = list.promise
+    const editor = wrapper.findComponent({ name: 'QueryEditor' })
+    const needs = { coverage: [], stations: [{ network: 'dwd.observation', datasets: ['daily/climate_summary'] }] }
+    // a keystroke each, while the list is on its way
+    for (let keystroke = 0; keystroke < 5; keystroke++)
+      editor.vm.$emit('need', needs, false)
+    await vi.waitFor(() => expect(asked.filter(entry => entry.path === 'stations')).toHaveLength(1))
+    await flushPromises()
+    expect(editorCalls.suggestAgain).toBe(0)
+    list.open()
+    await vi.waitFor(() => expect(editorCalls.suggestAgain).toBeGreaterThan(0))
+    await flushPromises()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(editorCalls.suggestAgain).toBe(1)
+    expect(asked.filter(entry => entry.path === 'stations')).toHaveLength(1)
+    // a keystroke after the list has come asks again, as its own batch
+    editor.vm.$emit('need', needs, false)
+    await vi.waitFor(() => expect(editorCalls.suggestAgain).toBe(2))
+  })
+
+  describe('the list of providers', () => {
+    /** Resolves when DuckDB has been started, so that what a run does next is the providers' wait and nothing else */
+    function engineStarted() {
+      const starts: Promise<unknown>[] = []
+      const original = QueryEngine.start.bind(QueryEngine)
+      const spy = vi.spyOn(QueryEngine, 'start').mockImplementation((...args) => {
+        const started = original(...args)
+        starts.push(started)
+        return started
+      })
+      return { spy, done: () => vi.waitFor(() => expect(starts.length).toBeGreaterThan(0)).then(() => Promise.all(starts)) }
+    }
+
+    it('is waited for by a run that comes before it: the page says it is starting, and the query runs once the providers are in (GH-4721)', async () => {
+      const gate_ = gate()
+      providersGate = gate_.promise
+      const engine = engineStarted()
+      const wrapper = await mountQuery(false)
+      await write(wrapper, MEAN)
+      await byId(wrapper, 'query-run').trigger('click')
+      // DuckDB is up and the providers have not come: the run is still starting, and has refused nothing
+      await engine.done()
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(byId(wrapper, 'query-phase').text()).toContain('Starting DuckDB')
+      expect(byId(wrapper, 'query-failure').exists()).toBe(false)
+      expect(asked.filter(entry => entry.path === 'stations' || entry.path === 'values')).toEqual([])
+      gate_.open()
+      await vi.waitFor(() => expect(byId(wrapper, 'query-count').exists()).toBe(true), { timeout: 20_000 })
+      engine.spy.mockRestore()
+      expect(byId(wrapper, 'query-failure').exists()).toBe(false)
+      expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
+    })
+
+    it('tells a request for them that failed in the Run panel, with the way out, and asks again at the next run', async () => {
+      providersStatus = 502
+      const wrapper = await mountQuery(false)
+      await vi.waitFor(() => expect(asked.filter(entry => entry.path === 'providers').length).toBeGreaterThan(0))
+      await run(wrapper, MEAN)
+      const failure = byId(wrapper, 'query-failure').text()
+      expect(failure).toContain('The list of providers could not be read.')
+      expect(failure).toContain('The backend is not reachable.')
+      expect(failure).toContain('Run the query again')
+      expect(failure).not.toContain('is not a provider')
+      expect(asked.filter(entry => entry.path === 'stations' || entry.path === 'values')).toEqual([])
+      const askedBefore = asked.filter(entry => entry.path === 'providers').length
+      // the run asks for them again, and goes on where they come
+      providersStatus = 200
+      await run(wrapper, MEAN)
+      expect(asked.filter(entry => entry.path === 'providers').length).toBeGreaterThan(askedBefore)
+      expect(byId(wrapper, 'query-failure').exists()).toBe(false)
+      expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
+    })
   })
 
   it('says that a statement other than a SELECT is not run, and that an extension is not there', async () => {

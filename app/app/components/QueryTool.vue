@@ -24,8 +24,8 @@ import { aboutRows } from '~/utils/row-window'
 const { t } = useI18n()
 const formatLanguage = useFormatLanguage()
 
-const { catalog, ensureCoverage, ensureStations, ensureForSuggestions, stationsOf } = useQueryCatalog()
-const { phase, detail, plan, result, failure, credits, answerWarnings, units, sums, busy, run, cancel, exportCsv, chartRows, summarize } = useQueryRunner(catalog, ensureCoverage, ensureStations)
+const { catalog, ensureProviders, ensureCoverage, ensureStations, ensureForSuggestions, stationsOf } = useQueryCatalog()
+const { phase, detail, plan, result, failure, credits, answerWarnings, units, sums, busy, run, cancel, exportCsv, chartRows, summarize } = useQueryRunner(catalog, ensureProviders, ensureCoverage, ensureStations)
 
 const EXAMPLES = [
   {
@@ -92,10 +92,25 @@ const tablesOpen = ref(false)
 
 const model = computed<CompletionModel>(() => ({ catalog: catalog.value, stations: stationsOf }))
 
+let needsUnder = 0
+let arrived = false
+
 /** The suggestions at the cursor lacked the datasets or the stations of a network: read them and ask again */
 async function onNeed(needs: Suggestions['needs'], explicit = false) {
-  if (await ensureForSuggestions(needs, explicit))
-    editor.value?.suggestAgain()
+  // every keystroke made while a list loads is a need that waits for the same request: the suggestions are asked for again once, when
+  // the last of them has settled (GH-4722), not once for each, which would restart the completion and merge the lists as often
+  needsUnder++
+  try {
+    if (await ensureForSuggestions(needs, explicit))
+      arrived = true
+  }
+  finally {
+    needsUnder--
+    if (!needsUnder && arrived) {
+      arrived = false
+      editor.value?.suggestAgain()
+    }
+  }
 }
 
 async function openNetwork(key: string) {
@@ -129,6 +144,8 @@ function describeFailure(value: Failure): string {
       return t('queryPage.parseFailed', { message: value.message })
     case 'start':
       return t('queryPage.startFailed', { error: value.message })
+    case 'providers':
+      return t('queryPage.providersFailed', { detail: value.message })
     case 'request':
       return t('queryPage.requestFailed', { table: value.table, detail: describeRequestError(value.error, t) })
     case 'run':

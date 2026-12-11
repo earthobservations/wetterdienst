@@ -1827,6 +1827,7 @@
     "serverSaid": "Il server ha detto: {message}",
     "parseFailed": "DuckDB non riesce a leggere questa query: {message}",
     "startFailed": "DuckDB non si è potuto avviare: {error}",
+    "providersFailed": "Non è stato possibile leggere l'elenco dei fornitori. {detail} Esegui di nuovo la query per riprovare.",
     "requestFailed": "Il server non ha potuto dare i valori di {table}. {detail}",
     "runFailed": "La query è fallita: {message}",
     "refusal": {

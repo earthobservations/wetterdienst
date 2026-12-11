@@ -1827,6 +1827,7 @@
     "serverSaid": "El servidor dijo: {message}",
     "parseFailed": "DuckDB no puede leer esta consulta: {message}",
     "startFailed": "No se pudo iniciar DuckDB: {error}",
+    "providersFailed": "No se pudo leer la lista de proveedores. {detail} Ejecuta la consulta otra vez para intentarlo de nuevo.",
     "requestFailed": "El servidor no pudo dar los valores de {table}. {detail}",
     "runFailed": "La consulta falló: {message}",
     "refusal": {

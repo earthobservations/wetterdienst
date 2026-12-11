@@ -1827,6 +1827,7 @@
     "serverSaid": "De server zei: {message}",
     "parseFailed": "DuckDB kan deze zoekopdracht niet lezen: {message}",
     "startFailed": "DuckDB kon niet worden gestart: {error}",
+    "providersFailed": "De lijst met aanbieders kon niet worden gelezen. {detail} Voer de zoekopdracht opnieuw uit om het nog een keer te proberen.",
     "requestFailed": "De server kon de waarden van {table} niet geven. {detail}",
     "runFailed": "De zoekopdracht is mislukt: {message}",
     "refusal": {

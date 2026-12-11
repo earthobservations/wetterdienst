@@ -86,6 +86,10 @@ Types of changes:
   and `w.name` of a values table none either. A column in double quotes (`s."icao_id" = '…'`) is
   offered the same, and a value with an apostrophe (written `''`, as `Val d''Isère`) stays in the
   list as you type it (GH-4714).
+- `[Query]` Running a query before the list of providers has arrived no longer refuses it with
+  "dwd is not a provider. The providers are ." (a slow first request): the run waits for the list
+  while the page says it is starting. Where the list cannot be read, the Run panel says so, with
+  the server's reason, and running again asks for it once more (GH-4721).
 - `[Docs]` Choosing a page of the documentation in the sidebar by keyboard no longer drops the
   focus: the sidebar stays in place from page to page, with the groups you opened and where you
   scrolled it to, and the new page's heading takes the focus (the browser's back and forward

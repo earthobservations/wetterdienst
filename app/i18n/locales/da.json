@@ -1827,6 +1827,7 @@
     "serverSaid": "Serveren sagde: {message}",
     "parseFailed": "DuckDB kan ikke læse denne forespørgsel: {message}",
     "startFailed": "DuckDB kunne ikke startes: {error}",
+    "providersFailed": "Listen over udbydere kunne ikke læses. {detail} Kør forespørgslen igen for at prøve en gang til.",
     "requestFailed": "Serveren kunne ikke give værdierne for {table}. {detail}",
     "runFailed": "Forespørgslen mislykkedes: {message}",
     "refusal": {

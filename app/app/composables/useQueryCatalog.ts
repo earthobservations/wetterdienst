@@ -3,6 +3,7 @@ import type { QueryCatalog } from '~/utils/query-catalog'
 import type { Suggestions } from '~/utils/query-completion'
 import type { ListedStation } from '~/utils/query-planner'
 import { API_ANSWER, API_FETCH } from '~/utils/api-answer'
+import { describeFetchError } from '~/utils/api-error'
 import { catalogOf, datasetsOf, networkKey } from '~/utils/query-catalog'
 import { mergeStations } from '~/utils/query-tables'
 
@@ -23,6 +24,9 @@ const needsFailed = new Map<string, number>()
 export const SUGGESTION_RETRY_MS = 30_000
 let glossaryAsked: Promise<readonly GlossaryEntry[]> | null = null
 
+/** The list of providers could not be read: what the request said, in the words of the server or the browser (GH-4721) */
+export class ProvidersUnavailableError extends Error {}
+
 /** The glossary, once for the visit: it is only for the units and the words of a parameter, so a page without it has them without */
 function glossary(): Promise<readonly GlossaryEntry[]> {
   glossaryAsked ??= $fetch<GlossaryEntry[]>('/api/glossary', API_ANSWER).catch(() => [])
@@ -30,16 +34,40 @@ function glossary(): Promise<readonly GlossaryEntry[]> {
 }
 
 export function useQueryCatalog() {
-  const { data: providers, status } = useProviders()
+  const { data: providers, status, error, refresh } = useProviders()
   const catalog = ref<QueryCatalog>({})
 
+  // synchronously, so that whoever waited for the answer (`ensureProviders`) finds the catalogue made when it goes on
   watch(providers, (answer) => {
     // the datasets that were read stay where the networks are the same
     const next = catalogOf(answer?.providers)
     for (const [key, network] of Object.entries(next))
       network.datasets = catalog.value[key]?.datasets ?? null
     catalog.value = next
-  }, { immediate: true })
+  }, { immediate: true, flush: 'sync' })
+
+  /**
+   * Waits for the list of providers, which the catalogue is made from (GH-4721): a query is read against the networks in it, so one
+   * that is run before it has come would be refused for naming a provider that is none. Where the request failed (or has not been
+   * made) it is made again, which is the reader's Run asking once more; a failure is a {@link ProvidersUnavailableError}.
+   */
+  async function ensureProviders(): Promise<void> {
+    if (status.value === 'error' || status.value === 'idle') {
+      await refresh()
+    }
+    else if (status.value === 'pending') {
+      await new Promise<void>((resolve) => {
+        const stop = watch(status, (value) => {
+          if (value !== 'pending') {
+            stop()
+            resolve()
+          }
+        }, { flush: 'sync' })
+      })
+    }
+    if (status.value === 'error' || !providers.value)
+      throw new ProvidersUnavailableError(describeFetchError(error.value))
+  }
 
   /** Reads the datasets of a network, once; a failure is forgotten, so that the next ask tries again */
   function ensureCoverage(key: string): Promise<void> {
@@ -127,7 +155,7 @@ export function useQueryCatalog() {
     return held.length === 1 ? held[0] : mergeStations(held as Station[][])
   }
 
-  return { catalog, providersStatus: status, ensureCoverage, ensureStations, ensureForSuggestions, stationsOf, keyOf: networkKey }
+  return { catalog, providersStatus: status, ensureProviders, ensureCoverage, ensureStations, ensureForSuggestions, stationsOf, keyOf: networkKey }
 }
 
 /** Forgets what was read, for the tests: the lists and the coverages are kept for the visit, which a test is not */

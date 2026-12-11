@@ -6,6 +6,7 @@ import type { Rewritten } from '~/utils/query-names'
 import type { Analysis, LocalCondition, SentCondition, StationLists, ValuesRequest } from '~/utils/query-planner'
 import type { Node } from '~/utils/query-sql'
 import type { RequestError } from '~/utils/request-error'
+import { ProvidersUnavailableError } from '~/composables/useQueryCatalog'
 import { API_FETCH } from '~/utils/api-answer'
 import { downloadBlob } from '~/utils/chart-image'
 import { processingNote } from '~/utils/processing-note'
@@ -42,6 +43,7 @@ export type Failure
     | { kind: 'invalid', key: string, params?: Record<string, string> }
     | { kind: 'parse', message: string }
     | { kind: 'start', message: string }
+    | { kind: 'providers', message: string }
     | { kind: 'request', table: string, error: RequestError }
     | { kind: 'run', message: string }
 
@@ -89,7 +91,7 @@ const ACTIVE: Phase[] = ['starting', 'planning', 'stations', 'fetching', 'loadin
 /** The rows of a result the chart reads at a time: a run that begins meanwhile waits for this many */
 const CHART_CHUNK = 100_000
 
-export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key: string) => Promise<void>, ensureStations: (key: string, datasets: readonly string[]) => Promise<Station[]>) {
+export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () => Promise<void>, ensureCoverage: (key: string) => Promise<void>, ensureStations: (key: string, datasets: readonly string[]) => Promise<Station[]>) {
   const { t } = useI18n()
   const limits = useServerLimits()
   const { data: providers } = useProviders()
@@ -156,12 +158,22 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
     let sql = statement
     try {
       phase.value = 'starting'
+      // the list of providers is waited for as DuckDB is: the query is read against its networks, and a run that does not wait refuses
+      // a provider that is only not there yet (GH-4721)
+      const providersRead = ensureProviders()
+      providersRead.catch(() => {})
       let database: QueryEngine
       try {
         database = await ensureEngine()
       }
       catch (error) {
         throw new EngineStartError(error instanceof Error ? error.message : String(error))
+      }
+      try {
+        await providersRead
+      }
+      catch (error) {
+        throw error instanceof ProvidersUnavailableError ? error : new ProvidersUnavailableError(error instanceof Error ? error.message : String(error))
       }
       if (!current())
         return
@@ -316,6 +328,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
         failure.value = { kind: 'refused', refusal: error }
       else if (error instanceof EngineStartError)
         failure.value = { kind: 'start', message: error.message }
+      else if (error instanceof ProvidersUnavailableError)
+        failure.value = { kind: 'providers', message: error.message }
       else if (own.signal.aborted)
         failure.value = null
       else if (error instanceof Error && error.name !== 'AbortError')
