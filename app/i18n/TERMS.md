@@ -154,7 +154,7 @@ pause).
 `Fënstere`), `Rei` (plural `Reien`, `Reie`; a row of a table or a list, which replaces the German
 `Zeile`; `Zeil` is the LOD's word for a line of text and stays there, `d'Zeil ënner dem Diagramm`),
 `Quell`, `Zort`, `Aart`, `Héicht`, `Schnéihéicht`, `Déift`, `Datei`, `Schauer`, `Schleif`, `Zell`,
-`Sich`, `Ufro`, `Äntwert`. Masculine: `Tool` (so `Iwwer dësen Tool`), `Resümee` (`den deegleche
+`Sich`, `Ufro`, `Äntwert`, `Offer`, `Sträif`, `Plaz`. Masculine: `Diagramm` (`den Diagramm`), `Projet` (`de Projet`), `Logo`, `Menü`, `Tool` (so `Iwwer dësen Tool`), `Resümee` (`den deegleche
 Klimaresümee`), `Observatoire`, `Programm`, `Schnëtt` (`Heeschnëtt`), `Fall` (`Nolfall`,
 `Blaarfall`), `Drock` (`Dampdrock`, `Loftdrock`), `Stand` (`Waasserstand`), `Niwwel`, `Damp`,
 `Hierscht`, `Wanter`, `Summer`, `Schnéi`, `Wandstouss`, `Feeler`, `Rechteck`. Neuter: `Netzwierk`

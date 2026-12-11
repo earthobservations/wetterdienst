@@ -48,7 +48,7 @@
     "dataProvidersTitle": "Wiederdéngschter",
     "dataProvidersDesc": "Eng eenzeg Ufroform fir all. D'GHCN vun der NOAA bréngt nach Statiounen aus der ganzer Welt derbäi, wäit iwwer déi hei genannt Länner eraus.",
     "glossaryHint": "All Parameter ass am Glossar erkläert.",
-    "providersLink": "All Ubidder, hir Lizenzen an hiren Offer",
+    "providersLink": "All Ubidder, hir Lizenzen an hir Offer",
     "providersEmpty": "Keng Wiederdéngschter fir unzeweisen.",
     "kindObservationsTitle": "Miessungen",
     "kindObservationsDesc": "Temperatur, Nidderschlag, Wand, Fiichtegkeet, Drock, Sonnschäin, Schnéi a méi – vun Zéng-Minutte-Wäerter bis zu Joresmëttelwäerter, mat historeschen Archiven.",
@@ -62,7 +62,7 @@
     "kindAlertsDesc": "Offiziell DWD-Warnunge viru Stuerm, Hëtzt, Frascht an Iwwerschwemmung, no Distrikt.",
     "kindRoadTitle": "Stroossewieder",
     "kindRoadDesc": "Fahrbunnzoustand an -temperature vun den DWD-Stroossewiederstatiounen, mat hire Prognosen.",
-    "aboutLink": "Iwwer d'Projet an d'Leit dohannert"
+    "aboutLink": "Iwwer de Projet an d'Leit dohannert"
   },
   "ask": {
     "title": "Fro d'Wieder",
@@ -286,7 +286,7 @@
     "title": "Wetterdienst – oppe Wieder- a Klimadate vun nationale Wiederdéngschter",
     "description": "Oppe Wieder- a Klimadate vun nationale Wiederdéngschter an engem eenzege Format: Explorer, Wiederprognos, Klimasträifen, REST-API an MCP-Server. Open Source a gratis.",
     "noscript": "Wetterdienst brauch JavaScript fir Daten unzeweisen.",
-    "imageAlt": "Wetterdienst: d'Logo vun der App, véier Kachele mat Sonn, Reen, Wand an engem Thermometer, niewent den Nimm vu Wiederdéngschter wéi DWD, NOAA, Météo-France a MeteoSwiss",
+    "imageAlt": "Wetterdienst: de Logo vun der App, véier Kachele mat Sonn, Reen, Wand an engem Thermometer, niewent den Nimm vu Wiederdéngschter wéi DWD, NOAA, Météo-France a MeteoSwiss",
     "providerDescription": "{provider} bei Wetterdienst: {kinds}, mat Lizenz a Quellenangab. Am Explorer oder iwwer REST-API opmaachen.",
     "kinds": {
       "observation": "Miessungen",
@@ -307,7 +307,7 @@
       "glossary": "Wat all Wieder- a Klimaparameter erfaasst an a wéi enger Eenheet seng Wäerter zeréckkommen, mat Sich no Numm a Gréisst.",
       "measurement": "Wéi d'Wieder gemooss gëtt: Instrumenter, wéi aus enger Miessung e Wäert gëtt, wat d'Zuel seet a wou d'Ubidder sech ënnerscheeden, mat Quellen.",
       "methods": "Wéi d'Äntwerte vu „Fro d'Wieder“ entstinn: d'Schrëtt an d'Zuele vun all Method, hir verëffentlecht Quellen an d'Entscheedungen, déi wetterdienst selwer getraff huet.",
-      "about": "Iwwer dat Open-Source-Projet Wetterdienst an d'Leit, déi et ënnerhalen.",
+      "about": "Iwwer dee Open-Source-Projet Wetterdienst an d'Leit, déi en ënnerhalen.",
       "support": "Ënnerstëtz Wetterdienst: mell e Problem, dréi Code bäi oder spend.",
       "map": "Eng Kaart vun de Statioune vum Däitsche Wiederdéngscht: Wiel eng Statioun oder e beléiwege Punkt a kuck d'Prognos, d'Klimasträifen an d'Miessungen derzou.",
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
@@ -318,15 +318,15 @@
   "values": {
     "title": "Wofir mir stinn",
     "lgbtq": "Mir ënnerstëtzen d'LGBTQI+-Communautéit.",
-    "antifascist": "Kee Plaz fir Nazien. FCKNZS.",
+    "antifascist": "Keng Plaz fir Nazien. FCKNZS.",
     "climate": "D'Äerderwiermung ass keng Meenung.",
     "openData": "Wiederdate gehéieren allen."
   },
   "about": {
     "title": "Iwwer eis",
-    "subtitle": "D'Projet an d'Leit dohannert.",
+    "subtitle": "De Projet an d'Leit dohannert.",
     "projectTitle": "Iwwer Wetterdienst",
-    "projectText1": "Wetterdienst huet als robuste Python-Package ugefaangen, déi eng konsequent, gutt getest Schnëttstell zu meteorologeschen an ëmweltbezunnenen Observatiounsdate vu méi Ubidder (DWD, NOAA an aner) bitt. Mat der Zäit ass et zu engem kompletten Ökosystem gewuess: en Outil fir d'Kommandozeil, eng REST-API an dës Webapplikatioun.",
+    "projectText1": "Wetterdienst huet als robuste Python-Package ugefaangen, deen eng konsequent, gutt getest Schnëttstell zu meteorologeschen an ëmweltbezunnenen Observatiounsdate vu méi Ubidder (DWD, NOAA an aner) bitt. Mat der Zäit ass et zu engem kompletten Ökosystem gewuess: en Outil fir d'Kommandozeil, eng REST-API an dës Webapplikatioun.",
     "projectText2": "Zesumme maachen se Wetterdienst nëtzlech souwuel als Bibliothéik fir Entwéckler wéi och als prett Applikatioun fir Net-Programméierer. Allgemeng Aufgabe wéi Eenheetsëmrechnung, Interpolatioun a Resümee gi vum Backend iwwerholl.",
     "projectText3": "Et ass Open Source ënner der MIT-Lizenz, gëtt offen op GitHub entwéckelt an ass gratis ze benotzen – dës gehost App och.",
     "peopleTitle": "D'Leit dohannert",
@@ -342,7 +342,7 @@
     "linkSource": "Quellcode",
     "linkDocs": "Dokumentatioun",
     "linkPypi": "PyPI-Package",
-    "linkSupport": "D'Projet ënnerstëtzen"
+    "linkSupport": "De Projet ënnerstëtzen"
   },
   "nav": {
     "home": "Start",
@@ -490,7 +490,7 @@
     "unitWindScale": "Wandskala",
     "bar": {
       "title": "Instrumenter uerdnen",
-      "hint": "Um Smartphone weist d'Läischt ënnen um Bildschierm véier Instrumenter an d'Menü. Wiel aus, wéi véier. Déi aner bleiwen am Menü.",
+      "hint": "Um Smartphone weist d'Läischt ënnen um Bildschierm véier Instrumenter an de Menü. Wiel aus, wéi véier. Déi aner bleiwen am Menü.",
       "preview": "Virschau",
       "previewLabel": "Virschau vun der Läischt: {tools}, Menü",
       "menuOnly": "Nëmmen am Menü: {tools}",
@@ -574,8 +574,8 @@
     "discussionsTitle": "Diskussiounen",
     "discussionsText": "Fir allgemeng Froen, Funktiounsufroen oder Communautéitsdiskussioun benotz w.e.g. GitHub Discussions.",
     "discussionsButton": "Bei d'Diskussioune goen",
-    "donateTitle": "D'Projet ënnerstëtzen",
-    "donateText": "Wann du d'Projet nëtzlech fënns, iwwerlee dir, eis duerch Donen oder Sponsoring z'ënnerstëtzen."
+    "donateTitle": "De Projet ënnerstëtzen",
+    "donateText": "Wann du de Projet nëtzlech fënns, iwwerlee dir, eis duerch Donen oder Sponsoring z'ënnerstëtzen."
   },
   "impressum": {
     "title": "Impressum",
@@ -629,7 +629,7 @@
       "historyDwd": "DWD-Observatioun Statiounen-Historique",
       "valuesDwd": "DWD-Observatioun deeglech Klimawäerter",
       "interpolateDwd": "DWD-Observatioun deeglech Klima-Interpolatioun",
-      "summarizeDwd": "DWD-Observatioun deeglech Klima-Resümee"
+      "summarizeDwd": "DWD-Observatioun deegleche Klima-Resümee"
     },
     "mcpTitle": "MCP-Endpunkt",
     "mcpText": "Wetterdienst schwätzt och d'Model Context Protocol, sou datt KI-Assistente Wiederdaten als Tools ofruffe kënnen: eng Statioun fannen an duerno hir Miessunge liesen. Et ginn déiselwecht Endpunkte wéi hei uewen, iwwer de Streamable-HTTP-Transport.",
@@ -1316,7 +1316,7 @@
     "errEndRequired": "Schlussdatum ass erfuerderlech",
     "errEndAfterStart": "Schlussdatum muss no dem Ufanksdatum leien",
     "errExceedsLimit": "Geschat {count} Wäerter iwwerschreiden d'Limit vun {max}. Schränk w.e.g. den Datumberäich an.",
-    "defaultNote": "Standardberäich: déi neisten Daten ({span}, ongeféier {rows} Reien), sou datt de Server se op eemol ka schécken.",
+    "defaultNote": "Standardberäich: déi neist Daten ({span}, ongeféier {rows} Reien), sou datt de Server se op eemol ka schécken.",
     "defaultNoteClear": "Läsch den Datumberäich, fir alles unzefroen.",
     "clear": "Datumberäich läschen"
   },
@@ -1560,11 +1560,11 @@
     "fetchError": "D'Donnéeë konnten net geluede ginn",
     "fetchErrorToastTitle": "Datenufro huet net geklappt",
     "dataTitle": "Daten",
-    "noChartData": "Keng Date disponibel fir d'Diagramm",
+    "noChartData": "Keng Date disponibel fir den Diagramm",
     "chartLabel": "Diagramm vun de Wäerter",
     "facetChartLabel": "Diagramm vun {parameter}",
     "chart": {
-      "zoomGroup": "D'Diagramm zoomen a verschiben",
+      "zoomGroup": "Den Diagramm zoomen a verschiben",
       "earlier": "Méi fréi",
       "later": "Méi spéit",
       "zoomOut": "Erauszoomen",
@@ -1574,7 +1574,7 @@
       "readoutClose": "Wäerter zoumaachen",
       "readoutFor": "Wäerter fir {moment}",
       "legendGroup": "Reien am Diagramm, all eenzel un- an ausschalten",
-      "keysHint": "Mat de Feiltaste gees du Punkt fir Punkt duerch d'Diagramm, mat Shift a Schrëtt vun zéng, mat Bild erop a Bild erof eng Fënsterbreet, mat Pos1 an Enn un deen éischten an un dee leschten. Plus, Minus an 0 vergréisseren, verklengeren a setzen zréck. Esc mécht d'Wäerter zou."
+      "keysHint": "Mat de Feiltaste gees du Punkt fir Punkt duerch den Diagramm, mat Shift a Schrëtt vun zéng, mat Bild erop a Bild erof eng Fënsterbreet, mat Pos1 an Enn un deen éischten an un dee leschten. Plus, Minus an 0 vergréisseren, verklengeren a setzen zréck. Esc mécht d'Wäerter zou."
     },
     "rowsPerPage": "Reie pro Säit",
     "copied": "Kopéiert",
@@ -1583,7 +1583,7 @@
     "downloadedValues": "Wäerter als {format} erofgelueden",
     "downloadCancelled": "Download ofgebrach: d'Tabell huet sech geännert",
     "downloadedChart": "Diagramm als {format} erofgelueden",
-    "chartNotDrawn": "D'Diagramm konnt net gezeechent ginn",
+    "chartNotDrawn": "Den Diagramm konnt net gezeechent ginn",
     "chartCodeNotLoaded": "Säi Code konnt net geluede ginn. Wann nach eng Kéier probéieren net hëlleft, luet d'Säit nei.",
     "chartImageNotSaved": "D'Bild vum Diagramm konnt net gespäichert ginn",
     "paramLabelParameter": "Parameter",
@@ -1603,7 +1603,7 @@
     "limitNarrow": "Fir d'Daten hei ze gesinn, schränk d'Auswiel an: Wiel e méi kuerzen Datumberäich, manner Parameter oder manner Statiounen. Du hues {stations} an {parameters} gewielt.",
     "limitNarrowPoint": "Fir d'Daten hei ze gesinn, schränk d'Auswiel an: Wiel e méi kuerzen Datumberäich oder manner Parameter. Du hues {parameters} gewielt.",
     "limitNarrowStations": "Huel Statiounen aus der Auswiel eraus a kuck de Rescht an engem weidere Schrëtt. Du hues {stations} gewielt.",
-    "limitApply": "Nëmmen déi neisten Daten uweisen ({span}, ongeféier {rows} Reien)",
+    "limitApply": "Nëmmen déi neist Daten uweisen ({span}, ongeféier {rows} Reien)",
     "limitNoReadings": "An dësem Datumberäich gëtt et bis haut keng Miessungen. Wiel e méi fréit Ufanksdatum.",
     "limitNoWindow": "Och dee kuerzsten Datumberäich passt net an eng Äntwert.",
     "limitDownload": "Alles als CSV eroflueden",
@@ -1740,7 +1740,7 @@
     "tableLabel": "Tabell vum Bemiessungsnidderschlag; scrollt op d'Säit",
     "tableCaption": "{quantity} a {unit}: {durations} Dauere vun engem Reen no {periods} Widderkéierperioden",
     "chartLabel": "Diagramm: {quantity} a {unit} iwwer der Dauer vum Reen, eng Kurv fir all Widderkéierperiod. Mat de Feiltaste liest du d'Wäerter vun enger Dauer.",
-    "chartNotDrawn": "D'Diagramm konnt net gezeechent ginn.",
+    "chartNotDrawn": "Den Diagramm konnt net gezeechent ginn.",
     "returnPeriodLegend": "Widderkéierperiod (Joer)",
     "returnPeriodHeading": "Widderkéierperiod a Joer",
     "returnPeriodYears": "{count} Joer | {count} Joer",
@@ -1888,8 +1888,8 @@
       "thinned": "Et gi méi Reie wéi Pixel, dofir weist all Pixelkolonn seng Extremwäerter: kee Pic feelt.",
       "cappedLines": "En Diagramm zeechent déi éischt {drawn} vun {total} Linnen.",
       "cappedBars": "En Diagramm zeechent déi éischt {drawn} vun {total} Balken.",
-      "failed": "D'Diagramm konnt net gezeechent ginn.",
-      "hint": "D'Diagramm weist d'Resultat, dat däi Browser hält, a freet de Server no näischt. D'Tabell huet dee selwechte Wäerter.",
+      "failed": "Den Diagramm konnt net gezeechent ginn.",
+      "hint": "Den Diagramm weist d'Resultat, dat däi Browser hält, a freet de Server no näischt. D'Tabell huet déi selwecht Wäerter.",
       "settings": "Astellunge vum Diagramm",
       "type": "Typ vum Diagramm",
       "types": {
@@ -1905,7 +1905,7 @@
       "splitNone": "Keng",
       "auto": "Zeréck zur automatescher Wiel",
       "noValue": "(kee Wäert)",
-      "cappedColumns": "D'Diagramm zeechent déi éischt {drawn} vun {total} Kolonne mat Zuelen."
+      "cappedColumns": "Den Diagramm zeechent déi éischt {drawn} vun {total} Kolonne mat Zuelen."
     },
     "columns": {
       "loading": "D'Statistik gëtt gelies …",

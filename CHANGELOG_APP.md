@@ -68,9 +68,10 @@ Types of changes:
 
 - `[Translations]` Luxembourgish adjective and participle endings and genders corrected against
   the LOD (`de leschten Hierscht`, `Éischten Heeschnëtt`, `Gréisst Schnéihéicht`, `déi ausgewielt
-  Statiounen`, `keng eegen Héicht`, `eng Zäitfënster`: `Fënster` is feminine), German leftovers
-  replaced (`Zeilen` by `Reien`, `Quelle` by `Quellen`, `Sorte` by `Zort`, `fehlend` by
-  `feelend`, `verfügbar` by `disponibel`), in the catalogue, the parameter names and the tool
+  Statiounen`, `keng eegen Héicht`, `eng Zäitfënster`: `Fënster` is feminine, `Diagramm` and
+  `Projet` masculine), German leftovers replaced (`Zeilen` by `Reien`, `Sorte` by `Zort`,
+  `alle Arten` by `all Aarten`, `fehlend` by `feelend`, the plural `Quelle` by `Quellen`) and
+  `verfügbar` made `disponibel` as elsewhere, in the catalogue, the parameter names and the tool
   intros. (GH-4744)
 - `[Translations]` The Luxembourgish n-rule (the final n of an unstressed ending drops before a
   consonant other than d, h, n, t, z and stays before a vowel or a pause) is applied throughout
