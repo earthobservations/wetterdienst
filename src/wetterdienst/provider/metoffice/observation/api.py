@@ -325,7 +325,11 @@ class MetOfficeObservationValues(TimeseriesValues):
             rows = pl.concat(frames)
             days, left_out = climatological_days(rows, _MIN_COLUMNS, _NIGHT_ONLY_COLUMNS)
             days, left_out, awaiting = split_days_a_release_completes(
-                days, left_out, rows, int(version[:4]) if version[:4].isdigit() else None
+                days,
+                left_out,
+                rows,
+                int(version[:4]) if version[:4].isdigit() else None,
+                _NIGHT_ONLY_COLUMNS,
             )
             asked = {
                 p.name_original: f"{dataset.resolution.name}/{dataset.name}/{p.name}"

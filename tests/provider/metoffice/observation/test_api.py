@@ -1142,3 +1142,20 @@ def test_a_release_year_that_is_no_date_awaits_nothing(release_year: int) -> Non
     _, half_window, awaiting, _ = _split_days(b"2000-12-31 09:00:00,24,DLY3208,3.0,6,1.0,6\n", release_year)
     assert half_window.is_empty()
     assert awaiting.is_empty()
+
+
+def test_a_night_only_column_waits_for_the_night_row_of_1_january() -> None:
+    """The grass minimum's day is its night row alone, so its night row on 31 December is reporting (GH-4741)."""
+    content = _badc(
+        b"Conventions,G,BADC-CSV,1\n",
+        "ob_end_time,ob_hour_count,met_domain_name,min_grss_temp,min_grss_temp_q",
+        b"2000-12-31 09:00:00,12,NCM,0.5,6\n",
+    )
+    rows = parse_window_rows(content, "ob_end_time", ["min_grss_temp"])
+    grass = frozenset({"min_grss_temp"})
+    days, left_out = climatological_days(rows, grass, grass)
+    _, half_window, awaiting = split_days_a_release_completes(days, left_out, rows, 2001, grass)
+    assert half_window.is_empty()
+    assert awaiting.rows() == [("min_grss_temp", _NEW_YEAR)]
+    _, _, without = split_days_a_release_completes(days, left_out, rows, 2001)
+    assert without.is_empty()

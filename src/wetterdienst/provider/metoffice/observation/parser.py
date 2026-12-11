@@ -406,7 +406,11 @@ def climatological_days(
 
 
 def split_days_a_release_completes(
-    days: pl.DataFrame, left_out: pl.DataFrame, rows: pl.DataFrame, release_year: int | None
+    days: pl.DataFrame,
+    left_out: pl.DataFrame,
+    rows: pl.DataFrame,
+    release_year: int | None,
+    night_only: frozenset[str] = frozenset(),
 ) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
     """Take the 1 January that the next MIDAS Open release completes out of the days and the days left out (GH-4727).
 
@@ -417,13 +421,14 @@ def split_days_a_release_completes(
     after every row of the station (``rows``, the ones that `climatological_days` was given) is absent, or has the day
     half and not the night half, only because the release ends there, and the next release fills it. It is awaited
     for each parameter that reports up to the end of the release: whose rows include a 24 hour row ending 09:00 or a
-    row ending 21:00 on 31 December of the year before, with a value, an `NA` or a blank, and that has a value in
-    some row ending that day, of any window (a column the station never measures, or no longer, has none, and no
-    release brings it a day; the 12 hour grass minimum has its value in the night row and a blank evening row). A
-    parameter with no row there (a station that stopped earlier, or reports that day in neither window) is awaiting
-    nothing; where the station's rows end on that evening because it closed, the release will not bring the day and
-    the metadata cannot tell the two apart (a station that closed on 31 December of the release's last year is told
-    to ask again).
+    row ending 21:00 on 31 December of the year before (for a ``night_only`` column the night row ending 09:00 too),
+    with a value, an `NA` or a blank, and that has a value in some row ending that day, of any window (a column the
+    station never measures, or no longer, has none, and no release brings it a day; the 12 hour grass minimum has its
+    value in the night row and an `NA` or blank evening row; a 24 hour row that is itself an `NA` on that day leaves
+    nothing to tell it by, and the day is not told). A parameter with no row there (a station that stopped earlier,
+    or reports that day in neither window) is awaiting nothing; where the station's rows end on that evening because
+    it closed, the release will not bring the day and the metadata cannot tell the two apart (a station that closed
+    on 31 December of the release's last year is told to ask again).
 
     Any other day with one half is left out for good: a 1 January of an earlier year (a station that closed, or has no
     file of that year, which no release will bring), and one where the station's rows go on after it, where the file
@@ -454,7 +459,10 @@ def split_days_a_release_completes(
     reporting = (
         rows.filter(
             (pl.col("end_time").dt.date() == new_years_eve)
-            & pl.col("window").is_in([_WINDOW_24, _WINDOW_DAY])
+            & (
+                pl.col("window").is_in([_WINDOW_24, _WINDOW_DAY])
+                | ((pl.col("window") == _WINDOW_NIGHT) & pl.col("parameter").is_in(sorted(night_only)))
+            )
             & pl.col("parameter").is_in(measured)
         )
         .select("parameter")

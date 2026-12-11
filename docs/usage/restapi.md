@@ -536,7 +536,8 @@ what the answer is missing:
   closes (UTC). It carries `parameter`
   (`resolution/dataset/parameter`) and `stations`. The values are not missing at the source: ask again after the
   window has closed, which is no failure and no `parameter-without-rows`. One for each parameter and request.
-  `metoffice/observation` tells it for one day of its daily `temperature_air_max_2m` and `temperature_air_min_2m`: a
+  `metoffice/observation` tells it for one day of its daily `temperature_air_max_2m`, `temperature_air_min_2m` and
+  `temperature_air_min_0_05m`: a
   window that reaches 1 January of the year of the latest MIDAS Open release's version tag (the release is looked up at
   request time, and holds the years before its own; a station whose rows end earlier has no such wait) finds the
   09-21Z row ending 21:00 on 31 December, which is stamped 1 January, and not the 21-09Z row ending 09:00 on
