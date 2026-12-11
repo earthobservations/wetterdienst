@@ -8,7 +8,7 @@ Hamburg-Fuhlsbüttel er MOSMIX-station 10147: [åbn dens udsigt](/meteogram?stat
 
 ## Spørgsmål
 
-### Hvor ofte fornyes udsigten?
+### Hvor ofte opdateres udsigten?
 
 MOSMIX-L har en ny kørsel hver 6. time. DWD udgiver en kørsel en time eller to efter dens udstedelse.
 

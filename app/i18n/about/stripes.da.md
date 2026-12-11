@@ -14,7 +14,7 @@ Et år uden værdi efterlades tomt. For en station i GHCN daily tæller en måne
 
 ### Hvilken temperatur bruger striberne fra GHCN daily?
 
-Dagens temperatur er midtpunktet mellem højeste og laveste temperatur, ikke et 24-timers gennemsnit, og den bruges for hver dag i rækken: For afvigelserne betyder en fast metode mere end nøjagtigheden af den enkelte dag, fordi en fast skævhed udlignes mod stationens egen reference, mens et skift af metode ville vise sig som et falsk spring. Kun en station uden nogen dag med begge værdier bruger døgnmiddelet (TAVG).
+Dagens temperatur er midtpunktet mellem højeste og laveste temperatur, ikke et 24-timers gennemsnit, og den bruges for hver dag i rækken: for afvigelserne betyder en fast metode mere end nøjagtigheden af den enkelte dag, fordi en fast skævhed udlignes mod stationens egen reference, mens et skift af metode ville vise sig som et falsk spring. Kun en station uden nogen dag med begge værdier bruger døgnmiddelet (TAVG).
 
 ### Kan jeg vise en stations striber i en README eller på en hjemmeside?
 
@@ -26,4 +26,4 @@ Gennemsnittet af 1971–2000 er skalaens midte, som spænder over ±2,6 standard
 
 ### Hvad viser søjlerne og tabellen?
 
-Søjler tegner de samme år som søjler: højden af hver er årets afvigelse fra gennemsnittet af referenceperioden, i farven fra dens stribe. Søjler med skala tilføjer en akse for denne afvigelse i værdiernes enhed og en årsakse. Tabel viser hvert år med værdi, afvigelse og klasse og kan gemmes som en CSV-fil.
+Søjler tegner de samme år som søjler: højden af hver er årets afvigelse fra gennemsnittet af referenceperioden, i farven på dens stribe. Søjler med skala tilføjer en akse for denne afvigelse i værdiernes enhed og en årsakse. Tabel viser hvert år med værdi, afvigelse og klasse og kan gemmes som en CSV-fil.
