@@ -22,7 +22,7 @@ Sí, como imagen: `/stripes.svg?station=02290`. Consulta [Incrustación](/docs/w
 
 ### ¿Cómo se eligen los colores?
 
-La media de 1971–2000 es el centro de la escala, que abarca ±2,6 desviaciones típicas (calculadas a partir de 1901–2000) en 16 colores, uno por cada 0,325 desviaciones típicas (método de Ed Hawkins). Si una estación tiene muy pocos años en uno de esos periodos, su media o su dispersión se toma en su lugar de toda su serie, como dice la línea bajo el gráfico. Los colores se calculan con toda la serie de la estación, no con los años mostrados, así que un año conserva su color sean cuales sean los años que se muestran. En la tabla, la clase nombra en cinco grupos los 16 colores de la escala, uno por cada 0,325 desviaciones típicas, de mucho más fresco a mucho más cálido (en la precipitación, de mucho más seco a mucho más húmedo). La anomalía es la distancia a la media, en la unidad del valor.
+La media de 1971–2000 es el centro de la escala, que abarca ±2,6 desviaciones típicas (calculadas a partir de 1901–2000) en 16 colores, uno por cada 0,325 desviaciones típicas (método de Ed Hawkins). Si una estación tiene muy pocos años en uno de esos periodos, su media o su dispersión se toma, en cambio, de toda su serie, como dice la línea bajo el gráfico. Los colores se calculan con toda la serie de la estación, no con los años mostrados, así que un año conserva su color sean cuales sean los años que se muestran. En la tabla, la clase nombra en cinco grupos los 16 colores de la escala, uno por cada 0,325 desviaciones típicas, de mucho más fresco a mucho más cálido (en la precipitación, de mucho más seco a mucho más húmedo). La anomalía es la distancia a la media, en la unidad del valor.
 
 ### ¿Qué muestran las barras y la tabla?
 

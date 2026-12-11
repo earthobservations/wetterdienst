@@ -14,7 +14,7 @@ Interpolación estima los valores de un punto a partir de las estaciones que lo 
 
 ### ¿Hay un límite a lo que puedo leer?
 
-El Explorador está sujeto a los límites de la REST API: una respuesta tiene como máximo 500.000 filas por defecto, y una descarga CSV transmite hasta 10.000.000. Cuando una selección es mayor, el Explorador empieza por la ventana más reciente que cabe y lo dice; las fechas que escribes se conservan. Consulta [Selecciones grandes](/docs/web-app/explorer#large-selections).
+El Explorador está sujeto a los límites de la API REST: una respuesta tiene como máximo 500.000 filas por defecto, y una descarga CSV transmite hasta 10.000.000. Cuando una selección es mayor, el Explorador empieza por la ventana más reciente que cabe y lo dice; las fechas que escribes se conservan. Consulta [Selecciones grandes](/docs/web-app/explorer#large-selections).
 
 ### ¿Convierte unidades?
 

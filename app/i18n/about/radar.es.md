@@ -12,7 +12,7 @@ Una fórmula empírica convierte el eco de la lluvia, la nieve o el granizo en u
 
 Su haz sube con la distancia, así que lejos pasa por encima de la precipitación baja. Sin correcciones, la OMM considera las lecturas útiles cuantitativamente solo hasta unos 80 km para un radar con un haz de 1° de ancho (7.2.2, 7.9, 7.10.4.1).
 
-### ¿Qué tan bueno es el pronóstico?
+### ¿Cómo de bueno es el pronóstico?
 
 Extrapola el movimiento reciente de la lluvia y supone que ningún eco evoluciona. La OMM califica de muy alta la destreza del ejemplo de un nowcast así durante los primeros 20 a 30 minutos (7.10.3).
 
