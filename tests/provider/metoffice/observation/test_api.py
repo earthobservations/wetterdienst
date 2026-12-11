@@ -1101,21 +1101,41 @@ def test_a_24_hour_station_that_does_not_reach_the_end_of_the_release_waits_for_
     assert awaiting.is_empty()
 
 
-def test_an_na_evening_row_on_new_years_eve_is_the_day_that_waits_for_the_next_release() -> None:
-    """The `NA` of the row ending 21:00 on 31 December is a day with its text and no value to `climatological_days`.
+def test_an_na_evening_row_of_an_air_temperature_is_no_day_the_next_release_completes() -> None:
+    """The night row the next release brings would meet an `NA` evening: the day is left out for good, not awaited.
 
-    It is the 1 January that the next release completes, as a row with a value would be: it is taken out of the days,
-    which would hold it as a null of no window that had not closed (GH-4741).
+    `climatological_days` keeps the `NA` as the day with its text and no value, and it stays (GH-4741).
     """
     days, half_window, awaiting, whole = _split_days(
         b"2000-12-30 21:00:00,12,NCM,2.0,6,0.5,6\n2000-12-31 09:00:00,12,NCM,3.0,6,1.0,6\n"
         b"2000-12-31 21:00:00,12,NCM,NA,NA,NA,NA\n"
     )
     assert whole.filter(pl.col("timestamp") == _NEW_YEAR).height == 2
-    assert whole.filter(pl.col("timestamp") == _NEW_YEAR)["value"].null_count() == 2
-    assert days["timestamp"].unique().to_list() == [dt.datetime(2000, 12, 31, tzinfo=UTC)]
+    assert days.equals(whole)
     assert half_window.is_empty()
-    assert awaiting.sort("parameter").rows() == [("max_air_temp", _NEW_YEAR), ("min_air_temp", _NEW_YEAR)]
+    assert awaiting.is_empty()
+
+
+def test_the_na_evening_row_of_the_grass_minimum_is_the_day_that_waits_for_the_next_release() -> None:
+    """The grass minimum's day is its night row alone, and its evening row is an `NA` at every 12 hour station.
+
+    The `NA` of the row ending 21:00 on 31 December is a day with its text and no value to `climatological_days`; the
+    night row ending 09:00 on 1 January comes with the next release and is the value of that day, so the null is taken
+    out of the days and the day is awaited (GH-4741).
+    """
+    content = _badc(
+        b"Conventions,G,BADC-CSV,1\n",
+        "ob_end_time,ob_hour_count,met_domain_name,min_grss_temp,min_grss_temp_q",
+        b"2000-12-31 09:00:00,12,NCM,0.5,6\n2000-12-31 21:00:00,12,NCM,NA,NA\n",
+    )
+    rows = parse_window_rows(content, "ob_end_time", ["min_grss_temp"])
+    grass = frozenset({"min_grss_temp"})
+    whole, left_out = climatological_days(rows, grass, grass)
+    assert whole.filter(pl.col("timestamp") == _NEW_YEAR)["value"].to_list() == [None]
+    days, half_window, awaiting = split_days_a_release_completes(whole, left_out, rows, 2001, grass)
+    assert days["timestamp"].to_list() == [dt.datetime(2000, 12, 31, tzinfo=UTC)]
+    assert half_window.is_empty()
+    assert awaiting.rows() == [("min_grss_temp", _NEW_YEAR)]
 
 
 def test_a_column_the_station_never_measures_waits_for_nothing() -> None:

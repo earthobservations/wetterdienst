@@ -420,15 +420,18 @@ def split_days_a_release_completes(
     1 January of ``release_year`` (the year of the release's version tag, which holds the years before it) that begins
     after every row of the station (``rows``, the ones that `climatological_days` was given) is absent, or has the day
     half and not the night half, only because the release ends there, and the next release fills it. It is awaited
-    for each parameter that reports up to the end of the release: whose rows include a 24 hour row ending 09:00 or a
-    row ending 21:00 on 31 December of the year before (for a ``night_only`` column the night row ending 09:00 too),
-    with a value, an `NA` or a blank, and that has a value in some row ending that day, of any window (a column the
-    station never measures, or no longer, has none, and no release brings it a day; the 12 hour grass minimum has its
-    value in the night row and an `NA` or blank evening row; a 24 hour row that is itself an `NA` on that day leaves
-    nothing to tell it by, and the day is not told). A parameter with no row there (a station that stopped earlier,
-    or reports that day in neither window) is awaiting nothing; where the station's rows end on that evening because
-    it closed, the release will not bring the day and the metadata cannot tell the two apart (a station that closed
-    on 31 December of the release's last year is told to ask again).
+    for each parameter that reports up to the end of the release: whose rows include a 24 hour row ending 09:00 on
+    31 December of the year before, or a row ending 21:00 that day with a value, and that has a value in some row
+    ending that day, of any window (a column the station never measures, or no longer, has none, and no release
+    brings it a day). A ``night_only`` column (the 12 hour grass minimum: its day is its night row alone, and its
+    evening row is an `NA` or blank) is awaited on its night row ending 09:00 on 31 December or its evening row,
+    whatever the evening holds. For any other column an evening row that is an `NA` or blank is not waited for: the
+    next release brings the night row, and a day of one valid half is left out for good, so that day stays what
+    `climatological_days` made of it. A 24 hour row that is itself an `NA` on that day leaves nothing to tell the
+    day by, and it is not told. A parameter with no row there (a station that stopped earlier, or reports that day
+    in neither window) is awaiting nothing; where the station's rows end on that evening because it closed, the
+    release will not bring the day and the metadata cannot tell the two apart (a station that closed on 31 December
+    of the release's last year is told to ask again).
 
     Any other day with one half is left out for good: a 1 January of an earlier year (a station that closed, or has no
     file of that year, which no release will bring), and one where the station's rows go on after it, where the file
@@ -460,10 +463,11 @@ def split_days_a_release_completes(
         rows.filter(
             (pl.col("end_time").dt.date() == new_years_eve)
             & (
-                pl.col("window").is_in([_WINDOW_24, _WINDOW_DAY])
-                | ((pl.col("window") == _WINDOW_NIGHT) & pl.col("parameter").is_in(sorted(night_only)))
+                (pl.col("window") == _WINDOW_24)
+                | ((pl.col("window") == _WINDOW_DAY) & pl.col("value").is_not_null())
+                | (pl.col("window").is_in([_WINDOW_DAY, _WINDOW_NIGHT]) & pl.col("parameter").is_in(sorted(night_only)))
             )
-            & pl.col("parameter").is_in(measured)
+            & pl.col("parameter").is_in(measured.to_list())
         )
         .select("parameter")
         .unique()

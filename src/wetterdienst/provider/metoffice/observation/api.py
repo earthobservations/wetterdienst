@@ -109,9 +109,9 @@ _LEFT_OUT_BECAUSE = (
 
 
 # what completes the 1 January that has only the 09-21Z row ending 21:00 on 31 December, or no row (a 24 hour station,
-# an `NA` evening) (`window-not-closed`, GH-4727, GH-4741): a MIDAS Open release holds the years up to the last
-# complete one and is published once a year, so the row ending 09:00 on 1 January comes with the next one, whose date
-# the library does not know
+# the grass minimum's `NA` evening) (`window-not-closed`, GH-4727, GH-4741): a MIDAS Open release holds the years up
+# to the last complete one and is published once a year, so the row ending 09:00 on 1 January comes with the next
+# one, whose date the library does not know
 def _completed_by_release(version: str) -> str:
     return f"the next MIDAS Open release (one is published a year; the latest read, {version}, ends before that day)"
 
@@ -368,11 +368,11 @@ class MetOfficeObservationValues(TimeseriesValues):
         """Tell the 1 January of the window that the next release completes (`window-not-closed`, GH-4727).
 
         The day has the 09-21Z row ending 21:00 on 31 December and not the 21-09Z row of the year after, or has no
-        row at all (a 24 hour station, whose row ending 09:00 on 1 January is in the year after too, or an `NA`
-        evening row): the next MIDAS Open release brings the rest, so it is the day of a window that has not closed,
-        left out, and not a half window for good (`other-window-left-out`). The release comes about once a year and the
-        library does not know its date, so the warning names the release and the version read (``version``), and no
-        date.
+        row at all (a 24 hour station, whose row ending 09:00 on 1 January is in the year after too, or the grass
+        minimum, whose evening row is an `NA`): the next MIDAS Open release brings the rest, so it is the day of a
+        window that has not closed, left out, and not a half window for good (`other-window-left-out`). The release
+        comes about once a year and the library does not know its date, so the warning names the release and the
+        version read (``version``), and no date.
         """
         awaiting = awaiting.filter(pl.col("timestamp").is_between(start, end))
         for raw_column, count in awaiting.group_by("parameter").len().sort("parameter").iter_rows():

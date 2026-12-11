@@ -542,7 +542,7 @@ what the answer is missing:
   request time, and holds the years before its own; a station whose rows end earlier has no such wait) finds the
   09-21Z row ending 21:00 on 31 December, which is stamped 1 January, and not the 21-09Z row ending 09:00 on
   1 January, which only the next release holds (a 24 hour station's row ending 09:00 on 1 January is in that file too,
-  so it has no row of the day at all, and an `NA` evening row of 31 December is the same day). The day is left out and
+  so it has no row of the day at all, and the grass minimum of a 12 hour station, whose row ending 21:00 on 31 December is an `NA`, is the same day). The day is left out and
   the message says that what is missing comes with the next release (one is published about once a year; the message names the version read and no date, as the
   library does not know it), so ask again after it. A station that closed on 31 December of that year cannot be told
   from one the release merely ends at, so its day is told the same. A day with one half elsewhere is
