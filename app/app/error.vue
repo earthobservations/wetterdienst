@@ -42,7 +42,7 @@ useHead(() => blank.value
 <template>
   <!-- `app.vue`'s announcer is not drawn while this page replaces it, so a navigation of the app to a page that is none (a 404) or an error that is shown (`showError`: a 500, a 503) is announced here
        (GH-4731, GH-4738, WCAG 4.1.3). It says the title of the page, in the language of that title: the 404's is the app's own text, in the pick's tag; the title of every other error is Nuxt's own,
-       English (`500 - Internal server error | Nuxt`, set by its page), as the rest of that page. Beside the page, not in it, so that no element of the page has a `lang` of its own. -->
+       English (`<status> - <status text> | Nuxt`, set by its page), as the rest of that page. Beside the page, not in it, so that no element of the page has a `lang` of its own. -->
   <NuxtRouteAnnouncer v-if="!blank" :lang="notFound ? (localeProperties.tag as string) : 'en'" />
   <div v-if="blank" />
   <main v-else-if="notFound" class="min-h-screen grid place-content-center px-4 text-center">
