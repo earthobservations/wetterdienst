@@ -1,6 +1,6 @@
 D'Prognos weist d'Méideeg-Wiederprognos vun enger Statioun als Meteogramm. Si benotzt MOSMIX vum DWD, eng statistesch Nobeaarbechtung, déi numeresch Wiederviraussoe a Statiounsobservatioune zu kalibréierte stëndleche Prognose fir méi wéi 5.000 Plazen an Däitschland a weltwäit verbënnt.
 
-D'Diagramm huet e Feld fir Temperatur an Daupunkt, fir Wandgeschwindegkeet a Wandstéiss mat meteorologesche Windfändelcher, fir den Nidderschlag no Phas (Reen, gemëscht, Schnéi), fir d'Bewölkung no Héicht a fir de Loftdrock, mat de Wiedersymboler vum Yr iwwer de Stonnen. Dag an Nuecht si no der Lag vun der Statioun schattéiert. Wiel eng Statioun no Numm oder Nummer, oder sich eng Plaz: Gewise gëtt déi nootst Prognosestatioun bannent 50 km mat hirer Distanz.
+D'Diagramm huet e Feld fir Temperatur an Daupunkt, fir Wandgeschwindegkeet a Wandstéiss mat meteorologesche Wandfändelcher, fir den Nidderschlag no Phas (Reen, gemëscht, Schnéi), fir d'Bewölkung no Héicht a fir de Loftdrock, mat de Wiedersymboler vum Yr iwwer de Stonnen. Dag an Nuecht si no der Lag vun der Statioun schattéiert. Wiel eng Statioun no Numm oder Nummer, oder sich eng Plaz: Gewise gëtt déi nootst Prognosestatioun bannent 50 km mat hirer Distanz.
 
 ## Beispill
 

@@ -10,7 +10,7 @@ Zu Berlin (52.52 N, 13.40 E) ass [de 60-Minutten-Reen, deen all 100 Joer erëmk�
 
 ### Ass dat eng Miessung oder eng Prognos?
 
-Näischt vu béiden. D'Wäerter sinn Schätzunge vum DWD fir d'Rasterzell, déi de Punkt huet, Statistike vu vergaangem Reen. D'Toleranz ass dat, wat d'Method net weess; si ass keen Sécherheetszuschlag.
+Näischt vu béiden. D'Wäerter sinn Schätzunge vum DWD fir d'Rasterzell, déi de Punkt huet, Statistike vu vergaangem Reen. D'Toleranz ass dat, wat d'Method net weess; si ass kee Sécherheetszuschlag.
 
 ### Wéi eng Versioun benotzen ech?
 
