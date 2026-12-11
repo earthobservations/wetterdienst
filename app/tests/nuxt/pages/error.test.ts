@@ -56,6 +56,28 @@ describe('the error page', () => {
     }
   })
 
+  it('sets the language of the text on <html>, `nds` for the Low German of `de-hh`, not the app\'s code of the locale (GH-4724)', async () => {
+    const SetLocale = defineComponent({
+      setup() {
+        const { setLocale } = useI18n()
+        return { setLocale }
+      },
+      render: () => h('div'),
+    })
+    const harness = await mountSuspended(SetLocale)
+    try {
+      for (const [code, tag] of [['de', 'de'], ['de-hh', 'nds'], ['en', 'en']] as const) {
+        await (harness.vm as any).setLocale(code)
+        await nextTick()
+        await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+        await vi.waitFor(() => expect(document.documentElement.lang, code).toBe(tag))
+      }
+    }
+    finally {
+      await (harness.vm as any).setLocale('en')
+    }
+  })
+
   it('injects no script into the page: the Content Security Policy would refuse it', async () => {
     const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
 

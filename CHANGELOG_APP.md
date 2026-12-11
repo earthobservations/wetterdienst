@@ -100,6 +100,11 @@ Types of changes:
   marked `lang="en"`, and the copy button of a code block says "Copy code to clipboard" in
   English, while the header, the footer and the language of the page (`<html lang>`) stay the one
   you picked (GH-4709, GH-4716).
+- `[Docs]` The message that a page of the documentation could not be copied now comes in your
+  language (all 11), not in English, and the announcement of a new page by a screen reader is in
+  the language of its title: English on a page of the documentation, German or English on the
+  privacy policy as its text is, and your language's tag on the others (`nds` for Hamburgisch, not
+  `de-hh`). The page of a 404 also sets `<html lang>` to that tag (GH-4723, GH-4724).
 
 ## [0.64.0] - 2026-12-09
 

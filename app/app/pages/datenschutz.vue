@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { privacy as privacyDe } from '~~/i18n/privacy/de'
 import { privacy as privacyEn } from '~~/i18n/privacy/en'
+import { privacyLanguage } from '#shared/utils/title-language'
 
 const { locale } = useI18n()
 
@@ -9,7 +10,9 @@ const { locale } = useI18n()
 // the interface: German for the German locales, English for every other language.
 definePageMeta({ alias: ['/privacy'] })
 
-const policy = computed(() => (locale.value === 'de' || locale.value === 'de-hh' ? privacyDe : privacyEn))
+// (`privacyLanguage` is also what the route announcer reads the title's language from, `shared/utils/title-language.ts`)
+const language = computed(() => privacyLanguage(locale.value))
+const policy = computed(() => (language.value === 'de' ? privacyDe : privacyEn))
 
 // the title says which page this is: WCAG 2.4.2, and what a screen reader announces after a navigation
 useHead({ title: () => policy.value.title })
@@ -20,7 +23,7 @@ const operator = OPERATOR
 
 <template>
   <!-- the text is in a language of its own, which the interface may not be in (WCAG 3.1.2) -->
-  <div class="frame" :lang="policy === privacyDe ? 'de' : 'en'">
+  <div class="frame" :lang="language">
     <!-- a page of the project, as the about page is -->
     <PageHeader :title="policy.title" :lede="policy.updated" section="/about" />
     <div class="page-body" data-width="read">
