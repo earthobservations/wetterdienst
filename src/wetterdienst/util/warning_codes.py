@@ -309,8 +309,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "(UTC). A window that no clock closes is the Met Office's 1 January after the last MIDAS Open release "
         "(`metoffice/observation`): its daily temperature has the 09-21Z half ending 21:00 on 31 December and not "
         "the 21-09Z half that the next release brings (a 24 hour station has no row of the day, which the next "
-        "release brings), so it is left out, and the message names the next release (published about once a year) "
-        "and the version read, and no date.",
+        "release brings; an `NA` row ending 21:00 on 31 December is the same day), so it is left out, and the message "
+        "names the next release (published about once a year) and the version read, and no date.",
         "Ask again after the window has closed, or after the next release where the message names one. The values "
         "are not missing for good.",
         "`values` and `statistics` of `metno/frost`, `dmi/observation` and `metoffice/observation`, once for each "

@@ -417,8 +417,10 @@ def split_days_a_release_completes(
     after every row of the station (``rows``, the ones that `climatological_days` was given) is absent, or has the day
     half and not the night half, only because the release ends there, and the next release fills it. It is awaited
     for each parameter that reports up to the end of the release: whose rows include a 24 hour row ending 09:00 or a
-    row ending 21:00 on 31 December of the year before, with a value, an `NA` or a blank. A parameter with no row
-    there (a station that stopped earlier, or reports that day in neither window) is awaiting nothing; where the
+    row ending 21:00 on 31 December of the year before, with a value, an `NA` or a blank, and that has a value in
+    some row of the station (a column the station never measures is blank or `NA` throughout, and no release brings
+    it a day). A parameter with no row there (a station that stopped earlier, or reports that day in neither
+    window) is awaiting nothing; where the
     station's rows end on that evening because it closed, the release will not bring the day and the metadata cannot
     tell the two apart (a station that closed on 31 December of the release's last year is told to ask again).
 
@@ -444,8 +446,13 @@ def split_days_a_release_completes(
     if first_day <= rows.select(pl.col("end_time").max()).item():
         return days, left_out, awaiting
     new_years_eve = dt.date(release_year - 1, 12, 31)
+    measured = rows.filter(pl.col("value").is_not_null())["parameter"].unique()
     reporting = (
-        rows.filter((pl.col("end_time").dt.date() == new_years_eve) & pl.col("window").is_in([_WINDOW_24, _WINDOW_DAY]))
+        rows.filter(
+            (pl.col("end_time").dt.date() == new_years_eve)
+            & pl.col("window").is_in([_WINDOW_24, _WINDOW_DAY])
+            & pl.col("parameter").is_in(measured)
+        )
         .select("parameter")
         .unique()
         .sort("parameter")

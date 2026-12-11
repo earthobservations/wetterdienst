@@ -104,9 +104,9 @@ OTHER_WINDOW_LEFT_OUT = "other-window-left-out"
 #: marked `completeness:Incomplete` in its `quality_flags` (`returned` true); DMI serves the day, the month and the
 #: year still running the same way (GH-4087: the day left out, the month and the year marked). The Met Office's
 #: daily temperature of 1 January after the last MIDAS Open release has the 09-21Z half ending 21:00 on 31 December and
-#: not the 21-09Z half that the next release brings (a 24 hour station has no row of it at all): that day is left out
-#: and told with what completes it (`completed_by`, GH-4727, GH-4741). Not missing data: ask again once the window has
-#: closed
+#: not the 21-09Z half that the next release brings (a 24 hour station has no row of it at all, and an `NA` evening
+#: has no value): that day is left out and told with what completes it (`completed_by`, GH-4727, GH-4741). Not
+#: missing data: ask again once the window has closed
 WINDOW_NOT_CLOSED = "window-not-closed"
 
 #: the code of the one warning an estimate (`interpolate`, `summarize`) tells of the source data its walk left out

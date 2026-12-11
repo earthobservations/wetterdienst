@@ -487,7 +487,7 @@ what the answer is missing:
     leaves those out as it leaves a daily one out (`metno/frost`, `dmi/observation`). A window that no clock closes is
     counted in values for the event that completes it, in a sentence of its own: at `metoffice/observation` the
     1 January after the last MIDAS Open release has the 09-21Z half ending 21:00 on 31 December and not the 21-09Z half
-    ending 09:00 (or, at a 24 hour station, no row), which comes with the next release (about once a year), so the day is left out until then and comes
+    ending 09:00 (a 24 hour station has no row of the day and waits for its row ending 09:00), which comes with the next release (about once a year), so the day is left out until then and comes
     back with it: ask again after that release;
   - values a hard [plausibility check](../data/plausibility.md) rejected (the case of `rejected-by-plausibility`,
     counted in values and by check, a value several checks rejected counted under each): the source wrote a number

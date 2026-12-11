@@ -1116,3 +1116,12 @@ def test_an_na_evening_row_on_new_years_eve_is_the_day_that_waits_for_the_next_r
     assert days["timestamp"].unique().to_list() == [dt.datetime(2000, 12, 31, tzinfo=UTC)]
     assert half_window.is_empty()
     assert awaiting.sort("parameter").rows() == [("max_air_temp", _NEW_YEAR), ("min_air_temp", _NEW_YEAR)]
+
+
+def test_a_column_the_station_never_measures_waits_for_nothing() -> None:
+    """A column that is `NA` or blank in every row has no value the next release could bring a day of (GH-4741)."""
+    _, half_window, awaiting, _ = _split_days(
+        b"2000-12-30 09:00:00,24,DLY3208,2.0,6,NA,NA\n2000-12-31 09:00:00,24,DLY3208,3.0,6,NA,NA\n"
+    )
+    assert half_window.is_empty()
+    assert awaiting.rows() == [("max_air_temp", _NEW_YEAR)]
