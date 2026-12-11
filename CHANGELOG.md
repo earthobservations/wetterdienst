@@ -29,6 +29,11 @@ Types of changes:
   has values for the day and that they are not missing: the message says the source has no value of
   the window and there is nothing to retry, and the estimate's `source-data-left-out` says the same
   for it. `metno/frost`'s messages are unchanged (GH-4717)
+- The docs of `source-data-left-out` (REST API page) named no list for "the providers that tell the
+  first three causes"; they now say which tell each: a file let go (the providers of
+  `parameter-without-rows`), dates of another series or half a window (`metno/frost`,
+  `metoffice/observation`), a window that had not closed (`metno/frost`, `dmi/observation`)
+  (GH-4720)
 - The docs (REST API, troubleshooting and interpolation pages) said two things that were wrong:
   `step-without-resolution` of `eaufrance/hubeau` listed steps of 180 or 240 minutes that nothing
   backs (only 20 and 30 minutes were seen), and `other-window-left-out` named only `metno/frost`,

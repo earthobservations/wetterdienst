@@ -494,9 +494,11 @@ what the answer is missing:
   that the source holds, and a values request, which asks more, keeps its codes. A station is counted once whatever the
   number of causes. A station that the walk read once it was done and did not use, because it had enough nearer
   ones, is not counted, whether it came back with rows or, as a station whose file was lost does, with none, nor is one
-  it never read. Only the providers listed below tell the first three causes to the
-  walk, so an estimate without the warning is no proof that every file was read. It is told next to what the lookup of
-  the stations says, which `file-skipped` (a directory of `dwd/observation` or `dwd/derived` found empty, below) still
+  it never read. A cause is told only where the provider tells it to the walk: a file let go by the providers
+  listed under `parameter-without-rows` above (`aemet/observation` to `wsv/pegel`), dates of another series or of
+  half a window by `metno/frost` and `metoffice/observation` only, and a window that had not closed by `metno/frost`
+  and `dmi/observation` only, so an estimate without the warning is no proof that every file was read. It is told
+  next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation` or `dwd/derived` found empty, below) still
   tells without a station: the two state different facts. In Python it is a log line at level `WARNING`, and
   `recorded_warnings()` gives it after `begin_response()`, as the REST API, the command line and the MCP tools do; the
   result of `interpolate()` and `summarize()` holds no warnings.
