@@ -1827,7 +1827,7 @@
     "serverSaid": "De Server huet gesot: {message}",
     "parseFailed": "DuckDB kann dës Ufro net liesen: {message}",
     "startFailed": "DuckDB konnt net gestart ginn: {error}",
-    "providersFailed": "D'Lëscht vun den Ubidder konnt net gelies ginn. {detail} Féier d'Ufro nach eng Kéier aus, fir et nach eng Kéier ze probéieren.",
+    "providersFailed": "D'Lëscht vun den Ubidder konnt net gelies ginn ({detail}). Féier d'Ufro nach eng Kéier aus, fir et nach eng Kéier ze probéieren.",
     "requestFailed": "De Server konnt d'Wäerter vu(n) {table} net ginn. {detail}",
     "runFailed": "D'Ufro ass feelgeschloen: {message}",
     "refusal": {

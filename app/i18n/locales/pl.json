@@ -1827,7 +1827,7 @@
     "serverSaid": "Serwer odpowiedział: {message}",
     "parseFailed": "DuckDB nie potrafi odczytać tego zapytania: {message}",
     "startFailed": "Nie udało się uruchomić DuckDB: {error}",
-    "providersFailed": "Nie udało się odczytać listy dostawców. {detail} Uruchom zapytanie ponownie, aby spróbować jeszcze raz.",
+    "providersFailed": "Nie udało się odczytać listy dostawców ({detail}). Uruchom zapytanie ponownie, aby spróbować jeszcze raz.",
     "requestFailed": "Serwer nie mógł podać wartości {table}. {detail}",
     "runFailed": "Zapytanie się nie powiodło: {message}",
     "refusal": {

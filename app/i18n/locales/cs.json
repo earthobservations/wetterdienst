@@ -1827,7 +1827,7 @@
     "serverSaid": "Server odpověděl: {message}",
     "parseFailed": "DuckDB tento dotaz nedokáže přečíst: {message}",
     "startFailed": "DuckDB se nepodařilo spustit: {error}",
-    "providersFailed": "Seznam poskytovatelů se nepodařilo načíst. {detail} Spusť dotaz znovu, aby se to zkusilo ještě jednou.",
+    "providersFailed": "Seznam poskytovatelů se nepodařilo načíst ({detail}). Spusť dotaz znovu, aby se to zkusilo ještě jednou.",
     "requestFailed": "Server nemohl dát hodnoty {table}. {detail}",
     "runFailed": "Dotaz selhal: {message}",
     "refusal": {

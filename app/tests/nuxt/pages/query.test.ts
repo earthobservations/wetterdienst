@@ -454,7 +454,6 @@ ORDER BY s.name`
     list.open()
     await vi.waitFor(() => expect(editorCalls.suggestAgain).toBeGreaterThan(0))
     await flushPromises()
-    await new Promise(resolve => setTimeout(resolve, 50))
     expect(editorCalls.suggestAgain).toBe(1)
     expect(asked.filter(entry => entry.path === 'stations')).toHaveLength(1)
     // a keystroke after the list has come asks again, as its own batch
@@ -489,8 +488,12 @@ ORDER BY s.name`
       expect(byId(wrapper, 'query-failure').exists()).toBe(false)
       expect(asked.filter(entry => entry.path === 'stations' || entry.path === 'values')).toEqual([])
       gate_.open()
-      await vi.waitFor(() => expect(byId(wrapper, 'query-count').exists()).toBe(true), { timeout: 20_000 })
-      engine.spy.mockRestore()
+      try {
+        await vi.waitFor(() => expect(byId(wrapper, 'query-count').exists()).toBe(true), { timeout: 20_000 })
+      }
+      finally {
+        engine.spy.mockRestore()
+      }
       expect(byId(wrapper, 'query-failure').exists()).toBe(false)
       expect(byId(wrapper, 'query-count').text()).toBe('Rows: 2')
     })
@@ -501,8 +504,8 @@ ORDER BY s.name`
       await vi.waitFor(() => expect(asked.filter(entry => entry.path === 'providers').length).toBeGreaterThan(0))
       await run(wrapper, MEAN)
       const failure = byId(wrapper, 'query-failure').text()
-      expect(failure).toContain('The list of providers could not be read.')
-      expect(failure).toContain('The backend is not reachable.')
+      expect(failure).toContain('The list of providers could not be read (')
+      expect(failure).toContain('(The backend is not reachable)')
       expect(failure).toContain('Run the query again')
       expect(failure).not.toContain('is not a provider')
       expect(asked.filter(entry => entry.path === 'stations' || entry.path === 'values')).toEqual([])

@@ -37,14 +37,14 @@ export function useQueryCatalog() {
   const { data: providers, status, error, refresh } = useProviders()
   const catalog = ref<QueryCatalog>({})
 
-  // synchronously, so that whoever waited for the answer (`ensureProviders`) finds the catalogue made when it goes on
-  watch(providers, (answer) => {
+  function applyProviders(answer: typeof providers.value) {
     // the datasets that were read stay where the networks are the same
     const next = catalogOf(answer?.providers)
     for (const [key, network] of Object.entries(next))
       network.datasets = catalog.value[key]?.datasets ?? null
     catalog.value = next
-  }, { immediate: true, flush: 'sync' })
+  }
+  watch(providers, applyProviders, { immediate: true })
 
   /**
    * Waits for the list of providers, which the catalogue is made from (GH-4721): a query is read against the networks in it, so one
@@ -66,7 +66,9 @@ export function useQueryCatalog() {
       })
     }
     if (status.value === 'error' || !providers.value)
-      throw new ProvidersUnavailableError(describeFetchError(error.value))
+      throw new ProvidersUnavailableError(error.value ? describeFetchError(error.value) : 'No answer came.')
+    // the watcher has its turn after this one: the catalogue is made here, so that the run reads it
+    applyProviders(providers.value)
   }
 
   /** Reads the datasets of a network, once; a failure is forgotten, so that the next ask tries again */

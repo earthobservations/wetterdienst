@@ -92,23 +92,28 @@ const tablesOpen = ref(false)
 
 const model = computed<CompletionModel>(() => ({ catalog: catalog.value, stations: stationsOf }))
 
-let needsUnder = 0
-let arrived = false
+/** The needs under way, by what they ask for: how many are waiting for it, and whether any of the reads came (GH-4722) */
+const needsUnder = new Map<string, { waiting: number, arrived: boolean }>()
 
 /** The suggestions at the cursor lacked the datasets or the stations of a network: read them and ask again */
 async function onNeed(needs: Suggestions['needs'], explicit = false) {
   // every keystroke made while a list loads is a need that waits for the same request: the suggestions are asked for again once, when
-  // the last of them has settled (GH-4722), not once for each, which would restart the completion and merge the lists as often
-  needsUnder++
+  // the last of them has settled (GH-4722), not once for each, which would restart the completion and merge the lists as often. Needs for
+  // other reads are no part of the batch: what is ready is not held back by a list that is slow
+  const key = JSON.stringify(needs)
+  const batch = needsUnder.get(key) ?? { waiting: 0, arrived: false }
+  needsUnder.set(key, batch)
+  batch.waiting++
   try {
     if (await ensureForSuggestions(needs, explicit))
-      arrived = true
+      batch.arrived = true
   }
   finally {
-    needsUnder--
-    if (!needsUnder && arrived) {
-      arrived = false
-      editor.value?.suggestAgain()
+    batch.waiting--
+    if (!batch.waiting) {
+      needsUnder.delete(key)
+      if (batch.arrived)
+        editor.value?.suggestAgain()
     }
   }
 }
@@ -145,7 +150,7 @@ function describeFailure(value: Failure): string {
     case 'start':
       return t('queryPage.startFailed', { error: value.message })
     case 'providers':
-      return t('queryPage.providersFailed', { detail: value.message })
+      return t('queryPage.providersFailed', { detail: value.message.replace(/[.\s]+$/, '') })
     case 'request':
       return t('queryPage.requestFailed', { table: value.table, detail: describeRequestError(value.error, t) })
     case 'run':
