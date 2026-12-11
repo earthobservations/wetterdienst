@@ -85,6 +85,85 @@ describe('the error page', () => {
     }
   })
 
+  // `app.vue` sets `<html lang>` and is replaced by this page, so a 500 or a 503, which Nuxt's page draws in the pick's language, needs it as much as the 404 does (GH-4730)
+  it.each([500, 503])('sets the language of the text on <html> for a %i as well', async (statusCode) => {
+    const SetLocale = defineComponent({
+      setup() {
+        const { setLocale } = useI18n()
+        return { setLocale }
+      },
+      render: () => h('div'),
+    })
+    const harness = await mountSuspended(SetLocale)
+    try {
+      await (harness.vm as any).setLocale('de-hh')
+      await nextTick()
+      const page = await mountSuspended(ErrorPage, { props: { error: { ...serverError, statusCode } as never } })
+      try {
+        await vi.waitFor(() => expect(document.documentElement.lang).toBe('nds'))
+      }
+      finally {
+        page.unmount()
+      }
+    }
+    finally {
+      harness.unmount()
+      await (harness.vm as any).setLocale('en')
+    }
+  })
+
+  it('sets no language on <html> where the page is framed by another origin outside the widget: it draws nothing', async () => {
+    framed.blank = true
+    document.documentElement.lang = 'xx'
+    const page = await mountSuspended(ErrorPage, { props: { error: serverError as never } })
+    try {
+      await nextTick()
+      expect(document.documentElement.lang).toBe('xx')
+    }
+    finally {
+      page.unmount()
+      document.documentElement.removeAttribute('lang')
+    }
+  })
+
+  // `app.vue`'s announcer is not drawn while this page replaces it, so a navigation of the app to a 404 would be told to nobody (GH-4731)
+  it('has the route announcer of the app in a 404, in the tag of the language of the text, and none in another error or where it is blank', async () => {
+    const SetLocale = defineComponent({
+      setup() {
+        const { setLocale } = useI18n()
+        return { setLocale }
+      },
+      render: () => h('div'),
+    })
+    const harness = await mountSuspended(SetLocale)
+    try {
+      await (harness.vm as any).setLocale('de-hh')
+      await nextTick()
+      const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+      try {
+        const root = wrapper.find('.nuxt-route-announcer')
+        expect(root.exists()).toBe(true)
+        expect(root.attributes('lang')).toBe('nds')
+        // beside the page: no element of it carries a language of its own
+        expect(wrapper.find('main [lang]').exists()).toBe(false)
+        expect(wrapper.find('main').attributes('lang')).toBeUndefined()
+        // the title of the page is what it says
+        await vi.waitFor(() => expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe(document.title))
+        expect(document.title).toContain('Siet nich funnen')
+      }
+      finally {
+        wrapper.unmount()
+      }
+    }
+    finally {
+      harness.unmount()
+      await (harness.vm as any).setLocale('en')
+    }
+    expect((await mountSuspended(ErrorPage, { props: { error: serverError as never } })).find('.nuxt-route-announcer').exists()).toBe(false)
+    framed.blank = true
+    expect((await mountSuspended(ErrorPage, { props: { error: notFound as never } })).find('.nuxt-route-announcer').exists()).toBe(false)
+  })
+
   it('injects no script into the page: the Content Security Policy would refuse it', async () => {
     const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
 

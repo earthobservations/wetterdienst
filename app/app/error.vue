@@ -29,13 +29,21 @@ onMounted(() => {
   canGoBack.value = fromApp && window.history.length > 1
 })
 
-useHead(() => notFound.value && !blank.value
-  // the tag of the language of the text (`nds` for `de-hh`, which is Low German), as `app.vue` sets it, not the app's code of the locale
-  ? { htmlAttrs: { lang: localeProperties.value.tag as string }, title: `${t('notFound.title')} - Wetterdienst` }
-  : {})
+// `app.vue` sets `<html lang>`, and this page replaces it for every error that is drawn, so it is set here for every one of them, not only the 404 (GH-4730): the text
+// of Nuxt's own page is in the pick's language too. The tag of the language of the text (`nds` for `de-hh`, which is Low German), not the app's code of the locale.
+// The title is the 404's own: Nuxt's page sets its own.
+useHead(() => blank.value
+  ? {}
+  : {
+      htmlAttrs: { lang: localeProperties.value.tag as string },
+      ...(notFound.value ? { title: `${t('notFound.title')} - Wetterdienst` } : {}),
+    })
 </script>
 
 <template>
+  <!-- `app.vue`'s announcer is not drawn while this page replaces it, so a navigation of the app to an address that is no page is announced here (GH-4731, WCAG 4.1.3), in
+       the language of the 404's title, which is the page's (its catalogue). Beside the page, not in it, so that no element of the page has a `lang` of its own. -->
+  <NuxtRouteAnnouncer v-if="notFound && !blank" :lang="localeProperties.tag as string" />
   <div v-if="blank" />
   <main v-else-if="notFound" class="min-h-screen grid place-content-center px-4 text-center">
     <div class="max-w-lg">
