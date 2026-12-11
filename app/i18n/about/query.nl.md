@@ -1,6 +1,6 @@
 De pagina Zoekopdracht voert SQL uit over de gegevens van elke aanbieder, in je browser, met DuckDB. Schrijf een `SELECT` over tabellen die `wetterdienst` heten, dan de aanbieder, het netwerk en de tabel: `wetterdienst.dwd.observation.stations` zijn de stations van een netwerk, en `wetterdienst.dwd.observation.daily.climate_summary` is een dataset met een kolom voor elke parameter. Voeg `.long` toe voor een rij per waarde, met zijn kwaliteitsvlaggen. Tijden zijn in UTC.
 
-De pagina leest uit de zoekopdracht welke stations, parameters en data ze noemt, vraagt de server precies daarom met dezelfde verzoeken als de Verkenner doet, en voert de rest (joins, groepen, berekeningen) in de browser uit. Het resultaat is een tabel, een grafiek of de statistieken van de kolommen, en wordt gedownload als CSV.
+De pagina leest uit de zoekopdracht welke stations, parameters en datums ze noemt, vraagt precies die bij de server op met dezelfde verzoeken als de Verkenner doet, en voert de rest (joins, groepen, berekeningen) in de browser uit. Het resultaat is een tabel, een grafiek of de statistieken van de kolommen, en wordt gedownload als CSV.
 
 ## Voorbeeld
 
@@ -25,7 +25,7 @@ Een zoekopdracht moet zeggen welke stations ze wil, met hun id, naam, regio of e
 
 ### Wordt mijn SQL naar de server gestuurd?
 
-Nee. Alleen de verzoeken van het plan worden verstuurd: welke stations, parameters en data de zoekopdracht noemt.
+Nee. Alleen de verzoeken van het plan worden verstuurd: welke stations, parameters en datums de zoekopdracht noemt.
 
 ### Wat kan de zoekopdracht niet?
 
