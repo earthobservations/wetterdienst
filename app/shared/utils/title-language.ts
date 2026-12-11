@@ -6,6 +6,9 @@
 /** The path of a page of the documentation (`/docs`, `/docs/usage/python-api`): English whatever the language of the page around it */
 const DOCS_PATH = /^\/docs(?:\/|$)/
 
+/** The page of a provider (`/providers/dwd`, not the list at `/providers`): its title is the provider's English name (`pages/providers/[provider].vue`) */
+const PROVIDER_PATH = /^\/providers\/[^/]+/
+
 /** The privacy policy, at `/datenschutz` and its alias `/privacy` */
 const PRIVACY_PATHS = ['/datenschutz', '/privacy']
 
@@ -26,10 +29,10 @@ export function privacyLanguage(code: string): 'de' | 'en' {
  * @param path The path of the page without the prefix of its language (`usePagePath`)
  * @param code The code of the locale of the page around it
  * @param tag The language tag of that locale (`localeProperties.tag`: `nds` for `de-hh`)
- * @returns `en` on a page of the documentation, the policy's language on the privacy policy, else the locale's own tag
+ * @returns `en` on a page of the documentation and of a provider, the policy's language on the privacy policy, else the locale's own tag
  */
 export function titleLanguage(path: string, code: string, tag: string): string {
-  if (DOCS_PATH.test(path))
+  if (DOCS_PATH.test(path) || PROVIDER_PATH.test(path))
     return 'en'
   if (PRIVACY_PATHS.includes(path.replace(/\/$/, '')))
     return privacyLanguage(code)

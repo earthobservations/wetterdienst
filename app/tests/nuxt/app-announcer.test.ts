@@ -19,13 +19,15 @@ describe('the route announcer', { timeout: 20_000 }, () => {
 
   it('is in the language of the page on a page that follows it, which is the tag of the text and not the code of the locale', async () => {
     await useNuxtApp().$i18n.setLocale('de-hh')
+    let wrapper: Awaited<ReturnType<typeof mountSuspended>> | undefined
     try {
-      const wrapper = await mountSuspended(App, { route: '/de-hh/glossary' })
+      wrapper = await mountSuspended(App, { route: '/de-hh/glossary' })
 
       // `de-hh` is Low German
-      await eventually(() => expect(languageOfRegion(wrapper)).toBe('nds'))
+      await eventually(() => expect(languageOfRegion(wrapper!)).toBe('nds'))
     }
     finally {
+      wrapper?.unmount()
       await useNuxtApp().$i18n.setLocale('en')
     }
   })

@@ -69,8 +69,10 @@ describe('the error page', () => {
       for (const [code, tag] of [['de', 'de'], ['de-hh', 'nds'], ['en', 'en']] as const) {
         await (harness.vm as any).setLocale(code)
         await nextTick()
-        await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+        const page = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
         await vi.waitFor(() => expect(document.documentElement.lang, code).toBe(tag))
+        // the head entry of a page goes with the page
+        page.unmount()
       }
     }
     finally {

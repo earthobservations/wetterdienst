@@ -66,17 +66,33 @@ test.describe('the route announcer', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'nds')
     // the title is English in the page that is in the pick's language, and so is its announcement
     await expect.poll(async () => (await announcement(page)).text).toContain(await page.title())
-    expect(await announcement(page)).toEqual({ language: 'en', text: await page.title() })
+    const docsTitle = await page.title()
+    expect(await announcement(page)).toEqual({ language: 'en', text: docsTitle })
+
+    // what the live region says is read in the language it has when its text changes, so the language is recorded at each change of the text: it must not lag behind
+    await page.evaluate(() => {
+      const root = document.querySelector('.nuxt-route-announcer')!
+      const region = root.querySelector('[aria-live]')!
+      const seen: Array<{ text: string, lang: string | null }> = []
+      ;(window as unknown as { announced: typeof seen }).announced = seen
+      new MutationObserver(() => seen.push({ text: region.textContent ?? '', lang: root.getAttribute('lang') })).observe(region, { childList: true, characterData: true, subtree: true })
+    })
+    const announced = () => page.evaluate(() => (window as unknown as { announced: Array<{ text: string, lang: string | null }> }).announced)
 
     // a navigation within the app to a page of the pick's language: the title is that language's, and so is the announcement (the tag `nds`, not the code `de-hh`)
     await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/de-hh/glossary'))
     await expect(page).toHaveTitle(`${messages('de-hh').glossary.title} - Wetterdienst`)
     await expect.poll(async () => (await announcement(page)).text).toBe(`${messages('de-hh').glossary.title} - Wetterdienst`)
     expect((await announcement(page)).language).toBe('nds')
+    expect((await announced()).filter(entry => entry.text.startsWith(messages('de-hh').glossary.title)).map(entry => entry.lang)).toEqual(['nds'])
 
     // and back: the documentation's is English again
     await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/docs/usage/python-api'))
-    await expect.poll(async () => (await announcement(page)).language).toBe('en')
+    // (the language is the new page's the moment the navigation is confirmed, and the text follows with the title: the language never trails the text)
+    await expect.poll(async () => (await announcement(page)).text).toBe(docsTitle)
+    expect((await announcement(page)).language).toBe('en')
+    const heard = await announced()
+    expect(heard.map(entry => entry.lang), JSON.stringify(heard)).toEqual(['nds', 'en'])
   })
 
   test('says the title of the privacy policy in the language of the policy, which is German for the German languages and English for the others', async ({ page, context, baseURL }) => {
