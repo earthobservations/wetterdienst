@@ -245,26 +245,27 @@ describe('the error page', () => {
       expect(document.title).toBe(title)
     }
     finally {
-      // what the test found, so that a failure above leaves the head as it was
+      // what the test found, so that a failure above leaves the head as it was: the page is taken down first, which renders the head again
+      wrapper.unmount()
       state.paused = paused
       state.render?.()
       document.title = titleBefore
-      wrapper.unmount()
     }
   })
 
-  // a page that is loaded has its title in the head from the start and the browser reads it as the page opens: the region holds it from the start, it is no change to announce
-  it('holds the title from the start on a page that is loaded (it is being hydrated), and does not wait for a change', async () => {
+  // an error that is shown while a page is still being hydrated (a fatal one of the page): the title of that page is the document's as the error page is set up, and is never said
+  it('says its own title, never the one of the page that was being hydrated', async () => {
     const nuxtApp = useNuxtApp()
     const hydrating = nuxtApp.isHydrating
+    const titleBefore = document.title
     nuxtApp.isHydrating = true
+    document.title = 'Glossar - Wetterdienst'
     try {
       const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
       try {
-        // at once, with no tick for the head to settle in
-        const text = wrapper.find('.nuxt-route-announcer [aria-live]').text()
-        expect(text).not.toBe('')
-        expect(text).toBe(document.title.trim())
+        const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+        expect(region().text()).not.toContain('Glossar')
+        await vi.waitFor(() => expect(region().text()).toBe('Page not found - Wetterdienst'))
       }
       finally {
         wrapper.unmount()
@@ -272,6 +273,7 @@ describe('the error page', () => {
     }
     finally {
       nuxtApp.isHydrating = hydrating
+      document.title = titleBefore
     }
   })
 

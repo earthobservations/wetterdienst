@@ -243,7 +243,7 @@ test.describe('a 404 of the documentation', () => {
     expect((await announcement(page)).language).toBe('nds')
     expect(await page.locator('.nuxt-route-announcer').count()).toBe(1)
 
-    // It is inserted when the head holds the title of the error page: it never held the title of the page that was left (GH-4742)
+    // It never held the title of the page that was left, and it says the title of the error page once the head holds it (GH-4742)
     const heard = await newAnnouncements(page)
     expect(heard.map(entry => entry.text)).not.toContain(`${messages('de-hh').glossary.title} - Wetterdienst`)
     expect(heard.filter(entry => entry.text !== '')).toEqual([{ text: `${messages('de-hh').notFound.title} - Wetterdienst`, lang: 'nds' }])

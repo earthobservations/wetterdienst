@@ -49,6 +49,9 @@ export function newAnnouncements(page: Page): Promise<AnnouncerChange[]> {
   return page.evaluate(() => {
     const window_ = window as unknown as { newAnnouncers: AnnouncerChange[], stopAnnouncers?: () => void }
     window_.stopAnnouncers?.()
+    // a navigation that is a load of the page (a path the router does not know in production) takes the recording with it
+    if (!window_.newAnnouncers)
+      throw new Error('the recording is gone: the page was loaded again after it began')
     return window_.newAnnouncers
   })
 }

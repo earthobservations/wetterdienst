@@ -32,18 +32,25 @@ onMounted(() => {
 // What the announcer says: the title of this page, once the head holds it (GH-4742). `NuxtRouteAnnouncer` says the title of the document that its shared state last read,
 // and while `app.vue` is replaced by this page it is still mounted and holds the title of the page that was left (`Glossar - Wetterdienst`), which the announcer of this page
 // took over and showed under its own language until the head had rendered this page's title. So the announcer is drawn at once, empty (a live region that is there before its
-// text is what a screen reader tells a change of), and says nothing of its own: the text is given to it (the slot) once the page is mounted, when the old page is gone and the head
-// has no change waiting, which is when `document.title` is the title of this page; and again whenever the head has rendered another title (an error that follows another with a
-// title of its own; the same title is not said again, as for every page). The head renders on every push, so it is a head that has been paused (a navigation of the app that has
-// not finished) that has a change waiting, and the render that ends the wait is the hook.
-// A page that is loaded (the server's, taken over by the browser) has its title in the head from the start, and a screen reader reads that title as the page is opened, so the
-// region holds it from the start and says nothing more: it is no change of the page to announce.
-const announced = ref(import.meta.client && useNuxtApp().isHydrating ? document.title.trim() : '')
+// text is what a screen reader tells a change of; and the server's page, which has none, is the same as the browser's first one), and says nothing of its own: the text is given
+// to it (the slot) once the page is mounted, when the old page is gone and the head has no change waiting, which is when `document.title` is the title of this page, together
+// with the language it is read in (the two change as one); and again whenever the head has rendered another title (an error that follows another with a title of its own). A
+// title that has been said is not said again, as for every page.
+const language = computed(() => notFound.value ? localeProperties.value.tag as string : 'en')
+const announced = ref('')
+const announcedLanguage = ref(language.value)
+let said = ''
 const head = injectHead()
 onMounted(() => {
   const say = () => {
-    if (!head.dirty)
-      announced.value = document.title.trim()
+    if (head.dirty)
+      return
+    const title = document.title.trim()
+    if (title === said)
+      return
+    said = title
+    announcedLanguage.value = language.value
+    announced.value = title
   }
   const stop = head.hooks?.hook('dom:rendered', say)
   onScopeDispose(() => stop?.())
@@ -65,7 +72,7 @@ useHead(() => blank.value
   <!-- `app.vue`'s announcer is not drawn while this page replaces it, so a navigation of the app to a page that is none (a 404) or an error that is shown (`showError`: a 500, a 503) is announced here
        (GH-4731, GH-4738, WCAG 4.1.3). It says the title of the page, in the language of that title: the 404's is the app's own text, in the pick's tag; the title of every other error is Nuxt's own,
        English (`<status> - <status text> | Nuxt`, set by its page), as the rest of that page. Beside the page, not in it, so that no element of the page has a `lang` of its own. -->
-  <NuxtRouteAnnouncer v-if="!blank" :lang="notFound ? (localeProperties.tag as string) : 'en'">
+  <NuxtRouteAnnouncer v-if="!blank" :lang="announcedLanguage">
     {{ announced }}
   </NuxtRouteAnnouncer>
   <div v-if="blank" />

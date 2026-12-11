@@ -50,9 +50,9 @@ test.describe('an error that is shown by the app', () => {
       // the page says the same: English, as the announcer
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 
-      // The announcer of the error page is inserted when the head holds the title of the error page, not before: it was inserted holding the title of the page that was left
-      // (`Glossar - Wetterdienst`) under the language of the error page, which a screen reader that reads a region at its insertion would read in the wrong voice (GH-4742).
-      // Nothing it ever held but the title of the error page, and never under another language than its own.
+      // The announcer of the error page was inserted holding the title of the page that was left (`Glossar - Wetterdienst`) under the language of the error page, which a screen
+      // reader that reads a region at its insertion would read in the wrong voice (GH-4742). Now it holds nothing but the title of the error page, once the head has it, and
+      // never under another language than its own.
       const heard = await newAnnouncements(page)
       expect(heard.map(entry => entry.text)).not.toContain(`${messages('de-hh').glossary.title} - Wetterdienst`)
       expect(heard.filter(entry => entry.text !== '')).toEqual([{ text: title, lang: 'en' }])
@@ -60,4 +60,20 @@ test.describe('an error that is shown by the app', () => {
       expect(heard[0]).toEqual({ text: '', lang: 'en' })
     })
   }
+
+  // a page that is loaded: the server's region is empty as the browser's first render is, so there is nothing to take over wrongly, and the title is said once the head holds it (GH-4742)
+  test('a 404 that is loaded is taken over without a mismatch and says its title', async ({ page, context, baseURL }) => {
+    const warnings: string[] = []
+    page.on('console', (message) => {
+      if (/hydration/i.test(message.text()))
+        warnings.push(message.text())
+    })
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de-hh', url: baseURL! }])
+    await page.goto('/docs/typo')
+    await expect(page.getByRole('heading', { level: 1, name: messages('de-hh').notFound.title })).toBeVisible()
+    await expect(page.locator('.nuxt-route-announcer')).toHaveAttribute('lang', 'nds')
+    await expect.poll(async () => (await page.locator('.nuxt-route-announcer [aria-live]').textContent())?.trim()).toBe(`${messages('de-hh').notFound.title} - Wetterdienst`)
+    expect(warnings).toEqual([])
+  })
 })
