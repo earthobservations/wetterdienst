@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { LANGUAGE_COOKIE } from '../../shared/utils/locales'
 import { mockBackend } from './accessibility/mock-backend'
+import { newAnnouncements, recordNewAnnouncers } from './announcer-recording'
 import { gotoWaitsForHydration } from './hydration'
 
 // An error that the app shows by `showError` after a navigation of the app (a 500, a 503) replaces `app.vue` with `error.vue`, and with it the route announcer `app.vue` draws,
@@ -25,6 +26,8 @@ test.describe('an error that is shown by the app', () => {
       // the announcer of the page that is on the screen is the one that is replaced
       expect(await page.locator('.nuxt-route-announcer').count()).toBe(1)
 
+      // from here on every announcer that is drawn is recorded, with the text and language it holds at each change (GH-4742)
+      await recordNewAnnouncers(page)
       // `showError` as a page of the app calls it: the error is told to the app and held in its payload, and the router is not asked to go anywhere
       await page.evaluate((code) => {
         const app = (window as unknown as { useNuxtApp: () => { callHook: (name: string, error: unknown) => Promise<void>, payload: { error?: unknown } } }).useNuxtApp()
@@ -46,6 +49,15 @@ test.describe('an error that is shown by the app', () => {
       }).toEqual({ language: 'en', text: title })
       // the page says the same: English, as the announcer
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+
+      // The announcer of the error page is inserted when the head holds the title of the error page, not before: it was inserted holding the title of the page that was left
+      // (`Glossar - Wetterdienst`) under the language of the error page, which a screen reader that reads a region at its insertion would read in the wrong voice (GH-4742).
+      // Nothing it ever held but the title of the error page, and never under another language than its own.
+      const heard = await newAnnouncements(page)
+      expect(heard.map(entry => entry.text)).not.toContain(`${messages('de-hh').glossary.title} - Wetterdienst`)
+      expect(heard.filter(entry => entry.text !== '')).toEqual([{ text: title, lang: 'en' }])
+      // and it is in the page before it says it: its text is a change of a region that is there, not its content when it is inserted
+      expect(heard[0]).toEqual({ text: '', lang: 'en' })
     })
   }
 })

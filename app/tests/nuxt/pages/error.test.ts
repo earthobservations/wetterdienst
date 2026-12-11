@@ -222,6 +222,33 @@ describe('the error page', () => {
     }
   })
 
+  // the page that is left holds the head while this page replaces it, and its title must not be said under this page's language (GH-4742)
+  it.each([404, 500])('says nothing in a %i while the head holds a change that is not rendered, and its title when it has rendered it', async (statusCode) => {
+    const state = (useNuxtApp() as unknown as { '~head': { paused: boolean, render?: () => unknown } })['~head']
+    document.title = 'Glossar - Wetterdienst'
+    // a head that is paused, as in a navigation that has not finished: the entries of the page are pushed and not rendered
+    state.paused = true
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: { ...serverError, statusCode, statusMessage: 'Service problem' } as never } })
+    try {
+      await nextTick()
+      await nextTick()
+      const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+      expect(region().exists()).toBe(true)
+      expect(document.title).toBe('Glossar - Wetterdienst')
+      expect(region().text()).toBe('')
+
+      state.paused = false
+      state.render?.()
+      const title = statusCode === 404 ? 'Page not found - Wetterdienst' : '500 - Service problem | Nuxt'
+      await vi.waitFor(() => expect(region().text()).toBe(title))
+      expect(document.title).toBe(title)
+    }
+    finally {
+      state.paused = false
+      wrapper.unmount()
+    }
+  })
+
   it('injects no script into the page: the Content Security Policy would refuse it', async () => {
     const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
 

@@ -29,6 +29,25 @@ onMounted(() => {
   canGoBack.value = fromApp && window.history.length > 1
 })
 
+// What the announcer says: the title of this page, once the head holds it (GH-4742). `NuxtRouteAnnouncer` says the title of the document that its shared state last read,
+// and while `app.vue` is replaced by this page it is still mounted and holds the title of the page that was left (`Glossar - Wetterdienst`), which the announcer of this page
+// took over and showed under its own language until the head had rendered this page's title. So the announcer is drawn at once, empty (a live region that is there before its
+// text is what a screen reader tells a change of), and says nothing of its own: the text is given to it (the slot) once the page is mounted, when the old page is gone and the head
+// has no change waiting, which is when `document.title` is the title of this page; and again whenever the head has rendered another one (the next error). The head renders on every
+// push, so it is a head that has been paused (a navigation of the app that has not finished) that has a change waiting, and the render that ends the wait is the hook.
+const announced = ref('')
+const head = injectHead()
+onMounted(() => {
+  const say = () => {
+    if (!head.dirty)
+      announced.value = document.title
+  }
+  const stop = head.hooks?.hook('dom:rendered', say)
+  onScopeDispose(() => stop?.())
+  // after the render that has put the empty region into the page, so that its text is a change of it
+  void nextTick(say)
+})
+
 // `app.vue` sets `<html lang>` and this page replaces it, so it is set here for every error that is drawn, not only the 404 (GH-4730, WCAG 3.1.1): the 404 is the app's own
 // text, in the tag of the pick (`nds` for `de-hh`, which is Low German, not the app's code of the locale); every other error is Nuxt's page, whose text is English (its
 // status text, its description, the message of the error), so it says so, and the title is its own.
@@ -43,7 +62,9 @@ useHead(() => blank.value
   <!-- `app.vue`'s announcer is not drawn while this page replaces it, so a navigation of the app to a page that is none (a 404) or an error that is shown (`showError`: a 500, a 503) is announced here
        (GH-4731, GH-4738, WCAG 4.1.3). It says the title of the page, in the language of that title: the 404's is the app's own text, in the pick's tag; the title of every other error is Nuxt's own,
        English (`<status> - <status text> | Nuxt`, set by its page), as the rest of that page. Beside the page, not in it, so that no element of the page has a `lang` of its own. -->
-  <NuxtRouteAnnouncer v-if="!blank" :lang="notFound ? (localeProperties.tag as string) : 'en'" />
+  <NuxtRouteAnnouncer v-if="!blank" :lang="notFound ? (localeProperties.tag as string) : 'en'">
+    {{ announced }}
+  </NuxtRouteAnnouncer>
   <div v-if="blank" />
   <main v-else-if="notFound" class="min-h-screen grid place-content-center px-4 text-center">
     <div class="max-w-lg">

@@ -1,0 +1,42 @@
+import type { Page } from '@playwright/test'
+
+/** What the live region of an announcer that was drawn after the recording began held, and the language its root had, when the document changed */
+export interface AnnouncerChange { text: string, lang: string | null }
+
+/**
+ * Records every text and `lang` that a route announcer which is not on the page yet holds, from the moment of the call (GH-4742). A screen reader that reads a live region
+ * at its insertion reads what it holds then, in the language it has then, so the record is made at every change of the document, not of the region alone: the region is
+ * not there yet when the error page replaces `app.vue`, which is what is looked at. The announcer that is on the page when the recording begins is the page that is left,
+ * and says its own title; it is not recorded. Each announcer is recorded when it is inserted, with its first text, and at each change after it.
+ *
+ * @param page The page that is open, before the error is shown
+ */
+export async function recordNewAnnouncers(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const before = new Set(document.querySelectorAll('.nuxt-route-announcer'))
+    const seen: AnnouncerChange[] = []
+    ;(window as unknown as { newAnnouncers: AnnouncerChange[] }).newAnnouncers = seen
+    let last = ''
+    const note = () => {
+      for (const root of document.querySelectorAll('.nuxt-route-announcer')) {
+        if (before.has(root))
+          continue
+        const change = { text: root.querySelector('[aria-live]')?.textContent ?? '', lang: root.getAttribute('lang') }
+        const key = JSON.stringify(change)
+        // the same state twice is one change (a mutation of something else of the document)
+        if (key !== last) {
+          last = key
+          seen.push(change)
+        }
+      }
+    }
+    new MutationObserver(note).observe(document, { childList: true, characterData: true, attributes: true, subtree: true })
+  })
+}
+
+/**
+ * What the announcers drawn since `recordNewAnnouncers` held, in order
+ *
+ * @param page The page that is open
+ */
+export const newAnnouncements = (page: Page): Promise<AnnouncerChange[]> => page.evaluate(() => (window as unknown as { newAnnouncers: AnnouncerChange[] }).newAnnouncers)
