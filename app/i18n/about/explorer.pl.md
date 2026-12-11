@@ -14,7 +14,7 @@ Interpolacja szacuje wartości punktu na podstawie stacji wokół niego. Podsumo
 
 ### Czy jest limit tego, co mogę odczytać?
 
-Eksplorator podlega limitom API REST: odpowiedź ma domyślnie najwyżej 500 000 wierszy, a pobieranie CSV przesyła strumieniowo do 10 000 000. Jeśli wybór jest większy, Eksplorator zaczyna od najnowszego okna, które się mieści, i mówi o tym; wpisane przez ciebie daty zostają zachowane. Zobacz [Duże ilości danych](/docs/web-app/explorer#large-selections).
+Eksplorator podlega limitom REST API: odpowiedź ma domyślnie najwyżej 500 000 wierszy, a pobieranie CSV przesyła strumieniowo do 10 000 000. Jeśli wybór jest większy, Eksplorator zaczyna od najnowszego okna, które się mieści, i mówi o tym; wpisane przez ciebie daty zostają zachowane. Zobacz [Duże ilości danych](/docs/web-app/explorer#large-selections).
 
 ### Czy przelicza jednostki?
 
