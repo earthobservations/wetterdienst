@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LOCALES } from '../../shared/utils/locales'
-import { privacyLanguage, titleLanguage } from '../../shared/utils/title-language'
+import { announcedTitleLanguage, privacyLanguage, titleLanguage } from '../../shared/utils/title-language'
 
 // The language of a page's title (GH-4724), which the route announcer is told: the page's own language except where the page is in another one.
 
@@ -41,5 +41,27 @@ describe('the language of the title', () => {
     expect(privacyLanguage('de')).toBe('de')
     expect(privacyLanguage('de-hh')).toBe('de')
     expect(LOCALES.filter(locale => privacyLanguage(locale.code) === 'en').map(locale => locale.code)).toEqual(['en', 'fr', 'es', 'it', 'pl', 'nl', 'cs', 'da', 'lb'])
+  })
+})
+
+describe('the language the announcer reads a title in (GH-4729)', () => {
+  it('is what the page said of its title where it said it for this path, whether or not the path has the prefix of a language', () => {
+    expect(announcedTitleLanguage('/de-hh/providers/dwd', { path: '/de-hh/providers/dwd', language: 'en' }, 'de-hh', 'nds')).toBe('en')
+    expect(announcedTitleLanguage('/providers/dwd', { path: '/providers/dwd', language: 'en' }, 'en', 'en')).toBe('en')
+  })
+
+  it('is what the path tells where no page said anything, or the page that said it is at another path', () => {
+    expect(announcedTitleLanguage('/de-hh/providers/dwd', null, 'de-hh', 'nds')).toBe('nds')
+    expect(announcedTitleLanguage('/de-hh/providers/dwd', undefined, 'de-hh', 'nds')).toBe('nds')
+    // what a page that has gone left behind is not the word of the page that is there now
+    expect(announcedTitleLanguage('/de-hh/providers/aemet', { path: '/de-hh/providers/dwd', language: 'en' }, 'de-hh', 'nds')).toBe('nds')
+    expect(announcedTitleLanguage('/de-hh/glossary', { path: '/de-hh/providers/dwd', language: 'en' }, 'de-hh', 'nds')).toBe('nds')
+  })
+
+  it('is what the path tells as before where the path tells it: English in the documentation, the policy\'s on the privacy policy', () => {
+    expect(announcedTitleLanguage('/de/docs/usage', null, 'de', 'de')).toBe('en')
+    expect(announcedTitleLanguage('/docs/usage', null, 'de', 'de')).toBe(titleLanguage('/docs/usage', 'de', 'de'))
+    expect(announcedTitleLanguage('/fr/privacy', null, 'fr', 'fr')).toBe('en')
+    expect(announcedTitleLanguage('/de/datenschutz', null, 'de', 'de')).toBe('de')
   })
 })

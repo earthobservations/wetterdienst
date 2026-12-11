@@ -58,6 +58,24 @@ async function announcement(page: Page) {
   return { language: await region.evaluate(element => element.closest('[lang]')?.getAttribute('lang')), text: (await region.textContent())?.trim() }
 }
 
+/** Goes to a page by the app's router, as a link does: a navigation of the app, not a load */
+const navigate = (page: Page, to: string) => page.evaluate(path => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push(path), to)
+
+/**
+ * Records the language the announcer's root has at each change of what its live region says: a screen reader reads the text in the language it has then, so a
+ * language that is set after the text is read is the wrong one. Set up on the page that is open, so it holds the announcer that page has.
+ */
+async function recordAnnouncements(page: Page) {
+  await page.evaluate(() => {
+    const root = document.querySelector('.nuxt-route-announcer')!
+    const region = root.querySelector('[aria-live]')!
+    const seen: Array<{ text: string, lang: string | null }> = []
+    ;(window as unknown as { heard: typeof seen }).heard = seen
+    new MutationObserver(() => seen.push({ text: region.textContent ?? '', lang: root.getAttribute('lang') })).observe(region, { childList: true, characterData: true, subtree: true })
+  })
+}
+const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard: Array<{ text: string, lang: string | null }> }).heard)
+
 test.describe('the route announcer', () => {
   test('says the title of a page of the documentation in English, and the title of another page in the pick\'s language', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
@@ -93,6 +111,48 @@ test.describe('the route announcer', () => {
     expect((await announcement(page)).language).toBe('en')
     const heard = await announced()
     expect(heard.map(entry => entry.lang), JSON.stringify(heard)).toEqual(['nds', 'en'])
+  })
+
+  test('says the title of a provider\'s page, which is the provider\'s English name, in English, and the catalogue\'s title of an id that is no provider in the pick\'s language (GH-4729)', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de-hh', url: baseURL! }])
+    await page.goto('/de-hh/providers')
+    await expect(page).toHaveTitle(`${messages('de-hh').providers.title} - Wetterdienst`)
+    await recordAnnouncements(page)
+
+    // the providers are known (the list is the one the page before asked for): the title is the provider's English name, and so is the language of its announcement
+    await navigate(page, '/de-hh/providers/dwd')
+    await expect(page).toHaveTitle('German Weather Service - Wetterdienst')
+    await expect.poll(async () => (await announcement(page)).text).toBe('German Weather Service - Wetterdienst')
+    expect((await announcement(page)).language).toBe('en')
+
+    // an id that is no provider has the catalogue's title, which is the pick's: `nds`, not English
+    await navigate(page, '/de-hh/providers/typo')
+    await expect(page).not.toHaveTitle(/German Weather Service/)
+    await expect.poll(async () => (await announcement(page)).text).toBe(await page.title())
+    expect((await announcement(page)).text).not.toContain('German Weather Service')
+    expect((await announcement(page)).language).toBe('nds')
+
+    // and a provider again
+    await navigate(page, '/de-hh/providers/aemet')
+    await expect.poll(async () => (await announcement(page)).text).toBe('State Meteorological Agency of Spain - Wetterdienst')
+    expect((await announcement(page)).language).toBe('en')
+
+    // the language is never behind the text, whichever way it changes: each text was said in the language it is in
+    const said = await heard(page)
+    const english = (entry: { text: string }) => /German Weather Service|State Meteorological Agency/.test(entry.text)
+    expect(said.filter(english).map(entry => entry.lang), JSON.stringify(said)).toEqual(['en', 'en'])
+    expect(said.filter(entry => !english(entry)).map(entry => entry.lang), JSON.stringify(said)).toEqual(['nds'])
+  })
+
+  test('says the title of a provider\'s page in English on a load of it, in a page that is otherwise in the pick\'s language (GH-4729)', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de-hh', url: baseURL! }])
+    await page.goto('/de-hh/providers/dwd')
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nds')
+    await expect(page).toHaveTitle('German Weather Service - Wetterdienst')
+    await expect.poll(async () => (await announcement(page)).language).toBe('en')
   })
 
   test('says the title of the privacy policy in the language of the policy, which is German for the German languages and English for the others', async ({ page, context, baseURL }) => {
@@ -165,5 +225,20 @@ test.describe('a 404 of the documentation', () => {
     await expect(page).toHaveURL(/\/docs\/typo$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await expect(page.getByRole('heading', { level: 1, name: messages('en').notFound.title })).toBeVisible()
+  })
+
+  // the error page replaces the app, and with it the route announcer that `app.vue` draws (GH-4731)
+  test('is announced where it is reached by a navigation of the app, in the tag of the language of the pick', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de-hh', url: baseURL! }])
+    await page.goto('/de-hh/glossary')
+    await expect(page).toHaveTitle(`${messages('de-hh').glossary.title} - Wetterdienst`)
+
+    await navigate(page, '/docs/typo')
+    await expect(page.getByRole('heading', { level: 1, name: messages('de-hh').notFound.title })).toBeVisible()
+    // a page of the app is not on the screen any more, so this is the announcer of the error page
+    await expect.poll(async () => (await announcement(page)).text).toBe(`${messages('de-hh').notFound.title} - Wetterdienst`)
+    expect((await announcement(page)).language).toBe('nds')
+    expect(await page.locator('.nuxt-route-announcer').count()).toBe(1)
   })
 })

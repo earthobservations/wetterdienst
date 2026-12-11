@@ -280,6 +280,35 @@ describe('provider Page', () => {
     expect(wrapper.text()).not.toContain('There is no provider')
   })
 
+  // the title is the provider's English name once the provider is known, and the route announcer reads it in English (GH-4729); until then, and for an id that is no
+  // provider, it is the catalogue's, in the pick's language, which the path alone tells. The page says it for its path, and takes it back when it goes.
+  describe('the language of its title', () => {
+    it('is English once the provider is known, for the path of the page', async () => {
+      const wrapper = await mountProvider('dwd')
+
+      expect(useTitleLanguageClaim().value).toEqual({ path: '/providers/dwd', language: 'en' })
+      wrapper.unmount()
+      mounted.splice(mounted.indexOf(wrapper), 1)
+      expect(useTitleLanguageClaim().value).toBeNull()
+    })
+
+    it('is not said for an id that is no provider', async () => {
+      await mountProvider('nowhere')
+
+      expect(useTitleLanguageClaim().value).toBeNull()
+    })
+
+    it('is not said where the list could not be read', async () => {
+      served = (event) => {
+        setResponseStatus(event, 502)
+        return { type: 'urn:wetterdienst:problem:backend-unreachable', title: 'Bad Gateway', status: 502, detail: 'The backend could not be reached.' }
+      }
+      await mountProvider('dwd')
+
+      expect(useTitleLanguageClaim().value).toBeNull()
+    })
+  })
+
   // the head the script leaves for a crawler that runs it (GH-4119); the server writes the same into the shell
   // (tests/unit/seo-providers.test.ts), and app/app.vue's tags for the path are overridden by these, once each
   describe('head', () => {

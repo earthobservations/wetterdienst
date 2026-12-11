@@ -3,6 +3,8 @@
 // privacy policy is German or English. A screen reader that is told a language reads the text in its voice, so the route announcer, which says the
 // title after every navigation, is told the title's.
 
+import { splitLocalePath } from './locales'
+
 /** The path of a page of the documentation (`/docs`, `/docs/usage/python-api`): English whatever the language of the page around it */
 const DOCS_PATH = /^\/docs(?:\/|$)/
 
@@ -36,4 +38,26 @@ export function titleLanguage(path: string, code: string, tag: string): string {
   if (PRIVACY_PATHS.includes(lower.replace(/\/$/, '')))
     return privacyLanguage(code)
   return tag
+}
+
+/** A page's say of the language of its own title, where its path does not tell it (`useOwnTitleLanguage`): the title of a provider's page is the provider's English name */
+export interface TitleLanguageClaim {
+  /** The path of the page that says it (the router's, with the prefix of its language): a claim is only the page's own, so one that is left behind by a page that has gone says nothing */
+  path: string
+  language: string
+}
+
+/**
+ * The language the route announcer reads the title of the page at a path in: the page's own where it says it, else what the path tells.
+ *
+ * @param fullPath The router's path of the page, with the prefix of its language (`/de/providers/dwd`)
+ * @param claim What the page at some path has said of its title's language, or nothing
+ * @param code The code of the locale of the page around it
+ * @param tag The language tag of that locale
+ * @returns The claim's language where it is the claim of this path, else `titleLanguage` of the path without its prefix
+ */
+export function announcedTitleLanguage(fullPath: string, claim: TitleLanguageClaim | null | undefined, code: string, tag: string): string {
+  if (claim && claim.path === fullPath)
+    return claim.language
+  return titleLanguage(splitLocalePath(fullPath).path, code, tag)
 }
