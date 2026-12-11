@@ -66,6 +66,11 @@ Types of changes:
 
 ### Fixed
 
+- `[Translations]` The texts the server renders for readers without script were reviewed in all
+  ten non-English languages: the tools' "About" intros, the provider pages, the REST API page's
+  introduction and the page descriptions. Wrong words (Low German "wedder ... noch", "Regen" for
+  "rows", Luxembourgish "feelt" for "fails", Polish and Czech "reference") and mixed terms for
+  the credit line, the Explorer and the data viewer are corrected. (GH-4697)
 - `[Query]` The station names, ids and regions the editor offers inside `name = '…'`,
   `station_id = '…'` and `region = '…'` now come from the lists of exactly the datasets the query
   reads of each network, not from the network's default dataset or whatever list was read before:
