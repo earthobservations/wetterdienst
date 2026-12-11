@@ -21,12 +21,15 @@ export function useOwnTitleLanguage(language: () => string | undefined) {
   const claim = useTitleLanguageClaim()
   const route = useRoute()
   // (a page that is shown for another path, as the provider page is for each provider, says it for the path it is at)
+  let said: TitleLanguageClaim | null = null
   watchEffect(() => {
     const tag = language()
-    claim.value = tag ? { path: route.path, language: tag } : null
+    said = tag ? { path: route.path, language: tag } : null
+    claim.value = said
   })
+  // only the page's own word is taken back: where the same path is shown again (the new page is set up before the old one goes), the new page's stays
   onBeforeUnmount(() => {
-    if (claim.value?.path === route.path)
+    if (toRaw(claim.value) === said)
       claim.value = null
   })
 }

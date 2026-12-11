@@ -29,15 +29,14 @@ onMounted(() => {
   canGoBack.value = fromApp && window.history.length > 1
 })
 
-// `app.vue` sets `<html lang>`, and this page replaces it for every error that is drawn, so it is set here for every one of them, not only the 404 (GH-4730): the text
-// of Nuxt's own page is in the pick's language too. The tag of the language of the text (`nds` for `de-hh`, which is Low German), not the app's code of the locale.
-// The title is the 404's own: Nuxt's page sets its own.
+// `app.vue` sets `<html lang>` and this page replaces it, so it is set here for every error that is drawn, not only the 404 (GH-4730, WCAG 3.1.1): the 404 is the app's own
+// text, in the tag of the pick (`nds` for `de-hh`, which is Low German, not the app's code of the locale); every other error is Nuxt's page, whose text is English (its
+// status text, its description, the message of the error), so it says so, and the title is its own.
 useHead(() => blank.value
   ? {}
-  : {
-      htmlAttrs: { lang: localeProperties.value.tag as string },
-      ...(notFound.value ? { title: `${t('notFound.title')} - Wetterdienst` } : {}),
-    })
+  : notFound.value
+    ? { htmlAttrs: { lang: localeProperties.value.tag as string }, title: `${t('notFound.title')} - Wetterdienst` }
+    : { htmlAttrs: { lang: 'en' } })
 </script>
 
 <template>

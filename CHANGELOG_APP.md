@@ -117,10 +117,10 @@ Types of changes:
   Hamburgisch, not `de-hh`). The page of a 404 also sets `<html lang>` to that tag (GH-4723,
   GH-4724).
 - `[Accessibility]` A screen reader now announces the page of a provider in English once the
-  provider is known (its title is the provider's English name) and in your language until then,
-  and the page of an error sets `<html lang>` to your language for a 500 or 503 too, not only for
-  a 404 (GH-4729, GH-4730). A 404 that you reach by a link inside the app is now announced by a
-  screen reader like any other page (GH-4731).
+  provider is known (its title is the provider's English name) and in your language until then
+  (GH-4729). The page of an error other than a 404 (a 500 or 503, which is Nuxt's page, in
+  English) sets `<html lang="en">` instead of leaving none (GH-4730), and a 404 that you reach by
+  a link inside the app is announced by a screen reader like any other page (GH-4731).
 
 ## [0.64.0] - 2026-12-09
 

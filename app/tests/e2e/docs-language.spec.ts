@@ -113,7 +113,7 @@ test.describe('the route announcer', () => {
     expect(heard.map(entry => entry.lang), JSON.stringify(heard)).toEqual(['nds', 'en'])
   })
 
-  test('says the title of a provider\'s page, which is the provider\'s English name, in English, and the title before it is known in the pick\'s language (GH-4729)', async ({ page, context, baseURL }) => {
+  test('says the title of a provider\'s page, which is the provider\'s English name, in English, and the catalogue\'s title of an id that is no provider in the pick\'s language (GH-4729)', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
     await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de-hh', url: baseURL! }])
     await page.goto('/de-hh/providers')
@@ -128,7 +128,9 @@ test.describe('the route announcer', () => {
 
     // an id that is no provider has the catalogue's title, which is the pick's: `nds`, not English
     await navigate(page, '/de-hh/providers/typo')
-    await expect.poll(async () => (await announcement(page)).text).not.toContain('German Weather Service')
+    await expect(page).not.toHaveTitle(/German Weather Service/)
+    await expect.poll(async () => (await announcement(page)).text).toBe(await page.title())
+    expect((await announcement(page)).text).not.toContain('German Weather Service')
     expect((await announcement(page)).language).toBe('nds')
 
     // and a provider again
