@@ -66,6 +66,12 @@ Types of changes:
 
 ### Fixed
 
+- `[Translations]` The Luxembourgish n-rule (the final n of an unstressed ending drops before a
+  consonant other than d, h, n, t, z and stays before a vowel or a pause) is applied throughout
+  the catalogue, the climate-parameter names and the eight tool intros, `ginn`, `sinn`, `wann`,
+  `kann` and `dann` included (`gi`, `si`, `wa`, `ka`, `da` before a consonant), as the official
+  orthography has it. A few places wrote it the other way: `keen Datum`, `en Datumberäich`,
+  `Statiounen:`. (GH-4736)
 - `[Translations]` Leftovers of the translation review (GH-4697) settled: Luxembourgish n-rule
   endings in three intros and `Bemiessungsnidderschlag` for the KOSTRA term, Low German
   `Anhöchten` for hills, one Polish wording for the credit line and `REST API`, and Dutch and

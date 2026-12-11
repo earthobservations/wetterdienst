@@ -87,6 +87,33 @@ that only looks like one) is listed in that test with its reason. What it cannot
 without such a marker (Spanish `obtiene` for `obtienes`, an `lb` plural imperative that is also a
 third-person form), so a new text is read through once as a whole.
 
+## Luxembourgish n-rule
+
+`lb` writes the Eifeler Regel as *D'Lëtzebuerger Orthografie* (ZLS, chapter 6, "D'n-Reegel") has it
+(GH-4736): the final `n` or `nn` of an unstressed ending, an article, a pronoun, a preposition or an
+auxiliary is not written before a consonant (`de Ball`, `Statioune vum`, `gi mer`, `wa keng`),
+except before `d h n t z`, and stays before a vowel and before a pause (a comma, a colon, a
+parenthesis, the end of the text; `Statiounen:`, `Statiounen, déi`). What follows from it here:
+
+- `ginn`, `sinn`, `wann`, `dann`, `kann`, `hunn` are `gi`, `si`, `wa`, `da`, `ka`, `hu` before a
+  consonant and stay before a vowel (`Statioune gi gelueden …`, `Statioune sinn ëmmer gruppéiert`,
+  `ginn an dengem Browser gespäichert`); the
+  `-nn` of a noun or adjective stays (`Enn`, `ronn`).
+- A noun or adjective on an unstressed `-en` follows the rule (`Daten` becomes `Date`, `Balken`
+  `Balke`, `dréchen` `dréche`, `oppen` `oppe`, `neisten` `neiste`); a noun with a stem `n` after a
+  stressed vowel keeps it (`Statioun`, `Positioun`, `Versioun`, `Homogen`, `Heterogen`), and so do
+  the monosyllabic nouns on `-een` (`Reen`, where the official text leaves it optional).
+- `un`, `an`, `vun` are `u`, `a`, `vu` before a consonant (`a féier se aus`, `vu wetterdienst`).
+- Before `si`, `se`, `sech`, `säin`, `seng`, `sou` the `n` is optional and is left as written.
+- A hyphenated compound follows the word after the hyphen (`24-Stonnen-Duerchschnëtt`,
+  `Minutte-Wäerter`, `Statiounen-Historique`).
+- The first sound is the spoken one: numbers by their spoken form (`vu 5 Minutten`, `a 24 h`:
+  `véieranzwanzeg`), abbreviations by the first letter's name (`en CSV`, `an MCP`).
+- A placeholder keeps the `n` (`vun {total}`, `den {day}`), because its value is not known; only
+  `{unit}` is read as a consonant (`a {unit}`: `mm`, `°C`, `m/s`, `%`).
+- A word that is German and not Luxembourgish (`Zeilen`, `Aufgaben`) is not touched here; it is
+  listed below as a word to replace.
+
 ## Counts
 
 A message that says how many of something is written in plural forms separated by `|`: two (`{count}
