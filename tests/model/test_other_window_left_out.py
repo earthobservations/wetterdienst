@@ -166,7 +166,7 @@ def test_a_source_without_a_value_of_the_window_does_not_say_it_holds_values() -
     assert message.startswith(
         f"The source has no value of {NAME} on 4 dates that the answer leaves out (00001 1, 00002 3): "
     )
-    assert f"{HALF}. There is nothing to retry" in message
+    assert f"{HALF}. The answer has no row for them" in message
     assert "rather than a value of another window under this name" in message
     for wrong in ("not missing at the source", "has values of", "holds values"):
         assert wrong not in message

@@ -27,8 +27,8 @@ Types of changes:
 - `other-window-left-out` of `metoffice/observation` (a day with only one of the two 12 hour
   windows of `temperature_air_max_2m` or `temperature_air_min_2m`) no longer says that the source
   has values for the day and that they are not missing: the message says the source has no value of
-  the window and there is nothing to retry, and the estimate's `source-data-left-out` says the same
-  for it. `metno/frost`'s messages are unchanged (GH-4717)
+  the window, and the estimate's `source-data-left-out` says the same for it. `metno/frost`'s
+  messages are unchanged (GH-4717)
 - The docs of `source-data-left-out` (REST API page) said that the providers listed below tell its
   first three causes, but the one list is of the providers that let a file go. They now say which
   tell each: a file let go (that list), dates of another series or half a window (`metno/frost`,

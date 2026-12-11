@@ -94,7 +94,8 @@ FILE_SKIPPED = "file-skipped"
 #: (`note_left_out`): for those dates the source has no value of the window the parameter is. Either it holds values
 #: of another series (`source_holds`: Frost's 18-18 UTC precipitation beside the 06-06 UTC one, its calendar-day
 #: temperature extreme beside the 18-18 UTC one), or it holds only part of the window (the Met Office's daily
-#: temperature of a day with one of its two 12 hour halves): no missing data to retry, and no value of the parameter
+#: temperature of a day with one of its two 12 hour halves): no missing data of the series, and no value of the
+#: parameter
 OTHER_WINDOW_LEFT_OUT = "other-window-left-out"
 
 #: the code of the warning that counts the values whose window had not closed when the request was served (GH-3856):
@@ -383,7 +384,7 @@ def note_left_out(parameter: str, count: int, because: str, *, source_holds: boo
       values for it (``source_holds`` true, the default);
     - the source holds only part of the window (the Met Office's daily temperature is the 24 hours ending 09Z, and a
       day with one of its two 12 hour halves and no 24 hour row has no value of that window): the source has no value
-      of the window for the date, so there is nothing to retry (``source_holds`` false).
+      of the window for the date (``source_holds`` false).
 
     ``parameter`` is `resolution/dataset/parameter`, ``because`` says which series or half was left out and which
     window is returned, as a clause of the warning. Nothing happens outside the collection of a station.

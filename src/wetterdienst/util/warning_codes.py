@@ -293,7 +293,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "the two 12 hour windows its daily temperature needs, and holds no value of the 24 hours for them. It "
         "carries `parameter` and the first ten stations; the message gives the number of dates at each station and "
         "says which of the two it is.",
-        "There is nothing to retry: the source holds no value of the parameter's window for those dates.",
+        "Nothing the source holds is left out wrongly: it has no value of the parameter's window for those dates, "
+        "and a value of another window would be wrong.",
         "`values` and `statistics` of `metno/frost` and `metoffice/observation`, once for each parameter.",
     ),
     WarningCode(
@@ -470,8 +471,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "(`rejected-by-plausibility`). It carries the first ten stations that were affected.",
         "Read the cause it names. Where a file was let go, the advice is that of `file-skipped`: a failed download "
         "may be back later, a refused one or a file that would not parse will not change. Dates of another series "
-        "or of half a window are no missing data to retry; a window that had not closed comes back once it has "
-        "closed.",
+        "are not missing at the source, and dates of half a window have no value of the window there; a window "
+        "that had not closed comes back once it has closed.",
         "`interpolate` and `summarize`. A file let go is told only by the providers that report one (listed in the "
         "response metadata), dates of another series or of half a window only by `metno/frost` and "
         "`metoffice/observation`, a window that had not closed only by `metno/frost` and `dmi/observation`: an "

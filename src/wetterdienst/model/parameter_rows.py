@@ -451,7 +451,7 @@ class ParameterRows:
         the source depends on the cause (`note_left_out`'s ``source_holds``): where the source holds values of another
         series (`metno/frost`) they are not missing there; where it holds only part of the window
         (`metoffice/observation`: one of the two 12 hour halves of a day) it has no value of the window and there is
-        nothing to retry. One warning for each parameter, with the stations (the first ten) and the dates counted at
+        no value to read. One warning for each parameter, with the stations (the first ten) and the dates counted at
         each. A station whose rows were the candidate of a rank walk that passed it over for the next is still named:
         the dates were left out of its frame.
         """
@@ -471,8 +471,8 @@ class ParameterRows:
                 these = "dates" if total != 1 else "date"
                 message = (
                     f"The source has no value of {parameter} on {total} {these} that the answer leaves out "
-                    f"({dates}{more}): {self._left_out_because[parameter]}. There is nothing to retry, and the answer "
-                    "has no row for them rather than a value of another window under this name."
+                    f"({dates}{more}): {self._left_out_because[parameter]}. The answer has no row for them rather than "
+                    "a value of another window under this name."
                 )
             warn_response(log, OTHER_WINDOW_LEFT_OUT, message, parameter=parameter, stations=listed)
 
@@ -820,8 +820,8 @@ class EstimateLeftOut:
             else:
                 sentences.append(
                     f"Dates for which the source has only part of the parameter's window were left out at "
-                    f"{self._count(stations)}: {dates}. There is no value of the window there, so there is nothing "
-                    "to retry, and a value of another window would be wrong under the parameter's name."
+                    f"{self._count(stations)}: {dates}. There is no value of the window there, and a value "
+                    "of another window would be wrong under the parameter's name."
                 )
         if open_:
             total = sum(sum(stations.values()) for stations in self._open.values())

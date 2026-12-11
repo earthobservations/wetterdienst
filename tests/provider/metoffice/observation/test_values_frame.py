@@ -226,7 +226,7 @@ def test_a_12_hour_station_has_the_09_09z_day_and_a_day_without_a_half_is_told_n
     # missing there
     assert all("on 1 date that the answer leaves out (00001 1)" in w["message"] for w in told)
     assert all(w["message"].startswith("The source has no value of daily/temperature/") for w in told)
-    assert all("There is nothing to retry" in w["message"] for w in told)
+    assert all("The answer has no row for them" in w["message"] for w in told)
     assert not any("not missing at the source" in w["message"] for w in told)
     # a day that was left out is no "the source has no values"
     assert [w for w in recorded_warnings() if w["code"] == PARAMETER_WITHOUT_ROWS] == []

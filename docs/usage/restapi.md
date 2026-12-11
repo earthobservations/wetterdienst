@@ -499,8 +499,8 @@ what the answer is missing:
   half a window by `metno/frost` and `metoffice/observation` only, and a window that had not closed by `metno/frost`
   and `dmi/observation` only, so an estimate without the warning is no proof that every file was read. It is told
   next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation` or
-  `dwd/derived` found empty, below) still tells without a station: the two state different facts. In Python it is a log line at level `WARNING`, and
-  `recorded_warnings()` gives it after `begin_response()`, as the REST API, the command line and the MCP tools do; the
+  `dwd/derived` found empty, below) still tells without a station: the two state different facts. In Python it is
+  a log line at level `WARNING`, and `recorded_warnings()` gives it after `begin_response()`, as the REST API, the command line and the MCP tools do; the
   result of `interpolate()` and `summarize()` holds no warnings.
 
   `other-window-left-out` says that the answer has no row for dates on which the source holds values of a parameter
@@ -514,7 +514,7 @@ what the answer is missing:
   for its daily `temperature_air_max_2m` and `temperature_air_min_2m`, which are the 24 hours ending 09Z on the
   stamped day: a day for which the source has only one of the two 12 hour windows (21-09Z ending 09:00 on the day,
   09-21Z ending 21:00 on the day before) and no 24 hour row ending 09:00 is left out, since one half would be an
-  extreme of another window; the source has no value of the other half, so there is nothing to retry. They are no
+  extreme of another window; the source has no value of the other half. They are no
   failure, so this is not
   `parameter-without-rows`, which is not told of a parameter this one names (a parameter asked for by its name, or any
   parameter of a dataset asked for whole). It carries `parameter` (`resolution/dataset/parameter`) and `stations` (the

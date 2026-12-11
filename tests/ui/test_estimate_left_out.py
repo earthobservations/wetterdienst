@@ -702,8 +702,7 @@ def test_a_day_with_half_a_window_is_told_as_no_value_of_the_window_not_as_value
     assert "at 2 of the 3 stations it read." in message
     assert (
         "Dates for which the source has only part of the parameter's window were left out at 2 stations (A, B): "
-        "3 of daily/temperature/temperature_air_max_2m. There is no value of the window there, so there is "
-        "nothing to retry" in message
+        "3 of daily/temperature/temperature_air_max_2m. There is no value of the window there" in message
     )
     for wrong in ("The source holds values for them", "nothing is missing there", "another series"):
         assert wrong not in message
