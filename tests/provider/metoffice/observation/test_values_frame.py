@@ -143,8 +143,11 @@ def _daily_temperature(
     start: dt.datetime = dt.datetime(2000, 1, 1, tzinfo=_UTC),
     catalogue: list[tuple[str, int]] | None = None,
     years_read: list[int] | None = None,
+    version: str = "202507",
 ) -> pl.DataFrame:
     """Collect the daily temperature of 00001 from `start` to `end`, the file of each year being in `files`.
+
+    `version` is the latest MIDAS Open release, which holds the years before its own.
 
     `catalogue` gives the rows of the station in the catalogue as `(dataset, first year)`, in that order, as a request
     for several datasets has one row for each; `years_read` is given the year of every file asked for.
@@ -160,7 +163,7 @@ def _daily_temperature(
 
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_token", lambda _self, _settings: "token")
     monkeypatch.setattr(metoffice_api.MetOfficeObservationValues, "_download", download)
-    monkeypatch.setattr(metoffice_api, "latest_release_version", lambda *_args, **_kwargs: "202507")
+    monkeypatch.setattr(metoffice_api, "latest_release_version", lambda *_args, **_kwargs: version)
     request = MetOfficeObservationRequest(
         parameters=parameters or _AIR_TEMPERATURES,
         start=start,
@@ -250,14 +253,15 @@ def test_1_january_after_the_last_release_is_a_window_that_has_not_closed_not_a_
 ) -> None:
     """The 09-21Z row ending 21:00 on 31 December is 1 January's, and its 21-09Z half is in the next release (GH-4727).
 
-    The release read ends with 2000, so the 31st is whole (the 30th's evening and the 31st's night), the 30th has no
-    evening before it and is a half window for good, and 1 January has the evening of the 31st and not its night: the
-    next release brings it, so it is told as `window-not-closed` and not as `other-window-left-out`.
+    The release read is 200107, which ends with 2000, so the 31st is whole (the 30th's evening and the 31st's night),
+    the 30th has no evening before it and is a half window for good, and 1 January has the evening of the 31st and not
+    its night: the next release brings it, so it is told as `window-not-closed` and not as `other-window-left-out`.
     """
     begin_response()
     df = _daily_temperature(
         monkeypatch,
         _NEW_YEAR_FILES,
+        version="200107",
         end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
         start=dt.datetime(2000, 12, 30, tzinfo=_UTC),
     )
@@ -282,7 +286,7 @@ def test_1_january_after_the_last_release_is_a_window_that_has_not_closed_not_a_
         message = warning["message"]
         assert f"1 value of {warning['parameter']} (00001 1) is left out of the answer" in message
         assert "comes with the next MIDAS Open release" in message
-        assert "202507" in message
+        assert "200107" in message
         assert "ask again once it is out" in message
         assert "UTC" not in message
     assert [w for w in recorded_warnings() if w["code"] in {PARAMETER_WITHOUT_ROWS, STATION_WITHOUT_ROWS}] == []
@@ -296,6 +300,7 @@ def test_a_window_that_only_reaches_1_january_after_the_last_release_tells_nothi
     df = _daily_temperature(
         monkeypatch,
         _NEW_YEAR_FILES,
+        version="200107",
         end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
         start=dt.datetime(2000, 12, 31, tzinfo=_UTC),
     )
@@ -311,6 +316,7 @@ def test_a_window_that_ends_before_1_january_tells_nothing_of_the_next_release(m
     _daily_temperature(
         monkeypatch,
         _NEW_YEAR_FILES,
+        version="200107",
         end=dt.datetime(2000, 12, 31, tzinfo=_UTC),
         start=dt.datetime(2000, 12, 31, tzinfo=_UTC),
     )
@@ -326,6 +332,7 @@ def test_the_parameter_not_asked_for_is_not_told_as_waiting_for_the_next_release
     _daily_temperature(
         monkeypatch,
         _NEW_YEAR_FILES,
+        version="200107",
         end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
         start=dt.datetime(2000, 12, 31, tzinfo=_UTC),
         parameters=[("daily", "temperature", "temperature_air_max_2m")],
@@ -333,6 +340,26 @@ def test_the_parameter_not_asked_for_is_not_told_as_waiting_for_the_next_release
 
     told = [w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED]
     assert [w["parameter"] for w in told] == ["daily/temperature/temperature_air_max_2m"]
+
+
+def test_1_january_of_a_year_no_release_will_bring_stays_a_half_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A station with no file of the next year inside the release (it closed, or the file is not there) is no wait.
+
+    The release is 202507, so no later release holds 2001: 1 January 2001 has the evening of 2000-12-31 and never its
+    night, and is `other-window-left-out`'s, not `window-not-closed`'s (GH-4727).
+    """
+    begin_response()
+    _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_FILES,
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2000, 12, 31, tzinfo=_UTC),
+    )
+
+    assert [w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED] == []
+    told = [w for w in recorded_warnings() if w["code"] == OTHER_WINDOW_LEFT_OUT]
+    assert len(told) == 2
+    assert all("on 1 date that the answer leaves out (00001 1)" in w["message"] for w in told)
 
 
 def test_a_24_hour_station_and_a_mixed_day_are_the_24_hour_row(monkeypatch: pytest.MonkeyPatch) -> None:

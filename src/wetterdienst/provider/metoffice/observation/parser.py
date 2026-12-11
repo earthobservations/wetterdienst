@@ -402,15 +402,20 @@ def climatological_days(
     return days, left_out.sort("parameter", "timestamp")
 
 
-def split_days_a_release_completes(left_out: pl.DataFrame, rows: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+def split_days_a_release_completes(
+    left_out: pl.DataFrame, rows: pl.DataFrame, release_year: int | None
+) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Split the days left out by the one the next MIDAS Open release completes from the ones nothing will (GH-4727).
 
     A release holds the years up to the last complete one, and the 09-21Z row ending 21:00 on 31 December of that year
     is stamped 1 January of the next (`climatological_days`), whose 21-09Z row ending 09:00 is in the next release's
-    file of the next year. So 1 January that begins after every row of the station (``rows``, the ones that
-    `climatological_days` was given) has the day half and not the night half only because the release ends there, and
-    the next release fills it. Any other day with one half is left out for good, as is 1 January where the station's
-    rows go on after it: the file of that year has the day and the night half of it missing.
+    file of the next year. So the 1 January of ``release_year`` (the year of the release's version tag, which holds
+    the years before it) that begins after every row of the station (``rows``, the ones that `climatological_days`
+    was given) has the day half and not the night half only because the release ends there, and the next release
+    fills it. Any other day with one half is left out for good: a 1 January of an earlier year (a station that
+    closed, or has no file of that year, which no release will bring), and one where the station's rows go on after
+    it, where the file of that year has the day and the night half of it missing. ``release_year`` None (a version
+    tag that is no year) awaits nothing.
 
     Returns:
         ``left_out`` as ``(half_window, awaiting_release)``: the days that stay left out for a half, and the days
@@ -422,6 +427,7 @@ def split_days_a_release_completes(left_out: pl.DataFrame, rows: pl.DataFrame) -
     boundary = (
         (pl.col("timestamp").dt.month() == 1)
         & (pl.col("timestamp").dt.day() == 1)
+        & (pl.col("timestamp").dt.year() >= (release_year if release_year is not None else 10_000))
         & (pl.col("timestamp") > rows["end_time"].max())
     )
     return left_out.filter(~boundary), left_out.filter(boundary)
