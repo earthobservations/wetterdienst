@@ -1024,7 +1024,7 @@ def test_1_january_with_rows_after_it_is_a_half_window_for_good() -> None:
 def test_1_january_of_a_year_before_the_release_or_of_no_release_year_is_a_half_window_for_good(
     release_year: int | None,
 ) -> None:
-    """The release (202507 holds up to 2024) has the year after the rows' end, so no later release brings the day."""
+    """A release of 2012 or later (or one with no year) is no wait for 2011: no later release brings that day."""
     half_window, awaiting = _split(b"2010-12-31 21:00:00,12,NCM,3.0,6,1.0,6\n", release_year)
     assert awaiting.is_empty()
     assert half_window.sort("parameter").rows() == [

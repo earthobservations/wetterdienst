@@ -519,8 +519,7 @@ what the answer is missing:
   for its daily `temperature_air_max_2m` and `temperature_air_min_2m`, which are the 24 hours ending 09Z on the
   stamped day: a day for which the source has only one of the two 12 hour windows (21-09Z ending 09:00 on the day,
   09-21Z ending 21:00 on the day before) and no 24 hour row ending 09:00 is left out, since one half would be an
-  extreme of another window; the source has no value of the other half, and the next release has none either, which
-  is why it is left out for good (the one day the next release does complete, 1 January after the last release, is
+  extreme of another window; the source has no value of the other half in the release read, so it is left out (the one day the next release does complete, 1 January after the last release, is
   `window-not-closed`'s, below). They are no
   failure, so this is not
   `parameter-without-rows`, which is not told of a parameter this one names (a parameter asked for by its name, or any
@@ -543,7 +542,9 @@ what the answer is missing:
   09-21Z row ending 21:00 on 31 December, which is stamped 1 January, and not the 21-09Z row ending 09:00 on
   1 January, which only the next release holds. The day is left out and the message says that the rest comes
   with the next release (one is published about once a year; the message names the version read and no date, as the
-  library does not know it), so ask again after it. A day with one half elsewhere is `other-window-left-out`'s.
+  library does not know it), so ask again after it. A station that closed on 31 December of that year cannot be told
+  from one the release merely ends at, so its day is told the same. A day with one half elsewhere is
+  `other-window-left-out`'s.
 
   `parameter-without-rows` says that the request succeeded and the source has no values of a parameter that was
   asked for, so that it is not taken for a failure and asked again in a loop. It carries `parameter`

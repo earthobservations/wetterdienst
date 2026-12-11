@@ -14,10 +14,11 @@ Provider-specific handling, each established by live testing against the real ar
   09-09Z window ending on the stamped day, at every station (GH-3137): the 24 hour row, or at a 12 hour station the
   extreme of the 21-09Z row ending 09Z on D and the 09-21Z row ending 21Z on D-1 (a year's first day reads the
   previous year's file for it). A day with both kinds of row is the 24 hour row; a day with only one half is left out
-  and told (``other-window-left-out``), never an answer of "no values". The exception, decided by the maintainer on
-  GH-3137, is ``min_grss_temp``, which no 09-21Z row carries: at a 12 hour station the 21-09Z row ending 09Z on D
-  stands for the 09-09Z window of D (``_NIGHT_ONLY_COLUMNS``), and on a mixed day the 24 hour row wins. See
-  ``parser.climatological_days``.
+  and told (``other-window-left-out``), never an answer of "no values"; 1 January of the latest release's year, whose
+  21-09Z half only the next release brings, is told as a window that has not closed (``window-not-closed``, GH-4727).
+  The exception, decided by the maintainer on GH-3137, is ``min_grss_temp``, which no 09-21Z row carries: at a 12 hour
+  station the 21-09Z row ending 09Z on D stands for the 09-09Z window of D (``_NIGHT_ONLY_COLUMNS``), and on a mixed
+  day the 24 hour row wins. See ``parser.climatological_days``.
   Where a day has two reports of a window (``NCM`` beside ``AWSDLY``) they collapse to the ``max`` or ``min``.
 - **Multi-period accumulations.** Daily rain gauges read every N days post an N-day accumulated total
   on the read date with ``ob_day_cnt=N``, and the hourly rain and radiation files hold 12 and 24 hour

@@ -427,7 +427,7 @@ def split_days_a_release_completes(
     boundary = (
         (pl.col("timestamp").dt.month() == 1)
         & (pl.col("timestamp").dt.day() == 1)
-        & (pl.col("timestamp").dt.year() >= (release_year if release_year is not None else 10_000))
+        & (pl.col("timestamp").dt.year() == (release_year if release_year is not None else 0))
         & (pl.col("timestamp") > rows["end_time"].max())
     )
     return left_out.filter(~boundary), left_out.filter(boundary)

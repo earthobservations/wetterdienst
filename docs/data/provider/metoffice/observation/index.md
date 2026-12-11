@@ -57,7 +57,7 @@ Aldergrove, Heathrow, Camborne) are 12 hour stations.
 | --- | --- |
 | a 24 hour row ending 09:00 on `D` | that row, as given (also where the 12 hour rows are there) |
 | the 21-09Z row ending 09:00 on `D` and the 09-21Z row ending 21:00 on `D-1` | the maximum (minimum) of the two |
-| only one of the two 12 hour rows | no row: the day is left out and an `other-window-left-out` warning tells it (never "no values") |
+| only one of the two 12 hour rows | no row: the day is left out and an `other-window-left-out` warning tells it (never "no values"), except 1 January after the last MIDAS Open release, whose 21-09Z row the next release brings: that day is `window-not-closed` |
 
 Before, the value of `D` was the maximum (minimum) of all rows ending on the calendar day `D`,
 whatever their window. At a 12 hour station that was 21Z on `D-1` to 21Z on `D`, mostly the
