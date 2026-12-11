@@ -290,7 +290,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "a value of another window would be wrong under the parameter's name. `metno/frost` keeps more than one "
         "series of the daily and monthly precipitation and mean temperature and of the daily temperature extremes, "
         "and holds values of the other series for those dates; `metoffice/observation` has days with only one of "
-        "the two 12 hour windows its daily temperature needs, and holds no value of the 24 hours for them. It "
+        "the two 12 hour windows its daily temperature needs, and holds no value of the 24 hours for them (the "
+        "one day the next release completes, 1 January after the last release, is `window-not-closed`'s). It "
         "carries `parameter` and the first ten stations; the message gives the number of dates at each station and "
         "says which of the two it is.",
         "Read the message: it says whether the source holds values of another series for those dates (they are "
@@ -305,9 +306,14 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "them: the day, the month or the year still going on (`metno/frost`, `dmi/observation`). A daily value is "
         "left out of the answer. A monthly or annual value is returned with `completeness:Incomplete` in its "
         "`quality_flags`. The message says how many values at which stations, and when the earliest window closes "
-        "(UTC).",
-        "Ask again after the window has closed. The values are not missing at the source.",
-        "`values` and `statistics` of `metno/frost` and `dmi/observation`, once for each parameter.",
+        "(UTC). A window that no clock closes is the Met Office's 1 January after the last MIDAS Open release "
+        "(`metoffice/observation`): its daily temperature has the 09-21Z half ending 21:00 on 31 December and not "
+        "the 21-09Z half that the next release brings, so it is left out, and the message names the next release "
+        "(published about once a year) and the version read, and no date.",
+        "Ask again after the window has closed, or after the next release where the message names one. The values "
+        "are not missing for good.",
+        "`values` and `statistics` of `metno/frost`, `dmi/observation` and `metoffice/observation`, once for each "
+        "parameter.",
     ),
     # -- readings that are null
     WarningCode(
@@ -468,15 +474,16 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "The estimate was made from less than the source holds. One warning for the answer says, at how many of the "
         "stations the walk read, which of these happened: a file the provider let go (the cases of `file-skipped`), "
         "dates of another series or of half a window left out (`other-window-left-out`), values of a window that "
-        "had not closed (`window-not-closed`), and values a hard plausibility check rejected "
-        "(`rejected-by-plausibility`). It carries the first ten stations that were affected.",
+        "had not closed or that the next release completes (`window-not-closed`), and values a hard plausibility "
+        "check rejected (`rejected-by-plausibility`). It carries the first ten stations that were affected.",
         "Read the cause it names. Where a file was let go, the advice is that of `file-skipped`: a failed download "
         "may be back later, a refused one or a file that would not parse will not change. Dates of another series "
         "are not missing at the source, and dates of half a window have no value of the window there; a window "
-        "that had not closed comes back once it has closed.",
+        "that had not closed comes back once it has closed (the Met Office's, once the next release is out).",
         "`interpolate` and `summarize`. A file let go is told only by the providers that report one (listed in the "
         "response metadata), dates of another series or of half a window only by `metno/frost` and "
-        "`metoffice/observation`, a window that had not closed only by `metno/frost` and `dmi/observation`: an "
+        "`metoffice/observation`, a window that had not closed only by `metno/frost`, `dmi/observation` and "
+        "`metoffice/observation`: an "
         "estimate without the warning is no proof that every file was read.",
         see=(("Response metadata", "usage/restapi.md#response-metadata"),),
     ),

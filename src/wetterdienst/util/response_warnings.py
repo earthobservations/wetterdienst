@@ -102,8 +102,10 @@ OTHER_WINDOW_LEFT_OUT = "other-window-left-out"
 #: Frost serves the daily, monthly and annual value of a period that is still going on and marks nothing, so a
 #: value of a day is left out (`note_open_window`, `returned` false) and one of the month or the year is returned,
 #: marked `completeness:Incomplete` in its `quality_flags` (`returned` true); DMI serves the day, the month and the
-#: year still running the same way (GH-4087: the day left out, the month and the year marked). Not missing data: ask
-#: again once the window has closed
+#: year still running the same way (GH-4087: the day left out, the month and the year marked). The Met Office's
+#: daily temperature of 1 January after the last MIDAS Open release has the 09-21Z half ending 21:00 on 31 December and
+#: not the 21-09Z half that the next release brings: that day is left out and told with what completes it
+#: (`completed_by`, GH-4727). Not missing data: ask again once the window has closed
 WINDOW_NOT_CLOSED = "window-not-closed"
 
 #: the code of the one warning an estimate (`interpolate`, `summarize`) tells of the source data its walk left out
@@ -331,7 +333,7 @@ _SKIPPING: ContextVar[Callable[[bool, SkipCause], None] | None] = ContextVar("we
 _LEFT_OUT: ContextVar[Callable[[str, int, str, bool], None] | None] = ContextVar("wetterdienst_left_out", default=None)
 #: what a provider tells when the station being collected has values of a window that had not closed
 #: (`note_open_window`), set like `_SKIPPING`
-_OPEN_WINDOW: ContextVar[Callable[[str, int, datetime, bool], None] | None] = ContextVar(
+_OPEN_WINDOW: ContextVar[Callable[[str, int, datetime | None, bool, str | None], None] | None] = ContextVar(
     "wetterdienst_open_window", default=None
 )
 
@@ -341,7 +343,7 @@ def collecting(
     note: Callable[[bool, SkipCause], None],
     named: set[str] | None = None,
     left_out: Callable[[str, int, str, bool], None] | None = None,
-    open_window: Callable[[str, int, datetime, bool], None] | None = None,
+    open_window: Callable[[str, int, datetime | None, bool, str | None], None] | None = None,
     fell_back: Callable[[SkipCause, str, str], None] | None = None,
 ) -> Iterator[None]:
     """Have `note` told what a provider lets go while the block runs, which is the collection of one station.
@@ -394,7 +396,9 @@ def note_left_out(parameter: str, count: int, because: str, *, source_holds: boo
         note(parameter, count, because, bool(source_holds))
 
 
-def note_open_window(parameter: str, count: int, closes: datetime, *, returned: bool) -> None:
+def note_open_window(
+    parameter: str, count: int, closes: datetime | None, *, returned: bool, completed_by: str | None = None
+) -> None:
     """Tell that `count` values of `parameter` at the station being collected are of a window that had not closed.
 
     For a source that serves the value of a period that is still going on and does not mark it (Frost: the day's
@@ -405,11 +409,23 @@ def note_open_window(parameter: str, count: int, closes: datetime, *, returned: 
     the earliest window closes, ``closes``, which is UTC. A parameter whose values were left out is no "the source has
     no values" (`parameter-without-rows`).
 
+    A window that no clock closes is the second kind (``completed_by``, ``closes`` None): the source holds part of it
+    and the rest comes with an event, which the warning names in the provider's words (the Met Office's day stamped
+    1 January after the last MIDAS Open release, whose 09-21Z half ending 21:00 on 31 December is in it and whose
+    21-09Z half comes with the next release). The provider words the event without a date it does not know, and such
+    a value is always left out (``returned`` false): the library has no mark for a value that is half of its window.
+
     ``parameter`` is `resolution/dataset/parameter`. Nothing happens outside the collection of a station.
     """
+    if (closes is None) == (completed_by is None):
+        msg = "a window is closed by a time (`closes`) or completed by an event (`completed_by`), and by one of them"
+        raise ValueError(msg)
+    if completed_by is not None and returned:
+        msg = "the value of a window that an event has yet to complete is left out (`returned` is false)"
+        raise ValueError(msg)
     note = _OPEN_WINDOW.get()
     if note is not None and count > 0:
-        note(parameter, count, closes, returned)
+        note(parameter, count, closes, returned, completed_by)
 
 
 def source_fallback_message(

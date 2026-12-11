@@ -14,10 +14,11 @@ Provider-specific handling, each established by live testing against the real ar
   09-09Z window ending on the stamped day, at every station (GH-3137): the 24 hour row, or at a 12 hour station the
   extreme of the 21-09Z row ending 09Z on D and the 09-21Z row ending 21Z on D-1 (a year's first day reads the
   previous year's file for it). A day with both kinds of row is the 24 hour row; a day with only one half is left out
-  and told (``other-window-left-out``), never an answer of "no values". The exception, decided by the maintainer on
-  GH-3137, is ``min_grss_temp``, which no 09-21Z row carries: at a 12 hour station the 21-09Z row ending 09Z on D
-  stands for the 09-09Z window of D (``_NIGHT_ONLY_COLUMNS``), and on a mixed day the 24 hour row wins. See
-  ``parser.climatological_days``.
+  and told (``other-window-left-out``), never an answer of "no values"; 1 January of the latest release's year, whose
+  21-09Z half only the next release brings, is told as a window that has not closed (``window-not-closed``, GH-4727).
+  The exception, decided by the maintainer on GH-3137, is ``min_grss_temp``, which no 09-21Z row carries: at a 12 hour
+  station the 21-09Z row ending 09Z on D stands for the 09-09Z window of D (``_NIGHT_ONLY_COLUMNS``), and on a mixed
+  day the 24 hour row wins. See ``parser.climatological_days``.
   Where a day has two reports of a window (``NCM`` beside ``AWSDLY``) they collapse to the ``max`` or ``min``.
 - **Multi-period accumulations.** Daily rain gauges read every N days post an N-day accumulated total
   on the read date with ``ob_day_cnt=N``, and the hourly rain and radiation files hold 12 and 24 hour
@@ -52,10 +53,11 @@ from wetterdienst.provider.metoffice.observation.parser import (
     parse_station_metadata,
     parse_values,
     parse_window_rows,
+    split_days_a_release_completes,
 )
 from wetterdienst.settings import Settings
 from wetterdienst.util.network import _without_url_secrets, download_file
-from wetterdienst.util.response_warnings import note_left_out
+from wetterdienst.util.response_warnings import note_left_out, note_open_window
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -104,6 +106,14 @@ _LEFT_OUT_BECAUSE = (
     "day before) and no 24 hour row ending 09:00, and this parameter is the 24 hours ending 09Z on the day, which "
     "needs both"
 )
+
+
+# what completes the 1 January that has only the 09-21Z row ending 21:00 on 31 December (`window-not-closed`, GH-4727):
+# a MIDAS Open release holds the years up to the last complete one and is published once a year, so the 21-09Z row
+# ending 09:00 on 1 January comes with the next one, whose date the library does not know
+def _completed_by_release(version: str) -> str:
+    return f"the next MIDAS Open release (one is published a year; the latest read, {version}, ends before that day)"
+
 
 # raw MIDAS columns whose native unit differs from the one declared in metadata.py, with the factor
 # that reconciles them. Confirmed live: visibility is stored in decametres, scaled to metres.
@@ -311,13 +321,18 @@ class MetOfficeObservationValues(TimeseriesValues):
             return pl.DataFrame()
 
         if climatological:
-            days, left_out = climatological_days(pl.concat(frames), _MIN_COLUMNS, _NIGHT_ONLY_COLUMNS)
+            rows = pl.concat(frames)
+            days, left_out = climatological_days(rows, _MIN_COLUMNS, _NIGHT_ONLY_COLUMNS)
+            left_out, awaiting = split_days_a_release_completes(
+                left_out, rows, int(version[:4]) if version[:4].isdigit() else None
+            )
             asked = {
                 p.name_original: f"{dataset.resolution.name}/{dataset.name}/{p.name}"
                 for p in self.sr.parameters
                 if (p.dataset.resolution.name, p.dataset.name) == (dataset.resolution.name, dataset.name)
             }
             self._tell_left_out(left_out, asked, start, end)
+            self._tell_awaiting_release(awaiting, asked, start, end, version)
             # the year before only gave its last evening to the first day
             return days.filter(pl.col("timestamp").dt.year() >= start.year)
 
@@ -337,6 +352,24 @@ class MetOfficeObservationValues(TimeseriesValues):
         for raw_column, count in left_out.group_by("parameter").len().sort("parameter").iter_rows():
             if raw_column in asked:
                 note_left_out(asked[raw_column], count, _LEFT_OUT_BECAUSE, source_holds=False)
+
+    @staticmethod
+    def _tell_awaiting_release(
+        awaiting: pl.DataFrame, asked: dict[str, str], start: datetime, end: datetime, version: str
+    ) -> None:
+        """Tell the 1 January of the window that the next release completes (`window-not-closed`, GH-4727).
+
+        The day has the 09-21Z row ending 21:00 on 31 December and not the 21-09Z row of the year after, which the
+        next MIDAS Open release brings: it is the day of a window that has not closed, left out, and not a half window
+        for good (`other-window-left-out`). The release comes about once a year and the library does not know its date,
+        so the warning names the release and the version read (``version``), and no date.
+        """
+        awaiting = awaiting.filter(pl.col("timestamp").is_between(start, end))
+        for raw_column, count in awaiting.group_by("parameter").len().sort("parameter").iter_rows():
+            if raw_column in asked:
+                note_open_window(
+                    asked[raw_column], count, None, returned=False, completed_by=_completed_by_release(version)
+                )
 
 
 @dataclass

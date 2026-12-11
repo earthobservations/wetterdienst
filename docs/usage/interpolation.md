@@ -198,7 +198,8 @@ another window under the parameter's name), or, at `metoffice/observation`, a da
 `temperature_air_max_2m` or `temperature_air_min_2m` for which the source has only one of the two 12 hour windows; the
 values of a day, month or year that has not closed yet are left out (`metno/frost` and
 `dmi/observation` serve them unmarked, and an estimate cannot carry the `completeness:Incomplete` mark that `values`
-puts on a partial month or year); or a hard [plausibility check](../data/plausibility.md) rejects a value, which the estimate then
+puts on a partial month or year), as is the Met Office's 1 January after the last MIDAS Open release, whose other
+12 hour window the next release brings; or a hard [plausibility check](../data/plausibility.md) rejects a value, which the estimate then
 does not use (a value a soft check flags is left out in every mode and is not told). None is a station without a
 reading, and the estimate is made from the other stations and the other values all the same. The answer says so once,
 with a `source-data-left-out` warning: how many of the stations read were affected, by which cause, and the first ten
@@ -206,8 +207,9 @@ of them in `stations`. It is one warning however many stations or causes there a
 is told for a station on its own. The station the walk reads to find that it is done and does not use is not counted.
 The warning names the cause of a file and advises by it as `file-skipped` does: a download, a page or a directory may
 be there later (try again); a refused download or a file that would not parse mostly is not (a retry gets the same:
-report it to the provider). A date of another series or of half a window never is there, and a window that had
-not closed comes back once it has (ask again then, or end the window before the current period). `values` tells the
+report it to the provider). A date of another series or of half a window is never there, except the one day that the
+next release completes (`metoffice/observation`: 1 January after the last MIDAS Open release); a window that had
+not closed, that day included, comes back once it has (ask again then, or end the window before the current period). `values` tells the
 first three causes with `file-skipped` (which names the cause of each file and advises by it as this warning does),
 `other-window-left-out` and
 `window-not-closed`, and the fourth with `rejected-by-plausibility`; the

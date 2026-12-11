@@ -19,6 +19,7 @@ from wetterdienst.provider.metoffice.observation.parser import (
     parse_station_metadata,
     parse_values,
     parse_window_rows,
+    split_days_a_release_completes,
 )
 
 UTC = ZoneInfo("UTC")
@@ -986,3 +987,66 @@ def test_metoffice_debug_line_of_a_missing_file_names_the_url_without_its_query(
     assert message.startswith(f"No MetOffice file {url}: ")
     assert "SECRET" not in message
     assert "download=1" not in message
+
+
+def _split(rows: bytes, release_year: int | None = 2001) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Split the days left out of a daily temperature file of `rows` into half windows and days a release completes."""
+    content = _badc(b"Conventions,G,BADC-CSV,1\n", _TEMPERATURE_HEADER, rows)
+    window_rows = parse_window_rows(content, time_column="ob_end_time", columns=["max_air_temp", "min_air_temp"])
+    _, left_out = climatological_days(window_rows, _MIN)
+    return split_days_a_release_completes(left_out, window_rows, release_year)
+
+
+def test_1_january_after_the_last_row_has_the_evening_of_new_years_eve_and_waits_for_the_next_release() -> None:
+    """The row ending 21:00 on 31 December is stamped 1 January, and the 21-09Z row of that day is the next file's."""
+    half_window, awaiting = _split(
+        b"2000-12-31 09:00:00,12,NCM,3.0,6,1.0,6\n2000-12-30 21:00:00,12,NCM,2.0,6,0.5,6\n"
+        b"2000-12-31 21:00:00,12,NCM,4.0,6,1.5,6\n"
+    )
+    assert half_window.is_empty()
+    assert awaiting.sort("parameter").rows() == [
+        ("max_air_temp", dt.datetime(2001, 1, 1, tzinfo=UTC)),
+        ("min_air_temp", dt.datetime(2001, 1, 1, tzinfo=UTC)),
+    ]
+
+
+def test_1_january_with_rows_after_it_is_a_half_window_for_good() -> None:
+    """The file of the next year holds the 21-09Z row of 1 January, so its day half is missing for good, not awaited."""
+    half_window, awaiting = _split(b"2001-01-01 09:00:00,12,NCM,3.0,6,1.0,6\n")
+    assert awaiting.is_empty()
+    assert half_window.sort("parameter").rows() == [
+        ("max_air_temp", dt.datetime(2001, 1, 1, tzinfo=UTC)),
+        ("min_air_temp", dt.datetime(2001, 1, 1, tzinfo=UTC)),
+    ]
+
+
+@pytest.mark.parametrize("release_year", [2012, None])
+def test_1_january_of_a_year_before_the_release_or_of_no_release_year_is_a_half_window_for_good(
+    release_year: int | None,
+) -> None:
+    """A release of 2012 or later (or one with no year) is no wait for 2011: no later release brings that day."""
+    half_window, awaiting = _split(b"2010-12-31 21:00:00,12,NCM,3.0,6,1.0,6\n", release_year)
+    assert awaiting.is_empty()
+    assert half_window.sort("parameter").rows() == [
+        ("max_air_temp", dt.datetime(2011, 1, 1, tzinfo=UTC)),
+        ("min_air_temp", dt.datetime(2011, 1, 1, tzinfo=UTC)),
+    ]
+
+
+def test_another_day_that_ends_the_rows_is_a_half_window_for_good() -> None:
+    """A station whose rows end mid-year with a day half is not completed by a release: only 1 January is awaited."""
+    half_window, awaiting = _split(b"2000-06-14 21:00:00,12,NCM,3.0,6,1.0,6\n")
+    assert awaiting.is_empty()
+    assert half_window.sort("parameter").rows() == [
+        ("max_air_temp", dt.datetime(2000, 6, 15, tzinfo=UTC)),
+        ("min_air_temp", dt.datetime(2000, 6, 15, tzinfo=UTC)),
+    ]
+
+
+def test_nothing_left_out_splits_into_nothing() -> None:
+    """No day is left out, or no row: both halves come back empty."""
+    half_window, awaiting = _split(b"2000-01-01 09:00:00,24,DLY3208,5.4,4,0.3,4\n")
+    assert half_window.is_empty()
+    assert awaiting.is_empty()
+    empty = pl.DataFrame(schema={"parameter": pl.String, "timestamp": pl.Datetime("us", "UTC")})
+    assert [frame.is_empty() for frame in split_days_a_release_completes(empty, empty, 2001)] == [True, True]

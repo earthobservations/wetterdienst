@@ -13,6 +13,8 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
+import pytest
+
 from tests.model.test_file_skipped import _dwd_stations
 from wetterdienst.model.parameter_rows import MAX_STATIONS_LISTED, ParameterRows
 from wetterdienst.util.response_warnings import (
@@ -195,8 +197,8 @@ def test_a_disabled_walk_says_nothing() -> None:
 
 def test_the_hook_reaches_the_walk_that_is_collecting_and_no_other() -> None:
     """The callback is the block's alone: restored to the outer walk after an inner one, gone after both."""
-    told: list[tuple[str, int, dt.datetime, bool]] = []
-    other: list[tuple[str, int, dt.datetime, bool]] = []
+    told: list[tuple[str, int, dt.datetime | None, bool, str | None]] = []
+    other: list[tuple[str, int, dt.datetime | None, bool, str | None]] = []
 
     with collecting(lambda *_: None, None, None, lambda *args: told.append(args)):
         note_open_window("a", 1, CLOSES, returned=False)
@@ -205,13 +207,13 @@ def test_the_hook_reaches_the_walk_that_is_collecting_and_no_other() -> None:
         note_open_window("c", 3, CLOSES, returned=False)
     note_open_window("d", 4, CLOSES, returned=False)
 
-    assert told == [("a", 1, CLOSES, False), ("c", 3, CLOSES, False)]
-    assert other == [("b", 2, CLOSES, True)]
+    assert told == [("a", 1, CLOSES, False, None), ("c", 3, CLOSES, False, None)]
+    assert other == [("b", 2, CLOSES, True, None)]
 
 
 def test_the_hook_ignores_a_count_that_is_not_a_value_and_is_silent_outside_a_walk() -> None:
     """A count of 0 or less is not noted; the library as a library has no walk and does not raise."""
-    told: list[tuple[str, int, dt.datetime, bool]] = []
+    told: list[tuple[str, int, dt.datetime | None, bool, str | None]] = []
 
     with collecting(lambda *_: None, None, None, lambda *args: told.append(args)):
         note_open_window("a", 0, CLOSES, returned=False)
@@ -221,3 +223,67 @@ def test_the_hook_ignores_a_count_that_is_not_a_value_and_is_silent_outside_a_wa
         note_open_window("a", 3, CLOSES, returned=False)
 
     assert told == []
+
+
+# --- a window that no clock closes: an event completes it (GH-4727) --------------------------------------------------
+
+RELEASE = "the next MIDAS Open release (one is published a year; the latest read, 202607, ends before that day)"
+
+
+def _walk_awaiting(counts: dict[str, int]) -> ParameterRows:
+    """Give the walk over the stations of `counts`, each of which has that many values the next release completes."""
+    request = _dwd_stations(tuple(counts)).request
+    rows = ParameterRows(request, None, None)
+    dataset = request.metadata["daily"]["climate_summary"]
+    for station, count in counts.items():
+        rows.examine(station, [dataset])
+        with rows.collecting(station):
+            note_open_window(NAME, count, None, returned=False, completed_by=RELEASE)
+    return rows
+
+
+def test_a_window_an_event_completes_is_told_with_the_event_and_no_time() -> None:
+    """The warning names what completes the window as the provider words it, and says no time: none is known."""
+    rows = _walk_awaiting({"00001": 1, "00002": 2})
+    begin_response()
+
+    rows.warn()
+
+    (warning,) = _told()
+    assert warning["parameter"] == NAME
+    assert warning["stations"] == ["00001", "00002"]
+    message = warning["message"]
+    assert f"3 values of {NAME} (00001 1, 00002 2) are left out of the answer" in message
+    assert f"the rest of it comes with {RELEASE}" in message
+    assert "which is no value of the window" in message
+    assert "not missing for good: ask again once it is out" in message
+    assert "UTC" not in message
+    assert "closes at" not in message
+
+
+def test_the_values_an_event_completes_are_no_parameter_or_station_without_rows() -> None:
+    """They are left out of the answer, which is no "the source has no values" for the parameter or the station."""
+    rows = _walk_awaiting({"00001": 1})
+    begin_response()
+
+    rows.warn()
+
+    assert [warning["code"] for warning in recorded_warnings()] == [WINDOW_NOT_CLOSED]
+    assert _told(PARAMETER_WITHOUT_ROWS) == []
+    assert _told(STATION_WITHOUT_ROWS) == []
+
+
+@pytest.mark.parametrize(
+    ("closes", "completed_by", "returned"),
+    [
+        pytest.param(CLOSES, RELEASE, False, id="both"),
+        pytest.param(None, None, False, id="neither"),
+        pytest.param(None, RELEASE, True, id="returned"),
+    ],
+)
+def test_a_window_is_closed_by_a_time_or_completed_by_an_event_and_never_returned_half(
+    closes: dt.datetime | None, completed_by: str | None, *, returned: bool
+) -> None:
+    """A call that gives both, neither, or a value to return that an event has yet to complete is the caller's error."""
+    with collecting(lambda *_: None, None, None, lambda *_args: None), pytest.raises(ValueError, match="window"):
+        note_open_window(NAME, 1, closes, returned=returned, completed_by=completed_by)

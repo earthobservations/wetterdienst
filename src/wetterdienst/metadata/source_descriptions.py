@@ -233,7 +233,8 @@ _MO_DAILY_STAMP = (
     "The 24 hours ending 09Z on the stamped day (09-09Z) at every station: a 24 hour row ending 09:00 as it is, "
     "else the extreme of the 21-09Z row ending 09:00 on the day and the 09-21Z row ending 21:00 on the day before. "
     "A day with both kinds of row is the 24 hour row; a day with only one 12 hour half has no value and is told "
-    "(other-window-left-out)."
+    "(other-window-left-out), except 1 January after the last MIDAS Open release, whose 21-09Z half the next release "
+    "brings (window-not-closed)."
 )
 # the grass minimum is in no row ending 21:00 (24,200 12 hour rows ending 09:00 and 4,394 24 hour rows have one, 96
 # station-years), so a 12 hour station's day is its 21-09Z row alone, which the maintainer decided (GH-3137) stands for

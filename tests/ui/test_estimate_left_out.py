@@ -48,6 +48,7 @@ from wetterdienst.util.response_warnings import (
     advise_on_skip_causes,
     begin_response,
     note_left_out,
+    note_open_window,
     note_skipped_download,
     recorded_warnings,
     tell_skip_causes,
@@ -966,3 +967,54 @@ def test_the_mark_is_the_number_of_stations_read() -> None:
     assert left_out.mark() == 2
     left_out.forget("B")
     assert left_out.mark() == 1
+
+
+def test_a_day_the_next_release_completes_is_told_by_its_event_not_as_today_or_as_half_a_window() -> None:
+    """An estimate counts the Met Office's 1 January after the last release by its event, in a sentence of its own."""
+    left_out = EstimateLeftOut()
+    from wetterdienst.model.parameter_rows import ParameterRows  # noqa: PLC0415
+
+    release = "the next MIDAS Open release"
+    rows = ParameterRows(_dwd_request(), None, None, enabled=False, left_out=left_out)
+    for station, count in {"A": 2, "B": 1}.items():
+        with rows.collecting(station):
+            note_open_window(
+                "daily/temperature/temperature_air_max_2m", count, None, returned=False, completed_by=release
+            )
+    with rows.collecting("C"):
+        pass
+    begin_response()
+
+    left_out.warn()
+
+    (warning,) = recorded_warnings()
+    message = warning["message"]
+    assert warning["code"] == SOURCE_DATA_LEFT_OUT
+    assert warning["stations"] == ["A", "B"]
+    assert "at 2 of the 3 stations it read." in message
+    assert (
+        "3 values at 2 stations (A, B) were of a window that had not closed in the source yet and are left out: the "
+        f"rest of them comes with {release}, and until then the source holds only part of them, which is no value of "
+        "the window. They are not missing for good: ask again once it is out."
+    ) in message
+    for wrong in ("today", "this month", "Dates for which", "may still change"):
+        assert wrong not in message
+
+
+def test_the_station_forgotten_by_the_estimate_does_not_count_its_values_an_event_completes() -> None:
+    """The station the walk stopped at is not the answer's: `forget` leaves its values out of the tally too."""
+    left_out = EstimateLeftOut()
+    from wetterdienst.model.parameter_rows import ParameterRows  # noqa: PLC0415
+
+    rows = ParameterRows(_dwd_request(), None, None, enabled=False, left_out=left_out)
+    for station in ("A", "B"):
+        with rows.collecting(station):
+            note_open_window("daily/temperature/temperature_air_max_2m", 1, None, returned=False, completed_by="it")
+    begin_response()
+
+    left_out.forget("B")
+    left_out.warn()
+
+    (warning,) = recorded_warnings()
+    assert warning["stations"] == ["A"]
+    assert "1 value at 1 station (A) was of a window" in warning["message"]
