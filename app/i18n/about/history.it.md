@@ -18,4 +18,4 @@ Oggi solo la rete di osservazione del DWD ne pubblica una. A una richiesta per u
 
 ### Posso leggere gli stessi dati dal codice?
 
-Sì. La pagina li chiede alla REST API, come `GET /api/history`; vedi [Cronologia di una stazione](/docs/usage/station_history).
+Sì. La pagina li chiede all'API REST, come `GET /api/history`; vedi [Cronologia di una stazione](/docs/usage/station_history).

@@ -14,7 +14,7 @@ Un anno senza valore viene lasciato vuoto. Per una stazione di GHCN daily un mes
 
 ### Quale temperatura usano le strisce di GHCN daily?
 
-La temperatura di un giorno è il punto medio tra il suo massimo e il suo minimo, non una media di 24 ore, ed è usata per ogni giorno della serie: per le anomalie conta più un metodo costante che l'accuratezza di ogni singolo giorno, perché una distorsione costante si annulla rispetto al riferimento proprio della stazione, mentre un cambio di metodo apparirebbe come un falso salto. Solo una stazione senza alcun giorno con entrambi i valori usa la media giornaliera (TAVG).
+La temperatura di un giorno è il punto medio tra il suo massimo e il suo minimo, non una media di 24 ore, ed è usata per ogni giorno della serie: per le anomalie conta più un metodo costante che l'accuratezza di ogni singolo giorno, perché un errore sistematico costante si annulla rispetto al riferimento proprio della stazione, mentre un cambio di metodo apparirebbe come un falso salto. Solo una stazione senza alcun giorno con entrambi i valori usa la media giornaliera (TAVG).
 
 ### Posso mostrare le strisce di una stazione in un README o su una pagina web?
 

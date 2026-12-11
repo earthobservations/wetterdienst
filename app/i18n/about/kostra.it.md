@@ -4,7 +4,7 @@ I valori sono quelli di KOSTRA-DWD, l'analisi statistica che il DWD fa delle lun
 
 ## Esempio
 
-A Berlin (52.52 N, 13.40 E), [la pioggia di 60 minuti che ritorna ogni 100 anni](/kostra?lat=52.52&lon=13.4) è di 48,9 mm in KOSTRA-DWD-2020, cioè 135,8 l/(s·ha) con una tolleranza del 25 %. La precedente 2010R dà 55,1 mm per lo stesso punto.
+A Berlino (52.52 N, 13.40 E), [la pioggia di 60 minuti che ritorna ogni 100 anni](/kostra?lat=52.52&lon=13.4) è di 48,9 mm in KOSTRA-DWD-2020, cioè 135,8 l/(s·ha) con una tolleranza del 25 %. La precedente 2010R dà 55,1 mm per lo stesso punto.
 
 ## Domande
 
@@ -22,4 +22,4 @@ La griglia del DWD copre la Germania e un bordo di circa 10 km intorno e non dà
 
 ### Cosa sono l'altezza di pioggia e l'intensità?
 
-L'altezza di pioggia è la pioggia che cade durante la durata, in mm (1 mm è 1 litro per metro quadrato). L'intensità è la stessa pioggia espressa come portata, in litri al secondo per ettaro. Per KOSTRA-DWD-2020 il DWD indica con ogni valore una tolleranza in percentuale, che la tabella mostra sotto di esso; la versione precedente 2010R fornisce solo l'altezza, quindi la sua intensità è dedotta e non viene mostrata alcuna tolleranza.
+L'altezza di pioggia è la pioggia che cade durante la durata, in mm (1 mm è 1 litro per metro quadrato). L'intensità è la stessa pioggia espressa come tasso, in litri al secondo per ettaro. Per KOSTRA-DWD-2020 il DWD indica con ogni valore una tolleranza in percentuale, che la tabella mostra sotto di esso; la versione precedente 2010R fornisce solo l'altezza, quindi la sua intensità è dedotta e non viene mostrata alcuna tolleranza.
