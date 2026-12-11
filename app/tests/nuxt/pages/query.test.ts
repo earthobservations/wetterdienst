@@ -507,7 +507,8 @@ ORDER BY s.name`
     })
 
     it('leaves the panel idle when the run was cancelled while DuckDB started and the providers were still on their way', async () => {
-      providersGate = gate().promise
+      const providers = gate()
+      providersGate = providers.promise
       const engineGate = gate()
       const original = QueryEngine.start.bind(QueryEngine)
       const spy = vi.spyOn(QueryEngine, 'start').mockImplementation(async (...args) => {
@@ -528,6 +529,7 @@ ORDER BY s.name`
       await new Promise(resolve => setTimeout(resolve, 100))
       expect(byId(wrapper, 'query-phase').exists()).toBe(false)
       expect(byId(wrapper, 'query-run').attributes('disabled')).toBeUndefined()
+      providers.open()
     })
 
     it('tells a request for them that failed in the Run panel, with the way out, and asks again at the next run', async () => {
