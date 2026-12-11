@@ -15,7 +15,8 @@
     "requestFailed": "La requête a échoué",
     "backendError": "Erreur du backend {status}",
     "backendErrorDetail": "Erreur du backend {status} : {detail}",
-    "chartTableHint": "Les valeurs figurent dans le tableau sous le graphique."
+    "chartTableHint": "Les valeurs figurent dans le tableau sous le graphique.",
+    "pageNotCopied": "La page n'a pas pu être copiée"
   },
   "home": {
     "tagline": "Données météo ouvertes pour les humains",

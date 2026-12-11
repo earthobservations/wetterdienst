@@ -15,7 +15,8 @@
     "requestFailed": "Afraag is scheefgahn",
     "backendError": "Backend-Fehler {status}",
     "backendErrorDetail": "Backend-Fehler {status}: {detail}",
-    "chartTableHint": "De Weerten staht in de Tabell ünner dat Diagramm."
+    "chartTableHint": "De Weerten staht in de Tabell ünner dat Diagramm.",
+    "pageNotCopied": "De Siet leet sik nich koperen"
   },
   "home": {
     "tagline": "Apen Wedderdaten för de Lüüd",

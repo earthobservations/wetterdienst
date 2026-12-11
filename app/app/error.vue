@@ -8,7 +8,7 @@ import NuxtErrorPage from '#app/components/nuxt-error-page.vue'
 // (`app/utils/frame-guard.ts`), which is also why none of what it draws names the path that was asked for.
 const props = defineProps<{ error: NuxtError }>()
 
-const { t, locale } = useI18n()
+const { t, localeProperties } = useI18n()
 const localePath = useAppLocalePath()
 const router = useRouter()
 
@@ -30,7 +30,8 @@ onMounted(() => {
 })
 
 useHead(() => notFound.value && !blank.value
-  ? { htmlAttrs: { lang: locale.value }, title: `${t('notFound.title')} - Wetterdienst` }
+  // the tag of the language of the text (`nds` for `de-hh`, which is Low German), as `app.vue` sets it, not the app's code of the locale
+  ? { htmlAttrs: { lang: localeProperties.value.tag as string }, title: `${t('notFound.title')} - Wetterdienst` }
   : {})
 </script>
 

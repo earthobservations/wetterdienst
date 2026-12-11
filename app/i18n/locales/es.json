@@ -15,7 +15,8 @@
     "requestFailed": "La solicitud ha fallado",
     "backendError": "Error del backend {status}",
     "backendErrorDetail": "Error del backend {status}: {detail}",
-    "chartTableHint": "Los valores están en la tabla debajo del gráfico."
+    "chartTableHint": "Los valores están en la tabla debajo del gráfico.",
+    "pageNotCopied": "No se pudo copiar la página"
   },
   "home": {
     "tagline": "Datos meteorológicos abiertos para las personas",

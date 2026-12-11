@@ -143,6 +143,9 @@ useSeoMeta({
 const contentComponents = { pre: DocsCodeBlock }
 const WORDS = { copy: 'Copy page', copied: 'Copied', markdown: 'Markdown', edit: 'Edit on GitHub', menu: 'Documentation menu', toc: 'On this page', explorer: 'Open in explorer', reference: 'REST API reference' }
 
+// the toast is not part of the page: it is drawn by the app's toaster, outside the page's `lang="en"`, and announced through a live region that takes no
+// attributes, so it is in the language of the page around the documentation (the catalogue's, GH-4723), like the chrome
+const { t } = useI18n()
 const toast = useToast()
 const copied = ref(false)
 /** The page as Markdown, to paste into a chat or an editor */
@@ -154,7 +157,7 @@ async function copyMarkdown() {
     setTimeout(() => (copied.value = false), 2000)
   }
   catch {
-    toast.add({ title: 'The page could not be copied', color: 'error' })
+    toast.add({ title: t('common.pageNotCopied'), color: 'error' })
   }
 }
 </script>

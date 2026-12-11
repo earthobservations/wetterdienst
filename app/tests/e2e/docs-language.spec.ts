@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
@@ -8,7 +9,9 @@ import { gotoWaitsForHydration } from './hydration'
 // The language of the documentation and of the page around it (GH-4709, GH-4716). The documentation (`/docs/**`) is English and has one URL, and the page around it
 // (header, footer) follows the language the reader picked, so `<html lang>` is the pick's and the parts that are English say so (`lang="en"`, WCAG 3.1.2): the page
 // with its text and its table of contents, and the sidebar. A 404 of the documentation (`/docs/typo`) is the error page of the app, whose text is the page's own
-// language (its catalogue), and follows the pick as any page of the documentation does: it has no English part, so none says so.
+// language (its catalogue), and follows the pick as any page of the documentation does: it has no English part, so none says so. What the page says outside its own
+// elements is in the language of the pick or of the title: the toast of a failed copy is the catalogue's (GH-4723), and the route announcer, which says the title
+// after a navigation, is in the language of that title (GH-4724): English on a page of the documentation, whose title is English.
 
 gotoWaitsForHydration(test)
 
@@ -49,6 +52,87 @@ test.describe('a page of the documentation', () => {
   })
 })
 
+/** The language the route announcer's live region is read in, and what it says */
+async function announcement(page: Page) {
+  const region = page.locator('.nuxt-route-announcer [aria-live]')
+  return { language: await region.evaluate(element => element.closest('[lang]')?.getAttribute('lang')), text: (await region.textContent())?.trim() }
+}
+
+test.describe('the route announcer', () => {
+  test('says the title of a page of the documentation in English, and the title of another page in the pick\'s language', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de-hh', url: baseURL! }])
+    await page.goto('/docs/usage/python-api')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nds')
+    // the title is English in the page that is in the pick's language, and so is its announcement
+    await expect.poll(async () => (await announcement(page)).text).toContain(await page.title())
+    const docsTitle = await page.title()
+    expect(await announcement(page)).toEqual({ language: 'en', text: docsTitle })
+
+    // what the live region says is read in the language it has when its text changes, so the language is recorded at each change of the text: it must not lag behind
+    await page.evaluate(() => {
+      const root = document.querySelector('.nuxt-route-announcer')!
+      const region = root.querySelector('[aria-live]')!
+      const seen: Array<{ text: string, lang: string | null }> = []
+      ;(window as unknown as { announced: typeof seen }).announced = seen
+      new MutationObserver(() => seen.push({ text: region.textContent ?? '', lang: root.getAttribute('lang') })).observe(region, { childList: true, characterData: true, subtree: true })
+    })
+    const announced = () => page.evaluate(() => (window as unknown as { announced: Array<{ text: string, lang: string | null }> }).announced)
+
+    // a navigation within the app to a page of the pick's language: the title is that language's, and so is the announcement (the tag `nds`, not the code `de-hh`)
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/de-hh/glossary'))
+    await expect(page).toHaveTitle(`${messages('de-hh').glossary.title} - Wetterdienst`)
+    await expect.poll(async () => (await announcement(page)).text).toBe(`${messages('de-hh').glossary.title} - Wetterdienst`)
+    expect((await announcement(page)).language).toBe('nds')
+    expect((await announced()).filter(entry => entry.text.startsWith(messages('de-hh').glossary.title)).map(entry => entry.lang)).toEqual(['nds'])
+
+    // and back: the documentation's is English again
+    await page.evaluate(() => (window as unknown as { useNuxtApp: () => { $router: { push: (to: string) => Promise<unknown> } } }).useNuxtApp().$router.push('/docs/usage/python-api'))
+    // (the language is the new page's the moment the navigation is confirmed, and the text follows with the title: the language never trails the text)
+    await expect.poll(async () => (await announcement(page)).text).toBe(docsTitle)
+    expect((await announcement(page)).language).toBe('en')
+    const heard = await announced()
+    expect(heard.map(entry => entry.lang), JSON.stringify(heard)).toEqual(['nds', 'en'])
+  })
+
+  test('says the title of the privacy policy in the language of the policy, which is German for the German languages and English for the others', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    for (const [pick, expected] of [['fr', 'en'], ['de', 'de'], ['de-hh', 'de']] as const) {
+      await context.clearCookies()
+      await context.addCookies([{ name: LANGUAGE_COOKIE, value: pick, url: baseURL! }])
+      await page.goto('/privacy')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect.poll(async () => (await announcement(page)).text, pick).toContain('Wetterdienst')
+      expect((await announcement(page)).language, pick).toBe(expected)
+    }
+  })
+})
+
+test.describe('the copy of a page of the documentation that fails', () => {
+  test('is told in the language of the pick, in the toast', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de', url: baseURL! }])
+    await page.route('**/docs/usage/python-api.md', route => route.abort())
+    await page.goto('/docs/usage/python-api')
+    await page.getByRole('button', { name: 'Copy page' }).click()
+
+    // the toast is drawn outside the page's `lang="en"`, as the chrome is, so its words are the pick's (the screen reader announces it through a region that takes no attribute)
+    const toast = page.getByText(messages('de').common.pageNotCopied)
+    await expect(toast.first()).toBeVisible()
+    expect(messages('de').common.pageNotCopied).not.toBe(messages('en').common.pageNotCopied)
+    expect(await toast.first().evaluate(element => element.closest('[lang]')?.getAttribute('lang'))).toBe('de')
+  })
+
+  test('is told in English where nothing was picked', async ({ page, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await page.route('**/docs/usage/python-api.md', route => route.abort())
+    await page.goto('/docs/usage/python-api')
+    await page.getByRole('button', { name: 'Copy page' }).click()
+
+    await expect(page.getByText(messages('en').common.pageNotCopied).first()).toBeVisible()
+  })
+})
+
 test.describe('a 404 of the documentation', () => {
   test('follows the language that was picked, and has no English part', async ({ page, context, baseURL }) => {
     await mockBackend(page, baseURL!)
@@ -63,6 +147,15 @@ test.describe('a 404 of the documentation', () => {
     // (the page's `main`: a dev server adds an element of its own that has a `lang`)
     await expect(page.locator('main[lang], main [lang]')).toHaveCount(0)
     expect(await page.getByRole('heading', { level: 1 }).evaluate(element => element.closest('[lang]')?.getAttribute('lang'))).toBe('de')
+  })
+
+  test('has the tag of the language on <html>, `nds` for the Low German of `de-hh`, not the code of the locale', async ({ page, context, baseURL }) => {
+    await mockBackend(page, baseURL!)
+    await context.addCookies([{ name: LANGUAGE_COOKIE, value: 'de-hh', url: baseURL! }])
+    await page.goto('/docs/typo')
+
+    await expect(page.getByRole('heading', { level: 1, name: messages('de-hh').notFound.title })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nds')
   })
 
   test('is in English where nothing was picked', async ({ page, baseURL }) => {

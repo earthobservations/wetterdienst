@@ -15,7 +15,8 @@
     "requestFailed": "Ufro huet net geklappt",
     "backendError": "Backend-Feeler {status}",
     "backendErrorDetail": "Backend-Feeler {status}: {detail}",
-    "chartTableHint": "D'Wäerter stinn an der Tabell ënner dem Diagramm."
+    "chartTableHint": "D'Wäerter stinn an der Tabell ënner dem Diagramm.",
+    "pageNotCopied": "D'Säit konnt net kopéiert ginn"
   },
   "home": {
     "tagline": "Oppen Wiederdaten fir d'Mënsche",

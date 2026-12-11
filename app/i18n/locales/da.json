@@ -15,7 +15,8 @@
     "requestFailed": "Forespørgslen mislykkedes",
     "backendError": "Backend-fejl {status}",
     "backendErrorDetail": "Backend-fejl {status}: {detail}",
-    "chartTableHint": "Værdierne står i tabellen under diagrammet."
+    "chartTableHint": "Værdierne står i tabellen under diagrammet.",
+    "pageNotCopied": "Siden kunne ikke kopieres"
   },
   "home": {
     "tagline": "Åbne vejrdata for mennesker",

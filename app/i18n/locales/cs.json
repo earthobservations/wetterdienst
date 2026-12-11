@@ -15,7 +15,8 @@
     "requestFailed": "Požadavek selhal",
     "backendError": "Chyba backendu {status}",
     "backendErrorDetail": "Chyba backendu {status}: {detail}",
-    "chartTableHint": "Hodnoty jsou v tabulce pod grafem."
+    "chartTableHint": "Hodnoty jsou v tabulce pod grafem.",
+    "pageNotCopied": "Stránku se nepodařilo zkopírovat"
   },
   "home": {
     "tagline": "Otevřená meteorologická data pro lidi",

@@ -2,6 +2,7 @@
 import { JSON_LD_SELECTOR } from '#shared/utils/json-ld'
 import { splitLocalePath } from '#shared/utils/locales'
 import { alternateLinks, canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
+import { titleLanguage } from '#shared/utils/title-language'
 import { TOAST_VIEWPORT_CLASS } from '~/composables/useToastInset'
 
 const { t, locale, localeProperties } = useI18n()
@@ -33,6 +34,13 @@ const alternates = computed(() => seoRoute.value ? alternateLinks(config.public.
 // the image of a link preview: 1200 x 630 px (`public/og-image.png`, `scripts/gen-og-image.mjs`, GH-4667)
 const imageUrl = computed(() => `${siteOrigin(config.public.siteUrl)}${OG_IMAGE.path}`)
 const imageAlt = computed(() => t(OG_IMAGE_ALT_KEY))
+
+// The route announcer says the page's title after a navigation, so it is told the title's language, which is not the page's where the page has a language of its own
+// (the documentation's title is English). It sets the `lang` of the live region it draws (the attribute is the announcer's root's, and the region is inside it).
+// The path is the router's own, which is the new page's the moment the navigation is confirmed: `useRoute()` here is the app's route, which follows only when the
+// new page has been resolved, after the announcer has taken the new title (so it would be read in the language of the page before)
+const router = useRouter()
+const announcedLanguage = computed(() => titleLanguage(splitLocalePath(router.currentRoute.value.path).path, locale.value, localeProperties.value.tag as string))
 
 // Keep <html lang> in sync with the active locale: the language tag of its text (`nds` for `de-hh`, which is Low German)
 useHead({
@@ -94,7 +102,7 @@ const isWidget = computed(() => isWidgetPath(route.path))
   <div v-if="blank" />
   <UApp v-else :toaster="{ ui: { viewport: TOAST_VIEWPORT_CLASS } }">
     <!-- tells a screen reader which page the client-side navigation has arrived on (WCAG 4.1.3) -->
-    <NuxtRouteAnnouncer />
+    <NuxtRouteAnnouncer :lang="announcedLanguage" />
     <!-- The shell (GH-3518): the header, the tab bar of the narrow layout, the page and the footer, all in the one
          frame of main.css. The widget is a page of its own, with a bar of its own and none of these. -->
     <template v-if="!isWidget">

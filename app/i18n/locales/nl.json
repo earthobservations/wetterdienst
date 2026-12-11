@@ -15,7 +15,8 @@
     "requestFailed": "Aanvraag mislukt",
     "backendError": "Backendfout {status}",
     "backendErrorDetail": "Backendfout {status}: {detail}",
-    "chartTableHint": "De waarden staan in de tabel onder de grafiek."
+    "chartTableHint": "De waarden staan in de tabel onder de grafiek.",
+    "pageNotCopied": "De pagina kon niet worden gekopieerd"
   },
   "home": {
     "tagline": "Open weerdata voor mensen",

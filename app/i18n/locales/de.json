@@ -15,7 +15,8 @@
     "requestFailed": "Anfrage fehlgeschlagen",
     "backendError": "Backend-Fehler {status}",
     "backendErrorDetail": "Backend-Fehler {status}: {detail}",
-    "chartTableHint": "Die Werte stehen in der Tabelle unter dem Diagramm."
+    "chartTableHint": "Die Werte stehen in der Tabelle unter dem Diagramm.",
+    "pageNotCopied": "Die Seite konnte nicht kopiert werden"
   },
   "home": {
     "tagline": "Offene Wetterdaten für Menschen",

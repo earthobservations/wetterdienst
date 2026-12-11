@@ -15,7 +15,8 @@
     "requestFailed": "Request failed",
     "backendError": "Backend error {status}",
     "backendErrorDetail": "Backend error {status}: {detail}",
-    "chartTableHint": "The values are in the table below the chart."
+    "chartTableHint": "The values are in the table below the chart.",
+    "pageNotCopied": "The page could not be copied"
   },
   "home": {
     "tagline": "Open weather data for humans",
