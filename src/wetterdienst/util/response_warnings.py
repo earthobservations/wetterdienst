@@ -94,8 +94,8 @@ FILE_SKIPPED = "file-skipped"
 #: (`note_left_out`): for those dates the source has no value of the window the parameter is. Either it holds values
 #: of another series (`source_holds`: Frost's 18-18 UTC precipitation beside the 06-06 UTC one, its calendar-day
 #: temperature extreme beside the 18-18 UTC one), or it holds only part of the window (the Met Office's daily
-#: temperature of a day with one of its two 12 hour halves): no missing data of the series, and no value of the
-#: parameter
+#: temperature of a day with one of its two 12 hour halves): no value of the parameter's window, and no value of
+#: another window under its name
 OTHER_WINDOW_LEFT_OUT = "other-window-left-out"
 
 #: the code of the warning that counts the values whose window had not closed when the request was served (GH-3856):

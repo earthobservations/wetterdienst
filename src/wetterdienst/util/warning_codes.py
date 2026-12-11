@@ -293,8 +293,9 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "the two 12 hour windows its daily temperature needs, and holds no value of the 24 hours for them. It "
         "carries `parameter` and the first ten stations; the message gives the number of dates at each station and "
         "says which of the two it is.",
-        "Nothing the source holds is left out wrongly: it has no value of the parameter's window for those dates, "
-        "and a value of another window would be wrong.",
+        "Read the message: it says whether the source holds values of another series for those dates (they are "
+        "not read) or has no value of the parameter's window there. Either way a value of another window would be "
+        "wrong under the parameter's name.",
         "`values` and `statistics` of `metno/frost` and `metoffice/observation`, once for each parameter.",
     ),
     WarningCode(

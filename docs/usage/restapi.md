@@ -500,8 +500,8 @@ what the answer is missing:
   and `dmi/observation` only, so an estimate without the warning is no proof that every file was read. It is told
   next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation` or
   `dwd/derived` found empty, below) still tells without a station: the two state different facts. In Python it is
-  a log line at level `WARNING`, and `recorded_warnings()` gives it after `begin_response()`, as the REST API, the command line and the MCP tools do; the
-  result of `interpolate()` and `summarize()` holds no warnings.
+  a log line at level `WARNING`, and `recorded_warnings()` gives it after `begin_response()`, as the REST API, the
+  command line and the MCP tools do; the result of `interpolate()` and `summarize()` holds no warnings.
 
   `other-window-left-out` says that the answer has no row for dates on which the source holds values of a parameter
   that are not of the series the parameter is (or, at `metoffice/observation`, holds one half of the window only):

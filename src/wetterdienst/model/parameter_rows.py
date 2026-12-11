@@ -667,9 +667,9 @@ class EstimateLeftOut:
       listing, a maintenance page, a file that would not parse, a directory found empty), so the station's values may be
       missing; a file that every station is read from (`whole_request`) is every station's.
     - `other-window-left-out`'s: dates of a parameter for which the source has no value of its window: it has only
-      another series (`metno/frost`, no missing data) or only part of the window (`metoffice/observation`, nothing to
-      retry). They are left out so that a value of another window is not given under this parameter's name; counted in
-      dates for each parameter.
+      another series (`metno/frost`, no missing data) or only part of the window (`metoffice/observation`, no value
+      of the window in the release read). They are left out so that a value of another window is not given under
+      this parameter's name; counted in dates for each parameter.
     - `window-not-closed`'s, for the values the provider left out of the answer (`note_open_window`, `returned`
       false): values of a window that had not closed yet (today, this month, this year), counted in values for each
       resolution. An estimate cannot carry the incomplete mark of a value the source serves before its window closes,
