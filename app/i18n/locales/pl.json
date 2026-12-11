@@ -15,7 +15,8 @@
     "requestFailed": "Żądanie nie powiodło się",
     "backendError": "Błąd backendu {status}",
     "backendErrorDetail": "Błąd backendu {status}: {detail}",
-    "chartTableHint": "Wartości są w tabeli pod wykresem."
+    "chartTableHint": "Wartości są w tabeli pod wykresem.",
+    "pageNotCopied": "Nie udało się skopiować strony"
   },
   "home": {
     "tagline": "Otwarte dane pogodowe dla ludzi",
