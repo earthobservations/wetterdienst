@@ -166,8 +166,8 @@ async function mountQuery(waitForProviders = true) {
   mounted.push(wrapper)
   if (!waitForProviders)
     return wrapper
-  // a query is read against the networks of `GET /api/providers`: run before they have come, it is refused ("dwd is not a provider"),
-  // which a loaded runner met now and then, and the result and its views never came (GH-4715). The list of the tables has them when they are in
+  // a query is read against the networks of `GET /api/providers`: a run waits for them (GH-4721), but the views of a result are opened
+  // by a click that a run which has not finished would meet too early (GH-4715). The list of the tables has them when they are in
   await vi.waitFor(() => expect(wrapper.find('[data-testid="query-tree"]').text()).toContain('dwd'), { timeout: 20_000 })
   return wrapper
 }
@@ -462,8 +462,15 @@ ORDER BY s.name`
   })
 
   describe('the list of providers', () => {
+    let engineSpy: { mockRestore: () => void } | undefined
+    afterEach(() => {
+      engineSpy?.mockRestore()
+      engineSpy = undefined
+    })
+
     /** Resolves when DuckDB has been started, so that what a run does next is the providers' wait and nothing else */
     function engineStarted() {
+      engineSpy?.mockRestore()
       const starts: Promise<unknown>[] = []
       const original = QueryEngine.start.bind(QueryEngine)
       const spy = vi.spyOn(QueryEngine, 'start').mockImplementation((...args) => {
@@ -471,7 +478,8 @@ ORDER BY s.name`
         starts.push(started)
         return started
       })
-      return { spy, done: () => vi.waitFor(() => expect(starts.length).toBeGreaterThan(0)).then(() => Promise.all(starts)) }
+      engineSpy = spy
+      return { spy, done: () => vi.waitFor(() => expect(starts.length).toBeGreaterThan(0), { timeout: 20_000 }).then(() => Promise.all(starts)) }
     }
 
     it('is waited for by a run that comes before it: the page says it is starting, and the query runs once the providers are in (GH-4721)', async () => {

@@ -37,7 +37,11 @@ export function useQueryCatalog() {
   const { data: providers, status, error, refresh } = useProviders()
   const catalog = ref<QueryCatalog>({})
 
+  let applied: typeof providers.value
   function applyProviders(answer: typeof providers.value) {
+    if (answer && answer === applied)
+      return
+    applied = answer
     // the datasets that were read stay where the networks are the same
     const next = catalogOf(answer?.providers)
     for (const [key, network] of Object.entries(next))
@@ -65,8 +69,12 @@ export function useQueryCatalog() {
         }, { flush: 'sync' })
       })
     }
+    // a request that was reset meanwhile (the key purged) has not failed: it is asked for again
+    if (status.value === 'idle')
+      await refresh()
+    // no reason where nothing said one: the page words it
     if (status.value === 'error' || !providers.value)
-      throw new ProvidersUnavailableError(error.value ? describeFetchError(error.value) : 'No answer came.')
+      throw new ProvidersUnavailableError(error.value ? describeFetchError(error.value) : '')
     // the watcher has its turn after this one: the catalogue is made here, so that the run reads it
     applyProviders(providers.value)
   }

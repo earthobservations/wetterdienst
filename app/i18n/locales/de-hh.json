@@ -1827,7 +1827,7 @@
     "serverSaid": "De Server see: {message}",
     "parseFailed": "DuckDB kann disse Afraag nich lesen: {message}",
     "startFailed": "DuckDB kunn nich startet warrn: {error}",
-    "providersFailed": "De List vun de Anbeders kunn nich leest warrn ({detail}). Föhr de Afraag noch mal ut, um dat nochmal to versöken.",
+    "providersFailed": "De List vun de Anbeders kunn nich leest warrn ({detail}). Föhr de Afraag noch mal ut, üm dat noch mal to versöken.",
     "requestFailed": "De Server kunn de Weerten vun {table} nich geven. {detail}",
     "runFailed": "De Afraag is fehlslagen: {message}",
     "refusal": {
