@@ -25,6 +25,12 @@ Types of changes:
 ### Fixed
 
 - `metoffice/observation`'s daily `temperature_air_max_2m` and `temperature_air_min_2m` for 1 January
+  after the latest MIDAS Open release are now told as `window-not-closed` for a 24 hour station
+  (whose row for the day is in the next release, so the day was absent with no warning) and for a
+  station whose row ending 21:00 on 31 December is an `NA` (it was told as
+  `parameter-without-rows`). The `window-not-closed` message of that day now says "what is missing
+  of it comes with the next MIDAS Open release", true of a half and of a whole day (GH-4741)
+- `metoffice/observation`'s daily `temperature_air_max_2m` and `temperature_air_min_2m` for 1 January
   after the latest MIDAS Open release (which has the 09-21Z row ending 21:00 on 31 December and not
   the 21-09Z row the next release brings) is now told as `window-not-closed`, not as
   `other-window-left-out`: the message names the next release (about once a year, no date) and says

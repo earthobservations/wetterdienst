@@ -487,7 +487,7 @@ what the answer is missing:
     leaves those out as it leaves a daily one out (`metno/frost`, `dmi/observation`). A window that no clock closes is
     counted in values for the event that completes it, in a sentence of its own: at `metoffice/observation` the
     1 January after the last MIDAS Open release has the 09-21Z half ending 21:00 on 31 December and not the 21-09Z half
-    ending 09:00, which comes with the next release (about once a year), so the day is left out until then and comes
+    ending 09:00 (or, at a 24 hour station, no row), which comes with the next release (about once a year), so the day is left out until then and comes
     back with it: ask again after that release;
   - values a hard [plausibility check](../data/plausibility.md) rejected (the case of `rejected-by-plausibility`,
     counted in values and by check, a value several checks rejected counted under each): the source wrote a number
@@ -540,8 +540,9 @@ what the answer is missing:
   window that reaches 1 January of the year of the latest MIDAS Open release's version tag (the release is looked up at
   request time, and holds the years before its own; a station whose rows end earlier has no such wait) finds the
   09-21Z row ending 21:00 on 31 December, which is stamped 1 January, and not the 21-09Z row ending 09:00 on
-  1 January, which only the next release holds. The day is left out and the message says that the rest comes
-  with the next release (one is published about once a year; the message names the version read and no date, as the
+  1 January, which only the next release holds (a 24 hour station's row ending 09:00 on 1 January is in that file too,
+  so it has no row of the day at all, and an `NA` evening row of 31 December is the same day). The day is left out and
+  the message says that what is missing comes with the next release (one is published about once a year; the message names the version read and no date, as the
   library does not know it), so ask again after it. A station that closed on 31 December of that year cannot be told
   from one the release merely ends at, so its day is told the same. A day with one half elsewhere is
   `other-window-left-out`'s.
