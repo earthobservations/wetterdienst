@@ -125,6 +125,9 @@ Types of changes:
   (GH-4729). The page of an error other than a 404 (a 500 or 503, which is Nuxt's page, in
   English) sets `<html lang="en">` instead of leaving none (GH-4730), and a 404 that you reach by
   a link inside the app is announced by a screen reader like any other page (GH-4731).
+- `[Accessibility]` An error other than a 404 that the app shows (a 500 or 503, Nuxt's page, in
+  English) is now announced by a screen reader too, in English, with its title
+  `<status> - <status text> | Nuxt`, where it was announced to nobody (GH-4738).
 
 ## [0.64.0] - 2026-12-09
 
