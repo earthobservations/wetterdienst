@@ -2,7 +2,7 @@
 import { JSON_LD_SELECTOR } from '#shared/utils/json-ld'
 import { splitLocalePath } from '#shared/utils/locales'
 import { alternateLinks, canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
-import { titleLanguage } from '#shared/utils/title-language'
+import { announcedTitleLanguage } from '#shared/utils/title-language'
 import { TOAST_VIEWPORT_CLASS } from '~/composables/useToastInset'
 
 const { t, locale, localeProperties } = useI18n()
@@ -40,7 +40,9 @@ const imageAlt = computed(() => t(OG_IMAGE_ALT_KEY))
 // The path is the router's own, which is the new page's the moment the navigation is confirmed: `useRoute()` here is the app's route, which follows only when the
 // new page has been resolved, after the announcer has taken the new title (so it would be read in the language of the page before)
 const router = useRouter()
-const announcedLanguage = computed(() => titleLanguage(splitLocalePath(router.currentRoute.value.path).path, locale.value, localeProperties.value.tag as string))
+// A page whose title is in a language its path does not tell says it (the provider's English name, `useOwnTitleLanguage`, GH-4729)
+const titleLanguageClaim = useTitleLanguageClaim()
+const announcedLanguage = computed(() => announcedTitleLanguage(router.currentRoute.value.path, titleLanguageClaim.value, locale.value, localeProperties.value.tag as string))
 
 // Keep <html lang> in sync with the active locale: the language tag of its text (`nds` for `de-hh`, which is Low German)
 useHead({

@@ -41,6 +41,8 @@ useHead(() => ({
     ...alternates.value.map(link => ({ rel: 'alternate' as const, hreflang: link.hreflang, href: link.href })),
   ],
 }))
+// the title is the provider's English name once the provider is known (and the catalogue's, in the pick's language, until then), which the announcer reads in that language
+useOwnTitleLanguage(() => provider.value ? 'en' : undefined)
 useSeoMeta({
   description: () => seoText.value?.description,
   ogTitle: () => seoText.value?.title,
