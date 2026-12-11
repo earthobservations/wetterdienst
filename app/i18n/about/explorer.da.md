@@ -14,7 +14,7 @@ Interpolation estimerer værdierne for et punkt ud fra stationerne omkring det. 
 
 ### Er der en grænse for, hvad jeg kan læse?
 
-Udforskeren holder sig til REST-API'ets grænser: et svar er som standard højst 500.000 rækker, og en CSV-download streamer op til 10.000.000. Hvor et valg er større, begynder Udforskeren med det nyeste vindue, der passer, og siger det; datoer, du skriver, bevares. Se [Store udvalg](/docs/web-app/explorer#large-selections).
+Udforskeren holder sig til REST-API'ets grænser: et svar er som standard højst 500.000 rækker, og en CSV-download streamer op til 10.000.000. Hvor et udvalg er større, begynder Udforskeren med det nyeste vindue, der passer, og siger det; datoer, du skriver, bevares. Se [Store udvalg](/docs/web-app/explorer#large-selections).
 
 ### Omregner den enheder?
 

@@ -10,7 +10,7 @@ De Reeg vun Hohenpeißenberg (DWD-Station 02290) geiht trüch bit 1781: [De Stre
 
 ### Worüm is een Johr leddig?
 
-Een Johr ahn Weert blifft leddig. Bi een Station vun GHCN daily telt een Maand mit hööchstens 10 fehlende Dagen, een Johr bruukt all 12 Maanden, un een Johr, dat de Regeln nich schafft, is een Lück.
+Een Johr ahn Weert blifft leddig. Bi een Station vun GHCN daily telt een Maand mit hööchstens 10 fehlende Daag, een Johr bruukt all 12 Maanden, un een Johr, dat de Regeln nich schafft, is een Lück.
 
 ### Wecke Temperatur bruukt de Strepen vun GHCN daily?
 

@@ -286,7 +286,7 @@
     "description": "Données météorologiques et climatiques ouvertes des services météorologiques nationaux, dans un seul format : explorateur, prévisions, bandes climatiques, API REST et serveur MCP. Libre et gratuit.",
     "noscript": "Wetterdienst a besoin de JavaScript pour afficher les données.",
     "imageAlt": "Wetterdienst : le logo de l'application, quatre carreaux avec un soleil, de la pluie, du vent et un thermomètre, à côté des noms de services météorologiques comme DWD, NOAA, Météo-France et MeteoSwiss",
-    "providerDescription": "{provider} dans Wetterdienst : {kinds}, avec licence et mention de la source. Ouvrir dans l'Explorateur ou l'API REST.",
+    "providerDescription": "{provider} dans Wetterdienst : {kinds}, avec licence et mention de la source. Ouvrir dans l'Explorateur ou via l'API REST.",
     "kinds": {
       "observation": "mesures",
       "forecast": "prévisions",
@@ -756,7 +756,7 @@
     "licenceTitle": "Licence et mention de la source",
     "licence": "Licence",
     "attribution": "Mention de la source à indiquer",
-    "attributionNone": "Le fournisseur n'indique aucune mention.",
+    "attributionNone": "Le fournisseur n'indique aucune mention de la source.",
     "copy": "Copier",
     "copied": "Copié",
     "networksTitle": "Réseaux",

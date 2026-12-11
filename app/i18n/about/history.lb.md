@@ -1,4 +1,4 @@
-Den Historique weist, wat mat enger Wiederstatioun a sengem Liewe geschitt ass: Eng Statioun ka ëmbenannt ginn sinn, de Bedreiwer gewiesselt hunn, ëmgesat ginn sinn, hir Instrumenter ersat kritt hunn oder Zäite mat fehlenden Daten duerchgemaach hunn. All Ännerung ass en Androg mat Zäitstempel.
+Den Historique weist, wat mat enger Wiederstatioun an hirem Liewen geschitt ass: Eng Statioun ka ëmbenannt ginn sinn, de Bedreiwer gewiesselt hunn, ëmgesat ginn sinn, hir Instrumenter ersat kritt hunn oder Zäite mat fehlenden Daten duerchgemaach hunn. All Ännerung ass en Androg mat Zäitstempel.
 
 Den Historique gëtt et just fir d'Observatiounsnetzwierk vum DWD, dem Däitsche Wiederdéngscht. Wiel eng Opléisung an en Datesaz, fir d'Statiounen ze filteren, a wiel dann eng oder méi Statiounen. Fënnef Sektioune sinn verfügbar: Numm (Nimm vu Statioun a Bedreiwer), Parameter (wat iwwer d'Zäit gemooss gouf), Gerät (Instrumenter a Methoden), Geografie (Lag an Héicht) a fehlend Daten (Lächer an der Rei).
 
@@ -10,7 +10,7 @@ Hamburg-Fuhlsbüttel ass d'DWD-Statioun 01975: [Maach hiren Historique op](/hist
 
 ### Firwat huet eng Statioun en Historique?
 
-Eng Statioun verännert sech a sengem Liewen, an den Historique ass dat, wat den Ubidder dovunner publizéiert. Do kucks du no, wann eng Rei e Sprong huet, deen d'Wieder net erkläert.
+Eng Statioun verännert sech an hirem Liewen, an den Historique ass dat, wat den Ubidder dovunner publizéiert. Do kucks du no, wann eng Rei e Sprong huet, deen d'Wieder net erkläert.
 
 ### Wéi eng Statioune hunn een?
 

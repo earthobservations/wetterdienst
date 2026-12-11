@@ -1,6 +1,6 @@
 La page Prévisions montre la prévision météo de plusieurs jours d'une station sous forme de météogramme. Elle utilise MOSMIX du DWD, un post-traitement statistique qui combine la prévision numérique du temps et les observations des stations en prévisions horaires calibrées pour plus de 5 000 emplacements en Allemagne et dans le monde.
 
-Le graphique a un panneau pour la température et le point de rosée, pour la vitesse du vent et les rafales avec des barbules météorologiques, pour les précipitations par phase (pluie, pluie et neige mêlées, neige), pour la couverture nuageuse par altitude et pour la pression atmosphérique, avec les symboles météo de Yr au fil des heures. Le jour et la nuit sont ombrés d'après la position de la station. Choisis une station par son nom ou son numéro, ou cherche un lieu : la station de prévision la plus proche dans un rayon de 50 km s'affiche, avec sa distance.
+Le graphique a un panneau pour la température et le point de rosée, pour la vitesse du vent et les rafales avec des barbules météorologiques, pour les précipitations par phase (pluie, mixte, neige), pour la couverture nuageuse par altitude et pour la pression atmosphérique, avec les symboles météo de Yr au fil des heures. Le jour et la nuit sont ombrés d'après la position de la station. Choisis une station par son nom ou son numéro, ou cherche un lieu : la station de prévision la plus proche dans un rayon de 50 km s'affiche, avec sa distance.
 
 ## Exemple
 

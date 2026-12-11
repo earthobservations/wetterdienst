@@ -22,4 +22,4 @@ La cuadrícula del DWD cubre Alemania y un borde de unos 10 km a su alrededor y 
 
 ### ¿Qué son la altura de lluvia y la intensidad?
 
-La altura de lluvia es la lluvia que cae durante la duración, en mm (1 mm es 1 litro por metro cuadrado). La intensidad es la misma lluvia expresada como una tasa, en litros por segundo y hectárea. En KOSTRA-DWD-2020 el DWD da con cada valor una tolerancia en porcentaje, que la tabla muestra debajo; la versión anterior 2010R solo da la altura, por lo que su intensidad se deduce y no se muestra tolerancia.
+La altura de lluvia es la lluvia que cae durante la duración, en mm (1 mm es 1 litro por metro cuadrado). La intensidad es la misma lluvia como caudal, en litros por segundo y hectárea. En KOSTRA-DWD-2020 el DWD da con cada valor una tolerancia en porcentaje, que la tabla muestra debajo; la versión anterior 2010R solo da la altura, por lo que su intensidad se deduce y no se muestra tolerancia.

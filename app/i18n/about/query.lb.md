@@ -29,7 +29,7 @@ Nee. Geschéckt ginn just d'Ufroe vum Plang: wéi eng Statiounen, Parameter an D
 
 ### Wat kann d'Ufro net?
 
-DuckDB lued keng Erweiderung a liest keng Datei an keng Adress, dofir gëtt et kee Parquet a keng Zäitzon.
+DuckDB lued keng Erweiderung a liest keng Datei a keng Adress, dofir gëtt et kee Parquet a keng Zäitzon.
 
 ### Wat weist de Plang ënnert dem Editor?
 

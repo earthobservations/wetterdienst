@@ -283,7 +283,7 @@
   },
   "seo": {
     "title": "Wetterdienst – otwarte dane pogodowe i klimatyczne krajowych służb meteorologicznych",
-    "description": "Otwarte dane pogodowe i klimatyczne krajowych służb meteorologicznych w jednym formacie: eksplorator, prognoza, paski klimatyczne, REST API i serwer MCP. Otwarte oprogramowanie i bezpłatne.",
+    "description": "Otwarte dane pogodowe i klimatyczne krajowych służb meteorologicznych w jednym formacie: eksplorator, prognoza, paski klimatyczne, REST API i serwer MCP. Otwarte i bezpłatne oprogramowanie.",
     "noscript": "Wetterdienst potrzebuje JavaScriptu, aby wyświetlać dane.",
     "imageAlt": "Wetterdienst: logo aplikacji, cztery kafelki ze słońcem, deszczem, wiatrem i termometrem, obok nazw służb meteorologicznych, takich jak DWD, NOAA, Météo-France i MeteoSwiss",
     "providerDescription": "{provider} w Wetterdienst: {kinds}, z licencją i podaniem źródła. Otwórz w Eksploratorze lub przez REST API.",

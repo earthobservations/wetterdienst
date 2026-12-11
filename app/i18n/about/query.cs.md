@@ -1,6 +1,6 @@
 Stránka Dotaz spouští SQL nad daty každého poskytovatele, ve tvém prohlížeči, pomocí DuckDB. Napiš `SELECT` nad tabulkami, jejichž název začíná `wetterdienst` a pokračuje poskytovatelem, sítí a tabulkou: `wetterdienst.dwd.observation.stations` jsou stanice sítě a `wetterdienst.dwd.observation.daily.climate_summary` je datová sada se sloupcem pro každý parametr. Přidej `.long` pro řádek na každou hodnotu s jejími příznaky kvality. Časy jsou v UTC.
 
-Stránka z dotazu zjistí, které stanice, parametry a data jmenuje, požádá server o přesně ty stejnými požadavky, jaké posílá Průzkumník, a zbytek (spojení, seskupení, výpočty) provede v prohlížeči. Výsledek je tabulka, graf nebo statistiky jeho sloupců a stáhne se jako CSV.
+Stránka z dotazu zjistí, které stanice, parametry a data jmenuje, požádá server přesně o ně, a to stejnými požadavky, jaké posílá Průzkumník, a zbytek (spojení, seskupení, výpočty) provede v prohlížeči. Výsledek je tabulka, graf nebo statistiky jeho sloupců a stáhne se jako CSV.
 
 ## Příklad
 

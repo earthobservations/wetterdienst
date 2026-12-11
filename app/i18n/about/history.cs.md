@@ -14,7 +14,7 @@ Stanice se za dobu své existence mění a historie je to, co o tom poskytovatel
 
 ### Které stanice ji mají?
 
-Dnes ji zveřejňuje jen pozorovací síť DWD. Požadavek na jinou síť dostane odpověď, že není implementován.
+Dnes ji zveřejňuje jen pozorovací síť DWD. Požadavek na jinou síť dostane odpověď, že to není implementováno.
 
 ### Mohu stejná data číst z kódu?
 

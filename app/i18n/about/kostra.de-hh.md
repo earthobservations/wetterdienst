@@ -1,6 +1,6 @@
 Starkregen gifft den Bemeetnisregen vun een Punkt in Düütschland: wo veel Regen een Schuur vun een bestimmte Duer bringt, de in'n Dörchschnitt all so un so veel Johr wedderkummt. Een Regen vun 1 Stünn mit een Wedderkehr-Tietruum vun 100 Johr is een 100-jöhrigen Regen. Mit disse Weerten warrt Kanäle, Torüchholbecken un Dörchlööt bemeten.
 
-De Weerten sünd de vun KOSTRA-DWD, de statistische Utwertung vun de langen Regenmeetreeg vun Düütschland dör den DWD, op een Raster ut Zellen: 5 km in de Version 2020, de aktuelle, un rund 8 km in de öllere Version 2010R. De Tabell is de vun de Zell, de den Punkt hett: Duern vun 5 Minuten bit 7 Dag mal Wedderkehr-Tietrüüm vun 1 bit 100 Johr, as Hööchd in mm oder as Stärk in l/(s·ha), bi 2020 mit de Toleranz vun'n DWD in Prozent. Söök di den Punkt ut över den Naam vun een Oort oder vun een DWD-Station, mit dienen Standort oder mit een Klick op de Kaart.
+De Weerten sünd de vun KOSTRA-DWD, de statistische Utwertung vun de langen Regenmeetreeg vun Düütschland dör den DWD, op een Raster ut Zellen: 5 km in de Version 2020, de aktuelle, un rund 8 km in de öllere Version 2010R. De Tabell is de vun de Zell, de den Punkt hett: Duern vun 5 Minuten bit 7 Daag mal Wedderkehr-Tietrüüm vun 1 bit 100 Johr, as Hööchd in mm oder as Stärk in l/(s·ha), bi 2020 mit de Toleranz vun'n DWD in Prozent. Söök di den Punkt ut över den Naam vun een Oort oder vun een DWD-Station, mit dienen Standort oder mit een Klick op de Kaart.
 
 ## Bispill
 
@@ -20,6 +20,6 @@ Keen vun beide. De Weerten sünd Schätten vun'n DWD för de Rasterzell, de den 
 
 Dat Raster vun'n DWD deckt Düütschland un een Rand vun wat so 10 km dorüm af un gifft op See keen Weerten. Söök di een annern Punkt ut.
 
-### Wat sünd Regenhööchd un Regenstärk?
+### Wat sünd Regenhööcht un Regenstärk?
 
-De Regenhööchd is de Regen, de wiel de Duer fallt, in mm (1 mm sünd 1 Liter je Quadratmeter). De Regenstärk is dorsülvige Regen as Rate, in Liter je Sekunn un Hektar. Bi KOSTRA-DWD-2020 gifft de DWD bi elkeen Weert en Toleranz in Prozent an, de de Tabell dorünner wiest; dat öllere 2010R hett blots de Regenhööchd, dorüm warrt sien Regenstärk afleidt un keen Toleranz wiest.
+De Regenhööcht is de Regen, de wiel de Duer fallt, in mm (1 mm sünd 1 Liter je Quadratmeter). De Regenstärk is dorsülvige Regen as Rate, in Liter je Sekunn un Hektar. Bi KOSTRA-DWD-2020 gifft de DWD bi elkeen Weert en Toleranz in Prozent an, de de Tabell dorünner wiest; dat öllere 2010R hett blots de Regenhööcht, dorüm warrt sien Regenstärk afleidt un keen Toleranz wiest.

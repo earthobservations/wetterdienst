@@ -4,7 +4,7 @@ Une formule empirique transforme l'écho de la pluie, de la neige ou de la grêl
 
 ## Exemple
 
-[Ouvre le radar](/radar) et appuie sur lecture pour voir la pluie bouger. « Utiliser ma position » marque ta position sur la carte et la centre là ; l'image est la même pour tout le monde.
+[Ouvre le radar](/radar) et appuie sur lecture pour voir la pluie bouger. « Utiliser ma position » marque ta position sur la carte et centre la carte dessus ; l'image est la même pour tout le monde.
 
 ## Questions
 

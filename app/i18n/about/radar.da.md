@@ -1,6 +1,6 @@
-Radaren viser DWD's nedbørsradar over Tyskland på kortet: et loop af de seneste to timer og DWD's udsigt for de næste to, med en afspiller, signaturforklaringen i mm/h og DWD's tordenceller øverst. DWD samler sine radarer til ét billede af Tyskland hvert 5. minut (kompositten RV). Farverne er klasser af intensiteten over 5 minutter, ikke en aflæsning fra en regnmåler. Billeder markeret som målt er det, radaren målte, og billeder markeret som udsigt er en fremskrivning.
+Radaren viser DWD's nedbørsradar over Tyskland på kortet: et loop af de seneste to timer og DWD's udsigt for de næste to, med en afspiller, signaturforklaringen i mm/t og DWD's tordenceller øverst. DWD samler sine radarer til ét billede af Tyskland hvert 5. minut (kompositten RV). Farverne er klasser af intensiteten over 5 minutter, ikke en aflæsning fra en regnmåler. Billeder markeret som målt er det, radaren målte, og billeder markeret som udsigt er en fremskrivning.
 
-En empirisk formel omregner ekkoet fra regn, sne eller hagl til en intensitet og er kun god til omkring en faktor to. Udsigten er ikke en vejrmodel: DWD finder lignende strukturer i på hinanden følgende billeder og flytter dem frem.
+En empirisk formel omregner ekkoet fra regn, sne eller hagl til en intensitet og er kun nøjagtig inden for omkring en faktor to. Udsigten er ikke en vejrmodel: DWD finder lignende strukturer i på hinanden følgende billeder og flytter dem frem.
 
 ## Eksempel
 

@@ -309,8 +309,8 @@
       "about": "Över dat Open-Source-Projekt Wetterdienst un de Lüüd, de dat plegen.",
       "support": "Ünnerstütt Wetterdienst: meld een Fehler, bring Code bi oder spend.",
       "map": "Een Kaart vun de Stationen vun den Düütschen Wedderdeenst: Söök di een Station oder een Punkt ut un kiek Utsicht, Klimastrepen un Meetweerten dorto an.",
-      "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de nächsten twee un de Dunnerwedder-Zellen dorop.",
-      "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Dag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
+      "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de neegsten twee un de Dunnerwedder-Zellen dorop.",
+      "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Daag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
       "query": "SQL över de Wedderdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Datumsangaven, un se löppt in dien Browser op de Reegen, de de Server schickt."
     }
   },
@@ -1393,7 +1393,7 @@
   },
   "radar": {
     "title": "Radar",
-    "subtitle": "Dat Regenradar vun den DWD över Düütschland: de leetsten twee Stünnen un de Utsicht för de nächsten twee.",
+    "subtitle": "Dat Regenradar vun den DWD över Düütschland: de leetsten twee Stünnen un de Utsicht för de neegsten twee.",
     "aboutButton": "Över dat Radar",
     "aboutSources": "Quellen: WMO, Guide to Instruments and Methods of Observation (WMO-Nr. 8), Utgaav 2024, Band III, Kapitel 7 (Radarmeten), de baven nöömten Afsnitten; DWD, Radarprodukte (de Komposits RV un WN, mit en Utsicht för 2 Stünnen, utreken dör Verlagern).",
     "aboutDwdLink": "DWD: Radarprodukte",
