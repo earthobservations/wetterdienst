@@ -1,10 +1,10 @@
-Den Historique weist, wat mat enger Wiederstatioun an hirem Liewe geschitt ass: Eng Statioun kann ëmbenannt gi sinn, de Bedreiwer gewiesselt hunn, ëmgesat gi sinn, hir Instrumenter ersat kritt hunn oder Zäite mat fehlenden Daten duerchgemaach hunn. All Ännerung ass en Androg mat Zäitstempel.
+Den Historique weist, wat mat enger Wiederstatioun an hirem Liewe geschitt ass: Eng Statioun kann ëmbenannt gi sinn, de Bedreiwer gewiesselt hunn, ëmgesat gi sinn, hir Instrumenter ersat kritt hunn oder Zäite mat feelenden Daten duerchgemaach hunn. All Ännerung ass en Androg mat Zäitstempel.
 
-Den Historique gëtt et just fir d'Observatiounsnetzwierk vum DWD, dem Däitsche Wiederdéngscht. Wiel eng Opléisung an en Datesaz, fir d'Statiounen ze filteren, a wiel dann eng oder méi Statiounen. Fënnef Sektioune si verfügbar: Numm (Nimm vu Statioun a Bedreiwer), Parameter (wat iwwer d'Zäit gemooss gouf), Gerät (Instrumenter a Methoden), Geografie (Lag an Héicht) a fehlend Daten (Lächer an der Rei).
+Den Historique gëtt et just fir d'Observatiounsnetzwierk vum DWD, dem Däitsche Wiederdéngscht. Wiel eng Opléisung an en Datesaz, fir d'Statiounen ze filteren, a wiel dann eng oder méi Statiounen. Fënnef Sektioune si disponibel: Numm (Nimm vu Statioun a Bedreiwer), Parameter (wat iwwer d'Zäit gemooss gouf), Gerät (Instrumenter a Methoden), Geografie (Lag an Héicht) a feelend Daten (Lächer an der Rei).
 
 ## Beispill
 
-Hamburg-Fuhlsbüttel ass d'DWD-Statioun 01975: [Maach hiren Historique op](/history?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&stations=01975) fir déi deeglech Klimaresümee a lies hir Sektiounen eng nom aneren.
+Hamburg-Fuhlsbüttel ass d'DWD-Statioun 01975: [Maach hiren Historique op](/history?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&stations=01975) fir den deegleche Klimaresümee a lies hir Sektiounen eng nom aneren.
 
 ## Froen
 

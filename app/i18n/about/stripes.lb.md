@@ -10,7 +10,7 @@ D'Rei vun Hohenpeißenberg (DWD-Statioun 02290) geet bis 1781 zréck: [D'Sträif
 
 ### Firwat ass e Joer eidel?
 
-E Joer ouni Wäert bleift eidel. Bei enger Statioun vu GHCN daily zielt e Mount mat héchstens 10 fehlenden Deeg, e Joer brauch all 12 Méint, an e Joer, dat d'Reegelen net erfëllt, ass e Lach.
+E Joer ouni Wäert bleift eidel. Bei enger Statioun vu GHCN daily zielt e Mount mat héchstens 10 feelenden Deeg, e Joer brauch all 12 Méint, an e Joer, dat d'Reegelen net erfëllt, ass e Lach.
 
 ### Wéi eng Temperatur benotzen d'Sträife vu GHCN daily?
 

@@ -1,4 +1,4 @@
-Staarkreen gëtt de Bemiessungsnidderschlag vun engem Punkt an Däitschland un: wéi vill Reen e Schauer vun enger bestëmmter Dauer bréngt, deen am Duerchschnëtt all sou a sou vill Joer erëmkënnt. E Reen vun 1 Stonn mat enger Widderkéierperiod vun 100 Joer ass en 100-järege Reen. Mat dëse Wäerter gi Kanäl, Réckhalebasseng an Duerchléss dimensionéiert.
+Staarkreen gëtt de Bemiessungsnidderschlag vun engem Punkt an Däitschland un: wéi vill Reen eng Schauer vun enger bestëmmter Dauer bréngt, déi am Duerchschnëtt all sou a sou vill Joer erëmkënnt. E Reen vun 1 Stonn mat enger Widderkéierperiod vun 100 Joer ass en 100-järege Reen. Mat dëse Wäerter gi Kanäl, Réckhalebasseng an Duerchléss dimensionéiert.
 
 D'Wäerter sinn déi vu KOSTRA-DWD, der statistescher Auswäertung vun de laange Reemiessreie vun Däitschland duerch den DWD, op engem Raster aus Zellen: 5 km an der Versioun 2020, der aktueller, an ongeféier 8 km an der méi aler Versioun 2010R. D'Tabell ass déi vun der Zell, déi de Punkt huet: Dauere vu 5 Minutte bis 7 Deeg mol Widderkéierperiode vun 1 bis 100 Joer, als Héicht a mm oder als Intensitéit a l/(s·ha), bei 2020 mat der Toleranz vum DWD a Prozent. Wiel de Punkt iwwer den Numm vun enger Plaz oder vun enger DWD-Statioun, mat denger Positioun oder mat engem Klick op d'Kaart.
 
@@ -10,7 +10,7 @@ Zu Berlin (52.52 N, 13.40 E) ass [de 60-Minutte-Reen, deen all 100 Joer erëmkë
 
 ### Ass dat eng Miessung oder eng Prognos?
 
-Näischt vu béiden. D'Wäerter si Schätzunge vum DWD fir d'Rasterzell, déi de Punkt huet, Statistike vu vergaangem Reen. D'Toleranz ass dat, wat d'Method net weess; si ass kee Sécherheetszuschlag.
+Näischt vu béiden. D'Wäerter si Schätzunge vum DWD fir d'Rasterzell, déi de Punkt huet, Statistike vu vergaangene Reen. D'Toleranz ass dat, wat d'Method net weess; si ass kee Sécherheetszuschlag.
 
 ### Wéi eng Versioun benotzen ech?
 
