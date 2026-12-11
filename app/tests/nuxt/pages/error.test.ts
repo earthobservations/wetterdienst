@@ -225,6 +225,7 @@ describe('the error page', () => {
   // the page that is left holds the head while this page replaces it, and its title must not be said under this page's language (GH-4742)
   it.each([404, 500])('says nothing in a %i while the head holds a change that is not rendered, and its title when it has rendered it', async (statusCode) => {
     const state = (useNuxtApp() as unknown as { '~head': { paused: boolean, render?: () => unknown } })['~head']
+    const [paused, titleBefore] = [state.paused, document.title]
     document.title = 'Glossar - Wetterdienst'
     // a head that is paused, as in a navigation that has not finished: the entries of the page are pushed and not rendered
     state.paused = true
@@ -244,8 +245,33 @@ describe('the error page', () => {
       expect(document.title).toBe(title)
     }
     finally {
-      state.paused = false
+      // what the test found, so that a failure above leaves the head as it was
+      state.paused = paused
+      state.render?.()
+      document.title = titleBefore
       wrapper.unmount()
+    }
+  })
+
+  // a page that is loaded has its title in the head from the start and the browser reads it as the page opens: the region holds it from the start, it is no change to announce
+  it('holds the title from the start on a page that is loaded (it is being hydrated), and does not wait for a change', async () => {
+    const nuxtApp = useNuxtApp()
+    const hydrating = nuxtApp.isHydrating
+    nuxtApp.isHydrating = true
+    try {
+      const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+      try {
+        // at once, with no tick for the head to settle in
+        const text = wrapper.find('.nuxt-route-announcer [aria-live]').text()
+        expect(text).not.toBe('')
+        expect(text).toBe(document.title.trim())
+      }
+      finally {
+        wrapper.unmount()
+      }
+    }
+    finally {
+      nuxtApp.isHydrating = hydrating
     }
   })
 

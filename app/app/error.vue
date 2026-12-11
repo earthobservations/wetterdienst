@@ -33,14 +33,17 @@ onMounted(() => {
 // and while `app.vue` is replaced by this page it is still mounted and holds the title of the page that was left (`Glossar - Wetterdienst`), which the announcer of this page
 // took over and showed under its own language until the head had rendered this page's title. So the announcer is drawn at once, empty (a live region that is there before its
 // text is what a screen reader tells a change of), and says nothing of its own: the text is given to it (the slot) once the page is mounted, when the old page is gone and the head
-// has no change waiting, which is when `document.title` is the title of this page; and again whenever the head has rendered another one (the next error). The head renders on every
-// push, so it is a head that has been paused (a navigation of the app that has not finished) that has a change waiting, and the render that ends the wait is the hook.
-const announced = ref('')
+// has no change waiting, which is when `document.title` is the title of this page; and again whenever the head has rendered another title (an error that follows another with a
+// title of its own; the same title is not said again, as for every page). The head renders on every push, so it is a head that has been paused (a navigation of the app that has
+// not finished) that has a change waiting, and the render that ends the wait is the hook.
+// A page that is loaded (the server's, taken over by the browser) has its title in the head from the start, and a screen reader reads that title as the page is opened, so the
+// region holds it from the start and says nothing more: it is no change of the page to announce.
+const announced = ref(import.meta.client && useNuxtApp().isHydrating ? document.title.trim() : '')
 const head = injectHead()
 onMounted(() => {
   const say = () => {
     if (!head.dirty)
-      announced.value = document.title
+      announced.value = document.title.trim()
   }
   const stop = head.hooks?.hook('dom:rendered', say)
   onScopeDispose(() => stop?.())
