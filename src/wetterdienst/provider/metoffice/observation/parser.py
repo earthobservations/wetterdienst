@@ -418,11 +418,12 @@ def split_days_a_release_completes(
     half and not the night half, only because the release ends there, and the next release fills it. It is awaited
     for each parameter that reports up to the end of the release: whose rows include a 24 hour row ending 09:00 or a
     row ending 21:00 on 31 December of the year before, with a value, an `NA` or a blank, and that has a value in
-    some row of the station (a column the station never measures is blank or `NA` throughout, and no release brings
-    it a day). A parameter with no row there (a station that stopped earlier, or reports that day in neither
-    window) is awaiting nothing; where the
-    station's rows end on that evening because it closed, the release will not bring the day and the metadata cannot
-    tell the two apart (a station that closed on 31 December of the release's last year is told to ask again).
+    some row ending that day, of any window (a column the station never measures, or no longer, has none, and no
+    release brings it a day; the 12 hour grass minimum has its value in the night row and a blank evening row). A
+    parameter with no row there (a station that stopped earlier, or reports that day in neither window) is awaiting
+    nothing; where the station's rows end on that evening because it closed, the release will not bring the day and
+    the metadata cannot tell the two apart (a station that closed on 31 December of the release's last year is told
+    to ask again).
 
     Any other day with one half is left out for good: a 1 January of an earlier year (a station that closed, or has no
     file of that year, which no release will bring), and one where the station's rows go on after it, where the file
@@ -440,13 +441,16 @@ def split_days_a_release_completes(
 
     """
     awaiting = left_out.clear()
-    if release_year is None or rows.is_empty():
+    if release_year is None or not 2 <= release_year <= 9999 or rows.is_empty():
         return days, left_out, awaiting
     first_day = dt.datetime(release_year, 1, 1, tzinfo=dt.UTC)
     if first_day <= rows.select(pl.col("end_time").max()).item():
         return days, left_out, awaiting
     new_years_eve = dt.date(release_year - 1, 12, 31)
-    measured = rows.filter(pl.col("value").is_not_null())["parameter"].unique()
+    # a column the station measures has a value in some row ending that day (the night row, where the day half is blank)
+    measured = rows.filter(pl.col("value").is_not_null() & (pl.col("end_time").dt.date() == new_years_eve))[
+        "parameter"
+    ].unique()
     reporting = (
         rows.filter(
             (pl.col("end_time").dt.date() == new_years_eve)

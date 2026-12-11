@@ -1125,3 +1125,20 @@ def test_a_column_the_station_never_measures_waits_for_nothing() -> None:
     )
     assert half_window.is_empty()
     assert awaiting.rows() == [("max_air_temp", _NEW_YEAR)]
+
+
+def test_a_column_the_station_stopped_measuring_before_the_end_of_the_release_waits_for_nothing() -> None:
+    """A column with values until June and `NA` on 31 December has no day the next release could bring (GH-4741)."""
+    _, half_window, awaiting, _ = _split_days(
+        b"2000-06-30 09:00:00,24,DLY3208,2.0,6,0.5,6\n2000-12-31 09:00:00,24,DLY3208,3.0,6,NA,NA\n"
+    )
+    assert half_window.is_empty()
+    assert awaiting.rows() == [("max_air_temp", _NEW_YEAR)]
+
+
+@pytest.mark.parametrize("release_year", [0, 1, 10000])
+def test_a_release_year_that_is_no_date_awaits_nothing(release_year: int) -> None:
+    """A version tag whose digits are no year of a date does not raise: nothing is awaited (GH-4741)."""
+    _, half_window, awaiting, _ = _split_days(b"2000-12-31 09:00:00,24,DLY3208,3.0,6,1.0,6\n", release_year)
+    assert half_window.is_empty()
+    assert awaiting.is_empty()
