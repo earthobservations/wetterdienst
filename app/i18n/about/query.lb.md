@@ -1,4 +1,4 @@
-D'Ufro-Säit féiert SQL iwwer d'Daten vun allen Ubidder aus, an dengem Browser, mat DuckDB. Schreif e `SELECT` iwwer Tabellen mat den Nimm `wetterdienst`, dann den Ubidder, d'Netzwierk an d'Tabell: `wetterdienst.dwd.observation.stations` sinn d'Statioune vun engem Netzwierk, a `wetterdienst.dwd.observation.daily.climate_summary` ass en Datesaz mat enger Kolonn fir all Parameter. Hänk `.long` un fir eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen. D'Zäite sinn an UTC.
+D'Ufro-Säit féiert SQL iwwer d'Daten vun allen Ubidder aus, an dengem Browser, mat DuckDB. Schreif e `SELECT` iwwer Tabelle mat den Nimm `wetterdienst`, dann den Ubidder, d'Netzwierk an d'Tabell: `wetterdienst.dwd.observation.stations` sinn d'Statioune vun engem Netzwierk, a `wetterdienst.dwd.observation.daily.climate_summary` ass en Datesaz mat enger Kolonn fir all Parameter. Hänk `.long` un fir eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen. D'Zäite sinn an UTC.
 
 D'Säit liest aus der Ufro, wéi eng Statiounen, Parameter an Datumer si nennt, freet de Server genee dorno mat deene selwechte Ufroe wéi den Explorer a féiert de Rescht (Joins, Gruppen, Berechnungen) am Browser aus. D'Resultat ass eng Tabell, en Diagramm oder d'Statistik vu senge Kolonnen an et léisst sech als CSV eroflueden.
 
@@ -21,7 +21,7 @@ ORDER BY year, s.name
 
 ### Firwat gëtt meng Ufro ofgeleent?
 
-Eng Ufro muss soen, wéi eng Statiounen si wëll, mat hirer Kennung, hirem Numm, hirer Regioun oder engem Rechteck vu Positiounen, a bei Observatioune e Zäitfënster. De Server gëtt ni no allem gefrot, an näischt gëtt roueg ofgeschnidden.
+Eng Ufro muss soen, wéi eng Statioune si wëll, mat hirer Kennung, hirem Numm, hirer Regioun oder engem Rechteck vu Positiounen, a bei Observatiounen e Zäitfënster. De Server gëtt ni no allem gefrot, an näischt gëtt roueg ofgeschnidden.
 
 ### Gëtt mäi SQL un de Server geschéckt?
 
@@ -33,4 +33,4 @@ DuckDB lued keng Erweiderung a liest keng Datei a keng Adress, dofir gëtt et ke
 
 ### Wat weist de Plang ënnert dem Editor?
 
-De Plang ënnert dem Editor weist, wat de Server gefrot gëtt a wat de Browser selwer mécht. Gefrot ginn nëmmen d'Parameter, déi d'Ufro als Kolonne nennt.
+De Plang ënnert dem Editor weist, wat de Server gefrot gëtt a wat de Browser selwer mécht. Gefrot ginn nëmmen d'Parameter, déi d'Ufro als Kolonnen nennt.
