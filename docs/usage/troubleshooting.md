@@ -59,15 +59,20 @@ The usual reasons:
   and the parameter is the 06-06 UTC (the 18-18 UTC, the calendar-day) series, so the dates have no row rather than a value of another
   window. `metoffice/observation` tells it too, for the daily `temperature_air_max_2m` and `temperature_air_min_2m` on
   a day for which the source has only one of the two 12 hour windows it is built from: the source has no value of the
-  other half. In both the answer is not partial for a failure: do not try again.
+  other half. In both the answer is not partial for a failure: do not try again. The one exception is the 1 January
+  after the last MIDAS Open release at `metoffice/observation`: that day is told as `window-not-closed` (below), as the
+  next release brings its other half.
 - **Values are left out, or marked incomplete, because their window has not closed.** The answer carries a
-  `window-not-closed` warning (`metno/frost`: the daily maximum and minimum temperature until 18 UTC of the date, the
+  `window-not-closed` warning (`metoffice/observation`: the daily maximum and minimum temperature of 1 January after
+  the last MIDAS Open release, whose other half comes with the next one; `metno/frost`: the daily maximum and minimum temperature until 18 UTC of the date, the
   precipitation sum until 06 UTC, the mean and every other daily element until the end of the date; the monthly values
   until the last day of the month at the same hours; `dmi/observation`: the day, the month and the year still
   running). The sources serve them as they stand and mark nothing, so a daily value of such a window is left out, and
   a monthly one is returned with `completeness:Incomplete` in its `quality_flags`.
-  The warning names the parameter, the stations and when the earliest window closes. Ask again after that time for the
-  daily value, or end the window before the current month; the answer is not partial for a failure. `interpolate` and
+  The warning names the parameter, the stations and when the earliest window closes (for the Met Office's 1 January,
+  which release completes it: it names the next MIDAS Open release, published about once a year, and no date). Ask
+  again after that time for the daily value, or end the window before the current month (or before that 1 January);
+  the answer is not partial for a failure. `interpolate` and
   `summarize` cannot carry the mark, so they leave the monthly and annual value of an open window out too and tell it as
   a cause of their `source-data-left-out` warning (below).
 - **A station you named has no rows while others do.** A `station-without-rows` warning lists the ids of `stations`
@@ -102,8 +107,9 @@ The usual reasons:
   a day with only one of its two 12 hour windows
   (`metoffice/observation`), as `other-window-left-out` says for `values`, which are not a failure, so do not try
   again; values of a window that had not closed yet (`metno/frost` and `dmi/observation`: today, this month or this
-  year, as `window-not-closed` says for `values`), which are partial and left out, and come back once the window has closed (ask
-  again then, or end the window before the current period); and values a hard plausibility check rejected, which the
+  year, as `window-not-closed` says for `values`; `metoffice/observation`: 1 January after the last MIDAS Open
+  release, whose other half the next release brings), which are partial and left out, and come back once the window
+  has closed (ask again then, or end the window before the current period); and values a hard plausibility check rejected, which the
   estimate does not use. It is one warning, whatever the number of stations or causes, and an estimate tells none of
   `file-skipped`, `other-window-left-out` and `window-not-closed` of a station.
 - **A station of `interpolate` or `summarize` is a 502, not a 404.** `No station found for ...` with a

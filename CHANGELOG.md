@@ -24,6 +24,13 @@ Types of changes:
 
 ### Fixed
 
+- `metoffice/observation`'s daily `temperature_air_max_2m` and `temperature_air_min_2m` for 1 January
+  after the latest MIDAS Open release (which has the 09-21Z row ending 21:00 on 31 December and not
+  the 21-09Z row the next release brings) is now told as `window-not-closed`, not as
+  `other-window-left-out`: the message names the next release (about once a year, no date) and says
+  to ask again after it, and an estimate's `source-data-left-out` says the same in a sentence of its
+  own. Other half-window days stay `other-window-left-out`. The docs no longer say a half-window
+  date is never worth asking for again (GH-4727)
 - `other-window-left-out` of `metoffice/observation` (a day with only one of the two 12 hour
   windows of `temperature_air_max_2m` or `temperature_air_min_2m`) no longer says that the source
   has values for the day and that they are not missing: the message says the source has no value of

@@ -479,12 +479,16 @@ what the answer is missing:
     at `metno/frost` the source holds values for them, in another series, and they are not read because a value of
     another window would be wrong under the parameter's name; at `metoffice/observation` the source has only one of
     the two 12 hour windows the day is built from, so the day has no value to give. Nothing of it is a failure to
-    retry;
+    retry, with the one exception that is the next case: 1 January after the last MIDAS Open release;
   - values of a window that had not closed yet (the case of `window-not-closed`, counted in values for each window:
     today, this month, this year): the day's, month's or year's value is partial and may still change, and the source
     does not mark it. They are not missing at the source and come back once the window has closed. An estimate cannot
     carry the `completeness:Incomplete` mark that `values` puts on a monthly or annual value of an open window, so it
-    leaves those out as it leaves a daily one out (`metno/frost`, `dmi/observation`);
+    leaves those out as it leaves a daily one out (`metno/frost`, `dmi/observation`). A window that no clock closes is
+    counted in values for the event that completes it, in a sentence of its own: at `metoffice/observation` the
+    1 January after the last MIDAS Open release has the 09-21Z half ending 21:00 on 31 December and not the 21-09Z half
+    ending 09:00, which comes with the next release (about once a year), so the day is left out until then and comes
+    back with it: ask again after that release;
   - values a hard [plausibility check](../data/plausibility.md) rejected (the case of `rejected-by-plausibility`,
     counted in values and by check, a value several checks rejected counted under each): the source wrote a number
     there, which the check made null and the estimate does not use. A value a soft check flags `suspect:` is left out
@@ -496,8 +500,9 @@ what the answer is missing:
   ones, is not counted, whether it came back with rows or, as a station whose file was lost does, with none, nor is one
   it never read. A cause is told only where the provider tells it to the walk: a file let go by the providers
   listed under `parameter-without-rows` below (`aemet/observation` to `wsv/pegel`), dates of another series or of
-  half a window by `metno/frost` and `metoffice/observation` only, and a window that had not closed by `metno/frost`
-  and `dmi/observation` only, so an estimate without the warning is no proof that every file was read. It is told
+  half a window by `metno/frost` and `metoffice/observation` only, and a window that had not closed (or, at
+  `metoffice/observation`, that the next release completes) by `metno/frost`, `dmi/observation` and
+  `metoffice/observation` only, so an estimate without the warning is no proof that every file was read. It is told
   next to what the lookup of the stations says, which `file-skipped` (a directory of `dwd/observation` or
   `dwd/derived` found empty, below) still tells without a station: the two state different facts. In Python it is
   a log line at level `WARNING`, and `recorded_warnings()` gives it after `begin_response()`, as the REST API, the
@@ -514,7 +519,9 @@ what the answer is missing:
   for its daily `temperature_air_max_2m` and `temperature_air_min_2m`, which are the 24 hours ending 09Z on the
   stamped day: a day for which the source has only one of the two 12 hour windows (21-09Z ending 09:00 on the day,
   09-21Z ending 21:00 on the day before) and no 24 hour row ending 09:00 is left out, since one half would be an
-  extreme of another window; the source has no value of the other half. They are no
+  extreme of another window; the source has no value of the other half, and the next release has none either, which
+  is why it is left out for good (the one day the next release does complete, 1 January after the last release, is
+  `window-not-closed`'s, below). They are no
   failure, so this is not
   `parameter-without-rows`, which is not told of a parameter this one names (a parameter asked for by its name, or any
   parameter of a dataset asked for whole). It carries `parameter` (`resolution/dataset/parameter`) and `stations` (the
@@ -530,6 +537,12 @@ what the answer is missing:
   closes (UTC). It carries `parameter`
   (`resolution/dataset/parameter`) and `stations`. The values are not missing at the source: ask again after the
   window has closed, which is no failure and no `parameter-without-rows`. One for each parameter and request.
+  `metoffice/observation` tells it for one day of its daily `temperature_air_max_2m` and `temperature_air_min_2m`: a
+  window that reaches 1 January after the year of the latest MIDAS Open release (the release is looked up at request
+  time) finds the 09-21Z row ending 21:00 on 31 December, which is stamped 1 January, and not the 21-09Z row ending
+  09:00 on 1 January, which only the next release holds. The day is left out and the message says that the rest comes
+  with the next release (one is published about once a year; the message names the version read and no date, as the
+  library does not know it), so ask again after it. A day with one half elsewhere is `other-window-left-out`'s.
 
   `parameter-without-rows` says that the request succeeded and the source has no values of a parameter that was
   asked for, so that it is not taken for a failure and asked again in a loop. It carries `parameter`
