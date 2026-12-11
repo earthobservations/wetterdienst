@@ -1811,6 +1811,7 @@
     "didYouMean": "Voulais-tu dire {names} ?",
     "phase": {
       "starting": "Démarrage de DuckDB…",
+      "providers": "Lecture de la liste des fournisseurs…",
       "planning": "Lecture de la requête…",
       "stations": "Lecture de la liste des stations de {network}…",
       "fetching": "Demande au serveur des valeurs de {table} ({done} sur {total})…",
@@ -1827,6 +1828,7 @@
     "serverSaid": "Le serveur a dit : {message}",
     "parseFailed": "DuckDB ne peut pas lire cette requête : {message}",
     "startFailed": "DuckDB n'a pas pu démarrer : {error}",
+    "providersFailed": "La liste des fournisseurs n'a pas pu être lue ({detail}). Réessaie.",
     "requestFailed": "Le serveur n'a pas pu donner les valeurs de {table}. {detail}",
     "runFailed": "La requête a échoué : {message}",
     "refusal": {

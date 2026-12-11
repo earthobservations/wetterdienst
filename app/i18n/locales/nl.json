@@ -1811,6 +1811,7 @@
     "didYouMean": "Bedoelde je {names}?",
     "phase": {
       "starting": "DuckDB wordt gestart…",
+      "providers": "De lijst met aanbieders wordt gelezen…",
       "planning": "De zoekopdracht wordt gelezen…",
       "stations": "De lijst van stations van {network} wordt gelezen…",
       "fetching": "De server wordt om de waarden van {table} gevraagd ({done} van {total})…",
@@ -1827,6 +1828,7 @@
     "serverSaid": "De server zei: {message}",
     "parseFailed": "DuckDB kan deze zoekopdracht niet lezen: {message}",
     "startFailed": "DuckDB kon niet worden gestart: {error}",
+    "providersFailed": "De lijst met aanbieders kon niet worden gelezen ({detail}). Probeer het opnieuw.",
     "requestFailed": "De server kon de waarden van {table} niet geven. {detail}",
     "runFailed": "De zoekopdracht is mislukt: {message}",
     "refusal": {

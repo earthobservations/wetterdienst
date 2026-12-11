@@ -1811,6 +1811,7 @@
     "didYouMean": "Czy chodziło o {names}?",
     "phase": {
       "starting": "Uruchamianie DuckDB…",
+      "providers": "Odczytywanie listy dostawców…",
       "planning": "Odczytywanie zapytania…",
       "stations": "Odczytywanie listy stacji {network}…",
       "fetching": "Pobieranie z serwera wartości {table} ({done} z {total})…",
@@ -1827,6 +1828,7 @@
     "serverSaid": "Serwer odpowiedział: {message}",
     "parseFailed": "DuckDB nie potrafi odczytać tego zapytania: {message}",
     "startFailed": "Nie udało się uruchomić DuckDB: {error}",
+    "providersFailed": "Nie udało się odczytać listy dostawców ({detail}). Spróbuj ponownie.",
     "requestFailed": "Serwer nie mógł podać wartości {table}. {detail}",
     "runFailed": "Zapytanie się nie powiodło: {message}",
     "refusal": {

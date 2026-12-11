@@ -1811,6 +1811,7 @@
     "didYouMean": "Mente du {names}?",
     "phase": {
       "starting": "Starter DuckDB…",
+      "providers": "Læser listen over udbydere…",
       "planning": "Læser forespørgslen…",
       "stations": "Læser stationslisten for {network}…",
       "fetching": "Spørger serveren om værdierne for {table} ({done} af {total})…",
@@ -1827,6 +1828,7 @@
     "serverSaid": "Serveren sagde: {message}",
     "parseFailed": "DuckDB kan ikke læse denne forespørgsel: {message}",
     "startFailed": "DuckDB kunne ikke startes: {error}",
+    "providersFailed": "Listen over udbydere kunne ikke læses ({detail}). Prøv igen.",
     "requestFailed": "Serveren kunne ikke give værdierne for {table}. {detail}",
     "runFailed": "Forespørgslen mislykkedes: {message}",
     "refusal": {

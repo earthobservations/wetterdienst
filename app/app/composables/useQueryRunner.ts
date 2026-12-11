@@ -6,6 +6,7 @@ import type { Rewritten } from '~/utils/query-names'
 import type { Analysis, LocalCondition, SentCondition, StationLists, ValuesRequest } from '~/utils/query-planner'
 import type { Node } from '~/utils/query-sql'
 import type { RequestError } from '~/utils/request-error'
+import { ProvidersUnavailableError } from '~/composables/useQueryCatalog'
 import { API_FETCH } from '~/utils/api-answer'
 import { downloadBlob } from '~/utils/chart-image'
 import { processingNote } from '~/utils/processing-note'
@@ -34,7 +35,7 @@ import { sumsUp } from '~/utils/value-details'
 //
 // The server is sent the requests of step 2 and 3, nothing else: no SQL, and never more than the plan names.
 
-export type Phase = 'idle' | 'starting' | 'planning' | 'stations' | 'fetching' | 'loading' | 'running'
+export type Phase = 'idle' | 'starting' | 'providers' | 'planning' | 'stations' | 'fetching' | 'loading' | 'running'
 
 /** Why a run did not give a result, as data: the page words it in the language it is in when it shows it */
 export type Failure
@@ -42,6 +43,7 @@ export type Failure
     | { kind: 'invalid', key: string, params?: Record<string, string> }
     | { kind: 'parse', message: string }
     | { kind: 'start', message: string }
+    | { kind: 'providers', message: string }
     | { kind: 'request', table: string, error: RequestError }
     | { kind: 'run', message: string }
 
@@ -84,12 +86,12 @@ export interface Answered extends QueryResult {
 /** DuckDB could not be started: told as that, not as a query that failed */
 class EngineStartError extends Error {}
 
-const ACTIVE: Phase[] = ['starting', 'planning', 'stations', 'fetching', 'loading', 'running']
+const ACTIVE: Phase[] = ['starting', 'providers', 'planning', 'stations', 'fetching', 'loading', 'running']
 
 /** The rows of a result the chart reads at a time: a run that begins meanwhile waits for this many */
 const CHART_CHUNK = 100_000
 
-export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key: string) => Promise<void>, ensureStations: (key: string, datasets: readonly string[]) => Promise<Station[]>) {
+export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureProviders: () => Promise<void>, ensureCoverage: (key: string) => Promise<void>, ensureStations: (key: string, datasets: readonly string[]) => Promise<Station[]>) {
   const { t } = useI18n()
   const limits = useServerLimits()
   const { data: providers } = useProviders()
@@ -156,12 +158,26 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
     let sql = statement
     try {
       phase.value = 'starting'
+      // the list of providers is waited for as DuckDB is: the query is read against its networks, and a run that does not wait refuses
+      // a provider that is only not there yet (GH-4721)
+      const providersRead = ensureProviders()
+      providersRead.catch(() => {})
       let database: QueryEngine
       try {
         database = await ensureEngine()
       }
       catch (error) {
         throw new EngineStartError(error instanceof Error ? error.message : String(error))
+      }
+      // DuckDB is up: what is still waited for is the list, which the page says (a run that was cancelled or replaced meanwhile says nothing)
+      if (!current())
+        return
+      try {
+        phase.value = 'providers'
+        await providersRead
+      }
+      catch (error) {
+        throw error instanceof ProvidersUnavailableError ? error : new ProvidersUnavailableError(error instanceof Error ? error.message : String(error))
       }
       if (!current())
         return
@@ -316,6 +332,8 @@ export function useQueryRunner(catalog: Ref<QueryCatalog>, ensureCoverage: (key:
         failure.value = { kind: 'refused', refusal: error }
       else if (error instanceof EngineStartError)
         failure.value = { kind: 'start', message: error.message }
+      else if (error instanceof ProvidersUnavailableError)
+        failure.value = { kind: 'providers', message: error.message }
       else if (own.signal.aborted)
         failure.value = null
       else if (error instanceof Error && error.name !== 'AbortError')

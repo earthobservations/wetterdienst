@@ -1811,6 +1811,7 @@
     "didYouMean": "Šlo o {names}?",
     "phase": {
       "starting": "Spouští se DuckDB…",
+      "providers": "Načítá se seznam poskytovatelů…",
       "planning": "Čte se dotaz…",
       "stations": "Čte se seznam stanic {network}…",
       "fetching": "Žádají se od serveru hodnoty {table} ({done} z {total})…",
@@ -1827,6 +1828,7 @@
     "serverSaid": "Server odpověděl: {message}",
     "parseFailed": "DuckDB tento dotaz nedokáže přečíst: {message}",
     "startFailed": "DuckDB se nepodařilo spustit: {error}",
+    "providersFailed": "Seznam poskytovatelů se nepodařilo načíst ({detail}). Zkus to znovu.",
     "requestFailed": "Server nemohl dát hodnoty {table}. {detail}",
     "runFailed": "Dotaz selhal: {message}",
     "refusal": {

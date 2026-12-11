@@ -1811,6 +1811,7 @@
     "didYouMean": "Meenst du {names}?",
     "phase": {
       "starting": "DuckDB warrt startet …",
+      "providers": "De List vun de Anbeders warrt leest …",
       "planning": "De Afraag warrt lest …",
       "stations": "De Stationenlist vun {network} warrt lest …",
       "fetching": "De Server warrt na de Weerten vun {table} fraagt ({done} vun {total}) …",
@@ -1827,6 +1828,7 @@
     "serverSaid": "De Server see: {message}",
     "parseFailed": "DuckDB kann disse Afraag nich lesen: {message}",
     "startFailed": "DuckDB kunn nich startet warrn: {error}",
+    "providersFailed": "De List vun de Anbeders kunn nich leest warrn ({detail}). Versöök dat noch mal.",
     "requestFailed": "De Server kunn de Weerten vun {table} nich geven. {detail}",
     "runFailed": "De Afraag is fehlslagen: {message}",
     "refusal": {
