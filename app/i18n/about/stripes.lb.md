@@ -14,7 +14,7 @@ E Joer ouni Wäert bleift eidel. Bei enger Statioun vu GHCN daily zielt e Mount 
 
 ### Wéi eng Temperatur benotzen d'Sträife vu GHCN daily?
 
-D'Temperatur vun engem Dag ass d'Mëtt aus Héchst- a Minimumwert, kee 24-Stonnen-Duerchschnëtt, a si gëtt fir all Dag vun der Rei benotzt: Fir d'Anomalien zielt eng konstant Method méi wéi d'Genauegkeet vum eenzelen Dag, well e konstante Feeler sech géint de Referenzwäert vun der Statioun ausgläicht, während e Methodewiessel als falsche Sprong ze gesinn wier. Nëmmen eng Statioun ouni Dag mat béide Wäerter benotzt den Deeschduerchschnëtt (TAVG).
+D'Temperatur vun engem Dag ass d'Mëtt aus Héchst- a Minimumwert, kee 24-Stonnen-Duerchschnëtt, a si gëtt fir all Dag vun der Rei benotzt: Fir d'Anomalien zielt eng konstant Method méi wéi d'Genauegkeet vum eenzelen Dag, well e konstante Feeler sech géint de Referenzwäert vun der Statioun ausgläicht, während e Methodewiessel als falsche Sprong ze gesi wier. Nëmmen eng Statioun ouni Dag mat béide Wäerter benotzt den Deeschduerchschnëtt (TAVG).
 
 ### Kann ech d'Sträife vun enger Statioun an enger README oder op enger Websäit weisen?
 

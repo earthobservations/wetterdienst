@@ -19,7 +19,7 @@
     "pageNotCopied": "D'Säit konnt net kopéiert ginn"
   },
   "home": {
-    "tagline": "Oppe Wiederdate fir d'Mënsche",
+    "tagline": "Oppe Wiederdate fir d'Mënschen",
     "intro": "Wiel einfach aus, wat du gesi wëlls.",
     "tasksTitle": "Wat wëlls du maachen?",
     "forecastTitle": "Wiederprognos",
@@ -184,9 +184,9 @@
         "winter": "Dezember bis Februar"
       },
       "seasonShort": "{seasonCap} (hei nëmmen {count} komplett Joreszäiten)",
-      "noteGreyed": "Gro: ze wéineg Joreszäite bei dëser Statioun. En Normalwäert brauch {min} vu senge {of} Joreszäiten.",
+      "noteGreyed": "Gro: ze wéineg Joreszäite bei dëser Statioun. En Normalwäert brauch {min} vu sengen {of} Joreszäiten.",
       "noteAskedSeason": "{seasonCap} huet hei ze wéineg Date fir ze vergläichen. Amplaz gewisen: {shown}.",
-      "noteAskedNormal": "{asked} huet hei ze wéineg Date fir dës Joreszäit: {count} vu senge {of} Joreszäiten, {min} néideg. Amplaz gewisen: {shown}."
+      "noteAskedNormal": "{asked} huet hei ze wéineg Date fir dës Joreszäit: {count} vu sengen {of} Joreszäiten, {min} néideg. Amplaz gewisen: {shown}."
     },
     "wind": {
       "calm": "Roueg.",
@@ -218,7 +218,7 @@
         "dull": "Düster.",
         "mixed": "Wiesselhaft.",
         "sunny": "Sonneg.",
-        "detail": "{hours} h Sonn, {share} vun de {possible} h, déi hei méiglech waren.",
+        "detail": "{hours} h Sonn, {share} vun den {possible} h, déi hei méiglech waren.",
         "chart": "Sonn pro Dag, a {unit}",
         "none": "Hei ginn et keng Sonnemiessunge fir den {day}."
       },
@@ -302,7 +302,7 @@
       "meteogram": "D'MOSMIX-Prognos vun enger DWD-Statioun als Meteogram: Temperatur, Wand, Nidderschlag, Wolleken a Loftdrock.",
       "stripes": "Klimasträife fir d'Temperatur oder den Nidderschlag vun enger Statioun vum DWD oder vun NOAA GHCN daily.",
       "history": "Wéi sech eng DWD-Statioun mat der Zäit geännert huet: Numm, Standuert an Instrumenter.",
-      "api": "D'REST-API an de MCP-Server vu Wetterdienst: Formater a Beispiller fir Statiounen, Wäerter an Interpolatioun.",
+      "api": "D'REST-API an den MCP-Server vu Wetterdienst: Formater a Beispiller fir Statiounen, Wäerter an Interpolatioun.",
       "providers": "Déi national Wiederdéngschter hannert den Daten: Land, Lizenz, d'Quellenangab, déi ee muss uginn, a wat all eenzelne bitt.",
       "glossary": "Wat all Wieder- a Klimaparameter erfaasst an a wéi enger Eenheet seng Wäerter zeréckkommen, mat Sich no Numm a Gréisst.",
       "measurement": "Wéi d'Wieder gemooss gëtt: Instrumenter, wéi aus enger Miessung e Wäert gëtt, wat d'Zuel seet a wou d'Ubidder sech ënnerscheeden, mat Quellen.",
@@ -513,7 +513,7 @@
       "resetDoneHeader": "D'Reiefolleg ass erëm wéi um Ufank: {tools}."
     },
     "searchStationsTitle": "Statiounen an der Sich",
-    "searchStationsHint": "D'Lëschten, an deenen d'Sich (Ctrl/⌘ K) eng Statioun no hirem Numm fënnt. Eng WMO-, WIGOS- oder ICAO-Kennung gëtt mat Enter an alle Netzwierker gesicht, egal wat hei gewielt ass."
+    "searchStationsHint": "D'Lëschten, an deenen d'Sich (Ctrl/⌘ K) eng Statioun no hirem Numm fënnt. Eng WMO-, WIGOS- oder ICAO-Kennung gëtt mat Enter an allen Netzwierker gesicht, egal wat hei gewielt ass."
   },
   "units": {
     "degree_celsius": "Grad Celsius (°C)",
@@ -608,7 +608,7 @@
     "endpointsTitle": "Endpunkten",
     "examplesTitle": "Beispiller",
     "formatsTitle": "Äntwertformater",
-    "formatsText": "All Endpunkte ënnerstëtze méi Ausgabeformater iwwer den Ufroparameter {format}:",
+    "formatsText": "All Endpunkten ënnerstëtze méi Ausgabeformater iwwer den Ufroparameter {format}:",
     "formatJson": "JSON-Format (Standard)",
     "formatCsv": "CSV-Format",
     "formatGeojson": "GeoJSON-Format fir Kaarten",
@@ -764,8 +764,8 @@
     "networksIntro": "All Netzwierk ass eng eege Quell mat eegenen Opléisungen, Datesäz a Parameter. Maach et am Explorer op, oder huel déi selwecht Daten iwwer d'REST-API.",
     "source": "Quell",
     "coverageTitle": "Opléisungen, Datesäz a Parameter",
-    "summary": "{name} ({country}) ass ee vun de Wiederdéngschter, deenen hir Date Wetterdienst liest: {kinds}. Netzwierker: {networks}, Parameter: {parameters}. Dës Säit nennt d'Lizenz an d'Quellenangab, déi s du bei der Notzung vun den Daten uginn muss, a fir all Netzwierk d'Opléisungen, Datesäz a Parameter, déi et bitt.",
-    "licenceNote": "D'Lizenz ass déi, déi den Ubidder nennt. Wetterdienst gëtt all Äntwert, déi aus den Date vun dësem Ubidder kënnt, d'Lizenz an d'Quellenangab mat, fir datt s du se weiderginn kanns.",
+    "summary": "{name} ({country}) ass ee vun de Wiederdéngschter, deenen hir Date Wetterdienst liest: {kinds}. Netzwierker: {networks}, Parameter: {parameters}. Dës Säit nennt d'Lizenz an d'Quellenangab, déi s du bei der Notzung vun den Daten ugi muss, a fir all Netzwierk d'Opléisungen, Datesäz a Parameter, déi et bitt.",
+    "licenceNote": "D'Lizenz ass déi, déi den Ubidder nennt. Wetterdienst gëtt all Äntwert, déi aus den Date vun dësem Ubidder kënnt, d'Lizenz an d'Quellenangab mat, fir datt s du se weidergi kanns.",
     "examplesTitle": "Beispiller mat der REST-API",
     "exampleCoverage": "Opléisungen, Datesäz a Parameter vum {network} als JSON",
     "exampleStations": "Statioune vum {network} als JSON",
@@ -786,7 +786,7 @@
   "processingNote": {
     "base": "Veraarbecht vu wetterdienst: D'Date vum Ubidder goufen an eng eenheetlech Tabell gesat an d'Eenheeten, wou se ofwäichen, ëmgerechent.",
     "estimate": "D'Wäerter goufen aus de Miessunge vum Ubidder ausgewielt oder berechent.",
-    "radar": "All Bild ass de RV-Komposit vum DWD, den Nidderschlag vu 5 Minutten, an eng Rate a mm/h ëmgerechent an an d'Klasse vun der Legend agedeelt, a vum polarstereografesche Gitter vum DWD mat Zelle vun 1 km op e Web-Mercator-Bild mat Pixele vun 1 km iwwerdroen, wou all Pixel d'Zell iwwerhëlt, an där et läit: E Pixel ass eng Klass a keng Miessung, an de Reen ënner der éischter Klass an d'Plazen ouni Date vum Komposit si gläich duerchsichteg. E Bild no dem neiste Laf ass d'Prognos vum DWD, eng Extrapolatioun vun der rezenter Beweegung vum Reen a keng Observatioun."
+    "radar": "All Bild ass den RV-Komposit vum DWD, den Nidderschlag vu 5 Minutten, an eng Rate a mm/h ëmgerechent an an d'Klasse vun der Legend agedeelt, a vum polarstereografesche Gitter vum DWD mat Zelle vun 1 km op e Web-Mercator-Bild mat Pixele vun 1 km iwwerdroen, wou all Pixel d'Zell iwwerhëlt, an där et läit: E Pixel ass eng Klass a keng Miessung, an de Reen ënner der éischter Klass an d'Plazen ouni Date vum Komposit si gläich duerchsichteg. E Bild no dem neiste Laf ass d'Prognos vum DWD, eng Extrapolatioun vun der rezenter Beweegung vum Reen a keng Observatioun."
   },
   "cardTitle": {
     "station": "Statioun",
@@ -841,10 +841,10 @@
       "viewTable": "Tabell",
       "today": "HAUT",
       "partialDay": "deelweis, {hours} h",
-      "precipBlocks": "{hours}-h-Zomme",
+      "precipBlocks": "{hours}-h-Zommen",
       "blockHours": "{hours} h",
       "tableBlockHours": "Zäitraum (h)",
-      "precipFromBlocks": "ongeféier, aus {hours}-h-Zomme",
+      "precipFromBlocks": "ongeféier, aus {hours}-h-Zommen",
       "precipAtLeast": "op d'mannst, fir {hours} h vum Dag feelt d'Quantitéit",
       "precipRunAtLeast": "op d'mannst, fir e puer Stonne feelt d'Quantitéit",
       "summaryMinMaxTemp": "Min./Max. Temp.",
@@ -1144,7 +1144,7 @@
   "valueDetails": {
     "station": "Statioun",
     "unit": "Eenheet",
-    "sumNote": "Eng Zomm gëtt nëmme fir Parameter gewisen, déi Mengte pro Intervall sinn, wéi Nidderschlag oder Sonnenscheindauer, an net do, wou d'Fënster vun engem Parameter méi laang ass wéi seng Zeilen (en 6-Stonnen-Total an Zeile pro Stonn): d'Fënsteren iwwerlappen sech. Bei engem Duerchschnëtt, engem Miesswäert, engem Maximum oder engem Minimum hätt se keng Bedeitung.",
+    "sumNote": "Eng Zomm gëtt nëmme fir Parameter gewisen, déi Mengte pro Intervall sinn, wéi Nidderschlag oder Sonnenscheindauer, an net do, wou d'Fënster vun engem Parameter méi laang ass wéi seng Zeilen (e 6-Stonnen-Total an Zeile pro Stonn): d'Fënsteren iwwerlappen sech. Bei engem Duerchschnëtt, engem Miesswäert, engem Maximum oder engem Minimum hätt se keng Bedeitung.",
     "noSum": "keng Zomm fir dëse Parameter",
     "noSumOverlap": "keng Zomm: d'Fënstere vun dësem Parameter iwwerlappen sech",
     "noValue": "kee Wäert"
@@ -1266,7 +1266,7 @@
     "kindStation": "Statioun · {network}",
     "defaultTag": "Standard",
     "saved": "Gespäichert: {name}.",
-    "exists": "{name} ass schonn gespäichert.",
+    "exists": "{name} ass scho gespäichert.",
     "full": "D'Lëscht ass voll: {max} Plaze si gespäichert. Huel eng ewech, fir eng nei ze späicheren.",
     "renamed": "Ëmbenannt an {name}.",
     "moved": "{name} steet elo op Plaz {position} vun {total}.",
@@ -1782,7 +1782,7 @@
       "stations": "Statioune vun engem Bundesland",
       "flags": "Qualitéitsmarkéierunge vun engem Parameter (laang Tabell)"
     },
-    "privacyNote": "DuckDB leeft an dengem Browser. De Server kritt just d'Ufroe vum Plang, ni de SQL.",
+    "privacyNote": "DuckDB leeft an dengem Browser. De Server kritt just d'Ufroe vum Plang, ni den SQL.",
     "planTitle": "Plang",
     "planEmpty": "Féier eng Ufro aus oder weis hire Plang, fir ze gesinn, wat si vum Server freet.",
     "planNone": "Fir dës Ufro gouf kee Plang gemaach. D'Meldung ënnendrënner seet firwat.",
@@ -1855,7 +1855,7 @@
       "too-many-rows": "{table}: Dat wieren ongeféier {rows} Zeilen, an de Server schéckt héchstens {maximum} an enger Äntwert. Schränk d'Statiounen, d'Parameter oder d'Fënster an.",
       "no-list": "D'Lëscht vun de Statioune vun {network} ass net gelies ginn.",
       "table-by-name": "{name}() nennt eng Tabell duerch en Text, deen d'Säit net liese kann, fir d'Ufro ze plangen. Schreif d'Tabell an de FROM, wéi wetterdienst.dwd.observation.daily.climate_summary.",
-      "reserved-name": "{name} ass dat éischt Wuert vun den Nimm vun den Tabellen, dofir ka kee CTE, keen Alias a keng Tabell vun dir esou heeschen. Gëff him en aneren Numm.",
+      "reserved-name": "{name} ass dat éischt Wuert vun den Nimm vun den Tabellen, dofir ka keen CTE, keen Alias a keng Tabell vun dir esou heeschen. Gëff him en aneren Numm.",
       "query-statement": "{statement} {name} gëtt vun dëser Säit net gelies, déi hir Ufroen un de Server aus SELECTe plangt: eng Tabell, déi dran genannt gëtt, géif aus Zeile gelies, déi keng Bedingung agegrenzt huet. Schreif amplaz SELECT * FROM {name}; d'Usiicht Kolonne vun engem Resultat huet seng Statistik."
     },
     "extensionNote": "Dës Säit lued keng DuckDB-Erweiderungen, dofir ass net verfügbar, wat eng Erweiderung bréngt (Parquet-Dateien, Zäitzonen).",
@@ -1900,7 +1900,7 @@
       "x": "x-Achs",
       "y": "y-Achs",
       "yPlaceholder": "Wiel d'Zuelen",
-      "split": "Opdeele no",
+      "split": "Opdeelen no",
       "splitAll": "All Textkolonnen (Standard)",
       "splitNone": "Keng",
       "auto": "Zeréck zur automatescher Wiel",
