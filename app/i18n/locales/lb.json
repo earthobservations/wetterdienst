@@ -249,7 +249,7 @@
         "cover": "Schnéi um Buedem.",
         "depth": "Schnéihéicht {depth} {unit}.",
         "fresh": "{fresh} {unit} neie Schnéi.",
-        "chart": "Schnéihéicht pro Dag, a {unit}",
+        "chart": "Schnéihéicht pro Dag, an {unit}",
         "none": "Hei ginn et keng Schnéihéichtmiessunge fir den {day}."
       },
       "class": {
@@ -1386,7 +1386,7 @@
     "legendGroupShare": "Eng Zuel ass eng Grupp vu Statiounen: klick fir anzezoomen. Dee gefëllten Deel vum Ring weist, wéi vill nach mellen.",
     "groupZoomed": "Op eng Grupp gezoomt. Statiounen dran: {shown}",
     "sameStation": "Déi selwecht Statioun, erkannt un hirer WMO-Nummer {wmo}.",
-    "groupZoomedReporting": "Op eng Grupp gezoomt. Statiounen dran: {shown}, dovun mellen: {reporting}",
+    "groupZoomedReporting": "Op eng Grupp gezoomt. Statiounen dran: {shown}, dovu mellen: {reporting}",
     "whyFarther": "Déi nootst Statioun, déi nach mellt. Méi no: {name}, {distance}, bis {year}.",
     "whyFartherNoEnd": "Déi nootst Statioun, déi nach mellt. Méi no: {name}, {distance}, Enn onbekannt.",
     "pickCloser": "{name} amplaz huelen",

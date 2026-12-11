@@ -109,8 +109,10 @@ parenthesis, the end of the text; `Statiounen:`, `Statiounen, déi`). What follo
   `Minutte-Wäerter`, `Statiounen-Historique`).
 - The first sound is the spoken one: numbers by their spoken form (`vu 5 Minutten`, `a 24 h`:
   `véieranzwanzeg`), abbreviations by the first letter's name (`en CSV`, `an MCP`).
-- A placeholder keeps the `n` (`vun {total}`, `den {day}`), because its value is not known; only
-  `{unit}` is read as a consonant (`a {unit}`: `mm`, `°C`, `m/s`, `%`).
+- A placeholder keeps the `n` (`vun {total}`, `den {day}`), because its value is not known. Two
+  are read by what they show: `{unit}` as a consonant (`a {unit}`: `mm`, `°C`, `m/s`, `%`; the
+  snow depth is the exception, `an {unit}`, because its `cm` is spoken `Zentimeter`), and a
+  slot that always shows one fixed string by that string (`a {parametersParam}`: `parameters`).
 - A word that is German and not Luxembourgish (`Zeilen`, `Aufgaben`) is not touched here; it is
   listed below as a word to replace.
 
