@@ -96,9 +96,9 @@ except before `d h n t z`, and stays before a vowel and before a pause (a comma,
 parenthesis, the end of the text; `Statiounen:`, `Statiounen, déi`). What follows from it here:
 
 - `ginn`, `sinn`, `wann`, `dann`, `kann`, `hunn` are `gi`, `si`, `wa`, `da`, `ka`, `hu` before a
-  consonant and stay before a vowel (`Statioune gi gelueden …`, `Statioune sinn ëmmer gruppéiert`,
-  `ginn an dengem Browser gespäichert`); the
-  `-nn` of a noun or adjective stays (`Enn`, `ronn`).
+  consonant and stay before a vowel (`Statioune gi gelueden …` against `Statioune sinn ëmmer
+  gruppéiert` and `ginn an dengem Browser gespäichert`); the `-nn` of a noun or adjective stays
+  (`Enn`, `ronn`).
 - A noun or adjective on an unstressed `-en` follows the rule (`Daten` becomes `Date`, `Balken`
   `Balke`, `dréchen` `dréche`, `oppen` `oppe`, `neisten` `neiste`); a noun with a stem `n` after a
   stressed vowel keeps it (`Statioun`, `Positioun`, `Versioun`, `Homogen`, `Heterogen`), and so do
@@ -110,8 +110,9 @@ parenthesis, the end of the text; `Statiounen:`, `Statiounen, déi`). What follo
 - The first sound is the spoken one: numbers by their spoken form (`vu 5 Minutten`, `a 24 h`:
   `véieranzwanzeg`), abbreviations by the first letter's name (`en CSV`, `an MCP`).
 - A placeholder keeps the `n` (`vun {total}`, `den {day}`), because its value is not known. Two
-  are read by what they show: `{unit}` as a consonant (`a {unit}`: `mm`, `°C`, `m/s`, `%`; the
-  snow depth is the exception, `an {unit}`, because its `cm` is spoken `Zentimeter`), and a
+  are read by what they show: `{unit}` as a consonant (`a {unit}`: `mm`, `°C`, `m/s`, `%`, and the sunshine `h`, spoken
+  `Stonnen`; the snow depth is the exception, `an {unit}`, written for its default `cm`, spoken
+  `Zentimeter`, and wrong for a user who sets `mm`), `×2` as `mol zwee` (`a ×2`), and a
   slot that always shows one fixed string by that string (`a {parametersParam}`: `parameters`).
 - A word that is German and not Luxembourgish (`Zeilen`, `Aufgaben`) is not touched here; it is
   listed below as a word to replace.

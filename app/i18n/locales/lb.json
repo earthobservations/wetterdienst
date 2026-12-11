@@ -1115,7 +1115,7 @@
     "nearbyDistanceHint": "Maximal Distanz, fir no Statiounen ze berécksiichtegen. Wann eng Statioun bannent dëser Distanz läit, gëtt hire reelle Wäert amplaz vun der Interpolatioun benotzt.",
     "advancedSettings": "Avancéiert Astellungen",
     "stationDistanceByParam": "Statiounsdistanz pro Parameter",
-    "stationDistanceHint": "Maximal Distanz (km) bis zu enger Statioun. Homogen Parameter wéi Temperatur änneren sech lues iwwer eng Regioun a benotzen hire Wäert bei all Opléisung. Heterogen wéi Nidderschlag dekorreléiere méi séier, an hire Wäert gëllt fir stonnesch Opléisung: e gëtt mat der Opléisung skaléiert, ×0,75 bei de Minutteopléisungen an ×2 vun deeglech un. Eenzel Parameter kann een hei drënner iwwerschreiwen.",
+    "stationDistanceHint": "Maximal Distanz (km) bis zu enger Statioun. Homogen Parameter wéi Temperatur änneren sech lues iwwer eng Regioun a benotzen hire Wäert bei all Opléisung. Heterogen wéi Nidderschlag dekorreléiere méi séier, an hire Wäert gëllt fir stonnesch Opléisung: e gëtt mat der Opléisung skaléiert, ×0,75 bei de Minutteopléisungen a ×2 vun deeglech un. Eenzel Parameter kann een hei drënner iwwerschreiwen.",
     "stationDistanceHomogeneous": "Homogen (z. B. Temperatur)",
     "stationDistanceHeterogeneous": "Heterogen (z. B. Nidderschlag)",
     "addParameter": "Parameter dobäisetzen",
@@ -1493,7 +1493,7 @@
     "level": {
       "1": "Wiederwarnung",
       "2": "Markant Wiederwarnung",
-      "3": "Warnung virun schwéierem Wieder",
+      "3": "Warnung viru schwéierem Wieder",
       "4": "Warnung virun extremem Wieder",
       "preliminary": "Viraginformatioun iwwer schwéiert Wieder",
       "unknown": "Warnung ouni Angab vun der Stuf"
@@ -1856,7 +1856,7 @@
       "no-list": "D'Lëscht vun de Statioune vun {network} ass net gelies ginn.",
       "table-by-name": "{name}() nennt eng Tabell duerch en Text, deen d'Säit net liese kann, fir d'Ufro ze plangen. Schreif d'Tabell an de FROM, wéi wetterdienst.dwd.observation.daily.climate_summary.",
       "reserved-name": "{name} ass dat éischt Wuert vun den Nimm vun den Tabellen, dofir ka keen CTE, keen Alias a keng Tabell vun dir esou heeschen. Gëff him en aneren Numm.",
-      "query-statement": "{statement} {name} gëtt vun dëser Säit net gelies, déi hir Ufroen un de Server aus SELECTe plangt: eng Tabell, déi dran genannt gëtt, géif aus Zeile gelies, déi keng Bedingung agegrenzt huet. Schreif amplaz SELECT * FROM {name}; d'Usiicht Kolonne vun engem Resultat huet seng Statistik."
+      "query-statement": "{statement} {name} gëtt vun dëser Säit net gelies, déi hir Ufroen un de Server aus SELECTe plangt: eng Tabell, déi dra genannt gëtt, géif aus Zeile gelies, déi keng Bedingung agegrenzt huet. Schreif amplaz SELECT * FROM {name}; d'Usiicht Kolonne vun engem Resultat huet seng Statistik."
     },
     "extensionNote": "Dës Säit lued keng DuckDB-Erweiderungen, dofir ass net verfügbar, wat eng Erweiderung bréngt (Parquet-Dateien, Zäitzonen).",
     "insertLong": "{name} an d'Ufro setzen: eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen",
