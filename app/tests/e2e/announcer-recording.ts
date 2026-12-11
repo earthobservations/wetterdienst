@@ -8,7 +8,7 @@ export interface AnnouncerChange { text: string, lang: string | null }
  * at its insertion reads what it holds then, in the language it has then, so the record is made at every change of the document, not of the region alone: the region is
  * not there yet when the error page replaces `app.vue`, which is what is looked at. The announcer that is on the page when the recording begins is the page that is left,
  * and says its own title; it is not recorded. Each announcer is recorded when it is inserted, with its first text, and at each change after it, as the document has it when
- * the browser reports the mutations (what a screen reader is told is the document after the frame, not what a script put in between).
+ * the browser reports the mutations (a script's own steps between two reports are not seen, and a region inserted and given its text in one step is one record).
  *
  * @param page The page that is open, before the error is shown
  */

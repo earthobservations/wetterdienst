@@ -40,10 +40,13 @@ const language = computed(() => notFound.value ? localeProperties.value.tag as s
 const announced = ref('')
 const announcedLanguage = ref(language.value)
 let said = ''
+// an error that is cleared leaves this page mounted until the page of the app has been set up, and what the head renders then is that page's (`app.vue` has the announcer again)
+let cleared = false
+const nuxtApp = useNuxtApp()
 const head = injectHead()
 onMounted(() => {
   const say = () => {
-    if (head.dirty)
+    if (head.dirty || cleared)
       return
     const title = document.title.trim()
     if (title === said)
@@ -53,8 +56,18 @@ onMounted(() => {
     announced.value = title
   }
   const stop = head.hooks?.hook('dom:rendered', say)
-  onScopeDispose(() => stop?.())
-  // after the render that has put the empty region into the page, so that its text is a change of it
+  const stopCleared = nuxtApp.hook('app:error:cleared', () => {
+    cleared = true
+  })
+  const stopError = nuxtApp.hook('app:error', () => {
+    cleared = false
+  })
+  onScopeDispose(() => {
+    stop?.()
+    stopCleared()
+    stopError()
+  })
+  // where the head has nothing waiting by now; usually it has (its render is a task of its own) and the hook above says the text, with the region in the page before it
   void nextTick(say)
 })
 
