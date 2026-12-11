@@ -15,7 +15,8 @@ Provider-specific handling, each established by live testing against the real ar
   extreme of the 21-09Z row ending 09Z on D and the 09-21Z row ending 21Z on D-1 (a year's first day reads the
   previous year's file for it). A day with both kinds of row is the 24 hour row; a day with only one half is left out
   and told (``other-window-left-out``), never an answer of "no values"; 1 January of the latest release's year, whose
-  21-09Z half only the next release brings, is told as a window that has not closed (``window-not-closed``, GH-4727).
+  21-09Z half (or, at a 24 hour station, whole 24 hour row) only the next release brings, is told as a window that
+  has not closed (``window-not-closed``, GH-4727, GH-4741).
   The exception, decided by the maintainer on GH-3137, is ``min_grss_temp``, which no 09-21Z row carries: at a 12 hour
   station the 21-09Z row ending 09Z on D stands for the 09-09Z window of D (``_NIGHT_ONLY_COLUMNS``), and on a mixed
   day the 24 hour row wins. See ``parser.climatological_days``.

@@ -428,10 +428,10 @@ def split_days_a_release_completes(
     whatever the evening holds. For any other column an evening row that is an `NA` or blank is not waited for: the
     next release brings the night row, and a day of one valid half is left out for good, so that day stays what
     `climatological_days` made of it. A 24 hour row that is itself an `NA` on that day leaves nothing to tell the
-    day by, and it is not told. A parameter with no row there (a station that stopped earlier, or reports that day
-    in neither window) is awaiting nothing; where the station's rows end on that evening because it closed, the
-    release will not bring the day and the metadata cannot tell the two apart (a station that closed on 31 December
-    of the release's last year is told to ask again).
+    day by, and it is not told unless another row of that day has a value. A parameter with no row there (a station
+    that stopped earlier, or reports that day in neither window) is awaiting nothing; where the station's rows end
+    on that evening because it closed, the release will not bring the day and the metadata cannot tell the two apart
+    (a station that closed on 31 December of the release's last year is told to ask again).
 
     Any other day with one half is left out for good: a 1 January of an earlier year (a station that closed, or has no
     file of that year, which no release will bring), and one where the station's rows go on after it, where the file

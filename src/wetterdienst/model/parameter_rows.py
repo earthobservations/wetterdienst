@@ -505,8 +505,8 @@ class ParameterRows:
         still change. A value left out is not missing at the source, and a value returned is marked in its
         `quality_flags`. One warning for each parameter, with the stations (the first ten) and the values counted at
         each, and the time the earliest of the windows closes (UTC). A window that no clock closes (`completed_by`: the
-        Met Office's day that the next release completes) says what completes it instead of a time, and that what is
-        there is half of it.
+        Met Office's day that the next release completes) says what completes it instead of a time, and that the source
+        does not hold all of it (half of it, or none).
         """
         for parameter, stations in self._open.items():
             listed = list(stations)[:MAX_STATIONS_LISTED]
