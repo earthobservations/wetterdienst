@@ -237,6 +237,23 @@ by the n-rule).
   LOD has only the place name; the pollen label already said `Esch`), `Kornelkiischt` (`Kiischt` and
   the German `Kornel-`). `Riefstack` is the LOD's word for Weinstock (`Rebstock, Weinstock`) and
   replaces the catalog's `Wäistack` in the grapevine labels and in `phenology_bleeding_first`.
+- **Harvest:** `Recolte` (LOD, feminine, "Ernte"), for `Ernte` in every phase label: `Recolte mat der
+  Hand`, `Kärerecolte, Ufank` (`Kär`, masculine, the grain, plural `Kären`, whose `n` goes before the
+  `r` as in `Wolleke-`), `Silo-Recolte, Ufank` (`Silo` is the LOD's silo and silage). The grape harvest is
+  `Drauwelies` (LOD, "Traubenlese"; `Wäileies` is not in it).
+- **Ripe:** one word for the phenology page, the LOD's `zeideg` ("ripe", of fruit and grain), in the
+  datasets (`fréi zeideg`), in `Drauwe pléckzeideg`, `Éischt zeideg Friichten` and, as a noun, in
+  `Zeidegkeet` (`Mëllechzeidegkeet`, `Deegzeidegkeet`, `Giel Zeidegkeet`, `Vollzeidegkeet`,
+  `Pléckzeidegkeet`) and `Zeidegung` ("ripening", from the LOD's verb `zeidegen`). The LOD has neither
+  noun; `Rei` of the earlier labels (`Mëllechrei`, `Plécksrei`) is the LOD's "row", not a ripeness, and
+  `reif` and `Reifung` are German.
+- **Visibility:** `Visibilitéit` (LOD, feminine, "Sicht, Sichtweite"), in the glossary and in
+  `measurement.topics.visibility`; the coined `Siichtwäit` (LOD `Siicht`, "view") and the German
+  `Sichtwäit` are gone.
+- **Evaporation:** `Verdonstung`, the noun of the LOD's verb `verdonsten` ("verdunsten", "to
+  evaporate"; the LOD has no noun, nor `Verdampung` or `Evaporatioun`, only the verbs `verdämpen` and
+  `evaporéieren`), in the glossary and in `measurement.topics.evaporation`, which had
+  `Verdonschtung`, which writes the `s` of `verdonsten` as `sch`.
 - **Pollen labels** (the glossary's `pollen_load_*` and the `uvPollen` panel) that named the same
   plants in other words follow the LOD: `Hieselter` (was `Hasel`), `Eller` (`Ierle`), `Kar`
   (`Roggen`), `Bäifouss` (`Béifouss`).
@@ -481,7 +498,7 @@ in the catalogs and glossaries; the rows left the "Open" list.
 | `de-hh` | degree in a compound; day and hour | `Köhlgraddaag`, `Heizgraddaag`, `Köhlgradstunnen`, `Gradstünnen`, `Graddag Celsius`, `Swoorgrad` | `Köhlgraaddaag`, `Heizgraaddaag`, `Köhlgraadstünn`, `Graadstünn`, `Graaddaag Celsius`, `Swoorgraad`; the day is `daag` and the hour `stünn`, as most of them had it |
 | `de-hh` | humidity | `Luftfuchtigkeit`, `Fuchttemperatur`, `Fuchtigkeit`, `Fuchtthermometer`, `fuchten` | `Luftfüchtigkeit`, `Füchttemperatur`, `Füchtigkeit`, `Füchtthermometer`, `füchten` |
 
-## Open: waits for a native speaker
+## Open: not decided
 
 Not decided here, and the text is left as it is. The review table with the proposals is in the pull
 request that added this file, and the issue it belongs to is
@@ -601,7 +618,7 @@ name of "Ask the weather" in `methods.*`). The long texts of `measurement/` and 
 
 The parameter glossaries (`glossary/<locale>.ts`) were read for GH-2610 as well (801 labels in each
 of the ten languages, against `en`, this file and the weather service's own terms). What was
-shown to be wrong is fixed; what follows is a proposal from a reader and waits for a native speaker.
+shown to be wrong is fixed; what follows is a proposal from a reader, not decided and not applied.
 The key is a glossary key (a family is named by its stem, `...` standing for the depths and covers).
 
 | Locale | Key | Now | Suggestion | Sure |

@@ -74,6 +74,11 @@ Types of changes:
   `Fraschtschichtdéckt`, `Äisdéckt`, `Waasserfilmdéckt`, `Fraschtdag`, `Sonnendauer`,
   `Riefstack` and `Viregt Bild`, the pollen names (`Hieselter`, `Eller`, `Kar`, `Bäifouss`), and every `selwecht` form is written apart.
   (GH-4751)
+- `[Translations]` The Luxembourgish phenology phases say `Recolte` for the harvest (`Kärerecolte`,
+  `Silo-Recolte`, `Drauwelies` for the grape harvest) and one word for ripe, `zeideg`, in place of
+  `reif` and the `Rei` that meant "row" (`Mëllechzeidegkeet, Ufank`, `Drauwe pléckzeideg`,
+  `Éischt zeideg Friichten`), and visibility and evaporation are written the same in the
+  measurement topics and the glossary (`Visibilitéit`, `Verdonstung`) (GH-4755)
 - `[Translations]` Luxembourgish adjective and participle endings and genders corrected against
   the LOD (`de leschten Hierscht`, `Éischten Heeschnëtt`, `Gréisst Schnéihéicht`, `déi ausgewielt
   Statiounen`, `keng eegen Héicht`, `eng Zäitfënster`: `Fënster` is feminine, `Diagramm` and
