@@ -3469,7 +3469,8 @@ def get_values(
     the limits of the REST API are applied there (GH-3065). `held_rows_limit` is the most rows of the choice of
     `filter`, `sort`, `first` and `by` that may pile up as the stations are read (`RowsOverLimitError`). `cut_rows`
     is given each station's rows before the options choose among them and returns those that stay (an MCP tool's
-    forecast leaves out the hours before now, GH-4767): what is cut is not searched, counted or chosen.
+    forecast leaves out the hours before now, GH-4767): what is cut is not in the report of `metadata.search`
+    and is not chosen by the options.
     """
     stations_ = get_stations(
         api=api,

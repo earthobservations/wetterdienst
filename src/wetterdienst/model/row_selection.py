@@ -1086,7 +1086,8 @@ class Searched:
     def with_returned(self, frame: pl.DataFrame) -> Searched:
         """Count the rows of `frame`, the answer as it is returned, per station and series, beside those that matched.
 
-        They are the matched rows unless `max_rows` cut the answer: what matched stays what the options chose.
+        They are the matched rows unless `max_rows` cut the answer, or an MCP tool's size budget did: what matched
+        stays what the options chose.
         """
         counted = self.with_matched(frame).series
         series = self.series.with_columns(counted.get_column("matched").alias("returned"))
