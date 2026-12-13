@@ -66,8 +66,8 @@ Types of changes:
 
 ### Fixed
 
-- `[Translations]` German words left in the Luxembourgish catalogue are Luxembourgish now where
-  the LOD has a word (`Esch`, `Lärch`, `Eberesch`, `Robinie`, `Forsythie`, `Silt` and
+- `[Translations]` German words named in the issue are Luxembourgish now where the LOD has
+  a word (`Esch`, `Lärch`, `Eberesch`, `Robinie`, `Forsythie`, `Silt` and
   `Kornelkiischt` stay loanwords): the 110 phenology datasets (`Järlech Observateuren: Rommel`,
   `Direkt Observateuren: Apel, spéit zeideg`, plants and ripening), `Dapunkt`,
   `Wollekebedeckung`, `Wandstouss`, `leemege Silt`, `Fraschtschichtdéckt`, `Äisdéckt`,

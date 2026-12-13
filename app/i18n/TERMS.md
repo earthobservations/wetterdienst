@@ -211,7 +211,7 @@ by the n-rule).
   (`Summergeescht`, `Wantergeescht`), `Wanterkar` Winterroggen (`Kar`), `Wanterraps` (`Raps`),
   `Wäisse Kabes` Weißkohl (a secondary headword of `Kabes`), `Dauerwiss` Dauergrünland (`Dauer` and `Wiss`, "meadow"), `Feldaarbecht`
   Feldarbeit (`Feld`, `Aarbecht`: coined), `Weedgang` Weidegang (`Weed`, "pasture", and `Gang`: coined), `Bier` Birne (the catalog's
-  `Bir` is not the LOD's spelling), `Promm` Pflaume (the catalog's `Plomm` is the LOD's "feather down"), `Kréischel` Johannisbeere (the LOD gives it for the currant, the
+  `Bir` is not the LOD's spelling), `Promm` Pflaume (the catalog's `Plomm` is the LOD's "feather down"), `Kréischel` Johannisbeere (`Kréischel (all Zorten)`: the LOD's first meaning is the generic term of the currants and the gooseberry, the gooseberry has its own dataset; the LOD gives it for the currant, the
   red currant and the gooseberry: `Rout Kréischel`, and `Déck Kréischel` for the gooseberry, the secondary headword of the LOD's meaning 3),
   `Sauerkiischt` and `Séisskiischt` (`Kiischt`, `sauer`, `séiss`), `Drauwekiischt` Traubenkirsche
   (`Drauf`, plural `Drauwen`; `blo Drauwen` blaue Trauben), `Rivaner` for `Müller-Thurgau` (the LOD
@@ -603,7 +603,7 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 
 | Locale | Key | Now | Suggestion | Sure |
 | --- | --- | --- | --- | --- |
-| `lb` | `cloud_density`, `modeInterpolationHow` | `Optesch Wollekendicht`, `Statiounsdicht`: a noun `Dicht` for a density, which the LOD does not list (only the adjective `dicht`) | a Luxembourgish word for density | low |
+| `lb` | `cloud_density`, `explorer.modeInterpolationHow` | `Optesch Wollekendicht`, `Statiounsdicht`: a noun `Dicht` for a density, which the LOD does not list (only the adjective `dicht`) | a Luxembourgish word for density | low |
 | `lb` | `*_manual`, `phenology_flowering_end_observation_area`, `road_surface_condition*`, `precipitation_amount_normal`, `temperature_wind_chill` | `Aebeobachtung`, `Beobachtungsgebitt`, `Fahrbunn`, `Klimanormalwäert`, `Windchill` | a Luxembourgish word each | low |
 | `de-hh` | `annual_*`, `immediate_*`, `temperature_air*`, `temperature_soil*`, `ph_value`, `turbidity` | 91 datasets and 25 parameters equal to `de` (`Jahresmelder: Mais`, `Lufttemperatur`, `Trübung`) | Low German words where there are any; `Jahresmelder`/`Sofortmelder` | low |
 | `fr` | `*loamy_silt*` (soil moisture, evaporation, soil temperature) | `limon argileux` (argileux is clayey) | `limon` | low |
