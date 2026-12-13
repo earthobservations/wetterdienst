@@ -283,9 +283,10 @@ describe('the error page', () => {
       await vi.waitFor(() => expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe(document.title))
       const said = wrapper.find('.nuxt-route-announcer [aria-live]').text()
       await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
-      other = useHead({ title: 'Another title' })
+      // the title that is this page's, rendered by the head after the clear, is not said either
+      other = useHead({ title: said })
       await new Promise(resolve => setTimeout(resolve, 50))
-      expect(document.title).not.toBe(said)
+      expect(document.title).toBe(said)
       // the clear has emptied the region, and what the head renders for the page that follows is not said
       expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe('')
     }
@@ -334,8 +335,8 @@ describe('the error page', () => {
       await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
       expect(region().text()).toBe('')
       document.title = 'Glossar - Wetterdienst'
-      await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
       await nuxtApp.callHook('app:error', serverError as never)
+      await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
       const entry = useHead({ title: '500 - Service problem | Nuxt' })
       entry.dispose()
       await vi.waitFor(() => expect(region().text()).toBe('500 - Service problem | Nuxt'))
@@ -359,9 +360,6 @@ describe('the error page', () => {
       observer.observe(region().element, { childList: true, characterData: true, subtree: true })
       await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
       await nuxtApp.callHook('app:error', notFound as never)
-      // the head renders for the new error: its title is the one that was said
-      const entry = useHead({ title: 'Page not found' })
-      entry.dispose()
       await vi.waitFor(() => expect(region().text()).toBe('Page not found - Wetterdienst'))
       expect(changes).toEqual(['', 'Page not found - Wetterdienst'])
     }

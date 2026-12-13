@@ -47,7 +47,7 @@ let said = ''
 // it at once, as the app has no page transition, whose end Nuxt would wait for: `~transitionPromise`.)
 let cleared = false
 // (Nuxt's page reads its error once, so its status is the first one's where this page is given another: any status is its title, the format is what is looked for.)
-const isOwnTitle = (title: string) => notFound.value ? title === `${t('notFound.title')} - Wetterdienst` : /^\d+ - .+ \| Nuxt$/.test(title)
+const isOwnTitle = (title: string) => notFound.value ? title === `${t('notFound.title')} - Wetterdienst` : /^\d+ - .*\| Nuxt$/.test(title)
 const nuxtApp = useNuxtApp()
 const head = injectHead()
 onMounted(() => {
@@ -71,8 +71,10 @@ onMounted(() => {
     announced.value = ''
   })
   // an error that comes after a clear is a new one
+  // (the head has rendered for it, or not: Nuxt's own `app:error` hook of the head has run before this one, so the title may be in the document already)
   const stopError = nuxtApp.hook('app:error', () => {
     cleared = false
+    void nextTick(say)
   })
   onScopeDispose(() => {
     stop?.()
