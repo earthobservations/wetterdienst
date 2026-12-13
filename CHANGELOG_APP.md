@@ -66,6 +66,14 @@ Types of changes:
 
 ### Fixed
 
+- `[Translations]` Luxembourgish adjective and participle endings and genders corrected against
+  the LOD (`de leschten Hierscht`, `Éischten Heeschnëtt`, `Gréisst Schnéihéicht`, `déi ausgewielt
+  Statiounen`, `keng eegen Héicht`, `eng Zäitfënster`: `Fënster` is feminine, `Diagramm` and
+  `Projet` masculine), German leftovers replaced (`Zeilen` by `Reien`, `Sorte` by `Zort`,
+  `alle Arten` by `all Aarten`, `fehlend` by `feelend`), the plural `Quelle` before `hannert` by
+  `Quellen`, `Bewuess` by `Vegetatioun` in the soil-temperature and thaw-depth labels and
+  `verfügbar` made `disponibel` as elsewhere, in the catalogue, the parameter names and the
+  tool intros. (GH-4744)
 - `[Translations]` The Luxembourgish n-rule (the final n of an unstressed ending drops before a
   consonant other than d, h, n, t, z and stays before a vowel or a pause) is applied throughout
   the catalogue, the climate-parameter names and the eight tool intros, `ginn`, `sinn`, `wann`,
