@@ -148,7 +148,7 @@ pause).
 - `eegen` has its stem `n`: `keng eegen Héicht`, `seng eegen Datei`, but `keng eege Prognos`.
 - A hyphenated compound is read by its first sound, a number by its spoken form: `Stäerksten
   Ee-Meil-Wandstouss`, `Stäerksten 1-Minutt-Wandstouss` (`ee`), `Stäerksten 2-Minutte-Wandstouss`
-  (`zwee`), but `Stäerkste 5-Sekonne-Wandstouss` (`fënnef`).
+  (`zwou`), but `Stäerkste 5-Sekonne-Wandstouss` (`fënnef`).
 
 **Genders** (LOD unless noted). Feminine: `Fënster` (and so `Zäitfënster`; plural `Fënsteren`,
 `Fënstere`), `Rei` (plural `Reien`, `Reie`; a row of a table or a list, which replaces the German

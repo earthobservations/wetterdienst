@@ -32,7 +32,7 @@
     "featureExportTitle": "Flexibelen Export",
     "featureExportDesc": "Luet Daten als CSV, JSON oder GeoJSON erof.",
     "featureAnalysisTitle": "Interpolatioun a Resumé",
-    "featureAnalysisDesc": "Wäerter fir e Punkt tëscht de Statioune schätzen, oder zu all Zäitpunkt déi nootst Statioun huelen, déi Donnéeë huet.",
+    "featureAnalysisDesc": "Wäerter fir e Punkt tëscht de Statioune schätzen, oder zu all Zäitpunkt déi nootst Statioun huelen, déi Donnéeën huet.",
     "devTitle": "Och fir Entwéckler",
     "devText": "Déiselwecht Donnéeën als Python-Bibliothéik, als REST-API an als MCP-Endpunkt fir KI-Assistenten.",
     "devMcpHint": "Endpunkt fir MCP-Clienten, keng Säit fir ze kucken.",
@@ -307,7 +307,7 @@
       "glossary": "Wat all Wieder- a Klimaparameter erfaasst an a wéi enger Eenheet seng Wäerter zeréckkommen, mat Sich no Numm a Gréisst.",
       "measurement": "Wéi d'Wieder gemooss gëtt: Instrumenter, wéi aus enger Miessung e Wäert gëtt, wat d'Zuel seet a wou d'Ubidder sech ënnerscheeden, mat Quellen.",
       "methods": "Wéi d'Äntwerte vu „Fro d'Wieder“ entstinn: d'Schrëtt an d'Zuele vun all Method, hir verëffentlecht Quellen an d'Entscheedungen, déi wetterdienst selwer getraff huet.",
-      "about": "Iwwer dee Open-Source-Projet Wetterdienst an d'Leit, déi en ënnerhalen.",
+      "about": "Iwwer den Open-Source-Projet Wetterdienst an d'Leit, déi en ënnerhalen.",
       "support": "Ënnerstëtz Wetterdienst: mell e Problem, dréi Code bäi oder spend.",
       "map": "Eng Kaart vun de Statioune vum Däitsche Wiederdéngscht: Wiel eng Statioun oder e beléiwege Punkt a kuck d'Prognos, d'Klimasträifen an d'Miessungen derzou.",
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
@@ -810,7 +810,7 @@
     "loading": "MOSMIX-Prognos gëtt ofgeruff …",
     "openWidget": "Als anbettbar Widget opmaachen",
     "chart": {
-      "noData": "Keng Date disponibel fir déi ausgewielt Ufro",
+      "noData": "Keng Daten disponibel fir déi ausgewielt Ufro",
       "label": "Prognosediagramm fir {name}",
       "labelNoStation": "Prognosediagramm",
       "daysLabel": "Prognos pro Dag fir {name}",
@@ -976,7 +976,7 @@
   "widget": {
     "noStation": "Keng Statioun uginn. Setz {param} an d'URL.",
     "loading": "Prognos gëtt gelueden …",
-    "noData": "Keng Prognosdate disponibel.",
+    "noData": "Keng Prognosdaten disponibel.",
     "stationNotFound": "Statioun net fonnt",
     "openFull": "Voll Prognos opmaachen",
     "poweredBy": "Ënnerstëtzt vu Wetterdienst · DWD MOSMIX"
@@ -1560,7 +1560,7 @@
     "fetchError": "D'Donnéeë konnten net geluede ginn",
     "fetchErrorToastTitle": "Datenufro huet net geklappt",
     "dataTitle": "Daten",
-    "noChartData": "Keng Date disponibel fir den Diagramm",
+    "noChartData": "Keng Daten disponibel fir den Diagramm",
     "chartLabel": "Diagramm vun de Wäerter",
     "facetChartLabel": "Diagramm vun {parameter}",
     "chart": {
@@ -1822,7 +1822,7 @@
     "resultTitle": "Resultat",
     "rowsCount": "Reien: {count}",
     "timings": "{fetch} s vum Server, {run} s hei",
-    "shown": "Déi éischt {shown} vun {total} Reie gi gewisen. D'CSV huet se all.",
+    "shown": "Déi éischt {shown} vun {total} Reie gi gewisen. De CSV huet se all.",
     "empty": "D'Ufro ass gelaf a gouf keng Reien zeréck.",
     "exportCsv": "CSV",
     "exportLabel": "D'Resultat als CSV eroflueden",
@@ -1938,7 +1938,7 @@
         "caption": "De Wieder-Radar um Feldberg am Schwarzwald: d'Antenn sëtzt ënner der wäisser Kuppel."
       },
       "kostra": {
-        "alt": "Eng Strooss an enger klenger Stad ënner Waasser, mat Haiser lénks an enger Maueren an engem Zonk riets.",
+        "alt": "Eng Strooss an enger klenger Stad ënner Waasser, mat Haiser lénks an enger Mauer an engem Zonk riets.",
         "caption": "D'Strehlaer Straße zu Riesa beim Elbe-Hochwaasser 2002."
       },
       "history": {

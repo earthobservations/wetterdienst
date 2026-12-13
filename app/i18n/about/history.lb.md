@@ -1,6 +1,6 @@
 Den Historique weist, wat mat enger Wiederstatioun an hirem Liewe geschitt ass: Eng Statioun kann ëmbenannt gi sinn, de Bedreiwer gewiesselt hunn, ëmgesat gi sinn, hir Instrumenter ersat kritt hunn oder Zäite mat feelenden Daten duerchgemaach hunn. All Ännerung ass en Androg mat Zäitstempel.
 
-Den Historique gëtt et just fir d'Observatiounsnetzwierk vum DWD, dem Däitsche Wiederdéngscht. Wiel eng Opléisung an en Datesaz, fir d'Statiounen ze filteren, a wiel dann eng oder méi Statiounen. Fënnef Sektioune si disponibel: Numm (Nimm vu Statioun a Bedreiwer), Parameter (wat iwwer d'Zäit gemooss gouf), Gerät (Instrumenter a Methoden), Geografie (Lag an Héicht) a feelend Daten (Lächer an der Rei).
+Den Historique gëtt et just fir d'Observatiounsnetzwierk vum DWD, dem Däitsche Wiederdéngscht. Wiel eng Opléisung an en Datesaz, fir d'Statiounen ze filteren, a wiel dann eng oder méi Statiounen. Fënnef Sektioune sinn disponibel: Numm (Nimm vu Statioun a Bedreiwer), Parameter (wat iwwer d'Zäit gemooss gouf), Gerät (Instrumenter a Methoden), Geografie (Lag an Héicht) a feelend Daten (Lächer an der Rei).
 
 ## Beispill
 
