@@ -283,7 +283,7 @@ function onRowsFocusOut(event: FocusEvent) {
     nextTick(measureRows)
 }
 // the next hour's rows begin at their first, not where the last hour's were scrolled to
-watch(() => readout.value?.time, () => {
+watch(cursor, () => {
   if (rowsEl.value)
     rowsEl.value.scrollTop = 0
 }, { flush: 'post' })
@@ -478,8 +478,10 @@ function onKeydown(event: KeyboardEvent) {
   // the keys of the focused rows (a scroll box) are the scroll's: Home, End and the pages scroll it, and an arrow that stepped the hour could
   // take the rows' stop away from under the focus; Tab back to the chart for the hours
   if (rowsEl.value?.contains(event.target as Node | null)) {
-    // a sideways arrow has nothing to scroll in the rows, and the browser would scroll the strip that holds them, which takes the crosshair out of the plot
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+    // a sideways arrow that has nothing to scroll in the rows (a value wider than the box has) would be the browser's to scroll the strip that holds them
+    // with, which takes the crosshair out of the plot
+    const el = rowsEl.value!
+    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && el.scrollWidth <= el.clientWidth + 1)
       event.preventDefault()
     return
   }
