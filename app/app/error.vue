@@ -35,15 +35,18 @@ onMounted(() => {
 // text is what a screen reader tells a change of; and the server's page, which has none, is the same as the browser's first one), and says nothing of its own: the text is given
 // to it (the slot) once the page is mounted, when the old page is gone and the head has no change waiting, which is when `document.title` is the title of this page, together
 // with the language it is read in (the two change as one); and again whenever the head has rendered another title (an error that follows another with a title of its own). A
-// title that has been said is not said again, as for every page.
+// title that has been said is not said again, as for every page. Only a title that is this error's is said: the 404's own, or, for Nuxt's page, the one that begins with the status
+// (`503 - Service problem | Nuxt`): until that page's code has loaded the head holds the title the document had before, which is not this page's to say.
 const language = computed(() => notFound.value ? localeProperties.value.tag as string : 'en')
 const announced = ref('')
 const announcedLanguage = ref(language.value)
 let said = ''
 // An error that is cleared leaves this page mounted until the page of the app has been set up, and what the head renders then is that page's (`app.vue` has the announcer again).
-// (Nuxt tells the clear before it goes to the page it was asked to, so a redirect that a guard refuses leaves the error shown and this page silent until the next error. The head
-// entries of a page that is left go with it at once, as the app has no page transition, whose end Nuxt would wait for: `~transitionPromise`.)
+// The region is emptied by the clear, so that the title of an error that follows is a change of it even if it is the one that was said before. (Nuxt tells the clear before it goes
+// to the page it was asked to; the error is gone and the app is drawn when that is done, a redirect that a guard refuses included. The head entries of a page that is left go with
+// it at once, as the app has no page transition, whose end Nuxt would wait for: `~transitionPromise`.)
 let cleared = false
+const isOwnTitle = (title: string) => notFound.value ? title === `${t('notFound.title')} - Wetterdienst` : title.startsWith(`${props.error.statusCode} - `)
 const nuxtApp = useNuxtApp()
 const head = injectHead()
 onMounted(() => {
@@ -51,6 +54,8 @@ onMounted(() => {
     if (head.dirty || cleared)
       return
     const title = document.title.trim()
+    if (!isOwnTitle(title))
+      return
     const spoken = `${language.value}:${title}`
     if (spoken === said)
       return
@@ -61,13 +66,12 @@ onMounted(() => {
   const stop = head.hooks?.hook('dom:rendered', say)
   const stopCleared = nuxtApp.hook('app:error:cleared', () => {
     cleared = true
+    said = ''
+    announced.value = ''
   })
-  // an error that comes after a clear is a new one, whose title is said though it is the one that was said before
+  // an error that comes after a clear is a new one
   const stopError = nuxtApp.hook('app:error', () => {
-    if (cleared) {
-      cleared = false
-      said = ''
-    }
+    cleared = false
   })
   onScopeDispose(() => {
     stop?.()

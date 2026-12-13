@@ -286,7 +286,8 @@ describe('the error page', () => {
       other = useHead({ title: 'Another title' })
       await new Promise(resolve => setTimeout(resolve, 50))
       expect(document.title).not.toBe(said)
-      expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe(said)
+      // the clear has emptied the region, and what the head renders for the page that follows is not said
+      expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe('')
     }
     finally {
       other?.dispose()
@@ -303,15 +304,46 @@ describe('the error page', () => {
     try {
       const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
       await vi.waitFor(() => expect(region().text()).toBe(document.title))
+      const heard: string[] = []
+      const observer = new MutationObserver(() => heard.push(region().text()))
+      observer.observe(region().element, { childList: true, characterData: true, subtree: true })
       await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
-      // what the page of the app that follows does to the title meanwhile is not said
+      // what the page of the app that follows does to the title meanwhile is not said, nor is the title the head has until the code of Nuxt's page has loaded
       document.title = 'Glossar - Wetterdienst'
       await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
       await nuxtApp.callHook('app:error', serverError as never)
       await vi.waitFor(() => expect(region().text()).toBe('503 - Service problem | Nuxt'))
+      observer.disconnect()
+      expect(heard.filter(text => text !== '')).toEqual(['503 - Service problem | Nuxt'])
       expect(wrapper.find('.nuxt-route-announcer').attributes('lang')).toBe('en')
     }
     finally {
+      wrapper.unmount()
+      document.title = titleBefore
+    }
+  })
+
+  // the title of a second 404 is the one of the first: the clear has emptied the region, so saying it again is a change (a screen reader hears it)
+  it('says the title of a 404 that follows a 404 again', async () => {
+    const nuxtApp = useNuxtApp()
+    const titleBefore = document.title
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+    const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+    const changes: string[] = []
+    const observer = new MutationObserver(() => changes.push(region().text()))
+    try {
+      await vi.waitFor(() => expect(region().text()).toBe('Page not found - Wetterdienst'))
+      observer.observe(region().element, { childList: true, characterData: true, subtree: true })
+      await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
+      await nuxtApp.callHook('app:error', notFound as never)
+      // the head renders for the new error: its title is the one that was said
+      const entry = useHead({ title: 'Page not found' })
+      entry.dispose()
+      await vi.waitFor(() => expect(region().text()).toBe('Page not found - Wetterdienst'))
+      expect(changes).toEqual(['', 'Page not found - Wetterdienst'])
+    }
+    finally {
+      observer.disconnect()
       wrapper.unmount()
       document.title = titleBefore
     }
