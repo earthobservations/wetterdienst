@@ -296,6 +296,50 @@ def test_a_day_of_nothing_but_na_keeps_the_null_with_its_text_and_an_na_beside_a
     ]
 
 
+def test_an_na_beside_a_blank_half_is_the_days_null_with_its_text() -> None:
+    """A blank row is no report, so an `NA` beside a blank half is the null with `raw:NA` (GH-4747).
+
+    The TD page says of the grass minimum that "For minimum grass temperature and minimum concrete temperature
+    ob_end_time is most usually 0900" and that "Where the period of exposure is known to be 21-09Z, then
+    ob_hour_count = 12" (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/TD_Table.html); it does not say how a
+    missing value is written. A blank night row beside an `NA` evening row has not been observed in a MIDAS Open file:
+    this pins what the module does with one, which the maintainer decided to keep, for the grass minimum and the
+    maximum and minimum air temperature alike, and with the halves the other way round (an `NA` night row beside a
+    blank evening row). A day with a value in a row is no such day, and a day of nothing but blanks has no row.
+    """
+    content = _badc(
+        b"Conventions,G,BADC-CSV,1\n",
+        "ob_end_time,ob_hour_count,met_domain_name,min_grss_temp,min_grss_temp_q,"
+        "max_air_temp,max_air_temp_q,min_air_temp,min_air_temp_q",
+        # 2nd: `NA` evening, blank night; 3rd: values; 4th: blank evening, `NA` night; 5th: blanks only
+        b"2000-01-01 21:00:00,12,NCM,NA,NA,NA,NA,NA,NA\n"
+        b"2000-01-02 09:00:00,12,NCM,,,,,,\n"
+        b"2000-01-02 21:00:00,12,NCM,NA,NA,8.0,6,3.0,6\n"
+        b"2000-01-03 09:00:00,12,NCM,-1.5,6,5.0,6,1.0,6\n"
+        b"2000-01-03 21:00:00,12,NCM,,,,,,\n"
+        b"2000-01-04 09:00:00,12,NCM,NA,NA,NA,NA,NA,NA\n"
+        b"2000-01-04 21:00:00,12,NCM,,,,,,\n"
+        b"2000-01-05 09:00:00,12,NCM,,,,,,\n",
+    )
+    columns = ["min_grss_temp", "max_air_temp", "min_air_temp"]
+    rows = parse_window_rows(content, "ob_end_time", columns)
+    days, left_out = climatological_days(rows, frozenset({"min_grss_temp", "min_air_temp"}), frozenset(columns[:1]))
+
+    assert left_out.is_empty()
+    na = "raw:NA"
+    assert days.select("parameter", "timestamp", "value", "quality_flags").rows() == [
+        ("max_air_temp", dt.datetime(2000, 1, 2, tzinfo=UTC), None, na),
+        ("max_air_temp", dt.datetime(2000, 1, 3, tzinfo=UTC), 8.0, "6"),
+        ("max_air_temp", dt.datetime(2000, 1, 4, tzinfo=UTC), None, na),
+        ("min_air_temp", dt.datetime(2000, 1, 2, tzinfo=UTC), None, na),
+        ("min_air_temp", dt.datetime(2000, 1, 3, tzinfo=UTC), 1.0, "6"),
+        ("min_air_temp", dt.datetime(2000, 1, 4, tzinfo=UTC), None, na),
+        ("min_grss_temp", dt.datetime(2000, 1, 2, tzinfo=UTC), None, na),
+        ("min_grss_temp", dt.datetime(2000, 1, 3, tzinfo=UTC), -1.5, "6"),
+        ("min_grss_temp", dt.datetime(2000, 1, 4, tzinfo=UTC), None, na),
+    ]
+
+
 def test_parse_values_empty_input() -> None:
     """A file with no data rows yields a frame without rows, which the core makes the empty long form of."""
     content = _badc(b"Conventions,G,BADC-CSV,1\n", "ob_date,prcp_amt", b"")
