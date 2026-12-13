@@ -250,6 +250,46 @@ by the n-rule).
   `Zeidegung` ("ripening", from the LOD's verb `zeidegen`). The LOD has neither noun; `Rei` of
   the earlier labels (`Mëllechrei`, `Plécksrei`) is the LOD's "row", not a ripeness, and `reif`
   and `Reifung` are German.
+- **Sprouting and shooting** (GH-4758, GH-4759): the LOD has no noun for these phases, so the label is
+  the verb as a noun, as `Verdonstung` is for `verdonsten`. `ausschéissen` is the LOD's "austreiben,
+  sprießen" (botany) and `schéissen` has the same meaning: `Ausschéissen, Ufank` (sprouting) and
+  `Schéissen, Ufank` (shooting, of the stem). The shoot itself is `Schoss` (LOD, masculine, "Spross,
+  Trieb", also the shot): `Meeschoss` (`Mee` is May) and `Gehaansschoss` (`Gehaansdag` is the
+  Johannistag, `Gehaanskraut` the St John's wort). The German `-schieben` of the heading, the silk,
+  the tassel and the panicle (`Äerenschéiwen`, `Narbefiedemschéiwen`, `Fändelschéiwen`,
+  `Rispeschéiwen`) has no LOD verb (`schéiwen` is not in it; `drécken` is "schieben, drücken"), so it
+  is `schéissen` too: `Éieschéissen` (`Éi` is the LOD's feminine "Ähre", plural `Éien`, n-rule form
+  `Éie`; the earlier `Äer-` is not in it), `Narbefiedemschéissen` (`Narb`, "Narbe", and the plural
+  `Fiedem` of `Fuedem`, "Faden"), `Fändelschéissen` (`Fändel` is the LOD's flag, the German `Fahne`
+  of the maize tassel) and `Rispeschéissen` (`Rispe`, the panicle, is not in the LOD and is kept as
+  the German word).
+- **Sowing, planting, emergence:** the sowing is `Sot` (LOD, feminine, "Saat, Saatzeit", "sowing";
+  `séien` is the verb), not `Aussoen`, which is the plural of `Ausso` ("Aussage") and the LOD's
+  `aussoen` "to state"; `Planzen` (the verb as a noun) stays. The emergence of the seedlings
+  (German `Auflaufen`, which the LOD does not list) is `Opkommen` (LOD `opkommen`, "aufkommen
+  [entstehen, sich bilden]", "to come up"); `oplafen` is "to swell up" (of a face) and `opgoen`
+  "aufgehen" in the sense of a sun, a door or dough.
+- **Growth:** `Längewuesstem` (LOD `Wuesstem`, masculine, with `Wuesstum` as its variant; `Länge` is
+  the form of `Längt` in compounds, as in the LOD's `Längegrad`), not `Längewuestem`; `Knospeschwëllen`
+  (the LOD verb `schwëllen`, which it glosses for a part of the body; `Knosp`, feminine, "Knospe",
+  with the n-rule form `Knospe`), not `Knospeschwellen`, whose `Schwellen` is the plural of `Schwell`
+  (sleeper, threshold); the bleeding of the vine is `Bludden` (LOD `bludden`, "bluten"), not `Blude`.
+- **Leaf and needle:** `Blat` (LOD, neuter, plural `Blieder`; the LOD's `Blatlaus` and the catalog's
+  `Blatfiichtegkeetsdauer` have it as the stem) in every compound, not `Blaar-`: `Blatentfaltung`,
+  `Blatbildung`, `Blatverfierwung`, `Blatfall`. `Entfaltung` is coined from the LOD's `entfalen` ("sich
+  entfalten") as `Verfierwung` (LOD) is from `verfierwen`.
+- **Autumn:** the LOD has `Hierscht` and `summerlech` and `wanterlech`, no `hierschtlech`, so the autumn
+  phases say where, as the German `herbstliche` does not carry over: `Blatverfierwung am Hierscht`,
+  `Blatfall am Hierscht`, `Nolverfierwung am Hierscht`, `Nolfall am Hierscht`.
+- **Green and observation area:** the German `werden` of `Gréngwerden` is the LOD's `ginn` ("werden
+  [sich entwickeln zu]"): `Gréng ginn, Ufank` (the `n` stays before the comma; the LOD's `gréngen`
+  is "to whimper"). The LOD lists `Gebitt` but no noun for an observation, only the verbs
+  `observéieren` and `beobachten`: `Bléi Enn am observéierte Gebitt` ("in the observed area").
+- **Kept, with the reason:** `Bestand zou` (the LOD's `Bestand` is "Bestand [Anzahl]", the stock of
+  fish or books; the plants standing in a field are the same word in German and Luxembourgish, and
+  `zou` is the LOD's "zu, geschlossen") and `Rosettebildung` (the LOD's `Rosett` is the ornament and the
+  anus; the leaf rosette of a plant is the same word in German, French and English, and the LOD has no
+  other).
 - **Visibility:** `Siichtwäit` (feminine, as `Siicht`; coined from the LOD's `Siicht`, "view", and
   `wäit`, which the LOD has as an adjective only; chosen by the maintainer over the LOD's own
   `Visibilitéit`, "Sicht, Sichtweite"), in the glossary and in `measurement.topics.visibility`,
@@ -628,7 +668,7 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 | Locale | Key | Now | Suggestion | Sure |
 | --- | --- | --- | --- | --- |
 | `lb` | `cloud_density`, `explorer.modeInterpolationHow` | `Optesch Wollekendicht`, `Statiounsdicht`: a noun `Dicht` for a density, which the LOD does not list (only the adjective `dicht`) | a Luxembourgish word for density | low |
-| `lb` | `*_manual`, `phenology_flowering_end_observation_area`, `road_surface_condition*`, `precipitation_amount_normal`, `temperature_wind_chill` | `Aebeobachtung`, `Beobachtungsgebitt`, `Fahrbunn`, `Klimanormalwäert`, `Windchill` | a Luxembourgish word each | low |
+| `lb` | `*_manual`, `road_surface_condition*`, `precipitation_amount_normal`, `temperature_wind_chill` | `Aebeobachtung`, `Fahrbunn`, `Klimanormalwäert`, `Windchill` | a Luxembourgish word each | low |
 | `de-hh` | `annual_*`, `immediate_*`, `temperature_air*`, `temperature_soil*`, `ph_value`, `turbidity` | 91 datasets and 25 parameters equal to `de` (`Jahresmelder: Mais`, `Lufttemperatur`, `Trübung`) | Low German words where there are any; `Jahresmelder`/`Sofortmelder` | low |
 | `fr` | `*loamy_silt*` (soil moisture, evaporation, soil temperature) | `limon argileux` (argileux is clayey) | `limon` | low |
 | `fr` | `pressure_vapor`, `pressure_vapor_mean` | `Pression de vapeur` | `Tension de vapeur`, the term of Météo-France | low |
@@ -649,7 +689,6 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 | `it` | `phenology_planting_beginning` | `Trapianto, inizio` (transplanting) | `Messa a dimora, inizio` | low |
 | `pl` | `weather_type_*` | `Typ pogody`, where `precipitation_form` is `Rodzaj opadu` and `cloud_type` `Rodzaj chmur` | `Rodzaj` or `Typ` throughout | low |
 | `cs` | `temperature_wind_chill` | `Pocitová teplota větrem` | `Pocitová teplota (wind chill)` | low |
-| `lb` | `tassel_tip_visible` | `Fändelschéiwen, Ufank` | `Spëtz vum Fändel ze gesinn` | low |
 | `lb` | `evapotranspiration_last_24h`, `evapotranspiration_potential_*` | `Verdonstung`, `Potenziell Verdonstung` (the label of `evaporation_amount`) | a word of its own for evapotranspiration | low |
 | `de, nl, da` | `cloud_height_layer1` | `Wolkenuntergrenze (1. Schicht)`, `Wolkenbasis (1e laag)`, `Skybase (1. lag)`; the "(1st layer)" form of en | the form of layers 2 to 4 (`..., Schicht 1`, `..., laag 1`) | low |
 | `nl` | `probability_precipitation_freezing_last_*h` | `Kans op ijzel` (freezing rain only; en says freezing precipitation) | `Kans op onderkoelde neerslag` | medium |
