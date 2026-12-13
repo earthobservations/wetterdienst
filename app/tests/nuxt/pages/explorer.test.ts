@@ -1690,3 +1690,84 @@ describe('explorer Page number fields in Luxembourgish', () => {
       expect((field.props() as Record<string, unknown>).locale).toBe('de-LU')
   })
 })
+
+describe('explorer Page URL state of the mode and the link\'s stations (GH-4773, GH-4774)', () => {
+  const LIST = [
+    { station_id: '00001', name: 'First', latitude: 52.5, longitude: 13.4 },
+    { station_id: '00002', name: 'Second', latitude: 51.5, longitude: 12.4 },
+  ]
+  const LINK = 'provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=temperature_air_max_2m'
+  const releases: (() => void)[] = []
+
+  afterEach(() => {
+    releases.splice(0).forEach(release => release())
+    mounted.splice(0).forEach(wrapper => wrapper.unmount())
+    endpoints.splice(0).forEach(remove => remove())
+    useToast().clear()
+  })
+
+  // Open the link `search`; the station list is answered once `held` (a gate) is open, at once without it
+  async function open(search: string, held?: Promise<void>) {
+    endpoints.push(registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage()))
+    endpoints.push(registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } })))
+    endpoints.push(registerEndpoint('/api/stations', async () => {
+      await held
+      return { stations: LIST }
+    }))
+    const wrapper = await mountSuspended(ExplorerWithApp, { attachTo: document.body, route: `/explorer?${LINK}&${search}` })
+    mounted.push(wrapper)
+    return { wrapper, vm: wrapper.findComponent(ExplorerPage).vm as any }
+  }
+
+  const query = () => useRouter().currentRoute.value.query
+  const chosen = (vm: any) => vm.stationSelectionState.selection.stations.map((s: any) => s.station_id)
+  async function chooseMode(wrapper: any, label: string) {
+    await wrapper.find('[role="group"][aria-label="Mode"]').findAll('button').find((b: any) => b.text() === label)!.trigger('click')
+  }
+
+  it('does not restore the link\'s stations over the user\'s when the picker is mounted again by a mode switch (GH-4773)', async () => {
+    const { wrapper, vm } = await open('mode=station&stations=00001')
+    await vi.waitFor(() => expect(chosen(vm)).toEqual(['00001']))
+
+    // the user replaces the station of the link with another one
+    vm.stationSelectionState.selection.stations = [{ station_id: '00002', name: 'Second' }]
+    await vi.waitFor(() => expect(query().stations).toBe('00002'))
+
+    await chooseMode(wrapper, 'Interpolation')
+    await vi.waitFor(() => expect(wrapper.findComponent(StationPicker).exists()).toBe(false))
+    await chooseMode(wrapper, 'Station')
+    await vi.waitFor(() => expect(wrapper.findComponent(StationPicker).exists()).toBe(true))
+    // the picker asks for its list again: let a restore that must not come, come
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    expect(chosen(vm)).toEqual(['00002'])
+    expect(query().stations).toBe('00002')
+  })
+
+  it('restores the link\'s stations once, and not over a pick made before the station list arrived (GH-4773)', async () => {
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    releases.push(release)
+    const { wrapper, vm } = await open('mode=station&stations=00001', held)
+
+    // the user picks while the list is on its way
+    wrapper.findComponent(StationPicker).vm.$emit('update:selected', [{ station_id: '00002', name: 'Second' }])
+    await vi.waitFor(() => expect(chosen(vm)).toEqual(['00002']))
+    release()
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    expect(chosen(vm)).toEqual(['00002'])
+  })
+
+  it('writes the mode into the address when it is switched, with nothing else changed (GH-4774)', async () => {
+    const { wrapper } = await open('mode=interpolation&interpolationSource=manual&lat=50&lon=10&startDate=2020-01-01&endDate=2020-01-31')
+    await vi.waitFor(() => expect(query().mode).toBe('interpolation'))
+
+    await chooseMode(wrapper, 'Summary')
+    await vi.waitFor(() => expect(query().mode).toBe('summary'))
+    await chooseMode(wrapper, 'Interpolation')
+    await vi.waitFor(() => expect(query().mode).toBe('interpolation'))
+  })
+})

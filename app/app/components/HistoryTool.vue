@@ -46,11 +46,14 @@ const initialStationIds = ref<string[]>(
 )
 
 // Reset stations when resolution or dataset changes via ParameterSelection
+// (the stations of the link go with them: a picker mounted again must not restore them, GH-4773)
 watch(() => paramSel.value.resolution, () => {
   stationSelectionState.value.selection.stations = []
+  initialStationIds.value = []
 })
 watch(() => paramSel.value.dataset, () => {
   stationSelectionState.value.selection.stations = []
+  initialStationIds.value = []
 })
 
 // Compute parameters string from selection
@@ -221,8 +224,8 @@ function clear() {
           <div v-if="resolution && dataset">
             <StationSelection
               v-model="stationSelectionState.selection"
+              v-model:initial-station-ids="initialStationIds"
               :parameter-selection="parameterSelection"
-              :initial-station-ids="initialStationIds"
               :multiple="true"
               tool="history"
             />

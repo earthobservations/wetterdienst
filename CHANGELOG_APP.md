@@ -66,6 +66,13 @@ Types of changes:
 
 ### Fixed
 
+- `[Explorer]` Switching the mode (Station, Interpolation, Summary) now writes it to the address,
+  so a reload or a shared link shows the mode on screen, not the one the page was opened at.
+  (GH-4774)
+- `[Explorer, History]` The stations of a shared link are restored once, at the first mount of the
+  picker: going from Station to Interpolation and back (Explorer), or changing the resolution and
+  picking a dataset (History), no longer selects them again over the stations you chose. A pick
+  made before the station list arrived is not overwritten by them either. (GH-4773)
 - `[Meteogram]` The readout of an hour no longer reaches out of its box on a phone: a long label
   (`Wahrscheinlichkeit` in German, `Wahrscheinlechkeet` in Luxembourgish, `Gesamtbewölkung`)
   is hyphenated where the browser knows the language and broken within the word where it does
