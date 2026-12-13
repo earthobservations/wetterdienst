@@ -277,6 +277,11 @@ watch([readoutHeight, readout], async () => {
   await nextTick()
   measureRows()
 }, { flush: 'post' })
+// the focus left the rows: they are measured again, without it (the focus is still on its way while `focusout` is dispatched)
+function onRowsFocusOut(event: FocusEvent) {
+  if (!rowsEl.value?.contains(event.relatedTarget as Node | null))
+    nextTick(measureRows)
+}
 // the next hour's rows begin at their first, not where the last hour's were scrolled to
 watch(() => readout.value?.time, () => {
   if (rowsEl.value)
@@ -472,8 +477,12 @@ function onKeydown(event: KeyboardEvent) {
     return
   // the keys of the focused rows (a scroll box) are the scroll's: Home, End and the pages scroll it, and an arrow that stepped the hour could
   // take the rows' stop away from under the focus; Tab back to the chart for the hours
-  if (rowsEl.value?.contains(event.target as Node | null))
+  if (rowsEl.value?.contains(event.target as Node | null)) {
+    // a sideways arrow has nothing to scroll in the rows, and the browser would scroll the strip that holds them, which takes the crosshair out of the plot
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+      event.preventDefault()
     return
+  }
   const m = model.value
   if (!m)
     return
@@ -783,9 +792,11 @@ const selectionStyle = computed(() => {
             <div
               ref="rowsEl"
               class="mg-rows mt-1.5"
+              :class="{ 'mg-rows-scroll': rowsScroll }"
               :tabindex="rowsScroll ? 0 : undefined"
               :role="rowsScroll ? 'group' : undefined"
               :aria-labelledby="rowsScroll ? readoutTimeId : undefined"
+              @focusout="onRowsFocusOut"
             >
               <dl ref="rowsGridEl" class="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5">
                 <template v-for="row in readout.rows" :key="row.id">
@@ -889,7 +900,9 @@ const selectionStyle = computed(() => {
 .mg-rows {
   min-height: 0;
   overflow-y: auto;
-  /* the end of the rows is not the page's scroll */
+}
+/* the end of rows that scroll is not the page's scroll (rows that do not scroll leave the wheel to the page) */
+.mg-rows-scroll {
   overscroll-behavior-y: contain;
 }
 .mg-rows:focus-visible {

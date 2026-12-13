@@ -125,9 +125,12 @@ test('the cloud panel alone with larger text: the rows scroll in the readout, wh
   await expect.poll(() => rows.evaluate(el => el.scrollTop), 'a key does not scroll the rows').toBeGreaterThan(0)
   // the keys of the chart are not the rows' while they hold the focus: an arrow or a page neither steps the hour nor closes the readout
   const time = await readout(page).locator('.font-semibold').textContent()
+  const strip = await page.getByTestId('meteogram-scroller').evaluate(el => el.scrollLeft)
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('PageDown')
   await expect(rows).toBeFocused()
+  // nor does it scroll the strip that holds the chart
+  expect(await page.getByTestId('meteogram-scroller').evaluate(el => el.scrollLeft)).toBe(strip)
   expect(await readout(page).locator('.font-semibold').textContent()).toBe(time)
   // the readout stays while the focus is in it, and Escape closes it and gives the focus back to the chart
   await expect(readout(page)).toBeVisible()
