@@ -181,7 +181,10 @@ by the n-rule).
 - **Cloud cover:** `Wollekebedeckung` (LOD `Wollek`, with its n-rule form `Wolleke`, and `Bedeckung`,
   feminine: coined, the LOD has the noun only inside `Mond-Nues-Bedeckung`, and the adjective
   `bedeckt`, "overcast"), for `Bewölkung` and `Bewölkungsgrad` alike (`en` has "cloud cover" for both, "Cloudiness" for the dataset `cloudiness`);
-  `Gesamtwollekebedeckung` (LOD `gesamt`) for the total. `Mëttler`, `Effektiv` and `mëttlerer` are the feminine forms of the table above.
+  `Gesamtwollekebedeckung` (LOD `gesamt`) for the total in the glossary. In the meteogram's readout
+  and table the total is `Total Wolleken` (LOD `total`, the adjective, uninflected in the plural like `Héich`), as the neighbours are `Héich`, `Mëttel` and
+  `Niddreg Wolleken`: `Gesamtwollekebedeckung` was wider than the readout's column at 320 px.
+  `Mëttler`, `Effektiv` and `mëttlerer` are the feminine forms of the table above.
 - **Gust:** `Wandstouss` (LOD), for `Bö` and `Wandbö`.
 - **Silt and loam:** `Silt` (not in the LOD: the loanword of `en` and `nl`; `Schluff` is German) and
   `leemeg` (LOD, "clayey", `Leem` is "loam"): `leemege Silt`, `leemege Sand` (masculine `-en`, no `n`

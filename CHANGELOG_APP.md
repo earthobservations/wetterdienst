@@ -70,9 +70,9 @@ Types of changes:
   a word (`Esch`, `Lärch`, `Eberesch`, `Robinie`, `Forsythie`, `Silt` and
   `Kornelkiischt` stay loanwords): the 110 phenology datasets (`Järlech Observateuren: Rommel`,
   `Direkt Observateuren: Apel, spéit zeideg`, plants and ripening), `Dapunkt`,
-  `Wollekebedeckung`, `Wandstouss`, `leemege Silt`, `Fraschtschichtdéckt`, `Äisdéckt`,
-  `Waasserfilmdéckt`, `Fraschtdag`, `Sonnendauer`, `Riefstack` and `Viregt Bild`, the pollen
-  names (`Hieselter`, `Eller`, `Kar`, `Bäifouss`), and every `selwecht` form is written apart.
+  `Wollekebedeckung` (`Total Wolleken` in the meteogram), `Wandstouss`, `leemege Silt`,
+  `Fraschtschichtdéckt`, `Äisdéckt`, `Waasserfilmdéckt`, `Fraschtdag`, `Sonnendauer`,
+  `Riefstack` and `Viregt Bild`, the pollen names (`Hieselter`, `Eller`, `Kar`, `Bäifouss`), and every `selwecht` form is written apart.
   (GH-4751)
 - `[Translations]` Luxembourgish adjective and participle endings and genders corrected against
   the LOD (`de leschten Hierscht`, `Éischten Heeschnëtt`, `Gréisst Schnéihéicht`, `déi ausgewielt
