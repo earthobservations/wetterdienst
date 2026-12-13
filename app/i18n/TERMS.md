@@ -251,7 +251,7 @@ by the n-rule).
   the earlier labels (`Mëllechrei`, `Plécksrei`) is the LOD's "row", not a ripeness, and `reif`
   and `Reifung` are German.
 - **Sprouting and shooting** (GH-4758, GH-4759): the LOD has no noun for the act of sprouting (it has
-  no `Austrieb` either), so the label is the verb as a noun, as `Verdonstung` is for `verdonsten`.
+  no `Austrieb` either), so the label is the verb as a noun, as `Planzen` is for `planzen`.
   `ausschéissen` is the LOD's "austreiben [sprießen]" (botany) and `schéissen` has the same
   meaning: `Ausschéissen, Ufank` (sprouting) and `Schéissen, Ufank` (shooting, of the stem). The
   LOD gives both verbs the one meaning, so the two phases are told apart by the prefix, as the
@@ -268,9 +268,9 @@ by the n-rule).
   maize tassel) and `Rispeschéissen` (the panicle, `Risp` as `Lärch` and `Esch` write the German
   word without its `-e`, is not in the LOD; `Rispe-` is its compound form).
 - **Sowing, planting, emergence:** the sowing is `Sot` (LOD, feminine, meaning 2 "Saat, Saatzeit",
-  "sowing"; `séien` is the verb, its plural `Séien` is also the lakes), not `Aussoen`, which is the
-  plural of `Ausso` ("Aussage") and the LOD's `aussoen` "aussagen, ausdrücken"; `Planzen` (the verb
-  as a noun) stays. The emergence of the seedlings (German `Auflaufen`, which the LOD does not
+  "sowing"; meaning 1 of `Sot` is the seed; `séien` is the verb, and `Séien` is also the plural of
+  `Séi`, the lakes), not `Aussoen`, which is the plural of `Ausso` ("Aussage") and the LOD's
+  `aussoen` "aussagen, ausdrücken"; `Planzen` (the verb as a noun) stays. The emergence of the seedlings (German `Auflaufen`, which the LOD does not
   list) is `Opkommen` (LOD `opkommen`, "aufkommen [entstehen, sich bilden]", "to come up");
   `oplafen` is "aufquellen" of tissue and `opgoen` "aufgehen" in the sense of a sun, a door or
   dough.
