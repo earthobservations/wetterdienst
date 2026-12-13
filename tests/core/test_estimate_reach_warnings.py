@@ -1259,3 +1259,16 @@ def test_the_warning_is_told_before_the_ranking_can_refuse_the_request(monkeypat
         _request(FORM).interpolate(INSIDE)
 
     assert [w["code"] for w in recorded_warnings()] == [PARAMETER_NOT_ESTIMATED]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_nan_radius_is_not_taken_for_a_distance_the_caller_gave(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The options do not refuse NaN; it is read as unbounded, as before, and not refused as a NaN `distance`."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+    options = Options(geo_station_distance={"temperature_air_mean_2m": math.nan})
+
+    result = _estimate(estimate, POINT, TEMPERATURE, options=options)
+
+    assert not result.df.is_empty()

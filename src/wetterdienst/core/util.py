@@ -258,9 +258,9 @@ def widest_station_distance(request: TimeseriesRequest) -> float:
     The stations a point is ranked against are those within it: a station a parameter's own radius leaves
     out is passed over, but one the widest radius reaches is walked.
 
-    A radius the options leave unbounded (`inf` passes their `ge=0`) is given as the longest distance two points of
-    the globe have, which reaches every station as the unbounded one did and is a distance `filter_by_distance`
-    accepts (it refuses a non-finite one, GH-4770).
+    A radius the options leave unbounded (`inf` passes their `ge=0`, and so does NaN) is given as the longest
+    distance two points of the globe have, which reaches every station as the unbounded one did and is a distance
+    `filter_by_distance` accepts (it refuses a non-finite one, GH-4770).
     """
     options = cast("Options", request.options)
     widest = max(
@@ -268,6 +268,7 @@ def widest_station_distance(request: TimeseriesRequest) -> float:
         for parameter in request.parameters
         if isinstance(parameter, ParameterModel)
     )
+    # not `min`: a NaN radius (the options do not refuse one) would pass it, and is read as unbounded, as it was
     return min(widest, _LONGEST_DISTANCE_IN_KM)
 
 
