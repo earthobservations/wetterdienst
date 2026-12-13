@@ -3,9 +3,11 @@ import type { H3Event } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseStatus } from 'h3'
+import { DateTime } from 'luxon'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useNuxtApp } from '#imports'
 import MeteogramPage from '~/components/MeteogramTool.vue'
+import { formatDayMonth } from '~/utils/format'
 import { distanceKm } from '~/utils/map-tool'
 import { forgetPollenRegions } from '~/utils/pollen-regions'
 import { forgetSnowStations } from '~/utils/snow-stations'
@@ -536,13 +538,31 @@ describe('the forecast page\'s UV & pollen panel', () => {
     expect(panel().exists()).toBe(true)
   })
 
-  it('labels the days of a file written yesterday by what they are today: yesterday is not shown', async () => {
-    uvAnswer = async params => json({ values: uvValues(params.get('stations')!, [6, 5, 4], -1) })
-    await pick(HOSTERWITZ)
-    await until(() => expect(uvPart().exists()).toBe(true))
-    const days = uvPart().findAll('[data-testid="uv-day"]')
-    expect(days.map(day => day.find('[data-testid="uv-index"]').text())).toEqual(['UV index 5', 'UV index 4'])
-    expect(days[0]!.text()).toContain('Today')
-    expect(days[0]!.text()).not.toContain(germanDay(-1).slice(8))
+  // The day is written "dd/mm", so a bare two-digit day of yesterday can sit in today's label as its month (13/12 holds 12): the labels
+  // are compared, on dates where the pieces of two labels coincide and on an ordinary one (GH-4750).
+  it.each([
+    ['13 December, where yesterday is the month', '2026-12-13T12:00:00+01:00'],
+    ['2 January, where yesterday is the month, with a zero', '2026-01-02T12:00:00+01:00'],
+    ['12 November, where yesterday is the month', '2026-11-12T12:00:00+01:00'],
+    ['1 January, where yesterday is in another year', '2026-01-01T12:00:00+01:00'],
+    ['an ordinary day', '2026-07-20T12:00:00+02:00'],
+  ])('labels the days of a file written yesterday by what they are today: yesterday is not shown, on %s', async (_name, instant) => {
+    const now = Date.parse(instant)
+    vi.useFakeTimers({ toFake: ['Date'], now })
+    try {
+      uvAnswer = async params => json({ values: uvValues(params.get('stations')!, [6, 5, 4], -1, now) })
+      await pick(HOSTERWITZ)
+      await until(() => expect(uvPart().exists()).toBe(true))
+      const days = uvPart().findAll('[data-testid="uv-day"]')
+      expect(days.map(day => day.find('[data-testid="uv-index"]').text())).toEqual(['UV index 5', 'UV index 4'])
+      const label = (offset: number) => formatDayMonth(DateTime.fromISO(germanDay(offset, now)), 'en-GB')
+      expect(days[0]!.text()).toContain('Today')
+      expect(days[0]!.text()).toContain(label(0))
+      expect(days[0]!.text()).not.toContain(label(-1))
+      expect(days[1]!.text()).toContain(label(1))
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 })
