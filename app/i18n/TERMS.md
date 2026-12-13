@@ -156,7 +156,7 @@ pause).
 `Quell`, `Zort`, `Aart`, `Héicht`, `Schnéihéicht`, `Déift`, `Datei`, `Schauer`, `Schleif`, `Zell`,
 `Sich`, `Ufro`, `Äntwert`, `Offer`, `Sträif`, `Plaz`. Masculine: `Defizit` (`Mëttlere Sättigungsdefizit`), `Historique`, `Zougang`, `Diagramm` (`den Diagramm`), `Projet` (`de Projet`), `Logo`, `Menü`, `Tool` (so `Iwwer dësen Tool`), `Resümee` (`den deegleche
 Klimaresümee`), `Observatoire`, `Programm`, `Schnëtt` (`Heeschnëtt`), `Fall` (`Nolfall`,
-`Blaarfall`), `Drock` (`Dampdrock`, `Loftdrock`), `Stand` (`Waasserstand`), `Niwwel`, `Damp`,
+`Blatfall`), `Drock` (`Dampdrock`, `Loftdrock`), `Stand` (`Waasserstand`), `Niwwel`, `Damp`,
 `Hierscht`, `Wanter`, `Summer`, `Schnéi`, `Wandstouss`, `Feeler`, `Rechteck`. Neuter: `Netzwierk`
 (`hiert Netzwierk`), `Gebai`, `Fréijoer`, `Joer`, `Enn`, `Wuert`, `Bild`, `Wierk`, `Instrument`.
 Not in the LOD, so the gender the catalog already had: `Ofloss` and `Scan` (masculine, as the German
@@ -253,7 +253,9 @@ by the n-rule).
 - **Sprouting and shooting** (GH-4758, GH-4759): the LOD has no noun for these phases, so the label is
   the verb as a noun, as `Verdonstung` is for `verdonsten`. `ausschéissen` is the LOD's "austreiben,
   sprießen" (botany) and `schéissen` has the same meaning: `Ausschéissen, Ufank` (sprouting) and
-  `Schéissen, Ufank` (shooting, of the stem). The shoot itself is `Schoss` (LOD, masculine, "Spross,
+  `Schéissen, Ufank` (shooting, of the stem). The LOD gives both verbs the one meaning "austreiben,
+  sprießen", so the two phases are told apart by the words round them, as the German `Austrieb` and
+  `Schossen` are: the shoot coming out of the bud (`aus-`) and the stem shooting up. The shoot itself is `Schoss` (LOD, masculine, "Spross,
   Trieb", also the shot): `Meeschoss` (`Mee` is May) and `Gehaansschoss` (`Gehaansdag` is the
   Johannistag, `Gehaanskraut` the St John's wort). The German `-schieben` of the heading, the silk,
   the tassel and the panicle (`Äerenschéiwen`, `Narbefiedemschéiwen`, `Fändelschéiwen`,
@@ -261,14 +263,16 @@ by the n-rule).
   is `schéissen` too: `Éieschéissen` (`Éi` is the LOD's feminine "Ähre", plural `Éien`, n-rule form
   `Éie`; the earlier `Äer-` is not in it), `Narbefiedemschéissen` (`Narb`, "Narbe", and the plural
   `Fiedem` of `Fuedem`, "Faden"), `Fändelschéissen` (`Fändel` is the LOD's flag, the German `Fahne`
-  of the maize tassel) and `Rispeschéissen` (`Rispe`, the panicle, is not in the LOD and is kept as
-  the German word).
+  of the maize tassel) and `Rispeschéissen` (the panicle, `Risp` as `Lärch` and `Esch` write the
+  German word without its `-e`, is not in the LOD; `Rispe-` is its compound form).
 - **Sowing, planting, emergence:** the sowing is `Sot` (LOD, feminine, "Saat, Saatzeit", "sowing";
   `séien` is the verb), not `Aussoen`, which is the plural of `Ausso` ("Aussage") and the LOD's
   `aussoen` "to state"; `Planzen` (the verb as a noun) stays. The emergence of the seedlings
   (German `Auflaufen`, which the LOD does not list) is `Opkommen` (LOD `opkommen`, "aufkommen
-  [entstehen, sich bilden]", "to come up"); `oplafen` is "to swell up" (of a face) and `opgoen`
-  "aufgehen" in the sense of a sun, a door or dough.
+  [entstehen, sich bilden]", "to come up"); `oplafen` is "to swell up" (of a face, tissue) and `opgoen`
+  "aufgehen" in the sense of a sun, a door or dough. A body-part gloss does not rule out
+  `schwëllen` for the buds below: it is the only LOD verb for swelling, while `opkommen` has a sense that fits
+  the seedlings.
 - **Growth:** `Längewuesstem` (LOD `Wuesstem`, masculine, with `Wuesstum` as its variant; `Länge` is
   the form of `Längt` in compounds, as in the LOD's `Längegrad`), not `Längewuestem`; `Knospeschwëllen`
   (the LOD verb `schwëllen`, which it glosses for a part of the body; `Knosp`, feminine, "Knospe",
@@ -284,7 +288,9 @@ by the n-rule).
 - **Green and observation area:** the German `werden` of `Gréngwerden` is the LOD's `ginn` ("werden
   [sich entwickeln zu]"): `Gréng ginn, Ufank` (the `n` stays before the comma; the LOD's `gréngen`
   is "to whimper"). The LOD lists `Gebitt` but no noun for an observation, only the verbs
-  `observéieren` and `beobachten`: `Bléi Enn am observéierte Gebitt` ("in the observed area").
+  `observéieren` and `beobachten`: `Bléi Enn am observéierte Gebitt` ("in the observed area"). The rest of the catalogue writes
+  `Observatioun` (`DWD-Observatioun`, `Observatiounsdaten`), which the LOD does not list either;
+  `Bléi Enn am Observatiounsgebitt` is the alternative that matches it.
 - **Kept, with the reason:** `Bestand zou` (the LOD's `Bestand` is "Bestand [Anzahl]", the stock of
   fish or books; the plants standing in a field are the same word in German and Luxembourgish, and
   `zou` is the LOD's "zu, geschlossen") and `Rosettebildung` (the LOD's `Rosett` is the ornament and the
@@ -689,6 +695,7 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 | `it` | `phenology_planting_beginning` | `Trapianto, inizio` (transplanting) | `Messa a dimora, inizio` | low |
 | `pl` | `weather_type_*` | `Typ pogody`, where `precipitation_form` is `Rodzaj opadu` and `cloud_type` `Rodzaj chmur` | `Rodzaj` or `Typ` throughout | low |
 | `cs` | `temperature_wind_chill` | `Pocitová teplota větrem` | `Pocitová teplota (wind chill)` | low |
+| `lb` | `phenology_tassel_tip_visible` | `Fändelschéissen, Ufank` (English says "Tassel tip visible", with no "start") | `Spëtz vum Fändel ze gesinn` | low |
 | `lb` | `evapotranspiration_last_24h`, `evapotranspiration_potential_*` | `Verdonstung`, `Potenziell Verdonstung` (the label of `evaporation_amount`) | a word of its own for evapotranspiration | low |
 | `de, nl, da` | `cloud_height_layer1` | `Wolkenuntergrenze (1. Schicht)`, `Wolkenbasis (1e laag)`, `Skybase (1. lag)`; the "(1st layer)" form of en | the form of layers 2 to 4 (`..., Schicht 1`, `..., laag 1`) | low |
 | `nl` | `probability_precipitation_freezing_last_*h` | `Kans op ijzel` (freezing rain only; en says freezing precipitation) | `Kans op onderkoelde neerslag` | medium |
