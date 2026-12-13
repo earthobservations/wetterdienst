@@ -193,7 +193,7 @@ class ForecastCut:
         self._periods: dict[str, tuple[str, dt.datetime]] = {}
         #: for each resolution, the stamps and the number of rows left out
         self._gone: dict[str, tuple[set[dt.datetime], int]] = {}
-        #: the rows that stay, before any option chooses among them: the answer starts at now if there are some
+        #: whether rows stay (a count of long rows, only ever read as zero or not), before any option chooses among them
         self._kept = 0
 
     def __call__(self, df: pl.DataFrame) -> pl.DataFrame:

@@ -75,7 +75,11 @@ def _stub_values(monkeypatch: pytest.MonkeyPatch, result: ValuesResult) -> None:
 
     def get_values(**kwargs: Any) -> ValuesResult:  # noqa: ANN401
         cut_rows = kwargs.get("cut_rows")
-        return result if cut_rows is None else replace(result, df=cut_rows(result.df))
+        if cut_rows is None:
+            return result
+        # one call for each station, as the walk makes them
+        stations = [cut_rows(frame) for frame in result.df.partition_by("station_id", maintain_order=True)]
+        return replace(result, df=pl.concat(stations)) if stations else result
 
     monkeypatch.setattr(restapi, "get_values", get_values)
 

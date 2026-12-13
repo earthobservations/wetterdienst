@@ -1625,7 +1625,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             # a name the request does not account for, which the humanize mapping did not cover, follows
             cut_away = set(uncut.get_column("parameter").unique()) - set(delivered) if uncut is not None else set()
             ordered = [name for name in requested if name in delivered or name in cut_away]
-            ordered += [name for name in delivered if name not in ordered]
+            ordered += [name for name in (*delivered, *sorted(cut_away)) if name not in ordered]
             for parameter in ordered:
                 if parameter not in delivered:
                     df_wide = df_wide.with_columns(
