@@ -1607,8 +1607,8 @@
     "limitNoReadings": "An dësem Datumberäich gëtt et bis haut keng Miessungen. Wiel e méi fréit Ufanksdatum.",
     "limitNoWindow": "Och dee kuerzsten Datumberäich passt net an eng Äntwert.",
     "limitDownload": "Alles als CSV eroflueden",
-    "limitDownloadHint": "De CSV gëtt gestreamt an dofir kann e méi Reien enthale wéi eng Äntwert.",
-    "limitDownloadHintMax": "De CSV gëtt gestreamt an dofir kann e méi Reien enthale wéi eng Äntwert: bis zu {maximum}.",
+    "limitDownloadHint": "Den CSV gëtt gestreamt an dofir kann e méi Reien enthale wéi eng Äntwert.",
+    "limitDownloadHintMax": "Den CSV gëtt gestreamt an dofir kann e méi Reien enthale wéi eng Äntwert: bis zu {maximum}.",
     "limitStationsCount": "{count} Statioun | {count} Statiounen",
     "limitParametersCount": "{count} Parameter | {count} Parameteren",
     "limitUnit": {
@@ -1822,7 +1822,7 @@
     "resultTitle": "Resultat",
     "rowsCount": "Reien: {count}",
     "timings": "{fetch} s vum Server, {run} s hei",
-    "shown": "Déi éischt {shown} vun {total} Reie gi gewisen. De CSV huet se all.",
+    "shown": "Déi éischt {shown} vun {total} Reie gi gewisen. Den CSV huet se all.",
     "empty": "D'Ufro ass gelaf a gouf keng Reien zeréck.",
     "exportCsv": "CSV",
     "exportLabel": "D'Resultat als CSV eroflueden",
@@ -1943,7 +1943,7 @@
       },
       "history": {
         "alt": "E wäisst Observatoire-Gebai mat engem Tuerm um Daach, deen eng Radarkuppel dréit, e wäisse Container virun, an e Mast a Beem niewendrun.",
-        "caption": "De Meteorologeschen Observatoire um Hohenpeißenberg a Bayern, dem seng Observatioune 1781 ufänken."
+        "caption": "De Meteorologeschen Observatoire um Hohenpeißenberg a Bayern, deem seng Observatioune 1781 ufänken."
       }
     }
   }
