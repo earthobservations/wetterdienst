@@ -151,7 +151,7 @@ ends) and a live region says the hour and every value of it; `+`, `-` and `0` zo
 toolbar do what a dragged box, a pinch and the scroll bar do (zoom in and out, earlier and later hours, reset); a mouse
 drags a box to zoom to and a double click resets. Where the chart is too short for the readout's rows (the cloud panel alone, with larger text) they scroll
 under the time and the close button, and the box of the rows is a tab stop of its own (`role="group"`, named by the time line) whose keys (the arrows,
-Page Up and Page Down, Home, End) are the scroll's, not the chart's: Shift+Tab goes back to the chart for the hours. The readout, which a hover and the keys show, is an element of the
+Page Up and Page Down, Home, End) are the scroll's, not the chart's: Shift+Tab goes back to the close button, where the arrows step the hour again. The readout, which a hover and the keys show, is an element of the
 page and meets 1.4.13: the pointer moves onto it (it stays level with the pointer, one step from the crosshair), it
 stays until the pointer or the focus leaves, Escape closes it wherever they are without being consumed (a dialog still
 closes) and it has a Close button for a touch; it returns when the pointer moves on or a key steps.

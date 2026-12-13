@@ -479,7 +479,7 @@ function onKeydown(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey)
     return
   // the keys of the focused rows (a scroll box) are the scroll's: Home, End and the pages scroll it, and an arrow that stepped the hour could
-  // take the rows' stop away from under the focus; Tab back to the chart for the hours
+  // take the rows' stop away from under the focus; Shift+Tab back to the close button, where the arrows step the hour again
   if (rowsEl.value?.contains(event.target as Node | null)) {
     // The rows scroll up and down only: a sideways arrow would be the browser's to scroll the strip that holds them with, which takes the crosshair out of
     // the plot, and so would a vertical key where the rows have nothing to scroll (they hold the focus after the hour changed to one that fits), which
