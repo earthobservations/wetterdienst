@@ -196,6 +196,14 @@ NO_STATION_WITHIN_DISTANCE = "no-station-within-distance"
 #: group. Not told where a group surrounds the point (the nulls are gaps of the stations then), nor for `summarize`
 POINT_NOT_SURROUNDED = "point-not-surrounded"
 
+#: the code of the warning an estimate (`interpolate`, `summarize`) carries for a parameter it does not estimate
+#: (GH-4768): the parameter is not one of `interpolatable_parameters` (a category such as `precipitation_form`, a
+#: count, a phenology date, a river's stage ...), so the walk leaves it out and the answer has no rows for it, or is
+#: empty where every parameter asked for is one. One warning for the request names every such parameter and points to
+#: `stations` and then `values`, which serve any parameter. Told for a parameter that is no value to estimate, never
+#: for one that has no station in reach (`no-station-within-distance`)
+PARAMETER_NOT_ESTIMATED = "parameter-not-estimated"
+
 
 class SkipCause(Enum):
     """Why a provider let a file go (`note_skipped_download`), which decides what `file-skipped` advises.

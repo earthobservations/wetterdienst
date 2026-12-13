@@ -22,6 +22,7 @@ from utm.error import OutOfRangeError
 from wetterdienst.core.reach_warnings import (
     SurroundedParameter,
     warn_no_station_within_distance,
+    warn_parameters_not_estimated,
     warn_point_not_surrounded,
 )
 from wetterdienst.core.util import (
@@ -270,6 +271,7 @@ def request_stations(
         request.interpolatable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
+    warn_parameters_not_estimated(request, kind="interpolation")
     warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="interpolation")
     unanswerable = unanswerable_at_elevation(counts, elevation, STATIONS_NEEDED)
     if unanswerable and unanswerable == set(counts):

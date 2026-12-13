@@ -519,6 +519,19 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
     ),
     WarningCode(
+        "parameter-not-estimated",
+        "estimates",
+        "A parameter asked for is not one an estimate covers (a category such as `precipitation_form`, a count of "
+        "days, a phenology date, a river's stage ...), so it is left out: the answer has no rows for it, and is empty "
+        "where every parameter asked for is one. One warning for the request names every such parameter, whatever "
+        "the distance or the window.",
+        "Ask `stations` for the stations near the point, then `values` for the parameter: both serve any parameter. "
+        "No option changes the list of parameters an estimate covers.",
+        "`interpolate` and `summarize`, which leave out the same parameters. A dataset asked for whole (`daily/kl`) "
+        "names the parameters of it that are left out, though the request spelled none.",
+        see=(("Interpolation", "usage/interpolation.md#when-the-answer-is-empty-or-null"),),
+    ),
+    WarningCode(
         "elevation-unknown",
         "estimates",
         "The stations of unknown elevation had to be left out of an estimate at an elevation, and what remains "

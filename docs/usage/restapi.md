@@ -429,6 +429,10 @@ what the answer is missing:
   of a dataset with the same distance, whose `parameter` is `resolution/dataset` then; not told where stations are in
   reach and hold nothing for the window, nor where `positions-unavailable` says the stations have no position, see
   [Interpolation](interpolation.md#when-the-answer-is-empty-or-null)),
+  `parameter-not-estimated` (`interpolate` or `summarize`: a parameter asked for is not one an estimate covers, such as
+  `precipitation_form`, so it is left out of the answer, which is empty where every parameter asked for is one; one
+  warning for the request names every such parameter, a dataset asked for whole included; ask `stations`, then `values`,
+  see [Interpolation](interpolation.md#when-the-answer-is-empty-or-null)),
   `point-not-surrounded` (`interpolate`: a parameter's stations gave values, and no four of them surround the point, so
   its rows are null; the message says how many stations gave a value within the distance, how near the nearest is, the
   option that widens it, and that `summarize` needs no station around the point; not told where four of them surround

@@ -84,7 +84,7 @@ from wetterdienst.settings import Settings
 from wetterdienst.util.datetime import newest, parse_date_window
 from wetterdienst.util.enumeration import parse_enumeration_from_template
 from wetterdienst.util.extras import import_optional
-from wetterdienst.util.geo import require_location_in_range
+from wetterdienst.util.geo import require_finite, require_location_in_range
 from wetterdienst.util.logging import get_one_line_logger
 from wetterdienst.util.names import match_names
 from wetterdienst.util.python import to_list
@@ -1608,10 +1608,12 @@ class TimeseriesRequest:
             StationsResult: Filtered stations.
 
         Raises:
-            LocationOutOfRangeError: Where the latitude or the longitude is outside that range, or is NaN.
+            LocationOutOfRangeError: Where the latitude or the longitude is outside that range, or is NaN, or the
+                distance is NaN or infinite.
 
         """
         distance = float(distance)
+        require_finite("distance", distance)
 
         # Theoretically a distance of 0 km is possible
         if distance < 0:
@@ -1655,8 +1657,14 @@ class TimeseriesRequest:
         Returns:
             StationsResult: Filtered stations.
 
+        Raises:
+            LocationOutOfRangeError: Where a border is NaN or infinite.
+            InvalidBoundingBoxError: Where the borders are the wrong way round.
+
         """
         left, bottom, right, top = float(left), float(bottom), float(right), float(top)
+        for name, border in (("left", left), ("bottom", bottom), ("right", right), ("top", top)):
+            require_finite(f"bbox {name} border", border)
 
         if left >= right:
             msg = "bbox left border should be smaller then right"

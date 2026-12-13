@@ -43,6 +43,21 @@ def require_location_in_range(latitude: float, longitude: float) -> None:
         raise LocationOutOfRangeError(msg)
 
 
+def require_finite(name: str, value: float) -> None:
+    """Refuse a NaN or infinite number that stands for a distance or a border of a box on the globe.
+
+    A NaN compares false with everything, so polars' `distance <= NaN` holds for every station and a box with a NaN
+    border holds none, neither with a word (GH-4770).
+
+    Raises:
+        LocationOutOfRangeError: where `value` is NaN or infinite, naming `name`
+
+    """
+    if not math.isfinite(value):
+        msg = f"{name} {value} is not a finite number"
+        raise LocationOutOfRangeError(msg)
+
+
 def derive_nearest_neighbours(
     latitudes: pa.Array,
     longitudes: pa.Array,

@@ -235,7 +235,11 @@ _RankField = Annotated[
 ]
 _DistanceField = Annotated[
     float | None,
-    Field(ge=0, description="Return stations within this many kilometres of the given latitude/longitude."),
+    Field(
+        ge=0,
+        allow_inf_nan=False,
+        description="Return stations within this many kilometres of the given latitude/longitude.",
+    ),
 ]
 _LeftField = Annotated[
     float | None, Field(ge=LONGITUDE_MIN, le=LONGITUDE_MAX, description="Western longitude of the bounding box.")

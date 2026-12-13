@@ -479,8 +479,14 @@ df
 
 ### When the answer is empty or null
 
-Three things leave an interpolation or a summary with no value, and only the first two are about the radius.
+Four things leave an interpolation or a summary with no value, and only the second and third are about the radius.
 
+- **The parameter is not one an estimate covers.** A category such as `precipitation_form`, a count of days, a
+  phenology date or a river's stage is no quantity to blend, and a summary leaves the same ones out. The walk skips
+  it: the answer has no rows for it, and is empty where every parameter asked for is one (a 200, not an error). One
+  `parameter-not-estimated` warning names every such parameter of the request, a dataset asked for whole included
+  (`daily/kl` names those of its parameters that are left out). No distance or window changes it: ask
+  `stations` for the stations near the point, then `values` for the parameter.
 - **No station of a dataset with a record in the window is within the radius** of a parameter. The ranking finds none,
   nothing is read and the answer has no rows for it: an empty `values`. The answer carries a `no-station-within-distance` warning, for each
   parameter (those of a dataset with the same radius in one): the radius that was used and the option that set it

@@ -36,6 +36,10 @@ The usual reasons:
   after the window (named by id, by `rank` or on ECCC; naming them does not read them, so ask for a window they
   cover), or the selection holds no station (a name, a box or a distance that matches none, with a record in the window; check it
   with `stations`). The request did not fail.
+- **An `interpolate` or `summarize` answers nothing for a parameter.** A `parameter-not-estimated` warning names the
+  parameters an estimate does not cover (`precipitation_form`, a count of days, ...): no distance or window changes
+  that, ask `stations` for the stations near the point, then `values`. See
+  [Interpolation](interpolation.md#when-the-answer-is-empty-or-null).
 - **An `interpolate` or `summarize` finds no station within its distance.** The answer carries a
   `no-station-within-distance` warning: the distance that was used and the option that set it, the nearest station with a
   record in the window and how far it is, and the value of the option that reaches it. If a widened `interpolate` then answers null
