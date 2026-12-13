@@ -10,7 +10,7 @@ D'Rei vun Hohenpeißenberg (DWD-Statioun 02290) geet bis 1781 zréck: [D'Sträif
 
 ### Firwat ass e Joer eidel?
 
-E Joer ouni Wäert bleift eidel. Bei enger Statioun vu GHCN daily zielt e Mount mat héchstens 10 fehlenden Deeg, e Joer brauch all 12 Méint, an e Joer, dat d'Reegelen net erfëllt, ass e Lach.
+E Joer ouni Wäert bleift eidel. Bei enger Statioun vu GHCN daily zielt e Mount mat héchstens 10 feelenden Deeg, e Joer brauch all 12 Méint, an e Joer, dat d'Reegelen net erfëllt, ass e Lach.
 
 ### Wéi eng Temperatur benotzen d'Sträife vu GHCN daily?
 
@@ -26,4 +26,4 @@ Den Duerchschnëtt vun 1971–2000 ass d'Mëtt vun der Skala, déi ±2,6 Standar
 
 ### Wat weisen d'Balken an d'Tabell?
 
-Balken zeechnen déiselwecht Joren als Balken: D'Héicht vun all Balken ass d'Ofwäichung vum Joer vum Duerchschnëtt vun der Referenzperiod, an der Faarf vu sengem Sträif. Balke mat Skala setzt eng Achs fir dës Ofwäichung an der Eenheet vun de Wäerter derbäi, an eng Joresachs. Tabell lëscht all Joer mat Wäert, Ofwäichung a Klass op a gëtt als CSV-Datei gespäichert.
+Balken zeechnen déiselwecht Joren als Balken: D'Héicht vun all Balken ass d'Ofwäichung vum Joer vum Duerchschnëtt vun der Referenzperiod, an der Faarf vu senger Sträif. Balke mat Skala setzt eng Achs fir dës Ofwäichung an der Eenheet vun de Wäerter derbäi, an eng Joresachs. Tabell lëscht all Joer mat Wäert, Ofwäichung a Klass op a gëtt als CSV-Datei gespäichert.

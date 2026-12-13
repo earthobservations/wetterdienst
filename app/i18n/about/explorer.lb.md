@@ -14,7 +14,7 @@ Interpolatioun schätzt d'Wäerter vun engem Punkt aus de Statioune ronderëm. R
 
 ### Gëtt et eng Limitt fir dat, wat ech liese kann?
 
-Den Explorer hält sech un d'Limitte vun der REST API: Eng Äntwert huet standardméisseg héchstens 500.000 Zeilen, an en CSV-Download streamt bis zu 10.000.000. Ass eng Auswiel méi grouss, fänkt den Explorer mat dem neiste Fënster un, dat passt, a seet dir et; Datumer, déi du aginns, bleiwen erhalen. Kuck [Grouss Auswielen](/docs/web-app/explorer#large-selections).
+Den Explorer hält sech un d'Limitte vun der REST API: Eng Äntwert huet standardméisseg héchstens 500.000 Reien, an en CSV-Download streamt bis zu 10.000.000. Ass eng Auswiel méi grouss, fänkt den Explorer mat der neister Fënster un, déi passt, a seet dir et; Datumer, déi du aginns, bleiwen erhalen. Kuck [Grouss Auswielen](/docs/web-app/explorer#large-selections).
 
 ### Rechent hien Eenheeten ëm?
 
