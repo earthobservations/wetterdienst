@@ -236,7 +236,7 @@
         "summer": "E Summerdag.",
         "tropical": "Eng Tropennuecht.",
         "ice": "En Äisdag.",
-        "frost": "E Frostdag.",
+        "frost": "E Fraschtdag.",
         "ordinary": "Weder Frascht nach Summerdag.",
         "range": "Héchstwäert {max} {unit}, Tiefstwäert {min} {unit}.",
         "classes": "Zielt als: {classes}.",
@@ -257,7 +257,7 @@
         "summer": "Summerdag",
         "tropical": "Tropennuecht",
         "ice": "Äisdag",
-        "frost": "Frostdag"
+        "frost": "Fraschtdag"
       }
     },
     "download": {

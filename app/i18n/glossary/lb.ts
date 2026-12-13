@@ -240,7 +240,7 @@ export const parameters: Record<string, string> = {
   count_days_cloud_cover_total_mean_gt_80pct: 'Deeg mat mëttlerer Wollekebedeckung iwwer 80 %',
   count_days_cloud_cover_total_mean_lt_20pct: 'Deeg mat mëttlerer Wollekebedeckung ënner 20 %',
   count_days_cooling_degree: 'Zuel vun de Killdeeg',
-  count_days_frost: 'Frostdeeg',
+  count_days_frost: 'Fraschtdeeg',
   count_days_heating_degree: 'Zuel vun den Heizdeeg',
   count_days_hot: 'Waarm Deeg',
   count_days_ice: 'Äisdeeg',

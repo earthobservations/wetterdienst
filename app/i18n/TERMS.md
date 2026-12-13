@@ -188,8 +188,8 @@ by the n-rule).
   before `S`).
 - **Frozen ground layer:** `Fraschtschicht` (LOD `Frascht`, masculine, "frost", and `Schicht`,
   feminine) and `Fraschtschichtdéckt` (LOD `Déckt`, feminine, "thickness"; there is no noun `Dicht`).
-  `Frostdeeg` (`count_days_frost`) and `Frostdag` (`ask.day.temperature.frost`, `ask.day.class.frost`)
-  still have the German `Frost` and are `Fraschtdeeg` and `Fraschtdag` by the same word.
+  The same word is in `Fraschtdeeg` (`count_days_frost`) and `Fraschtdag` (`ask.day.temperature.frost`,
+  `ask.day.class.frost`), compounds the LOD does not list, as `Fraschtschicht`.
 - **Sunshine duration:** `Sonnendauer` (LOD `Sonn`, "sun, sunshine", and `Dauer`), as the seven other
   labels of the glossary already had it, for the parameter and for the measurement topic. The dataset `sun` is
   `Sonneschäin` as the three probability labels have it (`Schäin` is the LOD's "light", `Sonnebrand`
