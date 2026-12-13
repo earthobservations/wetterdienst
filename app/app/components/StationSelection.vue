@@ -15,7 +15,7 @@ const props = defineProps<{
   tool: StationPickerTool
 }>()
 
-const emit = defineEmits(['update:modelValue', 'update:selectedStations'])
+const emit = defineEmits(['update:modelValue', 'update:selectedStations', 'update:initialStationIds'])
 
 const selectedStations = ref<Station[]>(props.modelValue?.stations ?? [])
 
@@ -40,6 +40,16 @@ watch(() => props.modelValue, (newVal) => {
 
 // Track whether we've already restored initial stations
 const hasRestoredInitialStations = ref(false)
+
+// The stations of the link are used once: restored, or overruled by a pick of the user. The parent is told to
+// empty them, as a picker that is mounted again (the explorer's mode, the history's dataset) starts over and
+// would otherwise restore the link's stations over the user's picks (GH-4773)
+function retireInitialStations() {
+  if (!props.initialStationIds?.length)
+    return
+  hasRestoredInitialStations.value = true
+  emit('update:initialStationIds', [])
+}
 
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useFetch<StationsResponse>(
   '/api/stations',
@@ -112,7 +122,7 @@ watch(allStations, (stations) => {
   if (restoredStations.length > 0) {
     selectedStations.value = restoredStations
   }
-  hasRestoredInitialStations.value = true
+  retireInitialStations()
 })
 
 // What the station list is for: it is asked per dataset, so anything else in the selection (the
@@ -167,6 +177,8 @@ const stationNetwork = computed(() => props.parameterSelection.provider && props
 
 // A pick, from the search, the map or the chips
 function onPick(val: Station[]) {
+  // a pick before the list arrived is the user's: the link's stations are not restored over it
+  retireInitialStations()
   selectedStations.value = val
   // the parent is told by the watcher of the selection, once
   emit('update:selectedStations', val)
