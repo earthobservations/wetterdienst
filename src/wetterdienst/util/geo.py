@@ -46,8 +46,8 @@ def require_location_in_range(latitude: float, longitude: float) -> None:
 def require_finite(name: str, value: float) -> None:
     """Refuse a NaN or infinite number that stands for a distance or a border of a box on the globe.
 
-    A NaN compares false with everything, so polars' `distance <= NaN` holds for every station and a box with a NaN
-    border holds none, neither with a word (GH-4770).
+    Polars sorts a NaN above every number, so `distance <= NaN` holds for every station, while a box with a NaN border
+    holds none (`is_between` is false); neither said a word (GH-4770).
 
     Raises:
         LocationOutOfRangeError: where `value` is NaN or infinite, naming `name`
