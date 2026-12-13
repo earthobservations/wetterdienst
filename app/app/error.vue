@@ -40,7 +40,9 @@ const language = computed(() => notFound.value ? localeProperties.value.tag as s
 const announced = ref('')
 const announcedLanguage = ref(language.value)
 let said = ''
-// an error that is cleared leaves this page mounted until the page of the app has been set up, and what the head renders then is that page's (`app.vue` has the announcer again)
+// An error that is cleared leaves this page mounted until the page of the app has been set up, and what the head renders then is that page's (`app.vue` has the announcer again).
+// (Nuxt tells the clear before it goes to the page it was asked to, so a redirect that a guard refuses leaves the error shown and this page silent until the next error. The head
+// entries of a page that is left go with it at once, as the app has no page transition, whose end Nuxt would wait for: `~transitionPromise`.)
 let cleared = false
 const nuxtApp = useNuxtApp()
 const head = injectHead()
@@ -59,8 +61,12 @@ onMounted(() => {
   const stopCleared = nuxtApp.hook('app:error:cleared', () => {
     cleared = true
   })
+  // an error that comes after a clear is a new one, whose title is said though it is the one that was said before
   const stopError = nuxtApp.hook('app:error', () => {
-    cleared = false
+    if (cleared) {
+      cleared = false
+      said = ''
+    }
   })
   onScopeDispose(() => {
     stop?.()

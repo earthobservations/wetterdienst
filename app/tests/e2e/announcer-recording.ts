@@ -36,7 +36,12 @@ export async function recordNewAnnouncers(page: Page): Promise<void> {
     }
     const observer = new MutationObserver(note)
     observer.observe(document, { childList: true, characterData: true, attributes: true, subtree: true })
-    window_.stopAnnouncers = () => observer.disconnect()
+    // what the browser has queued and not yet reported is read before the end, so that the last change is in the record
+    window_.stopAnnouncers = () => {
+      observer.takeRecords()
+      note()
+      observer.disconnect()
+    }
   })
 }
 

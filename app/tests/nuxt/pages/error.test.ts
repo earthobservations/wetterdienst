@@ -276,18 +276,20 @@ describe('the error page', () => {
   // an error that is cleared leaves the page mounted until the page of the app is set up, and what the head renders then is not this page's to say
   it('says nothing more once the error is cleared', async () => {
     const nuxtApp = useNuxtApp()
-    const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
     const titleBefore = document.title
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+    let other: { dispose: () => void } | undefined
     try {
       await vi.waitFor(() => expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe(document.title))
       const said = wrapper.find('.nuxt-route-announcer [aria-live]').text()
       await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
-      useHead({ title: 'Another title' })
+      other = useHead({ title: 'Another title' })
       await new Promise(resolve => setTimeout(resolve, 50))
       expect(document.title).not.toBe(said)
       expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe(said)
     }
     finally {
+      other?.dispose()
       wrapper.unmount()
       document.title = titleBefore
     }
