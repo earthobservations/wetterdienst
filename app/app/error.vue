@@ -43,7 +43,7 @@ const announcedLanguage = ref(language.value)
 let said = ''
 // An error that is cleared leaves this page mounted until the page of the app has been set up, and what the head renders then is that page's (`app.vue` has the announcer again).
 // The region is emptied by the clear, so that the title of an error that follows is a change of it even if it is the one that was said before. (Nuxt tells the clear before it goes
-// to the page it was asked to; the error is gone and the app is drawn when that is done, a redirect that a guard refuses included. The head entries of a page that is left go with
+// to the page it was asked to; the error is gone and the app is drawn when that is done, a redirect that a guard refuses by returning false included; one whose guard throws leaves the error shown and this page silent until the next error. The head entries of a page that is left go with
 // it at once, as the app has no page transition, whose end Nuxt would wait for: `~transitionPromise`.)
 let cleared = false
 // (Nuxt's page reads its error once, so its status is the first one's where this page is given another: any status is its title, the format is what is looked for.)
@@ -71,11 +71,12 @@ onMounted(() => {
     announced.value = ''
   })
   // an error that comes after a clear is a new one
-  // (the head has rendered for it, or not: Nuxt's own `app:error` hook of the head has run before this one, so the title may be in the document already)
+  // The hook runs before the error is given to this page (and Nuxt's own `app:error` hook of the head has run before it, so the title may be in the document already): the page
+  // says the title when it has the new error, which is what is told then, in its language, not before.
   const stopError = nuxtApp.hook('app:error', () => {
     cleared = false
-    void nextTick(say)
   })
+  watch(() => props.error, say, { flush: 'post' })
   onScopeDispose(() => {
     stop?.()
     stopCleared()

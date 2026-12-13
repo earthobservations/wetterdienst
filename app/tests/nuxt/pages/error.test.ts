@@ -311,8 +311,11 @@ describe('the error page', () => {
       await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
       // what the page of the app that follows does to the title meanwhile is not said, nor is the title the head has until the code of Nuxt's page has loaded
       document.title = 'Glossar - Wetterdienst'
-      await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
+      // as `showError` does: the hook is told before the page is given the error, and the head holds the 404's title for a moment
+      document.title = 'Page not found - Wetterdienst'
       await nuxtApp.callHook('app:error', serverError as never)
+      await nextTick()
+      await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
       await vi.waitFor(() => expect(region().text()).toBe('503 - Service problem | Nuxt'))
       observer.disconnect()
       expect(heard.filter(text => text !== '')).toEqual(['503 - Service problem | Nuxt'])
@@ -360,6 +363,7 @@ describe('the error page', () => {
       observer.observe(region().element, { childList: true, characterData: true, subtree: true })
       await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
       await nuxtApp.callHook('app:error', notFound as never)
+      await wrapper.setProps({ error: { ...notFound } as never })
       await vi.waitFor(() => expect(region().text()).toBe('Page not found - Wetterdienst'))
       expect(changes).toEqual(['', 'Page not found - Wetterdienst'])
     }
