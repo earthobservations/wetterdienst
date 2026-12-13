@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { LANGUAGE_COOKIE } from '../../shared/utils/locales'
 import { mockBackend } from './accessibility/mock-backend'
+import { newAnnouncements, recordNewAnnouncers } from './announcer-recording'
 import { gotoWaitsForHydration } from './hydration'
 
 // The language of the documentation and of the page around it (GH-4709, GH-4716). The documentation (`/docs/**`) is English and has one URL, and the page around it
@@ -234,11 +235,19 @@ test.describe('a 404 of the documentation', () => {
     await page.goto('/de-hh/glossary')
     await expect(page).toHaveTitle(`${messages('de-hh').glossary.title} - Wetterdienst`)
 
+    await recordNewAnnouncers(page)
     await navigate(page, '/docs/typo')
     await expect(page.getByRole('heading', { level: 1, name: messages('de-hh').notFound.title })).toBeVisible()
     // a page of the app is not on the screen any more, so this is the announcer of the error page
     await expect.poll(async () => (await announcement(page)).text).toBe(`${messages('de-hh').notFound.title} - Wetterdienst`)
     expect((await announcement(page)).language).toBe('nds')
     expect(await page.locator('.nuxt-route-announcer').count()).toBe(1)
+
+    // It never held the title of the page that was left, and it says the title of the error page once the head holds it (GH-4742)
+    const heard = await newAnnouncements(page)
+    expect(heard.map(entry => entry.text)).not.toContain(`${messages('de-hh').glossary.title} - Wetterdienst`)
+    expect(heard.filter(entry => entry.text !== '')).toEqual([{ text: `${messages('de-hh').notFound.title} - Wetterdienst`, lang: 'nds' }])
+    // and it is in the page before it says it: its text is a change of a region that is there, not its content when it is inserted
+    expect(heard[0]).toEqual({ text: '', lang: 'nds' })
   })
 })

@@ -142,6 +142,10 @@ Types of changes:
 - `[Accessibility]` An error other than a 404 that the app shows (a 500 or 503, Nuxt's page, in
   English) is now announced by a screen reader too, in English, with its title
   `<status> - <status text> | Nuxt`, where it was announced to nobody (GH-4738).
+- `[Accessibility]` The announcement of an error page (a 404, a 500, a 503) no longer holds the
+  title of the page you left, such as the glossary's, in the language of the error page for a
+  moment: the live region is drawn without it and says the error page's title once the head
+  holds it (GH-4742).
 
 ## [0.64.0] - 2026-12-09
 

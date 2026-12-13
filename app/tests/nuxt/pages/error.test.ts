@@ -222,6 +222,158 @@ describe('the error page', () => {
     }
   })
 
+  // the page that is left holds the head while this page replaces it, and its title must not be said under this page's language (GH-4742)
+  it.each([404, 500])('says nothing in a %i while the head holds a change that is not rendered, and its title when it has rendered it', async (statusCode) => {
+    const state = (useNuxtApp() as unknown as { '~head': { paused: boolean, render?: () => unknown } })['~head']
+    const [paused, titleBefore] = [state.paused, document.title]
+    document.title = 'Glossar - Wetterdienst'
+    // a head that is paused, as in a navigation that has not finished: the entries of the page are pushed and not rendered
+    state.paused = true
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: { ...serverError, statusCode, statusMessage: 'Service problem' } as never } })
+    try {
+      await nextTick()
+      await nextTick()
+      const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+      expect(region().exists()).toBe(true)
+      expect(document.title).toBe('Glossar - Wetterdienst')
+      expect(region().text()).toBe('')
+
+      state.paused = false
+      state.render?.()
+      const title = statusCode === 404 ? 'Page not found - Wetterdienst' : '500 - Service problem | Nuxt'
+      await vi.waitFor(() => expect(region().text()).toBe(title))
+      expect(document.title).toBe(title)
+    }
+    finally {
+      // what the test found, so that a failure above leaves the head as it was: the page is taken down first, which renders the head again
+      wrapper.unmount()
+      state.paused = paused
+      state.render?.()
+      document.title = titleBefore
+    }
+  })
+
+  // the title of the page that is left is the document's as the error page is set up, and the announcer, which shares its state with the one of that page, is not given it
+  it('says its own title, never the one of the page that was left', async () => {
+    const titleBefore = document.title
+    document.title = 'Glossar - Wetterdienst'
+    try {
+      const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+      try {
+        const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+        expect(region().text()).not.toContain('Glossar')
+        await vi.waitFor(() => expect(region().text()).toBe('Page not found - Wetterdienst'))
+      }
+      finally {
+        wrapper.unmount()
+      }
+    }
+    finally {
+      document.title = titleBefore
+    }
+  })
+
+  // an error that is cleared leaves the page mounted until the page of the app is set up, and what the head renders then is not this page's to say
+  it('says nothing more once the error is cleared', async () => {
+    const nuxtApp = useNuxtApp()
+    const titleBefore = document.title
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+    let other: { dispose: () => void } | undefined
+    try {
+      await vi.waitFor(() => expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe(document.title))
+      const said = wrapper.find('.nuxt-route-announcer [aria-live]').text()
+      await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
+      // the title that is this page's, rendered by the head after the clear, is not said either
+      other = useHead({ title: said })
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(document.title).toBe(said)
+      // the clear has emptied the region, and what the head renders for the page that follows is not said
+      expect(wrapper.find('.nuxt-route-announcer [aria-live]').text()).toBe('')
+    }
+    finally {
+      other?.dispose()
+      wrapper.unmount()
+      document.title = titleBefore
+    }
+  })
+
+  // a 404 is cleared by the router and the page that follows throws one again: the page on the screen is given the new error, and says its title again
+  it('says its title again for an error that comes after a clear', async () => {
+    const nuxtApp = useNuxtApp()
+    const titleBefore = document.title
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+    try {
+      const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+      await vi.waitFor(() => expect(region().text()).toBe(document.title))
+      const heard: string[] = []
+      const observer = new MutationObserver(() => heard.push(region().text()))
+      observer.observe(region().element, { childList: true, characterData: true, subtree: true })
+      await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
+      // what the page of the app that follows does to the title meanwhile is not said, nor is the title the head has until the code of Nuxt's page has loaded
+      document.title = 'Glossar - Wetterdienst'
+      // as `showError` does: the hook is told before the page is given the error, and the head holds the 404's title for a moment
+      document.title = 'Page not found - Wetterdienst'
+      await nuxtApp.callHook('app:error', serverError as never)
+      await nextTick()
+      await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
+      await vi.waitFor(() => expect(region().text()).toBe('503 - Service problem | Nuxt'))
+      observer.disconnect()
+      expect(heard.filter(text => text !== '')).toEqual(['503 - Service problem | Nuxt'])
+      expect(wrapper.find('.nuxt-route-announcer').attributes('lang')).toBe('en')
+    }
+    finally {
+      wrapper.unmount()
+      document.title = titleBefore
+    }
+  })
+
+  // Nuxt's page reads its error once, so a 503 given to a page that shows a 500 still has the 500's title: it is what the page says, and the title of the page left is not
+  it('says the title of Nuxt\'s page for an error that follows another of its pages after a clear', async () => {
+    const nuxtApp = useNuxtApp()
+    const titleBefore = document.title
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: { ...serverError, statusMessage: 'Service problem' } as never } })
+    const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+    try {
+      await vi.waitFor(() => expect(region().text()).toBe('500 - Service problem | Nuxt'))
+      await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
+      expect(region().text()).toBe('')
+      document.title = 'Glossar - Wetterdienst'
+      await nuxtApp.callHook('app:error', serverError as never)
+      await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
+      const entry = useHead({ title: '500 - Service problem | Nuxt' })
+      entry.dispose()
+      await vi.waitFor(() => expect(region().text()).toBe('500 - Service problem | Nuxt'))
+    }
+    finally {
+      wrapper.unmount()
+      document.title = titleBefore
+    }
+  })
+
+  // the title of a second 404 is the one of the first: the clear has emptied the region, so saying it again is a change (a screen reader hears it)
+  it('says the title of a 404 that follows a 404 again', async () => {
+    const nuxtApp = useNuxtApp()
+    const titleBefore = document.title
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+    const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+    const changes: string[] = []
+    const observer = new MutationObserver(() => changes.push(region().text()))
+    try {
+      await vi.waitFor(() => expect(region().text()).toBe('Page not found - Wetterdienst'))
+      observer.observe(region().element, { childList: true, characterData: true, subtree: true })
+      await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
+      await nuxtApp.callHook('app:error', notFound as never)
+      await wrapper.setProps({ error: { ...notFound } as never })
+      await vi.waitFor(() => expect(region().text()).toBe('Page not found - Wetterdienst'))
+      expect(changes).toEqual(['', 'Page not found - Wetterdienst'])
+    }
+    finally {
+      observer.disconnect()
+      wrapper.unmount()
+      document.title = titleBefore
+    }
+  })
+
   it('injects no script into the page: the Content Security Policy would refuse it', async () => {
     const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
 
