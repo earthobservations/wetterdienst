@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 import { defaultHandlers, isSnowRequest, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
@@ -20,7 +20,7 @@ const readout = (page: Page) => page.getByTestId('meteogram-readout')
 function withThunder() {
   const defaults = defaultHandlers()
   return {
-    values: async (url: URL, route: any) => {
+    values: async (url: URL, route: Route) => {
       const answer = await defaults.values!(url, route) as { values: Record<string, unknown>[] }
       if (isSnowRequest(url) || url.searchParams.get('network') !== 'mosmix')
         return answer
@@ -38,14 +38,15 @@ for (const language of LANGUAGES) {
     await page.goto('/meteogram?station=Z914&view=chart')
     await expect(page.locator('.mg-canvas[data-drawn="true"]')).toBeVisible({ timeout: 60_000 })
     await page.locator('.mg-stage').focus()
-    // the hours of the snow forecast are those of the 3 hour steps: the first hour whose readout has the chance of new snow is the one that has every row
-    for (let i = 0; i < 6; i++) {
+    // the hours of the snow forecast are those of the 3 hour steps: the first hour whose readout has the chance of new snow (its label holds the threshold, "> 10 cm")
+    // is the one that has every row
+    const chance = readout(page).locator('dt', { hasText: '>' })
+    for (let i = 0; i < 6 && await chance.count() === 0; i++)
       await page.keyboard.press('ArrowRight')
-      if (await readout(page).locator('dt').count() >= 10)
-        break
-    }
-    // the rows that carry the longest words are in it: the thunderstorm and the snow chance, with the wind's speed and the clouds
+    // the rows that carry the longest words are in it: the chance of new snow and the thunderstorm's probability ("(1 h)"), with the wind's speed and the clouds
     const labels = await readout(page).locator('dt').allTextContents()
+    expect(labels.filter(label => label.includes('>')), `rows: ${labels.join(' | ')}`).toHaveLength(1)
+    expect(labels.filter(label => label.includes('(1')), `rows: ${labels.join(' | ')}`).toHaveLength(1)
     expect(labels.length, `rows: ${labels.join(' | ')}`).toBeGreaterThanOrEqual(10)
     const fit = await readout(page).evaluate((box) => {
       // the lines of the text itself (a cell is as high as the tallest of its row)
@@ -57,6 +58,7 @@ for (const language of LANGUAGES) {
       const grid = box.querySelector('dl')!
       const view = document.documentElement.clientWidth
       const rect = box.getBoundingClientRect()
+      const scroller = document.querySelector('.mg-scroller')!.getBoundingClientRect()
       const cells = [...grid.querySelectorAll('dt, dd')].map(cell => ({
         text: cell.textContent?.trim() ?? '',
         tag: cell.tagName,
@@ -64,13 +66,15 @@ for (const language of LANGUAGES) {
         lines: linesOf(cell),
         right: cell.getBoundingClientRect().right,
       }))
-      return { grid: { scroll: grid.scrollWidth, client: grid.clientWidth }, box: { left: rect.left, right: rect.right, scroll: box.scrollWidth, client: box.clientWidth }, view, cells }
+      return { grid: { scroll: grid.scrollWidth, client: grid.clientWidth }, box: { left: rect.left, right: rect.right, bottom: rect.bottom, scrollerBottom: scroller.bottom, scroll: box.scrollWidth, client: box.clientWidth }, view, cells }
     })
     // the grid does not reach past its box, nor the box past the page
     expect(fit.grid.scroll, `the grid is ${fit.grid.scroll} px in ${fit.grid.client}`).toBeLessThanOrEqual(fit.grid.client)
     expect(fit.box.scroll).toBeLessThanOrEqual(fit.box.client)
     expect(fit.box.left).toBeGreaterThanOrEqual(0)
     expect(fit.box.right).toBeLessThanOrEqual(fit.view)
+    // a label that wraps makes the box taller, and the chart's strip clips what is below it
+    expect(fit.box.bottom, 'the readout is cut off at the bottom of the chart').toBeLessThanOrEqual(fit.box.scrollerBottom)
     for (const cell of fit.cells) {
       expect(cell.over, `${cell.text} runs out of its cell`).toBeLessThanOrEqual(0)
       expect(cell.right, `${cell.text} is right of its box`).toBeLessThanOrEqual(fit.box.right)
