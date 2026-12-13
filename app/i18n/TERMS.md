@@ -249,9 +249,10 @@ by the n-rule).
   `Zeidegung` ("ripening", from the LOD's verb `zeidegen`). The LOD has neither noun; `Rei` of
   the earlier labels (`Mëllechrei`, `Plécksrei`) is the LOD's "row", not a ripeness, and `reif`
   and `Reifung` are German.
-- **Visibility:** `Visibilitéit` (LOD, feminine, "Sicht, Sichtweite"), in the glossary and in
-  `measurement.topics.visibility`; the coined `Siichtwäit` (LOD `Siicht`, "view") and the German
-  `Sichtwäit` are gone.
+- **Visibility:** `Siichtwäit` (coined from the LOD's `Siicht`, feminine, "view", and `wäit`; chosen
+  by the maintainer over the LOD's own `Visibilitéit`, "Sicht, Sichtweite"), in the glossary and
+  in `measurement.topics.visibility`, with `Mëttler Siichtwäit` and `Siichtwäitklass`; the German
+  `Sichtwäit` is gone.
 - **Evaporation:** `Verdonstung`, the noun of the LOD's verb `verdonsten` ("verdunsten", "to
   evaporate"; the LOD has no noun, nor `Verdampung` or `Evaporatioun`, only the verbs `verdämpen` and
   `evaporéieren`), in the glossary and in `measurement.topics.evaporation`, which had
