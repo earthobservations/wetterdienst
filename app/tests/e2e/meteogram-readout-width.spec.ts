@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 import { expect, test } from '@playwright/test'
+import { localeOf } from '../../shared/utils/locales'
 import { defaultHandlers, isSnowRequest, mockBackend } from './accessibility/mock-backend'
 import { gotoWaitsForHydration } from './hydration'
 
@@ -36,14 +37,19 @@ for (const language of LANGUAGES) {
     await page.setViewportSize({ width: 320, height: 844 })
     const backend = await mockBackend(page, baseURL!, withThunder())
     await page.goto('/meteogram?station=Z914&view=chart')
+    // the page is in the language under test, whose labels are the long ones
+    await expect(page.locator('html')).toHaveAttribute('lang', localeOf(language as Parameters<typeof localeOf>[0]).tag)
     await expect(page.locator('.mg-canvas[data-drawn="true"]')).toBeVisible({ timeout: 60_000 })
     await page.locator('.mg-stage').focus()
     // the hours of the snow forecast are those of the 3 hour steps: the first hour whose readout has the chance of new snow (its label holds the threshold, "> 10 cm")
     // is the one that has every row
     const chance = readout(page).locator('dt', { hasText: '>' })
-    for (let i = 0; i < 6 && await chance.count() === 0; i++)
+    for (let i = 0; i < 6 && await chance.count() === 0; i++) {
       await page.keyboard.press('ArrowRight')
-    // the rows that carry the longest words are in it: the chance of new snow and the thunderstorm's probability ("(1 h)"), with the wind's speed and the clouds
+      await expect(readout(page)).toBeVisible()
+    }
+    await expect(chance, 'no hour of the first six has the chance of new snow').toHaveCount(1)
+    // the rows that carry the longest words are in it: the chance of new snow and the thunderstorm's probability ("(1 h)"), with the clouds
     const labels = await readout(page).locator('dt').allTextContents()
     expect(labels.filter(label => label.includes('>')), `rows: ${labels.join(' | ')}`).toHaveLength(1)
     expect(labels.filter(label => label.includes('(1')), `rows: ${labels.join(' | ')}`).toHaveLength(1)
