@@ -78,6 +78,13 @@ Types of changes:
   `Fraschtschichtdéckt`, `Äisdéckt`, `Waasserfilmdéckt`, `Fraschtdag`, `Sonnendauer`,
   `Riefstack` and `Viregt Bild`, the pollen names (`Hieselter`, `Eller`, `Kar`, `Bäifouss`), and every `selwecht` form is written apart.
   (GH-4751)
+- `[Translations]` Luxembourgish phenology phases whose word the LOD spells otherwise, gives another
+  meaning or does not list are corrected: the sowing is `Sot` (not `Aussoen`, "to state"), the
+  sprouting and shooting are `Ausschéissen` and `Schéissen` (`Éieschéissen`, `Narbefiedemschéissen`,
+  `Fändelschéissen`, `Rispeschéissen` for the heading, silk, tassel and panicle; `Meeschoss` and
+  `Gehaansschoss` for the May and St John's shoot), the emergence `Opkommen`, `Längewuesstem`,
+  `Knospeschwëllen`, `Éischt Bludde vum Riefstack`, `Gréng ginn`, `Blat-` for the leaf,
+  `am Hierscht` for the autumn phases and `Bléi Enn am observéierte Gebitt`. (GH-4758, GH-4759)
 - `[Translations]` The Luxembourgish phenology phases say `Recolte` for the harvest (`Kärerecolte`,
   `Silo-Recolte`, `Siloschnëtt` for the silage cut, `Drauwelies` for the grape harvest) and one
   word for ripe, `zeideg`, in place of `reif` and the `Rei` that meant "row"
