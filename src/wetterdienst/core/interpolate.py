@@ -235,8 +235,8 @@ def request_stations(
         having no elevation of its own, and the parameters the ranking proved unanswerable
 
     """
-    # told before a station is ranked: a refusal of the ranking (REST and MCP count the stations the walk would read)
-    # must not take the reason a parameter is missing with it
+    # told before a station is ranked, so that a request the ranking then refuses has recorded why a parameter is
+    # missing (the library keeps the warning; the error body of REST and MCP carries none)
     warn_parameters_not_estimated(request, kind="interpolation")
     param_dict = {}
     stations_dict = {}

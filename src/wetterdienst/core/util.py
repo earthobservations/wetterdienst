@@ -263,13 +263,17 @@ def widest_station_distance(request: TimeseriesRequest) -> float:
     `filter_by_distance` accepts (it refuses a non-finite one, GH-4770).
     """
     options = cast("Options", request.options)
-    widest = max(
-        options.geo_station_distance_for(parameter.name, parameter.dataset.resolution.name)
-        for parameter in request.parameters
-        if isinstance(parameter, ParameterModel)
-    )
-    # not `min`: a NaN radius (the options do not refuse one) would pass it, and is read as unbounded, as it was
-    return min(widest, _LONGEST_DISTANCE_IN_KM)
+    # a NaN radius (the options do not refuse one) is read as unbounded, as the walk and the count read it, whatever
+    # its place among the others: `max` and `min` both depend on the order where a NaN is among the numbers
+    radii = [
+        _LONGEST_DISTANCE_IN_KM if math.isnan(radius) else radius
+        for radius in (
+            options.geo_station_distance_for(parameter.name, parameter.dataset.resolution.name)
+            for parameter in request.parameters
+            if isinstance(parameter, ParameterModel)
+        )
+    ]
+    return min(max(radii), _LONGEST_DISTANCE_IN_KM)
 
 
 def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: StationsResult) -> StationsResult:

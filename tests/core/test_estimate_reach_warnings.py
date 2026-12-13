@@ -1272,3 +1272,13 @@ def test_a_nan_radius_is_not_taken_for_a_distance_the_caller_gave(
     result = _estimate(estimate, POINT, TEMPERATURE, options=options)
 
     assert not result.df.is_empty()
+
+
+def test_a_nan_radius_after_another_does_not_cut_the_ranking_to_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`max(40, nan)` is 40: the NaN radius is unbounded wherever it stands, so the station 64 km away is ranked."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m", "precipitation_amount"))
+    options = Options(geo_station_distance={"precipitation_amount": math.nan})
+
+    result = _estimate("summarize", POINT, TEMPERATURE, PRECIPITATION, options=options)
+
+    assert result.df.get_column("parameter").unique().to_list() == ["precipitation_amount"]
