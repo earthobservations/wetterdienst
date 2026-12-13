@@ -53,11 +53,12 @@ def _serve(
     runs: dict[str, tuple[dt.datetime, int]],
     *,
     value: Callable[[int], float] = lambda hour: 280.0 + hour / 10,
+    wind_hours: int | None = None,
 ) -> None:
     """Serve MOSMIX-L from memory: for each station id the first stamp and the number of hourly rows of its run.
 
     The readings are in kelvin, as MOSMIX writes them, and a function of the hour of the run, so that a test knows which
-    rows an option must choose.
+    rows an option must choose. `wind_hours` gives the wind speed fewer hours than the run, which are all in the past.
     """
     ids = list(runs)
     stations = pl.DataFrame(
@@ -92,7 +93,7 @@ def _serve(
                 }
                 for parameter in parameter_or_dataset
                 if parameter.name in {"temperature_air_2m", "wind_speed"}
-                for hour in range(hours)
+                for hour in range(wind_hours if parameter.name == "wind_speed" and wind_hours else hours)
             ],
             schema_overrides={"timestamp": pl.Datetime("us", "UTC")},
             orient="row",
@@ -234,6 +235,20 @@ def test_the_wide_shape_counts_the_rows_it_leaves_out_as_the_answer_does(monkeyp
     note = _warnings(answer)["forecast-from-now"]
     assert "the 4 earlier timestamps (4 rows)" in note
     assert "none is returned" not in note
+
+
+def test_a_wide_answer_keeps_the_columns_of_a_parameter_with_no_hour_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The wind speed of the run is all before now: its columns stay, null, as they did when the cut came last."""
+    _serve(monkeypatch, {"10488": (_RUN_START, 40)}, wind_hours=3)
+
+    answer = _ask(parameters=f"{_PARAMETER},hourly/large/wind_speed", shape="wide", max_rows=3)
+
+    assert len(answer["values"]) == 3
+    for row in answer["values"]:
+        assert row["temperature_air_2m"] is not None
+        assert row["wind_speed"] is None
+        assert "wind_speed_quality_flags" in row
+    assert "the 4 earlier timestamps (4 rows)" in _warnings(answer)["forecast-from-now"]
 
 
 def test_the_note_is_the_same_without_a_row_option(monkeypatch: pytest.MonkeyPatch) -> None:
