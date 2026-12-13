@@ -993,9 +993,9 @@ def test_a_day_the_next_release_completes_is_told_by_its_event_not_as_today_or_a
     assert warning["stations"] == ["A", "B"]
     assert "at 2 of the 3 stations it read." in message
     assert (
-        "3 values at 2 stations (A, B) were of a window that had not closed in the source yet and are left out: the "
-        f"rest of them comes with {release}, and until then the source holds only part of them, which is no value of "
-        "the window. They are not missing for good: ask again once it is out."
+        "3 values at 2 stations (A, B) were of a window that had not closed in the source yet and are left out: "
+        f"what is missing of them comes with {release}, and until then the source does not hold all of them, which "
+        "is no value of the window. They are not missing for good: ask again once it is out."
     ) in message
     for wrong in ("today", "this month", "Dates for which", "may still change"):
         assert wrong not in message

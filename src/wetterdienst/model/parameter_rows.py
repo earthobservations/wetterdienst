@@ -505,8 +505,8 @@ class ParameterRows:
         still change. A value left out is not missing at the source, and a value returned is marked in its
         `quality_flags`. One warning for each parameter, with the stations (the first ten) and the values counted at
         each, and the time the earliest of the windows closes (UTC). A window that no clock closes (`completed_by`: the
-        Met Office's day that the next release completes) says what completes it instead of a time, and that what is
-        there is half of it.
+        Met Office's day that the next release completes) says what completes it instead of a time, and that the source
+        does not hold all of it (half of it, or none).
         """
         for parameter, stations in self._open.items():
             listed = list(stations)[:MAX_STATIONS_LISTED]
@@ -519,8 +519,8 @@ class ParameterRows:
                 message = (
                     f"{total} {'value' if one else 'values'} of {parameter} ({counts}{more}) "
                     f"{'is' if one else 'are'} left out of the answer: the window had not closed in the source when "
-                    f"the request was served, and the rest of it comes with {completed_by}. Until then the source "
-                    f"holds only part of {'it' if one else 'them'}, which is no value of the window. "
+                    f"the request was served, and what is missing of it comes with {completed_by}. Until then the "
+                    f"source does not hold all of {'it' if one else 'them'}, which is no value of the window. "
                     f"{'It is' if one else 'They are'} not missing for good: ask again once it is out."
                 )
                 warn_response(log, WINDOW_NOT_CLOSED, message, parameter=parameter, stations=listed)
@@ -921,9 +921,9 @@ class EstimateLeftOut:
             one = total == 1
             sentences.append(
                 f"{total} {'value' if one else 'values'} at {self._count(stations)} {'was' if one else 'were'} of a "
-                f"window that had not closed in the source yet and {'is' if one else 'are'} left out: the rest of "
-                f"{'it' if one else 'them'} comes with {event}, and until then the source holds only part of "
-                f"{'it' if one else 'them'}, which is no value of the window. "
+                f"window that had not closed in the source yet and {'is' if one else 'are'} left out: what is "
+                f"missing of {'it' if one else 'them'} comes with {event}, and until then the source does not hold "
+                f"all of {'it' if one else 'them'}, which is no value of the window. "
                 f"{'It is' if one else 'They are'} not missing for good: ask again once it is out."
             )
         return sentences
