@@ -77,7 +77,7 @@ from wetterdienst.util.url import redact_password
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+    from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.row_selection import RowOptions
@@ -448,6 +448,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: sets; None for no limit. A walk whose choice stays in a station (a `filter`, a `sort`, a `first` by station) is
     #: stopped with `RowsOverLimitError` when it has held more
     _held_rows_limit: int | None = field(default=None, init=False, repr=False, compare=False)
+    #: a cut a caller makes of each station's rows once the station counts and before the options choose among them,
+    #: so that what `filter`, `sort`, `first` and `max_rows` search, count and return is what is left (the rows of
+    #: a forecast before now, which an MCP tool leaves out, GH-4767); None for none. The window of the request is
+    #: no substitute: a start without an end is no window, and it would be the answer's `search.window`
+    _cut_station_rows: Callable[[pl.DataFrame], pl.DataFrame] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
     #: the stations the walk in hand read, those without a value included (`Searched.stations_read`)
     _stations_read: int = field(default=0, init=False, repr=False, compare=False)
     #: the ids of the stations the walk in hand reads where the window cuts its selection, None where it cuts none
@@ -739,6 +746,10 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._tell_missing_value_markers(station_id, df_station_meta)
             if hpm is not None:
                 df = self._humanize(df=df, humanized_parameters_mapping=hpm)
+            if self._cut_station_rows is not None:
+                # after the station counts (it read rows, a rank slot is spent, `skip_empty` judged it): the rows the
+                # caller leaves out are no row of the answer, so they are neither searched nor chosen (GH-4767)
+                df = self._cut_station_rows(df)
             # what the selection searches, as the answer names it, counted before it chooses
             searched = (
                 self._searched_of(df, stamped_on_the_day=statistics is not None)

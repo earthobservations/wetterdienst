@@ -13,7 +13,8 @@ hours before the future ones.
 So a tool's `values` request for a forecast network leaves out the rows stamped before the current period of their
 resolution, in UTC, and says so in a warning of the `metadata` block (`forecast-from-now`) that names the `timestamp`
 window of the earlier part. The cut is made before the budget, so the note is in what the budget counts and its
-characters go to future hours.
+characters go to future hours. It is made before the row options too (`filter`, `sort`, `first`, `max_rows`,
+`ForecastCut`): they choose among the hours that are left, and what `metadata.search` counts is those hours (GH-4767).
 
 The start of "now" by the resolution of the row: the current hour for an hourly forecast and for anything finer or
 subdaily (a reading of an hour stamped at the start of the hour is the current one, and so is the one stamped now), the
@@ -168,43 +169,89 @@ def _note(
     return f"{text} For them, ask again by resolution, {windows}."
 
 
+class ForecastCut:
+    """The cut of a forecast to now, made on each station's rows before the options choose among them (GH-4767).
+
+    `filter`, `sort`, `first` and `max_rows` choose rows, and the report of what was searched counts them, so the
+    hours before now must be gone before they run: an answer cut afterwards has lost rows the selection picked and
+    never chose again (`max_rows=3` answered no row for a run that began four hours ago), and its `search` and
+    `rows-capped` counted rows the answer does not have. The walk of `TimeseriesValues` calls the cut with the rows of
+    each station (`get_values(cut_rows=...)`); what it left out is added up across the stations and told once, by
+    `finish`, in the one warning the answer has always carried.
+
+    `floor` is where the cut stops looking: a row stamped before it is kept (the days before today of a day window).
+    A row has its `resolution` in every shape the core hands out; a frame without the column is read as hourly.
+    """
+
+    def __init__(self, floor: dt.datetime | None = None) -> None:
+        """Pin the clock: every station is cut by the same now."""
+        self.floor = floor
+        self._now = _now()
+        self._periods: dict[str, tuple[str, dt.datetime]] = {}
+        #: for each resolution, the stamps and the number of rows left out
+        self._gone: dict[str, tuple[set[dt.datetime], int]] = {}
+        #: the rows that stay, before any option chooses among them: the answer starts at now if there are some
+        self._kept = 0
+
+    def __call__(self, df: pl.DataFrame) -> pl.DataFrame:
+        """Give the rows of one station without those stamped before now, and count what was left out."""
+        if df.is_empty() or "timestamp" not in df.columns:
+            return df
+        has_resolution = "resolution" in df.columns
+        resolutions = df.get_column("resolution").unique().to_list() if has_resolution else [Resolution.HOURLY.value]
+        for resolution in resolutions:
+            self._periods.setdefault(str(resolution), _start_of(str(resolution), self._now))
+        starts = {str(resolution): self._periods[str(resolution)][1] for resolution in resolutions}
+        timestamp = pl.col("timestamp")
+        if has_resolution:
+            before = timestamp < pl.col("resolution").cast(pl.String).replace_strict(
+                starts, return_dtype=pl.Datetime("us", "UTC")
+            )
+        else:
+            before = timestamp < pl.lit(starts[Resolution.HOURLY.value], dtype=pl.Datetime("us", "UTC"))
+        if self.floor is not None:
+            before &= timestamp >= pl.lit(self.floor, dtype=pl.Datetime("us", "UTC"))
+        before = before.fill_null(value=False)
+        gone = df.filter(before)
+        if gone.is_empty():
+            self._kept += df.height
+            return df
+        kept = df.filter(~before)
+        self._kept += kept.height
+        if has_resolution:
+            frames = {
+                str(resolution): frame for (resolution,), frame in gone.partition_by("resolution", as_dict=True).items()
+            }
+        else:
+            frames = {Resolution.HOURLY.value: gone}
+        for resolution, frame in frames.items():
+            stamps, rows = self._gone.get(resolution, (set(), 0))
+            self._gone[resolution] = (
+                stamps | set(frame.get_column("timestamp").unique().to_list()),
+                rows + frame.height,
+            )
+        return kept
+
+    def finish(self, result: ValuesResult) -> ValuesResult:
+        """Say what the cut left out, in a warning of the answer, and give the result as the walk made it.
+
+        No warning where no row was before now. Without rows left, whatever the options then chose, the result has no
+        `data_updated_at` (one of no rows is of no file), as for any cut that leaves none.
+        """
+        if not self._gone:
+            return result
+        left_out = {resolution: (sorted(stamps), rows) for resolution, (stamps, rows) in self._gone.items()}
+        record_response_warning(FORECAST_FROM_NOW, _note(self._periods, left_out, left=self._kept))
+        return replace(result, data_updated_at=None) if self._kept == 0 else result
+
+
 def forecast_from_now(result: ValuesResult, *, floor: dt.datetime | None = None) -> ValuesResult:
     """Give the result of a forecast without the rows stamped before now, and say so in a warning of the answer.
 
-    `floor` is where the cut stops looking: a row stamped before it is kept (the days before today of a day window).
-    The result as it is where no row is before now, which is no warning. Without rows left, the result has no
-    `data_updated_at` (one of no rows is of no file), as for any cut that leaves none. A row has its `resolution`
-    in every shape the core hands out; a frame without the column is read as hourly.
+    The cut of a result already made, with no option that chose among its rows (`ForecastCut` is for the walk, which
+    cuts before them). The result as it is where no row is before now, which is no warning.
     """
-    df = result.df
-    if df.is_empty() or "timestamp" not in df.columns:
+    if result.df.is_empty() or "timestamp" not in result.df.columns:
         return result
-    now = _now()
-    has_resolution = "resolution" in df.columns
-    resolutions = df.get_column("resolution").unique().to_list() if has_resolution else [Resolution.HOURLY.value]
-    periods = {str(resolution): _start_of(str(resolution), now) for resolution in resolutions}
-    starts = {resolution: start for resolution, (_, start) in periods.items()}
-    timestamp = pl.col("timestamp")
-    if has_resolution:
-        before = timestamp < pl.col("resolution").cast(pl.String).replace_strict(
-            starts, return_dtype=pl.Datetime("us", "UTC")
-        )
-    else:
-        before = timestamp < pl.lit(starts[Resolution.HOURLY.value], dtype=pl.Datetime("us", "UTC"))
-    if floor is not None:
-        before &= timestamp >= pl.lit(floor, dtype=pl.Datetime("us", "UTC"))
-    before = before.fill_null(value=False)
-    gone = df.filter(before)
-    if gone.is_empty():
-        return result
-    kept = df.filter(~before)
-    if has_resolution:
-        left_out = {
-            str(resolution): (frame.get_column("timestamp").unique().sort().to_list(), frame.height)
-            for (resolution,), frame in gone.partition_by("resolution", as_dict=True).items()
-        }
-    else:
-        left_out = {Resolution.HOURLY.value: (gone.get_column("timestamp").unique().sort().to_list(), gone.height)}
-    record_response_warning(FORECAST_FROM_NOW, _note(periods, left_out, left=kept.height))
-    cut = replace(result, df=kept)
-    return replace(cut, data_updated_at=None) if kept.is_empty() else cut
+    cut = ForecastCut(floor)
+    return cut.finish(replace(result, df=cut(result.df)))

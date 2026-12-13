@@ -23,7 +23,7 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.ui.test_mcp_budget import _client_sees, _stub_values, _values_of
+from tests.ui.test_mcp_budget import _client_sees, _values_of
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from tests.ui.test_restapi import _values_result_of_shape
 from wetterdienst.ui import forecast_start, restapi
@@ -64,6 +64,16 @@ def _pinned_clock(monkeypatch: pytest.MonkeyPatch) -> None:
         return abs(first - _CLOCK) <= abs(last - _CLOCK)
 
     monkeypatch.setattr("wetterdienst.ui.budget._start_is_nearer_now", nearer)
+
+
+def _stub_values(monkeypatch: pytest.MonkeyPatch, result: ValuesResult) -> None:
+    """Serve `result` as the reader does: its rows go through the cut the request hands over, as each station's do."""
+
+    def get_values(**kwargs: Any) -> ValuesResult:  # noqa: ANN401
+        cut_rows = kwargs.get("cut_rows")
+        return result if cut_rows is None else replace(result, df=cut_rows(result.df))
+
+    monkeypatch.setattr(restapi, "get_values", get_values)
 
 
 def _tool_client() -> TestClient:

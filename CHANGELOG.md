@@ -24,6 +24,12 @@ Types of changes:
 
 ### Fixed
 
+- An MCP tool's forecast now starts at now before `filter`, `sort`, `first` and `max_rows` choose
+  the rows: `max_rows=3` or `sort=timestamp&first=3` for a run that began hours ago answered no row
+  (the rows chosen were then cut as past), `filter` with `max_rows` and `sort=-value&first=N` lost
+  rows to the cut, and `metadata.search` and `rows-capped` counted hours the answer does not have.
+  The rows chosen are among the hours from now on; a selection that matches none of them no longer
+  says the forecast ended; the `forecast-from-now` note is unchanged (GH-4767)
 - An MCP tool's `values` answer that the size budget cut now counts `metadata.search.totals.returned`
   (and `returned` of each series, and the compact `search_totals` line) as the rows it returns, not
   the rows before the cut: it said every matched row was returned next to `counts.rows` and the

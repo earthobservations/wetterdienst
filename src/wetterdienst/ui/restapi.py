@@ -2797,14 +2797,20 @@ def values(
 
     if _is_streamed(request, http_request):
         return _stream_values(api, request, settings, options, limits)
-    values_ = _values(api=api, request=request, settings=settings, options=options, limits=limits)
     tool = is_tool_request(http_request.scope)
+    # a forecast without a window, or with one of days around now, starts at now: the hours before are cut from each
+    # station's rows before the row options choose among them, and before the budget counts (GH-4025, GH-4767)
+    from_now = (
+        forecast_start.ForecastCut(floor=forecast_start.lower_bound(request))
+        if (tool and forecast_start.applies(api, request))
+        else None
+    )
+    values_ = _values(api=api, request=request, settings=settings, options=options, limits=limits, cut_rows=from_now)
     if tool and values_.search is not None:
         # an assistant reads the report inside the budget of its answer: the first series, the totals of all
         values_ = replace(values_, search=replace(values_.search, listed=MAX_TOOL_SERIES))
-    if tool and forecast_start.applies(api, request):
-        # a forecast without a window, or with one of days around now, starts at now, before the budget counts (GH-4025)
-        values_ = forecast_start.forecast_from_now(values_, floor=forecast_start.lower_bound(request))
+    if from_now is not None:
+        values_ = from_now.finish(values_)
 
     metadata = response_metadata(values_, request)
     content = render(values_, request, ValuesSettings, options, max_side=_MAX_IMAGE_SIDE, metadata=metadata)
@@ -3257,6 +3263,7 @@ def _values(
     settings: Settings,
     options: Options,
     limits: Limits,
+    cut_rows: Callable[[pl.DataFrame], pl.DataFrame] | None = None,
 ) -> ValuesResult:
     """Collect values, telling the caller which failures are theirs to fix.
 
@@ -3283,6 +3290,7 @@ def _values(
                     stations_, limits, streamed=False, chooses=chooses, holds=holds, one_body=True
                 ),
                 held_rows_limit=limits.max_rows if chooses else None,
+                cut_rows=cut_rows,
             )
         if chooses:
             # read under the stream limit, so that a record can be searched; sent under the limit of one body
