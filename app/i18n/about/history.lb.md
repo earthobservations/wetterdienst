@@ -16,6 +16,6 @@ Eng Statioun verännert sech an hirem Liewen, an den Historique ass dat, wat den
 
 Haut publizéiert just d'Observatiounsnetzwierk vum DWD een. Eng Ufro fir en anert Netzwierk gëtt als net implementéiert beäntwert.
 
-### Kann ech déiselwecht Daten aus Code liesen?
+### Kann ech déi selwecht Daten aus Code liesen?
 
 Jo. D'Säit freet d'REST API dernach, als `GET /api/history`; kuck [Statiounshistorique](/docs/usage/station_history).

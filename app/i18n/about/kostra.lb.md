@@ -4,7 +4,7 @@ D'Wäerter sinn déi vu KOSTRA-DWD, der statistescher Auswäertung vun de laange
 
 ## Beispill
 
-Zu Berlin (52.52 N, 13.40 E) ass [de 60-Minutte-Reen, deen all 100 Joer erëmkënnt](/kostra?lat=52.52&lon=13.4), a KOSTRA-DWD-2020 48,9 mm, dat sinn 135,8 l/(s·ha) bei enger Toleranz vu 25 %. Dat méi alt 2010R gëtt fir deeselwechte Punkt 55,1 mm un.
+Zu Berlin (52.52 N, 13.40 E) ass [de 60-Minutte-Reen, deen all 100 Joer erëmkënnt](/kostra?lat=52.52&lon=13.4), a KOSTRA-DWD-2020 48,9 mm, dat sinn 135,8 l/(s·ha) bei enger Toleranz vu 25 %. Dat méi alt 2010R gëtt fir dee selwechte Punkt 55,1 mm un.
 
 ## Froen
 
@@ -14,7 +14,7 @@ Näischt vu béiden. D'Wäerter si Schätzunge vum DWD fir d'Rasterzell, déi de
 
 ### Wéi eng Versioun benotzen ech?
 
-2020, ausser e Plang, eng Norm oder eng Genehmegung nennt 2010R. Déi zwou sinn ënnerschiddlech Statistike vun ënnerschiddlechen Daten, dofir huet deeselwechte Punkt an hinne verschidde Wäerter.
+2020, ausser e Plang, eng Norm oder eng Genehmegung nennt 2010R. Déi zwou sinn ënnerschiddlech Statistike vun ënnerschiddlechen Daten, dofir huet dee selwechte Punkt an hinne verschidde Wäerter.
 
 ### Firwat gëtt et näischt fir mäi Punkt?
 
@@ -22,4 +22,4 @@ D'Raster vum DWD deckt Däitschland an e Rand vun ongeféier 10 km drëms of a g
 
 ### Wat sinn d'Reenhéicht an d'Intensitéit?
 
-D'Reenhéicht ass de Reen, dee während der Dauer fält, a mm (1 mm ass 1 Liter pro Quadratmeter). D'Intensitéit ass deeselwechte Reen als Rate, a Liter pro Sekonn an Hektar. Bei KOSTRA-DWD-2020 gëtt den DWD bei all Wäert eng Toleranz a Prozent un, déi d'Tabell drënner weist; déi eeler 2010R gëtt just d'Reenhéicht un, dofir gëtt hir Intensitéit ofgeleet a keng Toleranz gewisen.
+D'Reenhéicht ass de Reen, dee während der Dauer fält, a mm (1 mm ass 1 Liter pro Quadratmeter). D'Intensitéit ass dee selwechte Reen als Rate, a Liter pro Sekonn an Hektar. Bei KOSTRA-DWD-2020 gëtt den DWD bei all Wäert eng Toleranz a Prozent un, déi d'Tabell drënner weist; déi eeler 2010R gëtt just d'Reenhéicht un, dofir gëtt hir Intensitéit ofgeleet a keng Toleranz gewisen.

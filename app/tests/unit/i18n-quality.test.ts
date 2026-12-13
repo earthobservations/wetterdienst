@@ -590,12 +590,12 @@ describe('text copied from en or de', () => {
     ['de-hh', 'UI text', 0.22],
     ['de-hh', 'glossary label', 0.25],
     ['lb', 'UI text', 0.17],
-    ['lb', 'glossary label', 0.25],
+    ['lb', 'glossary label', 0.03],
   ] as const)('keeps %s from turning into a copy of de: at most %d of its %s', (locale, kind, ceiling) => {
     // Hamburgisch is a deliberate dialect locale, written in Low German throughout, the UI text as well
     // as the glossary (GH-2969), not German with another name; Luxembourgish is not German either
     // (GH-2970). What the two still share with German is units, names and international words, 19 % of
-    // the de-hh UI text and 14 % of the lb text today: the ceilings sit just above, so that a catalog
+    // the de-hh UI text and 14 % of the lb text today (2 % of the lb glossary since GH-4751): the ceilings sit just above, so that a catalog
     // that slides back into the German text fails, and are to be lowered, never raised, to follow it.
     const catalogs = kind === 'UI text' ? ui : glossary
     const keys = Object.keys(catalogs.de!)
