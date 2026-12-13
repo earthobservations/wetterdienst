@@ -1,4 +1,4 @@
-D'Ufro-Säit féiert SQL iwwer d'Daten vun allen Ubidder aus, an dengem Browser, mat DuckDB. Schreif e `SELECT` iwwer Tabelle mat den Nimm `wetterdienst`, dann den Ubidder, d'Netzwierk an d'Tabell: `wetterdienst.dwd.observation.stations` sinn d'Statioune vun engem Netzwierk, a `wetterdienst.dwd.observation.daily.climate_summary` ass en Datesaz mat enger Kolonn fir all Parameter. Hänk `.long` un fir eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen. D'Zäite sinn an UTC.
+D'Ufro-Säit féiert SQL iwwer d'Date vun allen Ubidder aus, an dengem Browser, mat DuckDB. Schreif e `SELECT` iwwer Tabelle mat den Nimm `wetterdienst`, dann den Ubidder, d'Netzwierk an d'Tabell: `wetterdienst.dwd.observation.stations` sinn d'Statioune vun engem Netzwierk, a `wetterdienst.dwd.observation.daily.climate_summary` ass en Datesaz mat enger Kolonn fir all Parameter. Hänk `.long` u fir eng Zeil fir all Wäert, mat senge Qualitéitsmarkéierungen. D'Zäite sinn an UTC.
 
 D'Säit liest aus der Ufro, wéi eng Statiounen, Parameter an Datumer si nennt, freet de Server genee dorno mat deene selwechten Ufroe wéi den Explorer a féiert de Rescht (Joins, Gruppen, Berechnungen) am Browser aus. D'Resultat ass eng Tabell, en Diagramm oder d'Statistik vu senge Kolonnen an et léisst sech als CSV eroflueden.
 
@@ -25,7 +25,7 @@ Eng Ufro muss soen, wéi eng Statioune si wëll, mat hirer Kennung, hirem Numm, 
 
 ### Gëtt mäi SQL un de Server geschéckt?
 
-Nee. Geschéckt ginn just d'Ufroe vum Plang: wéi eng Statiounen, Parameter an Datumer d'Ufro nennt.
+Nee. Geschéckt gi just d'Ufroe vum Plang: wéi eng Statiounen, Parameter an Datumer d'Ufro nennt.
 
 ### Wat kann d'Ufro net?
 

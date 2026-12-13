@@ -198,8 +198,8 @@ another window under the parameter's name), or, at `metoffice/observation`, a da
 `temperature_air_max_2m` or `temperature_air_min_2m` for which the source has only one of the two 12 hour windows; the
 values of a day, month or year that has not closed yet are left out (`metno/frost` and
 `dmi/observation` serve them unmarked, and an estimate cannot carry the `completeness:Incomplete` mark that `values`
-puts on a partial month or year), as is the Met Office's 1 January after the last MIDAS Open release, whose other
-12 hour window the next release brings; or a hard [plausibility check](../data/plausibility.md) rejects a value, which the estimate then
+puts on a partial month or year), as is the Met Office's 1 January after the last MIDAS Open release, whose rest
+the next release brings; or a hard [plausibility check](../data/plausibility.md) rejects a value, which the estimate then
 does not use (a value a soft check flags is left out in every mode and is not told). None is a station without a
 reading, and the estimate is made from the other stations and the other values all the same. The answer says so once,
 with a `source-data-left-out` warning: how many of the stations read were affected, by which cause, and the first ten

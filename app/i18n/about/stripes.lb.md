@@ -14,7 +14,7 @@ E Joer ouni Wäert bleift eidel. Bei enger Statioun vu GHCN daily zielt e Mount 
 
 ### Wéi eng Temperatur benotzen d'Sträife vu GHCN daily?
 
-D'Temperatur vun engem Dag ass d'Mëtt aus Héchst- a Minimumwert, kee 24-Stonne-Duerchschnëtt, a si gëtt fir all Dag vun der Rei benotzt: Fir d'Anomalien zielt eng konstant Method méi wéi d'Genauegkeet vum eenzelen Dag, well e konstante Feeler sech géint de Referenzwäert vun der Statioun ausgläicht, während e Methodewiessel als falsche Sprong ze gesinn wier. Nëmmen eng Statioun ouni Dag mat béide Wäerter benotzt den Deeschduerchschnëtt (TAVG).
+D'Temperatur vun engem Dag ass d'Mëtt aus Héchst- a Minimumwert, kee 24-Stonnen-Duerchschnëtt, a si gëtt fir all Dag vun der Rei benotzt: Fir d'Anomalien zielt eng konstant Method méi wéi d'Genauegkeet vum eenzelen Dag, well e konstante Feeler sech géint de Referenzwäert vun der Statioun ausgläicht, während e Methodewiessel als falsche Sprong ze gesi wier. Nëmmen eng Statioun ouni Dag mat béide Wäerter benotzt den Deeschduerchschnëtt (TAVG).
 
 ### Kann ech d'Sträife vun enger Statioun an enger README oder op enger Websäit weisen?
 
@@ -22,8 +22,8 @@ Jo, als Bild: `/stripes.svg?station=02290`. Kuck [Abannen](/docs/web-app/embeddi
 
 ### Wéi ginn d'Faarwe gewielt?
 
-Den Duerchschnëtt vun 1971–2000 ass d'Mëtt vun der Skala, déi ±2,6 Standardofwäichungen (berechent aus 1901–2000) a 16 Faarwen ëmfaasst, eng fir all 0,325 Standardofwäichungen (Method vum Ed Hawkins). Huet eng Statioun an enger vun dëse Perioden ze wéineg Joren, gëtt hiren Duerchschnëtt oder hir Standardofwäichung amplaz aus hirer ganzer Rei geholl, wat d'Zeil ënner dem Diagramm seet. D'Faarwe ginn aus der ganzer Rei vun der Statioun berechent, net aus de gewisene Joren; e Joer behält also seng Faarf, wat fir Joren och gewise ginn. An der Tabell fasst d'Klass déi 16 Faarwe vun der Skala, eng fir all 0,325 Standardofwäichungen, a fënnef Gruppen zesummen, vu vill méi kéel bis vill méi waarm (beim Nidderschlag vu vill méi dréchen bis vill méi naass). D'Ofwäichung ass den Ofstand vum Duerchschnëtt an der Eenheet vum Wäert.
+Den Duerchschnëtt vun 1971–2000 ass d'Mëtt vun der Skala, déi ±2,6 Standardofwäichungen (berechent aus 1901–2000) a 16 Faarwen ëmfaasst, eng fir all 0,325 Standardofwäichungen (Method vum Ed Hawkins). Huet eng Statioun an enger vun dëse Perioden ze wéineg Joren, gëtt hiren Duerchschnëtt oder hir Standardofwäichung amplaz aus hirer ganzer Rei geholl, wat d'Zeil ënner dem Diagramm seet. D'Faarwe ginn aus der ganzer Rei vun der Statioun berechent, net aus de gewisene Joren; e Joer behält also seng Faarf, wat fir Joren och gewise ginn. An der Tabell fasst d'Klass déi 16 Faarwe vun der Skala, eng fir all 0,325 Standardofwäichungen, a fënnef Gruppen zesummen, vu vill méi kéel bis vill méi waarm (beim Nidderschlag vu vill méi dréche bis vill méi naass). D'Ofwäichung ass den Ofstand vum Duerchschnëtt an der Eenheet vum Wäert.
 
 ### Wat weisen d'Balken an d'Tabell?
 
-Balken zeechnen déiselwecht Joren als Balken: D'Héicht vun all Balken ass d'Ofwäichung vum Joer vum Duerchschnëtt vun der Referenzperiod, an der Faarf vu sengem Sträif. Balken mat Skala setzt eng Achs fir dës Ofwäichung an der Eenheet vun de Wäerter derbäi, an eng Joresachs. Tabell lëscht all Joer mat Wäert, Ofwäichung a Klass op a gëtt als CSV-Datei gespäichert.
+Balken zeechnen déiselwecht Joren als Balken: D'Héicht vun all Balken ass d'Ofwäichung vum Joer vum Duerchschnëtt vun der Referenzperiod, an der Faarf vu sengem Sträif. Balke mat Skala setzt eng Achs fir dës Ofwäichung an der Eenheet vun de Wäerter derbäi, an eng Joresachs. Tabell lëscht all Joer mat Wäert, Ofwäichung a Klass op a gëtt als CSV-Datei gespäichert.

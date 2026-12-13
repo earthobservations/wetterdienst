@@ -362,6 +362,146 @@ def test_1_january_of_a_year_no_release_will_bring_stays_a_half_window(monkeypat
     assert all("on 1 date that the answer leaves out (00001 1)" in w["message"] for w in told)
 
 
+_NEW_YEAR_24_HOUR_FILES = {
+    2000: _badc(
+        _TEMPERATURE_HEADER,
+        "2000-12-30 09:00:00,24,DLY3208,2.0,6,0.2,6\n2000-12-31 09:00:00,24,DLY3208,3.0,6,0.3,6\n",
+    ),
+}
+_NEW_YEAR_NA_FILES = {
+    2000: _badc(
+        _TEMPERATURE_HEADER + ",min_grss_temp,min_grss_temp_q",
+        "2000-12-30 21:00:00,12,NCM,2.0,6,0.2,6,NA,NA\n"
+        "2000-12-31 09:00:00,12,NCM,3.0,6,0.3,6,-0.4,6\n"
+        "2000-12-31 21:00:00,12,NCM,NA,NA,NA,NA,NA,NA\n",
+    ),
+}
+_GRASS_MINIMUM = ("daily", "temperature", "temperature_air_min_0_05m")
+
+
+def _told_awaiting_release(release: str = "200107") -> list[dict]:
+    """Return the `window-not-closed` warnings of the answer, held to name the next release and the version read."""
+    told = [w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED]
+    for warning in told:
+        assert warning["stations"] == ["00001"]
+        message = warning["message"]
+        assert f"1 value of {warning['parameter']} (00001 1) is left out of the answer" in message
+        assert "comes with the next MIDAS Open release" in message
+        assert release in message
+        assert "UTC" not in message
+    return told
+
+
+def test_1_january_of_a_24_hour_station_after_the_last_release_is_a_window_that_has_not_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 24 hour station has no row of 1 January at all: its row ending 09:00 is in the next release's file (GH-4741).
+
+    The day is simply absent from the rows, so it is told in the answer as the other stations' is, with the next
+    release, and is neither a half window nor a station or parameter without rows.
+    """
+    begin_response()
+    df = _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_24_HOUR_FILES,
+        version="200107",
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2000, 12, 30, tzinfo=_UTC),
+    )
+
+    assert df["timestamp"].unique().sort().to_list() == [_day(2000, 12, 30), _day(2000, 12, 31)]
+    assert sorted(w["parameter"] for w in _told_awaiting_release()) == [
+        "daily/temperature/temperature_air_max_2m",
+        "daily/temperature/temperature_air_min_2m",
+    ]
+    told = {w["code"] for w in recorded_warnings()}
+    assert told.isdisjoint({OTHER_WINDOW_LEFT_OUT, PARAMETER_WITHOUT_ROWS, STATION_WITHOUT_ROWS})
+
+
+def test_a_window_of_1_january_alone_of_a_24_hour_station_is_told_not_without_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A window of nothing but the day the next release brings has an empty answer that says why (GH-4741)."""
+    begin_response()
+    df = _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_24_HOUR_FILES,
+        version="200107",
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+    )
+
+    assert df.is_empty()
+    assert len(_told_awaiting_release()) == 2
+    assert {PARAMETER_WITHOUT_ROWS, STATION_WITHOUT_ROWS}.isdisjoint({w["code"] for w in recorded_warnings()})
+
+
+def test_a_24_hour_station_that_stopped_before_the_end_of_the_release_waits_for_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A last row that is not of 31 December of the release's year is no day the next release brings (GH-4741)."""
+    begin_response()
+    _daily_temperature(
+        monkeypatch,
+        {2000: _badc(_TEMPERATURE_HEADER, "2000-12-30 09:00:00,24,DLY3208,2.0,6,0.2,6\n")},
+        version="200107",
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2000, 12, 30, tzinfo=_UTC),
+    )
+
+    assert [w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED] == []
+
+
+def test_the_na_evening_row_of_the_grass_minimum_is_a_window_that_has_not_closed_not_a_parameter_without_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The `NA` of the row ending 21:00 on 31 December is the grass minimum's 1 January, which the next release brings.
+
+    The grass minimum of a 12 hour station is its night row alone and its evening row is always an `NA`; that `NA` was
+    kept as a day with no value, which the answer then dropped, so a window of 1 January alone was told as
+    `parameter-without-rows`, as if the source held no values of the parameter (GH-4741).
+    """
+    begin_response()
+    df = _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_NA_FILES,
+        version="200107",
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        parameters=[_GRASS_MINIMUM],
+        drop_nulls=False,
+    )
+
+    assert df.is_empty()
+    told = _told_awaiting_release()
+    assert [w["parameter"] for w in told] == ["daily/temperature/temperature_air_min_0_05m"]
+    assert {PARAMETER_WITHOUT_ROWS, STATION_WITHOUT_ROWS}.isdisjoint({w["code"] for w in recorded_warnings()})
+
+
+def test_the_na_evening_row_of_an_air_temperature_is_not_a_window_the_next_release_completes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With an `NA` evening the next release brings a night row that meets it: no value of the day, ever (GH-4741).
+
+    The day stays the null with its text that `climatological_days` made of it, and is not told as waiting.
+    """
+    begin_response()
+    df = _daily_temperature(
+        monkeypatch,
+        _NEW_YEAR_NA_FILES,
+        version="200107",
+        end=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        start=dt.datetime(2001, 1, 1, tzinfo=_UTC),
+        drop_nulls=False,
+    )
+
+    assert df.select("parameter", "timestamp", "value").sort("parameter").rows() == [
+        ("temperature_air_max_2m", _day(2001, 1, 1), None),
+        ("temperature_air_min_2m", _day(2001, 1, 1), None),
+    ]
+    assert [w for w in recorded_warnings() if w["code"] == WINDOW_NOT_CLOSED] == []
+
+
 def test_a_24_hour_station_and_a_mixed_day_are_the_24_hour_row(monkeypatch: pytest.MonkeyPatch) -> None:
     """A 24 hour station's row ending 09:00 is its day as given; a day with both kinds of row is the 24 hour row.
 

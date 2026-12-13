@@ -254,7 +254,7 @@ def test_a_window_an_event_completes_is_told_with_the_event_and_no_time() -> Non
     assert warning["stations"] == ["00001", "00002"]
     message = warning["message"]
     assert f"3 values of {NAME} (00001 1, 00002 2) are left out of the answer" in message
-    assert f"the rest of it comes with {RELEASE}" in message
+    assert f"what is missing of it comes with {RELEASE}" in message
     assert "which is no value of the window" in message
     assert "not missing for good: ask again once it is out" in message
     assert "UTC" not in message
