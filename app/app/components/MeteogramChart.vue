@@ -267,11 +267,14 @@ const readout = computed(() => {
 const rowsEl = ref<HTMLElement | null>(null)
 const { height: readoutHeight } = useElementSize(readoutEl, { width: 0, height: 0 }, { box: 'border-box' })
 const rowsGridEl = ref<HTMLElement | null>(null)
+// whether the rows are higher than their box, and whether they are a stop of the keys: they are while they scroll, and while they hold the focus
+const rowsOverflow = ref(false)
 const rowsScroll = ref(false)
 function measureRows() {
   const el = rowsEl.value
+  rowsOverflow.value = !!el && el.scrollHeight > el.clientHeight + 1
   // the box that holds the focus stays a stop of the keys (a tabindex taken from under the focus drops it on the page), whatever the hour in it
-  rowsScroll.value = !!el && (el.scrollHeight > el.clientHeight + 1 || el.contains(document.activeElement))
+  rowsScroll.value = rowsOverflow.value || !!el?.contains(document.activeElement)
 }
 watch([readoutHeight, readout], async () => {
   await nextTick()
@@ -478,10 +481,11 @@ function onKeydown(event: KeyboardEvent) {
   // the keys of the focused rows (a scroll box) are the scroll's: Home, End and the pages scroll it, and an arrow that stepped the hour could
   // take the rows' stop away from under the focus; Tab back to the chart for the hours
   if (rowsEl.value?.contains(event.target as Node | null)) {
-    // a sideways arrow that has nothing to scroll in the rows (a value wider than the box has) would be the browser's to scroll the strip that holds them
-    // with, which takes the crosshair out of the plot
-    const el = rowsEl.value!
-    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && el.scrollWidth <= el.clientWidth + 1)
+    // The rows scroll up and down only: a sideways arrow would be the browser's to scroll the strip that holds them with, which takes the crosshair out of
+    // the plot, and so would a vertical key where the rows have nothing to scroll (they hold the focus after the hour changed to one that fits), which
+    // would scroll the page
+    const vertical = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || (vertical && !rowsOverflow.value))
       event.preventDefault()
     return
   }
@@ -794,7 +798,7 @@ const selectionStyle = computed(() => {
             <div
               ref="rowsEl"
               class="mg-rows mt-1.5"
-              :class="{ 'mg-rows-scroll': rowsScroll }"
+              :class="{ 'mg-rows-scroll': rowsOverflow }"
               :tabindex="rowsScroll ? 0 : undefined"
               :role="rowsScroll ? 'group' : undefined"
               :aria-labelledby="rowsScroll ? readoutTimeId : undefined"
@@ -902,6 +906,8 @@ const selectionStyle = computed(() => {
 .mg-rows {
   min-height: 0;
   overflow-y: auto;
+  /* the rows scroll up and down only: a value that is wider than a narrow box is cut, and no sideways scroll (which no sideways key could be left to) is made for it */
+  overflow-x: hidden;
 }
 /* the end of rows that scroll is not the page's scroll (rows that do not scroll leave the wheel to the page) */
 .mg-rows-scroll {
