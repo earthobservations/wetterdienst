@@ -738,12 +738,15 @@ const selectionStyle = computed(() => {
                 <UIcon name="i-ph-x" class="size-3.5" aria-hidden="true" />
               </button>
             </div>
-            <dl class="mt-1.5 grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5">
+            <!-- the label's track may be as narrow as the box makes it (`minmax(0, 1fr)`: a `1fr` track keeps the width of its longest word, which
+                 pushed `Wahrscheinlichkeit` out of a phone's readout, GH-4757), and a word that is still too long is hyphenated in the page's
+                 language where the browser can, and broken where it cannot; the value keeps its column -->
+            <dl class="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5">
               <template v-for="row in readout.rows" :key="row.id">
                 <dt class="flex items-center gap-1.5 text-toned">
-                  <span class="mg-dot size-2 shrink-0 rounded-full" aria-hidden="true" :style="{ background: row.colour }" />{{ row.label }}
+                  <span class="mg-dot size-2 shrink-0 rounded-full" aria-hidden="true" :style="{ background: row.colour }" /><span class="min-w-0 hyphens-auto wrap-anywhere">{{ row.label }}</span>
                 </dt>
-                <dd class="m-0 text-end font-medium text-highlighted tabular-nums">
+                <dd class="m-0 whitespace-nowrap text-end font-medium text-highlighted tabular-nums">
                   {{ row.value }}
                 </dd>
               </template>

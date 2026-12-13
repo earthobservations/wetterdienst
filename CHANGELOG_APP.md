@@ -66,6 +66,10 @@ Types of changes:
 
 ### Fixed
 
+- `[Meteogram]` The readout of an hour no longer reaches out of its box on a phone: a long label
+  (`Wahrscheinlichkeit` in German, `Wahrscheinlechkeet` in Luxembourgish, `Gesamtbewölkung`)
+  is hyphenated where the browser knows the language and broken within the word where it does
+  not, and the value keeps its column on one line. (GH-4757)
 - `[Translations]` German words named in the issue are Luxembourgish now where the LOD has
   a word (`Esch`, `Lärch`, `Eberesch`, `Robinie`, `Forsythie`, `Silt` and
   `Kornelkiischt` stay loanwords): the 110 phenology datasets (`Järlech Observateuren: Rommel`,
