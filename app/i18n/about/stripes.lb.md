@@ -26,4 +26,4 @@ Den Duerchschnëtt vun 1971–2000 ass d'Mëtt vun der Skala, déi ±2,6 Standar
 
 ### Wat weisen d'Balken an d'Tabell?
 
-Balken zeechnen déiselwecht Joren als Balken: D'Héicht vun all Balken ass d'Ofwäichung vum Joer vum Duerchschnëtt vun der Referenzperiod, an der Faarf vu senger Sträif. Balke mat Skala setzt eng Achs fir dës Ofwäichung an der Eenheet vun de Wäerter derbäi, an eng Joresachs. Tabell lëscht all Joer mat Wäert, Ofwäichung a Klass op a gëtt als CSV-Datei gespäichert.
+Balken zeechnen déi selwecht Joren als Balken: D'Héicht vun all Balken ass d'Ofwäichung vum Joer vum Duerchschnëtt vun der Referenzperiod, an der Faarf vu senger Sträif. Balke mat Skala setzt eng Achs fir dës Ofwäichung an der Eenheet vun de Wäerter derbäi, an eng Joresachs. Tabell lëscht all Joer mat Wäert, Ofwäichung a Klass op a gëtt als CSV-Datei gespäichert.

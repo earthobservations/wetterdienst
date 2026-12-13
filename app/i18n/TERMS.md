@@ -167,6 +167,74 @@ The LOD also settles that some words the earlier review took for German are Luxe
 `Aufgabe`: `Allgemeng Aufgabe wéi`), `Gewässer`, the compass points, `verfügbar` (one form is kept,
 `disponibel`, which the catalog already used), `wiesselhaft`.
 
+## Luxembourgish vocabulary
+
+The German leftovers that #4745 and #4749 left (GH-4751), replaced by the LOD's word (lod.lu, reached
+by its API, searched in Luxembourgish and by the German, English and French meaning). No native reader
+(decision 2026-12-11): a word the LOD lacks is a compound of LOD words or a loanword, named below.
+The n-rule and the endings above apply to every new text (`Wäistack, fréi zeideg`, `Rout Kréischel`
+with no ending on the feminine, `Schwaarzen Hielenner` with the masculine `-en`, `leemege Sand`
+by the n-rule).
+
+- **Dew point:** `Dapunkt` (LOD `Da`, masculine, "dew", and `Punkt`), in the glossary, in the
+  meteogram, in `forecast.lb.md`; the earlier `Daupunkt` of the UI is not Luxembourgish either.
+- **Cloud cover:** `Wollekebedeckung` (LOD `Wollek`, with its n-rule form `Wolleke`, and `Bedeckung`,
+  feminine), for `Bewölkung` and `Bewölkungsgrad` alike (`en` has "cloud cover" for both);
+  `Gesamtwollekebedeckung` (LOD `gesamt`) for the total. The adjective `bedeckt` is the LOD's
+  "overcast". `Mëttler`, `Effektiv` and `mëttlerer` are the feminine forms of the table above.
+- **Gust:** `Wandstouss` (LOD), for `Bö` and `Wandbö`.
+- **Silt and loam:** `Silt` (not in the LOD: the loanword of `en` and `nl`; `Schluff` is German) and
+  `leemeg` (LOD, "clayey", `Leem` is "loam"): `leemege Silt`, `leemege Sand` (masculine `-en`, no `n`
+  before `S`).
+- **Frozen ground layer:** `Fraschtschicht` (LOD `Frascht`, masculine, "frost", and `Schicht`,
+  feminine) and `Fraschtschichtdéckt` (LOD `Déckt`, feminine, "thickness"; there is no noun `Dicht`).
+  `Frostdeeg` and `Frostdag` of the daily counts and the Ask page (`ask.day.*`) still have the German `Frost`.
+- **Sunshine duration:** `Sonnendauer` (LOD `Sonn`, "sun, sunshine", and `Dauer`), as the eleven other
+  labels already had it, for the parameter and for the measurement topic. The dataset `sun` is
+  `Sonneschäin` as the three probability labels have it (`Schäin` is the LOD's "light", `Sonnebrand`
+  has the linking `-e`), not `Sonnenschäin`.
+- **Previous image:** `Viregt Bild` (LOD `viregt`, "previous"; neuter nominative, no ending after
+  the stem `t`); `Virescht` means "at first".
+- **The same:** `déi selwecht`, `dee selwechte`, `dat selwecht`, in two words as the LOD writes it
+  (`dee selwechte Problem`, `dat selwecht`), with the endings of the table above.
+- **Phenology reporters:** the dataset names `annual_*` and `immediate_*` say who reports
+  (`Jahresmelder`, `Sofortmelder`; `en` "Annual reporters", "Immediate reporters"). The LOD has no
+  word for such a reporter (`Rapporter` is the one of a law, `Mellung` a message); the volunteers
+  are observers, so `Järlech Observateuren` (LOD `Observateur`, `järlech`) and `Direkt
+  Observateuren` (`direkt`), the plural with no ending after the adjective and the `n` kept before
+  the colon. the "ripening" of the early and late varieties is `zeideg` (LOD, "ripe", of fruit and grain): `fréi zeideg`, `spéit zeideg`,
+  `mëttelspéit zeideg`.
+- **Plants** (LOD, the German word given for it): `Rommel` Rübe, `Fudderrommel` Futterrübe
+  (`Fudder`) and `Zockerrommel` Zuckerrübe (`Zocker`), `Mais`, `Huewer` Hafer, `Geescht` Gerste
+  (`Summergeescht`, `Wantergeescht`), `Wanterkar` Winterroggen (`Kar`), `Wanterraps` (`Raps`),
+  `Kabes` Weißkohl, `Dauerwiss` Dauergrünland (`Dauer` and `Wiss`, "meadow"), `Feldaarbecht`
+  Feldarbeit, `Weedgang` Weidegang (`Weed`, "pasture", and `Gang`), `Bier` Birne (the catalog's
+  `Bir` is not the LOD's spelling), `Kréischel` Johannisbeere (the LOD gives it for the currant, the
+  red currant and the gooseberry: `Rout Kréischel`, and `Stachelkréischel` for the gooseberry),
+  `Sauerkiischt` and `Séisskiischt` (`Kiischt`, `sauer`, `séiss`), `Drauwekiischt` Traubenkirsche
+  (`Drauf`, plural `Drauwen`; `blo Drauwen` blaue Trauben), `Rivaner` for `Müller-Thurgau` (the LOD
+  names both), `Hierschtblumm` Herbstzeitlose, `Schwaarz Eller` Schwarz-Erle (`Eller`, feminine,
+  "Erle", also `Eller (all Aarten)`), `Schwaarzen Hielenner` (a lemma of the LOD), `Schléiwendar`
+  Schlehe, `Ieselsfouss` Huflattich, `Hieselter` Hasel (the shrub: the LOD's `Hasel` is an animal),
+  `Erika` Heidekraut, `Schnéigläckelchen`, `Bäifouss` Beifuß, `Pissblumm` Löwenzahn, `Spackelter`
+  Hunds-Rose, `Bich` Rotbuche, `Bëschweid` Sal-Weide (LOD "saule marsault"), `Käschtebam` Rosskastanie
+  (the LOD glosses it "Edelkastanie, Rosskastanie"), `Summerlann` Sommer-Linde and `Wanterlann`
+  Winter-Linde (`Wanterlann` is the LOD's), `Neelchesbam` Flieder, `Plän` Spitz-Ahorn (LOD "érable
+  plane"), `Fiicht` Fichte, `Dänn` Tanne, `Summereech` Stiel-Eiche (LOD "chêne pédonculé"), `Kifer`
+  Kiefer, `Bierk` Birke (also for the Hänge-Birke: the LOD has no species), `Bëschanemon`
+  Busch-Windröschen, `Ielenter` Eberesche (the LOD glosses it "rowan tree" and "Mehlbeere"; there
+  is no entry for Eberesche or Vogelbeere), `Wiss-Fuusseschwanz` Wiesen-Fuchsschwanz (`Fuusseschwanz`
+  is the LOD's "fox tail", the grass has no entry), `Wiss-Knujelgras` Wiesen-Knäuelgras (`Knujel`
+  is the LOD's `Knäuel`), `Wäissdar mat zwee Griffelen` Zweigriffliger Weißdorn (`Griffel` is the
+  LOD's, not as a botanical term), `Europäesch Lärch`.
+- **Not in the LOD, kept as loanwords or in the catalog's spelling:** `Robinie`, `Forsythie`,
+  `Lärch` (as `Esch` and `Bierk`, the German word without its `-e`), `Esch` for the ash tree (the
+  LOD has only the place name; the pollen label already said `Esch`), `Kornelkiischt` (`Kiischt` and
+  the German `Kornel-`), `Wäistack` (the LOD has `Wäirief` and `Rief`; `Wäistack` is the catalog's
+  word in the labels with the grapevine and in `phenology_bleeding_first`, left as it was).
+- **Pollen labels** that named the same plants in other words follow the LOD: `Hieselter` (was
+  `Hasel`), `Eller` (`Ierle`), `Kar` (`Roggen`), `Bäifouss` (`Béifouss`).
+
 ## Counts
 
 A message that says how many of something is written in plural forms separated by `|`: two (`{count}
@@ -435,7 +503,6 @@ the language, not a decision; `pl`, `cs`, `lb` and `de-hh` are as unreviewed as 
 | `lb` | `api.endpoints.history`, `history.subtitle`, `history.lb.md`, `history.deviceHistory`, `history.colDeviceType`, `history.colDeviceHeight` | `Gerät`, `Geräter`, `Gerätehistorique` (the LOD lists `Gerät` too, so it is not wrong, only the one German-looking word of the history page) | `Apparat`, `Apparater`, `Apparatehistorique` | low |
 | `lb` | `home.featureAnalysisTitle` | `Resumé`, where the rest of the catalog writes `Resümee` | one spelling | medium |
 | `lb` | `impressum.disclaimerTitle` | `Haftungsausschloss` (German) | a Luxembourgish word for the disclaimer | low |
-| `lb` | `forecast.lb.md`, `meteogram.chart.panelCloud`, `meteogram.chart.summaryAvgCloud`, `meteogram.chart.summaryMaxGust`, `meteogram.chart.seriesWindGust` | `Bewölkung`, `Bö` (German) | the Luxembourgish words for cloud cover and gust | low |
 | `de-hh` | `nav.history`, `history.title`, `history.subtitle`, `history.aboutButton`, `history.stationHistoryTitle` | `Chronik`, `Stationschronik`, where the rest of the page says `Verloop` | one word, `Verloop` as `de` now has `Verlauf` | medium |
 | `de-hh` | `common.backendError`, `support.reportTitle`, `history.error`, `api.endpoints.history` | `Fehler`, `fehlende` where the catalog also has `Feller` | the Low German spelling | low |
 | `pl` | `support.reportText` | `Znalazłeś/-aś błąd?` (gendered) | `Czy znaleziono błąd?` | low |
@@ -500,9 +567,7 @@ name of "Ask the weather" in `methods.*`). The long texts of `measurement/` and 
 
 | Locale | Key | Now | Suggestion | Sure |
 | --- | --- | --- | --- | --- |
-| `lb` | `radar.stepBack` | `Virescht Bild` (`Virescht` means "at first") | `Viregt Bild` or another word for "previous" | medium |
 | `lb` | `mapTool.fullscreenEnter`, `mapTool.fullscreenExit`, `ask.day.dayLabel` | `Vollbild`, `Datum` for "Day" (the LOD has `Gewässer`, `Norden`, `Nordosten`, `Südosten` and the other compass points, `ab` and `wiesselhaft`, so those are Luxembourgish and no longer listed) | Luxembourgish words for full screen and day | low |
-| `lb` | `measurement.topics.sunshine`, `valueDetails.sumNote`, glossary `sunshine_duration` | `Sonnenscheindauer` (the UI and the parameter label agree; German spelling) next to `Sonnendauer` in eleven other labels and `Sonneschäin` in the dataset | one Luxembourgish form: `Sonneschäindauer` or `Sonnendauer` | medium |
 | `lb` | `ask.day.noteAskedMeasure`, `ask.season.noteAskedSeason` | `Amplaz gëtt gewisen:` against `Amplaz gewisen:` | one form | low |
 | `lb` | glossary (two labels) | `séch` | `sech`, as the UI text writes it | medium |
 | `de-hh` | `ask.season.usual` | `Nich würklich: so warm as anners.` | the "about" of `en` is dropped; a Low German word for "roughly" | medium |
@@ -535,10 +600,7 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 
 | Locale | Key | Now | Suggestion | Sure |
 | --- | --- | --- | --- | --- |
-| `lb` | `annual_*`, `immediate_*` (about 100 labels) | `Jahresmelder: Rüben`, `Mais`, `Hafer`, `Weißkohl`, `frühe Reife`: the German label, 101 datasets equal to `de`; only the bracketed parts are Luxembourgish since GH-4744 (`(all Aarten)`, `(Zort onbekannt)`, `(all Zorten)`, `(ouni Zortenangab)`) | translate the prefix and the plants (`Jahresmelder`/`Sofortmelder` have no Luxembourgish word here yet) | high that it is German |
-| `lb` | `cloud_cover_*`, `cloud_cover_total*`, `cloudiness` | `Bewölkungsgrad`, `Gesamtbewölkung`, `Bewölkung` (German) | the Luxembourgish word for cloud cover, as for the UI row above | low |
-| `lb` | `*_manual`, `phenology_flowering_end_observation_area`, `road_surface_condition*`, `precipitation_amount_normal`, `temperature_dew_point*`, `temperature_wind_chill` | `Aebeobachtung`, `Beobachtungsgebitt`, `Fahrbunn`, `Klimanormalwäert`, `Taupunkt`, `Windchill` | a Luxembourgish word each | low |
-| `lb` | `sunshine_duration`, `sunshine_duration_*` | `Sonnenscheindauer` (parameter, dataset) next to `Sonnendauer` (the other eleven) | one word, `Sonnenschäindauer` as the dataset `sun` is `Sonnenschäin` | medium |
+| `lb` | `*_manual`, `phenology_flowering_end_observation_area`, `road_surface_condition*`, `precipitation_amount_normal`, `temperature_wind_chill` | `Aebeobachtung`, `Beobachtungsgebitt`, `Fahrbunn`, `Klimanormalwäert`, `Windchill` | a Luxembourgish word each | low |
 | `de-hh` | `annual_*`, `immediate_*`, `temperature_air*`, `temperature_soil*`, `ph_value`, `turbidity` | 91 datasets and 25 parameters equal to `de` (`Jahresmelder: Mais`, `Lufttemperatur`, `Trübung`) | Low German words where there are any; `Jahresmelder`/`Sofortmelder` | low |
 | `fr` | `*loamy_silt*` (soil moisture, evaporation, soil temperature) | `limon argileux` (argileux is clayey) | `limon` | low |
 | `fr` | `pressure_vapor`, `pressure_vapor_mean` | `Pression de vapeur` | `Tension de vapeur`, the term of Météo-France | low |

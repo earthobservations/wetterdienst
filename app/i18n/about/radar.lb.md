@@ -4,7 +4,7 @@ Eng empiresch Formel mécht aus dem Echo vu Reen, Schnéi oder Hagel eng Rate, a
 
 ## Beispill
 
-[Maach de Radar op](/radar) an dréck op Play, fir de Reen ze gesinn zéien. „Meng Positioun benotzen“ markéiert deng Positioun op der Kaart an zentréiert si dohinner; d'Bild ass fir jiddereen datselwecht.
+[Maach de Radar op](/radar) an dréck op Play, fir de Reen ze gesinn zéien. „Meng Positioun benotzen“ markéiert deng Positioun op der Kaart an zentréiert si dohinner; d'Bild ass fir jiddereen dat selwecht.
 
 ## Froen
 
@@ -22,7 +22,7 @@ Nee. D'Positioun gëtt just gefrot, wann du „Meng Positioun benotzen“ dréck
 
 ### Wéi mësst e Radar Reen?
 
-E Wieder-Radar schéckt Pulse vu Radiowellen aus a waart op den Echo, dee Reen, Schnéi oder Hagel zeréckgëtt. Wéi staark den Echo ass, hänkt vun der Gréisst an der Zuel vun den Drëpsen oder Flacken of, an eng empiresch Formel (d'Z-R-Bezéiung) mécht dorausser eng Nidderschlagsrate a Millimeter pro Stonn ëm. D'Formel stëmmt just op ongeféier e Facteur zwee, well ënnerschiddlech Verdeelunge vun den Drëpsgréissten deeselwechten Echo kënne ginn (WMO-No. 8, 2024, Band III, 7.1.1, 7.9, 7.10.4.2).
+E Wieder-Radar schéckt Pulse vu Radiowellen aus a waart op den Echo, dee Reen, Schnéi oder Hagel zeréckgëtt. Wéi staark den Echo ass, hänkt vun der Gréisst an der Zuel vun den Drëpsen oder Flacken of, an eng empiresch Formel (d'Z-R-Bezéiung) mécht dorausser eng Nidderschlagsrate a Millimeter pro Stonn ëm. D'Formel stëmmt just op ongeféier e Facteur zwee, well ënnerschiddlech Verdeelunge vun den Drëpsgréissten dee selwechten Echo kënne ginn (WMO-No. 8, 2024, Band III, 7.1.1, 7.9, 7.10.4.2).
 
 ### Wat stéiert d'Bild?
 

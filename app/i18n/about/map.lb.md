@@ -14,7 +14,7 @@ Déi nootst bannent 100 km vun der Plaz. Eng Statioun, déi nach mellt, kënnt v
 
 ### Kann ech deelen, wat ech gesinn?
 
-Jo. D'Adress huet d'Schicht, d'Opléisung, den Datesaz, d'Statioun an d'Positioun, sou datt e Link déiselwecht Kaart opmécht.
+Jo. D'Adress huet d'Schicht, d'Opléisung, den Datesaz, d'Statioun an d'Positioun, sou datt e Link déi selwecht Kaart opmécht.
 
 ### Vu wou kommen d'Warnungen?
 
