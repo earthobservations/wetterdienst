@@ -295,6 +295,28 @@ describe('the error page', () => {
     }
   })
 
+  // a 404 is cleared by the router and the page that follows throws one again: the page on the screen is given the new error, and says its title again
+  it('says its title again for an error that comes after a clear', async () => {
+    const nuxtApp = useNuxtApp()
+    const titleBefore = document.title
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
+    try {
+      const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+      await vi.waitFor(() => expect(region().text()).toBe(document.title))
+      await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
+      // what the page of the app that follows does to the title meanwhile is not said
+      document.title = 'Glossar - Wetterdienst'
+      await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
+      await nuxtApp.callHook('app:error', serverError as never)
+      await vi.waitFor(() => expect(region().text()).toBe('503 - Service problem | Nuxt'))
+      expect(wrapper.find('.nuxt-route-announcer').attributes('lang')).toBe('en')
+    }
+    finally {
+      wrapper.unmount()
+      document.title = titleBefore
+    }
+  })
+
   it('injects no script into the page: the Content Security Policy would refuse it', async () => {
     const wrapper = await mountSuspended(ErrorPage, { props: { error: notFound as never } })
 

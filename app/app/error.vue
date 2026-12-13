@@ -51,9 +51,10 @@ onMounted(() => {
     if (head.dirty || cleared)
       return
     const title = document.title.trim()
-    if (title === said)
+    const spoken = `${language.value}:${title}`
+    if (spoken === said)
       return
-    said = title
+    said = spoken
     announcedLanguage.value = language.value
     announced.value = title
   }
