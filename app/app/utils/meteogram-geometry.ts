@@ -286,3 +286,21 @@ export function readoutPlacement(cursorX: number, outerPx: number, previous: Rea
     side = Math.abs(cursorX - (dock('left') + w / 2)) > Math.abs(cursorX - (dock('right') + w / 2)) ? 'left' : 'right'
   return { side, left: dock(side), width: w }
 }
+
+/**
+ * Where the readout's top stands in a chart `chartHeight` high whose header is `headerHeight`: under the header, so that the day
+ * names, the hours and the symbols stay in view, and, where the chart is too short for the readout (`readoutHeight`, as the browser
+ * laid it out; 0 before it is) to fit under it, as far up over the header as it needs, never above the chart's top (GH-4761: the
+ * cloud panel alone is 166 px high, 82 px of them under the header, and the strip that holds the chart clips what is outside it).
+ */
+export function readoutTop(headerHeight: number, chartHeight: number, readoutHeight: number): number {
+  const under = headerHeight + READOUT_MARGIN
+  if (readoutHeight <= 0)
+    return under
+  return Math.max(READOUT_MARGIN, Math.min(under, chartHeight - READOUT_MARGIN - readoutHeight))
+}
+
+/** The tallest the readout may be: the chart's height less the margin at its top and at its foot; the rows scroll beyond it, the time and the close button do not */
+export function readoutMaxHeight(chartHeight: number): number {
+  return Math.max(0, chartHeight - 2 * READOUT_MARGIN)
+}
