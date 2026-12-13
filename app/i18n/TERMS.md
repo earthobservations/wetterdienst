@@ -172,25 +172,26 @@ The LOD also settles that some words the earlier review took for German are Luxe
 The German leftovers that #4745 and #4749 left (GH-4751), replaced by the LOD's word (lod.lu, reached
 by its API, searched in Luxembourgish and by the German, English and French meaning). No native reader
 (decision 2026-12-11): a word the LOD lacks is a compound of LOD words or a loanword, named below.
-The n-rule and the endings above apply to every new text (`Wäistack, fréi zeideg`, `Rout Kréischel`
+The n-rule and the endings above apply to every new text (`Riefstack, fréi zeideg`, `Rout Kréischel`
 with no ending on the feminine, `Schwaarzen Hielenner` with the masculine `-en`, `leemege Sand`
 by the n-rule).
 
 - **Dew point:** `Dapunkt` (LOD `Da`, masculine, "dew", and `Punkt`), in the glossary, in the
   meteogram, in `forecast.lb.md`; the earlier `Daupunkt` of the UI is not Luxembourgish either.
 - **Cloud cover:** `Wollekebedeckung` (LOD `Wollek`, with its n-rule form `Wolleke`, and `Bedeckung`,
-  feminine), for `Bewölkung` and `Bewölkungsgrad` alike (`en` has "cloud cover" for both);
-  `Gesamtwollekebedeckung` (LOD `gesamt`) for the total. The adjective `bedeckt` is the LOD's
-  "overcast". `Mëttler`, `Effektiv` and `mëttlerer` are the feminine forms of the table above.
+  feminine: coined, the LOD has the noun only inside `Mond-Nues-Bedeckung`, and the adjective
+  `bedeckt`, "overcast"), for `Bewölkung` and `Bewölkungsgrad` alike (`en` has "cloud cover" for both);
+  `Gesamtwollekebedeckung` (LOD `gesamt`) for the total. `Mëttler`, `Effektiv` and `mëttlerer` are the feminine forms of the table above.
 - **Gust:** `Wandstouss` (LOD), for `Bö` and `Wandbö`.
 - **Silt and loam:** `Silt` (not in the LOD: the loanword of `en` and `nl`; `Schluff` is German) and
   `leemeg` (LOD, "clayey", `Leem` is "loam"): `leemege Silt`, `leemege Sand` (masculine `-en`, no `n`
   before `S`).
 - **Frozen ground layer:** `Fraschtschicht` (LOD `Frascht`, masculine, "frost", and `Schicht`,
   feminine) and `Fraschtschichtdéckt` (LOD `Déckt`, feminine, "thickness"; there is no noun `Dicht`).
-  `Frostdeeg` and `Frostdag` of the daily counts and the Ask page (`ask.day.*`) still have the German `Frost`.
-- **Sunshine duration:** `Sonnendauer` (LOD `Sonn`, "sun, sunshine", and `Dauer`), as the eleven other
-  labels already had it, for the parameter and for the measurement topic. The dataset `sun` is
+  `Frostdeeg` (`count_days_frost`) and `Frostdag` (`ask.day.temperature.frost`, `ask.day.class.frost`)
+  still have the German `Frost` and are `Fraschtdeeg` and `Fraschtdag` by the same word.
+- **Sunshine duration:** `Sonnendauer` (LOD `Sonn`, "sun, sunshine", and `Dauer`), as the seven other
+  labels of the glossary already had it, for the parameter and for the measurement topic. The dataset `sun` is
   `Sonneschäin` as the three probability labels have it (`Schäin` is the LOD's "light", `Sonnebrand`
   has the linking `-e`), not `Sonnenschäin`.
 - **Previous image:** `Viregt Bild` (LOD `viregt`, "previous"; neuter nominative, no ending after
@@ -202,14 +203,14 @@ by the n-rule).
   word for such a reporter (`Rapporter` is the one of a law, `Mellung` a message); the volunteers
   are observers, so `Järlech Observateuren` (LOD `Observateur`, `järlech`) and `Direkt
   Observateuren` (`direkt`), the plural with no ending after the adjective and the `n` kept before
-  the colon. the "ripening" of the early and late varieties is `zeideg` (LOD, "ripe", of fruit and grain): `fréi zeideg`, `spéit zeideg`,
-  `mëttelspéit zeideg`.
+  the colon. The "ripening" of the early and late varieties is `zeideg` (LOD, "ripe", of fruit
+  and grain): `fréi zeideg`, `spéit zeideg`, `mëttelspéit zeideg`.
 - **Plants** (LOD, the German word given for it): `Rommel` Rübe, `Fudderrommel` Futterrübe
   (`Fudder`) and `Zockerrommel` Zuckerrübe (`Zocker`), `Mais`, `Huewer` Hafer, `Geescht` Gerste
   (`Summergeescht`, `Wantergeescht`), `Wanterkar` Winterroggen (`Kar`), `Wanterraps` (`Raps`),
   `Kabes` Weißkohl, `Dauerwiss` Dauergrünland (`Dauer` and `Wiss`, "meadow"), `Feldaarbecht`
-  Feldarbeit, `Weedgang` Weidegang (`Weed`, "pasture", and `Gang`), `Bier` Birne (the catalog's
-  `Bir` is not the LOD's spelling), `Kréischel` Johannisbeere (the LOD gives it for the currant, the
+  Feldarbeit, `Weedgang` Weidegang (`Weed`, "pasture", and `Gang`: coined), `Bier` Birne (the catalog's
+  `Bir` is not the LOD's spelling), `Promm` Pflaume (the catalog's `Plomm` is the LOD's "feather down"), `Kréischel` Johannisbeere (the LOD gives it for the currant, the
   red currant and the gooseberry: `Rout Kréischel`, and `Stachelkréischel` for the gooseberry),
   `Sauerkiischt` and `Séisskiischt` (`Kiischt`, `sauer`, `séiss`), `Drauwekiischt` Traubenkirsche
   (`Drauf`, plural `Drauwen`; `blo Drauwen` blaue Trauben), `Rivaner` for `Müller-Thurgau` (the LOD
@@ -220,20 +221,21 @@ by the n-rule).
   Hunds-Rose, `Bich` Rotbuche, `Bëschweid` Sal-Weide (LOD "saule marsault"), `Käschtebam` Rosskastanie
   (the LOD glosses it "Edelkastanie, Rosskastanie"), `Summerlann` Sommer-Linde and `Wanterlann`
   Winter-Linde (`Wanterlann` is the LOD's), `Neelchesbam` Flieder, `Plän` Spitz-Ahorn (LOD "érable
-  plane"), `Fiicht` Fichte, `Dänn` Tanne, `Summereech` Stiel-Eiche (LOD "chêne pédonculé"), `Kifer`
+  plane"), `Fiicht` Fichte, `Dänn` Tanne (the LOD gives it for the spruce too, `Fiicht` is the spruce only), `Summereech` Stiel-Eiche (LOD "chêne pédonculé"), `Kifer`
   Kiefer, `Bierk` Birke (also for the Hänge-Birke: the LOD has no species), `Bëschanemon`
-  Busch-Windröschen, `Ielenter` Eberesche (the LOD glosses it "rowan tree" and "Mehlbeere"; there
-  is no entry for Eberesche or Vogelbeere), `Wiss-Fuusseschwanz` Wiesen-Fuchsschwanz (`Fuusseschwanz`
+  Busch-Windröschen,  `Wiss-Fuusseschwanz` Wiesen-Fuchsschwanz (`Fuusseschwanz`
   is the LOD's "fox tail", the grass has no entry), `Wiss-Knujelgras` Wiesen-Knäuelgras (`Knujel`
   is the LOD's `Knäuel`), `Wäissdar mat zwee Griffelen` Zweigriffliger Weißdorn (`Griffel` is the
   LOD's, not as a botanical term), `Europäesch Lärch`.
 - **Not in the LOD, kept as loanwords or in the catalog's spelling:** `Robinie`, `Forsythie`,
-  `Lärch` (as `Esch` and `Bierk`, the German word without its `-e`), `Esch` for the ash tree (the
+  `Lärch` (as `Esch` and `Bierk`, the German word without its `-e`), `Eberesch` (the LOD's `Ielenter`
+  is the Elsbeere and the Mehlbeere, not the Eberesche, Sorbus aucuparia), `Esch` for the ash tree (the
   LOD has only the place name; the pollen label already said `Esch`), `Kornelkiischt` (`Kiischt` and
-  the German `Kornel-`), `Wäistack` (the LOD has `Wäirief` and `Rief`; `Wäistack` is the catalog's
-  word in the labels with the grapevine and in `phenology_bleeding_first`, left as it was).
-- **Pollen labels** that named the same plants in other words follow the LOD: `Hieselter` (was
-  `Hasel`), `Eller` (`Ierle`), `Kar` (`Roggen`), `Bäifouss` (`Béifouss`).
+  the German `Kornel-`). `Riefstack` is the LOD's word for Weinstock (`Rebstock, Weinstock`) and
+  replaces the catalog's `Wäistack` in the grapevine labels and in `phenology_bleeding_first`.
+- **Pollen labels** (the glossary's `pollen_load_*` and the `uvPollen` panel) that named the same
+  plants in other words follow the LOD: `Hieselter` (was `Hasel`), `Eller` (`Ierle`), `Kar`
+  (`Roggen`), `Bäifouss` (`Béifouss`).
 
 ## Counts
 

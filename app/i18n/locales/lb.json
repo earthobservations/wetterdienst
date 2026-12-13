@@ -51,7 +51,7 @@
     "providersLink": "All Ubidder, hir Lizenzen an hir Offer",
     "providersEmpty": "Keng Wiederdéngschter fir unzeweisen.",
     "kindObservationsTitle": "Miessungen",
-    "kindObservationsDesc": "Temperatur, Nidderschlag, Wand, Fiichtegkeet, Drock, Sonnschäin, Schnéi a méi – vun Zéng-Minutte-Wäerter bis zu Joresmëttelwäerter, mat historeschen Archiven.",
+    "kindObservationsDesc": "Temperatur, Nidderschlag, Wand, Fiichtegkeet, Drock, Sonneschäin, Schnéi a méi – vun Zéng-Minutte-Wäerter bis zu Joresmëttelwäerter, mat historeschen Archiven.",
     "kindForecastsTitle": "Prognosen",
     "kindForecastsDesc": "Statiounsprognosen aus den DWD-Modeller MOSMIX an DMO, Stonne bis Deeg am Viraus.",
     "kindHydrologyTitle": "Waasserstänn",
@@ -953,13 +953,13 @@
       "noForecast": "Den DWD huet de Moment keng Pollenprognos fir dës Regioun.",
       "credit": "Pollebelaaschtungs-Prognos vum DWD.",
       "type": {
-        "hazel": "Hasel",
-        "alder": "Ierle",
+        "hazel": "Hieselter",
+        "alder": "Eller",
         "ash": "Esch",
         "birch": "Bierk",
         "grass": "Gras",
-        "rye": "Roggen",
-        "mugwort": "Béifouss",
+        "rye": "Kar",
+        "mugwort": "Bäifouss",
         "ragweed": "Ambrosia"
       },
       "level": {
