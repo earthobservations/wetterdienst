@@ -1055,7 +1055,7 @@ def test_a_network_without_positions_is_told_by_its_own_code_and_not_as_out_of_r
     getattr(request, estimate)(INSIDE)
 
     # pollen loads are no quantity an estimate covers either (GH-4768): told as that, and still not as out of reach
-    assert [w["code"] for w in recorded_warnings()] == ["positions-unavailable", PARAMETER_NOT_ESTIMATED]
+    assert [w["code"] for w in recorded_warnings()] == [PARAMETER_NOT_ESTIMATED, "positions-unavailable"]
 
 
 # --- every surface -----------------------------------------------------------------------------------------------
@@ -1232,3 +1232,30 @@ def test_the_warning_is_told_alike_on_every_surface_and_the_answer_stays_a_200(
     assert warning["parameter"] == FORM
     assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
     assert told["header"] == [{"code": PARAMETER_NOT_ESTIMATED}]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_an_infinite_radius_still_reaches_every_station(monkeypatch: pytest.MonkeyPatch, estimate: str) -> None:
+    """`filter_by_distance` refuses an infinite distance (GH-4770); the options' radius is capped for the ranking."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+
+    result = _estimate(estimate, POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=math.inf))
+
+    assert not result.df.is_empty()
+    assert _told(NO_STATION_WITHIN_DISTANCE) == []
+
+
+def test_the_warning_is_told_before_the_ranking_can_refuse_the_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A refusal of the ranking (REST and MCP count the stations) leaves the warning recorded, not lost with it."""
+    _serve(monkeypatch, AROUND, _on(AROUND, "precipitation_form"))
+
+    def refuse(*_: object, **__: object) -> None:
+        msg = "too many stations"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", refuse)
+    begin_response()
+    with pytest.raises(RuntimeError, match="too many"):
+        _request(FORM).interpolate(INSIDE)
+
+    assert [w["code"] for w in recorded_warnings()] == [PARAMETER_NOT_ESTIMATED]

@@ -117,6 +117,9 @@ def request_stations(
     correction matters more here than in an interpolation, not less: nothing softens the difference
     between the station's altitude and the one asked about.
     """
+    # told before a station is ranked: a refusal of the ranking (REST and MCP count the stations the walk would read)
+    # must not take the reason a parameter is missing with it
+    warn_parameters_not_estimated(request, kind="summary")
     param_dict = {}
     stations_dict = {}
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation] = {}
@@ -153,7 +156,6 @@ def request_stations(
         request.interpolatable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
-    warn_parameters_not_estimated(request, kind="summary")
     warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="summary")
     unanswerable = unanswerable_at_elevation(counts, elevation, STATIONS_NEEDED)
     if unanswerable and unanswerable == set(counts):

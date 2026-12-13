@@ -4,7 +4,8 @@
 
 A NaN distance compares false with everything, and polars' `distance <= NaN` is true for every row, so every station was
 returned; a box with a NaN border returned none and no word. A NaN latitude was refused already
-(`LocationOutOfRangeError`), and REST answers the 422 of a malformed parameter for all three: held here too.
+(`LocationOutOfRangeError`). REST answered the 422 of a malformed parameter for a NaN distance and for a border that is
+NaN or infinite; an infinite distance passed its field and returned every station, and is a 422 now too.
 
 Offline: the station list raises where it would be built, so a request that gets that far is a failure.
 """
@@ -67,7 +68,7 @@ def test_the_refusals_are_value_errors_as_a_negative_distance_is() -> None:
 
 @pytest.mark.parametrize("spelling", _SPELLINGS)
 def test_rest_answers_a_non_finite_distance_or_border_with_422(spelling: str) -> None:
-    """REST was right already and stays so: the 422 of a malformed parameter that names it."""
+    """NaN and a border were refused by the field already; infinity of a distance is since GH-4770."""
     client = TestClient(restapi.app, raise_server_exceptions=False)
 
     by_distance = client.get(

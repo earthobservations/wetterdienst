@@ -28,7 +28,7 @@ from wetterdienst.model.request import ANSWER_WINDOW, answer_cut_to_window
 from wetterdienst.provider.eaufrance.hubeau import HubeauRequest, api
 from wetterdienst.ui import restapi
 from wetterdienst.ui.cli import cli
-from wetterdienst.util.response_warnings import begin_response, recorded_warnings
+from wetterdienst.util.response_warnings import PARAMETER_NOT_ESTIMATED, begin_response, recorded_warnings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -385,7 +385,8 @@ def test_the_library_cuts_an_estimate_to_its_window_as_the_user_interfaces_do(
         request = HubeauRequest(parameters=[("5_minutes", "data")], start=start, end=end, settings=hubeau.settings)
         begin_response()
         getattr(request, estimate)((48.85, 2.35))
-        return [warning["code"] for warning in recorded_warnings()]
+        # the river's stage is no quantity an estimate covers (GH-4768), and is told as that in both windows
+        return [warning["code"] for warning in recorded_warnings() if warning["code"] != PARAMETER_NOT_ESTIMATED]
 
     assert warnings_for("2026-01-01", "2026-01-02") == []
     assert warnings_for("2026-10-15", "2026-10-16") == [CODE]

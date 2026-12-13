@@ -31,9 +31,9 @@ Types of changes:
   then `values`, which serve any parameter. The answer is still a 200 (GH-4768)
 - `filter_by_distance` with a NaN distance returned every station, and `filter_by_bbox` with a NaN
   border returned none, with no error. Both now raise `LocationOutOfRangeError`, as a NaN latitude
-  does, and so does an infinite distance or border (a `ValueError`, as a negative distance is). REST,
-  the command line and the tools refuse an infinite `distance` as they refuse NaN (a 422), where an
-  infinite one used to return every station; leave `distance` out of a request for all of them
+  does, and so does an infinite distance or border (a `ValueError`, as a negative distance is). The
+  `distance` of `stations` over REST, the command line and the tools is refused when infinite as when
+  NaN (a 422), where an infinite one used to return every station; use a large number instead
   (GH-4770)
 - `metoffice/observation`'s daily `temperature_air_max_2m`, `temperature_air_min_2m` and
   `temperature_air_min_0_05m` for 1 January after the latest MIDAS Open release are now told as
