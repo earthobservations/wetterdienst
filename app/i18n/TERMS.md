@@ -187,7 +187,8 @@ by the n-rule).
   `leemeg` (LOD, "clayey", `Leem` is "loam"): `leemege Silt`, `leemege Sand` (masculine `-en`, no `n`
   before `S`).
 - **Frozen ground layer:** `Fraschtschicht` (LOD `Frascht`, masculine, "frost", and `Schicht`,
-  feminine) and `Fraschtschichtdéckt` (LOD `Déckt`, feminine, "thickness"; there is no noun `Dicht`).
+  feminine) and `Fraschtschichtdéckt` (LOD `Déckt`, feminine, "thickness"; there is no noun `Dicht`,
+  so `Äisdéckt` and `Waasserfilmdéckt` of the two other thickness labels follow).
   The same word is in `Fraschtdeeg` (`count_days_frost`) and `Fraschtdag` (`ask.day.temperature.frost`,
   `ask.day.class.frost`), compounds the LOD does not list, as `Fraschtschicht`.
 - **Sunshine duration:** `Sonnendauer` (LOD `Sonn`, "sun, sunshine", and `Dauer`), as the seven other
@@ -205,7 +206,7 @@ by the n-rule).
   and `järlech`) and `Direkt Observateuren` (`direkt`), the plural with no ending after the adjective and the `n` kept before
   the colon. The "ripening" of the early and late varieties is `zeideg` (LOD, "ripe", of fruit
   and grain): `fréi zeideg`, `spéit zeideg`, `mëttelspéit zeideg` (`mëttelspéit` coined from the LOD's `mëttel` and `spéit`).
-- **Plants** (LOD, the German word given for it): `Rommel` Rübe, `Fudderrommel` Futterrübe
+- **Plants** (LOD words, or compounds of LOD words with the parts named; the German word given for it): `Rommel` Rübe, `Fudderrommel` Futterrübe
   (`Fudder`) and `Zockerrommel` Zuckerrübe (`Zocker`), `Mais`, `Huewer` Hafer, `Geescht` Gerste
   (`Summergeescht`, `Wantergeescht`), `Wanterkar` Winterroggen (`Kar`), `Wanterraps` (`Raps`),
   `Wäisse Kabes` Weißkohl (a secondary headword of `Kabes`), `Dauerwiss` Dauergrünland (`Dauer` and `Wiss`, "meadow"), `Feldaarbecht`
@@ -216,7 +217,7 @@ by the n-rule).
   (`Drauf`, plural `Drauwen`; `blo Drauwen` blaue Trauben), `Rivaner` for `Müller-Thurgau` (the LOD
   names both), `Hierschtblumm` Herbstzeitlose, `Schwaarz Eller` Schwarz-Erle (`Eller`, feminine,
   "Erle", also `Eller (all Aarten)`), `Schwaarzen Hielenner` (a lemma of the LOD), `Schléiwendar`
-  Schlehe, `Ieselsfouss` Huflattich, `Hieselter` Hasel (the shrub: the LOD's `Hasel` is an animal),
+  Schlehe, `Ieselsfouss` Huflattich, `Hieselter` Hasel (the shrub: the LOD's `Hasel` has no plant sense, the fish is `Hasselter`),
   `Erika` Heidekraut, `Schnéigläckelchen`, `Bäifouss` Beifuß, `Pissblumm` Löwenzahn, `Spackelter`
   Hunds-Rose, `Bich` Rotbuche, `Bëschweid` Sal-Weide (LOD "saule marsault"), `Käschtebam` Rosskastanie
   (the LOD glosses it "Edelkastanie, Rosskastanie"), `Summerlann` Sommer-Linde and `Wanterlann`
@@ -602,6 +603,7 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 
 | Locale | Key | Now | Suggestion | Sure |
 | --- | --- | --- | --- | --- |
+| `lb` | `cloud_density`, `modeInterpolationHow` | `Optesch Wollekendicht`, `Statiounsdicht`: a noun `Dicht` for a density, which the LOD does not list (only the adjective `dicht`) | a Luxembourgish word for density | low |
 | `lb` | `*_manual`, `phenology_flowering_end_observation_area`, `road_surface_condition*`, `precipitation_amount_normal`, `temperature_wind_chill` | `Aebeobachtung`, `Beobachtungsgebitt`, `Fahrbunn`, `Klimanormalwäert`, `Windchill` | a Luxembourgish word each | low |
 | `de-hh` | `annual_*`, `immediate_*`, `temperature_air*`, `temperature_soil*`, `ph_value`, `turbidity` | 91 datasets and 25 parameters equal to `de` (`Jahresmelder: Mais`, `Lufttemperatur`, `Trübung`) | Low German words where there are any; `Jahresmelder`/`Sofortmelder` | low |
 | `fr` | `*loamy_silt*` (soil moisture, evaporation, soil temperature) | `limon argileux` (argileux is clayey) | `limon` | low |
