@@ -35,7 +35,7 @@ onMounted(() => {
 // text is what a screen reader tells a change of; and the server's page, which has none, is the same as the browser's first one), and says nothing of its own: the text is given
 // to it (the slot) once the page is mounted, when the old page is gone and the head has no change waiting, which is when `document.title` is the title of this page, together
 // with the language it is read in (the two change as one); and again whenever the head has rendered another title (an error that follows another with a title of its own). A
-// title that has been said is not said again, as for every page. Only a title that is this error's is said: the 404's own, or, for Nuxt's page, the one that begins with the status
+// title that has been said is not said again, as for every page. Only a title that is this error's is said: the 404's own, or, for Nuxt's page, one of its format
 // (`503 - Service problem | Nuxt`): until that page's code has loaded the head holds the title the document had before, which is not this page's to say.
 const language = computed(() => notFound.value ? localeProperties.value.tag as string : 'en')
 const announced = ref('')
@@ -46,7 +46,8 @@ let said = ''
 // to the page it was asked to; the error is gone and the app is drawn when that is done, a redirect that a guard refuses included. The head entries of a page that is left go with
 // it at once, as the app has no page transition, whose end Nuxt would wait for: `~transitionPromise`.)
 let cleared = false
-const isOwnTitle = (title: string) => notFound.value ? title === `${t('notFound.title')} - Wetterdienst` : title.startsWith(`${props.error.statusCode} - `)
+// (Nuxt's page reads its error once, so its status is the first one's where this page is given another: any status is its title, the format is what is looked for.)
+const isOwnTitle = (title: string) => notFound.value ? title === `${t('notFound.title')} - Wetterdienst` : /^\d+ - .+ \| Nuxt$/.test(title)
 const nuxtApp = useNuxtApp()
 const head = injectHead()
 onMounted(() => {
@@ -78,7 +79,7 @@ onMounted(() => {
     stopCleared()
     stopError()
   })
-  // where the head has nothing waiting by now; usually it has (its render is a task of its own) and the hook above says the text, with the region in the page before it
+  // where the head has nothing waiting by now; usually it has (its render is a task of its own) and the hook above says the text, in a task after the region is in the page
   void nextTick(say)
 })
 

@@ -323,6 +323,29 @@ describe('the error page', () => {
     }
   })
 
+  // Nuxt's page reads its error once, so a 503 given to a page that shows a 500 still has the 500's title: it is what the page says, and the title of the page left is not
+  it('says the title of Nuxt\'s page for an error that follows another of its pages after a clear', async () => {
+    const nuxtApp = useNuxtApp()
+    const titleBefore = document.title
+    const wrapper = await mountSuspended(ErrorPage, { props: { error: { ...serverError, statusMessage: 'Service problem' } as never } })
+    const region = () => wrapper.find('.nuxt-route-announcer [aria-live]')
+    try {
+      await vi.waitFor(() => expect(region().text()).toBe('500 - Service problem | Nuxt'))
+      await nuxtApp.callHook('app:error:cleared', { redirect: undefined })
+      expect(region().text()).toBe('')
+      document.title = 'Glossar - Wetterdienst'
+      await wrapper.setProps({ error: { ...serverError, statusCode: 503, statusMessage: 'Service problem' } as never })
+      await nuxtApp.callHook('app:error', serverError as never)
+      const entry = useHead({ title: '500 - Service problem | Nuxt' })
+      entry.dispose()
+      await vi.waitFor(() => expect(region().text()).toBe('500 - Service problem | Nuxt'))
+    }
+    finally {
+      wrapper.unmount()
+      document.title = titleBefore
+    }
+  })
+
   // the title of a second 404 is the one of the first: the clear has emptied the region, so saying it again is a change (a screen reader hears it)
   it('says the title of a 404 that follows a 404 again', async () => {
     const nuxtApp = useNuxtApp()
