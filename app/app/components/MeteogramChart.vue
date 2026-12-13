@@ -22,7 +22,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { formatDayMonth, formatNumber, hourFormatter, weekdayShort } from '~/utils/format'
 import { findNearestIndex } from '~/utils/meteogram'
 import { meteogramFrame, meteogramOption, meteogramWindow } from '~/utils/meteogram-chart'
-import { clampWindow, HOUR_MS, MIN_SPAN_HOURS, panWindow, readoutPlacement, revealInstant, scrollStrip, toggleOf, windowFromScroll, zoomWindow } from '~/utils/meteogram-geometry'
+import { clampWindow, HOUR_MS, MIN_SPAN_HOURS, panWindow, readoutMaxHeight, readoutPlacement, readoutTop, revealInstant, scrollStrip, toggleOf, windowFromScroll, zoomWindow } from '~/utils/meteogram-geometry'
 import { buildMeteogramModel, readoutHours, readoutValue } from '~/utils/meteogram-model'
 import { toneColor } from '~/utils/meteogram-option'
 import { THUNDER_LEVELS } from '~/utils/meteogram-thunder'
@@ -259,11 +259,24 @@ const readout = computed(() => {
   }
 })
 
-// docked at an edge of the chart, on the side the crosshair is not on (`readoutPlacement`), and at the top of the panels
+// The readout is as high as its rows need, and the strip that holds the chart clips what is outside it (GH-4761). So it stands at the top of the panels
+// where the chart is high enough for it, higher up over the header where it is not (`readoutTop`, from its own height, as the browser laid it out), and
+// where even that is not enough (the cloud panel alone at a phone's width, in a language of long labels) the rows scroll in a box of the chart's height,
+// with the time, the weather and the close button where they are.
+const rowsEl = ref<HTMLElement | null>(null)
+const { height: readoutHeight } = useElementSize(readoutEl, { width: 0, height: 0 }, { box: 'border-box' })
+const rowsScroll = ref(false)
+watch([readoutHeight, readout], async () => {
+  await nextTick()
+  rowsScroll.value = !!rowsEl.value && rowsEl.value.scrollHeight > rowsEl.value.clientHeight + 1
+}, { flush: 'post' })
+
+// docked at an edge of the chart, on the side the crosshair is not on (`readoutPlacement`)
 const readoutStyle = computed(() => {
   const placement = readoutPlacement(cursorX.value ?? 0, outerPx.value, readoutSide.value)
-  const top = (layout.value?.header.height ?? 0) + 4
-  return { top: `${top}px`, left: `${placement.left}px`, width: `${placement.width}px` }
+  const chartHeight = layout.value?.height ?? 0
+  const top = readoutTop(layout.value?.header.height ?? 0, chartHeight, readoutHeight.value)
+  return { top: `${top}px`, left: `${placement.left}px`, width: `${placement.width}px`, maxHeight: `${readoutMaxHeight(chartHeight)}px` }
 })
 
 /**
@@ -288,6 +301,9 @@ watch(cursor, (time) => {
     readoutSide.value = null
 })
 function dismiss() {
+  // the key that closes the readout is pressed where the focus is, which may be its scrolling rows: the chart keeps it, as it would not have left it
+  if (readoutEl.value?.contains(document.activeElement))
+    stageEl.value?.focus({ preventScroll: true })
   dismissed.value = true
 }
 
@@ -718,7 +734,7 @@ const selectionStyle = computed(() => {
             :style="readoutStyle"
             data-testid="meteogram-readout"
           >
-            <div class="flex items-start gap-2">
+            <div class="flex shrink-0 items-start gap-2">
               <img v-if="readout.symbol" :src="readout.symbol" alt="" width="28" height="28" class="size-7 shrink-0">
               <div class="min-w-0 flex-1">
                 <div class="font-semibold text-highlighted tabular-nums">
@@ -741,7 +757,14 @@ const selectionStyle = computed(() => {
             <!-- the label's track may be as narrow as the box makes it (`minmax(0, 1fr)`: a `1fr` track keeps the width of its longest word, which
                  pushed `Wahrscheinlichkeit` out of a phone's readout, GH-4757), and a word that is still too long is hyphenated in the page's
                  language where the browser can, and broken where it cannot; the value keeps its column -->
-            <dl class="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5">
+            <!-- the rows scroll where the chart is too short for them (GH-4761), and a scroll box is a stop of the keys, which says what it holds -->
+            <dl
+              ref="rowsEl"
+              class="mg-rows mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5"
+              :tabindex="rowsScroll ? 0 : undefined"
+              :role="rowsScroll ? 'group' : undefined"
+              :aria-label="rowsScroll ? t('meteogram.chart.readoutFor', { time: readout.time }) : undefined"
+            >
               <template v-for="row in readout.rows" :key="row.id">
                 <dt class="flex items-center gap-1.5 text-toned">
                   <span class="mg-dot size-2 shrink-0 rounded-full" aria-hidden="true" :style="{ background: row.colour }" /><span class="min-w-0 hyphens-auto wrap-anywhere">{{ row.label }}</span>
@@ -835,6 +858,21 @@ const selectionStyle = computed(() => {
   cursor: default;
   user-select: text;
   -webkit-user-select: text;
+  /* as high as its rows need, and no higher than the chart (`max-height` is set from it): the rows scroll, the time and the close button do not */
+  display: flex;
+  flex-direction: column;
+}
+.mg-rows {
+  min-height: 0;
+  overflow-y: auto;
+  /* the end of the rows is not the page's scroll */
+  overscroll-behavior: contain;
+  /* the rows keep the height they need, and scroll where the box is lower */
+  align-content: start;
+}
+.mg-rows:focus-visible {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 1px;
 }
 .mg-readout-narrow {
   padding: 0.375rem 0.5rem;

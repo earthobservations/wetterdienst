@@ -70,6 +70,10 @@ Types of changes:
   (`Wahrscheinlichkeit` in German, `Wahrscheinlechkeet` in Luxembourgish, `Gesamtbewölkung`)
   is hyphenated where the browser knows the language and broken within the word where it does
   not, and the value keeps its column on one line. (GH-4757)
+- `[Meteogram]` The readout of an hour is no longer cut off at the bottom of a chart of few panels
+  (the cloud panel alone lost its last rows): it moves up over the header as far as the chart is
+  short, and where the chart is still too low for it (large text) its rows scroll under the time
+  and the close button, which a key reaches. (GH-4761)
 - `[Translations]` German words named in the issue are Luxembourgish now where the LOD has
   a word (`Esch`, `Lärch`, `Eberesch`, `Robinie`, `Forsythie`, `Silt` and
   `Kornelkiischt` stay loanwords): the 110 phenology datasets (`Järlech Observateuren: Rommel`,

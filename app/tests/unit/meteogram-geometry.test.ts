@@ -19,7 +19,9 @@ import {
   plotWidthFor,
   READOUT_MARGIN,
   READOUT_WIDTH,
+  readoutMaxHeight,
   readoutPlacement,
+  readoutTop,
   revealInstant,
   scrollStrip,
   windBarb,
@@ -316,5 +318,35 @@ describe('where the readout stands', () => {
       if (x < 180 || x > 210)
         expect(x < left || x > left + width, `crosshair at ${x}`).toBe(true)
     }
+  })
+})
+
+describe('the readout of a chart of few panels (GH-4761)', () => {
+  const header = 80
+
+  it('stands under the header where the chart has room for it, and before it is measured', () => {
+    expect(readoutTop(header, 336, 137)).toBe(header + READOUT_MARGIN)
+    expect(readoutTop(header, 166, 0)).toBe(header + READOUT_MARGIN)
+  })
+
+  it('goes up over the header as far as the chart is short, never above the chart', () => {
+    // the cloud panel alone: 166 px; a readout of 137 px ends 4 px above the chart's foot
+    expect(readoutTop(header, 166, 137)).toBe(25)
+    expect(readoutTop(header, 166, 200)).toBe(READOUT_MARGIN)
+  })
+
+  it('keeps the whole of a readout that fits inside the chart, for every height of the chart and of the readout', () => {
+    for (const chart of [166, 200, 336, 520]) {
+      for (let readout = 40; readout <= readoutMaxHeight(chart); readout += 7) {
+        const top = readoutTop(header, chart, readout)
+        expect(top, `${chart}: ${readout}`).toBeGreaterThanOrEqual(READOUT_MARGIN)
+        expect(top + readout, `${chart}: ${readout}`).toBeLessThanOrEqual(chart - READOUT_MARGIN)
+      }
+    }
+  })
+
+  it('is no taller than the chart less its margins', () => {
+    expect(readoutMaxHeight(166)).toBe(158)
+    expect(readoutMaxHeight(2)).toBe(0)
   })
 })
