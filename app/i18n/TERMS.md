@@ -201,17 +201,17 @@ by the n-rule).
 - **Phenology reporters:** the dataset names `annual_*` and `immediate_*` say who reports
   (`Jahresmelder`, `Sofortmelder`; `en` "Annual reporters", "Immediate reporters"). The LOD has no
   word for such a reporter (`Rapporter` is the one of a law, `Meldung` a message); the volunteers
-  are observers, so `Järlech Observateuren` (LOD `Observateur`, `järlech`) and `Direkt
-  Observateuren` (`direkt`), the plural with no ending after the adjective and the `n` kept before
+  are observers, so `Järlech Observateuren` (LOD `Observateur`, glossed only "amtlicher Beobachter",
+  and `järlech`) and `Direkt Observateuren` (`direkt`), the plural with no ending after the adjective and the `n` kept before
   the colon. The "ripening" of the early and late varieties is `zeideg` (LOD, "ripe", of fruit
   and grain): `fréi zeideg`, `spéit zeideg`, `mëttelspéit zeideg` (`mëttelspéit` coined from the LOD's `mëttel` and `spéit`).
 - **Plants** (LOD, the German word given for it): `Rommel` Rübe, `Fudderrommel` Futterrübe
   (`Fudder`) and `Zockerrommel` Zuckerrübe (`Zocker`), `Mais`, `Huewer` Hafer, `Geescht` Gerste
   (`Summergeescht`, `Wantergeescht`), `Wanterkar` Winterroggen (`Kar`), `Wanterraps` (`Raps`),
-  `Kabes` Weißkohl, `Dauerwiss` Dauergrünland (`Dauer` and `Wiss`, "meadow"), `Feldaarbecht`
+  `Wäisse Kabes` Weißkohl (a secondary headword of `Kabes`), `Dauerwiss` Dauergrünland (`Dauer` and `Wiss`, "meadow"), `Feldaarbecht`
   Feldarbeit (`Feld`, `Aarbecht`: coined), `Weedgang` Weidegang (`Weed`, "pasture", and `Gang`: coined), `Bier` Birne (the catalog's
   `Bir` is not the LOD's spelling), `Promm` Pflaume (the catalog's `Plomm` is the LOD's "feather down"), `Kréischel` Johannisbeere (the LOD gives it for the currant, the
-  red currant and the gooseberry: `Rout Kréischel`, and `Stachelkréischel` for the gooseberry: `Stachel` and `Kréischel`, coined),
+  red currant and the gooseberry: `Rout Kréischel`, and `Déck Kréischel` for the gooseberry, the secondary headword of the LOD's meaning 3),
   `Sauerkiischt` and `Séisskiischt` (`Kiischt`, `sauer`, `séiss`), `Drauwekiischt` Traubenkirsche
   (`Drauf`, plural `Drauwen`; `blo Drauwen` blaue Trauben), `Rivaner` for `Müller-Thurgau` (the LOD
   names both), `Hierschtblumm` Herbstzeitlose, `Schwaarz Eller` Schwarz-Erle (`Eller`, feminine,

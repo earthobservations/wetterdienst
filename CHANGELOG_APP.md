@@ -66,12 +66,13 @@ Types of changes:
 
 ### Fixed
 
-- `[Translations]` German words left in the Luxembourgish catalogue are Luxembourgish now, from the
-  LOD: the 110 phenology datasets (`Järlech Observateuren: Rommel`, `Direkt Observateuren: Apel,
-  spéit zeideg`, plants and ripening), `Dapunkt`, `Wollekebedeckung`, `Wandstouss`, `leemege
-  Silt`, `Fraschtschichtdéckt`, `Fraschtdag`, `Sonnendauer`, `Riefstack` and `Viregt Bild`, the
-  pollen names (`Hieselter`, `Eller`, `Kar`, `Bäifouss`), and `déi selwecht` is always two words.
-  (GH-4751)
+- `[Translations]` German words left in the Luxembourgish catalogue are Luxembourgish now where
+  the LOD has a word (`Esch`, `Lärch`, `Eberesch`, `Robinie`, `Forsythie` and `Kornelkiischt` stay
+  loanwords): the 110 phenology datasets (`Järlech Observateuren: Rommel`, `Direkt Observateuren:
+  Apel, spéit zeideg`, plants and ripening), `Dapunkt`, `Wollekebedeckung`, `Wandstouss`,
+  `leemege Silt`, `Fraschtschichtdéckt`, `Fraschtdag`, `Sonnendauer`, `Riefstack` and `Viregt
+  Bild`, the pollen names (`Hieselter`, `Eller`, `Kar`, `Bäifouss`), and every `selwecht` form is
+  written apart. (GH-4751)
 - `[Translations]` Luxembourgish adjective and participle endings and genders corrected against
   the LOD (`de leschten Hierscht`, `Éischten Heeschnëtt`, `Gréisst Schnéihéicht`, `déi ausgewielt
   Statiounen`, `keng eegen Héicht`, `eng Zäitfënster`: `Fënster` is feminine, `Diagramm` and
