@@ -181,11 +181,14 @@ class ForecastCut:
 
     `floor` is where the cut stops looking: a row stamped before it is kept (the days before today of a day window).
     A row has its `resolution` in every shape the core hands out; a frame without the column is read as hourly.
+    The walk hands over each station's rows long, so with `wide` (the answer's shape is wide) the rows left out are
+    counted as the answer's rows would be, one for each resolution and timestamp of a station.
     """
 
-    def __init__(self, floor: dt.datetime | None = None) -> None:
+    def __init__(self, floor: dt.datetime | None = None, *, wide: bool = False) -> None:
         """Pin the clock: every station is cut by the same now."""
         self.floor = floor
+        self.wide = wide
         self._now = _now()
         self._periods: dict[str, tuple[str, dt.datetime]] = {}
         #: for each resolution, the stamps and the number of rows left out
@@ -226,10 +229,8 @@ class ForecastCut:
             frames = {Resolution.HOURLY.value: gone}
         for resolution, frame in frames.items():
             stamps, rows = self._gone.get(resolution, (set(), 0))
-            self._gone[resolution] = (
-                stamps | set(frame.get_column("timestamp").unique().to_list()),
-                rows + frame.height,
-            )
+            left = frame.get_column("timestamp").unique().to_list()
+            self._gone[resolution] = (stamps | set(left), rows + (len(left) if self.wide else frame.height))
         return kept
 
     def finish(self, result: ValuesResult) -> ValuesResult:
@@ -249,7 +250,8 @@ def forecast_from_now(result: ValuesResult, *, floor: dt.datetime | None = None)
     """Give the result of a forecast without the rows stamped before now, and say so in a warning of the answer.
 
     The cut of a result already made, with no option that chose among its rows (`ForecastCut` is for the walk, which
-    cuts before them). The result as it is where no row is before now, which is no warning.
+    cuts before them; no request calls this, it is for a caller that holds a result). The result as it is where no
+    row is before now, which is no warning.
     """
     if result.df.is_empty() or "timestamp" not in result.df.columns:
         return result

@@ -67,7 +67,11 @@ def _pinned_clock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _stub_values(monkeypatch: pytest.MonkeyPatch, result: ValuesResult) -> None:
-    """Serve `result` as the reader does: its rows go through the cut the request hands over, as each station's do."""
+    """Serve `result` with its rows through the cut the request hands over, as the walk cuts each station's.
+
+    The walk hands the cut long rows before the options choose; this stub hands it the finished frame, whatever its
+    shape. The walk itself is driven by `test_mcp_forecast_cut_rows`.
+    """
 
     def get_values(**kwargs: Any) -> ValuesResult:  # noqa: ANN401
         cut_rows = kwargs.get("cut_rows")

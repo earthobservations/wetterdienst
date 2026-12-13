@@ -30,10 +30,10 @@ Types of changes:
   rows to the cut, and `metadata.search` and `rows-capped` counted hours the answer does not have.
   The rows chosen are among the hours from now on; a selection that matches none of them no longer
   says the forecast ended; the `forecast-from-now` note is unchanged (GH-4767)
-- An MCP tool's `values` answer that the size budget cut now counts `metadata.search.totals.returned`
-  (and `returned` of each series, and the compact `search_totals` line) as the rows it returns, not
-  the rows before the cut: it said every matched row was returned next to `counts.rows` and the
-  table it had cut to a part of them. `matched` is unchanged (GH-4769)
+- An MCP tool's `values` answer that the size budget cut now counts
+  `metadata.search.totals.returned` (and `returned` of each series, and the compact `search_totals`
+  line) as the rows it returns, not the rows before the cut: it said every matched row was returned
+  next to `counts.rows` and the table it had cut to a part of them. `matched` is unchanged (GH-4769)
 - `metoffice/observation`'s daily `temperature_air_max_2m`, `temperature_air_min_2m` and
   `temperature_air_min_0_05m` for 1 January after the latest MIDAS Open release are now told as
   `window-not-closed` at a 24 hour station (its row for the day is in the next release; the day was

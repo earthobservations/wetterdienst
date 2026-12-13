@@ -87,11 +87,11 @@ def _serve(
                 {
                     "parameter": parameter.name_original,
                     "timestamp": start + dt.timedelta(hours=hour),
-                    "value": value(hour),
+                    "value": value(hour) if parameter.name == "temperature_air_2m" else 3.0 + hour / 10,
                     "quality_flags": None,
                 }
                 for parameter in parameter_or_dataset
-                if parameter.name == "temperature_air_2m"
+                if parameter.name in {"temperature_air_2m", "wind_speed"}
                 for hour in range(hours)
             ],
             schema_overrides={"timestamp": pl.Datetime("us", "UTC")},
@@ -221,6 +221,19 @@ def test_the_note_adds_up_what_every_station_left_out(monkeypatch: pytest.Monkey
     note = _warnings(answer)["forecast-from-now"]
     assert "the 4 earlier timestamps (6 rows)" in note
     assert "`timestamp=2026-11-12T10:00:00+00:00/2026-11-12T13:00:00+00:00`" in note
+
+
+def test_the_wide_shape_counts_the_rows_it_leaves_out_as_the_answer_does(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A wide row holds both parameters: four hours left out are 4 rows, not 8, as without the row options."""
+    _serve(monkeypatch, {"10488": (_RUN_START, 40)})
+    parameters = f"{_PARAMETER},hourly/large/wind_speed"
+
+    answer = _ask(parameters=parameters, shape="wide", max_rows=3)
+
+    assert len(answer["values"]) == 3
+    note = _warnings(answer)["forecast-from-now"]
+    assert "the 4 earlier timestamps (4 rows)" in note
+    assert "none is returned" not in note
 
 
 def test_the_note_is_the_same_without_a_row_option(monkeypatch: pytest.MonkeyPatch) -> None:

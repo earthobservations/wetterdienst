@@ -2801,7 +2801,7 @@ def values(
     # a forecast without a window, or with one of days around now, starts at now: the hours before are cut from each
     # station's rows before the row options choose among them, and before the budget counts (GH-4025, GH-4767)
     from_now = (
-        forecast_start.ForecastCut(floor=forecast_start.lower_bound(request))
+        forecast_start.ForecastCut(floor=forecast_start.lower_bound(request), wide=not options.tidy)
         if (tool and forecast_start.applies(api, request))
         else None
     )

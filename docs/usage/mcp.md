@@ -248,7 +248,7 @@ first line). No row is left out, and no note is attached, where the run begins a
 hour. For the daily `dwd/pollen` and `dwd/uvi` the cut is by the day: a value stamped before today is left out and the
 one of today stays. The cut is made before the size budget below, so that the characters of the budget go to hours that
 are still to come, and before `filter`, `sort`, `first` and `max_rows` choose rows, so that they choose among the hours
-that are left: `max_rows=3` is the next three hours, and `metadata.search` and `rows-capped` count the hours from now.
+that are left: `max_rows=3` is the first three rows from now on, and `metadata.search` and `rows-capped` count the hours from now.
 
 Which requests are cut:
 
