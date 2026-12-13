@@ -238,12 +238,13 @@ by the n-rule).
   the German `Kornel-`). `Riefstack` is the LOD's word for Weinstock (`Rebstock, Weinstock`) and
   replaces the catalog's `Wäistack` in the grapevine labels and in `phenology_bleeding_first`.
 - **Harvest:** `Recolte` (LOD, feminine, "Ernte"), for `Ernte` in every phase label: `Recolte mat der
-  Hand`, `Kärerecolte, Ufank` (`Kär`, masculine, the grain, plural `Kären`, whose `n` goes before the
-  `r` as in `Wolleke-`), `Silo-Recolte, Ufank` (`Silo` is the LOD's silo and silage). The grape harvest is
+  Hand`, `Kärerecolte, Ufank` (`Kär`, masculine, the grain, plural `Kären`, n-rule form `Käre` before the
+  `r` as in `Wolleke-`), `Silo-Recolte, Ufank` (`Silo` is the LOD's silo and silage, so the cuts are
+  `Siloschnëtt`, not `Silageschnëtt`: the LOD has no `Silage`). The grape harvest is
   `Drauwelies` (LOD, "Traubenlese"; `Wäileies` is not in it).
 - **Ripe:** one word for the phenology page, the LOD's `zeideg` ("ripe", of fruit and grain), in the
-  datasets (`fréi zeideg`), in `Drauwe pléckzeideg`, `Éischt zeideg Friichten` and, as a noun, in
-  `Zeidegkeet` (`Mëllechzeidegkeet`, `Deegzeidegkeet`, `Giel Zeidegkeet`, `Vollzeidegkeet`,
+  datasets (above), in `Drauwe pléckzeideg`, `Éischt zeideg Friichten` and, as a noun, in
+  `Zeidegkeet` (`Mëllechzeidegkeet`, `Deegzeidegkeet` (`Deeg` is the dough, `Teig`, here, and the plural of `Dag` elsewhere), `Giel Zeidegkeet`, `Vollzeidegkeet`,
   `Pléckzeidegkeet`) and `Zeidegung` ("ripening", from the LOD's verb `zeidegen`). The LOD has neither
   noun; `Rei` of the earlier labels (`Mëllechrei`, `Plécksrei`) is the LOD's "row", not a ripeness, and
   `reif` and `Reifung` are German.

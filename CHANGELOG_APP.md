@@ -75,7 +75,7 @@ Types of changes:
   `Riefstack` and `Viregt Bild`, the pollen names (`Hieselter`, `Eller`, `Kar`, `Bäifouss`), and every `selwecht` form is written apart.
   (GH-4751)
 - `[Translations]` The Luxembourgish phenology phases say `Recolte` for the harvest (`Kärerecolte`,
-  `Silo-Recolte`, `Drauwelies` for the grape harvest) and one word for ripe, `zeideg`, in place of
+  `Silo-Recolte`, `Siloschnëtt` for the silage cut, `Drauwelies` for the grape harvest) and one word for ripe, `zeideg`, in place of
   `reif` and the `Rei` that meant "row" (`Mëllechzeidegkeet, Ufank`, `Drauwe pléckzeideg`,
   `Éischt zeideg Friichten`), and visibility and evaporation are written the same in the
   measurement topics and the glossary (`Visibilitéit`, `Verdonstung`) (GH-4755)
