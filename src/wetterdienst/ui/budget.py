@@ -369,9 +369,13 @@ def _made(
 ) -> _Attempt:
     """Make the answer for `frame` of `result`, with `note` in its warnings, and count what a client receives.
 
-    An estimate lists the stations its rows were made from, so one cut down lists those of the rows that are left.
+    An estimate lists the stations its rows were made from, so one cut down lists those of the rows that are left. The
+    report of a search (`metadata.search`) counts the rows that are returned, which are the rows left: what matched
+    stays what the options chose (GH-4769).
     """
     cut = replace(result, df=frame)
+    if (search := getattr(result, "search", None)) is not None:
+        cut = replace(cut, search=search.with_returned(frame))
     if not isinstance(cut, StationsResult):
         cut = cut._with_stations_of_rows()  # noqa: SLF001
     metadata = _noted(cut, request, note)
