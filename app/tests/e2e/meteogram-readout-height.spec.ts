@@ -37,9 +37,11 @@ async function open(page: Page, baseURL: string, context: BrowserContext, entry:
 
 /** What of the readout is in the chart's strip, as the browser lays it out, after the readout's own scroll has brought each row in */
 async function measure(page: Page) {
+  // the readout is put at its place from its measured height, which the browser reports after a layout: two frames, and what is measured is settled
+  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
   return await readout(page).evaluate((box) => {
     const scroller = document.querySelector('.mg-scroller')!.getBoundingClientRect()
-    const rows = box.querySelector('dl')!
+    const rows = box.querySelector<HTMLElement>('.mg-rows')!
     const inside = (rect: DOMRect, within: DOMRect) => rect.top >= within.top - 0.5 && rect.bottom <= within.bottom + 0.5
     const boxRect = box.getBoundingClientRect()
     // what the reader sees without a scroll: the time and the weather, and the close button
@@ -93,6 +95,8 @@ test('the cloud panel alone with larger text: the rows scroll in the readout, wh
   const backend = await open(page, baseURL!, context, { name: '', panels: 'cloud', language: 'en', width: 1280 })
   // the text of the readout alone, at half as large again (a page whose root text is doubled does not lay out in 320 px, and the chart's own pixels do not grow)
   await page.addStyleTag({ content: '.mg-readout, .mg-readout * { font-size: 20px !important; line-height: 26px !important; }' })
+  // the box of the rows is a stop of the keys once the rows are known to scroll
+  await expect(readout(page).locator('.mg-rows')).toHaveAttribute('tabindex', '0')
   const found = await measure(page)
   expect(found.scrolls, 'the rows do not scroll, so the text is not large enough to test the scroll').toBe(true)
   // the readout is the chart's height at most, and in it
@@ -106,13 +110,21 @@ test('the cloud panel alone with larger text: the rows scroll in the readout, wh
   await page.keyboard.press('Tab')
   await expect(readout(page).locator('.mg-close')).toBeFocused()
   await page.keyboard.press('Tab')
-  const rows = readout(page).locator('dl')
+  const rows = readout(page).locator('.mg-rows')
   await expect(rows).toBeFocused()
   await expect(rows).toHaveAttribute('role', 'group')
-  await expect(rows).toHaveAccessibleName(/.+/)
+  // named by the time line, and the list inside keeps its terms and values
+  await expect(rows).toHaveAccessibleName(/\d/)
+  await expect(rows.locator('dl')).not.toHaveAttribute('role', /.*/)
   await rows.evaluate(el => el.scrollTo({ top: 0 }))
   await page.keyboard.press('ArrowDown')
   await expect.poll(() => rows.evaluate(el => el.scrollTop), 'a key does not scroll the rows').toBeGreaterThan(0)
+  // the keys of the chart are not the rows' while they hold the focus: an arrow or a page neither steps the hour nor closes the readout
+  const time = await readout(page).locator('.font-semibold').textContent()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('PageDown')
+  await expect(rows).toBeFocused()
+  expect(await readout(page).locator('.font-semibold').textContent()).toBe(time)
   // the readout stays while the focus is in it, and Escape closes it and gives the focus back to the chart
   await expect(readout(page)).toBeVisible()
   await page.keyboard.press('Escape')

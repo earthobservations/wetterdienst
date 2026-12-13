@@ -67,6 +67,7 @@ const now = ref<number | null>(Date.now())
 
 const hintId = useId()
 const readoutId = useId()
+const readoutTimeId = useId()
 
 // -- what is drawn ------------------------------------------------------------------------------------------------
 
@@ -265,11 +266,17 @@ const readout = computed(() => {
 // with the time, the weather and the close button where they are.
 const rowsEl = ref<HTMLElement | null>(null)
 const { height: readoutHeight } = useElementSize(readoutEl, { width: 0, height: 0 }, { box: 'border-box' })
+const rowsGridEl = ref<HTMLElement | null>(null)
 const rowsScroll = ref(false)
+function measureRows() {
+  rowsScroll.value = !!rowsEl.value && rowsEl.value.scrollHeight > rowsEl.value.clientHeight + 1
+}
 watch([readoutHeight, readout], async () => {
   await nextTick()
-  rowsScroll.value = !!rowsEl.value && rowsEl.value.scrollHeight > rowsEl.value.clientHeight + 1
+  measureRows()
 }, { flush: 'post' })
+// a readout at its tallest keeps its height while its rows change (a narrower chart or a font that has loaded wraps a label): the box and the rows are watched
+useResizeObserver([rowsEl, rowsGridEl], measureRows)
 
 // docked at an edge of the chart, on the side the crosshair is not on (`readoutPlacement`)
 const readoutStyle = computed(() => {
@@ -452,6 +459,10 @@ function stampsIn(hoursAway: number): number {
 
 function onKeydown(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey)
+    return
+  // the keys of the focused rows (a scroll box) are the scroll's: Home, End and the pages scroll it, and an arrow that stepped the hour could
+  // take the rows' stop away from under the focus; Tab back to the chart for the hours
+  if (rowsEl.value?.contains(event.target as Node | null))
     return
   const m = model.value
   if (!m)
@@ -737,7 +748,7 @@ const selectionStyle = computed(() => {
             <div class="flex shrink-0 items-start gap-2">
               <img v-if="readout.symbol" :src="readout.symbol" alt="" width="28" height="28" class="size-7 shrink-0">
               <div class="min-w-0 flex-1">
-                <div class="font-semibold text-highlighted tabular-nums">
+                <div :id="readoutTimeId" class="font-semibold text-highlighted tabular-nums">
                   {{ readout.time }}
                 </div>
                 <div v-if="readout.weather" class="text-xs text-muted">
@@ -758,22 +769,25 @@ const selectionStyle = computed(() => {
                  pushed `Wahrscheinlichkeit` out of a phone's readout, GH-4757), and a word that is still too long is hyphenated in the page's
                  language where the browser can, and broken where it cannot; the value keeps its column -->
             <!-- the rows scroll where the chart is too short for them (GH-4761), and a scroll box is a stop of the keys, which says what it holds -->
-            <dl
+            <!-- on a box of its own, named by the time line, so that the list keeps its terms and values (a role on the `dl` would take them away) -->
+            <div
               ref="rowsEl"
-              class="mg-rows mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5"
+              class="mg-rows mt-1.5"
               :tabindex="rowsScroll ? 0 : undefined"
               :role="rowsScroll ? 'group' : undefined"
-              :aria-label="rowsScroll ? t('meteogram.chart.readoutFor', { time: readout.time }) : undefined"
+              :aria-labelledby="rowsScroll ? readoutTimeId : undefined"
             >
-              <template v-for="row in readout.rows" :key="row.id">
-                <dt class="flex items-center gap-1.5 text-toned">
-                  <span class="mg-dot size-2 shrink-0 rounded-full" aria-hidden="true" :style="{ background: row.colour }" /><span class="min-w-0 hyphens-auto wrap-anywhere">{{ row.label }}</span>
-                </dt>
-                <dd class="m-0 whitespace-nowrap text-end font-medium text-highlighted tabular-nums">
-                  {{ row.value }}
-                </dd>
-              </template>
-            </dl>
+              <dl ref="rowsGridEl" class="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5">
+                <template v-for="row in readout.rows" :key="row.id">
+                  <dt class="flex items-center gap-1.5 text-toned">
+                    <span class="mg-dot size-2 shrink-0 rounded-full" aria-hidden="true" :style="{ background: row.colour }" /><span class="min-w-0 hyphens-auto wrap-anywhere">{{ row.label }}</span>
+                  </dt>
+                  <dd class="m-0 whitespace-nowrap text-end font-medium text-highlighted tabular-nums">
+                    {{ row.value }}
+                  </dd>
+                </template>
+              </dl>
+            </div>
           </div>
         </div>
       </div>
@@ -867,8 +881,6 @@ const selectionStyle = computed(() => {
   overflow-y: auto;
   /* the end of the rows is not the page's scroll */
   overscroll-behavior: contain;
-  /* the rows keep the height they need, and scroll where the box is lower */
-  align-content: start;
 }
 .mg-rows:focus-visible {
   outline: 2px solid var(--app-focus-ring);
