@@ -327,12 +327,13 @@ def climatological_days(
 
     A column in ``night_only`` is never reported in the ``day`` half, so its 12 hour day needs the ``night`` row alone
     (the extreme of both where a ``day`` row has a value). A day whose rows are all an `NA` is the null with its text,
-    as `parse_values` gives it. A blank row (neither a value nor an `NA`) is no report and is dropped, so a day whose
-    only text is an `NA` beside a blank half, as an `NA` evening row beside a blank night row, is the null with
-    `raw:NA` too, for the grass minimum and the maxima and minima alike (GH-4747, decided by the maintainer). The TD
-    page says of the grass minimum only that "ob_end_time is most usually 0900" and that a 12 hour ``ob_hour_count`` is
-    used where the exposure is 21-09Z or not known (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/TD_Table.html);
-    it does not say how a missing value is written, and a blank night row has not been observed in the files read.
+    as `parse_values` gives it. A blank row (neither a value nor a text, an `NA` or any other non-numeric one) is no
+    report and is dropped, so a day whose only text is an `NA` beside a blank half, as an `NA` evening row beside a
+    blank night row, is the null with `raw:NA` too, for the grass minimum and the maxima and minima alike (GH-4747,
+    decided by the maintainer). The TD page says of the grass minimum only that "ob_end_time is most usually 0900" and
+    that a 12 hour ``ob_hour_count`` is used where the exposure is 21-09Z or not known
+    (https://artefacts.ceda.ac.uk/badc_datadocs/ukmo-midas/TD_Table.html); it does not say how a missing value is
+    written, and a blank night row has not been observed in the files read.
 
     Returns:
         The days as ``(timestamp, parameter, value, quality_flags)``, and the days left out as ``(parameter,
