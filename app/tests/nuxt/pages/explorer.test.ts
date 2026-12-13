@@ -1698,7 +1698,6 @@ describe('explorer Page URL state of the mode and the link\'s stations (GH-4773,
   ]
   const LINK = 'provider=dwd&network=observation&resolution=daily&dataset=climate_summary&parameters=temperature_air_max_2m'
   const releases: (() => void)[] = []
-
   afterEach(() => {
     releases.splice(0).forEach(release => release())
     mounted.splice(0).forEach(wrapper => wrapper.unmount())
@@ -1763,11 +1762,16 @@ describe('explorer Page URL state of the mode and the link\'s stations (GH-4773,
 
   it('writes the mode into the address when it is switched, with nothing else changed (GH-4774)', async () => {
     const { wrapper } = await open('mode=interpolation&interpolationSource=manual&lat=50&lon=10&startDate=2020-01-01&endDate=2020-01-31')
-    await vi.waitFor(() => expect(query().mode).toBe('interpolation'))
+    await vi.waitFor(() => expect(query().shape).toBeDefined())
+    const others = (q: Record<string, unknown>) => ({ ...q, mode: undefined })
+    const before = others(query())
+    expect(before).toMatchObject({ interpolationSource: 'manual', lat: '50', lon: '10', startDate: '2020-01-01', endDate: '2020-01-31' })
 
     await chooseMode(wrapper, 'Summary')
     await vi.waitFor(() => expect(query().mode).toBe('summary'))
+    expect(others(query())).toEqual(before)
     await chooseMode(wrapper, 'Interpolation')
     await vi.waitFor(() => expect(query().mode).toBe('interpolation'))
+    expect(others(query())).toEqual(before)
   })
 })
