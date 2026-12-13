@@ -38,7 +38,7 @@ export const parameters: Record<string, string> = {
   humidity_absolute: 'Absolut Loftfiichtegkeet',
   pressure_vapor: 'Dampdrock',
   pressure_vapor_mean: 'Mëttleren Dampdrock',
-  vapor_pressure_deficit_mean: 'Mëttlert Sättigungsdefizit',
+  vapor_pressure_deficit_mean: 'Mëttlere Sättigungsdefizit',
   pressure_air_site: 'Loftdrock (Statioun)',
   pressure_air_site_mean: 'Mëttlere Loftdrock (Statioun)',
   pressure_air_sea_level: 'Loftdrock (Mieresniveau)',

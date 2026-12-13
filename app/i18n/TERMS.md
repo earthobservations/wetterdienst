@@ -105,8 +105,8 @@ parenthesis, the end of the text; `Statiounen:`, `Statiounen, déi`). What follo
   the monosyllabic nouns on `-een` (`Reen`, where the official text leaves it optional).
 - `un`, `an`, `vun` are `u`, `a`, `vu` before a consonant (`a féier se aus`, `vu wetterdienst`).
 - Before `si`, `se`, `sech`, `säin`, `seng`, `sou` the `n` is optional and is left as written.
-- A hyphenated compound follows the word after the hyphen (`24-Stonnen-Duerchschnëtt`,
-  `Minutte-Wäerter`, `Statiounen-Historique`).
+- A hyphenated compound follows the word after the hyphen for the `n` inside it (`24-Stonnen-Duerchschnëtt`,
+  `Minutte-Wäerter`, `Statiounen-Historique`); the word before it is read by the compound's first sound (below).
 - The first sound is the spoken one: numbers by their spoken form (`vu 5 Minutten`, `a 24 h`:
   `véieranzwanzeg`), abbreviations by the first letter's name (`en CSV`, `an MCP`).
 - A placeholder keeps the `n` (`vun {total}`, `den {day}`), because its value is not known. Two
@@ -115,7 +115,7 @@ parenthesis, the end of the text; `Statiounen:`, `Statiounen, déi`). What follo
   `Zentimeter`, and wrong for a user who sets `mm`), `×2` as `mol zwee` (`a ×2`), and a
   slot that always shows one fixed string by that string (`a {parametersParam}`: `parameters`).
 - A word that is German and not Luxembourgish is not touched by the n-rule; it is replaced, see
-  below (`Zeilen` is `Reien`, `Quelle` `Quellen`, `Sorte` `Zort`, `alle Arten` `all Aarten`), or listed in
+  below (`Zeilen` is `Reien`, `Sorte` `Zort`, `alle Arten` `all Aarten`; `Quelle` for the plural was an n-rule slip, `d'Quellen hannert`), or listed in
   the tables further down as a word to replace.
 
 ## Luxembourgish endings and genders
@@ -134,7 +134,7 @@ pause).
 | masculine, all cases | `-en`: `de leschten Hierscht`, `en neie Modelllaaf`, `Éischten Heeschnëtt` | |
 | feminine, nominative and accusative | none: `déi nootst Statioun`, `eng net erlaabt Operatioun` | |
 | feminine, dative | `-er`: `vun der nootster Statioun` | |
-| neuter, nominative and accusative | `-t` where the stem allows it (`e wäisst Gebai`, `Mëttlert Sättigungsdefizit`), none after a stem on `t` (`dat éischt Wuert`) | |
+| neuter, nominative and accusative | `-t` where the stem allows it (`e wäisst Gebai`), none after a stem on `t` (`dat éischt Wuert`) | |
 | neuter, dative | `-en`: `an engem eenzege Format` | |
 | nominative and accusative | | none: `déi ausgewielt Statiounen`, `Geschat Wäerter` |
 | dative | | `-en`: `bei den ausgewielte Parameteren` |
@@ -154,7 +154,7 @@ pause).
 `Fënstere`), `Rei` (plural `Reien`, `Reie`; a row of a table or a list, which replaces the German
 `Zeile`; `Zeil` is the LOD's word for a line of text and stays there, `d'Zeil ënner dem Diagramm`),
 `Quell`, `Zort`, `Aart`, `Héicht`, `Schnéihéicht`, `Déift`, `Datei`, `Schauer`, `Schleif`, `Zell`,
-`Sich`, `Ufro`, `Äntwert`, `Offer`, `Sträif`, `Plaz`. Masculine: `Diagramm` (`den Diagramm`), `Projet` (`de Projet`), `Logo`, `Menü`, `Tool` (so `Iwwer dësen Tool`), `Resümee` (`den deegleche
+`Sich`, `Ufro`, `Äntwert`, `Offer`, `Sträif`, `Plaz`. Masculine: `Defizit` (`Mëttlere Sättigungsdefizit`), `Historique`, `Zougang`, `Diagramm` (`den Diagramm`), `Projet` (`de Projet`), `Logo`, `Menü`, `Tool` (so `Iwwer dësen Tool`), `Resümee` (`den deegleche
 Klimaresümee`), `Observatoire`, `Programm`, `Schnëtt` (`Heeschnëtt`), `Fall` (`Nolfall`,
 `Blaarfall`), `Drock` (`Dampdrock`, `Loftdrock`), `Stand` (`Waasserstand`), `Niwwel`, `Damp`,
 `Hierscht`, `Wanter`, `Summer`, `Schnéi`, `Wandstouss`, `Feeler`, `Rechteck`. Neuter: `Netzwierk`
