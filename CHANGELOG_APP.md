@@ -130,8 +130,8 @@ Types of changes:
   `<status> - <status text> | Nuxt`, where it was announced to nobody (GH-4738).
 - `[Accessibility]` The announcement of an error page (a 404, a 500, a 503) no longer holds the
   title of the page you left, such as the glossary's, in the language of the error page for a
-  moment: its live region is empty when it appears and says the error page's title once the
-  head holds it (GH-4742).
+  moment: the live region is drawn without it and says the error page's title once the head
+  holds it (GH-4742).
 
 ## [0.64.0] - 2026-12-09
 
