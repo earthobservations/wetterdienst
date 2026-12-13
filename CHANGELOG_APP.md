@@ -80,11 +80,11 @@ Types of changes:
   (GH-4751)
 - `[Translations]` Luxembourgish phenology phases whose word the LOD spells otherwise or gives
   another meaning are corrected: the sowing is `Sot` (not `Aussoen`, "to state"), the sprouting and
-  shooting are `Ausschéissen` and `Schéissen` (`Éieschéissen`, `Fändelschéissen`, `Rispeschéissen`
-  for the heading, tassel and panicle; `Meeschoss` and `Gehaansschoss` for the May and St John's
-  shoot), the emergence `Opkommen`, `Längewuesstem`, `Knospeschwëllen`, `Éischt Bludden vum
-  Riefstack`, `Gréng ginn`, `Blat-` for the leaf and `am Hierscht` for the autumn phases.
-  (GH-4758, GH-4759)
+  shooting are `Ausschéissen` and `Schéissen` (`Éieschéissen`, `Narbefiedemschéissen`,
+  `Fändelschéissen`, `Rispeschéissen` for the heading, silk, tassel and panicle; `Meeschoss` and
+  `Gehaansschoss` for the May and St John's shoot), the emergence `Opkommen`, `Längewuesstem`,
+  `Knospeschwëllen`, `Éischt Bludde vum Riefstack`, `Gréng ginn`, `Blat-` for the leaf, `am
+  Hierscht` for the autumn phases and `Bléi Enn am observéierte Gebitt`. (GH-4758, GH-4759)
 - `[Translations]` The Luxembourgish phenology phases say `Recolte` for the harvest (`Kärerecolte`,
   `Silo-Recolte`, `Siloschnëtt` for the silage cut, `Drauwelies` for the grape harvest) and one
   word for ripe, `zeideg`, in place of `reif` and the `Rei` that meant "row"

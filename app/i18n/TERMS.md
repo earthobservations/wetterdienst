@@ -250,47 +250,55 @@ by the n-rule).
   `Zeidegung` ("ripening", from the LOD's verb `zeidegen`). The LOD has neither noun; `Rei` of
   the earlier labels (`Mëllechrei`, `Plécksrei`) is the LOD's "row", not a ripeness, and `reif`
   and `Reifung` are German.
-- **Sprouting and shooting** (GH-4758, GH-4759): the LOD has no noun for these phases, so the label is
-  the verb as a noun, as `Verdonstung` is for `verdonsten`. `ausschéissen` is the LOD's "austreiben,
-  sprießen" (botany) and `schéissen` has the same meaning: `Ausschéissen, Ufank` (sprouting) and
-  `Schéissen, Ufank` (shooting, of the stem). The LOD gives both verbs the one meaning "austreiben,
-  sprießen", so the two phases are told apart by the words round them, as the German `Austrieb` and
-  `Schossen` are: the shoot coming out of the bud (`aus-`) and the stem shooting up. The shoot itself is `Schoss` (LOD, masculine, "Spross,
-  Trieb", also the shot): `Meeschoss` (`Mee` is May) and `Gehaansschoss` (`Gehaansdag` is the
-  Johannistag, `Gehaanskraut` the St John's wort). The German `-schieben` of the heading, the silk,
-  the tassel and the panicle (`Äerenschéiwen`, `Narbefiedemschéiwen`, `Fändelschéiwen`,
-  `Rispeschéiwen`) has no LOD verb (`schéiwen` is not in it; `drécken` is "schieben, drücken"), so it
-  is `schéissen` too: `Éieschéissen` (`Éi` is the LOD's feminine "Ähre", plural `Éien`, n-rule form
-  `Éie`; the earlier `Äer-` is not in it), `Narbefiedemschéissen` (`Narb`, "Narbe", and the plural
-  `Fiedem` of `Fuedem`, "Faden"), `Fändelschéissen` (`Fändel` is the LOD's flag, the German `Fahne`
-  of the maize tassel) and `Rispeschéissen` (the panicle, `Risp` as `Lärch` and `Esch` write the
-  German word without its `-e`, is not in the LOD; `Rispe-` is its compound form).
-- **Sowing, planting, emergence:** the sowing is `Sot` (LOD, feminine, "Saat, Saatzeit", "sowing";
-  `séien` is the verb), not `Aussoen`, which is the plural of `Ausso` ("Aussage") and the LOD's
-  `aussoen` "to state"; `Planzen` (the verb as a noun) stays. The emergence of the seedlings
-  (German `Auflaufen`, which the LOD does not list) is `Opkommen` (LOD `opkommen`, "aufkommen
-  [entstehen, sich bilden]", "to come up"); `oplafen` is "to swell up" (of a face, tissue) and `opgoen`
-  "aufgehen" in the sense of a sun, a door or dough. A body-part gloss does not rule out
-  `schwëllen` for the buds below: it is the only LOD verb for swelling, while `opkommen` has a sense that fits
-  the seedlings.
-- **Growth:** `Längewuesstem` (LOD `Wuesstem`, masculine, with `Wuesstum` as its variant; `Länge` is
-  the form of `Längt` in compounds, as in the LOD's `Längegrad`), not `Längewuestem`; `Knospeschwëllen`
-  (the LOD verb `schwëllen`, which it glosses for a part of the body; `Knosp`, feminine, "Knospe",
-  with the n-rule form `Knospe`), not `Knospeschwellen`, whose `Schwellen` is the plural of `Schwell`
-  (sleeper, threshold); the bleeding of the vine is `Bludden` (LOD `bludden`, "bluten"), not `Blude`.
+- **Sprouting and shooting** (GH-4758, GH-4759): the LOD has no noun for the act of sprouting (it has
+  no `Austrieb` either), so the label is the verb as a noun, as `Verdonstung` is for `verdonsten`.
+  `ausschéissen` is the LOD's "austreiben [sprießen]" (botany) and `schéissen` has the same
+  meaning: `Ausschéissen, Ufank` (sprouting) and `Schéissen, Ufank` (shooting, of the stem). The
+  LOD gives both verbs the one meaning, so the two phases are told apart by the prefix, as the
+  German `Austrieb` and `Schossen` are: the shoot coming out of the bud (`aus-`) and the stem
+  shooting up. The shoot itself is `Schoss` (LOD, masculine, "Spross, Trieb", also the shot):
+  `Meeschoss` (`Mee` is May) and `Gehaansschoss` (`Gehaansdag` is the Johannistag, `Gehaanskraut`
+  the St John's wort). The German `-schieben` of the heading, the silk, the tassel and the panicle
+  (`Äerenschéiwen`, `Narbefiedemschéiwen`, `Fändelschéiwen`, `Rispeschéiwen`) has no LOD verb
+  (`schéiwen` is not in it; `drécken` is "schieben, drücken"), so it is `schéissen` too:
+  `Éieschéissen` (`Éi` is the LOD's feminine "Ähre", plural `Éien`, n-rule form `Éie`; the earlier
+  `Äer-` is not in it), `Narbefiedemschéissen` (`Narb`, plural `Narben`, n-rule form `Narbe`, is the
+  LOD's scar; the stigma of a flower is the same word in German; and the plural `Fiedem` of
+  `Fuedem`, "Faden"), `Fändelschéissen` (`Fändel` is the LOD's flag, the German `Fahne` of the
+  maize tassel) and `Rispeschéissen` (the panicle, `Risp` as `Lärch` and `Esch` write the German
+  word without its `-e`, is not in the LOD; `Rispe-` is its compound form).
+- **Sowing, planting, emergence:** the sowing is `Sot` (LOD, feminine, meaning 2 "Saat, Saatzeit",
+  "sowing"; `séien` is the verb, its plural `Séien` is also the lakes), not `Aussoen`, which is the
+  plural of `Ausso` ("Aussage") and the LOD's `aussoen` "aussagen, ausdrücken"; `Planzen` (the verb
+  as a noun) stays. The emergence of the seedlings (German `Auflaufen`, which the LOD does not
+  list) is `Opkommen` (LOD `opkommen`, "aufkommen [entstehen, sich bilden]", "to come up");
+  `oplafen` is "aufquellen" of tissue and `opgoen` "aufgehen" in the sense of a sun, a door or
+  dough.
+- **Growth:** `Längewuesstem` (LOD `Wuesstem`, masculine, which the LOD gives as the variant of
+  `Wuesstum`, "Wachstum [Zuwachs]", the form that carries the gloss; `Länge` is the form of `Längt`
+  in compounds, as in the LOD's `Längegrad`), not `Längewuestem`; `Knospeschwëllen` (the LOD verb
+  `schwëllen`, which it glosses for a part of the body, is the cognate of the German `schwellen`;
+  the LOD's other swelling verbs, `uschwëllen` of a body part, `quëllen` by soaking and `oplafen`
+  of tissue, are no closer; `Knosp`, feminine, "Knospe", has the n-rule form `Knospe`), not
+  `Knospeschwellen`, whose `Schwellen` is the plural of `Schwell` (sleeper, threshold); the
+  bleeding of the vine is `Éischt Bludde vum Riefstack` (LOD `bludden`, "bluten", the noun is the
+  infinitive and takes the n-rule), not `Blude`.
 - **Leaf and needle:** `Blat` (LOD, neuter, plural `Blieder`; the LOD's `Blatlaus` and the catalog's
   `Blatfiichtegkeetsdauer` have it as the stem) in every compound, not `Blaar-`: `Blatentfaltung`,
-  `Blatbildung`, `Blatverfierwung`, `Blatfall`. `Entfaltung` is coined from the LOD's `entfalen` ("sich
-  entfalten") as `Verfierwung` (LOD) is from `verfierwen`.
-- **Autumn:** the LOD has `Hierscht` and `summerlech` and `wanterlech`, no `hierschtlech`, so the autumn
-  phases say where, as the German `herbstliche` does not carry over: `Blatverfierwung am Hierscht`,
-  `Blatfall am Hierscht`, `Nolverfierwung am Hierscht`, `Nolfall am Hierscht`.
+  `Blatbildung`, `Blatverfierwung`, `Blatfall`. `Entfaltung` is coined from the LOD's `entfalen`
+  ("sich entfalten") as `Verfierwung` (LOD) is from `verfierwen`, and `-bildung` (`Blatbildung`,
+  `Knospebildung`, `Rosettebildung`) from `bilden` ("sich bilden [entstehen]"), since the LOD's
+  `Bildung` is only "education".
+- **Autumn:** the LOD has `Hierscht` and `summerlech` and `wanterlech`, no `hierschtlech`, so the
+  autumn phases say where, as the German `herbstliche` does not carry over: `Blatverfierwung am
+  Hierscht`, `Blatfall am Hierscht`, `Nolverfierwung am Hierscht`, `Nolfall am Hierscht`.
 - **Green and observation area:** the German `werden` of `Gréngwerden` is the LOD's `ginn` ("werden
   [sich entwickeln zu]"): `Gréng ginn, Ufank` (the `n` stays before the comma; the LOD's `gréngen`
-  is "to whimper"). The LOD lists `Gebitt` but no noun for an observation, only the verbs
-  `observéieren` and `beobachten`: `Bléi Enn am observéierte Gebitt` ("in the observed area"). The rest of the catalogue writes
-  `Observatioun` (`DWD-Observatioun`, `Observatiounsdaten`), which the LOD does not list either;
-  `Bléi Enn am Observatiounsgebitt` is the alternative that matches it.
+  is "greinen", to whimper). The LOD lists `Gebitt` but no noun for watching something, only the
+  verbs `observéieren` and `beobachten`: `Bléi Enn am observéierte Gebitt` ("in the observed
+  area"). The rest of the catalogue writes `Observatioun` (`DWD-Observatioun`,
+  `Observatiounsdaten`), which the LOD does not list either; `Bléi Enn am Observatiounsgebitt` is
+  the alternative that matches it.
 - **Kept, with the reason:** `Bestand zou` (the LOD's `Bestand` is "Bestand [Anzahl]", the stock of
   fish or books; the plants standing in a field are the same word in German and Luxembourgish, and
   `zou` is the LOD's "zu, geschlossen") and `Rosettebildung` (the LOD's `Rosett` is the ornament and the

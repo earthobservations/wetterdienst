@@ -464,7 +464,7 @@ export const parameters: Record<string, string> = {
   oxygen_level: 'Geléiste Sauerstoff',
   ph_value: 'pH-Wäert',
   phenology_turning_green_beginning: 'Gréng ginn, Ufank',
-  phenology_bleeding_first: 'Éischt Bludden vum Riefstack',
+  phenology_bleeding_first: 'Éischt Bludde vum Riefstack',
   phenology_sprouting_beginning: 'Ausschéissen, Ufank',
   phenology_leaf_unfolding_beginning: 'Blatentfaltung, Ufank',
   phenology_flowering_beginning: 'Bléi, Ufank',
