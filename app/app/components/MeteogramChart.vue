@@ -269,11 +269,18 @@ const { height: readoutHeight } = useElementSize(readoutEl, { width: 0, height: 
 const rowsGridEl = ref<HTMLElement | null>(null)
 const rowsScroll = ref(false)
 function measureRows() {
-  rowsScroll.value = !!rowsEl.value && rowsEl.value.scrollHeight > rowsEl.value.clientHeight + 1
+  const el = rowsEl.value
+  // the box that holds the focus stays a stop of the keys (a tabindex taken from under the focus drops it on the page), whatever the hour in it
+  rowsScroll.value = !!el && (el.scrollHeight > el.clientHeight + 1 || el.contains(document.activeElement))
 }
 watch([readoutHeight, readout], async () => {
   await nextTick()
   measureRows()
+}, { flush: 'post' })
+// the next hour's rows begin at their first, not where the last hour's were scrolled to
+watch(() => readout.value?.time, () => {
+  if (rowsEl.value)
+    rowsEl.value.scrollTop = 0
 }, { flush: 'post' })
 // a readout at its tallest keeps its height while its rows change (a narrower chart or a font that has loaded wraps a label): the box and the rows are watched
 useResizeObserver([rowsEl, rowsGridEl], measureRows)
@@ -308,11 +315,14 @@ watch(cursor, (time) => {
     readoutSide.value = null
 })
 function dismiss() {
-  // the key that closes the readout is pressed where the focus is, which may be its scrolling rows: the chart keeps it, as it would not have left it
-  if (readoutEl.value?.contains(document.activeElement))
-    stageEl.value?.focus({ preventScroll: true })
   dismissed.value = true
 }
+// The readout goes with whatever closes it (Escape, its button, a pointer that leaves the chart): a focus that is in it, in its close button or
+// its scrolling rows, would go to the page with it, so the chart keeps it, as it would not have left it
+watch(() => readout.value !== null, (open) => {
+  if (!open && readoutEl.value?.contains(document.activeElement))
+    stageEl.value?.focus({ preventScroll: true })
+}, { flush: 'pre' })
 
 function readoutSentence(time: number): string {
   const m = model.value
@@ -880,7 +890,7 @@ const selectionStyle = computed(() => {
   min-height: 0;
   overflow-y: auto;
   /* the end of the rows is not the page's scroll */
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
 }
 .mg-rows:focus-visible {
   outline: 2px solid var(--app-focus-ring);

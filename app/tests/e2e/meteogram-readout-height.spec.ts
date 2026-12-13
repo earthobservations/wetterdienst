@@ -49,8 +49,12 @@ async function measure(page: Page) {
     const scrolls = rows.scrollHeight > rows.clientHeight + 1
     const cells = [...rows.querySelectorAll('dt, dd')].map((cell) => {
       // a row that the readout's scroll brings in is reached: it is in the readout's own box, and that is in the chart
-      if (scrolls)
-        cell.scrollIntoView({ block: 'nearest' })
+      // by the rows' own scroll: `scrollIntoView` would scroll the chart's strip and the page as well
+      if (scrolls) {
+        const now = cell.getBoundingClientRect()
+        const view = rows.getBoundingClientRect()
+        rows.scrollTop += now.bottom > view.bottom ? now.bottom - view.bottom : Math.min(0, now.top - view.top)
+      }
       const rect = cell.getBoundingClientRect()
       return { text: cell.textContent?.trim() ?? '', inBox: inside(rect, rows.getBoundingClientRect()), inChart: inside(rect, scroller) }
     })
