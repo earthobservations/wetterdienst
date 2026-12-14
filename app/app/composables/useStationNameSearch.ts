@@ -50,8 +50,8 @@ export function useStationNameSearch(query: Ref<string>, options: { enabled?: Ma
     request?.abort()
     const text = value.trim()
     if (closed || !(options.enabled === undefined || toValue(options.enabled)) || !isPlaceQuery(text)) {
-      stations.value = []
       answeredFor.value = text
+      stations.value = []
       failed.value = false
       pending.value = false
       return
@@ -70,15 +70,16 @@ export function useStationNameSearch(query: Ref<string>, options: { enabled?: Ma
         throw new Error('timeout')
       if (mine !== ticket || controller.signal.aborted)
         return
-      stations.value = (answer.stations ?? []).filter((station): station is NamedStation => typeof station.latitude === 'number' && typeof station.longitude === 'number')
+      // the text first: a watcher that runs at once never sees these stations as the answer of the text before (GH-4775)
       answeredFor.value = text
+      stations.value = (answer.stations ?? []).filter((station): station is NamedStation => typeof station.latitude === 'number' && typeof station.longitude === 'number')
       failed.value = false
     }
     catch {
       // a request that is given up for the next text is nobody's failure; one that ran out of time is
       if (mine === ticket && (!controller.signal.aborted || timedOut)) {
-        stations.value = []
         answeredFor.value = text
+        stations.value = []
         failed.value = true
       }
     }

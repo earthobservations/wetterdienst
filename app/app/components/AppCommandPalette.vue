@@ -686,8 +686,10 @@ watch(activeId, async (id) => {
 })
 
 const status = computed(() => {
-  // the greyed rows of the text before are listed until its answer is there: that is a search under way, never "0 results" (GH-4775)
-  if (stationsPending.value || flat.value.some(item => item.stale))
+  // the greyed rows of the text before are listed until its answer is there: that is a search under way, never "0 results" (GH-4775); the search of every network
+  // for an id says its own words, below
+  const awaited = flat.value.some(item => item.stale)
+  if (stationsPending.value || (awaited && placeMode.value))
     return placeMode.value ? t('ask.placeSearching') : t('common.loading')
   if (placeMode.value) {
     // places that could not be searched are said whatever the stations found, as in the search
@@ -699,6 +701,8 @@ const status = computed(() => {
   // the search of every network for an id takes seconds: said while it runs, and again when it is done by the count of what it found
   if (idSearch.value?.status === 'running' && idSearch.value.id === typedId.value?.id)
     return t('shell.searchingAllNetworks')
+  if (awaited)
+    return t('common.loading')
   // what is typed is searched when the index of the pages is there (GH-3790)
   if (text.value && site?.loading.value && !flat.value.length)
     return t('common.loading')
@@ -754,15 +758,16 @@ function onKeydown(event: KeyboardEvent) {
   const count = flat.value.length
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
-    moved = true
     if (count)
       activeIndex.value = (activeIndex.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
+    // a greyed row of the text before is no choice of the reader's to keep: once the answer is there the highlight is its best match again (GH-4775)
+    moved = !flat.value[activeIndex.value]?.stale
   }
   else if (event.key === 'PageDown' || event.key === 'PageUp') {
     event.preventDefault()
-    moved = true
     if (count)
       activeIndex.value = Math.max(0, Math.min(count - 1, activeIndex.value + (event.key === 'PageDown' ? 5 : -5)))
+    moved = !flat.value[activeIndex.value]?.stale
   }
   else if (event.key === 'Enter' && !event.isComposing) {
     event.preventDefault()

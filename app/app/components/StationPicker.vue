@@ -268,6 +268,9 @@ const resultCount = computed(() => placeItems.value.filter(item => !item.disable
 const searchAnnounced = refDebounced(computed(() => {
   if (!props.places || !open.value || !searchTerm.value.trim())
     return ''
+  // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
+  if (placeItems.value.some(item => item.disabled))
+    return ''
   return `${t('shell.resultsCount', resultCount.value)}${placesFailed.value ? `. ${t('shell.placesFailed')}` : ''}`
 }), 600)
 

@@ -157,7 +157,7 @@ const announced = refDebounced(computed(() => {
   if (!isPlaceQuery(typed.value))
     return ''
   if (!props.stations)
-    return pending.value ? '' : failed.value ? t('shell.placesFailed') : t('shell.resultsCount', places.value.length)
+    return pending.value ? '' : failed.value ? t('shell.placesFailed') : t('shell.resultsCount', count.value)
   if (placesBusy.value)
     return ''
   const notes = [placesNote.value, stationsNote.value].filter(Boolean)

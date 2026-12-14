@@ -60,8 +60,8 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
     const text = value.trim()
     // a text that is a position or has no letter is no name of a place, and is not sent to anybody
     if (closed || !enabled() || off.value || !isPlaceQuery(text) || options.skip?.(text)) {
-      places.value = []
       answeredFor.value = text
+      places.value = []
       failed.value = false
       pending.value = false
       return
@@ -74,15 +74,16 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
         return
       if (answer.state === 'off')
         off.value = true
-      places.value = answer.state === 'off' ? [] : answer.places
+      // the text first: a watcher that runs at once never sees these places as the answer of the text before (GH-4775)
       answeredFor.value = text
+      places.value = answer.state === 'off' ? [] : answer.places
       failed.value = false
     }
     catch {
       // a failure leaves the rest of the search as it is, and is said in the live region; the next text asks again
       if (mine === ticket && !controller.signal.aborted) {
-        places.value = []
         answeredFor.value = text
+        places.value = []
         failed.value = true
       }
     }
