@@ -627,6 +627,9 @@ const shown = computed<PaletteGroup[]>(() => {
   return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
 const flat = computed(() => shown.value.flatMap(group => group.items))
+/** The groups as an answer to the text typed now: the greyed rows of the text before are no result of it, and are not counted (GH-4775) */
+const currentGroups = computed(() => shown.value.map(group => ({ ...group, items: group.items.filter(item => !item.stale) })).filter(group => group.items.length))
+const currentCount = computed(() => currentGroups.value.reduce((sum, group) => sum + group.items.length, 0))
 const optionId = (item: PaletteItem) => `${listId}-${item.id}`
 const active = computed(() => flat.value[Math.min(activeIndex.value, flat.value.length - 1)])
 const activeId = computed(() => active.value ? optionId(active.value) : undefined)
@@ -690,7 +693,7 @@ const status = computed(() => {
     const placesSaid = placesFailed.value && isPlaceQuery(text.value) ? ` ${t('shell.placesFailed')}` : ''
     if (stationsFailed.value)
       return `${t('ask.placeFailed')}${placesSaid}`
-    return query.value.trim().length < MIN_STATION_QUERY.value ? t('ask.placeHint') : `${t('shell.resultsCount', flat.value.length)}${placesSaid}`
+    return query.value.trim().length < MIN_STATION_QUERY.value ? t('ask.placeHint') : `${t('shell.resultsCount', currentCount.value)}${placesSaid}`
   }
   // the search of every network for an id takes seconds: said while it runs, and again when it is done by the count of what it found
   if (idSearch.value?.status === 'running' && idSearch.value.id === typedId.value?.id)
@@ -699,9 +702,9 @@ const status = computed(() => {
   if (text.value && site?.loading.value && !flat.value.length)
     return t('common.loading')
   // the count of the results, not of the "more" options that lead on from a group, then how many each group has
-  const count = t('shell.resultsCount', flat.value.filter(item => !item.more).length)
+  const count = t('shell.resultsCount', currentGroups.value.flatMap(group => group.items).filter(item => !item.more).length)
   const typed = text.value.length
-  const groupsSaid = typed > 0 && flat.value.length ? `${count}. ${countsByGroup(shown.value, (group, number) => t('shell.resultsIn', { group, count: number }))}` : count
+  const groupsSaid = typed > 0 && currentCount.value ? `${count}. ${countsByGroup(currentGroups.value, (group, number) => t('shell.resultsIn', { group, count: number }))}` : count
   const said = typed > 0 && typed < MIN_STATION_QUERY.value ? `${groupsSaid}. ${t('shell.stationsHint')}` : groupsSaid
   // a list of stations that is still being read, or could not be, is said: the results may grow, or lack a network's
   const answer = typed >= MIN_STATION_QUERY.value ? stationAnswer.value : null
@@ -737,6 +740,9 @@ function choose(item: PaletteItem | undefined) {
 
 /** The pointer is over an option: it is the highlight, and the reader's choice */
 function moveTo(item: PaletteItem) {
+  // a greyed row of the text before is no choice, and the pointer resting on it is none either (GH-4775)
+  if (item.stale)
+    return
   const at = flat.value.indexOf(item)
   if (at !== activeIndex.value)
     moved = true

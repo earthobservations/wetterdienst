@@ -263,7 +263,8 @@ watch(choosablePlaces, async (now) => {
 // so a list with headings is not virtualised, and is short (`headed`).
 // What a screen reader is told of the search (the menu has no count of its own): how many results the text has, a moment after the last key, and
 // that the places could not be searched where they could not
-const resultCount = computed(() => placeItems.value.length + shownStations.value.length)
+// the rows that are a choice: the greyed rows of the text before are no result of this text (GH-4775)
+const resultCount = computed(() => placeItems.value.filter(item => !item.disabled).length + shownStations.value.length)
 const searchAnnounced = refDebounced(computed(() => {
   if (!props.places || !open.value || !searchTerm.value.trim())
     return ''
