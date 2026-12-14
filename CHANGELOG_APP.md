@@ -66,10 +66,21 @@ Types of changes:
 
 ### Fixed
 
+- `[Explorer]` Switching the mode (Station, Interpolation, Summary) now writes it to the address,
+  so a reload or a shared link shows the mode on screen, not the one the page was opened at.
+  (GH-4774)
+- `[Explorer, History]` The stations of a shared link are restored once, when the station list
+  first arrives: going from Station to Interpolation and back (Explorer), or changing the
+  resolution and picking a dataset (History), no longer selects them again over the stations you
+  chose. A pick made before the station list arrived is not overwritten by them either. (GH-4773)
 - `[Meteogram]` The readout of an hour no longer reaches out of its box on a phone: a long label
   (`Wahrscheinlichkeit` in German, `Wahrscheinlechkeet` in Luxembourgish, `Gesamtbewölkung`)
   is hyphenated where the browser knows the language and broken within the word where it does
   not, and the value keeps its column on one line. (GH-4757)
+- `[Meteogram]` The readout of an hour is no longer cut off at the bottom of a chart of few panels
+  (the cloud panel alone lost its last rows): it moves up over the header as far as the chart is
+  short, and where the chart is still too low for it (large text) its rows scroll under the time
+  and the close button, which a key reaches. (GH-4761)
 - `[Translations]` German words named in the issue are Luxembourgish now where the LOD has
   a word (`Esch`, `Lärch`, `Eberesch`, `Robinie`, `Forsythie`, `Silt` and
   `Kornelkiischt` stay loanwords): the 110 phenology datasets (`Järlech Observateuren: Rommel`,
@@ -78,6 +89,13 @@ Types of changes:
   `Fraschtschichtdéckt`, `Äisdéckt`, `Waasserfilmdéckt`, `Fraschtdag`, `Sonnendauer`,
   `Riefstack` and `Viregt Bild`, the pollen names (`Hieselter`, `Eller`, `Kar`, `Bäifouss`), and every `selwecht` form is written apart.
   (GH-4751)
+- `[Translations]` Luxembourgish phenology phases whose word the LOD spells otherwise, gives another
+  meaning or does not list are corrected: the sowing is `Sot` (not `Aussoen`, "to state"), the
+  sprouting and shooting are `Ausschéissen` and `Schéissen` (`Éieschéissen`, `Narbefiedemschéissen`,
+  `Fändelschéissen`, `Rispeschéissen` for the heading, silk, tassel and panicle; `Meeschoss` and
+  `Gehaansschoss` for the May and St John's shoot), the emergence `Opkommen`, `Längewuesstem`,
+  `Knospeschwëllen`, `Éischt Bludde vum Riefstack`, `Gréng ginn`, `Blat-` for the leaf,
+  `am Hierscht` for the autumn phases and `Bléi Enn am observéierte Gebitt`. (GH-4758, GH-4759)
 - `[Translations]` The Luxembourgish phenology phases say `Recolte` for the harvest (`Kärerecolte`,
   `Silo-Recolte`, `Siloschnëtt` for the silage cut, `Drauwelies` for the grape harvest) and one
   word for ripe, `zeideg`, in place of `reif` and the `Rei` that meant "row"

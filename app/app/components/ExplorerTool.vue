@@ -422,6 +422,7 @@ watch(
 watch(
   [
     parameterSelectionState,
+    () => stationSelectionState.value.mode,
     () => stationSelectionState.value.selection.stations,
     () => stationSelectionState.value.interpolation,
     () => stationSelectionState.value.dateRange,
@@ -1147,8 +1148,8 @@ function removeParameterDistance(id: string, paramName: string) {
             <StationSelection
               v-if="stationSelectionState.mode === 'station'"
               v-model="stationSelectionState.selection"
+              v-model:initial-station-ids="initialStationIds"
               :parameter-selection="parameterSelectionState.selection"
-              :initial-station-ids="initialStationIds"
               :multiple="true"
               tool="explorer"
             />

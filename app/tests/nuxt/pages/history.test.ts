@@ -743,3 +743,66 @@ describe('history Page request answered with a 503 once', () => {
     expect(wrapper.text()).not.toContain('Error:')
   })
 })
+
+describe('history Page link\'s stations (GH-4773)', () => {
+  const LIST = [
+    { station_id: '00001', name: 'First', latitude: 52.5, longitude: 13.4 },
+    { station_id: '00002', name: 'Second', latitude: 51.5, longitude: 12.4 },
+  ]
+
+  // a gate the station list is answered on, set by a test that holds it
+  let held: Promise<void> | undefined
+  let release: (() => void) | undefined
+
+  beforeEach(() => {
+    held = undefined
+    release = undefined
+    registerEndpoint('/api/coverage', () => dailyClimateSummaryCoverage())
+    registerEndpoint('/api/providers', () => networksAnswer({ dwd: { observation: {} } }))
+    registerEndpoint('/api/stations', async () => {
+      await held
+      return { stations: LIST }
+    })
+  })
+
+  afterEach(() => {
+    release?.()
+    mounted.splice(0).forEach(wrapper => wrapper.unmount())
+  })
+
+  it('does not restore them after a dataset change made before the station list arrived', async () => {
+    held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const wrapper = await mountHistory({ route: '/history?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&stations=00001' })
+    const vm = wrapper.vm as any
+
+    vm.paramSel.dataset = ''
+    await vi.waitFor(() => expect(wrapper.findComponent(StationPicker).exists()).toBe(false))
+    vm.paramSel.dataset = 'climate_summary'
+    await vi.waitFor(() => expect(wrapper.findComponent(StationPicker).exists()).toBe(true))
+    release!()
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    expect(vm.stationSelectionState.selection.stations).toEqual([])
+  })
+
+  it('restores them once, and not again when the resolution is changed and a dataset picked', async () => {
+    const wrapper = await mountHistory({ route: '/history?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&stations=00001' })
+    const vm = wrapper.vm as any
+    const chosen = () => vm.stationSelectionState.selection.stations.map((s: any) => s.station_id)
+    await vi.waitFor(() => expect(chosen()).toEqual(['00001']))
+
+    // another resolution empties the stations, the picker goes with the dataset and comes back with the next one
+    vm.paramSel.resolution = 'hourly'
+    vm.paramSel.dataset = ''
+    await vi.waitFor(() => expect(wrapper.findComponent(StationPicker).exists()).toBe(false))
+    expect(chosen()).toEqual([])
+    vm.paramSel.dataset = 'climate_summary'
+    await vi.waitFor(() => expect(wrapper.findComponent(StationPicker).exists()).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 100))
+
+    expect(chosen()).toEqual([])
+    expect(vm.initialStationIds).toEqual([])
+  })
+})

@@ -487,8 +487,47 @@ def test_a_tool_answer_cut_by_max_rows_and_by_the_budget_reads_sensibly(monkeypa
     matched = answer["metadata"]["search"]["totals"]["matched"]
     assert capped.startswith(f"400 of {matched:,} matched rows are returned")
     assert f"of the 400 rows returned ({matched:,} matched; `max_rows` is 400)" in truncated
-    assert answer["metadata"]["search"]["totals"]["returned"] == 400
+    # `returned` is the rows of the answer, which the budget cut to fewer than `max_rows` (GH-4769)
     assert 0 < len(answer["values"]) < 400
+    assert answer["metadata"]["search"]["totals"]["returned"] == len(answer["values"])
+    assert answer["metadata"]["search"]["totals"]["matched"] == matched
+
+
+def test_a_tool_answer_cut_by_the_budget_reports_the_rows_it_returns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`metadata.search` counts the rows of the answer as returned, not the rows the budget cut away (GH-4769).
+
+    What matched stays what the options chose, in the totals and in each series; `returned` is the rows left, which
+    are the rows of the answer and `counts.rows`, in JSON and in the `search_totals` line of the compact text.
+    """
+    monkeypatch.setattr("wetterdienst.ui.budget.ANSWER_BUDGET", 9000)
+    result = _tool({"sort": "-value", "first": 400})
+    assert not result.is_error
+    answer = result.structured_content
+    answer = answer.get("result", answer)
+    assert _warning(answer, "answer-truncated") is not None
+    kept = len(answer["values"])
+    search = answer["metadata"]["search"]
+    # what the options chose is what REST returns whole (ties make it more than 3 * 400); the budget leaves a part
+    whole = _rest(sort="-value", first=400).json()["values"]
+    matched = len(whole)
+    assert 0 < kept < matched
+    assert answer["metadata"]["counts"]["rows"] == kept
+    assert search["totals"]["returned"] == kept
+    assert search["totals"]["matched"] == matched
+    assert sum(series["returned"] for series in search["series"]) == kept
+    for series in search["series"]:
+        assert series["matched"] == sum(1 for v in whole if v["station_id"] == series["station_id"])
+    for series in search["series"]:
+        assert series["returned"] == sum(1 for v in answer["values"] if v["station_id"] == series["station_id"])
+
+    compact = _tool({"sort": "-value", "first": 400, "format": "compact"})
+    assert not compact.is_error
+    text = compact.structured_content["result"]
+    line = next(line for line in text.splitlines() if line.startswith("# search_totals:"))
+    # the text has its own cut, to the same budget: its `returned` is the rows it ends with
+    ends = int(re.search(r"# end rows=(\d+)", text).group(1))  # ty: ignore[unresolved-attribute]
+    assert 0 < ends < matched
+    assert f"matched {matched}, returned {ends}" in line
 
 
 def test_the_wide_shape_counts_rows_of_the_frame_in_the_totals_and_the_warning() -> None:

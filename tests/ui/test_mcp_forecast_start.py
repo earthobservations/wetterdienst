@@ -23,7 +23,7 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.ui.test_mcp_budget import _client_sees, _stub_values, _values_of
+from tests.ui.test_mcp_budget import _client_sees, _values_of
 from tests.ui.test_operations import _no_ambient_settings  # noqa: F401
 from tests.ui.test_restapi import _values_result_of_shape
 from wetterdienst.ui import forecast_start, restapi
@@ -64,6 +64,24 @@ def _pinned_clock(monkeypatch: pytest.MonkeyPatch) -> None:
         return abs(first - _CLOCK) <= abs(last - _CLOCK)
 
     monkeypatch.setattr("wetterdienst.ui.budget._start_is_nearer_now", nearer)
+
+
+def _stub_values(monkeypatch: pytest.MonkeyPatch, result: ValuesResult) -> None:
+    """Serve `result` with its rows through the cut the request hands over, as the walk cuts each station's.
+
+    The walk hands the cut long rows before the options choose; this stub hands it the finished frame, whatever its
+    shape. The walk itself is driven by `test_mcp_forecast_cut_rows`.
+    """
+
+    def get_values(**kwargs: Any) -> ValuesResult:  # noqa: ANN401
+        cut_rows = kwargs.get("cut_rows")
+        if cut_rows is None:
+            return result
+        # one call for each station, as the walk makes them
+        stations = [cut_rows(frame) for frame in result.df.partition_by("station_id", maintain_order=True)]
+        return replace(result, df=pl.concat(stations)) if stations else result
+
+    monkeypatch.setattr(restapi, "get_values", get_values)
 
 
 def _tool_client() -> TestClient:

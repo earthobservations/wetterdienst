@@ -22,7 +22,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { formatDayMonth, formatNumber, hourFormatter, weekdayShort } from '~/utils/format'
 import { findNearestIndex } from '~/utils/meteogram'
 import { meteogramFrame, meteogramOption, meteogramWindow } from '~/utils/meteogram-chart'
-import { clampWindow, HOUR_MS, MIN_SPAN_HOURS, panWindow, readoutPlacement, revealInstant, scrollStrip, toggleOf, windowFromScroll, zoomWindow } from '~/utils/meteogram-geometry'
+import { clampWindow, HOUR_MS, MIN_SPAN_HOURS, panWindow, readoutMaxHeight, readoutPlacement, readoutTop, revealInstant, scrollStrip, toggleOf, windowFromScroll, zoomWindow } from '~/utils/meteogram-geometry'
 import { buildMeteogramModel, readoutHours, readoutValue } from '~/utils/meteogram-model'
 import { toneColor } from '~/utils/meteogram-option'
 import { THUNDER_LEVELS } from '~/utils/meteogram-thunder'
@@ -67,6 +67,7 @@ const now = ref<number | null>(Date.now())
 
 const hintId = useId()
 const readoutId = useId()
+const readoutTimeId = useId()
 
 // -- what is drawn ------------------------------------------------------------------------------------------------
 
@@ -259,11 +260,45 @@ const readout = computed(() => {
   }
 })
 
-// docked at an edge of the chart, on the side the crosshair is not on (`readoutPlacement`), and at the top of the panels
+// The readout is as high as its rows need, and the strip that holds the chart clips what is outside it (GH-4761). So it stands at the top of the panels
+// where the chart is high enough for it, higher up over the header where it is not (`readoutTop`, from its own height, as the browser laid it out), and
+// where even that is not enough (the cloud panel alone at a phone's width, in a language of long labels) the rows scroll in a box of the chart's height,
+// with the time, the weather and the close button where they are.
+const rowsEl = ref<HTMLElement | null>(null)
+const { height: readoutHeight } = useElementSize(readoutEl, { width: 0, height: 0 }, { box: 'border-box' })
+const rowsGridEl = ref<HTMLElement | null>(null)
+// whether the rows are higher than their box, and whether they are a stop of the keys: they are while they scroll, and while they hold the focus
+const rowsOverflow = ref(false)
+const rowsScroll = ref(false)
+function measureRows() {
+  const el = rowsEl.value
+  rowsOverflow.value = !!el && el.scrollHeight > el.clientHeight + 1
+  // the box that holds the focus stays a stop of the keys (a tabindex taken from under the focus drops it on the page), whatever the hour in it
+  rowsScroll.value = rowsOverflow.value || !!el?.contains(document.activeElement)
+}
+watch([readoutHeight, readout], async () => {
+  await nextTick()
+  measureRows()
+}, { flush: 'post' })
+// the focus left the rows: they are measured again, without it (the focus is still on its way while `focusout` is dispatched)
+function onRowsFocusOut(event: FocusEvent) {
+  if (!rowsEl.value?.contains(event.relatedTarget as Node | null))
+    nextTick(measureRows)
+}
+// the next hour's rows begin at their first, not where the last hour's were scrolled to
+watch(cursor, () => {
+  if (rowsEl.value)
+    rowsEl.value.scrollTop = 0
+}, { flush: 'post' })
+// a readout at its tallest keeps its height while its rows change (a narrower chart or a font that has loaded wraps a label): the box and the rows are watched
+useResizeObserver([rowsEl, rowsGridEl], measureRows)
+
+// docked at an edge of the chart, on the side the crosshair is not on (`readoutPlacement`)
 const readoutStyle = computed(() => {
   const placement = readoutPlacement(cursorX.value ?? 0, outerPx.value, readoutSide.value)
-  const top = (layout.value?.header.height ?? 0) + 4
-  return { top: `${top}px`, left: `${placement.left}px`, width: `${placement.width}px` }
+  const chartHeight = layout.value?.height ?? 0
+  const top = readoutTop(layout.value?.header.height ?? 0, chartHeight, readoutHeight.value)
+  return { top: `${top}px`, left: `${placement.left}px`, width: `${placement.width}px`, maxHeight: `${readoutMaxHeight(chartHeight)}px` }
 })
 
 /**
@@ -290,6 +325,12 @@ watch(cursor, (time) => {
 function dismiss() {
   dismissed.value = true
 }
+// The readout goes with whatever closes it (Escape, its button, a pointer that leaves the chart): a focus that is in it, in its close button or
+// its scrolling rows, would go to the page with it, so the chart keeps it, as it would not have left it
+watch(() => readout.value !== null, (open) => {
+  if (!open && readoutEl.value?.contains(document.activeElement))
+    stageEl.value?.focus({ preventScroll: true })
+}, { flush: 'pre' })
 
 function readoutSentence(time: number): string {
   const m = model.value
@@ -437,6 +478,17 @@ function stampsIn(hoursAway: number): number {
 function onKeydown(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey)
     return
+  // the keys of the focused rows (a scroll box) are the scroll's: Home, End and the pages scroll it, and an arrow that stepped the hour could
+  // take the rows' stop away from under the focus; Shift+Tab back to the close button, where the arrows step the hour again
+  if (rowsEl.value?.contains(event.target as Node | null)) {
+    // The rows scroll up and down only: a sideways arrow would be the browser's to scroll the strip that holds them with, which takes the crosshair out of
+    // the plot, and so would a vertical key where the rows have nothing to scroll (they hold the focus after the hour changed to one that fits), which
+    // would scroll the page
+    const vertical = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || (vertical && !rowsOverflow.value))
+      event.preventDefault()
+    return
+  }
   const m = model.value
   if (!m)
     return
@@ -718,10 +770,10 @@ const selectionStyle = computed(() => {
             :style="readoutStyle"
             data-testid="meteogram-readout"
           >
-            <div class="flex items-start gap-2">
+            <div class="flex shrink-0 items-start gap-2">
               <img v-if="readout.symbol" :src="readout.symbol" alt="" width="28" height="28" class="size-7 shrink-0">
               <div class="min-w-0 flex-1">
-                <div class="font-semibold text-highlighted tabular-nums">
+                <div :id="readoutTimeId" class="font-semibold text-highlighted tabular-nums">
                   {{ readout.time }}
                 </div>
                 <div v-if="readout.weather" class="text-xs text-muted">
@@ -741,16 +793,28 @@ const selectionStyle = computed(() => {
             <!-- the label's track may be as narrow as the box makes it (`minmax(0, 1fr)`: a `1fr` track keeps the width of its longest word, which
                  pushed `Wahrscheinlichkeit` out of a phone's readout, GH-4757), and a word that is still too long is hyphenated in the page's
                  language where the browser can, and broken where it cannot; the value keeps its column -->
-            <dl class="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5">
-              <template v-for="row in readout.rows" :key="row.id">
-                <dt class="flex items-center gap-1.5 text-toned">
-                  <span class="mg-dot size-2 shrink-0 rounded-full" aria-hidden="true" :style="{ background: row.colour }" /><span class="min-w-0 hyphens-auto wrap-anywhere">{{ row.label }}</span>
-                </dt>
-                <dd class="m-0 whitespace-nowrap text-end font-medium text-highlighted tabular-nums">
-                  {{ row.value }}
-                </dd>
-              </template>
-            </dl>
+            <!-- the rows scroll where the chart is too short for them (GH-4761), and a scroll box is a stop of the keys, which says what it holds -->
+            <!-- on a box of its own, named by the time line, so that the list keeps its terms and values (a role on the `dl` would take them away) -->
+            <div
+              ref="rowsEl"
+              class="mg-rows mt-1.5"
+              :class="{ 'mg-rows-scroll': rowsOverflow }"
+              :tabindex="rowsScroll ? 0 : undefined"
+              :role="rowsScroll ? 'group' : undefined"
+              :aria-labelledby="rowsScroll ? readoutTimeId : undefined"
+              @focusout="onRowsFocusOut"
+            >
+              <dl ref="rowsGridEl" class="m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0.5">
+                <template v-for="row in readout.rows" :key="row.id">
+                  <dt class="flex items-center gap-1.5 text-toned">
+                    <span class="mg-dot size-2 shrink-0 rounded-full" aria-hidden="true" :style="{ background: row.colour }" /><span class="min-w-0 hyphens-auto wrap-anywhere">{{ row.label }}</span>
+                  </dt>
+                  <dd class="m-0 whitespace-nowrap text-end font-medium text-highlighted tabular-nums">
+                    {{ row.value }}
+                  </dd>
+                </template>
+              </dl>
+            </div>
           </div>
         </div>
       </div>
@@ -835,6 +899,23 @@ const selectionStyle = computed(() => {
   cursor: default;
   user-select: text;
   -webkit-user-select: text;
+  /* as high as its rows need, and no higher than the chart (`max-height` is set from it): the rows scroll, the time and the close button do not */
+  display: flex;
+  flex-direction: column;
+}
+.mg-rows {
+  min-height: 0;
+  overflow-y: auto;
+  /* the rows scroll up and down only: a value that is wider than a narrow box is cut, and no sideways scroll (which no sideways key could be left to) is made for it */
+  overflow-x: hidden;
+}
+/* the end of rows that scroll is not the page's scroll (rows that do not scroll leave the wheel to the page) */
+.mg-rows-scroll {
+  overscroll-behavior-y: contain;
+}
+.mg-rows:focus-visible {
+  outline: 2px solid var(--app-focus-ring);
+  outline-offset: 1px;
 }
 .mg-readout-narrow {
   padding: 0.375rem 0.5rem;
