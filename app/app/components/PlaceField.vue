@@ -41,13 +41,16 @@ function stationDescription(station: NamedStation) {
 
 // the answer of the text before stays in the list until the next one is there (a list that goes with every key flickers), and is no choice: its rows are disabled,
 // which the arrow keys and Enter skip, so that Enter, pressed within the pause after a text that was typed over, takes no place of the text before (GH-4775)
-const placeItems = computed(() => places.value.map(place => ({
-  label: place.name,
-  description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
-  value: place.id,
-  icon: 'i-ph-map-pin',
-  disabled: !placesCurrent.value,
-})))
+// and, as the stations below, gone at once with a text that is no name any more (a position, two letters)
+const placeItems = computed(() => !isPlaceQuery(term.value)
+  ? []
+  : places.value.map(place => ({
+      label: place.name,
+      description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
+      value: place.id,
+      icon: 'i-ph-map-pin',
+      disabled: !placesCurrent.value,
+    })))
 // the stations of the text before are gone with a text that is no name any more (a position, two letters), at once and not a pause later
 const stationItems = computed(() => !props.stations || !isPlaceQuery(term.value)
   ? []

@@ -1068,16 +1068,23 @@ describe('the command palette as the search of a place', () => {
     }
   })
 
-  it('still takes a click on a result of the text before: the reader chose it by pointing at it', async () => {
+  it('greys a result of the text before and takes no click on it, as the pickers do', async () => {
     usePlace().place.value = DEFAULT_PLACE
     try {
       const wrapper = await mountPlaces()
       const input = wrapper.find('input[role="combobox"]')
       await input.setValue('ark')
       await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
+      expect(wrapper.find('[role="option"]').attributes('aria-disabled')).toBeUndefined()
       await input.setValue('dresden')
+      const old = wrapper.find('[role="option"]')
+      expect(old.attributes('aria-disabled')).toBe('true')
+      await old.trigger('click')
+      expect(wrapper.emitted('place')).toBeUndefined()
+      // the answer of `dresden` is a choice again, by a click as by Enter
+      await vi.waitFor(() => expect(wrapper.find('[role="option"]').attributes('aria-disabled')).toBeUndefined())
       await wrapper.find('[role="option"]').trigger('click')
-      expect(wrapper.emitted('place')![0]![0]).toMatchObject({ id: '00183' })
+      expect(wrapper.emitted('place')).toHaveLength(1)
     }
     finally {
       usePlace().place.value = DEFAULT_PLACE

@@ -766,6 +766,12 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+/** A click takes an option that answers the text typed now; a result of the text before is no choice, as for Enter (GH-4775) */
+function click(item: PaletteItem) {
+  if (!item.stale)
+    choose(item)
+}
+
 // no focus of its own here: the dialog puts it on the field, its first stop, once it has noted what had it before,
 // which is where it goes back to on Escape
 </script>
@@ -821,9 +827,10 @@ function onKeydown(event: KeyboardEvent) {
           :key="item.id"
           role="option"
           :aria-selected="item === active"
+          :aria-disabled="item.stale || undefined"
           class="palette-option"
           @pointermove="moveTo(item)"
-          @click="choose(item)"
+          @click="click(item)"
         >
           <ToolTile v-if="item.tile" :tile="item.tile as Tile" :icon="item.icon ?? ''" size="2rem" />
           <span v-else class="grid size-8 shrink-0 place-items-center rounded-lg bg-elevated" aria-hidden="true">
@@ -881,6 +888,14 @@ function onKeydown(event: KeyboardEvent) {
 }
 .palette-option[aria-selected="true"] .palette-enter {
   visibility: visible;
+}
+/* a result of the text before, listed within the pause after a key, is no choice: greyed as the pickers grey theirs, and without the Enter glyph (GH-4775) */
+.palette-option[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.palette-option[aria-disabled="true"] .palette-enter {
+  visibility: hidden;
 }
 @media (forced-colors: active) {
   .palette-option[aria-selected="true"] {
