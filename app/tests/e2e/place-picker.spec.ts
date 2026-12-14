@@ -242,8 +242,10 @@ test.describe('the Forecast finds places', () => {
     await expect(listbox.getByRole('option', { name: /Bad Tölz/ }).first()).toBeVisible()
     // the count of the results, said politely a moment after the last key
     await expect(picker.getByTestId('station-picker-results')).toHaveText(/^\d+ results?/)
-    // arrow keys and Enter choose the first place
-    await page.keyboard.press('ArrowDown')
+    // the keys choose the first place: Home highlights it (where the text was typed over slowly, an earlier answer's places were replaced by these and the first is highlighted already,
+    // which an arrow key would move on from), and Enter takes it
+    await page.keyboard.press('Home')
+    await expect(listbox.getByRole('option', { name: /^Bad Tölz.*Town/ }).first()).toHaveAttribute('data-highlighted', '')
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('place-stations').getByTestId('place-name')).toHaveText('Bad Tölz')
     for (const button of await page.getByTestId('place-stations').getByRole('button').all()) {
@@ -251,6 +253,22 @@ test.describe('the Forecast finds places', () => {
       expectAtLeastPx(box.width, 24)
       expectAtLeastPx(box.height, 24)
     }
+  })
+
+  test('has the first place of the text highlighted once its places are there, after the text was typed over (GH-4775)', async ({ page, baseURL }) => {
+    await backend(page, baseURL!)
+    await openSearch(page)
+    await page.keyboard.type('bad t')
+    const listbox = page.getByRole('listbox')
+    const places = listbox.getByRole('group', { name: 'Places', exact: true })
+    await expect(places.getByRole('option', { name: /^Bad Tölz.*Town/ })).toBeVisible()
+    // typed over: the places of `bad t` stay listed, disabled, and the highlight goes to the station that the text keeps; the places of `bad to` are what Enter takes
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('bad to')
+    await expect(places.getByRole('option').first()).not.toHaveAttribute('data-disabled', '')
+    await expect(places.getByRole('option').first()).toHaveAttribute('data-highlighted', '')
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('place-stations').getByTestId('place-name')).toHaveText('Bad Tölz')
   })
 
   test('says in German what it says in English, with the place and the nearest station named', async ({ page, baseURL }) => {

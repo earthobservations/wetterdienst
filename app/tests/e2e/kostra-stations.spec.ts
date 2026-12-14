@@ -110,6 +110,26 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
     await expect(page.getByTestId('kostra-point')).not.toContainText('DWD station')
   })
 
+  test('takes nothing of the text before with Enter pressed within the pause after the text was typed over, and the first place of the text once it is there (GH-4775)', async ({ page, baseURL }) => {
+    await open(page, baseURL!)
+    await page.getByTestId('place-field').focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('hamburg', { delay: 20 })
+    await expect(page.getByRole('option', { name: /Hamburg-Ohlsdorf/ })).toBeVisible()
+    await expect(page.getByRole('option', { name: /City/ })).toHaveAttribute('data-highlighted', '')
+    // typed over, and Enter in the same breath: the rows of `hamburg` are still listed, and no choice
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('paris')
+    await page.keyboard.press('Enter')
+    // the places of `paris` are the answer, and the first of them is highlighted, the menu still open with the text in the field: nothing was chosen
+    await expect(page.getByRole('option', { name: /Paris/ }).first()).toBeVisible()
+    await expect(page.getByRole('option', { name: /City/ }).first()).toHaveAttribute('data-highlighted', '')
+    await expect(page.getByPlaceholder(en.place.fieldPlaceholderStations)).toHaveValue('paris')
+    await expect(page.getByTestId('kostra-point')).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expect(page.getByTestId('kostra-point')).toHaveText(/^Chosen point: Paris, /)
+  })
+
   test('takes the first station with Enter where the places are unavailable, and never the row that says so', async ({ page, baseURL }) => {
     await open(page, baseURL!, 'failing')
     await page.getByTestId('place-field').focus()

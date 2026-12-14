@@ -25,8 +25,8 @@ const emit = defineEmits<{ pick: [place: PlaceMatch], pickStation: [station: Nam
 
 const { t } = useI18n()
 const term = ref('')
-const { places, failed, pending, off } = usePlacesSearch(term)
-const { stations: stationsFound, failed: stationsFailed, pending: stationsPending } = useStationNameSearch(term, { enabled: () => !!props.stations })
+const { places, current: placesCurrent, failed, pending, off } = usePlacesSearch(term)
+const { stations: stationsFound, current: stationsCurrent, failed: stationsFailed, pending: stationsPending } = useStationNameSearch(term, { enabled: () => !!props.stations })
 
 const typed = computed(() => term.value.trim())
 const placeholder = computed(() => t(props.stations ? 'place.fieldPlaceholderStations' : 'place.fieldPlaceholder'))
@@ -39,12 +39,18 @@ function stationDescription(station: NamedStation) {
   return [station.region, t('place.stationId', { id: station.station_id }), ended].filter(Boolean).join(' · ')
 }
 
-const placeItems = computed(() => places.value.map(place => ({
-  label: place.name,
-  description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
-  value: place.id,
-  icon: 'i-ph-map-pin',
-})))
+// the answer of the text before stays in the list until the next one is there (a list that goes with every key flickers), and is no choice: its rows are disabled,
+// which the arrow keys and Enter skip, so that Enter, pressed within the pause after a text that was typed over, takes no place of the text before (GH-4775)
+// and, as the stations below, gone at once with a text that is no name any more (a position, two letters)
+const placeItems = computed(() => !isPlaceQuery(term.value)
+  ? []
+  : places.value.map(place => ({
+      label: place.name,
+      description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
+      value: place.id,
+      icon: 'i-ph-map-pin',
+      disabled: !placesCurrent.value,
+    })))
 // the stations of the text before are gone with a text that is no name any more (a position, two letters), at once and not a pause later
 const stationItems = computed(() => !props.stations || !isPlaceQuery(term.value)
   ? []
@@ -53,6 +59,7 @@ const stationItems = computed(() => !props.stations || !isPlaceQuery(term.value)
       description: stationDescription(station),
       value: `${STATION_PREFIX}${station.station_id}`,
       icon: 'i-ph-drop',
+      disabled: !stationsCurrent.value,
     })))
 
 // With stations the items are two groups (an array of arrays, as the menu takes them), each a `role="group"` labelled by its own heading, as the station
@@ -98,12 +105,12 @@ const model = computed({
   get: () => undefined as typeof placeItems.value[number] | undefined,
   set: (item: typeof placeItems.value[number] | undefined) => {
     if (item?.value.startsWith(STATION_PREFIX)) {
-      const station = stationsFound.value.find(found => `${STATION_PREFIX}${found.station_id}` === item.value)
+      const station = stationsCurrent.value ? stationsFound.value.find(found => `${STATION_PREFIX}${found.station_id}` === item.value) : undefined
       if (station)
         emit('pickStation', station)
       return
     }
-    const match = places.value.find(place => place.id === item?.value)
+    const match = placesCurrent.value ? places.value.find(place => place.id === item?.value) : undefined
     if (match)
       emit('pick', match)
   },
@@ -141,7 +148,8 @@ const emptyText = computed(() => {
  */
 const menuUi = computed(() => props.stations ? { content: 'max-h-[min(36rem,var(--reka-combobox-content-available-height,36rem))]' } : undefined)
 
-const count = computed(() => placeItems.value.length + stationItems.value.length)
+// the rows that are a choice: the greyed rows of the text before are no result of this text (GH-4775)
+const count = computed(() => [...placeItems.value, ...stationItems.value].filter(item => !item.disabled).length)
 // what a screen reader is told, a moment after the last key. With stations: how many places and stations the text has, once the places are asked (they are the slow
 // ones, so a station search that is still on does not hold the count back), and which of the two could not be searched; where nothing was found because one of them
 // could not be searched, no count is told, which would sound like "0 results"
@@ -149,19 +157,21 @@ const announced = refDebounced(computed(() => {
   if (!isPlaceQuery(typed.value))
     return ''
   if (!props.stations)
-    return pending.value ? '' : failed.value ? t('shell.placesFailed') : t('shell.resultsCount', places.value.length)
-  if (placesBusy.value)
+    // nothing while the greyed places of the text before are listed: its own are being searched, which no "0 results" should say (GH-4775)
+    return pending.value || placeItems.value.some(item => item.disabled) ? '' : failed.value ? t('shell.placesFailed') : t('shell.resultsCount', count.value)
+  // nothing is told while the greyed stations of the text before are listed either: its own are being searched (GH-4775)
+  if (placesBusy.value || stationItems.value.some(item => item.disabled))
     return ''
   const notes = [placesNote.value, stationsNote.value].filter(Boolean)
   // the notes are sentences: the count, where it is told, is one too
   return [count.value > 0 || !notes.length ? `${t('shell.resultsCount', count.value)}${notes.length ? '.' : ''}` : '', ...notes].filter(Boolean).join(' ')
 }), 600)
 
-// The first result is the one Enter takes, as in the field of the places alone: Reka highlights the first item when the list goes from none to some, but here the
-// rows that say "looking" or "unavailable" are items too (they cannot be chosen, and the arrow keys and Enter skip them), so the list is never none. Where a result
-// comes that can be chosen, the first one is highlighted by the key that does it (Home, which the search box of the menu answers by highlighting the first item that is not disabled), sent to the search box, which is public behaviour of the menu.
+// The first result is the one Enter takes: Reka highlights the first item when the list goes from none to some, but here the rows that say "looking" or
+// "unavailable" are items too (they cannot be chosen, and the arrow keys and Enter skip them), and so are the rows of the text before (GH-4775: disabled until the
+// answer of the text now is there), so the list is never none. Where a result comes that can be chosen, the first one is highlighted by the key that does it (Home, which the search box of the menu answers by highlighting the first item that is not disabled), sent to the search box, which is public behaviour of the menu.
 const menu = useTemplateRef<{ viewportRef?: HTMLElement | { $el: HTMLElement } | null }>('menu')
-const choices = computed(() => props.stations ? items.value.flat().map(item => 'value' in item ? item.value : '').filter(Boolean).join('\n') : '')
+const choices = computed(() => items.value.flat().map(item => 'value' in item && !item.disabled ? item.value : '').filter(Boolean).join('\n'))
 watch(choices, async (now) => {
   if (!now)
     return

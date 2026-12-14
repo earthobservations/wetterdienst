@@ -227,6 +227,35 @@ describe('the field that finds a place', () => {
     expect(vm(wrapper).model).toBeUndefined()
   })
 
+  it('takes no place of the text before where a text is typed over and Enter comes within the pause (GH-4775): its rows stay, disabled, until the places of the text are there', async () => {
+    const wrapper = await mountField()
+    vm(wrapper).term = 'bad tölz'
+    await vi.waitFor(() => expect(vm(wrapper).items).toHaveLength(2))
+    const before = vm(wrapper).items[0]
+    expect(before).toMatchObject({ label: 'Bad Tölz', disabled: false })
+    // typed over, before the pause is over: the list is not blanked (a reader who types slowly would see it flicker), but it is no choice, which Enter skips
+    vm(wrapper).term = 'town'
+    await nextTick()
+    expect(vm(wrapper).items.map((item: { label: string }) => item.label)).toEqual(['Bad Tölz', 'Landkreis Bad Tölz-Wolfratshausen'])
+    expect(vm(wrapper).items.every((item: { disabled: boolean }) => item.disabled)).toBe(true)
+    vm(wrapper).model = before
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    // the places of the text come, and are the choice
+    await vi.waitFor(() => expect(vm(wrapper).items[0]).toMatchObject({ label: 'Townsville', disabled: false }))
+    vm(wrapper).model = vm(wrapper).items[0]
+    expect(wrapper.emitted('pick')).toHaveLength(1)
+    expect(wrapper.emitted('pick')![0]![0]).toMatchObject({ id: 'N5', name: 'Townsville' })
+  })
+
+  it('keeps the places chosen for a text that is typed with a space at the end, which is no change (GH-4775)', async () => {
+    const wrapper = await mountField()
+    vm(wrapper).term = 'bad tölz'
+    await vi.waitFor(() => expect(vm(wrapper).items).toHaveLength(2))
+    vm(wrapper).term = 'bad tölz '
+    await nextTick()
+    expect(vm(wrapper).items.every((item: { disabled: boolean }) => !item.disabled)).toBe(true)
+  })
+
   it('says why the list is empty: a hint before three letters, that it is looking, that there is none, that it failed, that it is switched off', async () => {
     const wrapper = await mountField()
     expect(vm(wrapper).emptyText).toBe('Type at least three letters of a name.')
@@ -310,6 +339,23 @@ describe('the station search that also finds places', () => {
     vm(wrapper).selectedItems = vm(wrapper).placeItems[0]
     expect(wrapper.emitted('update:place')![0]![0]).toMatchObject({ id: 'N240109189', name: 'Bad Tölz', latitude: 47.7614, longitude: 11.5583 })
     expect(wrapper.emitted('update:selected')).toBeUndefined()
+  })
+
+  it('takes no place of the text before where a text is typed over and Enter comes within the pause (GH-4775): its rows stay, disabled, until the places of the text are there', async () => {
+    const wrapper = await mountPicker()
+    vm(wrapper).searchTerm = 'bad tölz'
+    await vi.waitFor(() => expect(vm(wrapper).placeItems).toHaveLength(2))
+    const before = vm(wrapper).placeItems[0]
+    expect(before.disabled).toBe(false)
+    vm(wrapper).searchTerm = 'town'
+    await nextTick()
+    expect(vm(wrapper).placeItems.map((item: { label: string }) => item.label)).toEqual(['Bad Tölz', 'Landkreis Bad Tölz-Wolfratshausen'])
+    expect(vm(wrapper).placeItems.every((item: { disabled: boolean }) => item.disabled)).toBe(true)
+    vm(wrapper).selectedItems = before
+    expect(wrapper.emitted('update:place')).toBeUndefined()
+    await vi.waitFor(() => expect(vm(wrapper).placeItems[0]).toMatchObject({ label: 'Townsville', disabled: false }))
+    vm(wrapper).selectedItems = vm(wrapper).placeItems[0]
+    expect(wrapper.emitted('update:place')![0]![0]).toMatchObject({ id: 'N5', name: 'Townsville' })
   })
 
   it('has headings and is not virtualised where the list is short', async () => {

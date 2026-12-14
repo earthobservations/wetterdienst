@@ -80,6 +80,8 @@ const MIN_STATION_QUERY = computed(() => placeMode.value ? 2 : 3)
 const { setPlace } = usePlace()
 /** The places of the questions (the place mode): the backend's matches of DWD's measuring stations */
 const stations = ref<Station[]>([])
+/** The text `stations` are the answer for (trimmed) */
+const stationsFor = ref('')
 /** The stations of the lists the reader chose that the search finds by name (the search mode): the forecast's points of the backend, the others as the app's server matched them (GH-3790) */
 const stationAnswer = shallowRef<StationSearchAnswer | null>(null)
 const stationsPending = ref(false)
@@ -99,7 +101,7 @@ let idSearchRequest: AbortController | null = null
  * The places of the text, as the app's server found them (`GET /_search/places`): the same search as every field that finds places (`usePlacesSearch`).
  * In the place mode too, where a place found is the town the questions are about.
  */
-const { places, failed: placesFailed, off: placesOff } = usePlacesSearch(query, { skip: text => !!parseCoordinates(text, hemispheresOf(locale.value)) })
+const { places, current: placesCurrent, failed: placesFailed, off: placesOff } = usePlacesSearch(query, { skip: text => !!parseCoordinates(text, hemispheresOf(locale.value)) })
 onBeforeUnmount(() => {
   closed = true
   nameSearch?.abort()
@@ -234,6 +236,7 @@ watchDebounced(query, async (value) => {
   const ticket = ++stationTicket
   if (text.length < MIN_STATION_QUERY.value) {
     stations.value = []
+    stationsFor.value = text
     stationAnswer.value = null
     stationsPending.value = false
     // a failure was of the text before: the text now is a hint, announced as one
@@ -252,12 +255,14 @@ watchDebounced(query, async (value) => {
       // a station that stopped reporting years ago has no recent weather to ask about
       const recent = Date.now() - 2 * 365 * 86_400_000
       stations.value = (answer.stations ?? []).filter(station => !station.end_timestamp || Date.parse(station.end_timestamp) > recent).slice(0, 8)
+      stationsFor.value = text
     }
   }
   catch {
     // a station search that fails leaves the pages and actions to choose from
     if (ticket === stationTicket) {
       stations.value = []
+      stationsFor.value = text
       stationsFailed.value = true
     }
   }
@@ -334,6 +339,7 @@ const osmPlacesGroup = computed<PaletteGroup[]>(() => {
       label: place.name,
       description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
       icon: 'i-ph-map-pin',
+      stale: !placesCurrent.value,
       ...(placeMode.value ? { run: () => emit('town', place) } : { to: mapAtPoint({ latitude: place.latitude, longitude: place.longitude }) }),
     })),
   }]
@@ -469,7 +475,8 @@ const LAYER_LABELS = { forecast: 'mapTool.layerForecast', measured: 'mapTool.lay
 // the stations are the server's matches already, as the places are; the pages and actions are matched here
 const stationGroups = computed<PaletteGroup[]>(() => {
   const answer = stationAnswer.value
-  if (!answer || !text.value)
+  // as for the places: a text too short to search lists no station of the text before (GH-4775)
+  if (!answer || !text.value || text.value.length < MIN_STATION_QUERY.value)
     return []
   return answer.networks.map((found) => {
     const info = STATION_NETWORKS[found.network]
@@ -486,7 +493,9 @@ const stationGroups = computed<PaletteGroup[]>(() => {
     // what the server matched by name is worth what its best line says of the text, and at least `STATION_FLOOR`: a line that holds the name is a name
     // (of the lines that are shown: the one that opens the map's own search is none)
     const rank = Math.max(STATION_FLOOR, ...shown.filter(item => !item.more).map(item => rankOfScore(scoreOf(item, text.value) ?? 0)))
-    return { id: info.group, label: t(STATION_HEADINGS[found.network]), rank, items: shown }
+    // the answer of the text before stays until the next is there: it is listed, and Enter does not take it (GH-4775)
+    const stale = answer.query !== text.value
+    return { id: info.group, label: t(STATION_HEADINGS[found.network]), rank, items: stale ? shown.map(item => ({ ...item, stale })) : shown }
   })
 })
 
@@ -576,16 +585,20 @@ function idGroupsFor(others: number, settled: boolean, wordRank: number): Palett
 const placesGroup = computed<PaletteGroup>(() => ({
   id: 'places',
   label: t('ask.placesGroup'),
-  items: stations.value
-    .map(placeOf)
-    .filter((place): place is Place => place !== null)
-    .map(place => ({
-      id: `place-${place.id}`,
-      label: place.name,
-      description: place.region ?? undefined,
-      icon: 'i-ph-map-pin',
-      run: () => choosePlace(place),
-    })),
+  // a text too short to search lists no place of the text before, at once and not a pause later: nothing is being searched for it (GH-4775)
+  items: text.value.length < MIN_STATION_QUERY.value
+    ? []
+    : stations.value
+        .map(placeOf)
+        .filter((place): place is Place => place !== null)
+        .map(place => ({
+          id: `place-${place.id}`,
+          label: place.name,
+          description: place.region ?? undefined,
+          icon: 'i-ph-map-pin',
+          stale: stationsFor.value !== text.value,
+          run: () => choosePlace(place),
+        })),
 }))
 
 const shown = computed<PaletteGroup[]>(() => {
@@ -618,6 +631,9 @@ const shown = computed<PaletteGroup[]>(() => {
   return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
 const flat = computed(() => shown.value.flatMap(group => group.items))
+/** The groups as an answer to the text typed now: the greyed rows of the text before are no result of it, and are not counted (GH-4775) */
+const currentGroups = computed(() => shown.value.map(group => ({ ...group, items: group.items.filter(item => !item.stale) })).filter(group => group.items.length))
+const currentCount = computed(() => currentGroups.value.reduce((sum, group) => sum + group.items.length, 0))
 const optionId = (item: PaletteItem) => `${listId}-${item.id}`
 const active = computed(() => flat.value[Math.min(activeIndex.value, flat.value.length - 1)])
 const activeId = computed(() => active.value ? optionId(active.value) : undefined)
@@ -674,25 +690,31 @@ watch(activeId, async (id) => {
 })
 
 const status = computed(() => {
-  if (stationsPending.value)
+  // the greyed rows of the text before are listed until its answer is there: that is a search under way, never "0 results" (GH-4775); the search of every network
+  // for an id says its own words, below
+  const awaited = flat.value.some(item => item.stale)
+  // (a station search that failed is said at once, not after the places of the text are there)
+  if (stationsPending.value || (awaited && placeMode.value && !stationsFailed.value))
     return placeMode.value ? t('ask.placeSearching') : t('common.loading')
   if (placeMode.value) {
     // places that could not be searched are said whatever the stations found, as in the search
     const placesSaid = placesFailed.value && isPlaceQuery(text.value) ? ` ${t('shell.placesFailed')}` : ''
     if (stationsFailed.value)
       return `${t('ask.placeFailed')}${placesSaid}`
-    return query.value.trim().length < MIN_STATION_QUERY.value ? t('ask.placeHint') : `${t('shell.resultsCount', flat.value.length)}${placesSaid}`
+    return query.value.trim().length < MIN_STATION_QUERY.value ? t('ask.placeHint') : `${t('shell.resultsCount', currentCount.value)}${placesSaid}`
   }
   // the search of every network for an id takes seconds: said while it runs, and again when it is done by the count of what it found
   if (idSearch.value?.status === 'running' && idSearch.value.id === typedId.value?.id)
     return t('shell.searchingAllNetworks')
+  if (awaited)
+    return t('common.loading')
   // what is typed is searched when the index of the pages is there (GH-3790)
   if (text.value && site?.loading.value && !flat.value.length)
     return t('common.loading')
   // the count of the results, not of the "more" options that lead on from a group, then how many each group has
-  const count = t('shell.resultsCount', flat.value.filter(item => !item.more).length)
+  const count = t('shell.resultsCount', currentGroups.value.flatMap(group => group.items).filter(item => !item.more).length)
   const typed = text.value.length
-  const groupsSaid = typed > 0 && flat.value.length ? `${count}. ${countsByGroup(shown.value, (group, number) => t('shell.resultsIn', { group, count: number }))}` : count
+  const groupsSaid = typed > 0 && currentCount.value ? `${count}. ${countsByGroup(currentGroups.value, (group, number) => t('shell.resultsIn', { group, count: number }))}` : count
   const said = typed > 0 && typed < MIN_STATION_QUERY.value ? `${groupsSaid}. ${t('shell.stationsHint')}` : groupsSaid
   // a list of stations that is still being read, or could not be, is said: the results may grow, or lack a network's
   const answer = typed >= MIN_STATION_QUERY.value ? stationAnswer.value : null
@@ -728,6 +750,9 @@ function choose(item: PaletteItem | undefined) {
 
 /** The pointer is over an option: it is the highlight, and the reader's choice */
 function moveTo(item: PaletteItem) {
+  // a greyed row of the text before is no choice, and the pointer resting on it is none either (GH-4775)
+  if (item.stale)
+    return
   const at = flat.value.indexOf(item)
   if (at !== activeIndex.value)
     moved = true
@@ -738,20 +763,30 @@ function onKeydown(event: KeyboardEvent) {
   const count = flat.value.length
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
-    moved = true
     if (count)
       activeIndex.value = (activeIndex.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count
+    // a greyed row of the text before is no choice of the reader's to keep: once the answer is there the highlight is its best match again (GH-4775)
+    moved = !flat.value[activeIndex.value]?.stale
   }
   else if (event.key === 'PageDown' || event.key === 'PageUp') {
     event.preventDefault()
-    moved = true
     if (count)
       activeIndex.value = Math.max(0, Math.min(count - 1, activeIndex.value + (event.key === 'PageDown' ? 5 : -5)))
+    moved = !flat.value[activeIndex.value]?.stale
   }
   else if (event.key === 'Enter' && !event.isComposing) {
     event.preventDefault()
-    choose(active.value)
+    // a result of the text before, still listed within the pause after a key, is no answer to this text: Enter takes none, and the reader presses it again
+    // once the results of the text are there (GH-4775)
+    if (!active.value?.stale)
+      choose(active.value)
   }
+}
+
+/** A click takes an option that answers the text typed now; a result of the text before is no choice, as for Enter (GH-4775) */
+function click(item: PaletteItem) {
+  if (!item.stale)
+    choose(item)
 }
 
 // no focus of its own here: the dialog puts it on the field, its first stop, once it has noted what had it before,
@@ -809,9 +844,10 @@ function onKeydown(event: KeyboardEvent) {
           :key="item.id"
           role="option"
           :aria-selected="item === active"
+          :aria-disabled="item.stale || undefined"
           class="palette-option"
           @pointermove="moveTo(item)"
-          @click="choose(item)"
+          @click="click(item)"
         >
           <ToolTile v-if="item.tile" :tile="item.tile as Tile" :icon="item.icon ?? ''" size="2rem" />
           <span v-else class="grid size-8 shrink-0 place-items-center rounded-lg bg-elevated" aria-hidden="true">
@@ -869,6 +905,14 @@ function onKeydown(event: KeyboardEvent) {
 }
 .palette-option[aria-selected="true"] .palette-enter {
   visibility: visible;
+}
+/* a result of the text before, listed within the pause after a key, is no choice: greyed as the pickers grey theirs, and without the Enter glyph (GH-4775) */
+.palette-option[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.palette-option[aria-disabled="true"] .palette-enter {
+  visibility: hidden;
 }
 @media (forced-colors: active) {
   .palette-option[aria-selected="true"] {

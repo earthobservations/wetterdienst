@@ -26,6 +26,8 @@ export interface PaletteItem {
   lang?: string
   /** An action that leaves the search open: the dialog stays, and the action says what it is doing (GH-3790: the search of all networks for an id) */
   keepOpen?: boolean
+  /** A result that answers the text before the one typed now (GH-4775): it stays in the list until the answer of the text now is there, and Enter does not take it */
+  stale?: boolean
 }
 
 export interface PaletteGroup {

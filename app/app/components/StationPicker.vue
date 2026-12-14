@@ -193,9 +193,11 @@ const stationItems = computed(() => props.stations.map(station => ({ label: stat
 // the places (GH-3791): asked for by the text of the search, while the list is the search and not the map
 const searchTerm = ref('')
 const placesWanted = computed(() => !!props.places && mode.value === 'list')
-const { places: placesFound, failed: placesFailed, off: placesOff } = usePlacesSearch(searchTerm, { enabled: placesWanted })
+const { places: placesFound, current: placesCurrent, failed: placesFailed, off: placesOff } = usePlacesSearch(searchTerm, { enabled: placesWanted })
 const PLACE_PREFIX = 'place:'
-// the places of the text before this one are gone with the text that is no name any more (backspaced to two letters, cleared): at once, not a pause later
+// the places of the text before this one are gone with the text that is no name any more (backspaced to two letters, cleared): at once, not a pause later. The answer of
+// a text that is typed over stays in the list until the next one is there (a list that goes with every key flickers), and is no choice: its rows are disabled, which
+// the arrow keys and Enter skip, so that Enter within the pause takes no place of the text before (GH-4775)
 const placeItems = computed(() => !placesWanted.value || placesOff.value || !isPlaceQuery(searchTerm.value)
   ? []
   : placesFound.value.map(place => ({
@@ -203,6 +205,7 @@ const placeItems = computed(() => !placesWanted.value || placesOff.value || !isP
       description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
       value: `${PLACE_PREFIX}${place.id}`,
       icon: 'i-ph-map-pin',
+      disabled: !placesCurrent.value,
     })))
 /** A text as the menu compares it: without accents and case */
 const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -227,13 +230,46 @@ const items = computed(() => headed.value
     ]
   : [...placeItems.value, ...shownStations.value])
 
+// The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
+// first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
+// highlighted by the key that does it (Home, answered by the search box of the menu), as in `PlaceField`.
+const menu = useTemplateRef<{ viewportRef?: HTMLElement | { $el: HTMLElement } | null }>('menu')
+const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))
+// only for places that come in place of the stale ones: for a text that had none the menu keeps its own highlight (none, until a key), as it always did
+let placesAwaited = false
+watch(() => placeItems.value.length ? placeItems.value.every(item => item.disabled) : null, (stale) => {
+  placesAwaited = stale === null ? false : stale || placesAwaited
+}, { flush: 'sync' })
+watch(choosablePlaces, async (now) => {
+  if (!now || !placesAwaited)
+    return
+  placesAwaited = false
+  await nextTick()
+  const viewport = menu.value?.viewportRef
+  const element = viewport && '$el' in viewport ? viewport.$el : viewport
+  const content = element?.closest('[data-slot="content"]')
+  // a reader who has arrowed on to a later station while the places were awaited keeps the highlight: the one the menu starts on, while the places are disabled, is the first
+  // station (the rows are told apart by their text, since a virtualised list has only the visible ones in the document and no index to count by)
+  const bare = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, '')
+  const highlighted = bare(content?.querySelector('[role="option"][data-highlighted]')?.textContent)
+  const first = bare(shownStations.value[0]?.label)
+  // a place's row is its name and its description, whole (a station that starts with the name of a place is no place)
+  if (highlighted && !placeItems.value.some(place => bare(`${place.label}${place.description}`) === highlighted) && highlighted !== first)
+    return
+  content?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+}, { flush: 'post' })
+
 // A virtualised list draws a heading (a label of the menu) as a bare element with `aria-setsize` and `aria-posinset`, which no role allows (axe: aria-allowed-attr, critical),
 // so a list with headings is not virtualised, and is short (`headed`).
 // What a screen reader is told of the search (the menu has no count of its own): how many results the text has, a moment after the last key, and
 // that the places could not be searched where they could not
-const resultCount = computed(() => placeItems.value.length + shownStations.value.length)
+// the rows that are a choice: the greyed rows of the text before are no result of this text (GH-4775)
+const resultCount = computed(() => placeItems.value.filter(item => !item.disabled).length + shownStations.value.length)
 const searchAnnounced = refDebounced(computed(() => {
   if (!props.places || !open.value || !searchTerm.value.trim())
+    return ''
+  // the greyed places of the text before are listed until its own are there: no count until then, which would say "0 results" for a text that is being searched (GH-4775)
+  if (placeItems.value.some(item => item.disabled))
     return ''
   return `${t('shell.resultsCount', resultCount.value)}${placesFailed.value ? `. ${t('shell.placesFailed')}` : ''}`
 }), 600)
@@ -249,7 +285,7 @@ const selectedItems = computed({
     // a place is no pick of a station: it is handed over, and the pick stays as it was
     const place = chosen.find(item => item.value.startsWith(PLACE_PREFIX))
     if (place) {
-      const match = placesFound.value.find(found => `${PLACE_PREFIX}${found.id}` === place.value)
+      const match = !placesCurrent.value ? undefined : placesFound.value.find(found => `${PLACE_PREFIX}${found.id}` === place.value)
       if (match)
         emit('update:place', match)
       return
@@ -546,6 +582,7 @@ async function clearAll() {
       <USelectMenu
         v-if="mode === 'list'"
         :id="selectId"
+        ref="menu"
         v-model="selectedItems"
         v-model:open="open"
         v-model:search-term="searchTerm"

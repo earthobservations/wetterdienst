@@ -1,6 +1,7 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery } from 'h3'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { clearNuxtState } from '#app'
 import PlaceField from '~/components/PlaceField.vue'
 
@@ -82,6 +83,28 @@ describe('the field with the DWD stations group', () => {
     expect(altona).toMatchObject({ description: 'Hamburg · Station ID 01971 · ended 1999', value: 'station:01971', icon: 'i-ph-drop' })
     expect(vm(wrapper).items[0][1]).toMatchObject({ icon: 'i-ph-map-pin', value: 'R62782' })
     expect(vm(wrapper).placesNote).toBe('')
+  })
+
+  it('takes no place and no station of the text before where a text is typed over and Enter comes within the pause (GH-4775)', async () => {
+    const wrapper = await mountField()
+    vm(wrapper).term = 'hamburg'
+    await vi.waitFor(() => expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']]))
+    const [hamburg] = vm(wrapper).items[0].slice(1)
+    const [fuhlsbuettel] = vm(wrapper).items[1].slice(1)
+    // typed over before either pause is over: both groups stay (no flicker), and no row of them is a choice
+    vm(wrapper).term = 'dresden'
+    await nextTick()
+    expect(groups(vm(wrapper).items)).toEqual([['Places', 'Hamburg'], ['DWD stations', 'Hamburg-Fuhlsbüttel', 'Hamburg-Altona']])
+    expect(vm(wrapper).items.flat().filter((item: { type?: string }) => item.type !== 'label').every((item: { disabled: boolean }) => item.disabled)).toBe(true)
+    vm(wrapper).model = hamburg
+    vm(wrapper).model = fuhlsbuettel
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    expect(wrapper.emitted('pickStation')).toBeUndefined()
+    // the answers of the text are the choice
+    await vi.waitFor(() => expect(placeQueries).toContain('dresden'))
+    await vi.waitFor(() => expect(vm(wrapper).items.flat().filter((item: { type?: string }) => item.type !== 'label').every((item: { disabled: boolean }) => !item.disabled)).toBe(true))
+    vm(wrapper).model = vm(wrapper).items[1][1]
+    expect(wrapper.emitted('pickStation')).toHaveLength(1)
   })
 
   it('asks the backend for the precipitation stations by the name, closed ones included (no window), and no more than the places are asked: from three letters', async () => {
