@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { JSON_LD_SELECTOR } from '#shared/utils/json-ld'
 import { splitLocalePath } from '#shared/utils/locales'
-import { alternateLinks, canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
+import { alternateLinks, canonicalUrl, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, notIndexedTitleKey, OG_IMAGE, OG_IMAGE_ALT_KEY, siteOrigin } from '#shared/utils/seo'
 import { announcedTitleLanguage } from '#shared/utils/title-language'
 import { TOAST_VIEWPORT_CLASS } from '~/composables/useToastInset'
 
@@ -24,9 +24,11 @@ useBarsHideOnScroll()
 const config = useRuntimeConfig()
 const seoRoute = computed(() => findSeoRoute(pagePath.value))
 const homeTitle = computed(() => t(HOME_TITLE_KEY))
+// a page out of the index is named as the server names it (GH-4777), not as the site
+const ownTitleKey = computed(() => seoRoute.value ? undefined : notIndexedTitleKey(pagePath.value))
 const seoTitle = computed(() => seoRoute.value && seoRoute.value.title !== HOME_TITLE_KEY
   ? `${t(seoRoute.value.title)} - Wetterdienst`
-  : homeTitle.value)
+  : (ownTitleKey.value ? `${t(ownTitleKey.value)} - Wetterdienst` : homeTitle.value))
 const seoDescription = computed(() => t(seoRoute.value?.description ?? 'seo.description'))
 // each language's page is its own canonical, and names the page's other languages (the same tags the server writes, `server/utils/seoHead.ts`)
 const canonical = computed(() => seoRoute.value ? canonicalUrl(config.public.siteUrl, seoRoute.value.path, locale.value) : undefined)

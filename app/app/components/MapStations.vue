@@ -6,6 +6,7 @@ import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { GROUPING } from '~/utils/map-cluster'
 import { OSM_ATTRIBUTION, OSM_TILES } from '~/utils/map-tiles'
+import { nameZoomButtons } from '~/utils/map-zoom-names'
 
 const props = defineProps<{
   stations: any[]
@@ -226,12 +227,20 @@ onBeforeUnmount(() => {
   focusMap = null
 })
 
+// Leaflet's zoom buttons are named "Zoom in" and "Zoom out" in every language, once, when its control is made (GH-4776): the catalog's names are
+// set on them when the map is ready and whenever the language changes (the page is not mounted anew, GH-4669)
+function nameZooms() {
+  nameZoomButtons(focusContainer, t('mapTool.zoomIn'), t('mapTool.zoomOut'))
+}
+watch(() => [t('mapTool.zoomIn'), t('mapTool.zoomOut')], nameZooms)
+
 // `ready` hands over the Leaflet map itself: the template ref to the component is not set yet when it fires
 async function onMapReady(readyMap?: L.Map) {
   focusContainer?.removeEventListener('focusin', keepFocusedMarkerInView)
   focusMap = readyMap ?? map.value?.leafletObject ?? null
   focusContainer = focusMap?.getContainer() ?? null
   focusContainer?.addEventListener('focusin', keepFocusedMarkerInView)
+  nameZooms()
   await createMarkers()
   updateMarkerIcons()
   emit('ready')

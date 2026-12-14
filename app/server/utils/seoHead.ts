@@ -26,7 +26,7 @@ import pl from '../../i18n/locales/pl.json'
 import { breadcrumbLd, graphLd, jsonLdScript, siteLd } from '../../shared/utils/json-ld'
 import { languageMoveScript } from '../../shared/utils/language-move'
 import { DEFAULT_LOCALE, isLocalizedPath, localeOf, localizedPath, splitLocalePath } from '../../shared/utils/locales'
-import { alternateLinks, canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, OG_IMAGE, OG_IMAGE_ALT_KEY, providerIdOfPath, providerPath, providerSeoText, siteOrigin } from '../../shared/utils/seo'
+import { alternateLinks, canonicalUrl, docsTrail, findDocsPage, findProvider, findSeoRoute, HOME_TITLE_KEY, isNotIndexed, normalizePath, notIndexedTitleKey, OG_IMAGE, OG_IMAGE_ALT_KEY, providerIdOfPath, providerPath, providerSeoText, siteOrigin } from '../../shared/utils/seo'
 
 export type SeoLocale = LocaleCode
 
@@ -95,6 +95,10 @@ export function pageTitle(locale: SeoLocale, path: string, providers: readonly S
   if (provider)
     return providerSeoText(provider, locale, (key, values) => translate(locale, key, values)).title
   const route = findSeoRoute(path)
+  // a page out of the index names itself as it does in the browser (GH-4777), not as the site
+  const ownTitle = route ? undefined : notIndexedTitleKey(path)
+  if (ownTitle)
+    return `${message(locale, ownTitle)} - ${SITE_NAME}`
   if (!route || route.title === HOME_TITLE_KEY)
     return message(locale, HOME_TITLE_KEY)
   return `${message(locale, route.title)} - ${SITE_NAME}`

@@ -8,6 +8,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { clusterAt, clusterRadius, clusterStations, clusterText, isGroupedAt, reportingSweep, viewForCluster, worldPixels } from '~/utils/map-cluster'
 import { OSM_ATTRIBUTION, OSM_TILES } from '~/utils/map-tiles'
 import { clickReach, dotRadius, HOME_VIEW, SELECTED_EDGE_PX, SELECTED_RADIUS_PX } from '~/utils/map-tool'
+import { nameZoomButtons } from '~/utils/map-zoom-names'
 import { creditHtml } from '~/utils/provider-credit'
 import { drawable, hasMotion, MARK_SIZE, markSvg, styleOf } from '~/utils/storm-cells'
 
@@ -735,6 +736,10 @@ onMounted(() => {
 // the map is laid out by the page: it grows and shrinks with the window, and a map that is not told about its size
 // draws its tiles for the old one
 useResizeObserver(container, () => map?.invalidateSize({ animate: false }))
+
+// The zoom buttons' names are Leaflet's, written when it made the control: a language picked on this page (it is not mounted anew, GH-4669) is set on
+// them here (GH-4776), as the full-screen button's label follows it
+watch(() => [t('mapTool.zoomIn'), t('mapTool.zoomOut')] as const, ([zoomIn, zoomOut]) => nameZoomButtons(container.value, zoomIn, zoomOut))
 
 // The stage goes full screen or comes back (GH-4227): the map is told its new size at once and after the layout has settled
 // (the browser's full screen changes the window a moment after the state does), and keeps its centre, zoom, layers and the

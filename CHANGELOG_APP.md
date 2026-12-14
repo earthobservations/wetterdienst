@@ -183,6 +183,14 @@ Types of changes:
   title of the page you left, such as the glossary's, in the language of the error page for a
   moment: the live region is drawn without it and says the error page's title once the head
   holds it (GH-4742).
+- `[Maps]` The zoom buttons of the station picker (Explorer, History, Forecast, Stripes) are named
+  in the language of the page ("Vergrößern", "Verkleinern"), not "Zoom in" and "Zoom out" in every
+  language, and the buttons of the Map, Radar and Kostra maps follow a language you pick on the
+  page, where they kept the one the page was opened in. (GH-4776)
+- `[Search engines]` The HTML the server sends for `/settings` and the widget carries each page's
+  own `<title>` (`Einstellungen - Wetterdienst` for `/de/settings`) and the same `og:title` and
+  `twitter:title`, no longer the home page's sentence, which a visitor without script, a link
+  preview and a screen reader saw before the script had run. (GH-4777)
 
 ## [0.64.0] - 2026-12-09
 
