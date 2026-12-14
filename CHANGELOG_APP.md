@@ -69,9 +69,9 @@ Types of changes:
 - `[Search, Ask the weather, Forecast, Explorer, Heavy rainfall]` Enter pressed right after the text
   was typed over, before the new search had answered, no longer takes a place or station of the
   text before (typing `ark`, then `dresden` and Enter chose Arkona). The old results stay listed
-  until the new ones arrive, and Enter takes none of them: where nothing else fits the new text it
-  does nothing, so press it again once they are there. In the pickers the old rows are greyed out
-  until then, and a station that matches the new text can still be chosen. (GH-4775)
+  until the new ones arrive, and Enter takes none of them: on one of them it does nothing, so press
+  it again once the new ones are there. In the pickers the old rows are greyed out until then, and
+  a station that matches the new text can still be chosen. (GH-4775)
 - `[Explorer]` Switching the mode (Station, Interpolation, Summary) now writes it to the address,
   so a reload or a shared link shows the mode on screen, not the one the page was opened at.
   (GH-4774)
