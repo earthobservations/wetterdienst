@@ -1,7 +1,9 @@
 name: Zizmor
 
 # zizmor lints the workflow files and dependabot.yml, with every rule on (no config file). Its own
-# paths list therefore covers all of .github/ rather than naming this file.
+# paths list therefore covers all of .github/ rather than naming this file. An advisory is published
+# against a pinned action that does not change, though (`known-vulnerable-actions`, an online audit),
+# so the schedule runs it weekly on main as well.
 on:
   push:
     branches: [ main ]
@@ -15,6 +17,9 @@ on:
       - '.github/**'
       - 'pyproject.toml'
       - 'uv.lock'
+
+  schedule:
+    - cron: '17 4 * * 1' # every Monday
 
   # Allow job to be triggered manually.
   workflow_dispatch:

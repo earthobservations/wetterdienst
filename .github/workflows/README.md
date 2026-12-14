@@ -72,11 +72,14 @@ with its new SHA and digest, so the pin does not freeze the version; every ecosy
 delayed). zizmor runs with no rule disabled, and in CI with a GitHub token (`GH_TOKEN`, GH-4818), so
 its online audits run too: `impostor-commit` checks that a pinned SHA belongs to the action's
 repository, `ref-version-mismatch` that the tag comment names that SHA, `known-vulnerable-actions` the
-version. So a Zizmor run can go red on a change that does not touch the pins, when an advisory has
-been published against a pinned action since: update that action. Without a token zizmor runs
-offline and skips these audits (it says so); locally, run `GH_TOKEN=$(gh auth token) uv run poe
-zizmor` to have them. Its `unpinned-uses` rule fails a new action that is referenced by a tag or a
-branch. When you add an action, resolve the tag with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`
+version. An advisory is published against a pin that does not change, so `zizmor.yml` also runs
+weekly on `main`, and a run can go red on a change that does not touch the pins: update the action it
+names. The online audits ask api.github.com, so an outage there fails the run too; run it again.
+Without a token zizmor runs offline and skips these audits (it says so); locally, after `uv sync`,
+run `GH_TOKEN=$(gh auth token) uv run --no-sync zizmor .` to have them (`--no-sync`: no build or
+install step runs with your token in its environment). Its `unpinned-uses` rule fails a new action
+that is referenced by a tag or a branch. When you add an action, resolve the tag with
+`gh api repos/<owner>/<repo>/git/ref/tags/<tag>`
 (an annotated tag has to be dereferenced to its commit) and write the SHA and the tag. The
 `mcr.microsoft.com/playwright` job container of `app-accessibility.yml` carries its digest too, but
 Dependabot does not read it: tag and digest are kept in step with `@playwright/test` by hand.
