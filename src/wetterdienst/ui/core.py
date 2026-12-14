@@ -3461,12 +3461,16 @@ def get_values(
     options: Options | None = None,
     check: Callable[[StationsResult], None] | None = None,
     held_rows_limit: int | None = None,
+    cut_rows: Callable[[pl.DataFrame], pl.DataFrame] | None = None,
 ) -> ValuesResult:
     """Get values based on request.
 
     `check` is given the stations selected before any value is downloaded, and refuses the request by raising:
     the limits of the REST API are applied there (GH-3065). `held_rows_limit` is the most rows of the choice of
-    `filter`, `sort`, `first` and `by` that may pile up as the stations are read (`RowsOverLimitError`).
+    `filter`, `sort`, `first` and `by` that may pile up as the stations are read (`RowsOverLimitError`). `cut_rows`
+    is given each station's rows before the options choose among them and returns those that stay (an MCP tool's
+    forecast leaves out the hours before now, GH-4767): what is cut is not in the report of `metadata.search`
+    and is not chosen by the options.
     """
     stations_ = get_stations(
         api=api,
@@ -3483,6 +3487,7 @@ def get_values(
     # (`ParameterNotCarriedError`), or a parse failure -- propagates: reporting it is the caller's
     reader = stations_.values()
     reader._held_rows_limit = held_rows_limit  # noqa: SLF001
+    reader._cut_station_rows = cut_rows  # noqa: SLF001
     values_ = reader.all(**row_options_of(request))
 
     if values_.df.is_empty():

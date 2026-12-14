@@ -984,8 +984,8 @@ class Searched:
     after the plausibility rules and the conversion of units), `expected` (what the request covers, see `searched_of`),
     `gaps` (what the series lacks between its first and its last value), `first` and `last` (the stamps of its first
     and last value, UTC), `matched` (the rows the options chose from it) and `returned` (the rows of the answer from it,
-    fewer than `matched` where `max_rows` cut the answer). `window` is the window of the request, `selection` what was
-    asked.
+    fewer than `matched` where `max_rows` or an MCP tool's size budget cut the answer). `window` is the window of
+    the request, `selection` what was asked.
 
     The rows of the answer are counted as the frame has them: `matched_rows` and `returned_rows` are heights, which in
     the long shape are the sums of the series, and in the wide shape are not (a wide row holds every parameter of its
@@ -1086,7 +1086,8 @@ class Searched:
     def with_returned(self, frame: pl.DataFrame) -> Searched:
         """Count the rows of `frame`, the answer as it is returned, per station and series, beside those that matched.
 
-        They are the matched rows unless `max_rows` cut the answer: what matched stays what the options chose.
+        They are the matched rows unless `max_rows` cut the answer, or an MCP tool's size budget did: what matched
+        stays what the options chose.
         """
         counted = self.with_matched(frame).series
         series = self.series.with_columns(counted.get_column("matched").alias("returned"))

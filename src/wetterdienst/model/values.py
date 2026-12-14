@@ -77,7 +77,7 @@ from wetterdienst.util.url import redact_password
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+    from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 
     from wetterdienst.model.metadata import DatasetModel, ParameterModel
     from wetterdienst.model.row_selection import RowOptions
@@ -448,6 +448,13 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
     #: sets; None for no limit. A walk whose choice stays in a station (a `filter`, a `sort`, a `first` by station) is
     #: stopped with `RowsOverLimitError` when it has held more
     _held_rows_limit: int | None = field(default=None, init=False, repr=False, compare=False)
+    #: a cut a caller makes of each station's rows once the station counts and before the options choose among them,
+    #: so that what `filter`, `sort`, `first` and `max_rows` search, count and return is what is left (the rows of
+    #: a forecast before now, which an MCP tool leaves out, GH-4767); None for none. The window of the request is
+    #: no substitute: a start without an end is no window, and it would be the answer's `search.window`
+    _cut_station_rows: Callable[[pl.DataFrame], pl.DataFrame] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
     #: the stations the walk in hand read, those without a value included (`Searched.stations_read`)
     _stations_read: int = field(default=0, init=False, repr=False, compare=False)
     #: the ids of the stations the walk in hand reads where the window cuts its selection, None where it cuts none
@@ -739,6 +746,11 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._tell_missing_value_markers(station_id, df_station_meta)
             if hpm is not None:
                 df = self._humanize(df=df, humanized_parameters_mapping=hpm)
+            uncut = df
+            if self._cut_station_rows is not None:
+                # after the station counts (it read rows, a rank slot is spent, `skip_empty` judged it): the rows the
+                # caller leaves out are no row of the answer, so they are neither searched nor chosen (GH-4767)
+                df = self._cut_station_rows(df)
             # what the selection searches, as the answer names it, counted before it chooses
             searched = (
                 self._searched_of(df, stamped_on_the_day=statistics is not None)
@@ -746,7 +758,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 else None
             )
             if not self.sr.options.tidy:
-                df = self._widen_df(df=df)
+                # a parameter the cut left no row of keeps its columns, null, as it did when the cut came after
+                df = self._widen_df(df=df, uncut=uncut if self._cut_station_rows is not None else None)
             # sorted by resolution first in either shape: two resolutions are two series, and
             # sorting by the dataset alone interleaves them when they share one -- an hourly and a
             # 10-minute precipitation series came out shuffled into each other. `unique()` in
@@ -1524,7 +1537,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         """
         return wide_schema(_requested_wide_columns(self.sr.parameters, humanize=self.sr.options.humanize))
 
-    def _widen_df(self, df: pl.DataFrame) -> pl.DataFrame:
+    def _widen_df(self, df: pl.DataFrame, uncut: pl.DataFrame | None = None) -> pl.DataFrame:
         """Widen a dataframe with each row having one timestamp, parameter, value and quality flags.
 
         Example:
@@ -1546,6 +1559,8 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         Args:
             df: DataFrame with columns timestamp, parameter, value and quality_flags.
+            uncut: The same rows before a caller's cut (`_cut_station_rows`); a parameter it has and `df` has not
+                gets its columns, null, as a station that delivered the parameter has them.
 
         Returns:
             DataFrame with one value and one quality flags column per parameter.
@@ -1558,15 +1573,15 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             datasets_by_resolution[parameter.dataset.resolution.name].add(parameter.dataset.name.lower())
         datasets = {name for names in datasets_by_resolution.values() for name in names}
         if len(datasets) > 1:
-            df = df.with_columns(
-                pl.concat_str(
-                    [
-                        pl.col("dataset"),
-                        pl.lit("_"),
-                        pl.col("parameter"),
-                    ]
-                ).alias("parameter"),
-            )
+
+            def prefixed(frame: pl.DataFrame) -> pl.DataFrame:
+                return frame.with_columns(
+                    pl.concat_str([pl.col("dataset"), pl.lit("_"), pl.col("parameter")]).alias("parameter")
+                )
+
+            df = prefixed(df)
+            if uncut is not None:
+                uncut = prefixed(uncut)
         # A wide row is one timestamp of one resolution. Resolution is what defines the time axis,
         # so two resolutions cannot share a row -- a 15-minute series and an hourly one do not have
         # the same timestamps to begin with. Two datasets recorded at the same resolution do share
@@ -1608,9 +1623,16 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 for key, df_parameter in df.partition_by(["parameter"], as_dict=True, maintain_order=True).items()
             }
             # a name the request does not account for, which the humanize mapping did not cover, follows
-            ordered = [name for name in requested if name in delivered]
-            ordered += [name for name in delivered if name not in ordered]
+            cut_away = set(uncut.get_column("parameter").unique()) - set(delivered) if uncut is not None else set()
+            ordered = [name for name in requested if name in delivered or name in cut_away]
+            ordered += [name for name in (*delivered, *sorted(cut_away)) if name not in ordered]
             for parameter in ordered:
+                if parameter not in delivered:
+                    df_wide = df_wide.with_columns(
+                        pl.lit(None, WIDE_VALUE_DTYPE).alias(parameter),
+                        pl.lit(None, WIDE_FLAGS_DTYPE).alias(f"{parameter}{WIDE_FLAGS_SUFFIX}"),
+                    )
+                    continue
                 df_parameter = delivered[parameter]
                 df_parameter = df_parameter.select(["resolution", "timestamp", "value", "quality_flags"])
                 df_parameter = df_parameter.rename(
