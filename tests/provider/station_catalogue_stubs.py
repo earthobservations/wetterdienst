@@ -1841,8 +1841,9 @@ def _wsv(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
 
 
 def _nws(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
-    # `METARTable.txt` of MADIS (2026-10-15), tab-separated with the columns padded: the world's METAR stations, of
-    # which the reader keeps those of `US` and the three of the Virgin Islands and Hawaii it files under a state
+    # `METARTable.txt` of MADIS (2026-10-15; the rows of `PU`, `MY`, `WK` and Peru from 2026-12-14), tab-separated
+    # with the columns padded: the world's METAR stations, of which the reader keeps those of `US`, of `PU`, `MY` and
+    # `WK` (Puerto Rico, the Marianas, Wake) and the three of the Virgin Islands and Hawaii it files under a state
     # code (PHBK, TIST, TISX); a missing elevation is 9999. The first column is the WMO number zero-padded to ten
     # digits, `0000000000` where there is none; the id of the second is MADIS's station id, not an ICAO code: it is
     # also an FAA identifier (`03PS`), a road-weather site or a radar, so `icao_id` is null (GH-4070)
@@ -1855,6 +1856,10 @@ def _nws(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         "0000091162\tPHBK\t22.07\t-159.78\t    5\tBARKING SANDS ARPT, HI\tHI\tMTR\n"
         "0000078543\tTIST\t18.33\t -64.97\t   67\tST. THOMAS/KING, VI \tVI\tMTR\n"
         "0000078547\tTISX\t17.70\t -64.81\t   17\tST.CROIX/HAMILTN, VI\tVI\tMTR\n"
+        "0000078526\tTJSJ\t18.43\t -66.00\t   19\tSAN JUAN INTL, PU   \tPU\tMTR\n"
+        "0000091212\tPGUM\t13.48\t 144.80\t   91\tAGANA_NAS/BREWER, MY\tMY\tMTR\n"
+        "0000091245\tPWAK\t19.28\t 166.65\t    4\tWAKE IS AIRFIELD    \tWK\tMTR\n"
+        "0000084628\tSPIM\t-12.02\t -77.11\t   32\tLIMA-CALLAO / AEROP. IN\tPR\tMTR\n"
         "0000010147\tEDDH\t53.63\t  10.00\t   16\tHAMBURG-FUHLSBUETTEL\tDL\tMTR\n"
     )
     _serve(monkeypatch, nws_api, {"METARTable": catalogue.encode("latin-1")})

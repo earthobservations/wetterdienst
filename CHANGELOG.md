@@ -71,6 +71,11 @@ Types of changes:
   or newer, CPython 3.11 to 3.15, not free-threaded) or install the system's ecCodes; the message
   no longer names the dev package `libeccodes-dev`. Documented in the quickstart and the known
   issues (GH-4695)
+- `nws/observation` now lists the stations of Puerto Rico (`TJSJ`, `TJBQ`, `TJNR`, `TJPS`, ...),
+  Guam and the Northern Mariana Islands (`PGUM`, `PGUA`, `PGSN`, ...) and Wake Island (`PWAK`),
+  which were dropped because MADIS files them under `PU`, `MY` and `WK`, not `PR` and `GU`
+  (Peru and Guatemala): asking for them by id was `unknown-station`, and `values` by rank at San
+  Juan could not reach the airport (GH-4771)
 
 ## [0.205.0] - 2026-12-09
 

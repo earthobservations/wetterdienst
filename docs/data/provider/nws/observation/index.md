@@ -30,11 +30,18 @@ the `skip_empty` option adds is the next step: passing over a station that *did*
 little of it, as `skip_threshold` and `skip_criteria` define. Naming a silent station outright with
 `filter_by_station_id` returns an empty frame either way.
 
-MADIS files three genuinely American stations under a state code rather than a country code —
-Barking Sands on Kauai (`PHBK`) and the two US Virgin Islands airports (`TIST`, `TISX`) — so they
-are named one by one rather than caught by the country column, which cannot be read as a state
-code in general: `PR` in it is Peru and `GU` is Guatemala, and of its four `VI` rows two are
-American and two are British.
+MADIS gives three codes to American territories, and the reader takes each whole: Puerto Rico is
+`PU` (six stations: `TJSJ`, `TJBQ`, `TJMZ`, `TJNR`, `TJPS`, `TSJU`), Guam and the Northern Mariana
+Islands are `MY` (six: `PGUM`, `PGUA`, `PGAC`, `PGRO`, `PGSN`, `PGWT`) and Wake Island is `WK`
+(`PWAK`). The codes are MADIS's own, not ISO's: `PR` in the column is Peru and `GU` is Guatemala,
+which the reader leaves out, as it leaves out Johnston Atoll (`PJON`, `PN`), whose one row returned
+no observation. Of the thirteen, ten returned observations over the endpoint's rolling week on
+2026-12-14; `TJMZ`, `TSJU` and `PGAC` are stations `api.weather.gov` does not know.
+
+MADIS files three further genuinely American stations under a state code rather than a country
+code — Barking Sands on Kauai (`PHBK`) and the two US Virgin Islands airports (`TIST`, `TISX`) — so
+they are named one by one rather than caught by the country column, which cannot be read as a state
+code in general: of its four `VI` rows two are American and two are British.
 
 Six further rows sit outside the western hemisphere or below the equator and are United States
 territory all the same: three duplicate Amchitka entries (`PAHT`, `KAHT`, `PAAH`), Shemya (`PASY`),

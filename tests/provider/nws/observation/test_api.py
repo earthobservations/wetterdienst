@@ -29,8 +29,12 @@ DENVER = "KDEN"
 OUTSIDE_THE_BOX = ["PASY", "PAHT", "KAHT", "PAAH", "NSTU", "PGNT"]
 # American stations MADIS files under a state code, which the country column cannot catch
 FILED_UNDER_A_STATE_CODE = ["PHBK", "TIST", "TISX"]
-# Peru and Guatemala, which the country column gives the codes a reader may take for Puerto Rico
-# and Guam; and the two British rows among the four the column marks `VI`
+# American territories MADIS gives a country code of their own: Puerto Rico `PU`, the Mariana
+# Islands (Guam and the Northern Marianas) `MY` and Wake `WK` (GH-4771): the ones of them that report
+# today, since the live list also holds rows that are silent and may go
+TERRITORIES = ["TJSJ", "TJBQ", "TJNR", "TJPS", "PGUM", "PGUA", "PGRO", "PGSN", "PGWT", "PWAK"]
+# Peru and Guatemala, whose country codes (`PR`, `GU`) a reader may take for Puerto Rico and Guam;
+# and the two British rows among the four the column marks `VI`
 NOT_AMERICAN = ["SPIM", "MGGT", "TQPF", "TUPJ"]
 
 
@@ -185,6 +189,36 @@ def test_nws_stations_keeps_the_stations_a_western_hemisphere_box_excludes() -> 
     assert df.get_column("longitude").is_null().sum() == 0
     assert df.filter(df.get_column("latitude").abs().gt(90)).is_empty()
     assert df.filter(df.get_column("longitude").abs().gt(180)).is_empty()
+
+
+def test_nws_stations_keeps_puerto_rico_the_marianas_and_wake_and_not_peru_or_guatemala(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test that the territories MADIS files under `PU`, `MY` and `WK` are listed, and `PR` and `GU` are not (GH-4771).
+
+    The country column is not the ISO code: Puerto Rico is `PU`, Guam and the Northern Marianas are `MY` and Wake is
+    `WK`, while `PR` is Peru and `GU` is Guatemala. San Juan (`TJSJ`) and Guam (`PGUM`) were dropped, so asking for
+    them by id was `unknown-station`.
+    """
+    table = (
+        "0000078526\tTJSJ\t18.43\t -66.00\t   19\tSAN JUAN INTL, PU   \tPU\tMTR\n"
+        "0000091212\tPGUM\t13.48\t 144.80\t   91\tAGANA_NAS/BREWER, MY\tMY\tMTR\n"
+        "0000091245\tPWAK\t19.28\t 166.65\t    4\tWAKE IS AIRFIELD    \tWK\tMTR\n"
+        "0000084628\tSPIM\t-12.02\t -77.11\t   32\tLIMA-CALLAO / AEROP. IN\tPR\tMTR\n"
+        "0000078641\tMGGT\t14.58\t -90.52\t 1489\tGUATEMALA/LA AURORA, GU\tGU\tMTR\n"
+    )
+    serve(monkeypatch, nws_api, {"METARTable.txt": table.encode()})
+    df = _request(Settings(cache_disable=True)).all().df
+    assert df.get_column("station_id").to_list() == ["TJSJ", "PGUM", "PWAK"]
+
+
+@pytest.mark.remote
+def test_nws_stations_holds_the_territories_under_their_own_country_codes() -> None:
+    """Test that every territory station of the live table that reports is listed (GH-4771)."""
+    station_ids = _request().all().df.get_column("station_id").to_list()
+
+    assert set(TERRITORIES).issubset(station_ids)
+    assert not set(NOT_AMERICAN).intersection(station_ids)
 
 
 @pytest.mark.remote

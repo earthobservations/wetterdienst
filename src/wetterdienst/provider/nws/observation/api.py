@@ -494,6 +494,13 @@ class NwsObservationRequest(TimeseriesRequest):
     # mostly mesonet sites the observations endpoint of this provider is not asked for
     _endpoint = "https://madis-data.ncep.noaa.gov/madisPublic1/data/stations/METARTable.txt"
 
+    # `US`, and the territories MADIS gives a country code of their own: Puerto Rico is `PU` (6 rows, all `TJ` and `TS`
+    # ids), the Mariana Islands -- Guam and the Northern Marianas -- `MY` (6 rows, all `PG`) and Wake Island `WK`
+    # (`PWAK`). Every row under them is United States ground, which is what lets the codes be taken whole (the table
+    # of 2026-12-14, GH-4771). `PR` and `GU`, which a reader would try, are Peru and Guatemala here. Johnston Atoll
+    # (`PN`, `PJON`) is not taken: its one row returned no observation on 2026-12-14
+    _american_country_codes = ("US", "PU", "MY", "WK")
+
     # American stations the country column files under a state code instead. They are named one by
     # one because the column cannot be read as a state code in general: `PR` in it is Peru, all 27
     # of them, and `GU` is Guatemala; and of the four rows reading `VI`, two are the US Virgin
@@ -520,12 +527,13 @@ class NwsObservationRequest(TimeseriesRequest):
             return pl.LazyFrame()
         df = read_csv_without_header(file.content, separator="\t", infer_schema_length=0).lazy()
         # the table is the global METAR listing; api.weather.gov serves the United States alone,
-        # and column 7 is the country that narrows it to them. No coordinate box is laid over the
-        # result on top of that: one excludes American ground for being in the wrong hemisphere --
-        # the Aleutians west of Amchitka lie beyond the antimeridian, Pago Pago below the equator
-        # and Tinian east of the prime meridian, none of which stops them being the United States
+        # and column 7 is the country that narrows it to them (`US` and the territories' own codes). No
+        # coordinate box is laid over the result on top of that: one excludes American ground for being
+        # in the wrong hemisphere -- the Aleutians west of Amchitka lie beyond the antimeridian, Pago Pago
+        # below the equator and Tinian east of the prime meridian, none of which stops them being the
+        # United States
         df = df.filter(
-            pl.col("column_7").eq("US")
+            pl.col("column_7").is_in(self._american_country_codes)
             | pl.col("column_2").str.strip_chars().is_in(self._stations_filed_under_a_state_code),
         )
         df = df.select(
