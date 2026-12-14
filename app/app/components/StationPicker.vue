@@ -235,13 +235,26 @@ const items = computed(() => headed.value
 // highlighted by the key that does it (Home, answered by the search box of the menu), as in `PlaceField`.
 const menu = useTemplateRef<{ viewportRef?: HTMLElement | { $el: HTMLElement } | null }>('menu')
 const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))
+// only for places that come in place of the stale ones: for a text that had none the menu keeps its own highlight (none, until a key), as it always did
+let placesAwaited = false
+watch(() => placeItems.value.length ? placeItems.value.every(item => item.disabled) : null, (stale) => {
+  placesAwaited = stale === null ? false : stale || placesAwaited
+}, { flush: 'sync' })
 watch(choosablePlaces, async (now) => {
-  if (!now)
+  if (!now || !placesAwaited)
     return
+  placesAwaited = false
   await nextTick()
   const viewport = menu.value?.viewportRef
   const element = viewport && '$el' in viewport ? viewport.$el : viewport
-  element?.closest('[data-slot="content"]')?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+  const content = element?.closest('[data-slot="content"]')
+  // a reader who has arrowed on to a later station while the places were awaited keeps the highlight: the places are the first rows, and the one that the highlight
+  // starts on, while they are disabled, is the first station
+  const options = [...content?.querySelectorAll('[role="option"]') ?? []]
+  const highlighted = options.findIndex(option => option.hasAttribute('data-highlighted'))
+  if (highlighted > placeItems.value.length)
+    return
+  content?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
 }, { flush: 'post' })
 
 // A virtualised list draws a heading (a label of the menu) as a bare element with `aria-setsize` and `aria-posinset`, which no role allows (axe: aria-allowed-attr, critical),
