@@ -693,7 +693,8 @@ const status = computed(() => {
   // the greyed rows of the text before are listed until its answer is there: that is a search under way, never "0 results" (GH-4775); the search of every network
   // for an id says its own words, below
   const awaited = flat.value.some(item => item.stale)
-  if (stationsPending.value || (awaited && placeMode.value))
+  // (a station search that failed is said at once, not after the places of the text are there)
+  if (stationsPending.value || (awaited && placeMode.value && !stationsFailed.value))
     return placeMode.value ? t('ask.placeSearching') : t('common.loading')
   if (placeMode.value) {
     // places that could not be searched are said whatever the stations found, as in the search

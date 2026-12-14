@@ -70,8 +70,8 @@ Types of changes:
   was typed over, before the new search had answered, no longer takes a place or station of the
   text before (typing `ark`, then `dresden` and Enter chose Arkona). The old results stay listed
   until the new ones arrive, greyed out, are not counted as results, and neither Enter nor a click
-  takes them: press Enter again once the new ones are there. In the station lists of Forecast and
-  Explorer a station that matches the new text can still be chosen meanwhile. (GH-4775)
+  takes them: press Enter again once the new ones are there. In Forecast's station list a station
+  that matches the new text can still be chosen meanwhile. (GH-4775)
 - `[Explorer]` Switching the mode (Station, Interpolation, Summary) now writes it to the address,
   so a reload or a shared link shows the mode on screen, not the one the page was opened at.
   (GH-4774)
