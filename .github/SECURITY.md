@@ -264,7 +264,8 @@ without that proxy (`docs/web-app/run-your-own.md`, `app/tests/unit/rate-limit.t
 
 `uv.lock` pins every dependency with hashes; a release younger than 3 days is not taken (`exclude-newer`). `uv audit`
 runs when the lock changes and weekly (`vulnerable.yml`), `dependency-review.yml` on pull requests, CodeQL and zizmor on
-code and workflows; Dependabot proposes uv, npm, Docker and Actions updates weekly. Actions are pinned to a commit SHA
+code and workflows (zizmor with its online audits, also weekly: an advisory against a pinned action, a pin that is
+not the action's commit); Dependabot proposes uv, npm, Docker and Actions updates weekly. Actions are pinned to a commit SHA
 and base images to a digest (`.github/workflows/README.md`); workflows default to `permissions: {}` (read-only at most). A release builds
 in a job without `id-token` and publishes to PyPI by trusted publishing in a job that runs no project code (`release.yml`).
 

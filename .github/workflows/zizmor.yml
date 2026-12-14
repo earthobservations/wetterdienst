@@ -1,7 +1,9 @@
 name: Zizmor
 
 # zizmor lints the workflow files and dependabot.yml, with every rule on (no config file). Its own
-# paths list therefore covers all of .github/ rather than naming this file.
+# paths list therefore covers all of .github/ rather than naming this file. An advisory is published
+# against a pinned action that does not change, though (`known-vulnerable-actions`, an online audit),
+# so the schedule runs it weekly on main as well.
 on:
   push:
     branches: [ main ]
@@ -15,6 +17,9 @@ on:
       - '.github/**'
       - 'pyproject.toml'
       - 'uv.lock'
+
+  schedule:
+    - cron: '17 4 * * 1' # every Monday
 
   # Allow job to be triggered manually.
   workflow_dispatch:
@@ -46,5 +51,13 @@ jobs:
       - name: Install project
         run: uv sync
 
-      - name: Run code-style checks
-        run: uv run poe zizmor
+      # With a token zizmor runs its online audits too (impostor-commit, ref-version-mismatch,
+      # known-vulnerable-actions, ...); without one it falls back to offline mode and skips them.
+      # With `permissions: {}` the token holds only the implicit `metadata: read` and expires with the
+      # job, and reading public repositories needs no more. That is what keeps it safe, since a pull
+      # request's own code (its poe task, its environment) runs with it: keep this job's permissions
+      # empty. `--no-sync` here and in the poe task's executor only avoid a second sync and build.
+      - name: Audit the workflows (zizmor, online audits included)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync poe zizmor
