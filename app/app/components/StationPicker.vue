@@ -248,11 +248,11 @@ watch(choosablePlaces, async (now) => {
   const viewport = menu.value?.viewportRef
   const element = viewport && '$el' in viewport ? viewport.$el : viewport
   const content = element?.closest('[data-slot="content"]')
-  // a reader who has arrowed on to a later station while the places were awaited keeps the highlight: the places are the first rows, and the one that the highlight
-  // starts on, while they are disabled, is the first station
-  const options = [...content?.querySelectorAll('[role="option"]') ?? []]
-  const highlighted = options.findIndex(option => option.hasAttribute('data-highlighted'))
-  if (highlighted > placeItems.value.length)
+  // a reader who has arrowed on to a later station while the places were awaited keeps the highlight: the one the menu starts on, while the places are disabled, is the first
+  // station (the rows are told apart by their text, since a virtualised list has only the visible ones in the document and no index to count by)
+  const highlighted = content?.querySelector('[role="option"][data-highlighted]')?.textContent
+  const first = shownStations.value[0]?.label
+  if (highlighted && !placeItems.value.some(place => highlighted.startsWith(place.label)) && !(first && highlighted.startsWith(first)))
     return
   content?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
 }, { flush: 'post' })
