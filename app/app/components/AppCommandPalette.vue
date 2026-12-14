@@ -475,7 +475,8 @@ const LAYER_LABELS = { forecast: 'mapTool.layerForecast', measured: 'mapTool.lay
 // the stations are the server's matches already, as the places are; the pages and actions are matched here
 const stationGroups = computed<PaletteGroup[]>(() => {
   const answer = stationAnswer.value
-  if (!answer || !text.value)
+  // as for the places: a text too short to search lists no station of the text before (GH-4775)
+  if (!answer || !text.value || text.value.length < MIN_STATION_QUERY.value)
     return []
   return answer.networks.map((found) => {
     const info = STATION_NETWORKS[found.network]
@@ -584,17 +585,20 @@ function idGroupsFor(others: number, settled: boolean, wordRank: number): Palett
 const placesGroup = computed<PaletteGroup>(() => ({
   id: 'places',
   label: t('ask.placesGroup'),
-  items: stations.value
-    .map(placeOf)
-    .filter((place): place is Place => place !== null)
-    .map(place => ({
-      id: `place-${place.id}`,
-      label: place.name,
-      description: place.region ?? undefined,
-      icon: 'i-ph-map-pin',
-      stale: stationsFor.value !== text.value,
-      run: () => choosePlace(place),
-    })),
+  // a text too short to search lists no place of the text before, at once and not a pause later: nothing is being searched for it (GH-4775)
+  items: text.value.length < MIN_STATION_QUERY.value
+    ? []
+    : stations.value
+        .map(placeOf)
+        .filter((place): place is Place => place !== null)
+        .map(place => ({
+          id: `place-${place.id}`,
+          label: place.name,
+          description: place.region ?? undefined,
+          icon: 'i-ph-map-pin',
+          stale: stationsFor.value !== text.value,
+          run: () => choosePlace(place),
+        })),
 }))
 
 const shown = computed<PaletteGroup[]>(() => {

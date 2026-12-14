@@ -158,7 +158,8 @@ const announced = refDebounced(computed(() => {
     return ''
   if (!props.stations)
     return pending.value ? '' : failed.value ? t('shell.placesFailed') : t('shell.resultsCount', count.value)
-  if (placesBusy.value)
+  // nothing is told while the greyed stations of the text before are listed either: its own are being searched (GH-4775)
+  if (placesBusy.value || stationItems.value.some(item => item.disabled))
     return ''
   const notes = [placesNote.value, stationsNote.value].filter(Boolean)
   // the notes are sentences: the count, where it is told, is one too
