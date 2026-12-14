@@ -70,7 +70,8 @@ export function useStationNameSearch(query: Ref<string>, options: { enabled?: Ma
         throw new Error('timeout')
       if (mine !== ticket || controller.signal.aborted)
         return
-      // the text first: a watcher that runs at once never sees these stations as the answer of the text before (GH-4775)
+      // the text first, then the stations, as in `usePlacesSearch`: between the two a watcher that runs at once sees the stations before as current,
+      // never new stations as stale (GH-4775)
       answeredFor.value = text
       stations.value = (answer.stations ?? []).filter((station): station is NamedStation => typeof station.latitude === 'number' && typeof station.longitude === 'number')
       failed.value = false

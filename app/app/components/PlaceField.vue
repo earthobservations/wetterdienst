@@ -157,7 +157,8 @@ const announced = refDebounced(computed(() => {
   if (!isPlaceQuery(typed.value))
     return ''
   if (!props.stations)
-    return pending.value ? '' : failed.value ? t('shell.placesFailed') : t('shell.resultsCount', count.value)
+    // nothing while the greyed places of the text before are listed: its own are being searched, which no "0 results" should say (GH-4775)
+    return pending.value || placeItems.value.some(item => item.disabled) ? '' : failed.value ? t('shell.placesFailed') : t('shell.resultsCount', count.value)
   // nothing is told while the greyed stations of the text before are listed either: its own are being searched (GH-4775)
   if (placesBusy.value || stationItems.value.some(item => item.disabled))
     return ''
