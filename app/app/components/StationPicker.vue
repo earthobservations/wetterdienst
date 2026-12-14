@@ -230,6 +230,20 @@ const items = computed(() => headed.value
     ]
   : [...placeItems.value, ...shownStations.value])
 
+// The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
+// first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
+// highlighted by the key that does it (Home, answered by the search box of the menu), as in `PlaceField`.
+const menu = useTemplateRef<{ viewportRef?: HTMLElement | { $el: HTMLElement } | null }>('menu')
+const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))
+watch(choosablePlaces, async (now) => {
+  if (!now)
+    return
+  await nextTick()
+  const viewport = menu.value?.viewportRef
+  const element = viewport && '$el' in viewport ? viewport.$el : viewport
+  element?.closest('[data-slot="content"]')?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+}, { flush: 'post' })
+
 // A virtualised list draws a heading (a label of the menu) as a bare element with `aria-setsize` and `aria-posinset`, which no role allows (axe: aria-allowed-attr, critical),
 // so a list with headings is not virtualised, and is short (`headed`).
 // What a screen reader is told of the search (the menu has no count of its own): how many results the text has, a moment after the last key, and
@@ -549,6 +563,7 @@ async function clearAll() {
       <USelectMenu
         v-if="mode === 'list'"
         :id="selectId"
+        ref="menu"
         v-model="selectedItems"
         v-model:open="open"
         v-model:search-term="searchTerm"

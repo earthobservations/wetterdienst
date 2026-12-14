@@ -247,7 +247,7 @@ describe('the field that finds a place', () => {
     expect(wrapper.emitted('pick')![0]![0]).toMatchObject({ id: 'N5', name: 'Townsville' })
   })
 
-  it('does not take the places of the text before for those of a text that is typed back (a space at the end is no change)', async () => {
+  it('keeps the places chosen for a text that is typed with a space at the end, which is no change (GH-4775)', async () => {
     const wrapper = await mountField()
     vm(wrapper).term = 'bad tölz'
     await vi.waitFor(() => expect(vm(wrapper).items).toHaveLength(2))
