@@ -1079,8 +1079,9 @@ describe('the command palette as the search of a place', () => {
       await input.setValue('dresden')
       const old = wrapper.find('[role="option"]')
       expect(old.attributes('aria-disabled')).toBe('true')
-      // nor is it counted as a result of `dresden`
-      expect(wrapper.find('[role="status"]').text()).not.toContain('1 result')
+      // nor is it counted as a result of `dresden`: the text is being searched
+      expect(wrapper.find('[role="status"]').text()).not.toContain('result')
+      expect(wrapper.find('[role="status"]').text()).toBe('Looking for places …')
       await old.trigger('click')
       expect(wrapper.emitted('place')).toBeUndefined()
       // the answer of `dresden` is a choice again, by a click as by Enter

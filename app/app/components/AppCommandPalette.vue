@@ -686,7 +686,8 @@ watch(activeId, async (id) => {
 })
 
 const status = computed(() => {
-  if (stationsPending.value)
+  // the greyed rows of the text before are listed until its answer is there: that is a search under way, never "0 results" (GH-4775)
+  if (stationsPending.value || flat.value.some(item => item.stale))
     return placeMode.value ? t('ask.placeSearching') : t('common.loading')
   if (placeMode.value) {
     // places that could not be searched are said whatever the stations found, as in the search

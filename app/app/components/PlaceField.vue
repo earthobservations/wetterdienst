@@ -148,7 +148,8 @@ const emptyText = computed(() => {
  */
 const menuUi = computed(() => props.stations ? { content: 'max-h-[min(36rem,var(--reka-combobox-content-available-height,36rem))]' } : undefined)
 
-const count = computed(() => placeItems.value.length + stationItems.value.length)
+// the rows that are a choice: the greyed rows of the text before are no result of this text (GH-4775)
+const count = computed(() => [...placeItems.value, ...stationItems.value].filter(item => !item.disabled).length)
 // what a screen reader is told, a moment after the last key. With stations: how many places and stations the text has, once the places are asked (they are the slow
 // ones, so a station search that is still on does not hold the count back), and which of the two could not be searched; where nothing was found because one of them
 // could not be searched, no count is told, which would sound like "0 results"
