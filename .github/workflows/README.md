@@ -75,10 +75,12 @@ repository, `ref-version-mismatch` that the tag comment names that SHA, `known-v
 the version. An advisory is published against a pin that does not change, so `zizmor.yml` also runs
 weekly on `main`; read that run in the Actions tab (`event: schedule`), as the nightly `Tests`. A
 run, a pull request's included, can go red on a change that does not touch the pins: update the
-action it names. The online audits ask api.github.com, so an outage there fails the run too; run it
-again. zizmor takes its token from `GH_TOKEN`, `GITHUB_TOKEN` or `ZIZMOR_GITHUB_TOKEN`; without one it
-runs offline and skips these audits (it says so), and with one of them exported for another tool it
-uses that, whatever its scopes. Locally, after `uv sync`, give it a fine-grained token that has no
+action it names, or, where no fixed release exists yet, replace it or accept the red run and track
+it in an issue until one does (no rule is turned off). The online audits ask api.github.com, so an
+outage there fails the run too; run it again. zizmor takes its token from `GH_TOKEN`, `GITHUB_TOKEN`
+or `ZIZMOR_GITHUB_TOKEN`; without one it runs offline and skips these audits (it says so), and with
+one of them exported for another tool it uses that, whatever its scopes. Locally, after `uv sync`,
+give it a fine-grained token that has no
 permissions (reading public repositories needs none), read from a prompt so that it stays out of the
 shell history, and for this one command only, in a subshell:
 `( read -rs GH_TOKEN && export GH_TOKEN && uv run --no-sync poe zizmor )`. `gh auth token` would hand
