@@ -53,9 +53,10 @@ jobs:
 
       # With a token zizmor runs its online audits too (impostor-commit, ref-version-mismatch,
       # known-vulnerable-actions, ...); without one it falls back to offline mode and skips them.
-      # With `permissions: {}` the token holds only the implicit `metadata: read`, and reading public
-      # repositories needs no more; keep this job's permissions empty. `--no-sync` here and `no-sync` in
-      # the poe task's executor: the project is installed above, so no build step runs with the token.
+      # With `permissions: {}` the token holds only the implicit `metadata: read` and expires with the
+      # job, and reading public repositories needs no more. That is what keeps it safe, since a pull
+      # request's own code (its poe task, its environment) runs with it: keep this job's permissions
+      # empty. `--no-sync` here and in the poe task's executor only avoid a second sync and build.
       - name: Audit the workflows (zizmor, online audits included)
         env:
           GH_TOKEN: ${{ github.token }}
