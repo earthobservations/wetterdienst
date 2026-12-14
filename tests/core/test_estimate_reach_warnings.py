@@ -30,6 +30,7 @@ from wetterdienst.provider.dwd.observation.api import DwdObservationValues
 from wetterdienst.ui import restapi
 from wetterdienst.util.response_warnings import (
     NO_STATION_WITHIN_DISTANCE,
+    PARAMETER_NOT_ESTIMATED,
     POINT_NOT_SURROUNDED,
     begin_response,
     recorded_warnings,
@@ -1053,7 +1054,8 @@ def test_a_network_without_positions_is_told_by_its_own_code_and_not_as_out_of_r
 
     getattr(request, estimate)(INSIDE)
 
-    assert [w["code"] for w in recorded_warnings()] == ["positions-unavailable"]
+    # pollen loads are no quantity an estimate covers either (GH-4768): told as that, and still not as out of reach
+    assert [w["code"] for w in recorded_warnings()] == [PARAMETER_NOT_ESTIMATED, "positions-unavailable"]
 
 
 # --- every surface -----------------------------------------------------------------------------------------------
@@ -1126,3 +1128,157 @@ def test_the_point_not_surrounded_warning_is_told_alike_on_every_surface(monkeyp
     assert "4 stations within 120 km gave a value" in warning["message"]
     assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
     assert told["header"] == [{"code": POINT_NOT_SURROUNDED}]
+
+
+# --- a parameter an estimate does not cover (GH-4768) ---------------------------------------------------------------
+
+#: a category: no quantity to blend, and not one of `interpolatable_parameters`
+FORM = "daily/climate_summary/precipitation_form"
+COUNT = "daily/weather_phenomena/count_weather_type_fog"
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_parameter_an_estimate_does_not_cover_is_told_and_the_answer_is_empty(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Asked alone it was an empty 200 with no word: now one warning names it and points to `stations`, `values`."""
+    _serve(monkeypatch, AROUND, _on(AROUND, "precipitation_form"))
+
+    result = _estimate(estimate, INSIDE, FORM)
+
+    assert result.df.is_empty()
+    (warning,) = recorded_warnings()
+    assert warning["code"] == PARAMETER_NOT_ESTIMATED
+    assert warning["parameter"] == FORM
+    verb = {"interpolate": "interpolated", "summarize": "summarized"}[estimate]
+    assert warning["message"].startswith(f"{FORM} cannot be {verb} and is left out of the answer")
+    assert "Ask `stations`" in warning["message"]
+    assert "then `values`" in warning["message"]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_the_parameter_that_is_covered_keeps_its_row_and_only_the_other_is_named(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The temperature comes back, the form is told, and the warning is one for the request, not one per station."""
+    _serve(monkeypatch, AROUND, _on(AROUND, "temperature_air_mean_2m", "precipitation_form"))
+
+    result = _estimate(estimate, INSIDE, FORM, TEMPERATURE)
+
+    assert result.df.get_column("parameter").unique().to_list() == ["temperature_air_mean_2m"]
+    (warning,) = recorded_warnings()
+    assert warning["code"] == PARAMETER_NOT_ESTIMATED
+    assert FORM in warning["message"]
+    assert TEMPERATURE not in warning["message"]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_several_parameters_are_named_in_one_warning_with_no_single_parameter(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """Both are in the one text, and the warning is about no one of them."""
+    _serve(monkeypatch, AROUND, _on(AROUND, "precipitation_form"))
+
+    _estimate(estimate, INSIDE, FORM, COUNT)
+
+    (warning,) = recorded_warnings()
+    assert "parameter" not in warning
+    assert f"{FORM}, {COUNT} cannot be" in warning["message"]
+    assert "are left out of the answer" in warning["message"]
+    assert "then `values` for them" in warning["message"]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_dataset_asked_for_whole_names_the_parameters_of_it_that_are_left_out(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """`daily/climate_summary` spells no parameter, and the form of it is told all the same."""
+    _serve(monkeypatch, AROUND, _on(AROUND, "temperature_air_mean_2m"))
+
+    _estimate(estimate, INSIDE, "daily/climate_summary")
+
+    (warning,) = _told(PARAMETER_NOT_ESTIMATED)
+    assert FORM in warning["message"]
+    assert TEMPERATURE not in warning["message"]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_parameter_that_is_covered_is_not_told_as_not_estimated(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The quantities a request estimates carry no such warning, with a value or with none in reach."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+
+    _estimate(estimate, POINT, TEMPERATURE)
+
+    assert _told(PARAMETER_NOT_ESTIMATED) == []
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_the_warning_is_told_alike_on_every_surface_and_the_answer_stays_a_200(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The library, the command line, REST and the tool carry the one warning; REST names its code in the header."""
+    _serve(monkeypatch, AROUND, _on(AROUND, "precipitation_form"))
+
+    told = _surfaces(
+        lambda: getattr(_request(FORM), estimate)(INSIDE),
+        _arguments(FORM, INSIDE),
+        estimate,
+    )
+
+    (warning,) = told["rest"]
+    assert warning["code"] == PARAMETER_NOT_ESTIMATED
+    assert warning["parameter"] == FORM
+    assert told["cli"] == told["rest"] == told["mcp"] == told["library"]
+    assert told["header"] == [{"code": PARAMETER_NOT_ESTIMATED}]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_an_infinite_radius_still_reaches_every_station(monkeypatch: pytest.MonkeyPatch, estimate: str) -> None:
+    """`filter_by_distance` refuses an infinite distance (GH-4770); the options' radius is capped for the ranking."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+
+    result = _estimate(estimate, POINT, TEMPERATURE, options=Options(geo_station_distance_homogeneous=math.inf))
+
+    assert not result.df.is_empty()
+    assert _told(NO_STATION_WITHIN_DISTANCE) == []
+
+
+def test_the_warning_is_told_before_the_ranking_can_refuse_the_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A refusal of the ranking (REST and MCP count the stations) leaves the warning recorded, not lost with it."""
+    _serve(monkeypatch, AROUND, _on(AROUND, "precipitation_form"))
+
+    def refuse(*_: object, **__: object) -> None:
+        msg = "too many stations"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", refuse)
+    begin_response()
+    with pytest.raises(RuntimeError, match="too many"):
+        _request(FORM).interpolate(INSIDE)
+
+    assert [w["code"] for w in recorded_warnings()] == [PARAMETER_NOT_ESTIMATED]
+
+
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_a_nan_radius_is_not_taken_for_a_distance_the_caller_gave(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """The options do not refuse NaN; it is read as unbounded, as before, and not refused as a NaN `distance`."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m"))
+    options = Options(geo_station_distance={"temperature_air_mean_2m": math.nan})
+
+    result = _estimate(estimate, POINT, TEMPERATURE, options=options)
+
+    assert not result.df.is_empty()
+
+
+def test_a_nan_radius_after_another_does_not_cut_the_ranking_to_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`max(40, nan)` is 40: the NaN radius is unbounded wherever it stands, so the station 64 km away is ranked."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "temperature_air_mean_2m", "precipitation_amount"))
+    options = Options(geo_station_distance={"precipitation_amount": math.nan})
+
+    result = _estimate("summarize", POINT, TEMPERATURE, PRECIPITATION, options=options)
+
+    assert result.df.get_column("parameter").unique().to_list() == ["precipitation_amount"]

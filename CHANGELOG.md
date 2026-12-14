@@ -24,6 +24,18 @@ Types of changes:
 
 ### Fixed
 
+- `interpolate` and `summarize` told nothing of a parameter they do not estimate
+  (`precipitation_form`, a count of days, a phenology date, a river's stage ...): it was left out,
+  and an answer of such parameters alone was an empty 200 with no warning. One
+  `parameter-not-estimated` warning now names every such parameter of the request, a dataset asked
+  for whole included, and points to `stations`, then `values`, which serve any parameter. The
+  answer is still a 200 (GH-4768)
+- **Breaking**: `filter_by_distance` with a NaN distance returned every station, and
+  `filter_by_bbox` with a NaN border returned none, with no error. Both now raise
+  `LocationOutOfRangeError` (a `ValueError`), as a NaN latitude does, and so does an infinite
+  distance or border: use a large number for "everywhere". The `distance` of `stations`, `values`
+  and `statistics` over REST, the command line and the tools is refused when infinite as when NaN
+  (a 422), where an infinite one used to return every station (GH-4770)
 - An MCP tool's forecast now starts at now before `filter`, `sort`, `first` and `max_rows` choose
   the rows: `max_rows=3` or `sort=timestamp&first=3` for a run that began hours ago answered no row
   (the rows chosen were then cut as past), `filter` with `max_rows` and `sort=-value&first=N` lost

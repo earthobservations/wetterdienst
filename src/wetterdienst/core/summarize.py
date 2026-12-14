@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, cast
 import polars as pl
 from tqdm import tqdm
 
-from wetterdienst.core.reach_warnings import warn_no_station_within_distance
+from wetterdienst.core.reach_warnings import warn_no_station_within_distance, warn_parameters_not_estimated
 from wetterdienst.core.util import (
     DroppedForElevation,
     can_answer_at_elevation,
@@ -117,6 +117,9 @@ def request_stations(
     correction matters more here than in an interpolation, not less: nothing softens the difference
     between the station's altitude and the one asked about.
     """
+    # told before a station is ranked, so that a request the ranking then refuses has recorded why a parameter is
+    # missing (the library keeps the warning; the error body of REST and MCP carries none)
+    warn_parameters_not_estimated(request, kind="summary")
     param_dict = {}
     stations_dict = {}
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation] = {}

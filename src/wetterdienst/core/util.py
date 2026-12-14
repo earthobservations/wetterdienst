@@ -16,6 +16,7 @@ from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.metadata.resolution import Frequency
 from wetterdienst.model.judge import ELEVATION_ZERO_IS_UNKNOWN
 from wetterdienst.model.metadata import ParameterModel
+from wetterdienst.util.geo import EARTH_RADIUS_IN_KM
 from wetterdienst.util.response_warnings import warn_response
 
 if TYPE_CHECKING:
@@ -247,18 +248,32 @@ class StationsInReach(NamedTuple):
     furthest_with_elevation: float | None
 
 
+#: no two points of the globe are further apart than half its circumference; the full one is a margin over it
+_LONGEST_DISTANCE_IN_KM = 2 * math.pi * EARTH_RADIUS_IN_KM
+
+
 def widest_station_distance(request: TimeseriesRequest) -> float:
     """Give the widest radius, in km, any requested parameter may draw its stations from.
 
     The stations a point is ranked against are those within it: a station a parameter's own radius leaves
     out is passed over, but one the widest radius reaches is walked.
+
+    A radius the options leave unbounded (`inf` passes their `ge=0`, and so does NaN) is given as the longest
+    distance two points of the globe have, which reaches every station as the unbounded one did and is a distance
+    `filter_by_distance` accepts (it refuses a non-finite one, GH-4770).
     """
     options = cast("Options", request.options)
-    return max(
-        options.geo_station_distance_for(parameter.name, parameter.dataset.resolution.name)
-        for parameter in request.parameters
-        if isinstance(parameter, ParameterModel)
-    )
+    # a NaN radius (the options do not refuse one) is read as unbounded, as the walk and the count read it, whatever
+    # its place among the others: `max` and `min` both depend on the order where a NaN is among the numbers
+    radii = [
+        _LONGEST_DISTANCE_IN_KM if math.isnan(radius) else radius
+        for radius in (
+            options.geo_station_distance_for(parameter.name, parameter.dataset.resolution.name)
+            for parameter in request.parameters
+            if isinstance(parameter, ParameterModel)
+        )
+    ]
+    return min(max(radii), _LONGEST_DISTANCE_IN_KM)
 
 
 def hold_stations_in_reach(request: TimeseriesRequest, stations_ranked: StationsResult) -> StationsResult:

@@ -8,6 +8,9 @@
 dataset the answer is empty, and where the stations found do not surround the point an `interpolate` answers null
 rows. Neither said why: a caller read the second as the first and widened the wrong thing.
 
+`parameter-not-estimated` (GH-4768) is the third silence: a parameter that is not estimated at all is left out of the
+walk, and an answer of such parameters alone is empty. It is told from the request, before any station is ranked.
+
 `no-station-within-distance` is told from the station list the ranking read already, before any value is read, and
 `point-not-surrounded` from the stations a parameter took. Stations that are in reach and hold nothing for the window
 are told by neither: they are read, and what they lacked is not what these say.
@@ -22,7 +25,13 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 import polars as pl
 
 from wetterdienst.metadata.parameter_table import PARAMETERS
-from wetterdienst.util.response_warnings import NO_STATION_WITHIN_DISTANCE, POINT_NOT_SURROUNDED, warn_response
+from wetterdienst.model.metadata import ParameterModel
+from wetterdienst.util.response_warnings import (
+    NO_STATION_WITHIN_DISTANCE,
+    PARAMETER_NOT_ESTIMATED,
+    POINT_NOT_SURROUNDED,
+    warn_response,
+)
 
 if TYPE_CHECKING:
     import datetime as dt
@@ -127,6 +136,35 @@ def _parameter_of(resolution: str, dataset: str, names: list[str]) -> str:
 
 def _km(distance: float) -> str:
     return f"{distance:.1f}"
+
+
+_VERB: dict[Kind, str] = {"interpolation": "interpolated", "summary": "summarized"}
+
+
+def warn_parameters_not_estimated(request: TimeseriesRequest, *, kind: Kind) -> None:
+    """Tell, in one warning, every parameter asked for that an estimate does not cover, and where to read it instead.
+
+    `interpolatable_parameters` is the list both estimates take (a parameter outside it is skipped by the walk of
+    either), so the parameter is not read at all: with only such parameters the answer is empty, with others it has no
+    rows for these. Told once for the request, whatever the number of parameters, never per station.
+    """
+    left_out = [
+        parameter
+        for parameter in request.parameters
+        if isinstance(parameter, ParameterModel) and parameter.name not in request.interpolatable_parameters
+    ]
+    if not left_out:
+        return
+    names = ", ".join(f"{p.dataset.resolution.name}/{p.dataset.name}/{p.name}" for p in left_out)
+    plural = len(left_out) > 1
+    warn_response(
+        log,
+        PARAMETER_NOT_ESTIMATED,
+        f"{names} cannot be {_VERB[kind]} and {'are' if plural else 'is'} left out of the answer, whatever the "
+        f"distance or the window. Ask `stations` for the stations near the point, then `values` for "
+        f"{'them' if plural else 'it'}.",
+        parameter=None if plural else names,
+    )
 
 
 def warn_no_station_within_distance(

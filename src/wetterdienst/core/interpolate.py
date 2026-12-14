@@ -22,6 +22,7 @@ from utm.error import OutOfRangeError
 from wetterdienst.core.reach_warnings import (
     SurroundedParameter,
     warn_no_station_within_distance,
+    warn_parameters_not_estimated,
     warn_point_not_surrounded,
 )
 from wetterdienst.core.util import (
@@ -234,6 +235,9 @@ def request_stations(
         having no elevation of its own, and the parameters the ranking proved unanswerable
 
     """
+    # told before a station is ranked, so that a request the ranking then refuses has recorded why a parameter is
+    # missing (the library keeps the warning; the error body of REST and MCP carries none)
+    warn_parameters_not_estimated(request, kind="interpolation")
     param_dict = {}
     stations_dict = {}
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation] = {}
