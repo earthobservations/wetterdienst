@@ -7,7 +7,8 @@
 // The addresses in the sitemap are those of the instance's `NUXT_PUBLIC_SITE_URL` (the hosted one by default); each is fetched from the base
 // URL given, by its path, so a server on a local port is checked as it is. It fails (exit code 1) on an answer that is not 200, a page with no
 // canonical link, a canonical link with a query string or a fragment, one whose origin and path are not those of the sitemap's entry, structured data
-// that is not JSON, and a sitemap that lists a URL twice or with a query string. A page of fewer than 300 words is a warning only: the
+// that is not JSON, a sitemap that lists a URL twice or with a query string, and a page out of the index (`/settings`, `/de/settings`, `/widget`)
+// whose title is the home page's (GH-4777). A page of fewer than 300 words is a warning only: the
 // threshold is that of the server-side rendering of the pages (GH-4668), which is not in yet.
 import process from 'node:process'
 
@@ -134,6 +135,21 @@ for (const result of results) {
     failures.push(`${result.path}: ${problem}`)
   if (result.status === 200 && result.words < WORD_THRESHOLD)
     warnings.push(`${result.path}: ${result.words} visible words (the threshold of GH-4668 is ${WORD_THRESHOLD})`)
+}
+
+// The pages that are out of the index are no part of the sitemap, and each names itself (GH-4777): its title is not the home page's, in the language of its URL
+for (const [path, homePath] of [['/settings', '/'], ['/de/settings', '/de'], ['/widget', '/']]) {
+  try {
+    const [page, home] = await Promise.all([get(`${base}${path}`), get(`${base}${homePath}`)])
+    const titleOf = html => decode(/<title>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '').trim()
+    if (page.status !== 200)
+      failures.push(`${path}: answered ${page.status}`)
+    else if (titleOf(page.text) === '' || titleOf(page.text) === titleOf(home.text))
+      failures.push(`${path}: its title is the home page's ("${titleOf(page.text)}"), not its own`)
+  }
+  catch (error) {
+    failures.push(`${path}: not fetched: ${error.message}`)
+  }
 }
 
 const total = results.length

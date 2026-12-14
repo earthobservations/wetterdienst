@@ -69,6 +69,16 @@ test.describe('the shell', () => {
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1200, 630])
   })
 
+  // GH-4777: the server sent the home page's title for the pages out of the index, above the page's own heading, until the script had run
+  test('names a page out of the index by its own title, in the language of its URL, without a script', async ({ request }) => {
+    for (const [path, title] of [['/settings', 'Settings - Wetterdienst'], ['/de/settings', 'Einstellungen - Wetterdienst'], ['/widget', 'Forecast - Wetterdienst']] as const) {
+      const html = await (await request.get(path)).text()
+      expect(html, path).toContain(`<title>${title}</title>`)
+      expect(html, path).toContain(`<meta property="og:title" content="${title}">`)
+      expect(html, path).not.toContain('<title>Wetterdienst – ')
+    }
+  })
+
   test('asks for the widget to be left out of the index, by tag and by header', async ({ request }) => {
     const response = await request.get('/widget')
     expect(response.headers()['x-robots-tag']).toBe('noindex')

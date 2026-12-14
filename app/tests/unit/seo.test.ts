@@ -12,6 +12,8 @@ import {
   isNotIndexed,
   isTextFilePath,
   NOT_INDEXED,
+  NOT_INDEXED_TITLES,
+  notIndexedTitleKey,
   robotsTxt,
   SEO_ROUTES,
   sitemapXml,
@@ -225,6 +227,30 @@ describe('the tags of the shell', () => {
     }
   })
 
+  it('name a page out of the index by its own title, as the page does itself, and not as the site (GH-4777)', () => {
+    // the two lists are of the same pages
+    expect(Object.keys(NOT_INDEXED_TITLES).toSorted()).toEqual(Object.keys(NOT_INDEXED).toSorted())
+    for (const [path, key] of Object.entries(NOT_INDEXED_TITLES)) {
+      // the page sets the title from the same key (`useHead({ title })`), which the browser puts before the app's name
+      const source = readFileSync(join(PAGES, `${path.slice(1)}.vue`), 'utf8')
+      expect(source, path).toContain(`useHead({ title: () => t('${key}') })`)
+      expect(notIndexedTitleKey(path)).toBe(key)
+      expect(notIndexedTitleKey(`${path.toUpperCase()}/`), path).toBe(key)
+      for (const { code } of LOCALES) {
+        expect(message(code, key), `${code} ${key}`).not.toBe(key)
+        const title = `${message(code, key)} - Wetterdienst`
+        expect(pageTitle(code, path), `${code} ${path}`).toBe(title)
+        expect(pageTitle(code, path), `${code} ${path}`).not.toBe(pageTitle(code, '/'))
+        const head = seoHead(path, code, DEFAULT_SITE_URL)
+        expect(head.title, `${code} ${path}`).toBe(title)
+        expect(head.tags, `${code} ${path}`).toContain(`<meta property="og:title" content="${title}">`)
+        expect(head.tags, `${code} ${path}`).toContain(`<meta name="twitter:title" content="${title}">`)
+      }
+    }
+    expect(notIndexedTitleKey('/about')).toBeUndefined()
+    expect(notIndexedTitleKey('/')).toBeUndefined()
+  })
+
   it('tell a path that is no page as the site, with no canonical link that would name another page', () => {
     for (const path of ['/providers/dwd', '/nothing-here']) {
       const head = seoHead(path, 'en', DEFAULT_SITE_URL)
@@ -394,6 +420,21 @@ describe('the plugin that writes the shell', () => {
       expect(head, code).toContain(`<link rel="canonical" href="https://wetterdienst.eobs.org${path}">`)
       expect(html.bodyPrepend.join(''), code).toContain(`<p>${message(code, 'seo.pages.about')}</p>`)
     }
+  })
+
+  it('answers a page out of the index with its own title in every language, where it has a URL for each (GH-4777)', async () => {
+    for (const { code } of LOCALES) {
+      const settings = await render(code === 'en' ? '/settings' : `/${code}/settings`)
+      const head = settings.html.head.join('')
+      expect(head, code).toContain(`<title>${message(code, 'settings.title')} - Wetterdienst</title>`)
+      expect(head, code).not.toContain(`<title>${message(code, 'seo.title')}</title>`)
+      expect(head, code).toContain(`<meta property="og:title" content="${message(code, 'settings.title')} - Wetterdienst">`)
+      expect(settings.headers['x-robots-tag'], code).toBe('noindex')
+    }
+    // the widget has the one URL: the page's own title replaces the site's there too
+    const widget = await render('/widget?station=10381')
+    expect(widget.html.head.join('')).toContain(`<title>${message('en', 'nav.meteogram')} - Wetterdienst</title>`)
+    expect(widget.html.head.join('')).not.toContain(`<title>${message('en', 'seo.title')}</title>`)
   })
 
   it('has no page of another language than English for the documentation', async () => {

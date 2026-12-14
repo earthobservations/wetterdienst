@@ -87,6 +87,16 @@ export const NOT_INDEXED: Readonly<Record<string, string>> = {
   '/settings': 'the visitor\'s own settings, kept in their browser; nothing a search could show',
 }
 
+/**
+ * The key of the catalog of the title of each page of `NOT_INDEXED` (GH-4777), the one the page names itself by (`useHead({ title })` in
+ * `app/pages`), so that the HTML the server sends carries it too: a page that is not in the index is no longer told by the home page's title.
+ * `tests/unit/seo.test.ts` holds the keys to those of `NOT_INDEXED` and each title to the page's own.
+ */
+export const NOT_INDEXED_TITLES: Readonly<Record<string, string>> = {
+  '/widget': 'nav.meteogram',
+  '/settings': 'settings.title',
+}
+
 /** The key of the title of the home page, which is not a page's name and is not followed by the app's name */
 export const HOME_TITLE_KEY = 'seo.title'
 
@@ -276,6 +286,17 @@ export function providerKindsText(provider: SeoProvider, translate: (key: string
  */
 export function isNotIndexed(path: string): boolean {
   return Object.hasOwn(NOT_INDEXED, normalizePath(path).toLowerCase())
+}
+
+/**
+ * The key of the catalog of the title of a page that is not in the index.
+ *
+ * @param path A request path or a route's path
+ * @returns The key of `NOT_INDEXED_TITLES`, or `undefined` for any other path
+ */
+export function notIndexedTitleKey(path: string): string | undefined {
+  const wanted = normalizePath(path).toLowerCase()
+  return Object.hasOwn(NOT_INDEXED_TITLES, wanted) ? NOT_INDEXED_TITLES[wanted] : undefined
 }
 
 /**
