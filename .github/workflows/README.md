@@ -76,11 +76,12 @@ the version. An advisory is published against a pin that does not change, so `zi
 weekly on `main`; read that run in the Actions tab (`event: schedule`), as the nightly `Tests`. A
 run, a pull request's included, can go red on a change that does not touch the pins: update the
 action it names. The online audits ask api.github.com, so an outage there fails the run too; run it
-again. Without a token zizmor runs offline and skips these audits (it says so). Locally, after `uv
-sync`, run `GH_TOKEN=<token> uv run --no-sync poe zizmor` to have them, with a fine-grained token
-that has no permissions (reading public repositories needs none) rather than `gh auth token`, which
-hands zizmor every scope of your `gh` login; `--no-sync` keeps any build or install step from
-running with it. Its `unpinned-uses` rule fails a new action that is referenced by a tag or a
+again. Without a token zizmor runs offline and skips these audits (it says so). Locally, after
+`uv sync`, set a fine-grained token that has no permissions (reading public repositories needs none)
+from a prompt, so it stays out of the shell history (`read -rs GH_TOKEN && export GH_TOKEN`), then
+run `uv run --no-sync poe zizmor`. `gh auth token` would hand zizmor every scope of your `gh` login.
+The task runs zizmor through poe's uv executor with `no-sync`, so no build or install step runs with
+the token. Its `unpinned-uses` rule fails a new action that is referenced by a tag or a
 branch. When you add an action, resolve the tag with
 `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (an annotated tag has to be dereferenced to its
 commit) and write the SHA and the tag. The `mcr.microsoft.com/playwright` job container of

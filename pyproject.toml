@@ -342,8 +342,9 @@ format = ["format:fmt", "format:lint"]
 lint = ["lint:fmt", "lint:lint"]
 unused = "uv run deptry src/wetterdienst"
 vulnerable = "uv audit"
-# `--no-sync`: run after `uv sync`, so that no build step sees the GH_TOKEN zizmor reads (GH-4818)
-zizmor = "uv run --no-sync zizmor ."
+# poe's uv executor with `no-sync` (a plain `uv run --no-sync ...` would still be wrapped in a syncing `uv run`): run
+# after `uv sync`, so that no build step sees the GH_TOKEN zizmor reads (GH-4818)
+zizmor = { cmd = "zizmor .", executor = { type = "uv", no-sync = true } }
 # the pages of the documentation that the code makes (the API reference, the parameter glossary, the tables of the
 # extensions), as Markdown for the app, in .docs-generated/ (git-ignored). Needs no network (GH-3419)
 "docs:generate" = "uv run --group docs python docs/_gen/generate.py"
