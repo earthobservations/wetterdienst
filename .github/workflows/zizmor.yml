@@ -46,5 +46,10 @@ jobs:
       - name: Install project
         run: uv sync
 
+      # With a token zizmor runs its online audits too (impostor-commit, ref-version-mismatch,
+      # known-vulnerable-actions, ...); without one it falls back to offline mode and skips them.
+      # The token has no scopes (`permissions: {}`): reading public repositories needs none.
       - name: Run code-style checks
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: uv run poe zizmor

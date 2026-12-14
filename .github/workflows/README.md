@@ -69,8 +69,12 @@ action can move to other code; a commit and a digest are not. Dependabot (`githu
 `docker` in `.github/dependabot.yml`) reads the comment and the tag and proposes the next release
 with its new SHA and digest, so the pin does not freeze the version; every ecosystem has a seven-day
 `cooldown`, so a release is not proposed until it has been out for a week (security updates are not
-delayed). zizmor runs with no rule disabled, and its `unpinned-uses` rule
-fails a new action that is referenced by a tag or a branch. When you add an action,
+delayed). zizmor runs with no rule disabled, and in CI with a GitHub token (`GH_TOKEN`, GH-4818), so
+its online audits run too: `impostor-commit` checks that a pinned SHA belongs to the action's
+repository, `ref-version-mismatch` that the tag comment names that SHA, `known-vulnerable-actions` the
+version. Without a token zizmor runs offline and skips them (it says so); locally, run
+`GH_TOKEN=$(gh auth token) uv run poe zizmor` to have them. Its `unpinned-uses` rule fails a new
+action that is referenced by a tag or a branch. When you add an action,
 resolve the tag with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (an annotated tag has to be
 dereferenced to its commit) and write the SHA and the tag. The `mcr.microsoft.com/playwright` job
 container of `app-accessibility.yml` carries its digest too, but Dependabot does not read it: tag and
