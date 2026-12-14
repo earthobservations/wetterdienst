@@ -73,8 +73,8 @@ delayed). zizmor runs with no rule disabled, and in CI with a GitHub token (`GH_
 its online audits run too: `impostor-commit` checks that a pinned SHA belongs to the action's
 repository, `ref-version-mismatch` that the tag comment names that SHA, `known-vulnerable-actions` the
 version. An advisory is published against a pin that does not change, so `zizmor.yml` also runs
-weekly on `main`, and a run can go red on a change that does not touch the pins: update the action it
-names. The online audits ask api.github.com, so an outage there fails the run too; run it again.
+weekly on `main`, and a run, a pull request's included, can go red on a change that does not touch
+the pins: update the action it names. The online audits ask api.github.com, so an outage there fails the run too; run it again.
 Without a token zizmor runs offline and skips these audits (it says so); locally, after `uv sync`,
 run `GH_TOKEN=$(gh auth token) uv run --no-sync zizmor .` to have them (`--no-sync`: no build or
 install step runs with your token in its environment). Its `unpinned-uses` rule fails a new action
