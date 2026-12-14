@@ -76,13 +76,15 @@ the version. An advisory is published against a pin that does not change, so `zi
 weekly on `main`; read that run in the Actions tab (`event: schedule`), as the nightly `Tests`. A
 run, a pull request's included, can go red on a change that does not touch the pins: update the
 action it names. The online audits ask api.github.com, so an outage there fails the run too; run it
-again. Without a token zizmor runs offline and skips these audits (it says so). Locally, after
-`uv sync`, set a fine-grained token that has no permissions (reading public repositories needs none)
-from a prompt, so it stays out of the shell history (`read -rs GH_TOKEN && export GH_TOKEN`), then
-run `uv run --no-sync poe zizmor`. `gh auth token` would hand zizmor every scope of your `gh` login.
-The task runs zizmor through poe's uv executor with `no-sync`, so no build or install step runs with
-the token. Its `unpinned-uses` rule fails a new action that is referenced by a tag or a
-branch. When you add an action, resolve the tag with
+again. zizmor takes its token from `GH_TOKEN`, `GITHUB_TOKEN` or `ZIZMOR_GITHUB_TOKEN`; without one it
+runs offline and skips these audits (it says so), and with one of them exported for another tool it
+uses that, whatever its scopes. Locally, after `uv sync`, give it a fine-grained token that has no
+permissions (reading public repositories needs none), read from a prompt so that it stays out of the
+shell history, and for this one command only, in a subshell:
+`( read -rs GH_TOKEN && export GH_TOKEN && uv run --no-sync poe zizmor )`. `gh auth token` would hand
+zizmor every scope of your `gh` login. The task runs zizmor through poe's uv executor with `no-sync`,
+so no build or install step runs with the token. Its `unpinned-uses` rule fails a new action that is
+referenced by a tag or a branch. When you add an action, resolve the tag with
 `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` (an annotated tag has to be dereferenced to its
 commit) and write the SHA and the tag. The `mcr.microsoft.com/playwright` job container of
 `app-accessibility.yml` carries its digest too, but Dependabot does not read it: tag and digest are
