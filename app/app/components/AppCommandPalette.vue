@@ -80,6 +80,8 @@ const MIN_STATION_QUERY = computed(() => placeMode.value ? 2 : 3)
 const { setPlace } = usePlace()
 /** The places of the questions (the place mode): the backend's matches of DWD's measuring stations */
 const stations = ref<Station[]>([])
+/** The text `stations` are the answer for (trimmed) */
+const stationsFor = ref('')
 /** The stations of the lists the reader chose that the search finds by name (the search mode): the forecast's points of the backend, the others as the app's server matched them (GH-3790) */
 const stationAnswer = shallowRef<StationSearchAnswer | null>(null)
 const stationsPending = ref(false)
@@ -99,7 +101,7 @@ let idSearchRequest: AbortController | null = null
  * The places of the text, as the app's server found them (`GET /_search/places`): the same search as every field that finds places (`usePlacesSearch`).
  * In the place mode too, where a place found is the town the questions are about.
  */
-const { places, failed: placesFailed, off: placesOff } = usePlacesSearch(query, { skip: text => !!parseCoordinates(text, hemispheresOf(locale.value)) })
+const { places, current: placesCurrent, failed: placesFailed, off: placesOff } = usePlacesSearch(query, { skip: text => !!parseCoordinates(text, hemispheresOf(locale.value)) })
 onBeforeUnmount(() => {
   closed = true
   nameSearch?.abort()
@@ -234,6 +236,7 @@ watchDebounced(query, async (value) => {
   const ticket = ++stationTicket
   if (text.length < MIN_STATION_QUERY.value) {
     stations.value = []
+    stationsFor.value = text
     stationAnswer.value = null
     stationsPending.value = false
     // a failure was of the text before: the text now is a hint, announced as one
@@ -252,12 +255,14 @@ watchDebounced(query, async (value) => {
       // a station that stopped reporting years ago has no recent weather to ask about
       const recent = Date.now() - 2 * 365 * 86_400_000
       stations.value = (answer.stations ?? []).filter(station => !station.end_timestamp || Date.parse(station.end_timestamp) > recent).slice(0, 8)
+      stationsFor.value = text
     }
   }
   catch {
     // a station search that fails leaves the pages and actions to choose from
     if (ticket === stationTicket) {
       stations.value = []
+      stationsFor.value = text
       stationsFailed.value = true
     }
   }
@@ -334,6 +339,7 @@ const osmPlacesGroup = computed<PaletteGroup[]>(() => {
       label: place.name,
       description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
       icon: 'i-ph-map-pin',
+      stale: !placesCurrent.value,
       ...(placeMode.value ? { run: () => emit('town', place) } : { to: mapAtPoint({ latitude: place.latitude, longitude: place.longitude }) }),
     })),
   }]
@@ -486,7 +492,9 @@ const stationGroups = computed<PaletteGroup[]>(() => {
     // what the server matched by name is worth what its best line says of the text, and at least `STATION_FLOOR`: a line that holds the name is a name
     // (of the lines that are shown: the one that opens the map's own search is none)
     const rank = Math.max(STATION_FLOOR, ...shown.filter(item => !item.more).map(item => rankOfScore(scoreOf(item, text.value) ?? 0)))
-    return { id: info.group, label: t(STATION_HEADINGS[found.network]), rank, items: shown }
+    // the answer of the text before stays until the next is there: it is listed, and Enter does not take it (GH-4775)
+    const stale = answer.query !== text.value
+    return { id: info.group, label: t(STATION_HEADINGS[found.network]), rank, items: stale ? shown.map(item => ({ ...item, stale })) : shown }
   })
 })
 
@@ -584,6 +592,7 @@ const placesGroup = computed<PaletteGroup>(() => ({
       label: place.name,
       description: place.region ?? undefined,
       icon: 'i-ph-map-pin',
+      stale: stationsFor.value !== text.value,
       run: () => choosePlace(place),
     })),
 }))
@@ -750,7 +759,10 @@ function onKeydown(event: KeyboardEvent) {
   }
   else if (event.key === 'Enter' && !event.isComposing) {
     event.preventDefault()
-    choose(active.value)
+    // a result of the text before, still listed within the pause after a key, is no answer to this text: Enter takes none, and the reader presses it again
+    // once the results of the text are there (GH-4775)
+    if (!active.value?.stale)
+      choose(active.value)
   }
 }
 

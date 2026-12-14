@@ -1042,6 +1042,48 @@ describe('the command palette as the search of a place', () => {
     }
   })
 
+  it('takes no station of the text before where the text is typed over and Enter comes within the pause (GH-4775), and takes the one of the text once it is there', async () => {
+    usePlace().place.value = DEFAULT_PLACE
+    try {
+      const wrapper = await mountPlaces()
+      const input = wrapper.find('input[role="combobox"]')
+      await input.setValue('ark')
+      await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
+      expect(wrapper.find('[role="option"]').text()).toContain('Arkona')
+      // typed over, and Enter before the pause is over: the list of `ark` is still there (it does not flicker), but it is not the answer to `dresden`
+      await input.setValue('dresden')
+      await input.trigger('keydown', { key: 'Enter' })
+      expect(wrapper.find('[role="option"]').text()).toContain('Arkona')
+      expect(wrapper.emitted('place')).toBeUndefined()
+      expect(wrapper.emitted('done')).toBeUndefined()
+      expect(usePlace().place.value).toEqual(DEFAULT_PLACE)
+      // the answer of `dresden` is the choice (the stand-in has the same two stations for every text)
+      await vi.waitFor(() => expect(stationQueries).toEqual(['ark', 'dresden']))
+      await vi.waitFor(() => expect(wrapper.find('[role="status"]').text()).toContain('1 result'))
+      await input.trigger('keydown', { key: 'Enter' })
+      expect(wrapper.emitted('place')).toHaveLength(1)
+    }
+    finally {
+      usePlace().place.value = DEFAULT_PLACE
+    }
+  })
+
+  it('still takes a click on a result of the text before: the reader chose it by pointing at it', async () => {
+    usePlace().place.value = DEFAULT_PLACE
+    try {
+      const wrapper = await mountPlaces()
+      const input = wrapper.find('input[role="combobox"]')
+      await input.setValue('ark')
+      await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
+      await input.setValue('dresden')
+      await wrapper.find('[role="option"]').trigger('click')
+      expect(wrapper.emitted('place')![0]![0]).toMatchObject({ id: '00183' })
+    }
+    finally {
+      usePlace().place.value = DEFAULT_PLACE
+    }
+  })
+
   it('announces the hint, not the failure of the text before, once the text is too short again', async () => {
     failStations = true
     const wrapper = await mountPlaces()
@@ -1180,6 +1222,25 @@ describe('the command palette finding places by name', () => {
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(wrapper.text()).toContain('Île-de-France')
     expect(wrapper.text()).not.toContain('Bad Tölz')
+  })
+
+  it('takes no place and no station of the text before where the text is typed over and Enter comes within the pause (GH-4775)', async () => {
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(headingsOf(wrapper)).toContain('Places'))
+    await vi.waitFor(() => expect(headingsOf(wrapper)).toContain('Stations: DWD forecast'))
+    // typed over, and Enter before the pause is over: the groups of `bad tölz` stay, and Enter takes none of them
+    await input.setValue('paris')
+    expect(headingsOf(wrapper)).toContain('Places')
+    expect(wrapper.text()).toContain('Bad Tölz')
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(navigateTo).not.toHaveBeenCalled()
+    expect(wrapper.emitted('done')).toBeUndefined()
+    // the places of `paris` come and lead the list; Enter takes the first of them
+    await vi.waitFor(() => expect(wrapper.findAll('[role="group"]')[0]!.text()).toContain('Île-de-France'))
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(navigateTo).toHaveBeenCalledWith(expect.stringContaining('lat=48.8566'))
   })
 
   it('says so in the live region where the places could not be searched, and leaves the stations and the pages', async () => {

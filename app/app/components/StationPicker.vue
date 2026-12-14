@@ -193,9 +193,11 @@ const stationItems = computed(() => props.stations.map(station => ({ label: stat
 // the places (GH-3791): asked for by the text of the search, while the list is the search and not the map
 const searchTerm = ref('')
 const placesWanted = computed(() => !!props.places && mode.value === 'list')
-const { places: placesFound, failed: placesFailed, off: placesOff } = usePlacesSearch(searchTerm, { enabled: placesWanted })
+const { places: placesFound, current: placesCurrent, failed: placesFailed, off: placesOff } = usePlacesSearch(searchTerm, { enabled: placesWanted })
 const PLACE_PREFIX = 'place:'
-// the places of the text before this one are gone with the text that is no name any more (backspaced to two letters, cleared): at once, not a pause later
+// the places of the text before this one are gone with the text that is no name any more (backspaced to two letters, cleared): at once, not a pause later. The answer of
+// a text that is typed over stays in the list until the next one is there (a list that goes with every key flickers), and is no choice: its rows are disabled, which
+// the arrow keys and Enter skip, so that Enter within the pause takes no place of the text before (GH-4775)
 const placeItems = computed(() => !placesWanted.value || placesOff.value || !isPlaceQuery(searchTerm.value)
   ? []
   : placesFound.value.map(place => ({
@@ -203,6 +205,7 @@ const placeItems = computed(() => !placesWanted.value || placesOff.value || !isP
       description: [t(`shell.placeKinds.${place.kind}`), place.region].filter(Boolean).join(' · '),
       value: `${PLACE_PREFIX}${place.id}`,
       icon: 'i-ph-map-pin',
+      disabled: !placesCurrent.value,
     })))
 /** A text as the menu compares it: without accents and case */
 const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -249,7 +252,7 @@ const selectedItems = computed({
     // a place is no pick of a station: it is handed over, and the pick stays as it was
     const place = chosen.find(item => item.value.startsWith(PLACE_PREFIX))
     if (place) {
-      const match = placesFound.value.find(found => `${PLACE_PREFIX}${found.id}` === place.value)
+      const match = !placesCurrent.value ? undefined : placesFound.value.find(found => `${PLACE_PREFIX}${found.id}` === place.value)
       if (match)
         emit('update:place', match)
       return

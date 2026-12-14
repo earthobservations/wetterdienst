@@ -15,12 +15,18 @@ export const PLACES_DEBOUNCE_MS = 400
  *
  * A key that changes the text gives up what is in flight for the text before it. A failure leaves `places` empty and `failed` set, until
  * the next text asks again; `skip` is a text the caller knows is no place (a position it handles itself).
+ *
+ * `current` says whether `places` are the answer for the text that is typed now (GH-4775): the answer of the text before stays in the list through the
+ * pause and the request (a list that goes and comes back with every key flickers for a reader who types slowly), but it is not the answer of this text,
+ * so a caller takes no place from it by Enter: it lists them as nothing to choose (the palette) or as disabled (the menus) until `current` is true again.
  */
 export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRefOrGetter<boolean>, skip?: (text: string) => boolean } = {}) {
   const { locale } = useI18n()
   const places = shallowRef<PlaceMatch[]>([])
   const failed = ref(false)
   const pending = ref(false)
+  /** The text `places` are the answer for (trimmed, as it is asked) */
+  const answeredFor = ref('')
   /** Where the operator has switched the search of places off, the server says so once and the visit asks no more */
   const off = useState('places-search-off', () => false)
   let ticket = 0
@@ -33,6 +39,7 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
     ticket++
     request?.abort()
     places.value = []
+    answeredFor.value = ''
     failed.value = false
     pending.value = false
   }
@@ -45,6 +52,7 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
   // is no change (what is in flight is not given up, and nothing is asked twice)
   const asked = () => query.value.trim()
   watch(asked, () => request?.abort())
+  const current = computed(() => answeredFor.value === asked())
 
   watchDebounced(asked, async (value) => {
     const mine = ++ticket
@@ -53,6 +61,7 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
     // a text that is a position or has no letter is no name of a place, and is not sent to anybody
     if (closed || !enabled() || off.value || !isPlaceQuery(text) || options.skip?.(text)) {
       places.value = []
+      answeredFor.value = text
       failed.value = false
       pending.value = false
       return
@@ -66,12 +75,14 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
       if (answer.state === 'off')
         off.value = true
       places.value = answer.state === 'off' ? [] : answer.places
+      answeredFor.value = text
       failed.value = false
     }
     catch {
       // a failure leaves the rest of the search as it is, and is said in the live region; the next text asks again
       if (mine === ticket && !controller.signal.aborted) {
         places.value = []
+        answeredFor.value = text
         failed.value = true
       }
     }
@@ -81,5 +92,5 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
     }
   }, { debounce: PLACES_DEBOUNCE_MS })
 
-  return { places, failed, pending, off, reset }
+  return { places, current, failed, pending, off, reset }
 }
