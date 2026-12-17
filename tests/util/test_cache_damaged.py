@@ -13,6 +13,7 @@ import errno
 import json
 import logging
 import os
+import ssl
 import subprocess
 import sys
 import textwrap
@@ -159,7 +160,7 @@ def _in_another_process(cache_dir: Path, ttl: CacheExpiry, *urls: str) -> list[l
     ids=["empty", "cut-short", "list", "entry-not-a-table", "not-text", "null"],
 )
 def test_a_damaged_metadata_file_is_an_empty_one_and_the_next_save_replaces_it(
-    source: ThreadingHTTPServer, tmp_path: Path, damage: bytes, caplog: pytest.LogCaptureFixture
+    source: ThreadingHTTPServer, tmp_path: Path, damage: bytes
 ) -> None:
     """Every download of the directory failed with `JSONDecodeError`, in every process, until the file was deleted."""
     first, second = _url(source, "/first.txt"), _url(source, "/second.txt")
@@ -167,9 +168,8 @@ def test_a_damaged_metadata_file_is_an_empty_one_and_the_next_save_replaces_it(
     (metadata,) = tmp_path.rglob("cache")
     metadata.write_bytes(damage)
 
-    with caplog.at_level(logging.WARNING, logger="wetterdienst.util.network"):
-        # a process that starts on the damaged file: it neither fails nor refuses the files the file named
-        answer = _in_another_process(tmp_path, CacheExpiry.ONE_HOUR, first, second)
+    # a process that starts on the damaged file: it neither fails nor refuses the files the file named
+    answer = _in_another_process(tmp_path, CacheExpiry.ONE_HOUR, first, second)
     assert [row[0] for row in answer] == [200, 200]
     assert answer[1][1] is False
     # the save of the fetch replaced the file with a readable one that names what was fetched since
@@ -482,7 +482,7 @@ def test_a_size_limit_of_the_process_that_the_body_does_not_fit_in_is_answered(
         cache, url = Path(sys.argv[1]), sys.argv[2]
         # the metadata file and the lock file stay small; the body does not
         download_file(url + "/small", cache, CacheExpiry.ONE_HOUR)
-        resource.setrlimit(resource.RLIM_INFINITY and resource.RLIMIT_FSIZE, (200, resource.RLIM_INFINITY))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (200, resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
         file = download_file(url + "/big", cache, CacheExpiry.ONE_HOUR)
         print(file.status, len(file.content.getvalue()))
         """
@@ -497,3 +497,55 @@ def test_a_size_limit_of_the_process_that_the_body_does_not_fit_in_is_answered(
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.split() == ["200", str(len(BODY + b"/big"))]
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        pytest.param(
+            lambda: ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"),
+            id="tls-certificate",
+        ),
+        pytest.param(
+            lambda: ssl.SSLError(1, "[SSL: WRONG_VERSION_NUMBER] wrong version number"), id="tls-wrong-version"
+        ),
+        pytest.param(lambda: ConnectionRefusedError(errno.EACCES, "Permission denied"), id="connection-refused"),
+        pytest.param(
+            lambda: OSError(errno.EPERM, "Operation not permitted") if False else TimeoutError(errno.EPERM, "x"),
+            id="timeout",
+        ),
+    ],
+)
+def test_a_failure_of_the_connection_is_not_taken_for_a_volume_that_cannot_be_written(
+    refused: Callable[[], OSError],
+) -> None:
+    """A TLS failure has the code of the TLS error as `errno`, which is 1, `EPERM`: no reason to leave the cache."""
+    assert network._cache_write_failed(refused()) is False  # noqa: SLF001
+
+
+def test_a_sharing_violation_of_the_metadata_file_is_no_volume_that_cannot_be_written(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows another process holding the file open is a `PermissionError`: raised as it was, with no bypass."""
+
+    def save_cache(_self: object) -> None:
+        raise PermissionError(errno.EACCES, "sharing violation")
+
+    monkeypatch.setattr(_LockedWholeFileCacheFileSystem, "save_cache", save_cache)
+    with pytest.raises(PermissionError):
+        download_file(_url(source, "/shared.txt"), tmp_path, CacheExpiry.ONE_HOUR)
+    assert network._cache_dirs_unwritable_until == {}  # noqa: SLF001
+
+
+def test_a_body_read_without_the_cache_has_no_time_of_a_copy_it_was_to_replace(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`cached_at` of a refetch is the time of the old copy where the old row stays in the view: it is no copy's."""
+    url = _url(source, "/refetched.txt")
+    download_file(url, tmp_path, CacheExpiry.ONE_HOUR)
+    _refuse_writes(monkeypatch)
+    _forget_state()
+    file = download_file(url, tmp_path, CacheExpiry.ONE_HOUR, refetch_before=time.time() + 60)
+    assert file.status == 200
+    assert file.from_cache is False
+    assert file.cached_at is None

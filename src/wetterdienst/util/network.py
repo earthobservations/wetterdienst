@@ -2102,16 +2102,21 @@ _fsspec_json = _fsspec_cache_metadata.json
 #: but not a table of entries
 _DAMAGED_METADATA = (ValueError, AttributeError, TypeError)
 
-#: The metadata files already said to be damaged in this process, so that the many loads of one are one line
-_damaged_metadata_told: set[str] = set()
+#: How long a line about a cache that is damaged or cannot be written to is not said again for the same file or
+#: directory: the many loads of one are one line, and a disk that fills again a week later is another
+_TELL_AGAIN_SECONDS = 3600.0
+
+#: The metadata files said to be damaged, and when (`time.monotonic()`)
+_damaged_metadata_told: dict[str, float] = {}
 
 
 def _warn_damaged_metadata(fn: str, error: Exception) -> None:
     """Say once for each file that a cache metadata file could not be read and is taken as empty (GH-4855)."""
     with _cache_dir_lock:
-        if fn in _damaged_metadata_told:
+        told = _damaged_metadata_told.get(fn)
+        if told is not None and time.monotonic() - told < _TELL_AGAIN_SECONDS:
             return
-        _damaged_metadata_told.add(fn)
+        _damaged_metadata_told[fn] = time.monotonic()
     log.warning(
         f"The cache metadata {fn} cannot be read ({type(error).__name__}: {error}) and is taken as empty: the files "
         "cached under it are fetched again, and the next save replaces it"
@@ -2454,7 +2459,7 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
                     except OSError as error:
                         # the blob is in place and is read; only its row could not be written, which costs a fetch
                         # again for whoever needs it next (the metadata file is the one that did not fit)
-                        if not _cache_write_failed(error):
+                        if not _cache_write_failed(error, permission=False):
                             raise
                         _note_cache_unwritable(directory, error)
                     # after the entry: a copy is dated once the cache holds it. Written whether or not this fetch had
@@ -2485,34 +2490,37 @@ def _read_without_cache(
     filesystem it wraps.
     """
     payload = filesystem.fs.cat_file(origin, **fetch_kwargs)
+    # a copy this was asked to fetch again (`refetch_before`, `refetch_undated`) stays in the view of the filesystem,
+    # and `download_file` would date the body by it (`cached_at`): a body that is not held has no such time
+    with _cache_dir_lock:
+        filesystem._metadata.cached_files[-1].pop(path, None)  # noqa: SLF001
     if registry is not None and origin != path:
         _remember_last_modified(registry, path, registry.pop(origin, None))
     return BytesIO(payload)
 
 
-def _cache_write_failed(error: OSError) -> bool:
+def _cache_write_failed(error: OSError, *, permission: bool = True) -> bool:
     """Whether an `OSError` is the volume of the cache refusing a write: full, over its quota or size limit, read-only.
 
-    By the error number, which a 404 (`FileNotFoundError(url)`) or a reset connection does not carry: those are the
-    server's answer, not the disk's.
+    By the error number, which a 404 (`FileNotFoundError(url)`) or a reset connection does not carry. But a failure of
+    the connection does carry one that is the same number: aiohttp's `ClientConnectorCertificateError` and the
+    `ssl.SSLError` under it have the code of the TLS failure as `errno`, which is 1, `EPERM`, and a connection that a
+    firewall refuses is `EPERM` or `EACCES` too. So an error of the client or of TLS or of the connection is never the
+    volume's, whatever its number is. `permission` is whether `EACCES` and `EPERM` count: for a directory one may not
+    write into, not for a file that Windows holds open for a moment (the save of the metadata file).
     """
-    return error.errno in _CACHE_WRITE_ERRNOS
+    if isinstance(error, (ClientError, ssl.SSLError, ConnectionError, TimeoutError)):
+        return False
+    return error.errno in (_CACHE_WRITE_ERRNOS if permission else _CACHE_VOLUME_ERRNOS)
 
 
-#: The error numbers of a volume that cannot take the body of a download: no space, over the quota, over the size limit
-#: of the process, read-only, not allowed to write
-_CACHE_WRITE_ERRNOS = frozenset(
-    code
-    for code in (
-        errno.ENOSPC,
-        getattr(errno, "EDQUOT", None),
-        errno.EFBIG,
-        errno.EROFS,
-        errno.EACCES,
-        errno.EPERM,
-    )
-    if code is not None
+#: The error numbers of a volume that is full: no space, over the quota, over the size limit of the process, read-only
+_CACHE_VOLUME_ERRNOS = frozenset(
+    code for code in (errno.ENOSPC, getattr(errno, "EDQUOT", None), errno.EFBIG, errno.EROFS) if code is not None
 )
+
+#: Those of a volume that cannot take the body of a download: the above, and not allowed to write into the directory
+_CACHE_WRITE_ERRNOS = _CACHE_VOLUME_ERRNOS | {errno.EACCES, errno.EPERM}
 
 #: How long after a write that failed (`_note_cache_unwritable`) a directory is not written to, so that every miss in
 #: the meantime reads its file without the cache at once, and does not stream the body to the disk to fail at its end
@@ -2521,16 +2529,18 @@ _CACHE_UNWRITABLE_SECONDS = 60.0
 #: The directories a write failed in, until when (`time.monotonic()`)
 _cache_dirs_unwritable_until: dict[Path, float] = {}
 
-#: The directories that have been told about, once
-_cache_unwritable_told: set[Path] = set()
+#: The directories that have been told about, and when (`time.monotonic()`)
+_cache_unwritable_told: dict[Path, float] = {}
 
 
 def _note_cache_unwritable(directory: Path, error: OSError) -> None:
     """Remember that the cache directory could not be written to, and say so once for it (GH-4855)."""
     _cache_dirs_unwritable_until[directory] = time.monotonic() + _CACHE_UNWRITABLE_SECONDS
     with _cache_dir_lock:
-        first = directory not in _cache_unwritable_told
-        _cache_unwritable_told.add(directory)
+        told = _cache_unwritable_told.get(directory)
+        first = told is None or time.monotonic() - told >= _TELL_AGAIN_SECONDS
+        if first:
+            _cache_unwritable_told[directory] = time.monotonic()
     if first:
         log.warning(
             f"The cache directory {directory} cannot be written to ({error.strerror or type(error).__name__}): files "
