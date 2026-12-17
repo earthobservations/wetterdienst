@@ -1,0 +1,575 @@
+<script setup lang="ts">
+import type { Station } from '#shared/types/api'
+import type { PlaceMatch } from '#shared/utils/places'
+import type { CompareLink, CompareSideLink, CompareView } from '~/utils/compare-link'
+import type { SideFacts } from '~/utils/compare-report'
+import type { CompareFetch, CompareRecords } from '~/utils/compare-source'
+import type { PlaceInLink } from '~/utils/place-link'
+import { API_FETCH } from '~/utils/api-answer'
+import { describeFetchError } from '~/utils/api-error'
+import { downloadBlob } from '~/utils/chart-image'
+import { compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, queryOfCompareLink } from '~/utils/compare-link'
+import { COMPARE_MEASURES } from '~/utils/compare-measures'
+import { compareCsv, compareFilename, honestyLines, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
+import { MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
+import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
+import { distanceKm } from '~/utils/map-tool'
+import { isReporting, stationForPlace, stationsNear } from '~/utils/place-stations'
+import { processingNote } from '~/utils/processing-note'
+
+// The comparison of two stations or places (GH-4826): the climate summary of each side over the years both have. A side is a station of DWD's observations that has the
+// monthly values, or a place found by its name, which stands for the closest such station within 50 km (named, with its distance and height). One request for both
+// (`statistics`, by year and month) is rolled up here (`compare-rollup.ts`) to the figures of a year and of the twelve months, over the years in which both sides have all
+// twelve months; the difference A - B is made over those years only. What is compared, over what, what was left out and what differs besides the weather is said above
+// the result in every state, and in the file. The page is its own: no tab, reached from the Explorer, the map, the stripes and the search.
+
+const { t } = useI18n()
+const localePath = useAppLocalePath()
+const formatLanguage = useFormatLanguage()
+const creditLine = useCreditLine()
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+
+const MAX_YEAR = new Date().getUTCFullYear()
+
+// ---- the link ---------------------------------------------------------------------------------------------------------------
+
+const initial: CompareLink = compareLinkOfQuery(route.query)
+
+/** A side as the page holds it: the station's id once there is one, and the place it stands for where the reader chose a place */
+interface SideChoice {
+  id: string | null
+  place: PlaceInLink | null
+}
+
+const sides = ref<SideChoice[]>([0, 1].map(index => ({ id: initial.sides[index]?.id ?? null, place: initial.sides[index]?.place ?? null })))
+const view = ref<CompareView>(initial.view)
+const firstYear = ref<number | null>(initial.period.from)
+const lastYear = ref<number | null>(initial.period.to)
+
+/** The period the years of the fields make, or null where they are none: the request is not sent for it */
+const period = computed(() => {
+  const from = firstYear.value
+  const to = lastYear.value
+  if (from === null || to === null || !Number.isInteger(from) || !Number.isInteger(to))
+    return null
+  const length = to - from + 1
+  return from >= 1800 && to <= MAX_YEAR && length >= MIN_SHARED_YEARS && length <= MAX_PERIOD_YEARS ? { from, to } : null
+})
+const isStandardPeriod = computed(() => firstYear.value === DEFAULT_PERIOD.from && lastYear.value === DEFAULT_PERIOD.to)
+function resetPeriod() {
+  firstYear.value = DEFAULT_PERIOD.from
+  lastYear.value = DEFAULT_PERIOD.to
+}
+
+function linkOf(): CompareLink {
+  const named: CompareSideLink[] = sides.value.filter(side => side.id !== null).map(side => ({ id: side.id!, place: side.place }))
+  return { sides: named.slice(0, MAX_SIDES), view: view.value, period: period.value ?? DEFAULT_PERIOD }
+}
+
+watch([sides, view, period], () => {
+  void router.replace({ query: queryOfCompareLink(linkOf()) }).catch(() => {})
+}, { deep: true })
+
+// ---- the stations -----------------------------------------------------------------------------------------------------------
+
+const compareFetch: CompareFetch = (url, options) => $fetch<never>(url, { ...options, ...API_FETCH })
+const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData('compare-stations', () => fetchCompareStations(compareFetch))
+const stations = computed<Station[]>(() => stationsData.value ?? [])
+const stationsById = computed(() => new Map(stations.value.map(station => [station.station_id, station])))
+/** The stations a place may stand for: the ones that still report (a closed one has no weather now) */
+const candidates = computed(() => stations.value.filter(station => isReporting(station)))
+
+const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.value.get(side.id) ?? null : null
+/** A station of a link that the list has not: told beside its side, once the list is in */
+const unknownIds = computed(() => stationsData.value ? sides.value.map(side => side.id && !stationsById.value.has(side.id) ? side.id : null) : [null, null])
+const nearOf = (side: SideChoice) => side.place ? stationsNear(side.place, candidates.value) : []
+
+const near = computed(() => sides.value.map(nearOf))
+
+function setSide(index: number, choice: SideChoice) {
+  sides.value = sides.value.map((side, at) => at === index ? choice : side)
+}
+
+function onPickStation(index: number, station: Station | null) {
+  setSide(index, { id: station?.station_id ?? null, place: null })
+}
+
+function onPickNear(index: number, station: Station) {
+  setSide(index, { id: station.station_id, place: sides.value[index]!.place })
+}
+
+function onPickPlace(index: number, match: PlaceMatch) {
+  const place: PlaceInLink = { name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) }
+  const closest = stationForPlace(stationsNear(place, candidates.value))
+  setSide(index, { id: closest?.station.station_id ?? null, place })
+}
+
+function swap() {
+  sides.value = [sides.value[1]!, sides.value[0]!]
+}
+
+// ---- the places of a link, once the list is in --------------------------------------------------------------------------------
+
+// A link names the station of a place and the place's position: the list says nothing of the place, so it is shown as the link has it. Nothing to look up.
+
+// ---- the answer -------------------------------------------------------------------------------------------------------------
+
+type Status = 'idle' | 'loading' | 'failed' | 'done'
+
+/** The two stations asked for, once both sides have one in the list, in the order of the sides */
+const asked = computed(() => {
+  const found = sides.value.map(stationOf)
+  return found[0] && found[1] && found[0].station_id !== found[1].station_id ? [found[0].station_id, found[1].station_id] as const : null
+})
+
+const records = shallowRef<CompareRecords | null>(null)
+const status = ref<Status>('idle')
+const failure = ref('')
+/** The answers kept for the visit, by the stations and the years: a swap, a switch of the view or a return to a pair shown before asks nothing */
+const answers = new Map<string, CompareRecords>()
+let generation = 0
+
+const requestKey = computed(() => asked.value && period.value ? `${[...asked.value].sort().join(',')}|${period.value.from}/${period.value.to}` : null)
+
+async function load() {
+  const ids = asked.value
+  const years = period.value
+  const key = requestKey.value
+  const mine = ++generation
+  if (!ids || !years || !key) {
+    records.value = null
+    status.value = 'idle'
+    return
+  }
+  const kept = answers.get(key)
+  if (kept) {
+    records.value = kept
+    status.value = 'done'
+    return
+  }
+  status.value = 'loading'
+  failure.value = ''
+  try {
+    const read = await fetchCompareRecords(compareFetch, [...ids].sort(), years)
+    if (mine !== generation)
+      return
+    // an answer that left a station unread is shown as far as it goes, and not kept: a later look asks again
+    if (!read.notRead.length)
+      answers.set(key, read)
+    records.value = read
+    status.value = 'done'
+  }
+  catch (error) {
+    if (mine !== generation)
+      return
+    console.error('Failed to load the comparison:', error)
+    failure.value = describeFetchError(error)
+    records.value = null
+    status.value = 'failed'
+  }
+}
+watch(requestKey, () => void load(), { immediate: true })
+
+// ---- the result ---------------------------------------------------------------------------------------------------------------
+
+function factsOf(index: number): SideFacts | null {
+  const side = sides.value[index]!
+  const station = stationOf(side)
+  if (!station)
+    return null
+  const place = side.place && station.latitude != null && station.longitude != null
+    ? { name: side.place.name, distanceKm: distanceKm(side.place, { latitude: station.latitude, longitude: station.longitude }) }
+    : null
+  return {
+    letter: index === 0 ? 'A' : 'B',
+    id: station.station_id,
+    name: station.name ?? station.station_id,
+    elevation: station.elevation ?? null,
+    latitude: station.latitude ?? null,
+    longitude: station.longitude ?? null,
+    place,
+  }
+}
+
+const facts = computed(() => {
+  const [a, b] = [factsOf(0), factsOf(1)]
+  return a && b ? [a, b] as const : null
+})
+
+/** The sides that have no monthly values in these years, as the answer has none for them */
+const withoutValues = computed(() => {
+  const read = records.value
+  if (!read || !facts.value)
+    return []
+  return facts.value.filter(side => !read.months.has(side.id) && !read.notRead.includes(side.id))
+})
+const unread = computed(() => facts.value && records.value ? facts.value.filter(side => records.value!.notRead.includes(side.id)) : [])
+/** Whether there is a comparison to show: both sides were read and each has values */
+const complete = computed(() => status.value === 'done' && !!facts.value && !!records.value && !withoutValues.value.length && !unread.value.length)
+
+const context = computed(() => {
+  const read = records.value
+  const years = period.value
+  const sidesFacts = facts.value
+  if (!complete.value || !read || !years || !sidesFacts)
+    return null
+  const rollups = rollUpAll(read.months.get(sidesFacts[0].id) ?? {}, read.months.get(sidesFacts[1].id) ?? {}, years)
+  return {
+    sides: sidesFacts,
+    period: years,
+    rollups,
+    overlap: overlapOf(rollups, years),
+    units: read.units,
+    outage: read.warnings.some(warning => warning.code === 'file-skipped'),
+    language: formatLanguage.value,
+    t,
+  }
+})
+
+const honesty = computed(() => context.value ? honestyLines(context.value) : [])
+const rows = computed(() => context.value ? summaryRows(context.value) : [])
+const HONESTY_GROUPS = ['what', 'over', 'left', 'differs'] as const
+const honestyByGroup = computed(() => HONESTY_GROUPS.map(group => ({ group, lines: honesty.value.filter(line => line.group === group) })).filter(entry => entry.lines.length))
+
+const monthLetters = computed(() => monthNames(formatLanguage.value, 'narrow'))
+const charts = computed(() => {
+  const current = context.value
+  if (!current)
+    return []
+  const [a, b] = current.sides
+  // a measure with no figure has no chart: a blank frame would say nothing
+  return current.rollups.filter(rollup => rollup.usable).map((rollup) => {
+    const measure = COMPARE_MEASURES.find(entry => entry.id === rollup.measure)!
+    const unit = unitOf(measure, current.units, t)
+    const name = t(measure.label)
+    return {
+      id: measure.id,
+      title: name,
+      unit,
+      kind: measure.chart,
+      rollup,
+      label: t('compare.chart.label', { measure: name, unit, a: a.letter, b: b.letter }),
+      caption: t('compare.table.monthsCaption', { measure: name, unit }),
+      columns: [t('compare.table.month'), a.letter, b.letter, `${a.letter} − ${b.letter}`],
+      rows: monthRows(rollup, formatLanguage.value, '–'),
+    }
+  })
+})
+
+const viewItems = computed(() => [
+  { value: 'summary' as const, label: t('compare.view.summary'), icon: 'i-ph-chart-line' },
+  { value: 'table' as const, label: t('compare.view.table'), icon: 'i-ph-table' },
+])
+const resultId = useId()
+
+const tableCaption = computed(() => facts.value ? t('compare.table.caption', { a: facts.value[0].name, b: facts.value[1].name }) : '')
+
+// ---- what a screen reader is told ---------------------------------------------------------------------------------------------
+
+const announcement = computed(() => {
+  if (status.value === 'loading')
+    return t('compare.loading')
+  const current = context.value
+  if (!current)
+    return ''
+  return t(current.overlap.usable ? 'compare.announceDone' : 'compare.announceNoFigures', { shared: current.overlap.shared, years: current.overlap.years })
+})
+
+// ---- the file and the link ----------------------------------------------------------------------------------------------------
+
+/** The lines before the table of the file: what is compared and over what, what was left out and what differs, then the credit, the licence and what was done to the data */
+function csvComments(): string[] {
+  const current = context.value
+  if (!current)
+    return []
+  const provider = records.value?.provider
+  const licence = provider?.license
+  return [
+    t('compare.title'),
+    ...honesty.value.map(line => line.text),
+    creditLine(provider?.attribution) || t('compare.creditNote'),
+    licence ? t('credit.licence', { name: licence.name, url: licence.url }) : '',
+    processingNote(t, true),
+    t('compare.creditNote'),
+  ]
+}
+
+function downloadCsv() {
+  const current = context.value
+  if (!current)
+    return
+  const csv = compareCsv(current, csvComments())
+  if (csv)
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), compareFilename(current.sides, current.period, 'csv'))
+}
+
+const linkStatus = ref('')
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(`${window.location.origin}${router.resolve({ path: route.path, query: queryOfCompareLink(linkOf()) }).href}`)
+    linkStatus.value = t('compare.linkCopied')
+    toast.add({ title: linkStatus.value, color: 'success' })
+  }
+  catch {
+    linkStatus.value = t('compare.linkNotCopied')
+    toast.add({ title: linkStatus.value, color: 'error' })
+  }
+}
+
+const emptyText = computed(() => {
+  const chosen = sides.value.map(side => side.id !== null)
+  if (chosen[0] && !chosen[1])
+    return t('compare.needSecond', { letter: 'B' })
+  if (!chosen[0] && chosen[1])
+    return t('compare.needSecond', { letter: 'A' })
+  return t('compare.empty')
+})
+const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]!.id === sides.value[1]!.id)
+</script>
+
+<template>
+  <div class="page-body">
+    <ToolWorkbench>
+      <template #setup>
+        <UCard>
+          <template #header>
+            <div class="flex items-center gap-2">
+              <UIcon name="i-ph-scales" class="text-primary-600 dark:text-primary-500 shrink-0" />
+              <h2 class="text-lg font-bold">
+                {{ t('compare.sidesTitle') }}
+              </h2>
+            </div>
+          </template>
+          <div class="space-y-4">
+            <CompareSide
+              v-for="(side, index) in sides"
+              :key="index"
+              :letter="index === 0 ? 'A' : 'B'"
+              :stations="stations"
+              :loading="stationsPending"
+              :failed="!!stationsError"
+              :station="stationOf(side)"
+              :place="side.place"
+              :near="near[index]!"
+              :unknown="unknownIds[index]"
+              @pick-station="onPickStation(index, $event)"
+              @pick-near="onPickNear(index, $event)"
+              @pick-place="onPickPlace(index, $event)"
+            />
+            <div v-if="stationsError" class="flex flex-col items-start gap-2" data-testid="compare-stations-failed">
+              <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+                {{ t('compare.stationsFailed') }}
+              </p>
+              <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="refreshStations()" />
+            </div>
+            <UButton
+              :label="t('compare.swap')" icon="i-ph-arrows-down-up" color="neutral" variant="outline" size="sm"
+              :disabled="sides.every(side => side.id === null && !side.place)" data-testid="compare-swap" @click="swap"
+            />
+            <USeparator />
+            <fieldset class="space-y-2">
+              <legend class="text-sm font-medium">
+                {{ t('compare.yearsTitle') }}
+              </legend>
+              <div class="grid grid-cols-2 gap-4">
+                <UFormField :label="t('compare.firstYear')">
+                  <UInput v-model.number.nullable="firstYear" type="number" :min="1800" :max="MAX_YEAR" class="w-full" data-testid="compare-first-year" />
+                </UFormField>
+                <UFormField :label="t('compare.lastYear')">
+                  <UInput v-model.number.nullable="lastYear" type="number" :min="1800" :max="MAX_YEAR" class="w-full" data-testid="compare-last-year" />
+                </UFormField>
+              </div>
+              <p v-if="!period" class="text-sm text-error" role="alert" data-testid="compare-years-invalid">
+                {{ t('compare.yearsInvalid', { min: MIN_SHARED_YEARS, max: MAX_PERIOD_YEARS }) }}
+              </p>
+              <p v-else class="text-sm text-muted">
+                {{ t('compare.yearsHint', { min: MIN_SHARED_YEARS, max: MAX_PERIOD_YEARS }) }}
+              </p>
+              <UButton v-if="!isStandardPeriod" :label="t('compare.reset')" icon="i-ph-arrow-counter-clockwise" size="sm" color="neutral" variant="outline" data-testid="compare-reset-years" @click="resetPeriod" />
+            </fieldset>
+          </div>
+        </UCard>
+      </template>
+
+      <template #result>
+        <p class="sr-only" role="status" aria-live="polite" data-testid="compare-status">
+          {{ announcement }}
+        </p>
+
+        <div v-if="sameStation" class="rounded-xl border-2 border-dashed border-default p-8 text-center text-sm text-muted" role="status" data-testid="compare-same">
+          {{ t('compare.sameStation') }}
+        </div>
+
+        <div v-else-if="!asked && stationsPending && sides.some(side => side.id !== null)" class="flex h-48 items-center justify-center gap-2 text-muted" role="status" data-testid="compare-stations-loading">
+          <UIcon name="i-ph-circle-notch" class="animate-spin" aria-hidden="true" />
+          {{ t('compare.stationsPending') }}
+        </div>
+
+        <div v-else-if="!asked" class="rounded-xl border-2 border-dashed border-default p-12 text-center text-muted" data-testid="compare-empty">
+          <UIcon name="i-ph-scales" class="mx-auto mb-3 size-10" aria-hidden="true" />
+          <p class="font-medium">
+            {{ t('compare.emptyTitle') }}
+          </p>
+          <p class="mt-1 text-sm">
+            {{ emptyText }}
+          </p>
+        </div>
+
+        <UCard v-else :ui="{ body: 'space-y-4' }">
+          <template #header>
+            <div class="flex items-center gap-2">
+              <UIcon name="i-ph-scales" class="text-primary-600 dark:text-primary-500 shrink-0" />
+              <h2 :id="resultId" class="text-lg font-bold">
+                {{ t('compare.resultTitle') }}
+              </h2>
+            </div>
+          </template>
+
+          <div v-if="!period" class="text-sm text-muted" data-testid="compare-no-period">
+            {{ t('compare.yearsInvalid', { min: MIN_SHARED_YEARS, max: MAX_PERIOD_YEARS }) }}
+          </div>
+
+          <div v-else-if="status === 'loading'" class="flex h-48 items-center justify-center gap-2 text-muted" data-testid="compare-loading">
+            <UIcon name="i-ph-circle-notch" class="animate-spin" aria-hidden="true" />
+            {{ t('compare.loading') }}
+          </div>
+
+          <div v-else-if="status === 'failed'" role="alert" class="flex flex-col items-center gap-2 py-8 text-center text-red-600 dark:text-red-400" data-testid="compare-failed">
+            <span class="font-medium">{{ t('compare.loadFailed') }}</span>
+            <span class="text-sm">{{ failure }}</span>
+            <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+          </div>
+
+          <template v-else-if="status === 'done'">
+            <div v-if="unread.length" role="alert" class="flex flex-col items-start gap-2" data-testid="compare-partial">
+              <p class="text-sm text-red-600 dark:text-red-400">
+                {{ t('compare.notRead', { stations: unread.map(side => `${side.letter} (${side.name})`).join(', ') }) }}
+              </p>
+              <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+            </div>
+            <p v-for="side in withoutValues" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
+              {{ t('compare.noValues', { letter: side.letter, station: side.name }) }}
+            </p>
+
+            <template v-if="context">
+              <section aria-labelledby="compare-honesty-title" class="rounded-lg border border-default p-3" data-testid="compare-honesty">
+                <h3 id="compare-honesty-title" class="font-bold">
+                  {{ t('compare.honesty.title') }}
+                </h3>
+                <div v-for="entry in honestyByGroup" :key="entry.group" class="mt-3">
+                  <h4 class="text-sm font-medium text-highlighted">
+                    {{ t(`compare.honesty.${entry.group}`) }}
+                  </h4>
+                  <ul class="mt-1 flex flex-col gap-1 text-sm text-muted">
+                    <li v-for="line in entry.lines" :key="line.text">
+                      {{ line.text }}
+                    </li>
+                  </ul>
+                </div>
+                <p class="mt-3 text-sm">
+                  <NuxtLink :to="localePath('/methods#compare')" class="text-primary-700 underline hover:no-underline dark:text-primary-500" data-testid="compare-method-link">
+                    {{ t('compare.method.link') }}
+                  </NuxtLink>
+                </p>
+              </section>
+
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <SegmentedControl v-model="view" :options="viewItems" :label="t('compare.viewLabel')" :controls="`${resultId}-view`" data-testid="compare-view" />
+              </div>
+
+              <div :id="`${resultId}-view`" class="space-y-6">
+                <div class="overflow-x-auto" role="region" tabindex="0" :aria-label="tableCaption">
+                  <table class="w-full text-sm" data-testid="compare-table">
+                    <caption class="sr-only">
+                      {{ tableCaption }}
+                    </caption>
+                    <thead>
+                      <tr class="border-b border-default text-left">
+                        <th scope="col" class="py-2 pe-2 font-semibold">
+                          {{ t('compare.table.measure') }}
+                        </th>
+                        <th v-for="side in context.sides" :key="side.letter" scope="col" class="px-2 py-2 text-right font-semibold">
+                          <span aria-hidden="true">{{ side.letter }}</span><span class="sr-only">{{ side.letter }} {{ side.name }}</span>
+                        </th>
+                        <th scope="col" class="ps-2 py-2 text-right font-semibold">
+                          {{ context.sides[0].letter }} − {{ context.sides[1].letter }}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="row in rows" :key="row.measure" class="border-b border-default align-top" :data-testid="`compare-row-${row.measure}`">
+                        <th scope="row" class="py-2 pe-2 text-left font-normal">
+                          <span class="block font-medium">{{ row.label }}</span>
+                          <span class="block text-xs text-muted">{{ row.unit }}</span>
+                          <span v-if="row.note" class="mt-0.5 block text-xs text-toned" :data-testid="`compare-note-${row.measure}`">{{ row.note }}</span>
+                        </th>
+                        <template v-if="row.a !== null">
+                          <td class="px-2 py-2 text-right tabular-nums" data-testid="compare-cell-a">
+                            {{ row.a }}
+                          </td>
+                          <td class="px-2 py-2 text-right tabular-nums" data-testid="compare-cell-b">
+                            {{ row.b }}
+                          </td>
+                          <td class="ps-2 py-2 text-right tabular-nums font-medium" data-testid="compare-cell-difference">
+                            <span aria-hidden="true">{{ row.difference }}<template v-if="row.differenceUnit !== row.unit">{{ '\u00A0' }}{{ row.differenceUnit }}</template></span>
+                            <span class="sr-only">{{ row.differenceSpeech }}</span>
+                          </td>
+                        </template>
+                        <template v-else>
+                          <td v-for="cell in 3" :key="cell" class="px-2 py-2 text-right text-muted" data-testid="compare-cell-none">
+                            <span aria-hidden="true">–</span><span class="sr-only">{{ t('compare.row.noFigure') }}</span>
+                          </td>
+                        </template>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <p v-if="!charts.length" class="text-sm text-muted" data-testid="compare-no-charts">
+                  {{ t('compare.chart.none') }}
+                </p>
+                <template v-else-if="view === 'summary'">
+                  <p class="text-sm text-muted" data-testid="compare-legend">
+                    {{ t('compare.chart.legend') }}
+                  </p>
+                  <div class="grid gap-6 sm:grid-cols-2" data-testid="compare-charts">
+                    <section v-for="chart in charts" :key="chart.id" :aria-labelledby="`${resultId}-${chart.id}`" :data-testid="`compare-chart-${chart.id}`">
+                      <h3 :id="`${resultId}-${chart.id}`" class="text-sm font-medium">
+                        {{ chart.title }} <span class="text-muted">({{ chart.unit }})</span>
+                      </h3>
+                      <CompareMonthChart :label="chart.label" :kind="chart.kind" :a="chart.rollup.months.a" :b="chart.rollup.months.b" :months="monthLetters" :unit="chart.unit" />
+                      <ChartTable :caption="chart.caption" :columns="chart.columns" :rows="chart.rows" />
+                    </section>
+                  </div>
+                </template>
+                <template v-else>
+                  <section v-for="chart in charts" :key="chart.id" :data-testid="`compare-months-${chart.id}`">
+                    <h3 class="text-sm font-medium">
+                      {{ chart.title }} <span class="text-muted">({{ chart.unit }})</span>
+                    </h3>
+                    <ValuesTable :caption="chart.caption" :columns="chart.columns" :rows="chart.rows" />
+                  </section>
+                </template>
+              </div>
+
+              <ProviderCredit :terms="records?.provider" derived class="mt-2" data-testid="compare-credit" />
+              <p class="text-xs text-muted">
+                {{ t('compare.creditNote') }}
+              </p>
+
+              <div class="flex flex-wrap gap-2">
+                <UButton :label="t('compare.download')" icon="i-ph-download-simple" color="primary" variant="outline" data-testid="compare-download" @click="downloadCsv" />
+                <UButton :label="t('compare.copyLink')" icon="i-ph-link" color="neutral" variant="outline" data-testid="compare-copy-link" @click="copyLink" />
+              </div>
+              <p class="sr-only" role="status" aria-live="polite">
+                {{ linkStatus }}
+              </p>
+            </template>
+          </template>
+        </UCard>
+      </template>
+    </ToolWorkbench>
+  </div>
+</template>

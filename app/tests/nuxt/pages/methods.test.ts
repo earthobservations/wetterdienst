@@ -63,7 +63,7 @@ describe('the page in English', () => {
       expect(heading.attributes('tabindex')).toBe('-1')
       expect(article.attributes('aria-labelledby')).toBe(heading.attributes('id'))
     }
-    expect(wrapper.findAll('h2').map(h => h.text())).toEqual(['Contents', 'How to read this page', 'The questions', 'Works cited'])
+    expect(wrapper.findAll('h2').map(h => h.text())).toEqual(['Contents', 'How to read this page', 'The questions', 'Comparison of two stations or places', 'Works cited'])
   })
 
   it('has its headings in order: no level is skipped on the way down', async () => {
@@ -80,7 +80,7 @@ describe('the page in English', () => {
     const wrapper = await mountSuspended(MethodsPage)
     const toc = wrapper.find('nav[aria-labelledby="methods-toc"]')
     expect(toc.exists()).toBe(true)
-    expect(toc.findAll('a').map(link => link.attributes('href'))).toEqual([...CHIPS.map(chip => `/methods#${chip.id}`), '/methods#works'])
+    expect(toc.findAll('a').map(link => link.attributes('href'))).toEqual([...CHIPS.map(chip => `/methods#${chip.id}`), '/methods#compare', '/methods#works'])
     expect(toc.findAll('a')[0]!.text()).toBe('Will it rain tomorrow?')
   })
 

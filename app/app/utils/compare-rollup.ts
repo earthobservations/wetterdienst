@@ -1,6 +1,5 @@
 import type { CompareMeasure, MeasureId } from './compare-measures'
 import { COMPARE_MEASURES } from './compare-measures'
-import { daysInMonth } from './timestamp'
 
 // The roll-up of a comparison of two stations (GH-4826): from the monthly values of each side to a month and a year over the years that
 // both have. Pure: numbers in, numbers out, no request and no text, so that every rule of it is held by a test that works a case out by hand.
@@ -12,8 +11,9 @@ import { daysInMonth } from './timestamp'
 //   - A year counts with all twelve months present on both sides. A year in which either side lacks a month is left out of the year and of
 //     every month of the roll-up of that measure, so the twelve months and the year rest on the same years (stricter than WMO-No. 1203 allows
 //     for a normal; easy to say, and the count is shown).
-//   - The year of a mean (a temperature) is the mean of its twelve months weighed by their length in days; the year of a total (precipitation,
-//     sunshine, the frost and summer days) is the sum of its twelve months.
+//   - The year of a mean (a temperature) is the mean of its twelve monthly means, a month counting as much as any other, which is how DWD makes its
+//     own annual values (checked against them: within the rounding of a month, 0.005 K, for München-Stadt and Hamburg-Fuhlsbüttel 1991 to 2020); the
+//     year of a total (precipitation, sunshine, the frost and summer days) is the sum of its twelve months.
 //   - The figure of a side is the mean of that yearly figure over the shared years, and a month's figure the mean of that month over the same
 //     years. The difference is A minus B of those figures, made from the numbers before they are rounded, so it is the mean of the yearly
 //     differences of the years both have.
@@ -76,18 +76,10 @@ function twelveMonths(values: MonthValues, year: number): number[] | null {
   return months
 }
 
-/** The figure of a year from its twelve months, by the measure's rule */
-export function yearFigure(measure: Pick<CompareMeasure, 'year'>, year: number, months: readonly number[]): number {
-  if (measure.year === 'sum')
-    return months.reduce((total, value) => total + value, 0)
-  let weighted = 0
-  let days = 0
-  months.forEach((value, index) => {
-    const length = daysInMonth(year, index + 1)
-    weighted += value * length
-    days += length
-  })
-  return weighted / days
+/** The figure of a year from its twelve months, by the measure's rule: the mean of the months (each counting alike, as DWD's annual mean does) or their sum */
+export function yearFigure(measure: Pick<CompareMeasure, 'year'>, months: readonly number[]): number {
+  const total = months.reduce((sum, value) => sum + value, 0)
+  return measure.year === 'sum' ? total : total / months.length
 }
 
 const mean = (numbers: readonly number[]): number => numbers.reduce((total, value) => total + value, 0) / numbers.length
@@ -119,8 +111,8 @@ export function rollUp(measure: CompareMeasure, a: MonthValues, b: MonthValues, 
   }
   if (!usable)
     return result
-  const yearA = mean(shared.map(entry => yearFigure(measure, entry.year, entry.a)))
-  const yearB = mean(shared.map(entry => yearFigure(measure, entry.year, entry.b)))
+  const yearA = mean(shared.map(entry => yearFigure(measure, entry.a)))
+  const yearB = mean(shared.map(entry => yearFigure(measure, entry.b)))
   result.year = { a: yearA, b: yearB, difference: yearA - yearB }
   for (let index = 0; index < 12; index++) {
     const monthA = mean(shared.map(entry => entry.a[index]!))

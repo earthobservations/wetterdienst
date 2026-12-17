@@ -312,7 +312,8 @@
       "map": "Eine Karte der Stationen des Deutschen Wetterdienstes: Wähle eine Station oder einen beliebigen Punkt und sieh Vorhersage, Klimastreifen und Messwerte dazu.",
       "radar": "Das Niederschlagsradar des DWD über Deutschland als Schleife der letzten zwei Stunden mit der Vorhersage der nächsten zwei und den Gewitterzellen darüber.",
       "kostra": "Der Bemessungsniederschlag (KOSTRA) des DWD für jeden Punkt in Deutschland: wie viel Regen in 5 Minuten bis 7 Tagen fällt und wie oft, als Tabelle und als Kurven, in mm oder l/(s·ha).",
-      "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Zeiträume, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt."
+      "query": "SQL über die Wetterdaten vieler Anbieter: Nenne in einer Abfrage die Stationen, Parameter und Zeiträume, und sie läuft in deinem Browser auf den Zeilen, die der Server schickt.",
+      "compare": "Zwei Stationen oder Orte des Deutschen Wetterdienstes nebeneinander vergleichen: Temperatur, Niederschlag, Sonnenschein, Frost- und Sommertage über die Jahre, die beide haben."
     }
   },
   "values": {
@@ -1946,5 +1947,119 @@
         "caption": "Das Meteorologische Observatorium auf dem Hohenpeißenberg in Bayern, dessen Beobachtungen 1781 beginnen."
       }
     }
+  },
+  "compare": {
+    "title": "Vergleich",
+    "subtitle": "Zwei Stationen oder Orte nebeneinander: eine Klimaübersicht über die Jahre, die beide haben.",
+    "navLabel": "Vergleich",
+    "sidesTitle": "Zwei Stationen oder Orte",
+    "sideHeading": "Seite {letter}",
+    "pickerLabel": "Station oder Ort von Seite {letter}",
+    "swap": "A und B tauschen",
+    "yearsTitle": "Jahre",
+    "firstYear": "Erstes Jahr",
+    "lastYear": "Letztes Jahr",
+    "yearsHint": "Mindestens {min} und höchstens {max} Jahre. Standard ist die Klimanormalperiode 1991–2020.",
+    "yearsInvalid": "Gib zwei Jahre ein, die mindestens {min} und höchstens {max} Jahre auseinanderliegen; das letzte nicht nach diesem Jahr.",
+    "reset": "Standardjahre",
+    "emptyTitle": "Wähle zwei Seiten",
+    "empty": "Wähle eine Station oder einen Ort für Seite A und für Seite B, um sie nebeneinander zu sehen.",
+    "needSecond": "Wähle auch Seite {letter}.",
+    "stationsFailed": "Die Stationen mit Monatswerten konnten nicht geladen werden.",
+    "unknownStation": "Station {id} hat keine Monatswerte der DWD-Beobachtungen und kann hier nicht verglichen werden.",
+    "noStationNear": "Keine Station mit Monatswerten liegt innerhalb von {reach} km um {place}. Die nächste, {station}, ist {distance} entfernt: Wähle sie unten oder einen anderen Ort.",
+    "loading": "Die Stationen werden verglichen …",
+    "loadFailed": "Der Vergleich konnte nicht geladen werden",
+    "notRead": "Der DWD hat für {stations} zu lange gebraucht. Versuche es noch einmal.",
+    "noValues": "{letter} ({station}) hat in diesen Jahren keine Monatswerte.",
+    "announceDone": "Vergleich geladen. Jahre, die beide haben: {shared} von {years}.",
+    "announceNoFigures": "Vergleich geladen. Zu wenige gemeinsame Jahre für eine Zahl: {shared} von {years}.",
+    "resultTitle": "Klimaübersicht",
+    "viewLabel": "Ansicht",
+    "view": {
+      "summary": "Übersicht",
+      "table": "Tabelle"
+    },
+    "measure": {
+      "temperatureMean": "Lufttemperatur, Mittel des Jahres",
+      "temperatureMax": "Tagesmaximum, Mittel des Jahres",
+      "temperatureMin": "Tagesminimum, Mittel des Jahres",
+      "precipitation": "Niederschlag, Summe des Jahres",
+      "sunshine": "Sonnenscheindauer, Summe des Jahres",
+      "frostDays": "Frosttage, Summe des Jahres",
+      "summerDays": "Sommertage, Summe des Jahres"
+    },
+    "unit": {
+      "days": "Tage"
+    },
+    "table": {
+      "caption": "Klimaübersicht von {a} und {b} über die Jahre, die beide haben",
+      "measure": "Größe",
+      "monthsCaption": "{measure}, {unit}: die Monate des Jahres, Mittel über die Jahre, die beide haben",
+      "month": "Monat"
+    },
+    "row": {
+      "years": "Jahre: {years}",
+      "tooFew": "Keine Zahl: gemeinsame Jahre {years}, mindestens {min} sind nötig.",
+      "noFigure": "Keine Zahl",
+      "higher": "{a} ist um {size} höher als {b}",
+      "lower": "{a} ist um {size} niedriger als {b}",
+      "equal": "{a} und {b} sind in dieser Genauigkeit gleich"
+    },
+    "chart": {
+      "legend": "A ist eine durchgezogene Linie mit runden Punkten oder volle Balken, B eine gestrichelte Linie mit eckigen Punkten oder schraffierte Balken.",
+      "label": "{measure}, {unit}: zwölf Monate, {a} und {b}. Die Werte stehen in der Tabelle unter dem Diagramm.",
+      "none": "Keine Diagramme: Keine Größe hat genug gemeinsame Jahre für eine Zahl."
+    },
+    "honesty": {
+      "title": "Was verglichen wird und was fehlt",
+      "what": "Was verglichen wird",
+      "over": "Worüber",
+      "left": "Was weggelassen wurde",
+      "differs": "Was sich außer dem Wetter unterscheidet",
+      "heightUnknown": "Höhe nicht angegeben",
+      "height": "{height} m über dem Meeresspiegel",
+      "station": "{letter}: {name} (Station {id}), {height}.",
+      "place": "{letter}: {place}, vertreten durch die Station {name} ({id}), {distance} entfernt, {height}.",
+      "apart": "Die beiden Stationen liegen {distance} auseinander.",
+      "heightMissing": "Die Höhe einer Station ist nicht angegeben, die Höhen lassen sich also nicht vergleichen.",
+      "higher": "{higher} liegt {meters} m höher als {lower}.",
+      "lapse": "Als Faustregel ist die Luft pro 100 m Höhe etwa {rate} K kühler, was hier allein etwa {kelvin} K ausmachen würde. Die Regel ist grob und stimmt bei Inversionen und in Tälern nicht; kein Wert wird angepasst.",
+      "overNone": "Jahre {from}–{to}. Kein Jahr, in dem beide alle zwölf Monate haben.",
+      "rule": "Ein Jahr zählt nur, wenn beide Seiten alle zwölf Monate haben. Jede Größe wird für sich gezählt, und hat sie weniger Jahre, sagt das ihre Zeile. Für eine Zahl braucht es mindestens {min} gemeinsame Jahre.",
+      "lacked": "{letter} fehlen Monate in diesen Jahren: {years}.",
+      "andMore": "und {count} weitere",
+      "noFigure": "Zu wenige gemeinsame Jahre für eine Zahl ({min} sind nötig): {measures}.",
+      "outage": "Der DWD hat nicht jede Datei oder Station geliefert, daher können einzelne Jahre aus diesem Grund fehlen. Das ist ein Ausfall und keine Lücke in der Reihe: Versuche es später noch einmal.",
+      "differsText": "Die Stationen unterscheiden sich in Höhe und Umgebung. Umzüge einer Station und Gerätewechsel werden nicht betrachtet: Die Werte sind gemessen, nicht homogenisiert.",
+      "rounding": "Die Differenz wird aus den Zahlen vor dem Runden gebildet.",
+      "overYears": "Jahre {from}–{to}. Jahre, in denen beide alle zwölf Monate haben: {shared} von {years}."
+    },
+    "method": {
+      "title": "Wie die Zahlen entstehen",
+      "link": "Wie die Zahlen entstehen, auf der Seite der Methoden",
+      "sectionTitle": "Vergleich zweier Stationen oder Orte"
+    },
+    "csv": {
+      "measure": "Größe",
+      "unit": "Einheit",
+      "scope": "Jahr oder Monat",
+      "year": "Jahr",
+      "years": "Gemeinsame Jahre"
+    },
+    "download": "Als CSV herunterladen",
+    "copyLink": "Link kopieren",
+    "linkCopied": "Link kopiert",
+    "linkNotCopied": "Der Link konnte nicht kopiert werden",
+    "openInCompare": "Im Vergleich öffnen",
+    "compareWith": "Mit einer anderen Station vergleichen",
+    "creditNote": "Die Monatswerte sind die des DWD; die Zahlen werden von wetterdienst gebildet.",
+    "sameStation": "Beide Seiten sind dieselbe Station. Wähle für eine davon eine andere Station oder einen anderen Ort.",
+    "placeClosest": "{place}: Station {station}, {distance} entfernt.",
+    "nearLabel": "Stationen mit Monatswerten in der Nähe von {place}",
+    "inUse": "Verwendet",
+    "useStation": "Verwenden",
+    "useStationOf": "{station} für {place} verwenden",
+    "stationsPending": "Die Stationen werden geladen …"
   }
 }

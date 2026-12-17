@@ -3,12 +3,11 @@ import type { MonthKey } from '../../app/utils/compare-rollup'
 import { describe, expect, it } from 'vitest'
 import { COMPARE_MEASURES } from '../../app/utils/compare-measures'
 import { MIN_SHARED_YEARS, monthKey, monthValuesOfGroups, overlapOf, rollUp, rollUpAll, yearFigure } from '../../app/utils/compare-rollup'
-import { daysInMonth } from '../../app/utils/timestamp'
 
 // The roll-up of a comparison (GH-4826), worked out by hand: each case says what the numbers are and why. The page's
-// rule is that a year counts with all twelve months present on both sides, that the year of a mean is its months
-// weighed by their days and the year of a total their sum, that a figure is the mean over the years both have, that
-// at least 20 shared years give a figure and fewer give none.
+// rule is that a year counts with all twelve months present on both sides, that the year of a mean is the mean of
+// the twelve monthly means (as DWD's annual values are made) and the year of a total their sum, that a figure is the mean over the years both
+// have, that at least 20 shared years give a figure and fewer give none.
 
 const measure = (id: string): CompareMeasure => COMPARE_MEASURES.find(entry => entry.id === id)!
 const TEMPERATURE = measure('temperatureMean')
@@ -31,27 +30,19 @@ const constant = (number: number) => () => number
 const WINDOW = { from: 1991, to: 2020 }
 
 describe('the year of a measure from its twelve months', () => {
-  it('weighs the months of a mean by their days: month n has the value n, so a year of 365 days is 2382 / 365', () => {
-    // 31*1 + 28*2 + 31*3 + 30*4 + 31*5 + 30*6 + 31*7 + 31*8 + 30*9 + 31*10 + 30*11 + 31*12 = 2382
+  it('is the mean of the twelve monthly means for a temperature, a month counting as much as any other: month n has the value n, so 6.5', () => {
+    // DWD's own annual mean is this one, not the mean of the days (which would be 2382 / 365 = 6.526): checked against its annual values
     const months = Array.from({ length: 12 }, (_, index) => index + 1)
-    expect(yearFigure(TEMPERATURE, 2001, months)).toBeCloseTo(2382 / 365, 12)
-    // a leap year has the 29th of February: the second month weighs one day more, 2384 / 366
-    expect(yearFigure(TEMPERATURE, 2000, months)).toBeCloseTo(2384 / 366, 12)
+    expect(yearFigure(TEMPERATURE, months)).toBe(6.5)
   })
 
-  it('is not the plain mean of the months: a month of 31 days counts more than one of 28', () => {
-    const months = Array.from({ length: 12 }, (_, index) => index + 1)
-    expect(yearFigure(TEMPERATURE, 2001, months)).not.toBeCloseTo(6.5, 3)
-  })
-
-  it('adds the months of a total, whatever their length', () => {
+  it('adds the months of a total', () => {
     const months = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120]
-    expect(yearFigure(PRECIPITATION, 2001, months)).toBe(780)
-    expect(yearFigure(PRECIPITATION, 2000, months)).toBe(780)
+    expect(yearFigure(PRECIPITATION, months)).toBe(780)
   })
 
-  it('counts the days of a month by the calendar', () => {
-    expect([daysInMonth(2001, 2), daysInMonth(2000, 2), daysInMonth(1900, 2), daysInMonth(2020, 12), daysInMonth(2021, 4)]).toEqual([28, 29, 28, 31, 30])
+  it('adds the days of a count of days like any total, a month with none being a month that was counted', () => {
+    expect(yearFigure(FROST, [20, 18, 12, 3, 0, 0, 0, 0, 0, 2, 9, 17])).toBe(81)
   })
 })
 
@@ -69,7 +60,7 @@ describe('the roll-up of one measure over the years both sides have', () => {
     expect(result.b.lackedYears).toEqual([])
   })
 
-  it('makes the year of a temperature the mean of its days: 10 and 8 degrees in every month stay 10 and 8', () => {
+  it('makes the year of a temperature the mean of its months: 10 and 8 degrees in every month stay 10 and 8', () => {
     const result = rollUp(TEMPERATURE, side(1991, 2020, constant(10)), side(1991, 2020, constant(8)), WINDOW)
     expect(result.year.a).toBeCloseTo(10, 12)
     expect(result.year.b).toBeCloseTo(8, 12)

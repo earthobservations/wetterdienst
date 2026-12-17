@@ -312,7 +312,8 @@
       "map": "Eng Kaart vun de Statioune vum Däitsche Wiederdéngscht: Wiel eng Statioun oder e beléiwege Punkt a kuck d'Prognos, d'Klimasträifen an d'Miessungen derzou.",
       "radar": "Den Nidderschlagsradar vum DWD iwwer Däitschland als Schleif vun de leschten zwou Stonnen, mat der Prognos fir déi nächst zwou an den Donnerwieder-Zellen driwwer.",
       "kostra": "De Bemiessungsnidderschlag (KOSTRA) vum DWD fir all Punkt an Däitschland: wéi vill Reen a 5 Minutte bis 7 Deeg fält a wéi dacks, als Tabell an als Kurven, a mm oder l/(s·ha).",
-      "query": "SQL iwwer d'Wiederdate vu villen Ubidder: Nenn an enger Ufro d'Statiounen, Parameter an Datumer, an si leeft an dengem Browser op de Reien, déi de Server schéckt."
+      "query": "SQL iwwer d'Wiederdate vu villen Ubidder: Nenn an enger Ufro d'Statiounen, Parameter an Datumer, an si leeft an dengem Browser op de Reien, déi de Server schéckt.",
+      "compare": "Vergläich zwou Statioune oder Uerter vum däitsche Wiederdéngscht niewenteneen: Temperatur, Nidderschlag, Sonnestonnen, Frost- a Summerdeeg iwwer d'Joren, déi allebéid hunn."
     }
   },
   "values": {
@@ -1946,5 +1947,119 @@
         "caption": "De Meteorologeschen Observatoire um Hohenpeißenberg a Bayern, deem seng Observatioune 1781 ufänken."
       }
     }
+  },
+  "compare": {
+    "title": "Verglach",
+    "subtitle": "Zwou Statiounen oder Uerter niewenteneen: en Iwwerbléck iwwer d'Klima vun de Joren, déi allebéid hunn.",
+    "navLabel": "Verglach",
+    "sidesTitle": "Zwou Statiounen oder Uerter",
+    "sideHeading": "Säit {letter}",
+    "pickerLabel": "Statioun oder Uert vun der Säit {letter}",
+    "swap": "A an B ëmdauschen",
+    "yearsTitle": "Joren",
+    "firstYear": "Éischt Joer",
+    "lastYear": "Lescht Joer",
+    "yearsHint": "Mindestens {min} a héchstens {max} Joer. De Standard ass d'Klimanorm 1991–2020.",
+    "yearsInvalid": "Gëff zwee Joren an, déi mindestens {min} a héchstens {max} Joer ausenee leien, dat leschte net no dësem Joer.",
+    "reset": "Standardjoren",
+    "emptyTitle": "Wiel zwou Säiten",
+    "empty": "Wiel eng Statioun oder een Uert fir d'Säit A a fir d'Säit B, fir se niewenteneen ze gesinn.",
+    "needSecond": "Wiel och d'Säit {letter}.",
+    "stationsFailed": "D'Statioune mat Monatswäerter konnten net geluede ginn.",
+    "unknownStation": "D'Statioun {id} huet keng Monatswäerter an de Miessunge vum DWD a kann hei net verglach ginn.",
+    "noStationNear": "Keng Statioun mat Monatswäerter läit bannent {reach} km ëm {place}. Déi nootst, {station}, ass {distance} ewech: Wiel se ënnen oder een aneren Uert.",
+    "loading": "D'Statioune gi verglach …",
+    "loadFailed": "De Verglach konnt net geluede ginn",
+    "notRead": "Den DWD huet ze laang fir {stations} gebraucht. Probéier et nach eng Kéier.",
+    "noValues": "{letter} ({station}) huet an dëse Joren keng Monatswäerter.",
+    "announceDone": "Verglach geluede. Joren, déi allebéid hunn: {shared} vun {years}.",
+    "announceNoFigures": "Verglach geluede. Ze wéineg gemeinsam Joren fir eng Zuel: {shared} vun {years}.",
+    "resultTitle": "Klimaiwwerbléck",
+    "viewLabel": "Usiicht",
+    "view": {
+      "summary": "Iwwerbléck",
+      "table": "Tabell"
+    },
+    "measure": {
+      "temperatureMean": "Loftdemperatur, Duerchschnëtt vum Joer",
+      "temperatureMax": "Deegleche Maximum, Duerchschnëtt vum Joer",
+      "temperatureMin": "Deegleche Minimum, Duerchschnëtt vum Joer",
+      "precipitation": "Nidderschlag, Zomm vum Joer",
+      "sunshine": "Sonnestonnen, Zomm vum Joer",
+      "frostDays": "Frostdeeg, Zomm vum Joer",
+      "summerDays": "Summerdeeg, Zomm vum Joer"
+    },
+    "unit": {
+      "days": "Deeg"
+    },
+    "table": {
+      "caption": "Klimaiwwerbléck vun {a} an {b} iwwer d'Joren, déi allebéid hunn",
+      "measure": "Gréisst",
+      "monthsCaption": "{measure}, {unit}: d'Méint vum Joer, Duerchschnëtt iwwer d'Joren, déi allebéid hunn",
+      "month": "Mount"
+    },
+    "row": {
+      "years": "Joren: {years}",
+      "tooFew": "Keng Zuel: gemeinsam Joren {years}, mindestens {min} si néideg.",
+      "noFigure": "Keng Zuel",
+      "higher": "{a} ass em {size} méi héich wéi {b}",
+      "lower": "{a} ass em {size} méi niddreg wéi {b}",
+      "equal": "{a} an {b} si bei dëser Genauegkeet gläich"
+    },
+    "chart": {
+      "legend": "A ass eng duerchgezunne Linn mat ronne Punkten oder voll Balken, B eng gestrichelte Linn mat eckege Punkten oder schraffiert Balken.",
+      "label": "{measure}, {unit}: zwielef Méint, {a} an {b}. D'Wäerter stinn an der Tabell ënnert dem Diagramm.",
+      "none": "Keng Diagrammer: Keng Gréisst huet genuch gemeinsam Joren fir eng Zuel."
+    },
+    "honesty": {
+      "title": "Wat verglach gëtt a wat feelt",
+      "what": "Wat verglach gëtt",
+      "over": "Iwwer wat",
+      "left": "Wat ewechgelooss gouf",
+      "differs": "Wat sech nieft dem Wieder ënnerscheet",
+      "heightUnknown": "Héicht net uginn",
+      "height": "{height} m iwwer dem Mier",
+      "station": "{letter}: {name} (Statioun {id}), {height}.",
+      "place": "{letter}: {place}, vertruede vun der Statioun {name} ({id}), {distance} ewech, {height}.",
+      "apart": "Déi zwou Statioune si {distance} auserneen.",
+      "heightMissing": "D'Héicht vun enger Statioun ass net uginn, d'Héichten kënnen also net verglach ginn.",
+      "higher": "{higher} läit {meters} m méi héich wéi {lower}.",
+      "lapse": "Als Daumeregel ass d'Loft pro 100 m Héicht ongeféier {rate} K méi kill, wat hei eleng ongeféier {kelvin} K wier. D'Regel ass grof a stëmmt net bei Inversiounen an an Dällercher; kee Wäert gëtt ugepasst.",
+      "overNone": "Joren {from}–{to}. Kee Joer, an deem allebéid all zwielef Méint hunn.",
+      "rule": "E Joer zielt nëmmen, wann allebéid Säiten all seng zwielef Méint hunn. All Gréisst gëtt fir sech gezielt, a wann si manner Joren huet, seet hir Rei dat. Eng Zuel brauch mindestens {min} gemeinsam Joren.",
+      "lacked": "{letter} feele Méint an dëse Joren: {years}.",
+      "andMore": "an {count} méi",
+      "noFigure": "Ze wéineg gemeinsam Joren fir eng Zuel ({min} si néideg): {measures}.",
+      "outage": "Den DWD huet net all Datei oder Statioun geliwwert, dofir kënne gewësse Joren dorunner feelen. Dat ass en Ausfall an keng Lück an der Reih: Probéier et méi spéit nach eng Kéier.",
+      "differsText": "D'Statioune ënnerscheede sech an der Héicht an an der Ëmgéigend. Plazwiessele vun enger Statioun a Wiessele vun den Apparater ginn net ukuckt: D'Wäerter si gemoss, net homogeniséiert.",
+      "rounding": "D'Differenz gëtt aus den Zuelen virum Ronnen gemaach.",
+      "overYears": "Joren {from}–{to}. Joren, an deenen allebéid all zwielef Méint hunn: {shared} vun {years}."
+    },
+    "method": {
+      "title": "Wéi d'Zuele gemaach ginn",
+      "link": "Wéi d'Zuele gemaach ginn, op der Säit vun de Methoden",
+      "sectionTitle": "Verglach vun zwou Statiounen oder Uerter"
+    },
+    "csv": {
+      "measure": "Gréisst",
+      "unit": "Eenheet",
+      "scope": "Joer oder Mount",
+      "year": "Joer",
+      "years": "Gemeinsam Joren"
+    },
+    "download": "Als CSV eroflueden",
+    "copyLink": "Link kopéieren",
+    "linkCopied": "Link kopéiert",
+    "linkNotCopied": "De Link konnt net kopéiert ginn",
+    "openInCompare": "Am Verglach opmaachen",
+    "compareWith": "Mat enger anerer Statioun vergläichen",
+    "creditNote": "D'Monatswäerter sinn déi vum DWD; d'Zuele gi vu wetterdienst gemaach.",
+    "sameStation": "Béid Säite si déi selwecht Statioun. Wiel fir eng dovun eng aner Statioun oder en aneren Uert.",
+    "placeClosest": "{place}: Statioun {station}, {distance} ewech.",
+    "nearLabel": "Statioune mat Monatswäerter bei {place}",
+    "inUse": "Am Gebrauch",
+    "useStation": "Notzen",
+    "useStationOf": "{station} fir {place} notzen",
+    "stationsPending": "D'Statioune ginn gelueden …"
   }
 }

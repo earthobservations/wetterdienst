@@ -4,7 +4,7 @@
 
 export type MeasureId = 'temperatureMean' | 'temperatureMax' | 'temperatureMin' | 'precipitation' | 'sunshine' | 'frostDays' | 'summerDays'
 
-/** How the twelve months make the year: a mean of the days (the months weighed by their length) or a total of the months */
+/** How the twelve months make the year: the mean of the monthly means (as DWD makes its annual mean) or the sum of the months */
 export type YearRule = 'mean' | 'sum'
 
 export interface CompareMeasure {

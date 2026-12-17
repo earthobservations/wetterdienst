@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { localeOf, localizedPath } from '../../shared/utils/locales'
+import { statisticsAnswer } from '../helpers/compare-answer'
 import { exampleScan } from '../helpers/storm-cells-answer'
 import { askHandlers } from './accessibility/ask-backend'
 import { scanHover, scanKeyboard } from './accessibility/interact'
@@ -75,6 +76,8 @@ const PAGES: Target[] = [
   { page: 'index', path: '/' },
   { page: 'explorer', path: '/explorer' },
   { page: 'stripes', path: '/stripes' },
+  // the comparison of two stations (GH-4826): its empty state, with the method under it
+  { page: 'compare', path: '/compare' },
   { page: 'meteogram', path: '/meteogram' },
   { page: 'history', path: '/history' },
   {
@@ -449,6 +452,75 @@ const STATES: State[] = [
     reach: async (page, locale) => {
       await page.getByRole('button', { name: message(locale, 'common.fetch'), exact: true }).click()
       await expect(page.getByText('This station has no complete years.').first()).toBeVisible()
+    },
+  },
+  {
+    // the comparison of two stations (GH-4826): the climate summary with its honesty block, the table and the twelve months of each measure
+    page: 'compare',
+    state: 'result',
+    path: '/compare?side=dwd/observation/03379&side=dwd/observation/01975',
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-table')).toBeVisible()
+      await expect(page.getByTestId('compare-chart-svg')).toHaveCount(7)
+    },
+  },
+  {
+    // the same at 320 px, where the table is four columns and the charts are one under the other
+    page: 'compare',
+    state: 'result-narrow',
+    path: '/compare?side=dwd/observation/03379&side=dwd/observation/01975',
+    viewport: { width: 320, height: 844 },
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-table')).toBeVisible()
+      await backAtTop(page)
+    },
+  },
+  {
+    // the table view: the figures and, for each measure, its months as a table
+    page: 'compare',
+    state: 'table-view',
+    path: '/compare?side=dwd/observation/03379&side=dwd/observation/01975&view=table',
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-months-precipitation')).toBeVisible()
+    },
+  },
+  {
+    // a pair with too few shared years: dashes with the reason, and the honesty block that says which years
+    page: 'compare',
+    state: 'few-shared-years',
+    path: '/compare?side=dwd/observation/03379&side=dwd/observation/05792',
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-note-temperatureMean')).toBeVisible()
+    },
+  },
+  {
+    // a place that stands for a station, with the stations near it
+    page: 'compare',
+    state: 'place-chosen',
+    path: '/compare?side=dwd/observation/01975&side=dwd/observation/03379&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596',
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-place-b')).toBeVisible()
+      await expect(page.getByTestId('compare-table')).toBeVisible()
+    },
+  },
+  {
+    // the answer failed: an alert with Retry
+    page: 'compare',
+    state: 'load-failed',
+    path: '/compare?side=dwd/observation/03379&side=dwd/observation/01975',
+    handlers: { statistics: () => new ApiFailure(502, 'The weather service could not be reached.') },
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-failed')).toBeVisible()
+    },
+  },
+  {
+    // a side with no values in the years: said beside the result, which then has nothing to compare
+    page: 'compare',
+    state: 'side-without-values',
+    path: '/compare?side=dwd/observation/03379&side=dwd/observation/01975',
+    handlers: { statistics: url => statisticsAnswer(['03379'], { timestamp: url.searchParams.get('timestamp') ?? '1991/2020' }) },
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-no-values-b')).toBeVisible()
     },
   },
   {

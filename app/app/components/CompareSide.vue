@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import type { Station } from '#shared/types/api'
+import type { PlaceMatch } from '#shared/utils/places'
+import type { PlaceInLink } from '~/utils/place-link'
+import type { NearStation } from '~/utils/place-stations'
+import { formatDistance } from '~/utils/map-tool'
+import { PLACE_REACH_KM, stationForPlace, withinReach } from '~/utils/place-stations'
+import { stationShortLabel } from '~/utils/station'
+
+// One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
+// has the monthly values, within `PLACE_REACH_KM`), and under it what was chosen, named: the station, how high it stands and, for a place, how far it is and the other
+// stations near it, which a reader can choose instead. A place with no station in reach is told, never stretched to the nearest.
+const props = defineProps<{
+  letter: 'A' | 'B'
+  stations: Station[]
+  loading: boolean
+  failed: boolean
+  /** The station of the side, which is the place's closest where the reader chose a place */
+  station: Station | null
+  /** The place the reader chose, and the stations near it, closest first */
+  place: PlaceInLink | null
+  near: NearStation<Station>[]
+  /** A station of a link that has no monthly values: said beside the picker */
+  unknown?: string | null
+}>()
+const emit = defineEmits<{
+  /** A station chosen in the picker: the place before it, if any, is no longer the side's */
+  pickStation: [station: Station | null]
+  /** A station chosen under the place, which stays the side's place */
+  pickNear: [station: Station]
+  pickPlace: [place: PlaceMatch]
+}>()
+
+const { t, locale } = useI18n()
+const headingId = useId()
+
+const closest = computed(() => stationForPlace(props.near))
+const nearest = computed(() => props.near[0] ?? null)
+/** The stations listed under a place: the ones within reach, or the nearest alone where none is */
+const listed = computed(() => closest.value ? props.near.filter(entry => withinReach(entry.distanceKm)) : props.near.slice(0, 1))
+const distance = (km: number) => formatDistance(km, locale.value)
+const height = (station: Station) => station.elevation == null ? t('compare.honesty.heightUnknown') : t('compare.honesty.height', { height: Math.round(station.elevation) })
+const difference = (entry: NearStation<Station>) => entry.heightDifference == null || entry.heightDifference === 0 ? '' : `${entry.heightDifference > 0 ? '+' : '−'}${Math.abs(entry.heightDifference)} m`
+
+const summary = computed(() => {
+  if (!props.place)
+    return ''
+  if (!nearest.value)
+    return t('place.noneAtAll', { place: props.place.name })
+  if (!closest.value)
+    return t('compare.noStationNear', { reach: PLACE_REACH_KM, place: props.place.name, station: stationShortLabel(nearest.value.station), distance: distance(nearest.value.distanceKm) })
+  return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(props.station ?? closest.value.station), distance: distance(closest.value.distanceKm) })
+})
+
+function onPicked(picked: Station[]) {
+  emit('pickStation', picked[0] ?? null)
+}
+</script>
+
+<template>
+  <section :aria-labelledby="headingId" class="flex flex-col gap-3" :data-testid="`compare-side-${letter.toLowerCase()}`">
+    <h3 :id="headingId" class="font-bold">
+      {{ t('compare.sideHeading', { letter }) }}
+    </h3>
+    <StationPicker
+      tool="compare"
+      :label="t('compare.pickerLabel', { letter })"
+      :stations="stations"
+      :selected="station ? [station] : []"
+      :loading="loading"
+      :error="failed"
+      locate="list"
+      :network="{ provider: 'dwd', network: 'observation' }"
+      :place="place"
+      places
+      @update:selected="onPicked"
+      @update:place="emit('pickPlace', $event)"
+    />
+
+    <p v-if="unknown" class="text-sm text-error" role="status" :data-testid="`compare-unknown-${letter.toLowerCase()}`">
+      {{ t('compare.unknownStation', { id: unknown }) }}
+    </p>
+
+    <div v-if="place" class="flex flex-col gap-2 rounded-lg border border-default p-3" :data-testid="`compare-place-${letter.toLowerCase()}`">
+      <p class="flex flex-wrap items-baseline gap-x-2">
+        <UIcon name="i-ph-map-pin" class="size-4 shrink-0 self-center text-primary-600 dark:text-primary-500" aria-hidden="true" />
+        <span class="font-bold">{{ place.name }}</span>
+        <span v-if="place.region" class="text-sm text-muted">{{ place.region }}</span>
+      </p>
+      <p class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">
+        {{ summary }}
+      </p>
+      <ul v-if="listed.length" class="flex flex-col divide-y divide-default" :aria-label="t('compare.nearLabel', { place: place.name })">
+        <li v-for="(entry, index) in listed" :key="entry.station.station_id" class="flex flex-col gap-1 py-2 text-sm" :aria-current="entry.station.station_id === station?.station_id ? 'true' : undefined">
+          <span class="break-words font-medium">
+            {{ stationShortLabel(entry.station) }}
+            <span v-if="index === 0 && closest" class="ms-1 rounded-sm bg-elevated px-1.5 text-xs font-normal text-toned">{{ t('place.closestTag') }}</span>
+          </span>
+          {{ ' ' }}
+          <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="tabular-nums text-muted">{{ distance(entry.distanceKm) }}</span>
+            {{ ' ' }}
+            <span class="tabular-nums text-muted">{{ height(entry.station) }}<template v-if="difference(entry)"> ({{ difference(entry) }})</template></span>
+            {{ ' ' }}
+            <UBadge v-if="entry.station.station_id === station?.station_id" color="primary" variant="subtle" size="md" class="ms-auto">
+              {{ t('compare.inUse') }}
+            </UBadge>
+            <UButton
+              v-else
+              size="md"
+              color="neutral"
+              variant="outline"
+              class="ms-auto"
+              :label="t('compare.useStation')"
+              :aria-label="t('compare.useStationOf', { station: stationShortLabel(entry.station), place: place.name })"
+              @click="emit('pickNear', entry.station)"
+            />
+          </span>
+        </li>
+      </ul>
+    </div>
+
+    <p v-else-if="station" class="text-sm text-muted" :data-testid="`compare-station-${letter.toLowerCase()}`">
+      {{ stationShortLabel(station) }}<template v-if="station.region">
+        {{ ', ' }}{{ station.region }}
+      </template>{{ ', ' }}{{ height(station) }}
+    </p>
+  </section>
+</template>

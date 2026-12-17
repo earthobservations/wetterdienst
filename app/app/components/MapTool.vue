@@ -9,6 +9,7 @@ import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
 import MapStripes from '~/components/MapStripes.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { describeFetchError } from '~/utils/api-error'
+import { comparePath } from '~/utils/compare-link'
 import { formatNumber } from '~/utils/format'
 import { GHCN_STATIONS_ROUTE, stationsOfColumns } from '~/utils/ghcn-stations'
 import { GROUPING_COMPULSORY_ABOVE, groupingFor, isGroupedAt } from '~/utils/map-cluster'
@@ -1149,6 +1150,7 @@ function takeAddress(query: Record<string, unknown>) {
                 <div class="flex flex-col items-start">
                   <UButton :to="localePath(measurementsLink(source, measuredPoint.station.station_id))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
                   <UButton :to="localePath(historyLink(source, measuredPoint.station.station_id))" :label="t('mapTool.openHistory')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
+                  <UButton :to="localePath(comparePath([measuredPoint.station.station_id]))" :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-compare" />
                 </div>
               </template>
               <p v-else-if="measured.status.value === 'pending' || measured.status.value === 'idle'" class="map-card-note" role="status">

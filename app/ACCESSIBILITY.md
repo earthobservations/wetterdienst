@@ -34,6 +34,17 @@ What was decided for #2559 (maintainer, 2026-11-10), which is closed with the pu
   settings page at 390 px, with a tool moved, and at 320 px (`phone-bar-chooser`, `phone-bar-chooser-narrow`), the About page at 390 px
   scrolled down with both bars slid away (`phone-bars-hidden`, GH-4226) and the search at 390 px open as a bar over the top bar (`phone-search-open`), with the words of the app typed (`phone-search-words`, GH-3790; at 1280 px `search-words` and, for a position typed in, `search-place`; the stations of three lists found by name, with all three chosen in the settings, `search-stations` and at 390 px `phone-search-stations`, the places OpenStreetMap has for a name, with their credit, `search-places` and at 390 px `phone-search-places` (GH-3791), a WMO number with the stations of every network that carries it `search-station-ids`, and the settings page's group of checkboxes "Stations in the search" with one turned on `search-stations-setting`, GH-3790), the places of the tools (GH-3791: the Forecast's station search with places `place-search`, a place chosen `place-chosen`, one with no station within 50 km `place-none-near` and at 390 px `phone-place-chosen`; the place search of Ask the weather `ask-place-search`, a town with its answer `ask-town-answer` and with no station near `ask-town-far`; the Explorer's interpolation with a place `interpolation-place` and its field open `interpolation-place-search`) and the radar with the cells listed and the loop on a frame of the forecast (`cells-forecast-frame`, and at 390 px `phone-radar`, GH-3788).
 
+The comparison of two stations (`/compare`, GH-4826) is scanned in its empty state with every page, and in light/English and dark/German in
+`result` (the climate summary, its honesty block and the seven month charts), `result-narrow` (320 px), `table-view`, `few-shared-years` (dashes with the reason),
+`place-chosen` (a place that stands for a station, with the stations near it), `load-failed` and `side-without-values`. Its table is the first alternative to
+its charts: a real table with a caption, column headers with `scope`, the measure as the header of its row, and, for each chart, the same twelve months as a
+table behind "Show as table" (and all of them open in the table view). Nothing rests on colour: side A is a solid line with round marks or a solid bar, side B a
+dashed line with square marks or a hatched bar, both named by their letters in the table and the legend; a dash is read as "No figure", and the sign of a
+difference is spelled out for a screen reader ("A is 0.4 K lower than B") where the number is drawn. The result is announced by a polite status
+("Comparison loaded. Years both have: 30 of 30."), a failure is an alert with Retry, the view switch is a radio group with arrow keys, and at 320 px the table
+has four columns and no sideways scroll (`tests/e2e/compare.spec.ts`). The scans are of a production build: a dev server's overlay (the Nuxt devtools badge) is
+itself a violation (`focus-not-visible`, `color-contrast`, `focus-obscured`).
+
 The spec answers every `/api/*` request itself, in the browser (`tests/e2e/accessibility/mock-backend.ts`),
 so it reaches neither the backend nor a provider. Map tiles and every other request to another host are
 answered with a transparent pixel or refused. The icons are the app's own (`/_nuxt_icon`, GH-3111), so
