@@ -18,6 +18,14 @@ Types of changes:
 
 ### Added
 
+- `[Compare]` A page of its own, `/compare` (no header tab; found in the search, linked from the
+  Explorer's "Open in Compare", the map's station panel and the stripes): two DWD stations, or two
+  places that stand for the closest station within 50 km with 20 years of the chosen years. A
+  table of A, B and A − B for temperature, precipitation, sunshine, frost and summer days over the
+  years both have all twelve months (20 at least, else a dash and the count), a chart of the months
+  for each with a legend of the stations, a table view, a CSV and a link that keeps the order. Two
+  lines above the table say which stations and how many shared years; the rest opens with
+  "Details" and is in the CSV; the method is on `/methods`. (GH-4826)
 - `[Query]` The editor also offers the WMO, WIGOS and ICAO ids of the stations inside
   `wmo_id = '…'`, `wigos_id = '…'` and `icao_id = '…'` (and `<>`, `!=`, `LIKE`, `IN (…`, with a
   table alias), from the same station lists as the names, each with the station's name on the
@@ -27,14 +35,19 @@ Types of changes:
   LinkedIn page as the `sameAs` of its `Organization` (GH-4667)
 - `[Places]` A **Save place** button (a star with a word) stands beside the name of what a tool
   shows: Ask the weather's place, the forecast's place or station, the climate stripes' station,
-  the map's station panel and Heavy rainfall's searched place or station. One press keeps it, the
-  next takes it out, each with **Undo**, which puts the list back as it was (order and default
-  too). A place you keep already (a saved town's nearest station, the same site under another
-  network's number) says "Saved", not a second entry; a full list leads to "Manage". The app's
-  start place (Kiel-Holtenau) and the station of your own position are never offered (GH-4793)
+  the comparison's sides, the map's station panel and Heavy rainfall's searched place or station.
+  One press keeps it, the next takes it out, each with **Undo**, which puts the list back as it
+  was (order and default too). A place you keep already (a saved town's nearest station, the same
+  site under another network's number) says "Saved", not a second entry; a full list leads to
+  "Manage". The app's start place (Kiel-Holtenau) and the station of your own position are never
+  offered (GH-4793)
 
 ### Changed
 
+- `[Glossary]` The label of `error_absolute_pressure_air_sea_level` ("Air pressure (sea level),
+  absolute error") replaces that of `error_absolute_pressure_air_site` (DWD MOSMIX `e_ppp`), in all
+  eleven languages (GH-4772). Needs the backend that serves the new name: release the backend
+  first. The Low German and Luxembourgish labels are not reviewed by a native speaker
 - `[Places]` The dropdown of saved places only chooses and manages: it has no item to save a
   place (the explorer's and the history's station search, which show several stations, have no
   Save button yet) and is not there while nothing is saved. Removing a place in the manage panel

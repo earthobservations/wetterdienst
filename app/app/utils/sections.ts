@@ -35,6 +35,12 @@ export const TOOLS: Section[] = [
   { key: 'query', to: '/query', group: 'tools', label: 'nav.query', description: 'queryPage.subtitle', icon: 'i-ph-terminal-window-fill', tile: 'rose' },
 ]
 
+/**
+ * The comparison of two stations or places (GH-4826): a page of its own, found in the search and reached from the Explorer, the map and the stripes. It is no tool of
+ * the header's row or the phone's tab bar, so it is not in `TOOLS` (a tool takes a place there, and the header and the bar are full); `sectionOf` knows it, so its page has its header.
+ */
+export const COMPARE: Section = { key: 'compare', to: '/compare', group: 'tools', label: 'compare.navLabel', description: 'compare.subtitle', icon: 'i-ph-scales-fill', tile: 'wind' }
+
 /** The map, which the search opens on a station (`/map?station=`) */
 export const MAP_TOOL: Section = TOOLS.find(tool => tool.key === 'map')!
 
@@ -89,5 +95,5 @@ export function inSection(section: Pick<Section, 'to'>, path: string): boolean {
 
 /** The section a path belongs to, or undefined for the home page, the legal pages and a page that is none */
 export function sectionOf(path: string): Section | undefined {
-  return SECTIONS.find(section => inSection(section, path))
+  return [...SECTIONS, COMPARE].find(section => inSection(section, path))
 }

@@ -312,7 +312,8 @@
       "map": "Mapa stacji Niemieckiej Służby Meteorologicznej: wybierz stację lub dowolny punkt, aby zobaczyć prognozę, paski klimatyczne i pomiary.",
       "radar": "Radar opadów DWD nad Niemcami jako pętla z ostatnich dwóch godzin z prognozą na kolejne dwie i komórkami burzowymi na wierzchu.",
       "kostra": "Opad miarodajny (KOSTRA) DWD dla dowolnego punktu w Niemczech: ile deszczu spada w ciągu od 5 minut do 7 dni i jak często, w tabeli i na krzywych, w mm lub l/(s·ha).",
-      "query": "SQL na danych pogodowych wielu dostawców: nazwij w zapytaniu stacje, parametry i daty, a zapytanie wykona się w twojej przeglądarce na wierszach, które wyśle serwer."
+      "query": "SQL na danych pogodowych wielu dostawców: nazwij w zapytaniu stacje, parametry i daty, a zapytanie wykona się w twojej przeglądarce na wierszach, które wyśle serwer.",
+      "compare": "Porównaj obok siebie dwie stacje lub miejsca niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni przymrozkowe i letnie z lat, które mają obie."
     }
   },
   "values": {
@@ -1954,5 +1955,131 @@
         "caption": "Obserwatorium meteorologiczne na Hohenpeißenbergu w Bawarii, którego obserwacje zaczynają się w 1781 roku."
       }
     }
+  },
+  "compare": {
+    "title": "Porównanie",
+    "subtitle": "Dwie stacje lub miejsca obok siebie: podsumowanie klimatu z lat, które mają obie.",
+    "navLabel": "Porównanie",
+    "sidesTitle": "Dwie stacje lub miejsca",
+    "sideHeading": "Strona {letter}",
+    "pickerLabel": "Stacja lub miejsce strony {letter}",
+    "swap": "Zamień A i B",
+    "yearsTitle": "Lata",
+    "firstYear": "Pierwszy rok",
+    "lastYear": "Ostatni rok",
+    "yearsHint": "Co najmniej {min} i najwyżej {max} lat. Domyślnie norma klimatyczna 1991–2020.",
+    "yearsInvalid": "Wpisz dwa lata obejmujące od {min} do {max} lat, ostatni nie później niż w tym roku.",
+    "reset": "Lata domyślne",
+    "emptyTitle": "Wybierz dwie strony",
+    "empty": "Wybierz stację lub miejsce dla strony A i dla strony B, aby zobaczyć je obok siebie.",
+    "needSecond": "Wybierz też stronę {letter}.",
+    "noStationAtAll": "Nie znaleziono stacji z wartościami miesięcznymi w pobliżu miejsca {place}.",
+    "stationsFailed": "Nie udało się wczytać stacji z wartościami miesięcznymi.",
+    "unknownStation": "Stacja {id} nie należy do stacji DWD, które mają zarówno miesięczne podsumowanie klimatu, jak i miesięczne wskaźniki klimatyczne (dni przymrozkowe i letnie), i nie można jej tu porównać.",
+    "noStationNear": "Żadna stacja z wartościami miesięcznymi nie leży w promieniu {reach} km od miejsca {place}. Najbliższa, {station}, jest oddalona o {distance}: wybierz ją poniżej lub inne miejsce.",
+    "loading": "Porównywanie stacji …",
+    "loadFailed": "Nie udało się wczytać porównania",
+    "notRead": "DWD zbyt długo odpowiadał dla: {stations}. Spróbuj ponownie.",
+    "noValues": "{letter} ({station}) nie ma wartości miesięcznych w tych latach.",
+    "announceDone": "Porównanie wczytane. Lata, które mają obie: {shared} z {years}.",
+    "announceNoFigures": "Porównanie wczytane. Za mało wspólnych lat na liczbę: {shared} z {years}.",
+    "resultTitle": "Podsumowanie klimatu",
+    "viewLabel": "Widok",
+    "view": {
+      "summary": "Podsumowanie",
+      "table": "Tabela"
+    },
+    "measure": {
+      "temperatureMean": "Temperatura powietrza",
+      "temperatureMax": "Maksimum dobowe",
+      "temperatureMin": "Minimum dobowe",
+      "precipitation": "Opady",
+      "sunshine": "Czas trwania usłonecznienia",
+      "frostDays": "Dni przymrozkowe",
+      "summerDays": "Dni letnie"
+    },
+    "basis": {
+      "yearMean": "średnia roku",
+      "yearSum": "suma roku",
+      "monthMean": "średnia miesiąca",
+      "monthSum": "suma miesiąca"
+    },
+    "unit": {
+      "days": "dni"
+    },
+    "table": {
+      "caption": "Podsumowanie klimatu stacji {a} i {b} z lat, które mają obie",
+      "measure": "Wielkość",
+      "monthsCaption": "{measure}, {unit}: miesiące roku, średnia z lat, które mają obie",
+      "month": "Miesiąc"
+    },
+    "row": {
+      "years": "Lata: {years}",
+      "tooFew": "Brak liczby: wspólne lata {years}, potrzeba co najmniej {min}.",
+      "noFigure": "Brak liczby",
+      "higher": "{a} jest o {size} wyższe niż {b}",
+      "lower": "{a} jest o {size} niższe niż {b}",
+      "equal": "{a} i {b} są równe przy tej dokładności"
+    },
+    "chart": {
+      "label": "{measure}, {unit}: dwanaście miesięcy, {a} i {b}. Wartości są w tabeli pod wykresem.",
+      "none": "Brak wykresów: żadna wielkość nie ma dość wspólnych lat na liczbę."
+    },
+    "honesty": {
+      "title": "Co porównujemy i czego brakuje",
+      "what": "Co porównujemy",
+      "over": "Z jakich lat",
+      "left": "Co pominięto",
+      "differs": "Czym różnią się poza pogodą",
+      "heightUnknown": "wysokość nie podana",
+      "height": "{height} m n.p.m.",
+      "station": "{letter}: {name} (stacja {id}), {height}.",
+      "place": "{letter}: {place}, reprezentowane przez stację {name} ({id}), oddaloną o {distance}, {height}.",
+      "apart": "Obie stacje dzieli {distance}.",
+      "heightMissing": "Nie podano wysokości jednej ze stacji, więc nie można porównać wysokości.",
+      "higher": "{higher} leży o {meters} m wyżej niż {lower}.",
+      "lapse": "Jako przybliżona reguła powietrze jest chłodniejsze o około {rate} K na każde 100 m wysokości, co samo dałoby tu około {kelvin} K. Reguła jest przybliżona i zawodzi przy inwersjach i w dolinach; żadna wartość nie jest korygowana.",
+      "overNone": "Lata {from}–{to}. Żadnego roku, w którym obie mają wszystkie dwanaście miesięcy.",
+      "rule": "Rok liczy się tylko wtedy, gdy obie strony mają wszystkie jego dwanaście miesięcy. Każda wielkość jest liczona osobno, a jeśli ma mniej lat, mówi o tym jej wiersz. Liczba wymaga co najmniej {min} wspólnych lat.",
+      "lacked": "Stronie {letter} brakuje miesięcy w tych latach: {years}.",
+      "andMore": "i {count} więcej",
+      "noFigure": "Za mało wspólnych lat na liczbę (potrzeba {min}): {measures}.",
+      "outage": "DWD nie dostarczył każdego pliku lub każdej stacji, więc niektórych lat może z tego powodu brakować. To awaria, a nie luka w serii: spróbuj później.",
+      "differsText": "Stacje różnią się wysokością i otoczeniem. Przeniesienia stacji i zmiany przyrządów nie są badane: wartości są zmierzone, nie ujednorodnione.",
+      "rounding": "Różnica powstaje z liczb przed zaokrągleniem.",
+      "overYears": "Lata {from}–{to}. Lata, w których obie mają wszystkie dwanaście miesięcy: {shared} z {years}."
+    },
+    "method": {
+      "title": "Jak powstają liczby",
+      "link": "Jak powstają liczby, na stronie metod",
+      "sectionTitle": "Porównanie dwóch stacji lub miejsc"
+    },
+    "csv": {
+      "measure": "Wielkość",
+      "unit": "Jednostka",
+      "scope": "Rok lub miesiąc",
+      "year": "Rok",
+      "years": "Wspólne lata"
+    },
+    "download": "Pobierz jako CSV",
+    "copyLink": "Kopiuj link",
+    "linkCopied": "Skopiowano link",
+    "linkNotCopied": "Nie udało się skopiować linku",
+    "openInCompare": "Otwórz w Porównaniu",
+    "compareWith": "Porównaj z inną stacją",
+    "creditNote": "Wartości miesięczne pochodzą z DWD; liczby wylicza wetterdienst.",
+    "sameStation": "Obie strony to ta sama stacja. Wybierz dla jednej z nich inną stację lub miejsce.",
+    "placeClosest": "{place}: stacja {station}, {distance} stąd.",
+    "nearLabel": "Stacje z wartościami miesięcznymi w pobliżu miejsca {place}",
+    "inUse": "Używana",
+    "useStation": "Użyj",
+    "useStationOf": "Użyj stacji {station} dla miejsca {place}",
+    "stationsPending": "Wczytywanie stacji …",
+    "brief": {
+      "years": "Wspólne lata {from}–{to}: {shared} z {years}."
+    },
+    "details": "Szczegóły",
+    "placeCloser": "{place}: stacja {station}, {distance} stąd. Bliższa stacja {closer}, {closerDistance} stąd, ma zbyt krótką serię temperatury dla {from}–{to}.",
+    "placeTooShort": "{place}: żadna działająca stacja w promieniu {reach} km nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {station}, {distance} stąd; jej seria jest za krótka na większość liczb."
   }
 }

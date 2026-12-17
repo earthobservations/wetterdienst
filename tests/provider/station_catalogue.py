@@ -43,9 +43,9 @@ Bbox = tuple[float, float, float, float]
 
 # (south, north, west, east) in degrees, generous: the rule catches a station in another country, not a station near
 # the border. A provider is left out where its catalogue is not one country's: the global lists (MOSMIX, DMO, SYNOP,
-# GHCN, POI), the NWS with its Pacific and Caribbean territories. Hubeau has overseas departments, so its country is
-# several boxes (GH-3468), the very boxes its reader swaps a misplaced position by: a station is in the country when it
-# is in one of them
+# GHCN, POI), the NWS with its Pacific and Caribbean territories and the three Pacific states it also serves. Hubeau
+# has overseas departments, so its country is several boxes (GH-3468), the very boxes its reader swaps a misplaced
+# position by: a station is in the country when it is in one of them
 COUNTRY_BBOX: dict[str, Bbox | tuple[Bbox, ...]] = {
     "chmi/observation": (48.5, 51.1, 12.0, 18.9),
     "dmi/observation": (54.0, 84.0, -75.0, 16.0),  # Denmark with Greenland

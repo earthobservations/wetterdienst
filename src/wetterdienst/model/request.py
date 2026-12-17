@@ -1623,16 +1623,17 @@ class TimeseriesRequest:
 
         Raises:
             LocationOutOfRangeError: Where the latitude or the longitude is outside that range, or is NaN, or the
-                distance is NaN or infinite.
+                distance is NaN, infinite or negative.
 
         """
         distance = float(distance)
         require_finite("distance", distance)
 
-        # Theoretically a distance of 0 km is possible
+        # Theoretically a distance of 0 km is possible. A negative one is refused as a NaN or an infinite one is, by one
+        # error type for a distance that is no number of at least 0 (GH-4809): it is a `ValueError` still
         if distance < 0:
             msg = "'distance' has to be at least 0"
-            raise ValueError(msg)
+            raise LocationOutOfRangeError(msg)
 
         unit = unit.strip()
 

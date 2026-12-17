@@ -10,7 +10,7 @@ export const STATION_PICKER_MODES = ['list', 'map'] as const
 export type StationPickerMode = typeof STATION_PICKER_MODES[number]
 
 /** The tools that have a station picker, each with a mode of its own */
-export const STATION_PICKER_TOOLS = ['explorer', 'history', 'forecast', 'stripes'] as const
+export const STATION_PICKER_TOOLS = ['explorer', 'history', 'forecast', 'stripes', 'compare'] as const
 export type StationPickerTool = typeof STATION_PICKER_TOOLS[number]
 
 export const STATION_PICKER_STORAGE_KEY = 'wd-station-picker'

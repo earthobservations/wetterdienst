@@ -171,6 +171,34 @@ export type SummarizeResponse = Reads<Omit<Schemas['_SummarizedValuesWithSetting
 export type SummarizeQuery = Query<'summarize_api_summarize_get'>
 
 // ============================================================================
+// Statistics API
+// ============================================================================
+
+/**
+ * A group of a series of `GET /api/statistics` as the comparison asks for it (`by=year,month`, `aggregate=mean`): the month, the mean of the
+ * month's one value (null where the group is incomplete or has none: the backend's rule 5 and 6) and whether the group is complete
+ */
+export interface StatisticsGroup {
+  year: number
+  month: number
+  mean: number | null
+  searched: number
+  expected: number | null
+  complete: boolean
+}
+
+/** A series of the answer of `statistics`: one station and one parameter, its groups as the comparison reads them */
+export type StatisticsSeries = Reads<Omit<Schemas['_StatisticsSeries'], 'groups'> & { groups: StatisticsGroup[] }, 'station_id' | 'name' | 'dataset' | 'parameter' | 'unit' | 'groups'>
+
+/** The answer of `GET /api/statistics` (format `json`) as far as the app reads it: the series, and of the metadata the provider's terms and the warnings */
+export type StatisticsResponse = Reads<Omit<Schemas['_StatisticsWithMetadataDict'], 'series' | 'metadata'> & {
+  series: StatisticsSeries[]
+  metadata: Reads<Schemas['StatisticsMetadata'], 'provider' | 'warnings'>
+}, 'series'>
+
+export type StatisticsQuery = Query<'statistics_api_statistics_get'>
+
+// ============================================================================
 // Settings API
 // ============================================================================
 

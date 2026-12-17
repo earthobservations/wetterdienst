@@ -18,6 +18,7 @@ import { resolve } from 'node:path'
 import process from 'node:process'
 import { prepareStations, searchPrepared } from '../../../app/utils/station-search'
 import { placesOfPhoton } from '../../../shared/utils/places'
+import { compareStationsAnswer, statisticsAnswer } from '../../helpers/compare-answer'
 import { kostraAnswer, OUTSIDE_PROBLEM } from '../../helpers/kostra-answer'
 import { radarAnswer } from '../../helpers/radar-answer'
 import { radarPng } from '../../helpers/radar-image'
@@ -590,6 +591,9 @@ export function defaultHandlers(now: Date = new Date()): Handlers {
     'history': () => HISTORY,
     'glossary': () => GLOSSARY,
     'providers': () => PROVIDER_LIST,
+    // the comparison of two stations (GH-4826): the stations that have monthly values, and the statistics of a year and month of each
+    'compare/stations': () => compareStationsAnswer(),
+    'statistics': url => statisticsAnswer((url.searchParams.get('stations') ?? '').split(',').filter(Boolean), { timestamp: url.searchParams.get('timestamp') ?? '1991/2020' }),
     'stripes/stations': () => ({ stations: STRIPES_STATIONS }),
     'stripes/values': url => stripesValues(url.searchParams.get('stations')),
     '_ghcn/stations': () => ({ stations: GHCN_STRIPES_STATIONS }),
@@ -640,6 +644,9 @@ export interface Backend {
 function keyOf(url: URL): string {
   const path = url.pathname.replace(/^\/api\//, '').replace(/^\//, '')
   const annual = url.searchParams.get('parameters')?.startsWith('annual/')
+  // the stations of the comparison are the monthly record's
+  if (path === 'stations' && url.searchParams.get('parameters')?.startsWith('monthly/'))
+    return 'compare/stations'
   return annual && path === 'stations' ? 'stripes/stations' : annual && path === 'values' ? 'stripes/values' : path
 }
 
