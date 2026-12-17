@@ -420,7 +420,7 @@ class WsvPegelValues(TimeseriesValues[ParameterModel]):
             # happened to be asked for is the mislabelling this guard exists to prevent.
             return pl.DataFrame()
         if _is_beyond_reach(self.sr.end):
-            # the window ended before the 31 days the service holds: nothing to download, and the
+            # the window ended before the 31 days that are read: nothing to download, and the
             # request says so (`WsvPegelRequest._narrowed_by`, in `parameter-without-rows`)
             return pl.DataFrame()
         url = (
@@ -506,7 +506,7 @@ class WsvPegelRequest(TimeseriesRequest):
     _endpoint = _STATIONS_ENDPOINT
 
     def _narrowed_by(self, dataset: DatasetModel) -> list[tuple[str, str | None]]:
-        """Add the 31 days the service holds to what the request is held to, for a window that ended before them."""
+        """Add the 31 days that are read to what the request is held to, for a window that ended before them."""
         narrowed = super()._narrowed_by(dataset)
         if _is_beyond_reach(cast("dt.datetime | None", self.end)):
             narrowed.append((f"the last {_REACH_DAYS} days, which is as far back as it is read", None))
