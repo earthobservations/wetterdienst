@@ -260,6 +260,11 @@ NOT_HELD: dict[str, str] = {
     "meteofrance/synop": "one file for each year holds every station, named inside it",
     "metno/frost": f"needs a credential, and {_ONE_AT_A_TIME}",
     "metoffice/observation": f"needs a credential, and {_ONE_AT_A_TIME}",
+    "nrcs/snotel": (
+        "the data is read for one station at a time from an API that has no listing of data files; its station list "
+        "can carry the elements of each station, but the API refuses that for the whole network (`The requested number "
+        "of station elements exceeds the amount allowed`, 2026-12-17)"
+    ),
     "nws/observation": _ONE_AT_A_TIME,
     "rmi/observation": "one WFS feature for each timestamp holds every station, named inside it",
     "smhi/observation": "its catalogue is made from the list of stations of each parameter, which is that listing",

@@ -18,6 +18,9 @@ Types of changes:
 
 ### Added
 
+- `[Providers]` The labels of the parameters `temperature_air_max`, `temperature_air_min`,
+  `temperature_air_mean` and `precipitation_amount_water_year` and of the dataset `snowpack`, in
+  all eleven languages, for the new NRCS SNOTEL data (GH-4806)
 - `[Query]` The editor also offers the WMO, WIGOS and ICAO ids of the stations inside
   `wmo_id = '…'`, `wigos_id = '…'` and `icao_id = '…'` (and `<>`, `!=`, `LIKE`, `IN (…`, with a
   table alias), from the same station lists as the names, each with the station's name on the

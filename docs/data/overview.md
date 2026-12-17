@@ -119,6 +119,11 @@ Here's a quick overview of the data sources currently supported by `wetterdienst
         - hourly observations from the Lithuanian automatic station network via the api.meteo.lt REST API
         - ~52 stations; historical (back to ~2016)
         - open data, no authentication required
+- NRCS (USDA Natural Resources Conservation Service / United States)
+    - SNOTEL
+        - snow depth, snow water equivalent, precipitation, air and soil temperature of the snow telemetry network
+        - 919 stations in the western United States and Alaska; daily and hourly values, from the 1980s
+        - open data, no authentication required
 - Météo-France (French National Meteorological Service / France)
     - Synop
         - SYNOP observations at the native 3-hourly reporting interval

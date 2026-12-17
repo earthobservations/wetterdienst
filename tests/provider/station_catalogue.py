@@ -65,6 +65,7 @@ COUNTRY_BBOX: dict[str, Bbox | tuple[Bbox, ...]] = {
     "ipma/observation": (30.0, 42.2, -31.5, -6.1),  # with Madeira and the Azores
     "lhmt/observation": (53.8, 56.5, 20.9, 26.9),
     "meteoswiss/observation": (45.7, 47.9, 5.9, 10.6),
+    "nrcs/snotel": (32.0, 71.0, -166.0, -103.0),  # the mountains of the western states and Alaska
     "rmi/observation": (49.4, 51.6, 2.5, 6.5),
     "smhi/observation": (55.0, 69.1, 10.9, 24.2),
     "wsv/pegel": (47.2, 55.1, 5.8, 15.1),

@@ -1,6 +1,6 @@
 # Wetterdienst
 
-Wetterdienst gives you weather, climate and hydrology data from 22 national services through one request
+Wetterdienst gives you weather, climate and hydrology data from 23 national services through one request
 model. Use it from Python, on the command line, over REST and MCP, or in the
 [web app](web-app/index.md). One way to find a station, one way to ask for values, one shape of
 result.

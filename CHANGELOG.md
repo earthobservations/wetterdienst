@@ -18,6 +18,15 @@ Types of changes:
 
 ### Added
 
+- A new provider, `nrcs/snotel`: the 919 SNOTEL stations of the USDA Natural Resources Conservation
+  Service in the western United States and Alaska, daily and hourly, with the datasets `snowpack`
+  (snow depth, snow water equivalent), `precipitation`, `temperature_air` and `temperature_soil`,
+  read key-less from the NWCC's AWDB API in metric units (the source writes inches and degrees
+  Fahrenheit), with the QC and QA flags in `quality_flags`. The daily value of a reading is the
+  one at the start of the day. The new canonical parameters are `temperature_air_max`,
+  `temperature_air_min`, `temperature_air_mean` (the source states no sensor height) and
+  `precipitation_amount_water_year` (the running total since 1 October, never a day's amount)
+  (GH-4806)
 - The docs have a page of the warning codes (Reference, `/docs/usage/warnings`): every code of
   `metadata.warnings` with what it means, what to do and which requests and surfaces tell it,
   and an address of its own (`/docs/usage/warnings#timeout-partial`) (GH-3419)

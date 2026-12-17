@@ -1091,6 +1091,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `range` | `metno/frost` | `*` |
 | `range` | `metoffice/observation` | `*` |
 | `range` | `noaa/ghcn` | `*` |
+| `range` | `nrcs/snotel` | `*` |
 | `range` | `nws/observation` | `*` |
 | `range` | `rmi/observation` | `*` |
 | `range` | `smhi/observation` | `*` |
@@ -1127,6 +1128,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `stuck` | `metno/frost` | `*` |
 | `stuck` | `metoffice/observation` | `*` |
 | `stuck` | `noaa/ghcn` | `*` |
+| `stuck` | `nrcs/snotel` | `*` |
 | `stuck` | `nws/observation` | `*` |
 | `stuck` | `rmi/observation` | `*` |
 | `stuck` | `smhi/observation` | `*` |
@@ -1148,6 +1150,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `step` | `metno/frost` | `*` |
 | `step` | `metoffice/observation` | `*` |
 | `step` | `noaa/ghcn` | `*` |
+| `step` | `nrcs/snotel` | `*` |
 | `step` | `nws/observation` | `*` |
 | `step` | `rmi/observation` | `*` |
 | `step` | `smhi/observation` | `*` |
