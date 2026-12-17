@@ -320,8 +320,9 @@ rename on all, and the parity tests below fail when they drift.
 `filter_by_distance`, read their values through the request's own values class (as a long, humanized copy of the request,
 `_for_estimating`, whatever the caller's options are) and compute one series for the point: `get_interpolated_df`
 blends the stations, `get_summarized_df` takes the nearest station that has a reading. How far a station may be, per
-parameter and resolution, is `Options.geo_*` together with the `interpolation` property of the canonical parameter,
-which decides whether a quantity is interpolated at all. The ranking is cut to the stations with a record in the window
+parameter and resolution, is `Options.geo_*` together with the `interpolation` property of the canonical parameter, which decides whether a
+quantity is interpolated at all, and its `summary`, which decides what only `summarize` covers (a category, a count, a
+phenology date: it takes the nearest station's value). The ranking is cut to the stations with a record in the window
 (`hold_stations_in_reach`) on every surface; the REST API and MCP also set a check (`TimeseriesRequest._check_reach`) that
 refuses a point with too many of them in reach before the first download.
 

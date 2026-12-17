@@ -23,7 +23,9 @@ from tests.provider.station_catalogue_stubs import HUBEAU_NOT_OPENED
 from wetterdienst import Options, Settings
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.model.parameter_rows import MAX_STATIONS_LISTED
+from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.provider.eaufrance.hubeau import HubeauRequest, api
 from wetterdienst.provider.eaufrance.hubeau.api import (
     _RESOLUTION_TO_STEP,
@@ -849,8 +851,12 @@ def no_readings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.usefixtures("hubeau_network", "no_readings")
 @pytest.mark.parametrize("answer", ["interpolate", "summarize", "values"])
-def test_an_estimate_and_the_values_carry_the_warning_over_rest(answer: str) -> None:
+def test_an_estimate_and_the_values_carry_the_warning_over_rest(answer: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that `interpolate`, `summarize` and a `values` request by place tell the stations left out."""
+    # the stubs are about the warnings of the walk, whatever it reads: let both estimates cover every parameter, as the
+    # water quantities these networks have are covered by neither (GH-4812)
+    for name in ("interpolatable_parameters", "summarizable_parameters"):
+        monkeypatch.setattr(TimeseriesRequest, name, frozenset(PARAMETERS))
     place = {"latitude": "48.85", "longitude": "2.35", "timestamp": "2026-10-15"}
     query = {**place, "rank": "2"} if answer == "values" else place
     response = TestClient(restapi.app, raise_server_exceptions=False).get(

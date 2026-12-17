@@ -18,12 +18,28 @@ Types of changes:
 
 ### Added
 
+- `summarize` has a list of parameters of its own, wider than `interpolate`'s: it takes the
+  nearest station's value and blends nothing, so it now answers a category (`precipitation_form`,
+  the forecast weather codes), a count (`count_days_*`) and a phenology date, which it used to
+  leave out like `interpolate`. A `summarize` of a whole dataset (`daily/kl`) returns rows for
+  these too.
+  What neither covers (a river's stage, a station's own error, a cloud layer) is still told by
+  `parameter-not-estimated`, which an `interpolate` words with a hint to `summarize` where it
+  answers. A radius set for such a parameter in `geo_station_distance` is read, not warned about
+  (GH-4812)
 - The docs have a page of the warning codes (Reference, `/docs/usage/warnings`): every code of
   `metadata.warnings` with what it means, what to do and which requests and surfaces tell it,
   and an address of its own (`/docs/usage/warnings#timeout-partial`) (GH-3419)
 
 ### Fixed
 
+- `interpolate` and `summarize` of parameters that the estimate does not cover ranked every
+  station in reach and downloaded each of them before they answered empty. The answer, empty with
+  its `parameter-not-estimated` warning, is now given before any station is listed, ranked or read
+  (a point named by `station` still needs the list for its position). The radius and the rows that
+  REST and the tools count against `restapi_max_rows` read only the parameters the estimate
+  covers, so a parameter that has no rows no longer widens the ranking or refuses the request
+  (GH-4808)
 - `interpolate` and `summarize` told nothing of a parameter they do not estimate
   (`precipitation_form`, a count of days, a phenology date, a river's stage ...): it was left out,
   and an answer of such parameters alone was an empty 200 with no warning. One
