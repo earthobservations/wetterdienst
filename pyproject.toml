@@ -510,6 +510,8 @@ DEP002 = [
     "altair",
     # a floor only: fastmcp brings it (the `mcp` extra); wetterdienst never imports it (GH-4659)
     "authlib",
+    # a floor only: sqlalchemy-cratedb brings it (the `cratedb` extra); wetterdienst never imports it (GH-4820)
+    "crate",
     # imported by name through `util.extras.import_optional`, which deptry does not read as an import
     "duckdb",
     # a floor only: eccodes imports it, and the floor is what keeps the abort at exit of GH-2441 out
