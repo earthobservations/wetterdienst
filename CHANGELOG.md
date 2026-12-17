@@ -105,6 +105,16 @@ Types of changes:
   (Peru and Guatemala): asking for them by id was `unknown-station`, and `values` by rank at San
   Juan could not reach the airport (GH-4771)
 
+### Security
+
+- The `cratedb` extra requires `crate>=2.5.0` (was any release through `sqlalchemy-cratedb`).
+  crate 2.5.0 depends on `meteorjson` (Trail of Bits' patched fork of orjson) in place of orjson,
+  which has four advisories (CVE-2026-111182, CVE-2026-111186, CVE-2026-111189, CVE-2026-120506:
+  memory errors in `dumps()` and `loads()`, and key substitution through hash collisions) and no
+  fixed release, 3.13.0 included. An existing installation must upgrade it itself
+  (`pip install -U "crate>=2.5.0"`); pip does not remove orjson, so `pip uninstall orjson` if
+  nothing else needs it. No API of wetterdienst changed (GH-4820)
+
 ## [0.205.0] - 2026-12-09
 
 ### Changed
