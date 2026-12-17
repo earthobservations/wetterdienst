@@ -5,6 +5,7 @@
 //
 // A browser that cannot read or write its storage (blocked, a private window, a full quota) is no failure: the list
 // is then what the visit holds, and what cannot be kept is not kept.
+import { distanceKm } from './map-tool'
 
 /** The most entries the list holds: a longer list is no shortlist, and a full one is told, never trimmed */
 export const SAVED_PLACES_MAX = 10
@@ -68,6 +69,14 @@ export interface SavedPlaceList {
 
 const POSITION_DIGITS = 4
 
+/**
+ * How far a station may lie from a saved place for it to stand for it, in kilometres (GH-4793): the same site under another network's number
+ * (DWD's observation and forecast stations of one airport differ by a few hundred metres, rarely more than one kilometre). A tool that shows
+ * such a station shows "Saved" for the place, never an offer to keep a second entry for the same town. Nearer than a town's neighbour, so
+ * the stations of two towns that are a few kilometres apart stay two places.
+ */
+export const STAND_IN_KM = 1
+
 /** An id that is none of the other entries' (the storage of a browser that has no `crypto.randomUUID` still gets one) */
 export function newPlaceId(): string {
   try {
@@ -107,6 +116,24 @@ export function isStationOf(place: SavedPlaceDraft, network: { provider: string,
 export function samePlace(a: SavedPlaceDraft, b: SavedPlaceDraft): boolean {
   return placeKey(a) === placeKey(b)
     || (originOf(a).toLowerCase() === originOf(b).toLowerCase() && a.latitude.toFixed(3) === b.latitude.toFixed(3) && a.longitude.toFixed(3) === b.longitude.toFixed(3))
+}
+
+/**
+ * Whether what a tool shows (`shown`) is the place that the entry keeps (GH-4793), so that a second entry for it is not offered. Three ways, in this
+ * order of certainty: it is the entry itself (`samePlace`: the same station of the same network, or the same name at the same position); the entry is a
+ * town and the station shown is the nearest one the entry knows (`nearest`, the station of DWD's observations the town was saved with); or the
+ * station shown lies within `STAND_IN_KM` of the entry's position, which is how the station of another network (the forecast's point of the airport
+ * that DWD's observation station of a saved entry is at) is known without the entry having to list it. A town shown is only ever its own entry:
+ * its position is the town's, and a station does not stand for it by lying near.
+ */
+export function standsFor(entry: SavedPlaceDraft, shown: SavedPlaceDraft): boolean {
+  if (samePlace(entry, shown))
+    return true
+  if (shown.kind !== 'station' || !shown.station)
+    return false
+  if (entry.kind === 'town' && entry.nearest && shown.station.provider === 'dwd' && shown.station.network === 'observation' && entry.nearest.id === shown.station.id)
+    return true
+  return distanceKm(entry, shown) <= STAND_IN_KM
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string'
@@ -261,4 +288,35 @@ export function takeOverInto(list: SavedPlaceList): SavedPlaceList {
 /** The position of a place to the digits a link keeps (about 10 m): what is kept and sent is no more exact than that */
 export function pinnedPosition(latitude: number, longitude: number): { latitude: number, longitude: number } {
   return { latitude: Number(latitude.toFixed(POSITION_DIGITS)), longitude: Number(longitude.toFixed(POSITION_DIGITS)) }
+}
+
+/**
+ * A station of a network as a place that can be saved (GH-4793), or null where it has no position (a place that another network cannot be asked about) or no
+ * name to call it by. The position is the one a link keeps (`pinnedPosition`).
+ */
+export function draftOfStation(
+  station: { station_id: string, name?: string | null, region?: string | null, latitude?: number | null, longitude?: number | null },
+  network: { provider: string, network: string },
+): SavedPlaceDraft | null {
+  if (station.latitude == null || station.longitude == null)
+    return null
+  const name = cleanName(station.name ?? station.station_id)
+  if (!name)
+    return null
+  return {
+    kind: 'station',
+    name,
+    origin: name,
+    region: station.region ?? null,
+    ...pinnedPosition(station.latitude, station.longitude),
+    station: { provider: network.provider, network: network.network, id: station.station_id },
+  }
+}
+
+/** A town found by its name as a place that can be saved (GH-4793), or null where it has no name */
+export function draftOfTown(town: { name: string, region: string | null, latitude: number, longitude: number }): SavedPlaceDraft | null {
+  const name = cleanName(town.name)
+  if (!name)
+    return null
+  return { kind: 'town', name, origin: name, region: town.region, ...pinnedPosition(town.latitude, town.longitude) }
 }

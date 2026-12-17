@@ -3,15 +3,28 @@ import {
   cleanName,
   newPlaceId,
   readSavedPlaces,
-  samePlace,
   SAVED_PLACES_MAX,
   SAVED_PLACES_STORAGE_KEY,
+  standsFor,
   takeOverInto,
   writeSavedPlaces,
 } from '~/utils/saved-places'
 
 /** What `save` came to: kept, already in the list, or refused because the list is full (nothing is ever dropped to make room) */
 export type SaveResult = 'saved' | 'exists' | 'full'
+
+/**
+ * What `remove` took out of the list, as much as puts it back exactly (GH-4793): the entry, the place it had, and whether the reader had made it
+ * the default (the first entry is the default without being chosen, and is again where it is put back first).
+ */
+export interface RemovedPlace {
+  entry: SavedPlace
+  index: number
+  wasDefault: boolean
+}
+
+/** What `restore` came to: put back, the list is full (nothing is dropped to make room), or the entry is in the list again already */
+export type RestoreResult = 'restored' | 'full' | 'exists'
 
 /**
  * The reader's saved places (GH-4618): at most `SAVED_PLACES_MAX` towns and stations, in the reader's order, one of them
@@ -29,28 +42,37 @@ export function useSavedPlaces() {
   /** The default entry: the one the reader chose, else the first; none where the list is empty */
   const defaultPlace = computed<SavedPlace | null>(() => list.value.places.find(entry => entry.id === list.value.defaultId) ?? list.value.places[0] ?? null)
 
+  /** Whether the browser kept the list the last time it was written: false in a window that does not let a page store anything, where the list is the visit's */
+  const kept = useState('saved-places-kept', () => true)
+
   /** Takes `next` as the list and keeps it where the browser lets it */
   function commit(next: SavedPlaceList) {
     list.value = next
-    writeSavedPlaces(next)
+    kept.value = writeSavedPlaces(next)
   }
 
-  /** The entry that is the same place as `draft`, if the list has it */
+  /** The entry that keeps the place `draft` is (`standsFor`: the same place, the town whose nearest station it is, the same site under another network's number), if the list has it */
   function find(draft: SavedPlaceDraft): SavedPlace | undefined {
-    return list.value.places.find(entry => samePlace(entry, draft))
+    return list.value.places.find(entry => standsFor(entry, draft))
+  }
+
+  /** Adds a place at the end of the list: not where it is in the list already, and not beyond `SAVED_PLACES_MAX`; with the entry it made */
+  function add(draft: SavedPlaceDraft): { result: SaveResult, entry?: SavedPlace } {
+    if (find(draft))
+      return { result: 'exists' }
+    if (full.value)
+      return { result: 'full' }
+    const name = cleanName(draft.name)
+    if (!name)
+      return { result: 'exists' }
+    const entry: SavedPlace = { ...draft, name, origin: cleanName(draft.origin ?? draft.name), id: newPlaceId() }
+    commit({ ...list.value, places: [...list.value.places, entry] })
+    return { result: 'saved', entry }
   }
 
   /** Adds a place at the end of the list: not where it is in the list already, and not beyond `SAVED_PLACES_MAX` */
   function save(draft: SavedPlaceDraft): SaveResult {
-    if (find(draft))
-      return 'exists'
-    if (full.value)
-      return 'full'
-    const name = cleanName(draft.name)
-    if (!name)
-      return 'exists'
-    commit({ ...list.value, places: [...list.value.places, { ...draft, name, origin: cleanName(draft.origin ?? draft.name), id: newPlaceId() }] })
-    return 'saved'
+    return add(draft).result
   }
 
   /** Gives an entry another name; false where the name is empty or there is no such entry (the old name stays) */
@@ -62,11 +84,31 @@ export function useSavedPlaces() {
     return true
   }
 
-  /** Takes an entry out; where it was the default, the first is the default again */
-  function remove(id: string) {
-    if (!list.value.places.some(entry => entry.id === id))
-      return
-    commit({ places: list.value.places.filter(entry => entry.id !== id), defaultId: list.value.defaultId === id ? null : list.value.defaultId })
+  /** Takes an entry out; where it was the default, the first is the default again. What was taken out, to be put back by `restore`; null where there is no such entry */
+  function remove(id: string): RemovedPlace | null {
+    const index = list.value.places.findIndex(entry => entry.id === id)
+    const entry = list.value.places[index]
+    if (!entry)
+      return null
+    const wasDefault = list.value.defaultId === id
+    commit({ places: list.value.places.filter(one => one.id !== id), defaultId: wasDefault ? null : list.value.defaultId })
+    return { entry, index, wasDefault }
+  }
+
+  /**
+   * Puts back what `remove` took out (GH-4793): at the place it had (at the end where the list is shorter now), and the default again where it was the
+   * reader's choice and the list has no other choice since. What changed in the list meanwhile stays: only this entry moves, so an undo that comes late
+   * never undoes another edit. A full list takes nothing (no entry is dropped to make room).
+   */
+  function restore(removed: RemovedPlace): RestoreResult {
+    if (list.value.places.some(entry => entry.id === removed.entry.id))
+      return 'exists'
+    if (full.value)
+      return 'full'
+    const places = [...list.value.places]
+    places.splice(Math.min(removed.index, places.length), 0, removed.entry)
+    commit({ places, defaultId: removed.wasDefault && list.value.defaultId === null ? removed.entry.id : list.value.defaultId })
+    return 'restored'
   }
 
   /** Moves an entry one place up (`-1`) or down (`1`); an entry at the end of the list stays */
@@ -104,5 +146,5 @@ export function useSavedPlaces() {
     onScopeDispose(() => window.removeEventListener('storage', onStorage))
   }
 
-  return { places, full, defaultPlace, defaultId: computed(() => defaultPlace.value?.id ?? null), find, save, rename, remove, move, setDefault, takeOverLeftover }
+  return { places, full, kept, defaultPlace, defaultId: computed(() => defaultPlace.value?.id ?? null), find, add, save, rename, remove, restore, move, setDefault, takeOverLeftover }
 }

@@ -12,6 +12,7 @@ const town = (index: number) => ({ kind: 'town' as const, name: `Town ${index}`,
 
 function fresh() {
   clearNuxtState('saved-places')
+  clearNuxtState('saved-places-kept')
   clearNuxtState('place')
   return useSavedPlaces()
 }
@@ -19,6 +20,7 @@ const kept = () => JSON.parse(localStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? 
 
 beforeEach(() => {
   clearNuxtState('saved-places')
+  clearNuxtState('saved-places-kept')
   clearNuxtState('place')
 })
 afterEach(() => {
@@ -49,7 +51,7 @@ describe('the first read', () => {
     clearNuxtState('place')
     const saved = fresh()
     saved.save(hamburg)
-    saved.save({ ...hamburg, name: 'Potsdam', station: { ...hamburg.station, id: '03987' } })
+    saved.save({ ...hamburg, name: 'Potsdam', latitude: 52.38, longitude: 13.06, station: { ...hamburg.station, id: '03987' } })
     clearNuxtState('place')
     expect(usePlace().place.value).toMatchObject({ id: '01975', name: 'Hamburg-Fuhlsbüttel' })
     saved.setDefault(saved.places.value[1]!.id)
@@ -162,6 +164,141 @@ describe('saving', () => {
     saved.remove(before[0]!)
     expect(saved.full.value).toBe(false)
     expect(saved.save(town(99))).toBe('saved')
+  })
+})
+
+describe('what a station that is shown stands for (GH-4793)', () => {
+  const near = { id: '01975', name: 'Hamburg-Fuhlsbüttel', latitude: 53.6332, longitude: 9.9881, distanceKm: 8 }
+  const mosmix = { kind: 'station' as const, name: 'HAMBURG-FUHLSBUETTEL', region: null, latitude: 53.6333, longitude: 9.99, station: { provider: 'dwd', network: 'mosmix', id: '10147' } }
+
+  it('is the entry itself: the same station of the same network', () => {
+    const saved = fresh()
+    saved.save(hamburg)
+    expect(saved.find(hamburg)?.name).toBe('Hamburg-Fuhlsbüttel')
+    expect(saved.save(hamburg)).toBe('exists')
+  })
+
+  it('is the station a saved town was saved with, as the entry knows it', () => {
+    const saved = fresh()
+    saved.save({ kind: 'town', name: 'Hamburg', region: 'Hamburg, Germany', latitude: 53.55, longitude: 9.99, nearest: near })
+    expect(saved.find({ ...hamburg, latitude: 53.6332, longitude: 9.9881 })?.name).toBe('Hamburg')
+    expect(saved.save({ ...hamburg, latitude: 53.6332, longitude: 9.9881 })).toBe('exists')
+    // not a station of another network that has the same number
+    expect(saved.find({ ...mosmix, station: { provider: 'dwd', network: 'mosmix', id: '01975' }, latitude: 52, longitude: 11 })).toBeUndefined()
+  })
+
+  it('is the same site under another network\'s number: within a kilometre of the entry\'s position', () => {
+    const saved = fresh()
+    saved.save({ ...hamburg, latitude: 53.6332, longitude: 9.9881 })
+    expect(saved.find(mosmix)?.name).toBe('Hamburg-Fuhlsbüttel')
+    expect(saved.save(mosmix)).toBe('exists')
+  })
+
+  it('is not a station that is a few kilometres away: two towns stay two places', () => {
+    const saved = fresh()
+    saved.save({ ...hamburg, latitude: 53.6332, longitude: 9.9881 })
+    expect(saved.find({ ...mosmix, latitude: 53.67, longitude: 9.99 })).toBeUndefined()
+    expect(saved.save({ ...mosmix, latitude: 53.67, longitude: 9.99 })).toBe('saved')
+  })
+
+  it('is no town: a town shown is its own entry only, and a station that lies near it does not stand for it', () => {
+    const saved = fresh()
+    saved.save({ ...hamburg, latitude: 53.6332, longitude: 9.9881 })
+    expect(saved.find({ kind: 'town', name: 'Fuhlsbüttel', region: null, latitude: 53.6333, longitude: 9.989 })).toBeUndefined()
+  })
+})
+
+describe('taking an entry out and putting it back (GH-4793)', () => {
+  const ids = (saved: ReturnType<typeof fresh>) => saved.places.value.map(place => place.id)
+
+  it('puts the entry back at the place it had, with the order and the default as they were', () => {
+    const saved = fresh()
+    saved.save(hamburg)
+    saved.save(toelz)
+    saved.save(town(1))
+    saved.setDefault(saved.places.value[1]!.id)
+    const before = { ids: ids(saved), list: kept() }
+    const removed = saved.remove(saved.places.value[1]!.id)!
+    expect(removed).toMatchObject({ index: 1, wasDefault: true })
+    expect(saved.defaultPlace.value?.name).toBe('Hamburg-Fuhlsbüttel')
+    expect(saved.restore(removed)).toBe('restored')
+    expect(ids(saved)).toEqual(before.ids)
+    expect(saved.defaultPlace.value?.name).toBe('Bad Tölz')
+    expect(kept()).toEqual(before.list)
+  })
+
+  it('puts the first entry back first: it is the default again without having been chosen', () => {
+    const saved = fresh()
+    saved.save(hamburg)
+    saved.save(toelz)
+    const removed = saved.remove(saved.places.value[0]!.id)!
+    expect(removed.wasDefault).toBe(false)
+    expect(saved.defaultPlace.value?.name).toBe('Bad Tölz')
+    saved.restore(removed)
+    expect(saved.places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz'])
+    expect(saved.defaultPlace.value?.name).toBe('Hamburg-Fuhlsbüttel')
+    expect(kept().default).toBeNull()
+  })
+
+  it('puts back only this entry: what changed meanwhile stays, and a default chosen since is not overridden', () => {
+    const saved = fresh()
+    saved.save(hamburg)
+    saved.save(toelz)
+    saved.save(town(1))
+    saved.setDefault(saved.places.value[2]!.id)
+    const removed = saved.remove(saved.places.value[2]!.id)!
+    saved.move(saved.places.value[1]!.id, -1)
+    saved.setDefault(saved.places.value[1]!.id)
+    saved.restore(removed)
+    expect(saved.places.value.map(place => place.name)).toEqual(['Bad Tölz', 'Hamburg-Fuhlsbüttel', 'Town 1'])
+    expect(saved.defaultPlace.value?.name).toBe('Hamburg-Fuhlsbüttel')
+  })
+
+  it('goes to the end where the list is shorter than the place it had', () => {
+    const saved = fresh()
+    saved.save(hamburg)
+    saved.save(toelz)
+    saved.save(town(1))
+    const removed = saved.remove(saved.places.value[2]!.id)!
+    saved.remove(saved.places.value[1]!.id)
+    saved.restore(removed)
+    expect(saved.places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Town 1'])
+  })
+
+  it('is refused where the list is full again, and where the entry is back already: nothing is dropped', () => {
+    const saved = fresh()
+    saved.save(hamburg)
+    const removed = saved.remove(saved.places.value[0]!.id)!
+    for (let index = 0; index < SAVED_PLACES_MAX; index++)
+      saved.save(town(index))
+    const before = ids(saved)
+    expect(saved.restore(removed)).toBe('full')
+    expect(ids(saved)).toEqual(before)
+    saved.remove(before[0]!)
+    expect(saved.restore(removed)).toBe('restored')
+    expect(saved.restore(removed)).toBe('exists')
+    expect(saved.places.value.filter(place => place.id === removed.entry.id)).toHaveLength(1)
+  })
+
+  it('says nothing was taken out for an entry that is not there', () => {
+    expect(fresh().remove('nobody')).toBeNull()
+  })
+
+  it('tells whether the browser kept the list: a window that stores nothing keeps the visit\'s', () => {
+    const saved = fresh()
+    saved.save(hamburg)
+    expect(saved.kept.value).toBe(true)
+    const refuse = () => {
+      throw new Error('blocked')
+    }
+    vi.stubGlobal('localStorage', { getItem: refuse, setItem: refuse, removeItem: refuse })
+    saved.save(toelz)
+    expect(saved.kept.value).toBe(false)
+    expect(saved.places.value).toHaveLength(2)
+    // and the undo works on the list of the visit
+    const removed = saved.remove(saved.places.value[0]!.id)!
+    expect(saved.restore(removed)).toBe('restored')
+    expect(saved.places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz'])
   })
 })
 
