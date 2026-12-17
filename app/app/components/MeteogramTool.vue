@@ -7,6 +7,7 @@ import type { RequestError } from '~/utils/request-error'
 import { nextTick } from 'vue'
 import Meteogram from '~/components/Meteogram.vue'
 import PlaceStations from '~/components/PlaceStations.vue'
+import SavePlace from '~/components/SavePlace.vue'
 import StationPicker from '~/components/StationPicker.vue'
 import UvPollenPanel from '~/components/UvPollenPanel.vue'
 import { formatRunTime } from '~/utils/format'
@@ -14,6 +15,7 @@ import { meteogramSnowQuery, meteogramUnitsKey, meteogramValuesQuery, MOSMIX_MET
 import { placeOfQuery, queryOfPlace } from '~/utils/place-link'
 import { NEAR_STATIONS_COUNT, stationForPlace, stationsNear } from '~/utils/place-stations'
 import { backendFailure, describeRequestError, failureOfError } from '~/utils/request-error'
+import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { snowStationIds } from '~/utils/snow-stations'
 import { zoneOfPosition } from '~/utils/station-zone'
 import { unitsOfAnswer } from '~/utils/units'
@@ -118,6 +120,11 @@ const stationsFailed = ref(false)
 const locateNearest = { provider: MOSMIX.provider, network: MOSMIX.network, parameters: `${MOSMIX.resolution}/${MOSMIX.dataset}` }
 
 const selectedStationsArray = computed(() => (selectedStation.value ? [selectedStation.value] : []))
+
+// What the Save control keeps (GH-4793): the place where the page shows one (the name beside the control is the place's, in the list under the station search), else the station of the forecast
+const MOSMIX_NETWORK = { provider: MOSMIX.provider, network: MOSMIX.network }
+const placeDraft = computed(() => place.value ? draftOfTown(place.value) : null)
+const stationDraft = computed(() => selectedStation.value ? draftOfStation(selectedStation.value, MOSMIX_NETWORK) : null)
 
 async function loadStations() {
   if (stations.value.length || stationsLoading.value)
@@ -520,8 +527,7 @@ watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([
             :loading="stationsLoading"
             :error="stationsFailed"
             :locate="locateNearest"
-            :network="{ provider: MOSMIX.provider, network: MOSMIX.network }"
-            :place="place"
+            :network="MOSMIX_NETWORK"
             places
             @update:selected="onPick"
             @update:place="onPlace"
@@ -537,7 +543,11 @@ watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([
             :selected-id="selectedStation?.station_id"
             :missing-station="stationMissing"
             @pick="onPickNear"
-          />
+          >
+            <template #actions>
+              <SavePlace :draft="placeDraft" />
+            </template>
+          </PlaceStations>
         </UCard>
       </template>
       <template #result>
@@ -559,10 +569,12 @@ watch([() => route.query.station, () => route.query.issue?.toString() ?? ''], ([
         <!-- Meteogram chart -->
         <UCard v-else-if="selectedStation && values.length > 0">
           <template #header>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <UIcon name="i-ph-cloud-sun" class="text-primary-600 dark:text-primary-500" />
-              <span class="text-lg font-bold">{{ selectedStation.name }}</span>
+              <span class="min-w-0 break-words text-lg font-bold">{{ selectedStation.name }}</span>
               <span class="text-gray-500 dark:text-gray-400 text-sm">({{ selectedStation.station_id }})</span>
+              <!-- where the page shows a place, that is what is kept, and its control is beside the place's name in the setup; one control at a time -->
+              <SavePlace v-if="!place" :draft="stationDraft" />
               <UButton
                 :to="`/widget?station=${selectedStation.station_id}`"
                 target="_blank"

@@ -2,12 +2,14 @@
 import type StripesChart from '~/components/StripesChart.vue'
 import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
+import SavePlace from '~/components/SavePlace.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
 import { formatNumber, formatSigned } from '~/utils/format'
 import { ghcnCountryName } from '~/utils/ghcn-country'
 import { GHCN_NETWORK } from '~/utils/map-tool'
 import { processingNote } from '~/utils/processing-note'
+import { draftOfStation } from '~/utils/saved-places'
 import { stripesMethodNote, stripesMirrorNote, stripesReferenceShort, stripesReferenceText, stripesSummaryParams, stripeYears } from '~/utils/stripes'
 import { isStripesDrawing, STRIPES_VIEW_QUERY, stripesViewFromQuery, stripesYearFromQuery } from '~/utils/stripes-model'
 import { MENU_SCALE } from '~/utils/stripes-option'
@@ -134,6 +136,15 @@ function plotTitle(data: StripesValuesResponse) {
   }
   return t('stripes.plotTitle', params)
 }
+/**
+ * The station of the stripes shown, for the Save control beside its name (GH-4793): the station of the answer, with the position and the region of the list's
+ * (the answer has neither), of the network the source says
+ */
+const shownStation = computed(() => {
+  const id = lastFetchedData.value?.series.station.station_id
+  const found = id ? stations.value.find(station => station.station_id === id) : undefined
+  return found ? draftOfStation(found, source.value === 'ghcn' ? GHCN_NETWORK : { provider: 'dwd', network: 'observation' }) : null
+})
 // the stripes' accessible name, their title
 const plotLabel = computed(() => lastFetchedData.value ? plotTitle(lastFetchedData.value) : undefined)
 
@@ -570,11 +581,16 @@ watch([
         <ToolPlaceholder v-if="!isLoading && !fetchError && !hasPlot" tool="stripes" />
         <UCard v-else>
           <template #header>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <UIcon name="i-ph-chart-bar" class="text-primary-600 dark:text-primary-500 shrink-0" />
               <h2 class="text-lg font-bold">
                 {{ t('stripes.visualizationTitle') }}
               </h2>
+              <!-- the station of the stripes shown, with the control that keeps it as a place (GH-4793) -->
+              <template v-if="hasPlot && shownStation">
+                <span class="min-w-0 break-words text-sm text-muted" data-testid="stripes-shown-station">{{ shownStation.name }}</span>
+                <SavePlace :draft="shownStation" class="ms-auto" />
+              </template>
             </div>
           </template>
 

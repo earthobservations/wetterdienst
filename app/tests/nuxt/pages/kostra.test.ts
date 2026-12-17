@@ -377,6 +377,61 @@ describe('choosing a point', () => {
   })
 })
 
+describe('the Save control (GH-4793)', () => {
+  const control = (wrapper: Wrapper) => byId(wrapper, 'save-place')
+  beforeEach(() => {
+    clearNuxtState('saved-places')
+    clearNuxtState('saved-places-kept')
+  })
+
+  it('is not there before a point is chosen', async () => {
+    const wrapper = await mountKostra()
+    expect(control(wrapper).exists()).toBe(false)
+  })
+
+  it('keeps the place that was searched for as a town with its own name and position, and says it is saved', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pick', { id: 'N1', name: 'Dresden', kind: 'city', region: 'Saxony, Germany', latitude: 51.0493286, longitude: 13.7381437 })
+    await shown(wrapper)
+    expect(control(wrapper).attributes('aria-label')).toBe('Save place: Dresden')
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'town', name: 'Dresden', origin: 'Dresden', region: 'Saxony, Germany', latitude: 51.0493, longitude: 13.7381 })
+    expect(control(wrapper).text()).toBe('Saved')
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: 'Saved: Dresden.' }))
+  })
+
+  it('keeps the station that was searched for as a station of DWD\'s observations', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pickStation', { station_id: '01971', name: 'Hamburg-Altona', region: 'Hamburg', latitude: 53.577, longitude: 9.903 })
+    await shown(wrapper)
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'Hamburg-Altona', station: { provider: 'dwd', network: 'observation', id: '01971' } })
+  })
+
+  it('is not offered for a point that has no name of its own: a click on the map, a link, the reader\'s own position', async () => {
+    const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
+    await shown(wrapper)
+    expect(control(wrapper).exists()).toBe(false)
+    await mapReady()
+    stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
+    await vi.waitFor(() => expect(queryOfRoute()).toMatchObject({ lat: '53.55', lon: '9.99' }))
+    expect(control(wrapper).exists()).toBe(false)
+    wrapper.findComponent(UseMyLocation).vm.$emit('position', { latitude: 50.73, longitude: 13.75 })
+    await vi.waitFor(() => expect(byId(wrapper, 'kostra-point').text()).toContain('Your position'))
+    expect(control(wrapper).exists()).toBe(false)
+  })
+
+  it('is gone with the name where another point is chosen after the place', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pick', { id: 'N1', name: 'Dresden', kind: 'city', region: null, latitude: 51.0493, longitude: 13.7381 })
+    await shown(wrapper)
+    expect(control(wrapper).exists()).toBe(true)
+    await mapReady()
+    stage.emit!('pick', { latitude: 53.55, longitude: 9.99, tolerance: 1, tap: 1, disc: 1 })
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(false))
+  })
+})
+
 describe('the link to the point', () => {
   const writes: string[] = []
   let clipboardFails = false

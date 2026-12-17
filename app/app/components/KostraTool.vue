@@ -9,10 +9,13 @@ import KostraTable from '~/components/KostraTable.vue'
 import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
 import PlaceField from '~/components/PlaceField.vue'
 import ProviderCredit from '~/components/ProviderCredit.vue'
+import SavePlace from '~/components/SavePlace.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
+import { PRECIPITATION_STATIONS } from '~/composables/useStationNameSearch'
 import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
+import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 
 // The Heavy-rainfall tool (GH-4500): DWD's design rainfall (KOSTRA-DWD) of a point in Germany, the rain of a duration that comes
 // back every N years, which drains and retention basins are sized with. The point is chosen by a place's name or the name of a DWD precipitation
@@ -72,6 +75,9 @@ const versionOptions = computed(() => KOSTRA_VERSIONS.map(value => ({
 type Source = 'link' | 'place' | 'station' | 'map' | 'position'
 const source = ref<Source>('link')
 const placeName = ref('')
+/** The place and the station that were chosen, as the search gave them: what the Save control keeps (GH-4793) */
+const placeFound = ref<PlaceMatch | null>(null)
+const stationFound = ref<NamedStation | null>(null)
 /** The DWD station that was chosen, for what the panel says of the point: its name and number */
 const stationChosen = ref<{ name: string, id: string } | null>(null)
 const positionStatus = ref('')
@@ -92,10 +98,14 @@ function setPoint(at: Point, from: Source) {
   source.value = from
   if (from !== 'position')
     positionStatus.value = ''
-  if (from !== 'place')
+  if (from !== 'place') {
     placeName.value = ''
-  if (from !== 'station')
+    placeFound.value = null
+  }
+  if (from !== 'station') {
     stationChosen.value = null
+    stationFound.value = null
+  }
   // replaced, not pushed: each point is not a page of the history, and the link always holds the one in view
   if (from === 'position') {
     // the position is in this page's memory and out of the link: a point the link held before is taken out of it
@@ -133,12 +143,14 @@ function onPlace(place: PlaceMatch) {
   const at = { latitude: place.latitude, longitude: place.longitude }
   setPoint(at, 'place')
   placeName.value = [place.name, place.region].filter(Boolean).join(', ')
+  placeFound.value = place
   moveTo(at)
 }
 function onStation(station: NamedStation) {
   const at = { latitude: station.latitude, longitude: station.longitude }
   setPoint(at, 'station')
   stationChosen.value = { name: [station.name ?? station.station_id, station.region].filter(Boolean).join(', '), id: station.station_id }
+  stationFound.value = station
   moveTo(at)
 }
 function onPosition(at: Point) {
@@ -183,6 +195,18 @@ watch(() => point.value ? `${point.value.latitude},${point.value.longitude}` : n
   linkStatus.value = ''
 })
 const table = computed(() => kostra.table.value)
+
+/**
+ * What the Save control keeps (GH-4793): the place or the station that named the point, as it was chosen. A point that was clicked on the map, one that a link
+ * brought and the reader's own position have no name of their own, and the position is never an entry: nothing is offered for them.
+ */
+const saveDraft = computed(() => {
+  if (source.value === 'place' && placeFound.value)
+    return draftOfTown(placeFound.value)
+  if (source.value === 'station' && stationFound.value)
+    return draftOfStation(stationFound.value, PRECIPITATION_STATIONS)
+  return null
+})
 const corners = computed(() => table.value?.cell.corners ?? null)
 const status = computed(() => kostra.status.value)
 
@@ -237,6 +261,7 @@ const pointSummary = computed(() => {
         <p v-if="point" class="kostra-point" role="status" data-testid="kostra-point">
           <span class="font-semibold">{{ t('kostra.pointLabel') }}{{ t('common.colon') }}</span> {{ pointSummary }}
         </p>
+        <SavePlace v-if="point" :draft="saveDraft" class="self-start" />
         <div v-if="point" class="flex flex-col items-start gap-1.5">
           <UButton type="button" color="neutral" variant="outline" size="sm" icon="i-ph-link" :label="t('kostra.copyLink')" data-testid="kostra-copy-link" @click="copyLink" />
           <p class="kostra-note empty:sr-only" role="status" data-testid="kostra-link-status">
