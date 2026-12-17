@@ -357,10 +357,10 @@ what the answer is missing:
   `position-unplaced` (a station whose position the source writes where no swap of latitude and
   longitude puts it in the network's country, listed with a null position: `eaufrance/hubeau`; the
   answer has it when the station is in it, selected by `stations`, `name` or `all`, or when a
-  search by place, a `rank`, a `distance` or a bounding box, or an estimate by `interpolate` or
-  `summarize`, had to leave it out, which is every search by place of a resolution that lists it;
-  for a `timestamp`, the whole list and a search by place tell it, in a listing, in the values and in
-  an estimate, only if the station has a record in the window),
+  search by place, a `rank`, a `distance` or a bounding box, had to leave it out, which is every
+  search by place of a resolution that lists it; for a `timestamp`, the whole list and a search by
+  place tell it, in a listing and in the values, only if the station has a record in the window;
+  an `interpolate` or `summarize` of the parameters of such a network is answered before the list is read),
   `positions-unavailable` (a search by place, a `rank`, a `distance` or a bounding box, or an estimate by
   `interpolate` or `summarize` by a point, on a network whose source gives its stations no position, which is
   `dwd/pollen`, or for a dataset of one that gives them none, `dwd/derived`'s `monthly/climate_correction_factor`: the
@@ -429,9 +429,11 @@ what the answer is missing:
   of a dataset with the same distance, whose `parameter` is `resolution/dataset` then; not told where stations are in
   reach and hold nothing for the window, nor where `positions-unavailable` says the stations have no position, see
   [Interpolation](interpolation.md#when-the-answer-is-empty-or-null)),
-  `parameter-not-estimated` (`interpolate` or `summarize`: a parameter asked for is not one an estimate covers, such as
-  `precipitation_form`, so it is left out of the answer, which is empty where every parameter asked for is one; one
-  warning for the request names every such parameter, a dataset asked for whole included; ask `stations`, then `values`,
+  `parameter-not-estimated` (`interpolate` or `summarize`: a parameter asked for is not one that estimate covers, each
+  has its own list, so `precipitation_form` is left out of an interpolation and answered by a summary; the answer is
+  empty where every parameter asked for is left out, and given before a station is ranked, so no row or station limit
+  refuses it; one warning for the request names every such parameter, a dataset asked for whole included; ask
+  `stations`, then `values`, or `summarize` where the warning says it answers,
   see [Interpolation](interpolation.md#when-the-answer-is-empty-or-null)),
   `point-not-surrounded` (`interpolate`: a parameter's stations gave values, and no four of them surround the point, so
   its rows are null; the message says how many stations gave a value within the distance, how near the nearest is, the

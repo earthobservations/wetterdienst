@@ -425,7 +425,9 @@ def test_interpolation_behaviour_derives_from_parameter_table() -> None:
     shorter_radius = {
         name for name, distance in default_distances.items() if distance == _STATION_DISTANCE_HETEROGENEOUS
     }
-    assert shorter_radius == {p.name for p in PARAMETER_TABLE if p.interpolation == "heterogeneous"}
+    # the radius is that of the class the table gives a quantity, whether a blend or the nearest value answers it
+    assert shorter_radius == {p.name for p in PARAMETER_TABLE if p.correlation == "heterogeneous"}
+    assert set(TimeseriesRequest.summarizable_parameters) == {p.name for p in PARAMETER_TABLE if p.correlation}
 
 
 def test_parameter_table_zero_inflated_parameters_are_interpolated() -> None:

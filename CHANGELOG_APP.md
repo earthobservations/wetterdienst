@@ -76,6 +76,10 @@ Types of changes:
   until the new ones arrive, greyed out, are not counted as results, and neither Enter nor a click
   takes them: press Enter again once the new ones are there. In Forecast's station list a station
   that matches the new text can still be chosen meanwhile. (GH-4775)
+- `[Explorer, History]` The address keeps the stations of a shared link until the station list has
+  arrived, so a reload or a copy of the address in that moment no longer loses them. Explorer
+  writes the stations in every mode (Interpolation and Summary too), so a reload in another mode
+  and a switch back to Station restores them. (GH-4790)
 - `[Explorer]` Switching the mode (Station, Interpolation, Summary) now writes it to the address,
   so a reload or a shared link shows the mode on screen, not the one the page was opened at.
   (GH-4774)
