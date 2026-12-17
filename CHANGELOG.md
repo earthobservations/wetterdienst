@@ -33,6 +33,11 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `dwd/mosmix` `e_ppp` is `error_absolute_pressure_air_sea_level`, no longer
+  `error_absolute_pressure_air_site`: it is the error of `PPPP` (`pressure_air_sea_level`), the only
+  pressure MOSMIX has. The values are unchanged; the old name is refused with the new one named,
+  and the results carry the new name. Use the new name to request, filter and key the result
+  (GH-4772)
 - **Breaking**: `imgw/meteorology` lists Międzybrodzie Żywieckie (249191050) at its place, 49.77
   north and 19.22 east, where it was 19.22 north and 49.77 east, a point in Saudi Arabia: IMGW's
   `kody_stacji.csv` gives its latitude and longitude the wrong way round, so a search by place
