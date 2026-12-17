@@ -2044,9 +2044,6 @@
       "years": "Shared years"
     },
     "download": "Download as CSV",
-    "copyLink": "Copy link",
-    "linkCopied": "Link copied",
-    "linkNotCopied": "The link could not be copied",
     "openInCompare": "Open in Compare",
     "compareWith": "Compare with another station",
     "creditNote": "The monthly values are DWD's own; the figures are made by wetterdienst.",

@@ -2051,9 +2051,6 @@
       "years": "Années communes"
     },
     "download": "Télécharger en CSV",
-    "copyLink": "Copier le lien",
-    "linkCopied": "Lien copié",
-    "linkNotCopied": "Le lien n'a pas pu être copié",
     "openInCompare": "Ouvrir dans la comparaison",
     "compareWith": "Comparer avec une autre station",
     "creditNote": "Les valeurs mensuelles sont celles du DWD ; les chiffres sont établis par wetterdienst.",

@@ -1,0 +1,342 @@
+[WebServer] npm warn Unknown env config "manage-package-manager-versions". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+[WebServer] 
+[WebServer]  WARN  [docs] usage/station_ids.md: {autodoc2-object} wetterdienst.core.station_search.find_stations_by_id has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.aemet.observation.api.AemetObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.chmi.observation.api.ChmiObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dmi.observation.api.DmiObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.alerts.api.DwdWeatherAlertRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.storm_cells.api.DwdStormCellsRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.kostra.api.DwdKostraRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.derived.api.DwdDerivedRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.dmo.api.DwdDmoRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.mosmix.api.DwdMosmixRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.observation.api.DwdObservationRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.phenology.api.DwdPhenologyRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.poi.api.DwdPoiRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.radar.api.DwdRadarValues has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.road.api.DwdRoadRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.swsmos.api.DwdSwsmosRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.pollen.api.DwdPollenRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.dwd.uvi.api.DwdUviRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.ea.hydrology.api.EAHydrologyRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.eaufrance.hubeau.api.HubeauRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.eccc.observation.api.EcccObservationRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.fmi.observation.api.FmiObservationRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.geosphere.observation.api.GeosphereObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.imgw.hydrology.api.ImgwHydrologyRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.imgw.meteorology.api.ImgwMeteorologyRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.ipma.observation.api.IpmaObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.knmi.observation.api.KnmiObservationRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.lhmt.observation.api.LhmtObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.meteofrance.synop.api.MeteoFranceSynopRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.meteofrance.observation.api.MeteoFranceObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.meteoswiss.observation.api.MeteoswissObservationRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.metno.frost.api.MetnoFrostRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.metoffice.observation.api.MetOfficeObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.noaa.ghcn.api.NoaaGhcnRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.nws.observation.api.NwsObservationRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.rmi.observation.api.RmiObservationRequest has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.smhi.observation.api.SmhiObservationRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/api.md: {autodoc2-object} wetterdienst.provider.wsv.pegel.api.WsvPegelRequest has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/machinery.md: {autodoc2-object} wetterdienst.provider.dwd.mosmix.access.KMLReader has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.core.interpolate has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.core.station_search has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.model.request has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.model.values has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.model.result has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.model.metadata has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.io.export has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.io.charts has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.settings has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.options has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.util.geo has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] library/core.md: {autodoc2-object} wetterdienst.util.network has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] usage/warnings.md: {warning-codes} has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] data/parameters.md: {aggregation-definitions} has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] data/parameters.md: {timestamp-position-definitions} has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] data/parameters.md: {parameter-glossary} has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] data/provider/licenses.md: {provider-licenses} has no generated page
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  [docs] data/provider/dwd/mosmix/elements/index.md: {mosmix-elements} has no generated page
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [docs] 212 pages converted, 57 problems, no generated pages (uv run poe docs:generate)
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  [NUXT_B8014] Module docs was slow to set up, taking 5943.99ms.
+[WebServer] ╰▶ fix: Defer expensive operations to a later hook (e.g. build:before) to reduce startup time.
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  Duplicated imports "styleOf", the one from "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/storm-cells.ts" has been ignored and "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/warnings.ts" is used
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  Duplicated imports "MAX_WIDTH", the one from "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/meteogram-svg.ts" has been ignored and "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/stripes-svg.ts" is used
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  Duplicated imports "MIN_WIDTH", the one from "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/meteogram-svg.ts" has been ignored and "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/stripes-svg.ts" is used
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  Duplicated imports "DEFAULT_WIDTH", the one from "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/meteogram-svg.ts" has been ignored and "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/stripes-svg.ts" is used
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  Duplicated imports "panWindow", the one from "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/meteogram-geometry.ts" has been ignored and "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/stripes-model.ts" is used
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  Duplicated imports "zoomWindow", the one from "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/meteogram-geometry.ts" has been ignored and "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/stripes-model.ts" is used
+[WebServer] 
+
+[WebServer] 
+[WebServer]  WARN  Duplicated imports "clampWindow", the one from "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/meteogram-geometry.ts" has been ignored and "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/stripes-model.ts" is used
+[WebServer] 
+[WebServer] 
+[WebServer]  WARN  Duplicated imports "CoastalWater", the one from "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/coastal-waters-build.ts" has been ignored and "/Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/app/utils/coastal-waters.ts" is used
+[WebServer] 
+
+
+Running 52 tests using 5 workers
+
+[1/52] [chrome] › tests/e2e/compare.spec.ts:100:3 › the comparison of two stations › takes a place for the station nearest to it, and names the station, its distance and its height
+[2/52] [chrome] › tests/e2e/compare.spec.ts:76:3 › the comparison of two stations › shows the table view in place of the charts, and keeps it in the link
+[3/52] [chrome] › tests/e2e/compare.spec.ts:16:3 › the comparison of two stations › shows the climate summary of a link, with what is compared above it and no request that is not mocked
+[4/52] [chrome] › tests/e2e/compare.spec.ts:58:3 › the comparison of two stations › saves the figures with what was compared, the years and the credit as comment lines
+[5/52] [chrome] › tests/e2e/compare.spec.ts:92:3 › the comparison of two stations › says what is missing for a station with a short record: dashes with the reason, not a number
+[6/52] [chrome] › tests/e2e/compare.spec.ts:120:3 › the comparison of two stations › is the same place for a link that has the place in it, without asking the search of places
+[7/52] [chrome] › tests/e2e/compare.spec.ts:129:3 › the comparison of two stations › fits 320 px with no sideways scroll, and its table and charts are in the page
+[8/52] [chrome] › tests/e2e/compare.spec.ts:138:3 › the comparison of two stations › is operated by the keyboard: the view switch takes the arrow keys, and Swap is a button
+[9/52] [chrome] › tests/e2e/compare.spec.ts:152:3 › the comparison of two stations › is linked from the stripes of a DWD station, with the station as the first side
+[10/52] [chrome] › tests/e2e/compare.spec.ts:161:3 › the comparison of two stations › is linked from the explorer for two to four stations of DWD, the first two being the sides
+[11/52] [chrome] › tests/e2e/compare.spec.ts:179:3 › fits the result at 320 px in de
+[12/52] [chrome] › tests/e2e/compare.spec.ts:179:3 › fits the result at 320 px in de-hh
+[13/52] [chrome] › tests/e2e/compare.spec.ts:179:3 › fits the result at 320 px in lb
+[14/52] [chrome] › tests/e2e/compare.spec.ts:179:3 › fits the result at 320 px in pl
+[15/52] [chrome] › tests/e2e/compare.spec.ts:179:3 › fits the result at 320 px in cs
+[16/52] [chrome] › tests/e2e/compare.spec.ts:179:3 › fits the result at 320 px in fr
+[17/52] [chrome] › tests/e2e/compare.spec.ts:179:3 › fits the result at 320 px in nl
+[18/52] [chrome] › tests/e2e/share.spec.ts:38:3 › on a wide screen › copies the address of the Explorer as it is, and says so
+[19/52] [chrome] › tests/e2e/share.spec.ts:57:5 › on a wide screen › /explorer: is in the head, right of the title, as in every tool whose view the address holds
+[20/52] [chrome] › tests/e2e/share.spec.ts:57:5 › on a wide screen › /meteogram: is in the head, right of the title, as in every tool whose view the address holds
+[21/52] [chrome] › tests/e2e/share.spec.ts:57:5 › on a wide screen › /stripes: is in the head, right of the title, as in every tool whose view the address holds
+[22/52] [chrome] › tests/e2e/share.spec.ts:57:5 › on a wide screen › /history: is in the head, right of the title, as in every tool whose view the address holds
+[23/52] [chrome] › tests/e2e/share.spec.ts:57:5 › on a wide screen › /map: is in the head, right of the title, as in every tool whose view the address holds
+[24/52] [chrome] › tests/e2e/share.spec.ts:57:5 › on a wide screen › /kostra: is in the head, right of the title, as in every tool whose view the address holds
+  1) [chrome] › tests/e2e/compare.spec.ts:152:3 › the comparison of two stations › is linked from the stripes of a DWD station, with the station as the first side 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Target page, context or browser has been closed
+
+      153 |     await mockBackend(page, baseURL!)
+      154 |     await page.goto('/stripes?kind=temperature&station=00011')
+    > 155 |     await page.getByRole('button', { name: 'Show', exact: true }).click()
+          |                                                                   ^
+      156 |     const link = page.getByTestId('stripes-open-compare')
+      157 |     await expect(link).toBeVisible({ timeout: 30_000 })
+      158 |     await expect(link).toHaveAttribute('href', '/compare?side=dwd/observation/00011')
+        at /Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/tests/e2e/compare.spec.ts:155:67
+
+    Error Context: test-results/compare-the-comparison-of--36768-e-station-as-the-first-side-chrome/error-context.md
+
+
+[25/52] [chrome] › tests/e2e/share.spec.ts:68:5 › on a wide screen › /query: has none
+  2) [chrome] › tests/e2e/compare.spec.ts:161:3 › the comparison of two stations › is linked from the explorer for two to four stations of DWD, the first two being the sides 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: expect(locator).toHaveAttribute(expected) failed
+
+    Locator:  getByTestId('explorer-open-compare')
+    Expected: "/compare?side=dwd/observation/00011&side=dwd/observation/00044"
+    Received: ""
+
+
+      164 |     await page.goto(explorer('00011,00044,00071'))
+      165 |     const link = page.getByTestId('explorer-open-compare')
+    > 166 |     await expect(link).toHaveAttribute('href', '/compare?side=dwd/observation/00011&side=dwd/observation/00044')
+          |                        ^
+      167 |     // one station is nothing to compare with, five are more than the page's four
+      168 |     await page.goto(explorer('00011'))
+      169 |     await expect(page.getByText('Donaueschingen').first()).toBeVisible()
+        at /Users/benjamin/DEV/earth_observations/sources/wetterdienst/.claude/worktrees/agent-a78312ad6dfc22886/app/tests/e2e/compare.spec.ts:166:24
+
+    Error Context: test-results/compare-the-comparison-of--09156-e-first-two-being-the-sides-chrome/error-context.md
+
+
+[26/52] [chrome] › tests/e2e/share.spec.ts:102:3 › on a wide screen › offers the picture of the stripes only when there are stripes: not with no station chosen
+[27/52] [chrome] › tests/e2e/share.spec.ts:68:5 › on a wide screen › /radar: has none
+[28/52] [chrome] › tests/e2e/share.spec.ts:74:3 › on a wide screen › gives the climate stripes' link or their picture from a list, by the keyboard, and the focus comes back
+[29/52] [chrome] › tests/e2e/share.spec.ts:110:3 › on a wide screen › offers the picture of the forecast once the forecast is loaded, and its address is the station's
+[30/52] [chrome] › tests/e2e/share.spec.ts:122:3 › on a wide screen › puts the share sheet of a browser that has one in the list, after the link, with the link as it is
+[31/52] [chrome] › tests/e2e/share.spec.ts:142:3 › on a wide screen › the Heavy rainfall's link has the point, which the address does not have for a position, and says it holds the position
+[32/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 390 px screen in en › /explorer: is an icon of 44 px beside the ⓘ, in the row of the title
+[33/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 390 px screen in en › /meteogram: is an icon of 44 px beside the ⓘ, in the row of the title
+[34/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 390 px screen in en › /stripes: is an icon of 44 px beside the ⓘ, in the row of the title
+[35/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 390 px screen in en › /history: is an icon of 44 px beside the ⓘ, in the row of the title
+[36/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 390 px screen in en › /map: is an icon of 44 px beside the ⓘ, in the row of the title
+[37/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 390 px screen in en › /kostra: is an icon of 44 px beside the ⓘ, in the row of the title
+[38/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in de › /explorer: is an icon of 44 px beside the ⓘ, in the row of the title
+[39/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in de › /meteogram: is an icon of 44 px beside the ⓘ, in the row of the title
+[40/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in de › /stripes: is an icon of 44 px beside the ⓘ, in the row of the title
+[41/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in de › /history: is an icon of 44 px beside the ⓘ, in the row of the title
+[42/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in de › /map: is an icon of 44 px beside the ⓘ, in the row of the title
+[43/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in de › /kostra: is an icon of 44 px beside the ⓘ, in the row of the title
+[44/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in lb › /explorer: is an icon of 44 px beside the ⓘ, in the row of the title
+[45/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in lb › /meteogram: is an icon of 44 px beside the ⓘ, in the row of the title
+[46/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in lb › /stripes: is an icon of 44 px beside the ⓘ, in the row of the title
+[47/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in lb › /history: is an icon of 44 px beside the ⓘ, in the row of the title
+[48/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in lb › /map: is an icon of 44 px beside the ⓘ, in the row of the title
+[49/52] [chrome] › tests/e2e/share.spec.ts:161:7 › on a 320 px screen in lb › /kostra: is an icon of 44 px beside the ⓘ, in the row of the title
+[50/52] [chrome] › tests/e2e/share.spec.ts:186:3 › on a phone, which has a share sheet and a finger › opens the sheet with the link, with one tap, for a tool with no picture
+[51/52] [chrome] › tests/e2e/share.spec.ts:212:5 › the comparison › on a wide screen › has the Share control in the head, which copies the address with its sides, and no button of its own for it
+[52/52] [chrome] › tests/e2e/share.spec.ts:233:5 › the comparison › on a 320 px screen in de › has the icon in the row of the title, though there is no ⓘ, and does not scroll sideways
+  2 failed
+    [chrome] › tests/e2e/compare.spec.ts:152:3 › the comparison of two stations › is linked from the stripes of a DWD station, with the station as the first side 
+    [chrome] › tests/e2e/compare.spec.ts:161:3 › the comparison of two stations › is linked from the explorer for two to four stations of DWD, the first two being the sides 
+  50 passed (3.0m)

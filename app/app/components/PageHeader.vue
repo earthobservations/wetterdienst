@@ -88,11 +88,12 @@ if (import.meta.client) {
             </slot>
           </p>
           <!-- the ⓘ stands beside the title, in the row of its first line (GH-4227) -->
-          <div v-if="phone && hasAbout" class="page-title-row">
+          <div v-if="phone && (hasAbout || share)" class="page-title-row">
             <h1 class="page-title">
               {{ title }}
             </h1>
             <UButton
+              v-if="hasAbout"
               ref="infoButton"
               icon="i-ph-info"
               color="neutral"

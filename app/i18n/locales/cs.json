@@ -2051,9 +2051,6 @@
       "years": "Společné roky"
     },
     "download": "Stáhnout jako CSV",
-    "copyLink": "Kopírovat odkaz",
-    "linkCopied": "Odkaz zkopírován",
-    "linkNotCopied": "Odkaz se nepodařilo zkopírovat",
     "openInCompare": "Otevřít v Porovnání",
     "compareWith": "Porovnat s jinou stanicí",
     "creditNote": "Měsíční hodnoty jsou hodnoty DWD; čísla vytváří wetterdienst.",

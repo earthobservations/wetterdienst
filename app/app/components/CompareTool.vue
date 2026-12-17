@@ -30,7 +30,6 @@ const formatLanguage = useFormatLanguage()
 const creditLine = useCreditLine()
 const route = useRoute()
 const router = useRouter()
-const toast = useToast()
 
 const MAX_YEAR = new Date().getUTCFullYear()
 
@@ -415,19 +414,6 @@ function downloadCsv() {
     downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), compareFilename(current.sides, current.period, 'csv'))
 }
 
-const linkStatus = ref('')
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(`${window.location.origin}${router.resolve({ path: route.path, query: queryOfCompareLink(linkOf()) }).href}`)
-    linkStatus.value = t('compare.linkCopied')
-    toast.add({ title: linkStatus.value, color: 'success' })
-  }
-  catch {
-    linkStatus.value = t('compare.linkNotCopied')
-    toast.add({ title: linkStatus.value, color: 'error' })
-  }
-}
-
 /** What the empty result says: which side to choose, or why two chosen sides give no comparison (the list failed, a station is not in it) */
 const emptyText = computed(() => {
   const chosen = sides.value.map(side => side.id !== null)
@@ -719,11 +705,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
 
               <div class="flex flex-wrap gap-2">
                 <UButton :label="t('compare.download')" icon="i-ph-download-simple" color="primary" variant="outline" data-testid="compare-download" @click="downloadCsv" />
-                <UButton :label="t('compare.copyLink')" icon="i-ph-link" color="neutral" variant="outline" data-testid="compare-copy-link" @click="copyLink" />
               </div>
-              <p class="sr-only" role="status" aria-live="polite">
-                {{ linkStatus }}
-              </p>
             </template>
           </template>
         </UCard>

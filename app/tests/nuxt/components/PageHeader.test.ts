@@ -219,6 +219,20 @@ describe('the ⓘ of the page header on a phone', () => {
   })
 
   // GH-4786: the Share control is an icon in the row of the title, beside the ⓘ, and the page has no row of actions for it
+  it('has the Share control as an icon in the row of the title where the page has no ⓘ (no About), and no row of actions', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const wrapper = await mountSuspended(PageHeader, { props: { title: 'Compare', share: true }, attachTo: host })
+    onTestFinished(() => {
+      wrapper.unmount()
+      host.remove()
+    })
+    const row = wrapper.get('.page-title-row')
+    expect([...row.element.querySelectorAll('button')].map(button => button.dataset.testid)).toEqual(['share-button'])
+    expect(row.get('h1').text()).toBe('Compare')
+    expect(wrapper.find('div[data-print="hide"]').exists()).toBe(false)
+  })
+
   it('has the Share control as an icon beside the ⓘ, with no row of actions of its own', async () => {
     const host = document.createElement('div')
     document.body.append(host)

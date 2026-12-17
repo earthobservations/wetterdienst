@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { copiedText, stubClipboard } from './clipboard'
 import { gotoWaitsForHydration } from './hydration'
 
 // The Share control of the tools (GH-4786): in the head of each tool beside About, it copies the link of the view as the address of the page holds it,
@@ -24,12 +25,12 @@ async function open(page: Page, baseURL: string, path: string, language = 'en') 
 /** The words of a toast (its visible title or description: the announcer's copy of them is hidden) */
 const toastText = (page: Page, text: string) => page.locator('[data-slot="title"], [data-slot="description"]').filter({ hasText: text })
 
-const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
+const clipboard = copiedText
 
 test.describe('on a wide screen', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
-  test.beforeEach(async ({ context, page, baseURL }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! })
+  test.beforeEach(async ({ page }) => {
+    await stubClipboard(page)
     // Chrome on a desktop has a share sheet (`navigator.share`), Firefox has none: the tests that do not name it are those of a browser without
     await page.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }))
   })
@@ -139,7 +140,7 @@ test.describe('on a wide screen', () => {
   })
 
   test('the Heavy rainfall\'s link has the point, which the address does not have for a position, and says it holds the position', async ({ page, baseURL, context }) => {
-    await context.grantPermissions(['geolocation', 'clipboard-read', 'clipboard-write'], { origin: baseURL! })
+    await context.grantPermissions(['geolocation'], { origin: baseURL! })
     await context.setGeolocation({ latitude: 50.7313, longitude: 13.7516 })
     await open(page, baseURL!, '/kostra')
     await page.getByTestId('use-my-location-button').click()
@@ -179,6 +180,8 @@ for (const [language, width] of [['en', 390], ['de', 320], ['lb', 320]] as const
 
 test.describe('on a phone, which has a share sheet and a finger', () => {
   test.use({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true })
+  // Firefox has no `isMobile`, and so no coarse pointer to make a context with
+  test.skip(({ browserName }) => browserName === 'firefox', 'a context of a phone needs isMobile, which Firefox does not have')
 
   test('opens the sheet with the link, with one tap, for a tool with no picture', async ({ page, baseURL }) => {
     await page.addInitScript(() => {
@@ -196,5 +199,47 @@ test.describe('on a phone, which has a share sheet and a finger', () => {
     await expect(share).not.toHaveAttribute('aria-haspopup', 'menu')
     await share.tap()
     await expect.poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([{ title: await page.title(), url: page.url() }])
+  })
+})
+
+// the comparison (GH-4826) has no About and no picture of its own: Share is its one control in the head, in the place of the "Copy link" button it had
+const COMPARE = '/compare?side=dwd/observation/03379&side=dwd/observation/01975'
+
+test.describe('the comparison', () => {
+  test.describe('on a wide screen', () => {
+    test.use({ viewport: { width: 1280, height: 900 } })
+
+    test('has the Share control in the head, which copies the address with its sides, and no button of its own for it', async ({ page, baseURL }) => {
+      await stubClipboard(page)
+      await page.addInitScript(() => Object.defineProperty(navigator, 'share', { configurable: true, value: undefined }))
+      await open(page, baseURL!, COMPARE)
+      await expect(page.getByTestId('compare-copy-link')).toHaveCount(0)
+      const share = page.getByTestId('share-button')
+      await expect(share).toBeVisible()
+      const [shareBox, titleBox] = [await share.boundingBox(), await page.getByRole('heading', { level: 1 }).boundingBox()]
+      expect(shareBox!.x).toBeGreaterThan(titleBox!.x + titleBox!.width - 1)
+      await share.click()
+      await expect(toastText(page, en.share.linkCopied)).toBeVisible()
+      const link = new URL(await copiedText(page))
+      expect(link.pathname).toBe('/compare')
+      expect(link.searchParams.getAll('side')).toEqual(['dwd/observation/03379', 'dwd/observation/01975'])
+      expect(link.href).toBe(new URL(page.url()).href)
+    })
+  })
+
+  test.describe('on a 320 px screen in de', () => {
+    test.use({ viewport: { width: 320, height: 800 }, hasTouch: true })
+
+    test('has the icon in the row of the title, though there is no ⓘ, and does not scroll sideways', async ({ page, baseURL }) => {
+      await open(page, baseURL!, COMPARE, 'de')
+      const share = page.getByTestId('share-button')
+      await expect(share).toBeVisible()
+      await expect(share).toHaveAccessibleName(locale('de').share.button)
+      const [shareBox, titleBox] = [await share.boundingBox(), await page.getByRole('heading', { level: 1 }).boundingBox()]
+      expect(shareBox!.width).toBeGreaterThanOrEqual(44)
+      expect(titleBox!.y).toBeLessThan(shareBox!.y + shareBox!.height)
+      expect(shareBox!.x + shareBox!.width).toBeLessThanOrEqual(320)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    })
   })
 })
