@@ -58,6 +58,11 @@ const period = computed(() => {
   const length = to - from + 1
   return from >= 1800 && to <= MAX_YEAR && length >= MIN_SHARED_YEARS && length <= MAX_PERIOD_YEARS ? { from, to } : null
 })
+/** The years of the fields once they have rested: each step of a spinner is a valid period, and each is a request of two stations' seven parameters */
+const askedPeriod = ref(period.value)
+watchDebounced(period, (now) => {
+  askedPeriod.value = now
+}, { debounce: 400 })
 const isStandardPeriod = computed(() => firstYear.value === DEFAULT_PERIOD.from && lastYear.value === DEFAULT_PERIOD.to)
 function resetPeriod() {
   firstYear.value = DEFAULT_PERIOD.from
@@ -161,11 +166,6 @@ const failure = ref('')
 const answers = new Map<string, CompareRecords>()
 let generation = 0
 
-/** The years of the fields once they have rested: each step of a spinner is a valid period, and each is a request of two stations' seven parameters */
-const askedPeriod = ref(period.value)
-watchDebounced(period, (now) => {
-  askedPeriod.value = now
-}, { debounce: 400 })
 const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...asked.value].sort().join(',')}|${askedPeriod.value.from}/${askedPeriod.value.to}` : null)
 /** The years the records in hand were read for: the roll-up is made over them, not over what the fields say now */
 const loadedPeriod = ref<{ from: number, to: number } | null>(null)
