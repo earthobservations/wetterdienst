@@ -34,7 +34,7 @@ function internalLinks(html: string): string[] {
 /** Where a link may lead with no prefix of a language, in the pages that have one: the documentation (English), the widget, the server's own routes and files */
 const NEVER_PREFIXED = /^\/(?:docs(?:[/?#]|$)|widget(?:[/?#]|$)|api\/|mcp(?:[/?#]|$)|openapi\.json|third-party-licenses\.txt|stripes\.svg|meteogram\.svg|warnings\.svg|llms)/
 
-const PAGES = ['/about', '/methods', '/glossary', '/measurement', '/support', '/impressum', '/datenschutz', '/api', '/explorer', '/meteogram', '/stripes', '/map', '/radar', '/kostra', '/history', '/query']
+const PAGES = ['/about', '/methods', '/glossary', '/measurement', '/support', '/impressum', '/datenschutz', '/api', '/explorer', '/meteogram', '/stripes', '/compare', '/map', '/radar', '/kostra', '/history', '/query']
 
 test.describe('what the server sends', () => {
   test('is the language of the URL, in every language, whatever the request asks for', async ({ request }) => {

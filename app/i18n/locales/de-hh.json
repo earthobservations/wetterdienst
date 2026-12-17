@@ -312,7 +312,8 @@
       "map": "Een Kaart vun de Stationen vun den Düütschen Wedderdeenst: Söök di een Station oder een Punkt ut un kiek Utsicht, Klimastrepen un Meetweerten dorto an.",
       "radar": "Dat Regenradar vun den DWD över Düütschland as Loop vun de leetsten twee Stünnen mit de Utsicht för de neegsten twee un de Dunnerwedder-Zellen dorop.",
       "kostra": "De Bemeetnisregen (KOSTRA) vun den DWD för jeden Punkt in Düütschland: wo veel Regen in 5 Minuten bit 7 Daag fallt un wo faken, as Tabell un as Kurven, in mm oder l/(s·ha).",
-      "query": "SQL över de Wedderdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Datumsangaven, un se löppt in dien Browser op de Reegen, de de Server schickt."
+      "query": "SQL över de Wedderdaten vun vele Anbeders: Nööm in een Afraag de Stationen, Parameter un Datumsangaven, un se löppt in dien Browser op de Reegen, de de Server schickt.",
+      "compare": "Vergliek twee Stationen oder Oorten vun den Düütschen Wedderdeenst blangenanner: Temperatur, Nedderslag, Sünnschien, Frost- un Summerdaag över de Johren, de beide hebbt."
     }
   },
   "values": {
@@ -1946,5 +1947,131 @@
         "caption": "Dat Meteorologische Observatorium op den Hohenpeißenberg in Bayern, dat siene Beobachtungen 1781 anfangt."
       }
     }
+  },
+  "compare": {
+    "title": "Vergliek",
+    "subtitle": "Twee Stationen oder Oorten blangenanner: en Klimaöverblick över de Johren, de beide hebbt.",
+    "navLabel": "Vergliek",
+    "sidesTitle": "Twee Stationen oder Oorten",
+    "sideHeading": "Siet {letter}",
+    "pickerLabel": "Station oder Oort vun Siet {letter}",
+    "swap": "A un B tuschen",
+    "yearsTitle": "Johren",
+    "firstYear": "Eerste Johr",
+    "lastYear": "Letzt Johr",
+    "yearsHint": "Mindestens {min} un hööchstens {max} Johren. Standard is de Klimanorm 1991–2020.",
+    "yearsInvalid": "Geev twee Johren in, de {min} bit {max} Johren ümfaat, dat letzte nich na dit Johr.",
+    "reset": "Standardjohren",
+    "emptyTitle": "Söök twee Sieden ut",
+    "empty": "Söök en Station oder en Oort för Siet A un för Siet B ut, dat du se blangenanner sühst.",
+    "needSecond": "Söök ok Siet {letter} ut.",
+    "noStationAtAll": "Bi {place} is keen Station mit Maandweerten funnen worrn.",
+    "stationsFailed": "De Stationen mit Maandweerten leten sik nich laden.",
+    "unknownStation": "Station {id} hört nich to de DWD-Stationen, de baide, den Maand-Klimaöverblick un de Maand-Klimaindizes (Frost- un Sommerdaag), hebbt, un lett sik hier nich vergliken.",
+    "noStationNear": "Keen Station mit Maandweerten liggt binnen {reach} km vun {place}. De neegste, {station}, is {distance} weg: Söök se ünnen ut oder en annern Oort.",
+    "loading": "De Stationen warrt vergleken …",
+    "loadFailed": "De Vergliek leet sik nich laden",
+    "notRead": "De DWD hett för {stations} to lang bruukt. Versöök dat noch eenmal.",
+    "noValues": "{letter} ({station}) hett in disse Johren keen Maandweerten.",
+    "announceDone": "Vergliek laadt. Johren, de beide hebbt: {shared} vun {years}.",
+    "announceNoFigures": "Vergliek laadt. To weinig gemeensame Johren för en Tall: {shared} vun {years}.",
+    "resultTitle": "Klimaöverblick",
+    "viewLabel": "Ansicht",
+    "view": {
+      "summary": "Överblick",
+      "table": "Tabell"
+    },
+    "measure": {
+      "temperatureMean": "Luchttemperatur",
+      "temperatureMax": "Daags-Maximum",
+      "temperatureMin": "Daags-Minimum",
+      "precipitation": "Nedderslag",
+      "sunshine": "Sünnschien-Duer",
+      "frostDays": "Frostdaag",
+      "summerDays": "Sommerdaag"
+    },
+    "basis": {
+      "yearMean": "Dörchschnitt vun dat Johr",
+      "yearSum": "Summ vun dat Johr",
+      "monthMean": "Dörchschnitt vun den Maand",
+      "monthSum": "Summ vun den Maand"
+    },
+    "unit": {
+      "days": "Daag"
+    },
+    "table": {
+      "caption": "Klimaöverblick vun {a} un {b} över de Johren, de beide hebbt",
+      "measure": "Grött",
+      "monthsCaption": "{measure}, {unit}: de Maanden vun dat Johr, Dörchschnitt över de Johren, de beide hebbt",
+      "month": "Maand"
+    },
+    "row": {
+      "years": "Johren: {years}",
+      "tooFew": "Keen Tall: gemeensame Johren {years}, mindestens {min} warrt bruukt.",
+      "noFigure": "Keen Tall",
+      "higher": "{a} is um {size} höger as {b}",
+      "lower": "{a} is um {size} leger as {b}",
+      "equal": "{a} un {b} sünd bi disse Genauigkeit liek"
+    },
+    "chart": {
+      "label": "{measure}, {unit}: twölf Maanden, {a} un {b}. De Weerten staht in de Tabell ünner dat Diagramm.",
+      "none": "Keen Diagrammen: Keen Grött hett nog gemeensame Johren för en Tall."
+    },
+    "honesty": {
+      "title": "Wat vergleken warrt un wat fehlt",
+      "what": "Wat vergleken warrt",
+      "over": "Över wat",
+      "left": "Wat weglaten wurr",
+      "differs": "Wat sik buten dat Wedder unnerscheedt",
+      "heightUnknown": "Höögde nich angeven",
+      "height": "{height} m över den Seespegel",
+      "station": "{letter}: {name} (Station {id}), {height}.",
+      "place": "{letter}: {place}, vertreden dör de Station {name} ({id}), {distance} weg, {height}.",
+      "apart": "De beiden Stationen liggt {distance} utenanner.",
+      "heightMissing": "De Höögde vun en Station is nich angeven, de Höögden lett sik also nich vergliken.",
+      "higher": "{higher} liggt {meters} m höger as {lower}.",
+      "lapse": "As Daumenregel is de Luft pro 100 m Höögde ungefähr {rate} K koolder, wat hier alleen ungefähr {kelvin} K wesen schull. De Regel is grof un stimmt bi Inversionen un in Dalen nich; keen Weert warrt anpasst.",
+      "overNone": "Johren {from}–{to}. Keen Johr, in dat beide all twölf Maanden hebbt.",
+      "rule": "En Johr telt blots, wenn beide Sieden all sien twölf Maanden hebbt. Elke Grött warrt för sik tellt, un hett se weniger Johren, seggt dat ehr Reeg. För en Tall warrt mindestens {min} gemeensame Johren bruukt.",
+      "lacked": "{letter} fehlt Maanden in disse Johren: {years}.",
+      "andMore": "un {count} mehr",
+      "noFigure": "To weinig gemeensame Johren för en Tall ({min} warrt bruukt): {measures}.",
+      "outage": "De DWD hett nich elke Datei oder Station levert, köönt dorüm en poor Johren fehlen. Dat is en Utfall un keen Lück in de Reeg: Versöök dat later noch eenmal.",
+      "differsText": "De Stationen unnerscheedt sik in Höögde un Ümgeven. Ümtööch vun en Station un Wessel vun de Geräte warrt nich ankeken: De Weerten sünd meten, nich homogeniseert.",
+      "rounding": "De Unnerscheed warrt ut de Tallen vör dat Runnen maakt.",
+      "overYears": "Johren {from}–{to}. Johren, in de beide all twölf Maanden hebbt: {shared} vun {years}."
+    },
+    "method": {
+      "title": "Wo de Tallen maakt warrt",
+      "link": "Wo de Tallen maakt warrt, op de Siet vun de Methoden",
+      "sectionTitle": "Vergliek vun twee Stationen oder Oorten"
+    },
+    "csv": {
+      "measure": "Grött",
+      "unit": "Eenheit",
+      "scope": "Johr oder Maand",
+      "year": "Johr",
+      "years": "Gemeensame Johren"
+    },
+    "download": "As CSV runnerladen",
+    "copyLink": "Link kopeeren",
+    "linkCopied": "Link kopeert",
+    "linkNotCopied": "De Link leet sik nich kopeeren",
+    "openInCompare": "Im Vergliek opmaken",
+    "compareWith": "Mit en anner Station vergliken",
+    "creditNote": "De Maandweerten sünd de vun den DWD; de Tallen warrt vun wetterdienst maakt.",
+    "sameStation": "Beide Sieden sünd de sülve Station. Söök för een vun de beiden en anner Station oder en annern Oort ut.",
+    "placeClosest": "{place}: Station {station}, {distance} weg.",
+    "nearLabel": "Stationen mit Maandweerten bi {place}",
+    "inUse": "In Bruuk",
+    "useStation": "Bruken",
+    "useStationOf": "{station} för {place} bruken",
+    "stationsPending": "De Stationen warrt laadt …",
+    "brief": {
+      "years": "Gemeensame Johren {from}–{to}: {shared} vun {years}."
+    },
+    "details": "Enkelheiten",
+    "placeCloser": "{place}: Station {station}, {distance} weg. De neegere Station {closer}, {closerDistance} weg, hett för {from}–{to} en to korte Temperaturreeg.",
+    "placeTooShort": "{place}: Keen Station binnen {reach} km, de noch Weerten levert, hett en Reeg, de för {from}–{to} lang genoog is. Bruukt warrt de neegste, {station}, {distance} weg; ehr Reeg is för de meisten Tallen to kort."
   }
 }

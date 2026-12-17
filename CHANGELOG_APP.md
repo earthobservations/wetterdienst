@@ -18,6 +18,14 @@ Types of changes:
 
 ### Added
 
+- `[Compare]` A page of its own, `/compare` (no header tab; found in the search, linked from the
+  Explorer's "Open in Compare", the map's station panel and the stripes): two DWD stations, or two
+  places that stand for the closest station within 50 km with 20 years of the chosen years. A
+  table of A, B and A − B for temperature, precipitation, sunshine, frost and summer days over the
+  years both have all twelve months (20 at least, else a dash and the count), a chart of the months
+  for each with a legend of the stations, a table view, a CSV and a link that keeps the order. Two
+  lines above the table say which stations and how many shared years; the rest opens with
+  "Details" and is in the CSV; the method is on `/methods`. (GH-4826)
 - `[Query]` The editor also offers the WMO, WIGOS and ICAO ids of the stations inside
   `wmo_id = '…'`, `wigos_id = '…'` and `icao_id = '…'` (and `<>`, `!=`, `LIKE`, `IN (…`, with a
   table alias), from the same station lists as the names, each with the station's name on the

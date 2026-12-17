@@ -11,6 +11,7 @@ import InterpolationSummarySelection from '~/components/InterpolationSummarySele
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { STATION_DISTANCE_DEFAULTS } from '~/types/data-settings.type'
+import { COMPARE_NETWORK, comparePath, MAX_SIDES } from '~/utils/compare-link'
 import { placeOfQuery } from '~/utils/place-link'
 import { defaultRange, HIGH_RESOLUTION_MAX_VALUES } from '~/utils/row-window'
 import { MAX_ADDITIONAL_STATIONS, MAX_STATION_DISTANCE, serverDataSettings } from '~/utils/server-settings'
@@ -469,6 +470,19 @@ const modeOptions = computed(() => [
   { value: 'interpolation' as const, label: t('explorer.modeInterpolation'), icon: 'i-ph-crosshair' },
   { value: 'summary' as const, label: t('explorer.modeSummary'), icon: 'i-ph-chart-bar' },
 ])
+
+/**
+ * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary (the comparison takes the first two),
+ * none otherwise (the comparison says where a station has no monthly values)
+ */
+const compareStationIds = computed(() => {
+  const picked = stationSelectionState.value
+  const { provider, network, dataset } = parameterSelectionState.value.selection
+  if (picked.mode !== 'station' || `${provider}/${network}` !== COMPARE_NETWORK || dataset !== 'climate_summary')
+    return null
+  const ids = picked.selection.stations.map(station => station.station_id)
+  return ids.length >= MAX_SIDES && ids.length <= 4 ? ids : null
+})
 
 // show mode/station/datasource cards once a dataset is chosen; parameters are needed only for the actual fetch
 const showModeSelection = computed(() => {
@@ -1233,6 +1247,13 @@ function removeParameterDistance(id: string, paramName: string) {
             </div>
           </template>
         </UCollapsible>
+
+        <!-- two to four stations of DWD's observations: the first two are compared (GH-4826), on a page of their own and no mode of this one -->
+        <UButton
+          v-if="compareStationIds"
+          :to="localePath(comparePath(compareStationIds))"
+          :label="t('compare.openInCompare')" icon="i-ph-scales" color="neutral" variant="subtle" block data-testid="explorer-open-compare"
+        />
 
         <UCollapsible v-if="dataViewerRef?.valueDetails?.groups.length">
           <UButton

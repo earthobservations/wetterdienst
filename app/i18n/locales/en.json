@@ -312,7 +312,8 @@
       "map": "A map of the stations of the German Weather Service: pick a station or any point for its forecast, its climate stripes and its measurements.",
       "radar": "DWD's precipitation radar over Germany as a loop of the last two hours with the forecast of the next two, and the thunderstorm cells on top.",
       "kostra": "DWD's design rainfall (KOSTRA) for any point in Germany: how much rain falls in 5 minutes to 7 days and how often, as a table and as curves, in mm or l/(s·ha).",
-      "query": "SQL over the weather data of many providers: name the stations, parameters and dates in a query, and it runs in your browser on the rows the server sends."
+      "query": "SQL over the weather data of many providers: name the stations, parameters and dates in a query, and it runs in your browser on the rows the server sends.",
+      "compare": "Compare two stations or places of the German Weather Service side by side: temperature, precipitation, sunshine, frost and summer days over the years both have."
     }
   },
   "values": {
@@ -1946,5 +1947,131 @@
         "caption": "The meteorological observatory on the Hohenpeißenberg in Bavaria, whose observations begin in 1781."
       }
     }
+  },
+  "compare": {
+    "title": "Compare",
+    "subtitle": "Two stations or places side by side: a climate summary over the years both have.",
+    "navLabel": "Compare",
+    "sidesTitle": "Two stations or places",
+    "sideHeading": "Side {letter}",
+    "pickerLabel": "Station or place of side {letter}",
+    "swap": "Swap A and B",
+    "yearsTitle": "Years",
+    "firstYear": "First year",
+    "lastYear": "Last year",
+    "yearsHint": "At least {min} and at most {max} years. The standard is the climate normal 1991–2020.",
+    "yearsInvalid": "Enter two years that span {min} to {max} years, the last one not after this year.",
+    "reset": "Standard years",
+    "emptyTitle": "Choose two sides",
+    "empty": "Choose a station or a place for side A and for side B to see them side by side.",
+    "needSecond": "Choose side {letter} too.",
+    "stationsFailed": "The stations with monthly values could not be loaded.",
+    "unknownStation": "Station {id} is not among the DWD stations that have both the monthly climate summary and the monthly climate indices (frost and summer days), so it cannot be compared here.",
+    "noStationNear": "No station with monthly values is within {reach} km of {place}. The nearest, {station}, is {distance} away: choose it below or another place.",
+    "loading": "Comparing the stations …",
+    "loadFailed": "The comparison could not be loaded",
+    "notRead": "DWD took too long for {stations}. Try again.",
+    "noValues": "{letter} ({station}) has no monthly values in these years.",
+    "announceDone": "Comparison loaded. Years both have: {shared} of {years}.",
+    "announceNoFigures": "Comparison loaded. Too few shared years for a figure: {shared} of {years}.",
+    "resultTitle": "Climate summary",
+    "viewLabel": "View",
+    "view": {
+      "summary": "Summary",
+      "table": "Table"
+    },
+    "measure": {
+      "temperatureMean": "Air temperature",
+      "temperatureMax": "Daily maximum",
+      "temperatureMin": "Daily minimum",
+      "precipitation": "Precipitation",
+      "sunshine": "Sunshine duration",
+      "frostDays": "Frost days",
+      "summerDays": "Summer days"
+    },
+    "unit": {
+      "days": "days"
+    },
+    "table": {
+      "caption": "Climate summary of {a} and {b} over the years both have",
+      "measure": "Measure",
+      "monthsCaption": "{measure}, {unit}: the months of the year, mean over the years both have",
+      "month": "Month"
+    },
+    "row": {
+      "years": "Years: {years}",
+      "tooFew": "No figure: shared years {years}, at least {min} are needed.",
+      "noFigure": "No figure",
+      "higher": "{a} is {size} higher than {b}",
+      "lower": "{a} is {size} lower than {b}",
+      "equal": "{a} and {b} are equal at this precision"
+    },
+    "chart": {
+      "label": "{measure}, {unit}: twelve months, {a} and {b}. The values are in the table below the chart.",
+      "none": "No charts: no measure has enough shared years for a figure."
+    },
+    "honesty": {
+      "title": "What is compared and what is left out",
+      "what": "What is compared",
+      "over": "Over what",
+      "left": "What was left out",
+      "differs": "What differs besides the weather",
+      "heightUnknown": "height not given",
+      "height": "{height} m above sea level",
+      "station": "{letter}: {name} (station {id}), {height}.",
+      "place": "{letter}: {place}, represented by the station {name} ({id}), {distance} away, {height}.",
+      "apart": "The two stations are {distance} apart.",
+      "heightMissing": "The height of a station is not given, so the heights cannot be compared.",
+      "higher": "{higher} stands {meters} m higher than {lower}.",
+      "lapse": "As a rule of thumb the air is about {rate} K cooler for every 100 m of height, which alone would be about {kelvin} K here. The rule is rough and wrong in inversions and valleys; no value is adjusted.",
+      "overNone": "Years {from}–{to}. No year in which both have all twelve months.",
+      "rule": "A year counts only if both sides have all twelve of its months. Each measure is counted on its own, and where it has fewer years its row says so. A figure needs at least {min} shared years.",
+      "lacked": "{letter} lacks months in these years: {years}.",
+      "andMore": "and {count} more",
+      "outage": "DWD did not deliver every file or station, so some years may be missing for that reason. This is an outage and no gap in the record: try again later.",
+      "rounding": "The difference is made from the numbers before they are rounded.",
+      "overYears": "Years {from}–{to}. Years in which both have all twelve months: {shared} of {years}.",
+      "differsText": "The stations differ in height and surroundings. Moves of a station and changes of instruments are not looked at: the values are as measured, not homogenised.",
+      "noFigure": "Too few shared years for a figure ({min} are needed): {measures}."
+    },
+    "method": {
+      "title": "How the figures are made",
+      "link": "How the figures are made, on the page of methods",
+      "sectionTitle": "Comparison of two stations or places"
+    },
+    "csv": {
+      "measure": "Measure",
+      "unit": "Unit",
+      "scope": "Year or month",
+      "year": "Year",
+      "years": "Shared years"
+    },
+    "download": "Download as CSV",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "linkNotCopied": "The link could not be copied",
+    "openInCompare": "Open in Compare",
+    "compareWith": "Compare with another station",
+    "creditNote": "The monthly values are DWD's own; the figures are made by wetterdienst.",
+    "sameStation": "Both sides are the same station. Choose another station or place for one of them.",
+    "placeClosest": "{place}: station {station}, {distance} away.",
+    "nearLabel": "Stations with monthly values near {place}",
+    "inUse": "In use",
+    "useStation": "Use",
+    "useStationOf": "Use {station} for {place}",
+    "stationsPending": "Loading the stations …",
+    "basis": {
+      "yearMean": "mean of the year",
+      "yearSum": "total of the year",
+      "monthMean": "mean of the month",
+      "monthSum": "total of the month"
+    },
+    "noStationAtAll": "No station with monthly values was found near {place}.",
+    "brief": {
+      "years": "Shared years {from}–{to}: {shared} of {years}."
+    },
+    "details": "Details",
+    "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a temperature record for {from}–{to}.",
+    "placeTooShort": "{place}: no station within {reach} km that still reports has a record long enough for {from}–{to}. The closest, {station}, {distance} away, is used; its record is too short for most of the figures."
   }
 }
