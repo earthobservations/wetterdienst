@@ -25,9 +25,20 @@ Types of changes:
   share is listed once, with both names. (GH-4711)
 - `[Search engines]` The JSON-LD of the home page lists the earthobservations organisation's
   LinkedIn page as the `sameAs` of its `Organization` (GH-4667)
+- `[Places]` A **Save place** button (a star with a word) stands beside the name of what a tool
+  shows: Ask the weather's place, the forecast's place or station, the climate stripes' station,
+  the map's station panel and Heavy rainfall's searched place or station. One press keeps it, the
+  next takes it out, each with **Undo**, which puts the list back as it was (order and default
+  too). A place you keep already (a saved town's nearest station, the same site under another
+  network's number) says "Saved", not a second entry; a full list leads to "Manage". The app's
+  start place (Kiel-Holtenau) and the station of your own position are never offered (GH-4793)
 
 ### Changed
 
+- `[Places]` The dropdown of saved places only chooses and manages: it has no item to save a
+  place (the explorer's and the history's station search, which show several stations, have no
+  Save button yet) and is not there while nothing is saved. Removing a place in the manage panel
+  offers **Undo** in place of deleting at once (GH-4793)
 - `[Language]` Every language has its own address: English has none (`/about`), the other ten are
   prefixed (`/de/about`, `/fr/about`, `/de-hh/about`). Every page names its versions in the other
   languages (`hreflang`, English as `x-default`) and is its own canonical, and the sitemap lists
