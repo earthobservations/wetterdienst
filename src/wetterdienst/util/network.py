@@ -2313,8 +2313,28 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
             if not expiry:
                 return
             if any(time.time() - _entry_time(detail) > expiry for detail in held.values()):
-                # fsspec annotates the expiry an int; a float is compared the same
-                expired_blobs, now_empty = self._metadata.clear_expired(expiry)  # ty: ignore[invalid-argument-type]
+                # on a copy that is put in the place of the view once it is done (GH-4855): fsspec pops the rows in
+                # place, and the sweep now runs while other threads read the view, which `_check_file` does without
+                # the lock (`path in cache`, then `cache[path]`)
+                swept = _OneWriteCacheMetadata(self._metadata._storage)  # noqa: SLF001
+                swept.cached_files = [dict(held)]
+                expired = [
+                    str(directory / detail["fn"])
+                    for detail in held.values()
+                    if isinstance(detail, dict) and detail.get("fn") and time.time() - _entry_time(detail) > expiry
+                ]
+                try:
+                    # fsspec annotates the expiry an int; a float is compared the same
+                    expired_blobs, now_empty = swept.clear_expired(expiry)  # ty: ignore[invalid-argument-type]
+                except OSError as error:
+                    # fsspec saves the file before it gives the blobs back, and a save that fails on a full volume would
+                    # leave the blobs that free the room where they are. The rows that name them then name nothing,
+                    # which every filesystem reads as a copy that is not held
+                    if not _cache_write_failed(error, permission=False):
+                        raise
+                    log.debug(f"The expired rows of {directory} could not be saved: {error}")
+                    expired_blobs, now_empty = expired, False
+                self._metadata.cached_files[-1] = swept.cached_files[-1]
                 written_since = time.time() - expiry
                 for blob in expired_blobs:
                     if _written_after(Path(blob), written_since):
@@ -2323,8 +2343,10 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
                     with contextlib.suppress(OSError):
                         Path(blob).unlink(missing_ok=True)
                 if now_empty:
-                    # `clear_expired` writes the file only when something is left in it
-                    self._metadata._save({}, str(directory / "cache"))  # noqa: SLF001
+                    # `clear_expired` writes the file only when something is left in it. A volume that cannot take it
+                    # keeps rows that name blobs which are gone
+                    with contextlib.suppress(OSError):
+                        self._metadata._save({}, str(directory / "cache"))  # noqa: SLF001
                 self._cache_size = None
             _remove_unclaimed_files(directory, self._metadata.cached_files[-1], expiry)
             _drop_orphaned_sidecars(directory)
@@ -2475,6 +2497,19 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
         return _open_blob(Path(blob), mode)
 
 
+#: The urls this thread has read without the cache and `download_file` has not taken yet (`_took_bypass`)
+_bypassed = threading.local()
+
+
+def _took_bypass(url: str) -> bool:
+    """Say whether the file this thread has just read was read without the cache, which the read says only to this."""
+    urls: set[str] = getattr(_bypassed, "urls", set())
+    if url not in urls:
+        return False
+    urls.discard(url)
+    return True
+
+
 def _read_without_cache(
     filesystem: WholeFileCacheFileSystem,
     path: str,
@@ -2488,12 +2523,15 @@ def _read_without_cache(
     server gave left for `download_file` under the name of the copy, as the fetch leaves it. Nothing is written and
     nothing recorded. A function and not a method: the filesystem hands a method name fsspec does not list to the
     filesystem it wraps.
+
+    The request is made again: the body that did not fit streamed to the file for as long as it did, and is not in
+    memory. A file that fails near its end costs the bytes twice, and a second request that the server refuses (a 429)
+    is raised as it is, for a read the first had answered.
     """
     payload = filesystem.fs.cat_file(origin, **fetch_kwargs)
     # a copy this was asked to fetch again (`refetch_before`, `refetch_undated`) stays in the view of the filesystem,
-    # and `download_file` would date the body by it (`cached_at`): a body that is not held has no such time
-    with _cache_dir_lock:
-        filesystem._metadata.cached_files[-1].pop(path, None)  # noqa: SLF001
+    # and `download_file` would date the body by it (`cached_at`): it is told that this one is not held
+    _bypassed.urls = {*getattr(_bypassed, "urls", ()), path}
     if registry is not None and origin != path:
         _remember_last_modified(registry, path, registry.pop(origin, None))
     return BytesIO(payload)
@@ -3531,7 +3569,7 @@ def download_file(
                     # info, header and all, before any of the handlers below are reached
                     raise _without_credentials(e, sent_credentials=sent_credentials) from None
                 log.info(f"Read file {shown} from cache" if served_from_cache else f"Downloaded file {shown}")
-                copy = _held_in_view(filesystem, url)
+                copy = False if _took_bypass(url) else _held_in_view(filesystem, url)
                 return File(
                     url=url,
                     content=BytesIO(payload),

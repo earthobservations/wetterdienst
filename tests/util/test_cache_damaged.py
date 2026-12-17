@@ -545,7 +545,50 @@ def test_a_body_read_without_the_cache_has_no_time_of_a_copy_it_was_to_replace(
     download_file(url, tmp_path, CacheExpiry.ONE_HOUR)
     _refuse_writes(monkeypatch)
     _forget_state()
-    file = download_file(url, tmp_path, CacheExpiry.ONE_HOUR, refetch_before=time.time() + 60)
+    # the metadata file is read again after ten seconds, which brings the old row back into the view
+    original = network.time.time
+    monkeypatch.setattr(network.time, "time", lambda: original() + 30)
+    file = download_file(url, tmp_path, CacheExpiry.ONE_HOUR, refetch_before=original() + 3600)
     assert file.status == 200
     assert file.from_cache is False
     assert file.cached_at is None
+
+
+def test_a_sweep_frees_the_blobs_of_a_volume_that_cannot_take_the_metadata_file(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The way out of a full disk: fsspec saves the file before it gives the blobs back, and that save fails there."""
+    ttl = CacheExpiry.FIVE_MINUTES
+    for index in range(4):
+        download_file(_url(source, f"/full{index}.txt"), tmp_path, ttl)
+    storage = _storage(tmp_path, ttl)
+    assert len(_blobs(storage)) == 4
+    real_time = time.time
+    monkeypatch.setattr(time, "time", lambda: real_time() + 7200)
+
+    def full(_self: object, _metadata: dict, _fn: str) -> None:
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+    monkeypatch.setattr(network._OneWriteCacheMetadata, "_save", full)  # noqa: SLF001
+    for key in network._swept_dirs:  # noqa: SLF001
+        network._swept_dirs[key] = time.monotonic() - 1  # noqa: SLF001
+    download_file(_url(source, "/room.txt"), tmp_path, ttl)
+
+    assert len(_blobs(storage)) == 1
+
+
+def test_a_sweep_does_not_change_the_view_that_other_threads_read(
+    source: ThreadingHTTPServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The rows are popped from a copy that takes the place of the view, never from the dict a reader holds."""
+    ttl = CacheExpiry.FIVE_MINUTES
+    for index in range(3):
+        download_file(_url(source, f"/view{index}.txt"), tmp_path, ttl)
+    filesystem = NetworkFilesystemManager.get(cache_dir=tmp_path, cache_expiry=ttl, cache_disable=False)
+    held = filesystem._metadata.cached_files[-1]  # noqa: SLF001
+    before = dict(held)
+    real_time = time.time
+    monkeypatch.setattr(time, "time", lambda: real_time() + 7200)
+    filesystem.clear_expired_cache(expiry_time=ttl.value)
+    assert held == before
+    assert filesystem._metadata.cached_files[-1] == {}  # noqa: SLF001
