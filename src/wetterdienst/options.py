@@ -321,14 +321,17 @@ def _station_distance_for(
     """Return how far a station may be to still be used for this parameter at this resolution.
 
     A radius set for the parameter by hand is returned as it was given: a number written out means
-    that number, at every resolution.
+    that number, at every resolution. The heterogeneous radius is the option times the resolution's factor, and a factor
+    or an option of 0 makes it 0 whatever the other is: `inf * 0` is NaN, which the walk reads as unbounded, where the
+    text of `no-station-within-distance` says that no value of the option reaches a station (GH-4809).
     """
     if parameter_name in overrides:
         return overrides[parameter_name]
     parameter = PARAMETERS.get(parameter_name)
     if parameter is None or parameter.interpolation != "heterogeneous":
         return homogeneous
-    return heterogeneous * _resolution_factor(factors, resolution)
+    factor = _resolution_factor(factors, resolution)
+    return 0.0 if not heterogeneous or not factor else heterogeneous * factor
 
 
 def _note_drop_nulls_ignored(shape: str, prefix: str, logger: logging.Logger) -> None:

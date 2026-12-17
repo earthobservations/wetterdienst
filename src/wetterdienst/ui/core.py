@@ -2426,6 +2426,7 @@ class StormCellsRequest(_RefusesRenamedParameters):
         float | None,
         Field(
             ge=0,
+            allow_inf_nan=False,
             description="With a point, the kilometres from it within which the outline of a cell counts as near; 0 "
             "(the default) for the cells that are over the point. Not given without a point.",
         ),

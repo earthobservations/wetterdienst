@@ -323,6 +323,32 @@ def test_a_factor_of_zero_for_the_resolution_gets_no_number_and_the_request_stil
     assert "or more" not in message
 
 
+@pytest.mark.parametrize("estimate", ESTIMATES)
+def test_an_infinite_radius_times_a_factor_of_zero_is_0_and_not_unbounded(
+    monkeypatch: pytest.MonkeyPatch, estimate: str
+) -> None:
+    """`inf * 0` is NaN, read as unbounded; a factor of 0 reaches no station, and that is what is told (GH-4809)."""
+    _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_amount"))
+    options = Options(geo_station_distance_heterogeneous=math.inf, geo_station_distance_resolution_factors={"daily": 0})
+
+    assert options.geo_station_distance_for("precipitation_amount", "daily") == 0.0
+    # the option is not 0 at another resolution, and a factor that is infinite does not make a 0 radius unbounded either
+    assert options.geo_station_distance_for("precipitation_amount", "hourly") == math.inf
+    assert (
+        Options(
+            geo_station_distance_heterogeneous=0, geo_station_distance_resolution_factors={"daily": math.inf}
+        ).geo_station_distance_for("precipitation_amount", "daily")
+        == 0.0
+    )
+
+    result = _estimate(estimate, POINT, PRECIPITATION, options=options)
+
+    assert result.df.is_empty()
+    (warning,) = _told(NO_STATION_WITHIN_DISTANCE)
+    assert "within 0 km of the point" in warning["message"]
+    assert "the option times 0 at daily resolution" in warning["message"]
+
+
 # --- stations that closed before the window ---------------------------------------------------------------------
 
 CLOSED = {"09999": (54.65, 7.1, "Closed")}
