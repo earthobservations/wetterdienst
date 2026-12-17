@@ -22,7 +22,7 @@ Types of changes:
   button in the head of the page, beside About (an icon beside the ⓘ on a phone): it copies the
   link of the view as the address holds it, opens the device's share sheet where there is one, and
   where the tool has a picture of the view (`/meteogram.svg`, `/stripes.svg`, `/warnings.svg`)
-  copies its address. In the Heavy rainfall it replaces "Copy link to this point", and says when
+  copies its address once the picture is on the screen. In the Heavy rainfall it replaces "Copy link to this point", and says when
   the link holds your own position. (GH-4786)
 - `[Query]` The editor also offers the WMO, WIGOS and ICAO ids of the stations inside
   `wmo_id = '…'`, `wigos_id = '…'` and `icao_id = '…'` (and `<>`, `!=`, `LIKE`, `IN (…`, with a

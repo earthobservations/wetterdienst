@@ -185,6 +185,9 @@ const tableRows = computed(() => stripesTableYears(stripeRows.value).map(year =>
 ]))
 // the stripes could not be drawn: the chart says so itself, with its Retry, and the table and the image are not offered
 const plotFailed = computed(() => chart.value?.renderFailed ?? false)
+// the Share control offers the address of the stripes' picture (`/stripes.svg`, GH-4786) once there are stripes on the screen: for a station that is chosen and not drawn (or has no record
+// the stripes can be made of) it would answer an error picture
+provideShareAddition({ imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) })
 // the options the page offers, as the chart draws them
 const display = computed<StripesDisplay>(() => ({
   showTitle: showTitle.value,

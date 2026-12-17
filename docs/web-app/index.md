@@ -46,7 +46,7 @@ Every tool whose view is kept in its address (Forecast, Explorer, Climate stripe
 
 - **Copy link** puts the address of the page on the clipboard, as the address holds the view at that moment. The Heavy rainfall adds the point to it when it is your own position, which the address never holds, and says so.
 - **Share…** opens the share sheet of your device, where the browser has one. On a touch screen the button opens it at once, where the tool has no picture.
-- **Copy image address** is offered by the tools that have a picture of their view for a README, a wiki or a page (see [Embedding](embedding.md)): the Forecast's `/meteogram.svg` with the hours and panels the address names, the climate stripes' `/stripes.svg` with their kind and window, and the Map's `/warnings.svg` badge for the place in the address while the warnings are on. The Radar and the Query keep nothing in their address, so they have no Share button.
+- **Copy image address** is offered by the tools that have a picture of their view for a README, a wiki or a page (see [Embedding](embedding.md)), once the picture is on your screen (stripes drawn, forecast loaded): the Forecast's `/meteogram.svg` with the hours and panels the address names, the climate stripes' `/stripes.svg` with their kind and window, and the Map's `/warnings.svg` badge for the place in the address while the warnings are on. The Radar and the Query keep nothing in their address, so they have no Share button.
 
 ## What is in it
 

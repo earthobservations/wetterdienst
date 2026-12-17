@@ -189,8 +189,25 @@ describe('where the device has a share sheet', () => {
 })
 
 describe('a tool with a picture', () => {
-  it('is a list of the link and the picture of the stripes', async () => {
-    const wrapper = await mountShare('/stripes?kind=precipitation&station=02290&start_year=1900')
+  /** The tool whose picture is on the screen, or not yet (`drawn`) */
+  const drawn = { value: true }
+  const Tool = defineComponent({
+    setup() {
+      provideShareAddition({ imageShown: () => drawn.value })
+      return () => null
+    },
+  })
+  async function mountWithTool(route: string, props: Record<string, unknown> = {}) {
+    const share = await mountShare(route, props)
+    mounted.push(await mountSuspended(Tool, { route }))
+    return share
+  }
+  beforeEach(() => {
+    drawn.value = true
+  })
+
+  it('is a list of the link and the picture of the stripes once they are drawn', async () => {
+    const wrapper = await mountWithTool('/stripes?kind=precipitation&station=02290&start_year=1900')
     const button = wrapper.get('[data-testid="share-button"]')
     expect(button.attributes('aria-haspopup')).toBe('menu')
     const items = await openMenu(wrapper)
@@ -200,18 +217,26 @@ describe('a tool with a picture', () => {
     expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: 'Image address copied', color: 'success' }))
   })
 
-  it('offers the picture before there is one to give, disabled, so that the list does not come and go', async () => {
-    const wrapper = await mountShare('/stripes')
+  it('does not offer the picture before there is one on the screen: with no station, or a station that is not drawn (the route would answer an error picture)', async () => {
+    drawn.value = false
+    const wrapper = await mountWithTool('/stripes?station=02290')
+    // still a list, so that the control does not change under a reader\'s focus when the picture comes
+    expect(wrapper.get('[data-testid="share-button"]').attributes('aria-haspopup')).toBe('menu')
     const items = await openMenu(wrapper)
-    expect(items.map(item => item.textContent?.trim())).toEqual(['Copy link', 'Copy image address'])
-    expect(items[1]!.getAttribute('aria-disabled') ?? items[1]!.getAttribute('data-disabled')).not.toBeNull()
+    expect(items.map(item => item.textContent?.trim())).toEqual(['Copy link'])
     items[0]!.click()
-    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/stripes`]))
+    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/stripes?station=02290`]))
+  })
+
+  it('does not offer the picture of a tool that registered no picture at all', async () => {
+    const wrapper = await mountShare('/meteogram?station=10147')
+    const items = await openMenu(wrapper)
+    expect(items.map(item => item.textContent?.trim())).toEqual(['Copy link'])
   })
 
   it('has the share sheet in the list too, between the two', async () => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn(async () => {}) })
-    const wrapper = await mountShare('/meteogram?station=10147&horizon=72')
+    const wrapper = await mountWithTool('/meteogram?station=10147&horizon=72')
     await vi.waitFor(() => expect(wrapper.get('[data-testid="share-button"]').attributes('aria-haspopup')).toBe('menu'))
     await nextTick()
     const items = await openMenu(wrapper)
@@ -220,20 +245,18 @@ describe('a tool with a picture', () => {
     await vi.waitFor(() => expect(writes).toEqual([`${origin()}/meteogram.svg?station=10147&hours=72`]))
   })
 
-  it('gives the badge of the map where the warnings are on and a place is in the address', async () => {
+  it('gives the badge of the map where the warnings are on and a place is in the address (it needs nothing drawn)', async () => {
     const wrapper = await mountShare('/map?warnings=1&lat=53.5500&lon=9.9900')
     const items = await openMenu(wrapper)
     items[1]!.click()
     await vi.waitFor(() => expect(writes).toEqual([`${origin()}/warnings.svg?lat=53.5500&lon=9.9900`]))
   })
 
-  it('follows the address as the tool writes it', async () => {
-    const wrapper = await mountShare('/stripes')
+  it('follows the address as the tool writes it, and the picture as the tool draws it', async () => {
+    drawn.value = false
+    const wrapper = await mountWithTool('/stripes')
     await useRouter().replace({ query: { station: '00433' } })
-    const items = await openMenu(wrapper)
-    expect(items[1]!.getAttribute('aria-disabled')).toBeNull()
-    items[1]!.click()
-    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/stripes.svg?station=00433`]))
+    expect((await openMenu(wrapper)).map(item => item.textContent?.trim())).toEqual(['Copy link'])
   })
 })
 

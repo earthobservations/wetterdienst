@@ -71,7 +71,14 @@ test.describe('on a wide screen', () => {
   }
 
   test('gives the climate stripes\' link or their picture from a list, by the keyboard, and the focus comes back', async ({ page, baseURL }) => {
-    await open(page, baseURL!, '/stripes?station=00433&kind=temperature&start_year=1950')
+    await open(page, baseURL!, '/stripes?station=00011&kind=temperature')
+    // the picture's address is offered once the stripes are on the screen: with the station chosen and nothing shown yet it is not
+    await page.getByTestId('share-button').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menuitem')).toHaveText([en.share.copyLink])
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Show', exact: true }).click()
+    await expect(page.locator('.sc-canvas[data-drawn="true"] svg').first()).toBeVisible()
     const share = page.getByTestId('share-button')
     await share.focus()
     await page.keyboard.press('Enter')
@@ -80,7 +87,7 @@ test.describe('on a wide screen', () => {
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     await expect(toastText(page, en.share.imageCopied)).toBeVisible()
-    expect(await clipboard(page)).toBe(`${baseURL}/stripes.svg?station=00433&start_year=1950`)
+    expect(await clipboard(page)).toBe(`${baseURL}/stripes.svg?station=00011`)
     // the list is closed and the focus is on the button that opened it
     await expect(items).toHaveCount(0)
     await expect(share).toBeFocused()
@@ -88,7 +95,27 @@ test.describe('on a wide screen', () => {
     await page.keyboard.press('Enter')
     await expect(toastText(page, en.share.linkCopied)).toBeVisible()
     expect(await clipboard(page)).toBe(page.url())
-    expect(page.url()).toContain('station=00433')
+    expect(page.url()).toContain('station=00011')
+  })
+
+  test('offers the picture of the stripes only when there are stripes: not with no station chosen', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/stripes')
+    const share = page.getByTestId('share-button')
+    await share.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('menuitem')).toHaveText([en.share.copyLink])
+  })
+
+  test('offers the picture of the forecast once the forecast is loaded, and its address is the station\'s', async ({ page, baseURL }) => {
+    await open(page, baseURL!, '/meteogram?station=10147')
+    const share = page.getByTestId('share-button')
+    await expect(async () => {
+      await share.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('menuitem', { name: en.share.copyImage })).toBeVisible({ timeout: 1500 })
+    }).toPass({ timeout: 30_000 })
+    await page.getByRole('menuitem', { name: en.share.copyImage }).click()
+    expect(await clipboard(page)).toBe(`${baseURL}/meteogram.svg?station=10147`)
   })
 
   test('puts the share sheet of a browser that has one in the list, after the link, with the link as it is', async ({ page, baseURL }) => {

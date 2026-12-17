@@ -31,11 +31,12 @@ onMounted(() => {
 const touch = useHydratedMediaQuery('(pointer: coarse)')
 
 const imageTool = computed(() => SHARE_IMAGE_TOOLS[pagePath.value])
-const image = computed(() => imageTool.value ? shareImage(imageTool.value, route.query, locale.value) : null)
+// the picture is offered once what it shows is on the screen (the tool says so, `imageShown`): the Map's badge needs only the place in the address
+const image = computed(() => imageTool.value && (imageTool.value === 'map' || addition.value?.imageShown?.()) ? shareImage(imageTool.value, route.query, locale.value) : null)
 
 /** The link as it is now: this page's address and what the tool adds, from the origin of the page, in the language of the page */
 function linkNow(): string {
-  const added = addition.value?.query() ?? {}
+  const added = addition.value?.query?.() ?? {}
   const { href } = router.resolve({ path: route.path, query: { ...route.query, ...added }, hash: route.hash })
   return new URL(href, window.location.origin).href
 }
@@ -105,10 +106,10 @@ async function shareLink() {
 const items = computed<DropdownMenuItem[]>(() => [
   { label: t('share.copyLink'), icon: 'i-ph-link', onSelect: () => void copyLink() },
   ...(canShare.value ? [{ label: t('share.shareVia'), icon: 'i-ph-share-network', onSelect: () => void shareLink() }] : []),
-  ...(imageTool.value ? [{ label: t('share.copyImage'), icon: 'i-ph-image', disabled: !image.value, onSelect: () => void copyImage() }] : []),
+  ...(image.value ? [{ label: t('share.copyImage'), icon: 'i-ph-image', onSelect: () => void copyImage() }] : []),
 ])
-/** One thing to do: the button does it. The picture of a tool is a second one even where there is none yet, so that the list does not come and go with the view */
-const single = computed(() => items.value.length === 1)
+/** One thing to do: the button does it. A tool that has a picture keeps its list (of one item, until the picture is on the screen), so that the control does not change under a reader's focus */
+const single = computed(() => items.value.length === 1 && !imageTool.value)
 /** The sheet is the act of a touch screen's button where the tool has no picture to choose; nothing else is a second choice then */
 const sheetOnly = computed(() => canShare.value && touch.value && !imageTool.value)
 const direct = computed(() => sheetOnly.value ? shareLink : copyLink)

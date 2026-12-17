@@ -62,6 +62,9 @@ const unitsAsked = computed(() => meteogramUnitsKey(unitSettings.value))
 const pending = ref(false)
 // why the request failed, as data: the message is written at render, in the language of the moment
 const failure = ref<RequestError | null>(null)
+// the Share control offers the address of the forecast's picture (`/meteogram.svg`, GH-4786) once the forecast is on the screen: for a station whose forecast is not there (or failed) it
+// would answer an error picture
+provideShareAddition({ imageShown: () => Boolean(selectedStation.value) && values.value.length > 0 && !pending.value && !failure.value })
 const error = computed(() => failure.value ? describeRequestError(failure.value, t) : null)
 
 // '' = latest (auto), iso string = a specific run
