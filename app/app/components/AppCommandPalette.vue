@@ -10,12 +10,13 @@ import type { SearchNetwork, StationMatch, StationSearchAnswer } from '~/utils/s
 import { DateTime } from 'luxon'
 import { isPlaceQuery } from '#shared/utils/places'
 import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
+import { STATION_NAME_TIMEOUT_MS } from '~/composables/useStationNameSearch'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
 import { rankOfDocs } from '~/utils/docs-search'
 import { countsByGroup, filterGroups, GROUP_LIMITS, itemOfHit, limitCounted, limitItems, orderGroups, RANK, rankOfHits, rankOfPlace, rankOfPlaces, rankOfScore, scoreOf, STATION_FLOOR } from '~/utils/palette'
 import { wordCount } from '~/utils/search-index'
-import { EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
+import { COMPARE, EXTERNAL, HOME, LEGAL, MAP_TOOL, PROJECT, REFERENCE, TOOLS } from '~/utils/sections'
 import { itemOfIdRow, itemOfStation, moreStationsLink, parseStationId, sortedIdRows, STATION_NETWORKS } from '~/utils/station-hits'
 
 // The command palette of the search (GH-3518), inside the dialog of AppSearch.vue. One field that goes to every page
@@ -85,12 +86,16 @@ const stationsFor = ref('')
 /** The stations of the lists the reader chose that the search finds by name (the search mode): the forecast's points of the backend, the others as the app's server matched them (GH-3790) */
 const stationAnswer = shallowRef<StationSearchAnswer | null>(null)
 const stationsPending = ref(false)
+/** The text the search of the stations has been made for (trimmed): until then what is shown of them is that of the text before, or nothing */
+const stationsSearchedFor = ref('')
 const stationsFailed = ref(false)
 let stationTicket = 0
 // a search typed just before the dialog closed asks for nothing once it is gone
 let closed = false
 /** The request for the stations in flight, and the timer that asks again for a list that is still being read */
 let nameSearch: AbortController | null = null
+/** The request for the stations of the place mode in flight: given up for the next text, and at its deadline */
+let placeSearch: AbortController | null = null
 let nameRetry: ReturnType<typeof setTimeout> | undefined
 /** How long the search waits before it asks the server again for a network whose list is still being read (GHCN daily's is 3 s when the backend is warm, a minute when it is not), and how often */
 const RETRY_AFTER_MS = 3000
@@ -105,6 +110,7 @@ const { places, current: placesCurrent, failed: placesFailed, off: placesOff } =
 onBeforeUnmount(() => {
   closed = true
   nameSearch?.abort()
+  placeSearch?.abort()
   idSearchRequest?.abort()
   clearTimeout(nameRetry)
 })
@@ -237,6 +243,7 @@ watchDebounced(query, async (value) => {
   if (text.length < MIN_STATION_QUERY.value) {
     stations.value = []
     stationsFor.value = text
+    stationsSearchedFor.value = text
     stationAnswer.value = null
     stationsPending.value = false
     // a failure was of the text before: the text now is a hint, announced as one
@@ -247,10 +254,25 @@ watchDebounced(query, async (value) => {
   stationsFailed.value = false
   if (!placeMode.value) {
     await searchNames(text, ticket)
+    // not where a key gave the request up: that text was not answered (the next asks again)
+    if (ticket === stationTicket && !nameSearch?.signal.aborted)
+      stationsSearchedFor.value = text
     return
   }
+  // the search of the places has its own deadline, as that of the picker's stations has (`STATION_NAME_TIMEOUT_MS`): a backend that hangs is a failure that is said, and not rows of the
+  // text before that stay greyed for ever (GH-4822). `$fetch` ignores its `timeout` where a `signal` is given, so the deadline is ours
+  placeSearch?.abort()
+  const controller = placeSearch = new AbortController()
+  let timedOut = false
+  const deadline = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, STATION_NAME_TIMEOUT_MS)
   try {
-    const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: text }, ...API_ANSWER })
+    const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: text }, signal: controller.signal, retry: 0, ...API_ANSWER })
+    // an answer that comes after the deadline is none: the failure has been decided (and a fetch that does not honour its signal returns it)
+    if (timedOut)
+      throw new Error('timeout')
     if (ticket === stationTicket) {
       // a station that stopped reporting years ago has no recent weather to ask about
       const recent = Date.now() - 2 * 365 * 86_400_000
@@ -267,6 +289,7 @@ watchDebounced(query, async (value) => {
     }
   }
   finally {
+    clearTimeout(deadline)
     if (ticket === stationTicket)
       stationsPending.value = false
   }
@@ -403,7 +426,7 @@ const questionItems = computed<PaletteItem[]>(() => {
 const pageGroups = computed<PaletteGroup[]>(() => {
   const searching = query.value.trim().length > 0
   return [
-    { id: 'tools', label: t('shell.tools'), items: TOOLS.map(section => page(section)) },
+    { id: 'tools', label: t('shell.tools'), items: [...TOOLS, COMPARE].map(section => page(section)) },
     { id: 'questions', label: t('ask.title'), items: questionItems.value },
     { id: 'reference', label: t('shell.reference'), items: REFERENCE.map(section => page(section)) },
     {
@@ -623,11 +646,15 @@ const shown = computed<PaletteGroup[]>(() => {
     }
   }
   const found = [...placeGroup.value, ...osmPlacesGroup.value, ...stationGroups.value, ...matched, ...wordGroups.value]
-  const settled = !stationsPending.value && !site?.loading.value && !stationAnswer.value?.pending.length
+  // (the stations of the text are looked for after a pause: until then nothing has been asked for it, and what is listed of them is the text before's, which no offer may follow)
+  const settled = !stationsPending.value && stationsSearchedFor.value === text.value && !site?.loading.value && !stationAnswer.value?.pending.length
+  // the groups of the text before, greyed until its answer is there, are no answer to this text: they do not make four letters a word, nor do they rank the offer (GH-4821:
+  // `edd`, then `eddh`, hid the offer for the id until the places of `eddh` had answered)
+  const answering = found.filter(group => group.items.some(item => !item.stale))
   // the documentation's sections are no answer that makes four letters a word: `eddh` is in the text of two pages, and is still an ICAO code
-  const others = found.filter(group => group.id !== 'docs').reduce((sum, group) => sum + group.items.length, 0)
+  const others = answering.filter(group => group.id !== 'docs').reduce((sum, group) => sum + group.items.filter(item => !item.stale).length, 0)
   // the offer for four letters is below every group that answers, which is how Enter is never taken for it
-  const below = Math.min(RANK.idOfferWord, ...found.map(group => (group.rank ?? 0) - 0.01))
+  const below = Math.min(RANK.idOfferWord, ...answering.map(group => (group.rank ?? 0) - 0.01))
   return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
 const flat = computed(() => shown.value.flatMap(group => group.items))

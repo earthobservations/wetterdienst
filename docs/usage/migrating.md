@@ -229,6 +229,7 @@ A mean that a source states keeps its `_mean_` name in sub-daily rows too (IPMA,
 | `wind_speed_rolling_mean_max_yesterday` | `wind_speed_rolling_mean_max_last_6h` | `dwd/poi` | 0.155.0, GH-2817 |
 | `pressure_air_site_reduced` | `pressure_air_sea_level` | `dwd/mosmix`, `dwd/dmo` (`pppp`) | 0.155.0, GH-2840 |
 | `pressure_air_site` | `pressure_air_site_reduced` | `nws/observation` (the altimeter setting) | 0.155.0, GH-2842 |
+| `error_absolute_pressure_air_site` | `error_absolute_pressure_air_sea_level` | `dwd/mosmix` hourly large `e_ppp`, "Absolute error surface pressure": the error of `PPPP`, "Surface pressure, reduced", MOSMIX's only pressure | unreleased, GH-4772 |
 | `precipitation_amount` | `precipitation_amount_since_last_routine_report` | the METAR precipitation group: `noaa/ghcn` hourly, `nws/observation` | 0.156.0, GH-2841 |
 | `precipitation_amount_last_6h` | `precipitation_amount_liquid_last_6h` | `dwd/swsmos` (`RR6`) | 0.155.0, GH-2845 |
 | `probability_radiation_global_last_1h` | `radiation_global_relative_last_1h` | `dwd/mosmix` large (`rrad1`) | 0.155.0, GH-2843 |
@@ -507,10 +508,10 @@ arguments are the query parameters. In addition:
 
 ## Verified
 
-The parameter tables above were checked against the code of both releases. 410 parameters that a dataset of 0.139.0
+The parameter tables above were checked against the code of both releases. 411 parameters that a dataset of 0.139.0
 has are not in the current release under the same name; each is requested from it, and a test
 (`tests/metadata/test_gone_since_0_139_0.py`) holds each to the answer below; the numbers of this paragraph are
-computed from the same list. 377 of the refusals name a replacement, and that replacement exists in the same network, resolution
+computed from the same list. 378 of the refusals name a replacement, and that replacement exists in the same network, resolution
 and dataset. The other 33 are:
 
 - the removals, with no replacement: `temperature_soil_mean_1m` of DWD daily (GH-2700), `wind_direction_gust_max` of

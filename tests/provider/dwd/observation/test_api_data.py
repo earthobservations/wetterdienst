@@ -1371,14 +1371,38 @@ def test_dwd_observations_urban_10_minutes_sunshine_duration_is_hours(default_se
 
     DWD's parameter sheet says "Minute", the values of station 00399 are 0.00 to 0.17 (10/60 rounded) hours, the
     unit it is returned in. Read as minutes they would be at most 0.17 min.
+
+    The station stopped reporting on 2025-06-18, so its `recent` file holds the last four days it ever had, a
+    stretch DWD cuts shorter as the days pass (1257 values of 0.17 on 2026-10-14, none above 0.08 on 2026-12-17: a
+    cloudy June), and cannot be asked for a sunny interval. A June of the `historical` file, which is closed, can
+    (GH-4835).
     """
     request = DwdObservationRequest(
         parameters=[("10_minutes", "urban_solar", "sunshine_duration")],
-        periods="recent",
+        periods="historical",
+        start=dt.datetime(2024, 6, 1, tzinfo=ZoneInfo("UTC")),
+        end=dt.datetime(2024, 6, 30, tzinfo=ZoneInfo("UTC")),
         settings=default_settings,
     ).filter_by_station_id("00399")
     values = request.values().all().df.get_column("value")
     assert 0.1 < values.max() <= 0.17
+
+
+def test_dwd_observations_urban_10_minutes_sunshine_duration_keeps_the_hours_of_the_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The urban 10 minute sunshine duration of the file, 0.00 to 0.17, comes back as it is, in hours (GH-2698).
+
+    The values are those of station 00399 as the file writes them, the stub of `tests/provider/value_stubs.py`:
+    a full-sun interval is 0.17, one minute 0.02, and -999 is no reading. Nothing is scaled, so a reading of 0.17
+    is 612 s, not 10.2 s. The live test `..._sunshine_duration_is_hours` holds it against the source, on a month of
+    the closed file.
+    """
+    from tests.provider.value_stubs import _dwd_10_minutes_urban_solar  # noqa: PLC0415
+
+    df = _dwd_10_minutes_urban_solar(monkeypatch)
+
+    assert df.filter(pl.col("parameter") == "sunshine_duration").get_column("value").to_list() == [0.0, 0.02, 0.17]
 
 
 @pytest.mark.remote

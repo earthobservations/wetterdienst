@@ -29,6 +29,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from typing_extensions import TypedDict
 
 from wetterdienst import Author, Info, Settings, Wetterdienst, __version__
+from wetterdienst.core.reach_warnings import Kind, estimated_parameters
 from wetterdienst.core.station_search import find_stations_by_id
 from wetterdienst.exceptions import (
     ApiNotFoundError,
@@ -246,14 +247,13 @@ from wetterdienst.util.response_warnings import begin_response, record_response_
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+    from collections.abc import Callable, Collection, Iterator, Mapping
 
     from starlette.responses import StreamingResponse
     from starlette.types import ASGIApp, Receive, Scope, Send
 
     from wetterdienst.api import StandaloneRequest
     from wetterdienst.model.group_statistics import StatisticsResult
-    from wetterdienst.model.metadata import ParameterModel
     from wetterdienst.model.result import InterpolatedValuesResult, StationsResult, SummarizedValuesResult
 
 info = Info()
@@ -2205,13 +2205,18 @@ def _check_values_limits(
         check_rows(estimate_rows(stations), limits, streamed=reads_streamed, holds=holds, reads=chooses)
 
 
-def _geo_limit_check(limits: Limits) -> Callable[[TimeseriesRequest], None]:
-    """Give the check of `interpolate` and `summarize`: the readings of the window, for each parameter, at one point."""
+def _geo_limit_check(limits: Limits, kind: Kind) -> Callable[[TimeseriesRequest], None]:
+    """Give the check of `interpolate` and `summarize`: the readings of the window, for each parameter, at one point.
+
+    Of the parameters the estimate reads alone (`kind` decides which: a summary covers more than an interpolation): one
+    it leaves out has no rows, so it is no reason to refuse the request before `parameter-not-estimated` is told
+    (GH-4808).
+    """
 
     def check(request: TimeseriesRequest) -> None:
         if limits.max_rows:
             rows = estimate_point_rows(
-                cast("Sequence[ParameterModel]", request.parameters),
+                estimated_parameters(request, kind),
                 cast("dt.datetime | None", request.start),
                 cast("dt.datetime | None", request.end),
             )
@@ -3328,16 +3333,15 @@ def _geo_values(
     thing", as `/api/values` answers an issue. A reader missing on the server is a 501; the same
     decisions in both places, so they are made here rather than twice over.
     """
-    distance = (
-        "interpolation_station_distance" if isinstance(request, InterpolationRequest) else "summary_station_distance"
-    )
+    kind: Kind = "interpolation" if isinstance(request, InterpolationRequest) else "summary"
+    distance = f"{kind}_station_distance"
     try:
         return get(
             api=api,
             request=request,
             settings=settings,
             options=options,
-            check=_geo_limit_check(limits),
+            check=_geo_limit_check(limits, kind),
             check_reach=_geo_reach_check(limits, distance),
         )
     except (AssertionError, HTTPException):

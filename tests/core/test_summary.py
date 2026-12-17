@@ -96,9 +96,13 @@ def test_summary_temperature_air_mean_2m_daily(default_settings: Settings) -> No
 
 @pytest.mark.remote
 def test_not_summarizable_parameter(default_settings: Settings) -> None:
-    """Test that a parameter that cannot be summarized is handled correctly."""
+    """Test that a parameter that cannot be summarized is handled correctly.
+
+    `precipitation_form`, a category, is summarized since GH-4812;
+    the zenith angle is computed from the station's place.
+    """
     request = DwdObservationRequest(
-        parameters=[("daily", "kl", "precipitation_form")],
+        parameters=[("hourly", "solar", "sun_zenith_angle")],
         start=dt.datetime(2022, 1, 1, tzinfo=ZoneInfo("UTC")),
         end=dt.datetime(2022, 1, 2, tzinfo=ZoneInfo("UTC")),
         settings=default_settings,

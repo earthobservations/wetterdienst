@@ -145,8 +145,8 @@ describe('privacy policy texts', () => {
     expect(text).toMatch(code === 'de' ? /Art\. 6 Abs\. 1 lit\. f DSGVO/ : /Art\. 6\(1\)\(f\) GDPR/)
     // what is typed in the three more fields goes the same way (GH-3791, approved wording): the scope names them
     expect(text).toContain(code === 'de'
-      ? 'in die Suche (Strg/⌘ K), in die Stationssuche der Vorhersage, in die Ortssuche von „Frag das Wetter“ und in das Feld „Ort suchen“ des Explorers (Interpolation und Zusammenfassung) eingeben'
-      : 'what you type in the search (Ctrl/⌘ K), in the station search of the forecast, in the place search of "Ask the weather" and in the field "Find a place" of the explorer (interpolation and summary) is sent')
+      ? 'in die Suche (Strg/⌘ K), in die Stationssuche der Vorhersage und des Vergleichs, in die Ortssuche von „Frag das Wetter“ und in das Feld „Ort suchen“ des Explorers (Interpolation und Zusammenfassung) eingeben'
+      : 'what you type in the search (Ctrl/⌘ K), in the station search of the forecast and of the comparison, in the place search of "Ask the weather" and in the field "Find a place" of the explorer (interpolation and summary) is sent')
     // a place chosen is not sent to Photon again: its position goes to the backend and is in the address of the page
     expect(text).toContain(code === 'de'
       ? 'Ein Ort, den Sie wählen, wird nicht erneut an Photon gesendet: Seine Position (auf vier Nachkommastellen) wird als Koordinaten der Stationsanfrage, die die nächstgelegenen Stationen findet, an das Backend dieses Dienstes gesendet (siehe „Protokolldaten“), und in der Vorhersage, in „Frag das Wetter“ und im Explorer steht sie in der Adresse der Seite (lat, lon, placeName, placeRegion), damit ein Link, den Sie weitergeben, den Ort ohne neue Suche zeigt.'

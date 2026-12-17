@@ -4,6 +4,7 @@ import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
+import { comparePath } from '~/utils/compare-link'
 import { formatNumber, formatSigned } from '~/utils/format'
 import { ghcnCountryName } from '~/utils/ghcn-country'
 import { GHCN_NETWORK } from '~/utils/map-tool'
@@ -18,6 +19,7 @@ import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
 
 const { t, locale } = useI18n()
 const creditLine = useCreditLine()
+const localePath = useAppLocalePath()
 
 const toast = useToast()
 
@@ -659,6 +661,12 @@ watch([
               :terms="lastFetchedData.metadata?.provider"
               :fallback="source === 'ghcn' ? t('stripes.plotSourceGhcn') : t('stripes.plotSource')"
               class="mt-3" data-testid="stripes-table-credit"
+            />
+            <!-- the stations of the temperature stripes are those of the climate summary, most of which have monthly values to compare (GH-4826): the page says where one has none -->
+            <UButton
+              v-if="hasPlot && !plotFailed && source === 'dwd' && kind === 'temperature' && lastFetchedData"
+              :to="localePath(comparePath([lastFetchedData.series.station.station_id]))"
+              :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="mt-2 px-0" data-testid="stripes-open-compare"
             />
             <div v-if="hasPlot && !plotFailed" class="mt-4">
               <!-- not modal: a modal menu hides the page from assistive technology (aria-hidden) while its

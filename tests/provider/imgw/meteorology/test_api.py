@@ -124,6 +124,51 @@ def test_imgw_meteorology_station_list_returns_every_row(monkeypatch: pytest.Mon
     assert request.filter_by_station_id("249170080").df["name"].to_list() == ["Dzierżkowice"]
 
 
+def test_imgw_meteorology_station_list_puts_a_swapped_position_in_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A station the list gives with latitude and longitude the wrong way round is put at its place (GH-4834).
+
+    The list had Międzybrodzie Żywieckie (249191050, whose id says 49 north and 19 east) at latitude 19 13 13 and
+    longitude 49 46 16, in Saudi Arabia. Both values are outside Poland and swapped they are inside, so the reader
+    swaps them; the stations around it, inside Poland as written, are not touched.
+    """
+    catalogue = (
+        "LP.;Kod 9-znakowy;Nazwa stacji;Rzeka;Rok założenia;Szerokość geograficzna;Długość geograficzna;"
+        "Wysokość n.p.m.\r\n"
+        "1;249170080;Dzierżkowice;Opawa (112);2024;49 59 32;17 50 47;270\r\n"
+        "93;249191050;Międzbrodzie Żywieckie;Soła (2132);;19 13 13;49 46 16;384\r\n"
+        "94;249190890;RADZIECHOWY ;Soła (2132);2008;49 38 55;19 09 20;395\r\n"
+    )
+    _serve_station_lists(monkeypatch, kody=catalogue)
+
+    df = ImgwMeteorologyRequest(parameters=[("daily", "climate")]).all().df
+
+    positions = {
+        station_id: (round(latitude, 4), round(longitude, 4))
+        for station_id, latitude, longitude in df.select("station_id", "latitude", "longitude").rows()
+    }
+    assert positions == {
+        "249170080": (49.9922, 17.8464),
+        "249191050": (49.7711, 19.2203),
+        "249190890": (49.6486, 19.1556),
+    }
+
+
+def test_imgw_meteorology_station_list_leaves_a_position_outside_poland_that_a_swap_does_not_mend(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A position that is outside Poland swapped too is left as the list gives it."""
+    catalogue = (
+        "LP.;Kod 9-znakowy;Nazwa stacji;Rzeka;Rok założenia;Szerokość geograficzna;Długość geograficzna;"
+        "Wysokość n.p.m.\r\n"
+        "1;249170080;Elsewhere;Opawa (112);2024;10 00 00;20 00 00;270\r\n"
+    )
+    _serve_station_lists(monkeypatch, kody=catalogue)
+
+    df = ImgwMeteorologyRequest(parameters=[("daily", "climate")]).all().df
+
+    assert df.select("station_id", "latitude", "longitude").rows() == [("249170080", 10.0, 20.0)]
+
+
 @pytest.mark.remote
 def test_imgw_meteorology_api_daily() -> None:
     """Test fetching of meteorological data."""

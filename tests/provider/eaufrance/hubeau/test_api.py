@@ -23,7 +23,9 @@ from tests.provider.station_catalogue_stubs import HUBEAU_NOT_OPENED
 from wetterdienst import Options, Settings
 from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.model.parameter_rows import MAX_STATIONS_LISTED
+from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.provider.eaufrance.hubeau import HubeauRequest, api
 from wetterdienst.provider.eaufrance.hubeau.api import (
     _RESOLUTION_TO_STEP,
@@ -849,8 +851,12 @@ def no_readings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.usefixtures("hubeau_network", "no_readings")
 @pytest.mark.parametrize("answer", ["interpolate", "summarize", "values"])
-def test_an_estimate_and_the_values_carry_the_warning_over_rest(answer: str) -> None:
+def test_an_estimate_and_the_values_carry_the_warning_over_rest(answer: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that `interpolate`, `summarize` and a `values` request by place tell the stations left out."""
+    # the stubs are about the warnings of the walk, whatever it reads: let both estimates cover every parameter, as the
+    # water quantities these networks have are covered by neither (GH-4812)
+    for name in ("interpolatable_parameters", "summarizable_parameters"):
+        monkeypatch.setattr(TimeseriesRequest, name, frozenset(PARAMETERS))
     place = {"latitude": "48.85", "longitude": "2.35", "timestamp": "2026-10-15"}
     query = {**place, "rank": "2"} if answer == "values" else place
     response = TestClient(restapi.app, raise_server_exceptions=False).get(
@@ -893,11 +899,44 @@ def test_hubeau_station_belongs_to_exactly_one_resolution(default_settings: Sett
     assert len(listed) > 1000
 
 
+def _steps_in_minutes(timestamps: pl.Series) -> list[int]:
+    """Give the steps between the distinct timestamps of a station in whole minutes, to the nearest minute.
+
+    The gauges stamp a reading with the second it was taken at, and many drift: a step of a fifteen-minute station is
+    14 min 39 s or 15 min 22 s (9121000102 on 2026-12-17), and one that is a second early is 899 s. Truncated to
+    minutes, as the test did, the short ones are 14 and the station was off its grid with every such step: 2 of 28
+    stations sampled on 2026-12-17 failed the 90 % that way, and none did when rounded, so a sample of ten could fall
+    below 80 % on a day more gauges drifted (GH-4835). A step of a few seconds, two series of one gauge side by side,
+    rounds to 0, which is no off-grid step either, as before.
+    """
+    seconds = timestamps.unique().sort().diff().drop_nulls().dt.total_seconds().to_list()
+    return [round(step / 60) for step in seconds]
+
+
 #: how many of the stations listed at fifteen minutes the remote test below measures, spread over the list
 _CADENCE_SAMPLE_SIZE = 10
 #: the share of the measured stations that must keep the cadence they are listed under: a station on its grid is the
 #: rule, one that is not an upstream accident (GH-4146), so one is allowed to be off and ten of ten are not asked for
 _CADENCE_SAMPLE_SHARE = 0.8
+
+
+def test_the_steps_of_a_station_are_counted_to_the_nearest_minute() -> None:
+    """A fifteen-minute station whose clock drifts by seconds keeps its grid (GH-4835)."""
+    start = dt.datetime(2026, 12, 1, tzinfo=ZoneInfo("UTC"))
+    offsets = [
+        0,
+        900,
+        1801,
+        2700,
+        3579,
+        4501,
+        4506,
+    ]  # seconds: steps of 15:00, 15:01, 14:59, 14:39, 15:22 and 0:05, a duplicate
+    timestamps = pl.Series([start + dt.timedelta(seconds=offset) for offset in offsets])
+
+    assert _steps_in_minutes(timestamps) == [15, 15, 15, 15, 15, 0]
+    # the order and the repeats of the readings do not matter
+    assert _steps_in_minutes(pl.concat([timestamps.reverse(), timestamps])) == [15, 15, 15, 15, 15, 0]
 
 
 @pytest.mark.remote
@@ -933,7 +972,7 @@ def test_hubeau_values_arrive_at_the_interval_the_stations_are_listed_under(defa
 
     kept: dict[str, bool] = {}
     for station_id, group in df.group_by("station_id"):
-        steps = group.get_column("timestamp").unique().sort().diff().drop_nulls().dt.total_minutes().to_list()
+        steps = _steps_in_minutes(group.get_column("timestamp"))
         if steps:
             on_grid = sum(step % 15 == 0 for step in steps) / len(steps)
             kept[station_id[0]] = max(set(steps), key=steps.count) == 15 and on_grid > 0.9

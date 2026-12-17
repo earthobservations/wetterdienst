@@ -1580,3 +1580,16 @@ html[data-dialog-viewport] .app-vv-dialog {
     max-height: min(36rem, calc(var(--app-vv-height, 100dvh) * 0.84));
   }
 }
+
+/* The two sides of the comparison (GH-4826): the colours of A and B in the charts, the legends, the table's heads and the headings of the sides, one pair
+   everywhere. Marks of 3:1 or more on the paper (1.4.11): blue 3.7:1 and orange 3.2:1 on white, 4.1:1 and 7.5:1 on the dark paper. Colour is never the only
+   cue: A is a solid line with round marks or a solid bar, B a dashed line with square marks or a hatched bar (`CompareKey.vue`, `CompareMonthChart.vue`). */
+:root,
+.light {
+  --compare-a: #3b82f6;
+  --compare-b: #d97706;
+}
+.dark {
+  --compare-a: #3b82f6;
+  --compare-b: #f59e0b;
+}

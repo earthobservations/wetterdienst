@@ -65,6 +65,7 @@ export const SEO_ROUTES: readonly SeoRoute[] = [
   { path: '/explorer', title: 'explorer.title', description: 'seo.pages.explorer' },
   { path: '/meteogram', title: 'meteogram.title', description: 'seo.pages.meteogram' },
   { path: '/stripes', title: 'stripes.title', description: 'seo.pages.stripes' },
+  { path: '/compare', title: 'compare.title', description: 'seo.pages.compare' },
   { path: '/history', title: 'history.title', description: 'seo.pages.history' },
   { path: '/map', title: 'mapTool.title', description: 'seo.pages.map' },
   { path: '/radar', title: 'radar.title', description: 'seo.pages.radar' },

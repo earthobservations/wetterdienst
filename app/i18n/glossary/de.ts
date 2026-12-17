@@ -255,7 +255,7 @@ export const parameters: Record<string, string> = {
   cloud_type_layer2: 'Wolkengattung, Schicht 2',
   cloud_type_layer3: 'Wolkengattung, Schicht 3',
   cloud_type_layer4: 'Wolkengattung, Schicht 4',
-  error_absolute_pressure_air_site: 'Luftdruck, absoluter Fehler',
+  error_absolute_pressure_air_sea_level: 'Luftdruck (Meereshöhe), absoluter Fehler',
   error_absolute_temperature_air_2m: 'Lufttemperatur, absoluter Fehler',
   error_absolute_temperature_dew_point_2m: 'Taupunkt, absoluter Fehler',
   error_absolute_wind_direction: 'Windrichtung, absoluter Fehler',

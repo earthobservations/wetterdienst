@@ -37,7 +37,7 @@ from wetterdienst.exceptions import (
     UnknownRegionError,
 )
 from wetterdienst.io.sql_filter import filter_by_sql
-from wetterdienst.metadata.parameter_table import INTERPOLATABLE_PARAMETERS
+from wetterdienst.metadata.parameter_table import INTERPOLATABLE_PARAMETERS, SUMMARIZABLE_PARAMETERS
 from wetterdienst.metadata.period import Period
 from wetterdienst.metadata.renamed import refuse_renamed_arguments
 from wetterdienst.metadata.resolution import Resolution
@@ -572,10 +572,12 @@ class TimeseriesRequest:
     station_list_bounds_hold: ClassVar[bool] = True
     station_list_bounds_note: ClassVar[str | None] = None
 
-    # The parameters that may be interpolated or summarized, which is a property of the measured
-    # quantity rather than of a request -- see `CanonicalParameter.interpolation`. Kept here as a
-    # class attribute because that is where callers look for it.
+    # The parameters that may be interpolated, and those that may be summarized, which are a property of the
+    # measured quantity rather than of a request -- see `CanonicalParameter.interpolation` and `.summary`. A
+    # summary takes the nearest station's value and blends nothing, so it answers more than an interpolation
+    # does, which it contains (GH-4812). Kept here as class attributes because that is where callers look for them.
     interpolatable_parameters: ClassVar = INTERPOLATABLE_PARAMETERS
+    summarizable_parameters: ClassVar = SUMMARIZABLE_PARAMETERS
 
     # Whether the values implementation reads `self.periods` to decide which source to fetch. Only
     # a diagnostic: a provider that leaves it False still validates periods, it just cannot narrow
@@ -1140,6 +1142,18 @@ class TimeseriesRequest:
         finally:
             _SELECTING.reset(token)
 
+    def _stations_to_estimate_among(self, kind: Literal["interpolation", "summary"]) -> pl.DataFrame:
+        """Build the stations `interpolate` or `summarize` selects among, none where it covers no parameter asked for.
+
+        A request whose parameters are all outside the list of the estimate (`parameter-not-estimated`) is answered
+        empty, so its station list is not built either (GH-4808): the core tells the warning and returns.
+        """
+        from wetterdienst.core.reach_warnings import estimated_parameters  # noqa: PLC0415
+
+        if not estimated_parameters(self, kind):
+            return shape_stations_frame(pl.DataFrame(), columns=self._base_columns, provider=type(self).__name__)
+        return self._stations_to_select_among()
+
     def _stations_for_id_search(self) -> pl.DataFrame:
         """Build the stations the search for a WMO, WIGOS or ICAO id (`wetterdienst.core.station_search`) looks among.
 
@@ -1609,16 +1623,17 @@ class TimeseriesRequest:
 
         Raises:
             LocationOutOfRangeError: Where the latitude or the longitude is outside that range, or is NaN, or the
-                distance is NaN or infinite.
+                distance is NaN, infinite or negative.
 
         """
         distance = float(distance)
         require_finite("distance", distance)
 
-        # Theoretically a distance of 0 km is possible
+        # Theoretically a distance of 0 km is possible. A negative one is refused as a NaN or an infinite one is, by one
+        # error type for a distance that is no number of at least 0 (GH-4809): it is a `ValueError` still
         if distance < 0:
             msg = "'distance' has to be at least 0"
-            raise ValueError(msg)
+            raise LocationOutOfRangeError(msg)
 
         unit = unit.strip()
 
@@ -1773,7 +1788,7 @@ class TimeseriesRequest:
         # a point UTM cannot place is refused before the station list is built, as the core does
         place_in_utm(lat, lon)
         if df_all is None:
-            df_all = self._stations_to_select_among()
+            df_all = self._stations_to_estimate_among("interpolation")
         data_updated: dict[str, dt.datetime] = {}
         placements: dict[str, StationPlacement] = {}
         with answer_cut_to_window():
@@ -1916,7 +1931,7 @@ class TimeseriesRequest:
             log.warning("Summary might be slow for high resolutions due to mass of data")
 
         if df_all is None:
-            df_all = self._stations_to_select_among()
+            df_all = self._stations_to_estimate_among("summary")
         data_updated: dict[str, dt.datetime] = {}
         placements: dict[str, StationPlacement] = {}
         with answer_cut_to_window():

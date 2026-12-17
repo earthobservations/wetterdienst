@@ -283,7 +283,7 @@ export const parameters: Record<string, string> = {
   count_weather_type_storm_stormier_wind: 'Giorni con burrasca forte',
   count_weather_type_storm_strong_wind: 'Giorni con burrasca',
   count_weather_type_thunder: 'Giorni con temporale',
-  error_absolute_pressure_air_site: 'Pressione atmosferica, errore assoluto',
+  error_absolute_pressure_air_sea_level: 'Pressione (livello del mare), errore assoluto',
   error_absolute_temperature_air_2m: 'Temperatura dell\'aria, errore assoluto',
   error_absolute_temperature_dew_point_2m: 'Punto di rugiada, errore assoluto',
   error_absolute_wind_direction: 'Direzione del vento, errore assoluto',

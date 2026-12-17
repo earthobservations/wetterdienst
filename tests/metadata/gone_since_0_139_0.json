@@ -125,6 +125,7 @@
    "hourly/large": [
     "cloud_base_convective",
     "cloud_cover_below_1000ft",
+    "error_absolute_pressure_air_site",
     "error_absolute_temperature_air_mean_2m",
     "error_absolute_temperature_dew_point_mean_2m",
     "precipitation_amount_last_12h",
