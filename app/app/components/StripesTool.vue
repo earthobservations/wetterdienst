@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type StripesChart from '~/components/StripesChart.vue'
+import type { DataRequest } from '~/utils/data-request'
 import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
 import { describeFetchError } from '~/utils/api-error'
@@ -12,7 +13,7 @@ import { stripesMethodNote, stripesMirrorNote, stripesReferenceShort, stripesRef
 import { isStripesDrawing, STRIPES_VIEW_QUERY, stripesViewFromQuery, stripesYearFromQuery } from '~/utils/stripes-model'
 import { MENU_SCALE } from '~/utils/stripes-option'
 import { MIN_RECORD_YEARS, StripesRefusedError } from '~/utils/stripes-scale'
-import { fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
+import { dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { stripesCsv, stripesTableColumns, stripesTableYears } from '~/utils/stripes-table'
 import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
 
@@ -421,6 +422,15 @@ watch([showTitle, showYears, showDataAvailability, showSource], () => {
   settings.value.stripes.showSource = showSource.value
 })
 
+// "Get this data" (GH-4801): the request the annual values of the stripes on screen were read with, for DWD's stations
+const dataRequest = computed<DataRequest | null>(() => {
+  const shownStripes = lastFetchedData.value
+  if (!shownStripes || source.value !== 'dwd')
+    return null
+  return { operation: 'values', query: dwdStripesQuery(kind.value, shownStripes.series.station.station_id, stripesUnitTargets(kind.value, settings.value.units)) }
+})
+const dataRequestStations = computed(() => lastFetchedData.value ? [{ id: lastFetchedData.value.series.station.station_id, name: lastFetchedData.value.series.station.name ?? null }] : [])
+
 // Update URL query when relevant options change
 function stripesToQuery(): Record<string, string> {
   const q: Record<string, string> = {}
@@ -647,7 +657,7 @@ watch([
               :fallback="source === 'ghcn' ? t('stripes.plotSourceGhcn') : t('stripes.plotSource')"
               class="mt-3" data-testid="stripes-table-credit"
             />
-            <div v-if="hasPlot && !plotFailed" class="mt-4">
+            <div v-if="hasPlot && !plotFailed" class="mt-4 flex flex-col gap-2">
               <!-- not modal: a modal menu hides the page from assistive technology (aria-hidden) while its
              own trigger is still focusable in it -->
               <UDropdownMenu
@@ -665,6 +675,8 @@ watch([
                   icon="i-ph-download-simple" class="w-full justify-center"
                 />
               </UDropdownMenu>
+              <!-- the request of the annual values on screen (GH-4801); the stripes of GHCN daily are worked out by the app's own server from the days, which has no request of the API -->
+              <GetDataButton v-if="dataRequest" :request="dataRequest" :stations="dataRequestStations" size="sm" block />
             </div>
           </div>
         </UCard>

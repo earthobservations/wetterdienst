@@ -1946,5 +1946,35 @@
         "caption": "El observatorio meteorológico del Hohenpeißenberg, en Baviera, cuyas observaciones comienzan en 1781."
       }
     }
+  },
+  "getData": {
+    "button": "Obtener estos datos",
+    "title": "Obtener estos datos",
+    "description": "La solicitud detrás de lo que ves, para ejecutarla tú mismo o citarla.",
+    "tabsLabel": "Formas de obtener estos datos",
+    "tabLink": "Enlace",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Citar",
+    "linkHint": "La dirección de la respuesta, en JSON. La versión de la API está en la ruta, así que siempre pide lo mismo.",
+    "curlHint": "Una opción por línea: curl las une en la consulta del enlace.",
+    "pythonHint": "Necesita la biblioteca: {install}. Ejecútalo para imprimir la tabla.",
+    "cliHint": "La misma solicitud en la línea de comandos: {install}.",
+    "citeHint": "Para un trabajo, un informe o una página. La fuente y la licencia son las del proveedor.",
+    "copy": "Copiar",
+    "copyOf": "Copiar {name}",
+    "copied": "{name} copiado",
+    "notCopied": "No se pudo copiar {name}",
+    "open": "Abrir en una pestaña nueva",
+    "citeAsText": "Texto",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Conjunto de datos",
+    "citeStations": "Estaciones",
+    "citePoint": "Punto",
+    "citeRetrieved": "Consultado",
+    "citeRetrievedWith": "{date}, con wetterdienst {version}",
+    "citeLicence": "Licencia",
+    "citeKostra": "KOSTRA-DWD {version}: precipitación de diseño en un punto"
   }
 }

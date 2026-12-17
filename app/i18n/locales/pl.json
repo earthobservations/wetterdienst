@@ -1946,5 +1946,35 @@
         "caption": "Obserwatorium meteorologiczne na Hohenpeißenbergu w Bawarii, którego obserwacje zaczynają się w 1781 roku."
       }
     }
+  },
+  "getData": {
+    "button": "Pobierz te dane",
+    "title": "Pobierz te dane",
+    "description": "Zapytanie stojące za tym, co widzisz, do uruchomienia samemu lub do zacytowania.",
+    "tabsLabel": "Sposoby pobrania tych danych",
+    "tabLink": "Link",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Cytuj",
+    "linkHint": "Adres odpowiedzi w formacie JSON. Wersja API jest w ścieżce, więc adres zawsze pyta o to samo.",
+    "curlHint": "Jedna opcja w wierszu: curl składa je w zapytanie linku.",
+    "pythonHint": "Wymaga biblioteki: {install}. Uruchom, aby wypisać tabelę.",
+    "cliHint": "To samo zapytanie w wierszu poleceń: {install}.",
+    "citeHint": "Do pracy, raportu lub strony. Źródło i licencja są takie, jak podaje dostawca.",
+    "copy": "Kopiuj",
+    "copyOf": "Kopiuj: {name}",
+    "copied": "Skopiowano: {name}",
+    "notCopied": "Nie udało się skopiować: {name}",
+    "open": "Otwórz w nowej karcie",
+    "citeAsText": "Tekst",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Zbiór danych",
+    "citeStations": "Stacje",
+    "citePoint": "Punkt",
+    "citeRetrieved": "Pobrano",
+    "citeRetrievedWith": "{date}, przez wetterdienst {version}",
+    "citeLicence": "Licencja",
+    "citeKostra": "KOSTRA-DWD {version}: opad miarodajny w punkcie"
   }
 }

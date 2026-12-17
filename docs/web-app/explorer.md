@@ -27,6 +27,18 @@ In **Interpolation** and **Summary** the point given as coordinates can be found
 
 With the point given as coordinates, a field "Find a place" fills the latitude and longitude with the position of the place (four decimals) and shows the place with where it lies. A place has no height: no elevation is taken from it and one that was there is cleared, and the temperature is then not corrected for height, which is said beside the point (an elevation typed after is the reader's own, and the note goes). A coordinate typed over, or a station as the source, ends the place. The link: `lat`, `lon` (as before), `placeName`, `placeRegion`.
 
+## Get this data
+
+**Get this data**, beside the downloads of the table, opens the request behind the rows on screen so that you can make it yourself and say where it came from. It has five ways, in a dialog:
+
+- **Link**: the address of the answer, as JSON, on this server (`/api/v1/...`, the path of the contract that does not move with the next version of the API).
+- **curl**: the same, one option to a line.
+- **Python**: the request with the library, `Wetterdienst.resolve(...)(...)`, the options of the request as `Options(...)`, the stations by id or the point, and `print(result.df)`. It needs `pip install wetterdienst` (`"wetterdienst[interpolation]"` for an interpolation).
+- **CLI**: the same request as a `wetterdienst values`, `interpolate` or `summarize` command.
+- **Cite**: the provider's own credit line, the dataset, the stations or the point, the window, the day and the version of wetterdienst, and the licence, as text and as BibTeX.
+
+Python and the command have the units you did not change left out: they are the library's own. The dialog is made when you press the button and asks for nothing of its own. The History, the climate stripes of DWD's stations (not those of GHCN daily, which the app's own server works out from the days) and the Heavy rainfall have the same button, for their own request.
+
 ## Settings
 
 The Explorer offers the [options](../usage/settings.md#options) of the library as settings of a request, and names the units and the labels of the Settings page in one line with a link to it: see [Request options and the Explorer](search-and-settings.md#request-options-and-the-explorer).

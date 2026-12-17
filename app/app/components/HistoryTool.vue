@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { StationSelectionState } from '~/types/station-selection-state.type'
+import type { DataRequest } from '~/utils/data-request'
 import { computed, ref, shallowRef } from 'vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
@@ -199,6 +200,10 @@ function run() {
   refresh()
 }
 
+// "Get this data" (GH-4801): what Show sent last, which the histories on screen are the answer to
+const dataRequest = computed<DataRequest | null>(() => sent.value ? { operation: 'history', query: sent.value.query } : null)
+const dataRequestStations = computed(() => sent.value?.stations.map(station => ({ id: station.station_id, name: station.name ?? null })) ?? [])
+
 function clear() {
   // aborts a fetch under way, and empties the results
   answered.value = false
@@ -272,11 +277,15 @@ function clear() {
         <ToolPlaceholder v-if="!hasResult" tool="history" />
         <UCard v-else>
           <template #header>
-            <div class="flex items-center gap-2">
-              <UIcon name="i-ph-table" class="text-primary-600 dark:text-primary-500 shrink-0" />
-              <h2 class="text-lg font-bold">
-                {{ t('history.resultsTitle') }}
-              </h2>
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div class="flex items-center gap-2">
+                <UIcon name="i-ph-table" class="text-primary-600 dark:text-primary-500 shrink-0" />
+                <h2 class="text-lg font-bold">
+                  {{ t('history.resultsTitle') }}
+                </h2>
+              </div>
+              <!-- the request the histories on screen answer (GH-4801) -->
+              <GetDataButton v-if="data.histories?.length && dataRequest" :request="dataRequest" :stations="dataRequestStations" />
             </div>
           </template>
 

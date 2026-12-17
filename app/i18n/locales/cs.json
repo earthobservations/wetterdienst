@@ -1946,5 +1946,35 @@
         "caption": "Meteorologická observatoř na Hohenpeißenbergu v Bavorsku, jejíž pozorování začínají v roce 1781."
       }
     }
+  },
+  "getData": {
+    "button": "Získat tato data",
+    "title": "Získat tato data",
+    "description": "Požadavek za tím, co vidíš, ke spuštění nebo k citaci.",
+    "tabsLabel": "Způsoby, jak získat tato data",
+    "tabLink": "Odkaz",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Citovat",
+    "linkHint": "Adresa odpovědi ve formátu JSON. Verze API je v cestě, takže se adresa ptá stále na totéž.",
+    "curlHint": "Jedna volba na řádek: curl z nich složí dotaz odkazu.",
+    "pythonHint": "Vyžaduje knihovnu: {install}. Spusť to a vypíše se tabulka.",
+    "cliHint": "Stejný požadavek v příkazové řádce: {install}.",
+    "citeHint": "Pro práci, zprávu nebo stránku. Uvedení zdroje a licence jsou ty od poskytovatele.",
+    "copy": "Kopírovat",
+    "copyOf": "Kopírovat: {name}",
+    "copied": "Zkopírováno: {name}",
+    "notCopied": "Nepodařilo se zkopírovat: {name}",
+    "open": "Otevřít na nové kartě",
+    "citeAsText": "Text",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Datová sada",
+    "citeStations": "Stanice",
+    "citePoint": "Bod",
+    "citeRetrieved": "Staženo",
+    "citeRetrievedWith": "{date}, přes wetterdienst {version}",
+    "citeLicence": "Licence",
+    "citeKostra": "KOSTRA-DWD {version}: návrhové srážky v bodě"
   }
 }

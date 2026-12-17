@@ -1946,5 +1946,35 @@
         "caption": "Dat Meteorologische Observatorium op den Hohenpeißenberg in Bayern, dat siene Beobachtungen 1781 anfangt."
       }
     }
+  },
+  "getData": {
+    "button": "Disse Daten halen",
+    "title": "Disse Daten halen",
+    "description": "De Anfraag achter dat, wat du süst, to'n Sülvstutföhren oder Zitieren.",
+    "tabsLabel": "Wege to disse Daten",
+    "tabLink": "Link",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Zitieren",
+    "linkHint": "De Adress vun de Antwoort as JSON. De Version vun de API steiht in'n Pad, de Adress fraagt also jümmers datsülve.",
+    "curlHint": "Een Optschoon pro Reeg: curl maakt dor de Afraag vun den Link ut.",
+    "pythonHint": "Brukt de Bibliothek: {install}. Föhr dat ut, um de Tabell uttogeven.",
+    "cliHint": "Datsülve Anfraag op de Kommandoreeg: {install}.",
+    "citeHint": "För een Arbeit, een Bericht oder een Siet. Quellenangaav un Lizenz sünd de vun den Anbeder.",
+    "copy": "Koperen",
+    "copyOf": "{name} koperen",
+    "copied": "{name} kopeert",
+    "notCopied": "{name} leet sik nich koperen",
+    "open": "In een nieg Tab apenmaken",
+    "citeAsText": "Text",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Datensatz",
+    "citeStations": "Stationen",
+    "citePoint": "Punkt",
+    "citeRetrieved": "Afraapt",
+    "citeRetrievedWith": "{date}, mit wetterdienst {version}",
+    "citeLicence": "Lizenz",
+    "citeKostra": "KOSTRA-DWD {version}: Bemeten Nedderslag för een Punkt"
   }
 }

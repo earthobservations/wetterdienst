@@ -5,6 +5,7 @@ import type { DataSettings } from '~/types/data-settings.type'
 import type { ParameterSelectionState } from '~/types/parameter-selection-state.type'
 import type { StationMode, StationSelectionState } from '~/types/station-selection-state.type'
 import type { ImageFormat } from '~/utils/chart-image'
+import type { DataRequest } from '~/utils/data-request'
 import type { SvgPart } from '~/utils/explorer-image'
 import type { ExplorerSeries } from '~/utils/explorer-model'
 import type { DetailStation } from '~/utils/value-details'
@@ -17,13 +18,13 @@ import { downloadBlob, svgToBlob } from '~/utils/chart-image'
 import { readDocumentChartTheme } from '~/utils/chart-theme'
 import { stackSvgs } from '~/utils/explorer-image'
 import { LARGE_THRESHOLD, pointCount, trendOf } from '~/utils/explorer-model'
+import { EXPLORER_ENDPOINTS, explorerEndpoint, explorerQuery } from '~/utils/explorer-request'
 import { formatDate } from '~/utils/format'
 import { limitRefusal } from '~/utils/limit-refusal'
 import { processingNote } from '~/utils/processing-note'
 import { creditLines, termsOfProvider } from '~/utils/provider-credit'
 import { estimateRows, hasNoReadingsYet, untilToday, windowForRefusal } from '~/utils/row-window'
 import { timestampDate } from '~/utils/timestamp'
-import { requestUnitTargets } from '~/utils/unit-targets'
 import { valueDetails } from '~/utils/value-details'
 import { exportColumns, field, fieldText, valuesToCsv, valuesToJson } from '~/utils/values-export'
 
@@ -116,133 +117,23 @@ function chartParameter(value: Value) {
 // Trendline option
 const showTrendline = ref(false)
 
-const isInterpolationMode = computed(() => stationSelection.value.mode === 'interpolation')
-const isSummaryMode = computed(() => stationSelection.value.mode === 'summary')
-
-/**
- * The two search radii, named for the endpoint that takes them. Sent whatever they are, as every
- * other setting is: the explorer starts them from the server's own (GH-2359), and one left out would
- * be the server's `WD_TS_GEO_STATION_DISTANCE_*` rather than the one the box shows.
- */
-function stationDistanceRadii(prefix: 'interpolation' | 'summary'): Record<string, number> {
-  const radii: Record<string, number> = {}
-  // a cleared number input is null rather than a number, which would be sent as an empty value
-  const given = (value: number) => Number.isFinite(value)
-  if (given(props.settings.stationDistanceHomogeneous))
-    radii[`${prefix}_station_distance_homogeneous`] = props.settings.stationDistanceHomogeneous
-  if (given(props.settings.stationDistanceHeterogeneous))
-    radii[`${prefix}_station_distance_heterogeneous`] = props.settings.stationDistanceHeterogeneous
-  return radii
-}
-
-/**
- * The per-parameter radii that hold a number. A cleared input is NaN, which JSON writes as null and
- * the backend refuses with a 422, so the parameter is left out and the general radius applies.
- */
-function stationDistancePerParameterGiven(): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(props.settings.useStationDistancePerParameter)
-      .filter(([_, value]) => typeof value === 'number' && Number.isFinite(value)),
-  )
-}
-
 // each mode's endpoint, the name its values are saved under, and the mode itself
-const ENDPOINTS = {
-  values: { endpoint: '/api/values', filename: 'values', mode: 'station' },
-  interpolate: { endpoint: '/api/interpolate', filename: 'interpolated', mode: 'interpolation' },
-  summarize: { endpoint: '/api/summarize', filename: 'summary', mode: 'summary' },
-} as const
+const selectedEndpoint = computed(() => explorerEndpoint(stationSelection.value.mode))
 
-const selectedEndpoint = computed(() => {
-  if (isInterpolationMode.value)
-    return ENDPOINTS.interpolate
-  if (isSummaryMode.value)
-    return ENDPOINTS.summarize
-  return ENDPOINTS.values
-})
-
+// the request the selection makes (`utils/explorer-request.ts`, which "Get this data" writes its snippets from as well)
 const apiQuery = computed(() => {
   const ps = parameterSelection.value
   const ss = stationSelection.value
-  const base: Record<string, any> = {
-    provider: ps.provider,
-    network: ps.network,
-    parameters: ps.parameters.map(parameter => `${ps.resolution}/${ps.dataset}/${parameter}`).join(','),
-    // the readable names, unit conversion and unit targets are the app settings' (GH-3878): read here, at each
-    // request, so that a change on the settings page is in the next one. An Explorer link that names its own wins
-    humanize: props.settings.humanize ?? appSettings.value.friendlyLabels,
-    convert_units: props.settings.convertUnits ?? appSettings.value.convertUnits,
-  }
-  if (props.leadTime)
-    base.lead_time = props.leadTime
-
-  // every unit type the settings page lists, the user's choice there, so the request asks for the same units on any
-  // server
-  base.unit_targets = JSON.stringify(requestUnitTargets(appSettings.value.units))
-
-  // Add date range if provided
-  if (ss.dateRange?.startDate) {
-    base.timestamp = ss.dateRange.startDate
-    if (ss.dateRange.endDate) {
-      base.timestamp = `${ss.dateRange.startDate}/${ss.dateRange.endDate}`
-    }
-  }
-
-  if (isInterpolationMode.value) {
-    const interp = ss.interpolation
-    const query: Record<string, any> = {
-      ...base,
-      latitude: interp?.latitude,
-      longitude: interp?.longitude,
-      elevation: interp?.elevation,
-      use_nearby_station_distance: props.settings.useNearbyStationDistance,
-    }
-    // Add interpolation station distance if provided (filter out empty values)
-    const stationDistancePerParameter = stationDistancePerParameterGiven()
-
-    if (Object.keys(stationDistancePerParameter).length > 0) {
-      query.interpolation_station_distance = JSON.stringify(stationDistancePerParameter)
-    }
-    Object.assign(query, stationDistanceRadii('interpolation'))
-    // Always send interpolation settings (backend has matching defaults)
-    query.min_gain_of_value_pairs = props.settings.minGainOfValuePairs
-    query.num_additional_stations = props.settings.numAdditionalStations
-    return query
-  }
-  else if (isSummaryMode.value) {
-    const interp = ss.interpolation
-    // no use_nearby_station_distance: a summary takes the nearest station anyway, and the backend
-    // deprecates it there (GH-2333)
-    const query: Record<string, any> = {
-      ...base,
-      latitude: interp?.latitude,
-      longitude: interp?.longitude,
-      elevation: interp?.elevation,
-    }
-    // Add summary station distance if provided (filter out empty values)
-    const stationDistancePerParameter = stationDistancePerParameterGiven()
-
-    if (Object.keys(stationDistancePerParameter).length > 0) {
-      query.summary_station_distance = JSON.stringify(stationDistancePerParameter)
-    }
-    Object.assign(query, stationDistanceRadii('summary'))
-    // Always send summary settings (backend has matching defaults)
-    query.min_gain_of_value_pairs = props.settings.minGainOfValuePairs
-    query.num_additional_stations = props.settings.numAdditionalStations
-    return query
-  }
-  else {
-    // Values mode - add values-specific settings
-    return {
-      ...base,
-      stations: ss.selection?.stations?.map(station => station.station_id).join(',') ?? '',
-      shape: props.settings.shape,
-      skip_empty: props.settings.skipEmpty,
-      skip_threshold: props.settings.skipThreshold,
-      skip_criteria: props.settings.skipCriteria,
-      drop_nulls: props.settings.dropNulls,
-    }
-  }
+  return explorerQuery({
+    mode: ss.mode,
+    parameterSelection: ps,
+    stationIds: ss.selection?.stations?.map(station => station.station_id) ?? [],
+    point: ss.interpolation,
+    dateRange: ss.dateRange,
+    settings: props.settings,
+    app: { friendlyLabels: appSettings.value.friendlyLabels, convertUnits: appSettings.value.convertUnits, units: appSettings.value.units },
+    leadTime: props.leadTime,
+  })
 })
 
 // What the selection comes to, as the refusal of a limit needs it to offer a window that fits (see
@@ -695,6 +586,14 @@ async function copyAllValues() {
   toast.add({ title: t('dataViewer.copied'), description: t('dataViewer.copiedRows', { count: sortedValues.value.length }), color: 'success' })
 }
 
+// "Get this data" (GH-4801): the request behind the rows on screen, which is the one Fetch sent and its answer came for, not what is selected since
+const MODE_OPERATION = { station: 'values', interpolation: 'interpolate', summary: 'summarize' } as const
+const dataRequest = computed<DataRequest | null>(() => {
+  const request = fetchedRequest.value
+  return request && allValues.value.length ? { operation: MODE_OPERATION[request.mode], query: request.query } : null
+})
+const dataRequestStations = computed(() => fetchedRequest.value?.stations.map(station => ({ id: station.id, name: station.name })) ?? [])
+
 const canFetchData = computed(() => {
   const ps = parameterSelection.value
   const ss = stationSelection.value
@@ -743,7 +642,7 @@ async function downloadValues(format: 'csv' | 'json' | 'geojson') {
         ...(terms ? { provider: { attribution: terms.attribution || null, license: terms.license ? { name: terms.license.name, url: terms.license.url } : null } } : {}),
         processing_note: note,
       })
-  saveFile(content, fetchedRequest.value?.filename ?? ENDPOINTS.values.filename, format)
+  saveFile(content, fetchedRequest.value?.filename ?? EXPLORER_ENDPOINTS.values.filename, format)
 }
 
 function saveFile(content: string, filename: string, format: 'csv' | 'json' | 'geojson') {
@@ -1187,6 +1086,7 @@ function setFacetChartRef(parameter: string, chart: ExplorerChartHandle | null) 
                 />
               </UTooltip>
             </template>
+            <GetDataButton :request="dataRequest" :stations="dataRequestStations" :disabled="valuesPending" />
             <UDropdownMenu :items="downloadMenuItems" :modal="false">
               <UButton size="xs" variant="ghost" icon="i-ph-download-simple" :aria-label="viewMode === 'graph' ? t('dataViewer.downloadChart') : t('dataViewer.download')" :disabled="valuesPending" />
             </UDropdownMenu>

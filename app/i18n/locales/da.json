@@ -1946,5 +1946,35 @@
         "caption": "Det meteorologiske observatorium på Hohenpeißenberg i Bayern, hvis observationer begynder i 1781."
       }
     }
+  },
+  "getData": {
+    "button": "Hent disse data",
+    "title": "Hent disse data",
+    "description": "Forespørgslen bag det, du ser, til at køre selv eller citere.",
+    "tabsLabel": "Måder at få disse data på",
+    "tabLink": "Link",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Citér",
+    "linkHint": "Adressen på svaret som JSON. API'ets version står i stien, så adressen spørger altid om det samme.",
+    "curlHint": "Én indstilling pr. linje: curl lægger dem i linkets forespørgsel.",
+    "pythonHint": "Kræver biblioteket: {install}. Kør det for at udskrive tabellen.",
+    "cliHint": "Den samme forespørgsel på kommandolinjen: {install}.",
+    "citeHint": "Til en opgave, en rapport eller en side. Kildeangivelsen og licensen er udbyderens egne.",
+    "copy": "Kopiér",
+    "copyOf": "Kopiér {name}",
+    "copied": "{name} kopieret",
+    "notCopied": "{name} kunne ikke kopieres",
+    "open": "Åbn i en ny fane",
+    "citeAsText": "Tekst",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Datasæt",
+    "citeStations": "Stationer",
+    "citePoint": "Punkt",
+    "citeRetrieved": "Hentet",
+    "citeRetrievedWith": "{date}, med wetterdienst {version}",
+    "citeLicence": "Licens",
+    "citeKostra": "KOSTRA-DWD {version}: dimensionerende regn i et punkt"
   }
 }

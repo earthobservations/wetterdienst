@@ -1946,5 +1946,35 @@
         "caption": "Das Meteorologische Observatorium auf dem Hohenpeißenberg in Bayern, dessen Beobachtungen 1781 beginnen."
       }
     }
+  },
+  "getData": {
+    "button": "Diese Daten abrufen",
+    "title": "Diese Daten abrufen",
+    "description": "Die Anfrage hinter dem, was du siehst, zum Selbstausführen oder Zitieren.",
+    "tabsLabel": "Wege zu diesen Daten",
+    "tabLink": "Link",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Zitieren",
+    "linkHint": "Die Adresse der Antwort als JSON. Die Version der API steht im Pfad, die Adresse fragt also immer dasselbe.",
+    "curlHint": "Eine Option pro Zeile: curl macht daraus die Abfrage des Links.",
+    "pythonHint": "Braucht die Bibliothek: {install}. Führe es aus, um die Tabelle auszugeben.",
+    "cliHint": "Dieselbe Anfrage auf der Kommandozeile: {install}.",
+    "citeHint": "Für eine Arbeit, einen Bericht oder eine Seite. Quellenangabe und Lizenz sind die des Anbieters.",
+    "copy": "Kopieren",
+    "copyOf": "{name} kopieren",
+    "copied": "{name} kopiert",
+    "notCopied": "{name} konnte nicht kopiert werden",
+    "open": "In neuem Tab öffnen",
+    "citeAsText": "Text",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Datensatz",
+    "citeStations": "Stationen",
+    "citePoint": "Punkt",
+    "citeRetrieved": "Abgerufen",
+    "citeRetrievedWith": "{date}, mit wetterdienst {version}",
+    "citeLicence": "Lizenz",
+    "citeKostra": "KOSTRA-DWD {version}: Bemessungsniederschlag für einen Punkt"
   }
 }

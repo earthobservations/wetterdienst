@@ -1946,5 +1946,35 @@
         "caption": "Het meteorologisch observatorium op de Hohenpeißenberg in Beieren, waarvan de waarnemingen in 1781 beginnen."
       }
     }
+  },
+  "getData": {
+    "button": "Deze gegevens ophalen",
+    "title": "Deze gegevens ophalen",
+    "description": "Het verzoek achter wat je ziet, om zelf uit te voeren of te citeren.",
+    "tabsLabel": "Manieren om deze gegevens op te halen",
+    "tabLink": "Link",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Citeren",
+    "linkHint": "Het adres van het antwoord, als JSON. De versie van de API staat in het pad, dus het vraagt steeds hetzelfde.",
+    "curlHint": "Eén optie per regel: curl zet ze in de query van de link.",
+    "pythonHint": "Heeft de bibliotheek nodig: {install}. Voer het uit om de tabel te tonen.",
+    "cliHint": "Hetzelfde verzoek op de opdrachtregel: {install}.",
+    "citeHint": "Voor een artikel, een rapport of een pagina. De bronvermelding en de licentie zijn die van de aanbieder.",
+    "copy": "Kopiëren",
+    "copyOf": "{name} kopiëren",
+    "copied": "{name} gekopieerd",
+    "notCopied": "{name} kon niet worden gekopieerd",
+    "open": "Openen in een nieuw tabblad",
+    "citeAsText": "Tekst",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Dataset",
+    "citeStations": "Stations",
+    "citePoint": "Punt",
+    "citeRetrieved": "Opgehaald",
+    "citeRetrievedWith": "{date}, met wetterdienst {version}",
+    "citeLicence": "Licentie",
+    "citeKostra": "KOSTRA-DWD {version}: ontwerpneerslag voor een punt"
   }
 }

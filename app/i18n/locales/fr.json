@@ -1946,5 +1946,35 @@
         "caption": "L'observatoire météorologique du Hohenpeißenberg, en Bavière, dont les observations commencent en 1781."
       }
     }
+  },
+  "getData": {
+    "button": "Obtenir ces données",
+    "title": "Obtenir ces données",
+    "description": "La requête derrière ce que tu vois, à lancer toi-même ou à citer.",
+    "tabsLabel": "Façons d'obtenir ces données",
+    "tabLink": "Lien",
+    "tabCurl": "curl",
+    "tabPython": "Python",
+    "tabCli": "CLI",
+    "tabCite": "Citer",
+    "linkHint": "L'adresse de la réponse, en JSON. La version de l'API est dans le chemin, l'adresse demande donc toujours la même chose.",
+    "curlHint": "Une option par ligne : curl les met dans la requête du lien.",
+    "pythonHint": "Nécessite la bibliothèque : {install}. Lance-le pour afficher le tableau.",
+    "cliHint": "La même requête en ligne de commande : {install}.",
+    "citeHint": "Pour un article, un rapport ou une page. La mention de la source et la licence sont celles du fournisseur.",
+    "copy": "Copier",
+    "copyOf": "Copier {name}",
+    "copied": "{name} copié",
+    "notCopied": "{name} n'a pas pu être copié",
+    "open": "Ouvrir dans un nouvel onglet",
+    "citeAsText": "Texte",
+    "citeBibtex": "BibTeX",
+    "citeDataset": "Jeu de données",
+    "citeStations": "Stations",
+    "citePoint": "Point",
+    "citeRetrieved": "Consulté",
+    "citeRetrievedWith": "{date}, avec wetterdienst {version}",
+    "citeLicence": "Licence",
+    "citeKostra": "KOSTRA-DWD {version} : précipitations de dimensionnement en un point"
   }
 }
