@@ -60,7 +60,10 @@ registerEndpoint('/docs-search.json', async () => {
 const stationQueries: string[] = []
 const stationNetworks: string[] = []
 let failStations = false
-registerEndpoint('/api/stations', (event) => {
+/** The stations of the place mode that never answer (`hangStations`) until the test lets them go: a backend that hangs, which the request's own deadline ends */
+let hangStations = false
+let releaseStations: (() => void) | null = null
+registerEndpoint('/api/stations', async (event) => {
   if (failStations) {
     setResponseStatus(event, 500)
     return { detail: 'down' }
@@ -69,6 +72,11 @@ registerEndpoint('/api/stations', (event) => {
   const name = query.get('name') ?? ''
   stationQueries.push(name)
   stationNetworks.push(`${query.get('provider')}/${query.get('network')}`)
+  if (hangStations) {
+    await new Promise<void>((resolve) => {
+      releaseStations = resolve
+    })
+  }
   // the measuring stations, as the places of the questions are looked for: one that reports and one that stopped
   if (query.get('network') === 'observation') {
     return {
@@ -83,7 +91,7 @@ registerEndpoint('/api/stations', (event) => {
 
 // the stations of the three networks the search matches by name, as the app's server answers them (GH-3790): what is asked is counted
 const searchQueries: Array<{ q: string, limit: string, lists: string }> = []
-let searchMode: 'answer' | 'fail' | 'pending-once' | 'pending-always' | 'slow' = 'answer'
+let searchMode: 'answer' | 'fail' | 'pending-once' | 'pending-always' | 'slow' | 'none' = 'answer'
 /** The answer of the server that a test holds back (`slow`) until it lets it go */
 let releaseSearch: (() => void) | null = null
 let pendingServed = 0
@@ -100,6 +108,9 @@ registerEndpoint('/_search/stations', async (event) => {
       releaseSearch = resolve
     })
   }
+  // no station of any list answers the text, and none is being read
+  if (searchMode === 'none')
+    return { query: query.get('q'), networks: [], pending: [], failed: [] }
   const lists = (query.get('lists') ?? '').split(',')
   const networks = [
     { network: 'measured', total: 2, stations: [match('00403', 'Berlin-Dahlem (FU)'), match('00430', 'Berlin-Marzahn', { reporting: false, last_year: 2019 })] },
@@ -140,9 +151,11 @@ registerEndpoint('/api/station-ids', async (event) => {
 
 // the places by name, as the app's server answers them from Photon (GH-3790, GH-3791): what is asked is counted; only "bad tölz" and "paris" have places
 const placeQueries: Array<{ q: string, lang: string }> = []
-let placesMode: 'answer' | 'off' | 'fail' | 'slow-first' = 'answer'
+let placesMode: 'answer' | 'off' | 'fail' | 'slow-first' | 'held' = 'answer'
 /** The first answer of the server that a test holds back (`slow-first`) until it lets it go */
 let releasePlaces: (() => void) | null = null
+/** The answer of the places that a test holds back (`held`, for every text) until it lets them go */
+let placesGate: Promise<void> = Promise.resolve()
 const osmPlace = (id: string, name: string, kind: string, region: string | null, latitude: number, longitude: number) => ({ id, name, kind, region, latitude, longitude })
 const PLACES: Record<string, ReturnType<typeof osmPlace>[]> = {
   'bad t': [osmPlace('N240109189', 'Bad Tölz', 'town', 'Bayern, Deutschland', 47.7614, 11.5583), osmPlace('R2145290', 'Landkreis Bad Tölz-Wolfratshausen', 'county', 'Bayern, Deutschland', 47.78, 11.5)],
@@ -167,6 +180,8 @@ registerEndpoint('/_search/places', async (event) => {
       releasePlaces = resolve
     })
   }
+  if (placesMode === 'held')
+    await placesGate
   const key = Object.keys(PLACES).find(name => q.toLowerCase().startsWith(name))
   return { query: q, state: 'ok', places: key ? PLACES[key] : [], attribution: '© OpenStreetMap contributors' }
 })
@@ -202,6 +217,10 @@ afterEach(() => {
   placesMode = 'answer'
   releasePlaces?.()
   releasePlaces = null
+  placesGate = Promise.resolve()
+  hangStations = false
+  releaseStations?.()
+  releaseStations = null
   clearNuxtState('places-search-off')
   failStations = false
   docsIndexMissing = false
@@ -910,6 +929,29 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
     await vi.waitFor(() => expect(searchOption(wrapper)?.text()).toContain('Search all networks for EDDH'))
   })
 
+  it('offers the search of every network for the id as soon as nothing answers the text, whatever the groups of the text before still show (GH-4821)', async () => {
+    // only the lists of the app's server: the forecast's points answer every text here
+    chooseLists({ forecast: false })
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(headings(wrapper)).toContain('Places'))
+    await vi.waitFor(() => expect(headings(wrapper)).toContain('Stations: NOAA GHCN daily'))
+    // typed over: no station of any list answers `eddh`, and its places are on their way, so the groups of `bad tölz` are still listed, greyed
+    searchMode = 'none'
+    placesMode = 'held'
+    let release!: () => void
+    placesGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await input.setValue('eddh')
+    await vi.waitFor(() => expect(searchQueries.at(-1)).toMatchObject({ q: 'eddh' }))
+    await vi.waitFor(() => expect(placeQueries.at(-1)).toMatchObject({ q: 'eddh' }))
+    expect(wrapper.findAll('[role="option"]').find(option => option.text().includes('Bad Tölz'))?.attributes('aria-disabled')).toBe('true')
+    await vi.waitFor(() => expect(searchOption(wrapper)?.text()).toContain('Search all networks for EDDH'), { timeout: 5000 })
+    release()
+  })
+
   it('does not offer four lower-case letters while a list of stations is still being read, which would show the offer and take it back', async () => {
     searchMode = 'pending-always'
     const wrapper = await mountPalette()
@@ -1067,6 +1109,30 @@ describe('the command palette as the search of a place', () => {
       usePlace().place.value = DEFAULT_PLACE
     }
   })
+
+  it('gives the search of the stations up after its deadline and says so, where the backend hangs: the greyed rows of the text before go (GH-4822)', async () => {
+    usePlace().place.value = DEFAULT_PLACE
+    const wrapper = await mountPlaces()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('ark')
+    await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
+    // the backend does not answer the next text: the rows of `ark` are greyed, and it is looked for
+    hangStations = true
+    await input.setValue('dresden')
+    await vi.waitFor(() => expect(stationQueries).toEqual(['ark', 'dresden']))
+    expect(wrapper.find('[role="option"]').attributes('aria-disabled')).toBe('true')
+    expect(wrapper.find('[role="status"]').text()).toBe('Looking for places …')
+    // the deadline is the request's own (4 s, as the pickers'); the stand-in answers only when it is let go, which is no answer of the request that was given up
+    await new Promise(resolve => setTimeout(resolve, 4300))
+    releaseStations?.()
+    await vi.waitFor(() => expect(wrapper.find('[role="status"]').text()).toContain('could not be searched'), { timeout: 3000 })
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
+    expect(wrapper.text()).not.toContain('Arkona')
+    // the next text asks again
+    hangStations = false
+    await input.setValue('ark')
+    await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
+  }, 15_000)
 
   it('greys a result of the text before and takes no click on it, as the pickers do', async () => {
     usePlace().place.value = DEFAULT_PLACE

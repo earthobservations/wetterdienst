@@ -10,6 +10,7 @@ import type { SearchNetwork, StationMatch, StationSearchAnswer } from '~/utils/s
 import { DateTime } from 'luxon'
 import { isPlaceQuery } from '#shared/utils/places'
 import { PLACE_NETWORK, placeOf } from '~/composables/usePlace'
+import { STATION_NAME_TIMEOUT_MS } from '~/composables/useStationNameSearch'
 import { readChoices } from '~/utils/ask/chip'
 import { coordinatesText, hemispheresOf, mapAtPoint, parseCoordinates } from '~/utils/coordinates'
 import { rankOfDocs } from '~/utils/docs-search'
@@ -91,6 +92,8 @@ let stationTicket = 0
 let closed = false
 /** The request for the stations in flight, and the timer that asks again for a list that is still being read */
 let nameSearch: AbortController | null = null
+/** The request for the stations of the place mode in flight: given up for the next text, and at its deadline */
+let placeSearch: AbortController | null = null
 let nameRetry: ReturnType<typeof setTimeout> | undefined
 /** How long the search waits before it asks the server again for a network whose list is still being read (GHCN daily's is 3 s when the backend is warm, a minute when it is not), and how often */
 const RETRY_AFTER_MS = 3000
@@ -105,6 +108,7 @@ const { places, current: placesCurrent, failed: placesFailed, off: placesOff } =
 onBeforeUnmount(() => {
   closed = true
   nameSearch?.abort()
+  placeSearch?.abort()
   idSearchRequest?.abort()
   clearTimeout(nameRetry)
 })
@@ -249,8 +253,20 @@ watchDebounced(query, async (value) => {
     await searchNames(text, ticket)
     return
   }
+  // the search of the places has its own deadline, as that of the picker's stations has (`STATION_NAME_TIMEOUT_MS`): a backend that hangs is a failure that is said, and not rows of the
+  // text before that stay greyed for ever (GH-4822). `$fetch` ignores its `timeout` where a `signal` is given, so the deadline is ours
+  placeSearch?.abort()
+  const controller = placeSearch = new AbortController()
+  let timedOut = false
+  const deadline = setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, STATION_NAME_TIMEOUT_MS)
   try {
-    const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: text }, ...API_ANSWER })
+    const answer = await $fetch<{ stations: Station[] }>('/api/stations', { query: { ...PLACE_NETWORK, name: text }, signal: controller.signal, retry: 0, ...API_ANSWER })
+    // an answer that comes after the deadline is none: the failure has been decided (and a fetch that does not honour its signal returns it)
+    if (timedOut)
+      throw new Error('timeout')
     if (ticket === stationTicket) {
       // a station that stopped reporting years ago has no recent weather to ask about
       const recent = Date.now() - 2 * 365 * 86_400_000
@@ -267,6 +283,7 @@ watchDebounced(query, async (value) => {
     }
   }
   finally {
+    clearTimeout(deadline)
     if (ticket === stationTicket)
       stationsPending.value = false
   }
@@ -624,10 +641,13 @@ const shown = computed<PaletteGroup[]>(() => {
   }
   const found = [...placeGroup.value, ...osmPlacesGroup.value, ...stationGroups.value, ...matched, ...wordGroups.value]
   const settled = !stationsPending.value && !site?.loading.value && !stationAnswer.value?.pending.length
+  // the groups of the text before, greyed until its answer is there, are no answer to this text: they do not make four letters a word, nor do they rank the offer (GH-4821:
+  // `edd`, then `eddh`, hid the offer for the id until the places of `eddh` had answered)
+  const answering = found.filter(group => group.items.some(item => !item.stale))
   // the documentation's sections are no answer that makes four letters a word: `eddh` is in the text of two pages, and is still an ICAO code
-  const others = found.filter(group => group.id !== 'docs').reduce((sum, group) => sum + group.items.length, 0)
+  const others = answering.filter(group => group.id !== 'docs').reduce((sum, group) => sum + group.items.filter(item => !item.stale).length, 0)
   // the offer for four letters is below every group that answers, which is how Enter is never taken for it
-  const below = Math.min(RANK.idOfferWord, ...found.map(group => (group.rank ?? 0) - 0.01))
+  const below = Math.min(RANK.idOfferWord, ...answering.map(group => (group.rank ?? 0) - 0.01))
   return orderGroups([...found, ...idGroupsFor(others, settled, below)])
 })
 const flat = computed(() => shown.value.flatMap(group => group.items))

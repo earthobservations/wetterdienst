@@ -1,0 +1,316 @@
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
+import { getQuery } from 'h3'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { clearNuxtState } from '#app'
+import PlaceField from '~/components/PlaceField.vue'
+import StationPicker from '~/components/StationPicker.vue'
+
+// The highlight of the two pickers that list places before stations while the answers arrive (GH-4815, GH-4821): the open menu is drawn in this document (Reka's
+// listbox, its rows and the attribute `data-highlighted`), so what the reader's keys and pointer do to the highlight, and what Enter takes, is read from it.
+// Where the places answer is decided by the test (`placesHeld`): the stations are the quick answer, the places the slow one.
+
+const place = (id: string, name: string, kind: string, region: string | null, latitude: number, longitude: number) => ({ id, name, kind, region, latitude, longitude })
+/** A gate the answer of the places is held at, and the texts they were asked for */
+let placesHeld: Promise<void> = Promise.resolve()
+const placeQueries: string[] = []
+registerEndpoint('/_search/places', async (event) => {
+  const q = getQuery(event).q as string
+  placeQueries.push(q)
+  await placesHeld
+  return { query: q, state: 'ok', places: [place(`P-${q}`, `Ort ${q}`, 'city', 'Region', 50, 10), place(`Q-${q}`, `Kreis ${q}`, 'county', 'Region', 50.1, 10.1)], attribution: '© OpenStreetMap contributors' }
+})
+const row = (station_id: string, name: string) => ({ station_id, name, region: 'Hamburg', latitude: 53.6, longitude: 9.9, elevation: 40, start_timestamp: '1931-01-01T00:00:00+00:00', end_timestamp: null })
+const stationQueries: string[] = []
+registerEndpoint('/api/stations', (event) => {
+  stationQueries.push(getQuery(event).name as string)
+  return { stations: [row('01975', 'Hamburg-Fuhlsbüttel'), row('01971', 'Hamburg-Altona')] }
+})
+
+afterEach(() => {
+  placesHeld = Promise.resolve()
+  placeQueries.length = 0
+  stationQueries.length = 0
+  clearNuxtState('places-search-off')
+})
+
+/** Holds the answers of the places until the test lets them go */
+function holdPlaces() {
+  let release!: () => void
+  placesHeld = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return release
+}
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const options = () => [...document.body.querySelectorAll('[role="option"]')]
+const said = (option: Element) => (option.textContent ?? '').replace(/\s+/g, ' ').trim()
+const isChoice = (option: Element) => !option.hasAttribute('data-disabled')
+/** What the menu has highlighted, by what the rows say */
+const highlighted = () => options().filter(option => option.hasAttribute('data-highlighted')).map(said)
+const choices = () => options().filter(isChoice).map(said)
+const searchBox = () => document.body.querySelector<HTMLInputElement>('[data-slot="content"] input')!
+function press(key: string) {
+  // cancelable, as a key is: the menu's own handler and the composable's both look at it
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+  searchBox().dispatchEvent(event)
+  return event
+}
+/** The reader types: the search box has the text and says so, as a key does, which the menu answers by its own highlight */
+function type(text: string) {
+  const input = searchBox()
+  input.value = text
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+}
+/** The rows are drawn and the menu has had its turn (its own highlight, and the one the picker sends) */
+const settle = () => sleep(60)
+/** The stations of the text are the choice (they answer after 300 ms; the rows of the text before are greyed until then) */
+async function stationsOf(text: string) {
+  await vi.waitFor(() => expect(stationQueries).toContain(text))
+  await vi.waitFor(() => {
+    const rows = options().filter(option => said(option).startsWith('Hamburg-'))
+    expect(rows).toHaveLength(2)
+    expect(rows.every(isChoice)).toBe(true)
+  })
+  await settle()
+}
+/** The reader opens the menu: a press on its button */
+async function openMenu(wrapper: { find: (selector: string) => { trigger: (event: string) => Promise<unknown> } }) {
+  await wrapper.find('button[aria-haspopup="listbox"]').trigger('click')
+  await vi.waitFor(() => expect(searchBox()).toBeTruthy())
+}
+
+describe('the place field with the DWD stations, while the places arrive after the stations', () => {
+  async function openField() {
+    const wrapper = await mountSuspended(PlaceField, { props: { label: 'Search', stations: true }, attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await openMenu(wrapper)
+    return { wrapper }
+  }
+
+  it('highlights the first place once it is there, where the reader has not moved the highlight', async () => {
+    const release = holdPlaces()
+    await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(2))
+    await settle()
+    expect(highlighted()).toHaveLength(1)
+    expect(highlighted()[0]).toContain('Hamburg-Fuhlsbüttel')
+    release()
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort hamburg'))
+    await settle()
+    expect(highlighted()).toHaveLength(1)
+    expect(highlighted()[0]).toContain('Ort hamburg')
+  })
+
+  it('keeps the station the reader arrowed to where the places arrive after it (GH-4815)', async () => {
+    const release = holdPlaces()
+    const { wrapper } = await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(2))
+    await settle()
+    press('ArrowDown')
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Altona')
+    release()
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    expect(highlighted()).toHaveLength(1)
+    expect(highlighted()[0]).toContain('Hamburg-Altona')
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('pickStation')).toHaveLength(1))
+    expect((wrapper.emitted('pickStation')![0]![0] as { station_id: string }).station_id).toBe('01971')
+    expect(wrapper.emitted('pick')).toBeUndefined()
+  })
+
+  it('keeps the highlight of a reader who arrowed away and came back to the first row, which no row text tells', async () => {
+    const release = holdPlaces()
+    await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(2))
+    await settle()
+    press('ArrowDown')
+    await settle()
+    press('ArrowUp')
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Fuhlsbüttel')
+    release()
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Fuhlsbüttel')
+  })
+
+  it('keeps the station the pointer is on', async () => {
+    const release = holdPlaces()
+    await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(2))
+    await settle()
+    const altona = options().find(option => said(option).includes('Hamburg-Altona'))!
+    altona.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Altona')
+    release()
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Altona')
+  })
+
+  it('starts over with the first place for a text typed after the reader moved the highlight', async () => {
+    await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    press('ArrowDown')
+    press('ArrowDown')
+    await settle()
+    expect(highlighted()[0]).not.toContain('Ort hamburg')
+    type('hamburger')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort hamburger'))
+    await settle()
+    expect(highlighted()[0]).toContain('Ort hamburger')
+  })
+
+  it('takes nothing by Enter while the places of the text before are listed greyed, and the first place once they are there (GH-4821)', async () => {
+    const { wrapper } = await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    // typed over: the places of `hamburg` stay listed, greyed, and the stations of `dresden` are there (the menu highlights the first of them) before the places are
+    const release = holdPlaces()
+    type('dresden')
+    await stationsOf('dresden')
+    expect(options().find(option => said(option).startsWith('Ort hamburg'))!.hasAttribute('data-disabled')).toBe(true)
+    expect(highlighted()[0]).toContain('Hamburg-Fuhlsbüttel')
+    const event = press('Enter')
+    await settle()
+    expect(event.defaultPrevented).toBe(true)
+    expect(wrapper.emitted('pickStation')).toBeUndefined()
+    expect(wrapper.emitted('pick')).toBeUndefined()
+    release()
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort dresden'))
+    await settle()
+    expect(highlighted()[0]).toContain('Ort dresden')
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('pick')).toHaveLength(1))
+    expect((wrapper.emitted('pick')![0]![0] as { id: string }).id).toBe('P-dresden')
+  })
+
+  it('takes the highlighted station by Enter within the pause where the reader moved to it', async () => {
+    const { wrapper } = await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    const release = holdPlaces()
+    type('dresden')
+    await stationsOf('dresden')
+    press('ArrowDown')
+    await settle()
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('pickStation')).toHaveLength(1))
+    release()
+  })
+})
+
+describe('the station picker that also finds places', () => {
+  const station = (station_id: string, name: string) => ({ station_id, name, region: null, latitude: 47.7, longitude: 11.5, elevation: 600 })
+  const STATIONS = [station('M0818', 'TEGERNSEE'), station('M0814', 'BAD TOELZ'), station('S1', 'SEEHAUSEN A'), station('S2', 'SEEHAUSEN B')]
+
+  async function openPicker() {
+    const wrapper = await mountSuspended(StationPicker as any, { props: { tool: 'forecast', stations: STATIONS, selected: [], places: true }, attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await openMenu(wrapper)
+    return { wrapper }
+  }
+
+  it('highlights the first place once it is there, for a text that had no places before it as for one that was typed over (GH-4821)', async () => {
+    await openPicker()
+    // no places before: typed on the empty search
+    type('bad t')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort bad t'))
+    await settle()
+    expect(highlighted()).toHaveLength(1)
+    expect(highlighted()[0]).toContain('Ort bad t')
+    // typed over: the places of `bad t` were listed, greyed, and those of `bad to` replace them
+    type('bad to')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort bad to'))
+    await settle()
+    expect(highlighted()).toHaveLength(1)
+    expect(highlighted()[0]).toContain('Ort bad to')
+  })
+
+  it('takes the second place by ArrowDown then Enter, however fast the text was typed (GH-4821)', async () => {
+    const { wrapper } = await openPicker()
+    type('bad t')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort bad t'))
+    await settle()
+    press('ArrowDown')
+    await settle()
+    expect(highlighted()[0]).toContain('Kreis bad t')
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('update:place')).toHaveLength(1))
+    expect((wrapper.emitted('update:place')![0]![0] as { id: string }).id).toBe('Q-bad t')
+  })
+
+  it('keeps the station of a reader who arrowed away and came back to the first, where the places arrive (GH-4821)', async () => {
+    const { wrapper } = await openPicker()
+    type('seeh')
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    // typed over: the places of `seeh` are greyed and the stations are the ones the menu highlights, until the places of `seeha` come
+    const release = holdPlaces()
+    type('seeha')
+    await vi.waitFor(() => expect(placeQueries).toContain('seeha'))
+    await settle()
+    expect(options().filter(option => !isChoice(option))).toHaveLength(2)
+    press('ArrowDown')
+    await settle()
+    press('ArrowUp')
+    await settle()
+    expect(highlighted()).toHaveLength(1)
+    expect(highlighted()[0]).toContain('SEEHAUSEN A')
+    release()
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort seeha'))
+    await settle()
+    expect(highlighted()).toHaveLength(1)
+    expect(highlighted()[0]).toContain('SEEHAUSEN A')
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('update:selected')).toHaveLength(1))
+    expect((wrapper.emitted('update:selected')![0]![0] as Array<{ station_id: string }>)[0]!.station_id).toBe('S1')
+  })
+
+  it('takes nothing by Enter while the places of the text before are listed greyed, though a station of the text is highlighted (GH-4821)', async () => {
+    const { wrapper } = await openPicker()
+    type('bad t')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort bad t'))
+    const release = holdPlaces()
+    // typed over, and a station still matches: the places of `bad t` are greyed, the menu has put its highlight on the station
+    type('bad to')
+    await nextTick()
+    await settle()
+    expect(options().find(option => said(option).startsWith('Ort bad t'))!.hasAttribute('data-disabled')).toBe(true)
+    expect(highlighted()[0]).toContain('BAD TOELZ')
+    const event = press('Enter')
+    await settle()
+    expect(event.defaultPrevented).toBe(true)
+    expect(wrapper.emitted('update:selected')).toBeUndefined()
+    expect(wrapper.emitted('update:place')).toBeUndefined()
+    release()
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort bad to'))
+    await settle()
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('update:place')).toHaveLength(1))
+    expect((wrapper.emitted('update:place')![0]![0] as { id: string }).id).toBe('P-bad to')
+  })
+
+  it('leaves Enter to the menu where no place is awaited, as before', async () => {
+    const { wrapper } = await openPicker()
+    type('tegern')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort tegern'))
+    await settle()
+    // the reader goes down to the station: not awaited, and a choice
+    press('ArrowDown')
+    press('ArrowDown')
+    await settle()
+    expect(highlighted()[0]).toContain('TEGERNSEE')
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('update:selected')).toHaveLength(1))
+  })
+})
