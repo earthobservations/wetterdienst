@@ -23,7 +23,7 @@ Types of changes:
   NWS serves and MADIS files under `MH`, `KA`, `FM` and `PW`: asking for them by id was
   `unknown-station`. Its extent is regional and names `US`, `MH`, `FM` and `PW`. MADIS writes
   `PKMJ` and `PKWA` with the east lost from the longitude (-171.38, -167.73): they are listed at
-  171.38 and 167.73 east. `PTKR` and `TT02` are stations `api.weather.gov` does not know (GH-4816)
+  171.38 and 167.73 east. `PTKR` and `TT02` return no observations (GH-4816)
 - The docs have a page of the warning codes (Reference, `/docs/usage/warnings`): every code of
   `metadata.warnings` with what it means, what to do and which requests and surfaces tell it,
   and an address of its own (`/docs/usage/warnings#timeout-partial`) (GH-3419)

@@ -506,13 +506,13 @@ class NwsObservationRequest(TimeseriesRequest):
     # (GH-4816). MADIS gives them four codes of their own: `MH` for the Marshall Islands (PKMJ, PKMR, PKWA), `KA` for
     # the Caroline Islands -- Micronesia (PTKK Chuuk, PTPN Pohnpei, PTSA Kosrae, PTYA Yap) and also PTRO, the airport
     # of Palau, so the code is not the country --, `FM` for Micronesia (PTTP, TT02) and `PW` for Palau (PTKR). No other
-    # country's row carries one of them (the table of 2026-12-17: 11 rows). Eight of the eleven returned observations
-    # over the endpoint's rolling week on that day; PTKR and TT02 are stations api.weather.gov does not know, and are
-    # listed all the same, as PGAC and TJMZ are (GH-4771): a station that returns nothing is walked past by a search
-    # by rank. The three countries lie wholly in the eastern hemisphere (134 to 173 degrees east), and MADIS writes
-    # two rows with the east gone from the longitude: PKMJ at -171.38 and PKWA at -167.73, which are in the Pacific
-    # near Tokelau and Johnston Atoll, where Majuro (api.weather.gov: 171.27 east) and Kwajalein are in the Marshall
-    # Islands
+    # country's row carries one of them (the table of 2026-12-17: 11 rows). Nine of the eleven returned observations
+    # over the endpoint's rolling week on that day (PKWA has no station record, `/stations/PKWA` is a 404, and serves
+    # observations all the same); PTKR and TT02 returned none, and are listed all the same, as PGAC and TJMZ are
+    # (GH-4771): a station that returns nothing is walked past by a search by rank. The three countries lie wholly
+    # in the eastern hemisphere (131 to 173 degrees east), and MADIS writes two rows with the east gone from the
+    # longitude: PKMJ at -171.38 and PKWA at -167.73, which are in the open Pacific south of Johnston Atoll, where
+    # Majuro (api.weather.gov: 171.27 east) and Kwajalein are in the Marshall Islands
     _freely_associated_country_codes = ("MH", "KA", "FM", "PW")
 
     # American stations the country column files under a state code instead. They are named one by
@@ -551,7 +551,7 @@ class NwsObservationRequest(TimeseriesRequest):
             | pl.col("column_7").is_in(self._freely_associated_country_codes)
             | pl.col("column_2").str.strip_chars().is_in(self._stations_filed_under_a_state_code),
         )
-        # a longitude west of the prime meridian cannot be one of the Pacific states' (all of them are east of 134
+        # a longitude west of the prime meridian cannot be one of the Pacific states' (all of them are east of 131
         # degrees east): MADIS has lost the sign of PKMJ and PKWA, which is put back
         longitude = pl.col("column_4").str.strip_chars()
         df = df.with_columns(

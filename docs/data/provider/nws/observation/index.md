@@ -44,11 +44,12 @@ them four codes: `MH` for the Marshall Islands (`PKMJ`, `PKMR`, `PKWA`), `KA` fo
 Islands, which is Micronesia (`PTKK` Chuuk, `PTPN` Pohnpei, `PTSA` Kosrae, `PTYA` Yap) and also
 `PTRO`, the airport of Palau, `FM` for Micronesia (`PTTP`, `TT02`) and `PW` for Palau (`PTKR`). The
 code is therefore not the country, and no other country's row carries one of them (11 rows, the table
-of 2026-12-17). Eight of the eleven returned observations over the endpoint's rolling week that day;
-`PTKR` and `TT02` are stations `api.weather.gov` does not know. MADIS writes two of them with the
-east lost from the longitude, `PKMJ` at -171.38 and `PKWA` at -167.73, which is in the Pacific near
-Tokelau and Johnston Atoll: all three states lie east of 134 degrees east, so the reader gives a
-longitude west of the prime meridian that sign back (`PKMJ` at 171.38 east, `PKWA` at 167.73 east).
+of 2026-12-17). Nine of the eleven returned observations over the endpoint's rolling week that day
+(`PKWA` has no station record, `/stations/PKWA` is a 404, and serves observations all the same);
+`PTKR` and `TT02` returned none and are listed all the same. MADIS writes two of them with the
+east lost from the longitude, `PKMJ` at -171.38 and `PKWA` at -167.73, which is in the open Pacific
+south of Johnston Atoll: all three states lie in the eastern hemisphere (131 to 173 degrees east), so
+the reader gives a longitude west of the prime meridian that sign back (`PKMJ` at 171.38 east, `PKWA` at 167.73 east).
 Johnston Atoll (`PJON`) is still left out.
 
 MADIS files three further genuinely American stations under a state code rather than a country

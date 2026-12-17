@@ -220,9 +220,9 @@ def test_nws_stations_lists_the_marshall_islands_micronesia_and_palau_east_of_th
     """Test that the rows of `MH`, `KA`, `FM` and `PW` are listed, with the east MADIS lost put back (GH-4816).
 
     The code is not the country: `KA` holds Micronesia's four states and also Koror, Palau (`PTRO`). The three states
-    lie east of 134 degrees east, and MADIS writes Majuro at -171.38 (and Kwajalein at -167.73), which is in the sea
-    near Tokelau. A longitude of another row, an American one in the western hemisphere included, is not touched,
-    and Johnston Atoll (`PN`) is still left out.
+    lie in the eastern hemisphere, and MADIS writes Majuro at -171.38 (and Kwajalein at -167.73), which is in the
+    open Pacific south of Johnston Atoll. The longitude of another row, an American one in the western hemisphere
+    included, is not touched, and Johnston Atoll (`PN`) is still left out.
     """
     table = (
         "0000091376\tPKMJ\t 7.08\t-171.38\t    3\tMAJURO/MARSHALL_ISL,MH\tMH\tMTR\n"
