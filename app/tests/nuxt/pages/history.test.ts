@@ -1,6 +1,7 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createError, getQuery, setResponseStatus } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { useRouter } from '#imports'
 import HistoryPage from '~/components/HistoryTool.vue'
 import ParameterSelection from '~/components/ParameterSelection.vue'
@@ -804,5 +805,36 @@ describe('history Page link\'s stations (GH-4773)', () => {
 
     expect(chosen()).toEqual([])
     expect(vm.initialStationIds).toEqual([])
+  })
+
+  describe('the address keeps them until the picker has restored them (GH-4790)', () => {
+    const LINK = '/history?provider=dwd&network=observation&resolution=daily&dataset=climate_summary&stations=00001,00002'
+    const query = () => useRouter().currentRoute.value.query
+
+    it('writes the link\'s stations while the station list has not arrived, and after it has', async () => {
+      held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const wrapper = await mountHistory({ route: LINK })
+      const vm = wrapper.vm as any
+
+      // any write of the address while no station is selected yet
+      vm.selectedSections = ['name']
+      await vi.waitFor(() => expect(query().sections).toBe('name'))
+      expect(vm.stationSelectionState.selection.stations).toEqual([])
+      expect(query().stations).toBe('00001,00002')
+
+      release!()
+      await vi.waitFor(() => expect(vm.stationSelectionState.selection.stations.map((s: any) => s.station_id)).toEqual(['00001', '00002']))
+      await nextTick()
+      expect(query().stations).toBe('00001,00002')
+    })
+
+    it('leaves them out once the list has answered without any of them', async () => {
+      const wrapper = await mountHistory({ route: LINK.replace('00001,00002', '99999') })
+      const vm = wrapper.vm as any
+      await vi.waitFor(() => expect(vm.initialStationIds).toEqual([]))
+      await vi.waitFor(() => expect(query().stations).toBeUndefined())
+    })
   })
 })
