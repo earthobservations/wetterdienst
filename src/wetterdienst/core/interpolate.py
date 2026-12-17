@@ -198,7 +198,7 @@ def warn_unsurrounded(
     )
 
 
-def request_stations(
+def request_stations(  # noqa: C901
     request: TimeseriesRequest,
     latitude: float,
     longitude: float,
@@ -237,14 +237,16 @@ def request_stations(
     """
     # told before a station is ranked, so that a request the ranking then refuses has recorded why a parameter is
     # missing (the library keeps the warning; the error body of REST and MCP carries none)
-    warn_parameters_not_estimated(request, kind="interpolation")
+    if not warn_parameters_not_estimated(request, kind="interpolation"):
+        # nothing asked for is estimated: the answer is empty, and no station is ranked or read for it (GH-4808)
+        return {}, {}, {}, set()
     param_dict = {}
     stations_dict = {}
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation] = {}
     if zone is None:
         zone = cast("tuple[int, str]", utm.from_latlon(latitude, longitude)[2:])
     options = cast("Options", request.options)
-    max_interp_distance = widest_station_distance(request)
+    max_interp_distance = widest_station_distance(request, request.interpolatable_parameters)
     stations_ranked = request.filter_by_distance(
         latlon=(latitude, longitude), distance=max_interp_distance, df_all=df_all
     )

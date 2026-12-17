@@ -18,12 +18,28 @@ Types of changes:
 
 ### Added
 
+- `summarize` has a list of parameters of its own, wider than `interpolate`'s: it takes the
+  nearest station's value and blends nothing, so it now answers a category (`precipitation_form`,
+  the weather codes, `weather_type_*`), a count (`count_days_*`, `count_weather_type_*`), a wind
+  direction, a phenology date and a pollen class, which it used to leave out like `interpolate`.
+  What neither covers (a river's stage, the error of a station's own reading, a cloud layer, the
+  quality marks) is still told by `parameter-not-estimated`, and an `interpolate` of a parameter a
+  summary covers now names `summarize` in it. The radius of a summarized category follows its
+  class: a radius given for one in `geo_station_distance` is read by `summarize` and no longer
+  warned about (GH-4812)
 - The docs have a page of the warning codes (Reference, `/docs/usage/warnings`): every code of
   `metadata.warnings` with what it means, what to do and which requests and surfaces tell it,
   and an address of its own (`/docs/usage/warnings#timeout-partial`) (GH-3419)
 
 ### Fixed
 
+- `interpolate` and `summarize` of parameters that the estimate does not cover read the station
+  list, ranked every station in reach and downloaded each of them before they answered empty. The
+  answer, empty with its `parameter-not-estimated` warning, is now given before any of that (a
+  point named by `station` still needs the list for its position). The
+  radius, the number of stations REST and the tools count against `restapi_max_stations` and the
+  rows they count against `restapi_max_rows` read only the parameters the estimate covers, so a
+  request is no longer refused for a parameter that has no rows in the answer (GH-4808)
 - `interpolate` and `summarize` told nothing of a parameter they do not estimate
   (`precipitation_form`, a count of days, a phenology date, a river's stage ...): it was left out,
   and an answer of such parameters alone was an empty 200 with no warning. One

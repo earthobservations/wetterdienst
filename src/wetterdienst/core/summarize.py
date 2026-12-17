@@ -119,7 +119,9 @@ def request_stations(
     """
     # told before a station is ranked, so that a request the ranking then refuses has recorded why a parameter is
     # missing (the library keeps the warning; the error body of REST and MCP carries none)
-    warn_parameters_not_estimated(request, kind="summary")
+    if not warn_parameters_not_estimated(request, kind="summary"):
+        # nothing asked for is estimated: the answer is empty, and no station is ranked or read for it (GH-4808)
+        return {}, {}, {}, set()
     param_dict = {}
     stations_dict = {}
     dropped_for_elevation: dict[tuple[str, str, str], DroppedForElevation] = {}
@@ -128,7 +130,7 @@ def request_stations(
     # `max(...values())` used to stand here, which is the widest radius of the *populated* keys --
     # only the heterogeneous 20 km ones -- and so capped the search at 20 km for every parameter,
     # including the ones the setting gives 40 km
-    distance = widest_station_distance(request)
+    distance = widest_station_distance(request, request.summarizable_parameters)
     stations_ranked = request.filter_by_distance(latlon=(latitude, longitude), distance=distance, df_all=df_all)
     stations_ranked = hold_stations_in_reach(request, stations_ranked)
     df_stations_ranked = stations_ranked.df
@@ -153,7 +155,7 @@ def request_stations(
         df_stations_ranked,
         request.parameters,
         options,
-        request.interpolatable_parameters,
+        request.summarizable_parameters,
         zero_is_unknown=zero_is_unknown,
     )
     warn_no_station_within_distance(request, stations_ranked, counts, (latitude, longitude), kind="summary")
@@ -252,8 +254,8 @@ def apply_station_values_per_parameter(
         if not isinstance(parameter, ParameterModel):
             continue
         dataset = parameter.dataset
-        if parameter.name not in stations_ranked.request.interpolatable_parameters:
-            log.info(f"parameter {parameter.name} can not be interpolated")
+        if parameter.name not in stations_ranked.request.summarizable_parameters:
+            log.info(f"parameter {parameter.name} can not be summarized")
             continue
         # the radius follows the resolution for a parameter that decorrelates fast in space, so it
         # is asked for per parameter and resolution rather than read off a mapping. Nothing is

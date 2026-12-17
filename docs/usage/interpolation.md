@@ -225,10 +225,58 @@ parameters those are is declared per parameter in the
 interpolated and out of how far stations may be drawn, which follows from how strongly the
 quantity is correlated in space — see [the search radius](#the-search-radius) below.
 
-Parameters that are not interpolated at all are those with no meaningful value between two
-stations: coded observations such as weather type or cloud genus, quality flags and counts,
-quantities tied to one body of water such as discharge or stage, a station's own measurement
-errors, and directions — interpolating 350° and 10° linearly would give south.
+`interpolate` and `summarize` have a list of their own, because they do different things with the
+stations. An interpolation blends them, and a blend has no meaning for a value that has none between
+two stations. A summary takes the value of the nearest station and blends nothing, so it can answer
+more.
+
+**Interpolated** (and summarized too) are the quantities that vary smoothly between stations:
+temperature, pressure, humidity, wind speed, radiation, precipitation, snow depth, visibility.
+
+**Summarized only** are the values that are no blend of anything but are meaningful at the nearest
+station, which `summarize` returns as the station reports it, rounded as `values` rounds it and
+never averaged:
+
+- **Categories and codes of the weather**: `precipitation_form`, `precipitation_index`,
+  `precipitation_type_flags`, `weather`, `weather_past`, `weather_significant*` (the MOSMIX codes),
+  `visibility_index`, `weather_type_*` (whether a kind of weather was observed) and `soil_state_index`.
+  Those of precipitation, fog and visibility reach as far as precipitation does (the
+  heterogeneous distance, scaled by the resolution), the others as far as a temperature.
+- **Counts**: `count_days_*` (frost days, days of rain of at least 1 mm, ...), `count_weather_type_*` and
+  `count_hours_*`: the station's own count of the period.
+- **Directions**: `wind_direction*`. Interpolating 350° and 10° linearly would give south, which
+  is why an interpolation leaves them out; a single value has no such problem.
+- **Dates of phenology**: `phenology_*`, DWD's `Jultag` as it is given, with the caveats of
+  [its reading](../data/provider/dwd/phenology/index.md). Nothing is converted into a day of the
+  year, and, like every quantity that does not fall with height, it gets no elevation correction.
+- **Classes of pollen load** (`pollen_load_*`) and the highest UV index of the day (`uv_index_max`).
+
+**Neither covers** what says nothing about the point when it is taken from a station elsewhere,
+however near that station is:
+
+- quality marks, which are no quantity (they are the `quality_flags` column of `values`);
+- the error or uncertainty of a station's own reading or forecast (`error_absolute_*`,
+  `*_uncertainty`): taken from the nearest station it would read as the error of the summary;
+- quantities of one body of water (discharge, stage, water temperature, groundwater, waves,
+  flow) and of a road (`road_surface_condition*`): the nearest gauge of another river says nothing
+  about this one;
+- the layers of a station's own sky or ground (`cloud_*_layer1` ... `4`, `frozen_ground_layer_*`,
+  `thawing_thickness_*`), where no layer is a null, which a summary would read as "take the next
+  station's";
+- values computed from the station's position or kept for the record (`sun_zenith_angle`,
+  `true_local_time_offset`, `count_days_valid_*`, `count_days_in_month`, the `*_measurement_method`
+  codes, `climate_correction_factor`);
+- the soil temperatures of an unrecorded cover (`temperature_soil_*_unknown_*`), the wetness of
+  leaves and the optical density of a cloud, which are left out as an interpolation leaves them: a
+  name can be added to a list later, and one that is taken away is a break.
+
+The [parameter glossary](../data/parameters.md) says for each name whether it is interpolatable
+or summarizable, and the table is the one place the two lists come from. A request whose
+parameters are all outside the list of the estimate is answered empty with a
+`parameter-not-estimated` warning before any station is listed, ranked or read (the REST API and the
+tools do not count its rows or stations against their limits either); where only some are, the
+rest is answered and the warning names those left out. An `interpolate` that leaves out a parameter
+a summary covers says so: it names `summarize` for it.
 
 For the zero-inflated parameters — precipitation and fresh snow, which are zero whenever
 nothing fell — interpolation additionally thresholds on occurrence: the value is set to zero
@@ -336,8 +384,10 @@ export WD_TS_GEO_STATION_DISTANCE='{"precipitation_amount": 25}'
 
 A key that is not a canonical parameter is rejected rather than kept and never read, so a typo no
 longer leaves the parameter you meant at its default radius without saying so, and a negative
-distance is rejected too. A radius set for a parameter that is never interpolated is a warning: the
-name is real, but interpolation skips the parameter before the distance is ever compared.
+distance is rejected too. A radius set for a parameter that is neither interpolated nor summarized is a
+warning: the name is real, but both skip the parameter before the distance is ever compared. A
+radius for one that only a summary covers (`precipitation_form`, `wind_direction_mean`) is read by
+`summarize` and is no warning.
 
 A name that was renamed in one dataset only (`wind_speed`, which is `wind_speed_mean_last_10min` in
 the hourly data of several providers) is still a canonical parameter of the datasets that keep it,
@@ -416,7 +466,10 @@ options = Options()
 ```
 
 The same question for a homogeneous parameter answers 40 km at every resolution, and for a
-parameter that is never interpolated the radius is never consulted at all.
+parameter that is neither interpolated nor summarized the radius is never consulted at all. A
+category or a count that a summary covers has the radius of its class: the shorter, resolution-scaled
+one for precipitation, fog and visibility, the longer one for a direction, a date or a count of
+temperature days.
 
 To turn the scaling off altogether, flatten every factor:
 
@@ -481,12 +534,15 @@ df
 
 Four things leave an interpolation or a summary with no value, and only the second and third are about the radius.
 
-- **The parameter is not one an estimate covers.** A category such as `precipitation_form`, a count of days, a
-  phenology date or a river's stage is no quantity to blend, and a summary leaves the same ones out. The walk skips
-  it: the answer has no rows for it, and is empty where every parameter asked for is one (a 200, not an error). One
-  `parameter-not-estimated` warning names every such parameter of the request, a dataset asked for whole included
-  (`daily/kl` names those of its parameters that are left out). No distance or window changes it: ask
-  `stations` for the stations near the point, then `values` for the parameter.
+- **The parameter is not one the estimate covers** ([Supported parameters](#supported-parameters): the two have
+  their own lists). A category such as `precipitation_form`, a count of days, a phenology date or a direction is no
+  quantity to blend, so an interpolation leaves it out, where a summary answers it with the nearest station's value;
+  a river's stage or the error of a station's own reading is left out of both. The walk skips it: the answer has no
+  rows for it, and is empty where every parameter asked for is one (a 200, not an error), which is told before any
+  station is ranked or read. One `parameter-not-estimated` warning names every such parameter of the request, a
+  dataset asked for whole included (`daily/kl` names those of its parameters that are left out), and an
+  interpolation names `summarize` for those a summary covers. No distance or window changes it: ask `summarize`
+  where the warning says so, or `stations` for the stations near the point, then `values` for the parameter.
 - **No station of a dataset with a record in the window is within the radius** of a parameter. The ranking finds none,
   nothing is read and the answer has no rows for it: an empty `values`. The answer carries a `no-station-within-distance` warning, for each
   parameter (those of a dataset with the same radius in one): the radius that was used and the option that set it
@@ -538,8 +594,9 @@ the summarized values of the parameter ``temperature_air_mean_2m`` from multiple
 ![summary example](../assets/summary.png)
 
 It works with the observation request of any provider, and for individual parameters. It supports
-the same parameters as interpolation, listed in the
-[parameter glossary](../data/parameters.md), and decides whether a station is close enough by
+more parameters than interpolation does, as it takes the nearest station's value and blends nothing: a
+category, a count, a direction or a date as well (see [Supported parameters](#supported-parameters),
+and the [parameter glossary](../data/parameters.md) for each name). It decides whether a station is close enough by
 [the search radius](#the-search-radius) above, resolution scaling and all. The scaling is about how
 far a measurement still says something about the target point, which is the same question here even
 though nothing is blended: a daily total from 35 km away represents a place far better than a

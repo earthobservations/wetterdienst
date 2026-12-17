@@ -252,11 +252,13 @@ class StationsInReach(NamedTuple):
 _LONGEST_DISTANCE_IN_KM = 2 * math.pi * EARTH_RADIUS_IN_KM
 
 
-def widest_station_distance(request: TimeseriesRequest) -> float:
-    """Give the widest radius, in km, any requested parameter may draw its stations from.
+def widest_station_distance(request: TimeseriesRequest, covered: Collection[str]) -> float:
+    """Give the widest radius, in km, any parameter the estimate reads may draw its stations from.
 
-    The stations a point is ranked against are those within it: a station a parameter's own radius leaves
-    out is passed over, but one the widest radius reaches is walked.
+    `covered` are the names the estimate covers (`reach_warnings.covered_parameters`): a parameter outside it is never
+    read, so its radius is no reason to rank or count a station (GH-4808). The stations a point is ranked against are
+    those within the radius: a station a parameter's own radius leaves out is passed over, but one the widest radius
+    reaches is walked. Where no parameter is covered there is nothing to rank, and the caller answers before it asks.
 
     A radius the options leave unbounded (`inf` passes their `ge=0`, and so does NaN) is given as the longest
     distance two points of the globe have, which reaches every station as the unbounded one did and is a distance
@@ -270,7 +272,7 @@ def widest_station_distance(request: TimeseriesRequest) -> float:
         for radius in (
             options.geo_station_distance_for(parameter.name, parameter.dataset.resolution.name)
             for parameter in request.parameters
-            if isinstance(parameter, ParameterModel)
+            if isinstance(parameter, ParameterModel) and parameter.name in covered
         )
     ]
     return min(max(radii), _LONGEST_DISTANCE_IN_KM)

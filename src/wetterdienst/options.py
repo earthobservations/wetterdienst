@@ -49,7 +49,7 @@ StationWindowEndBuffer = Annotated[int, Field(ge=0, le=3660)]
 
 #: how far a station may be from the target point to still be used, in km
 _STATION_DISTANCE_HOMOGENEOUS = 40.0
-#: the same for a quantity that decorrelates faster -- see `CanonicalParameter.interpolation`
+#: the same for a quantity that decorrelates faster -- see `CanonicalParameter.interpolation` and `.summary`
 _STATION_DISTANCE_HETEROGENEOUS = 20.0
 #: how far the heterogeneous radius reaches at a given resolution, relative to its hourly value.
 #: a quantity that decorrelates fast in space does so less the longer it is accumulated: gauge
@@ -163,7 +163,7 @@ def _build_geo_station_distance(
     """
     d: defaultdict[str, float] = defaultdict(lambda: homogeneous)
     for parameter in PARAMETER_TABLE:
-        if parameter.interpolation == "heterogeneous":
+        if parameter.correlation == "heterogeneous":
             d[parameter.name] = heterogeneous
     d.update(overrides)
     return d
@@ -226,11 +226,11 @@ def _checked_geo_station_distance_keys(values: object, prefix: str, logger: logg
         if renamed:
             msg += f" ({', '.join(renamed)})"
         raise ValueError(msg)
-    never_interpolated = sorted(name for name in values if not PARAMETERS[name].interpolation)
-    if never_interpolated and logger is not None:
+    never_estimated = sorted(name for name in values if not PARAMETERS[name].correlation)
+    if never_estimated and logger is not None:
         logger.warning(
-            f"option '{prefix}geo_station_distance' sets a radius for {never_interpolated}, which are never "
-            "interpolated, and is thus ignored for them in this request.",
+            f"option '{prefix}geo_station_distance' sets a radius for {never_estimated}, which are never "
+            "interpolated or summarized, and is thus ignored for them in this request.",
         )
     return values
 
@@ -326,7 +326,7 @@ def _station_distance_for(
     if parameter_name in overrides:
         return overrides[parameter_name]
     parameter = PARAMETERS.get(parameter_name)
-    if parameter is None or parameter.interpolation != "heterogeneous":
+    if parameter is None or parameter.correlation != "heterogeneous":
         return homogeneous
     return heterogeneous * _resolution_factor(factors, resolution)
 
