@@ -8,7 +8,8 @@ import { provideShareAddition } from '~/composables/useShareView'
 // view where the tool has one. One thing to do is a button that does it; more is a list.
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-mockNuxtImport('useToast', () => () => ({ add: toastAdd, clear: vi.fn() }))
+const { toastRemove } = vi.hoisted(() => ({ toastRemove: vi.fn() }))
+mockNuxtImport('useToast', () => () => ({ add: toastAdd, clear: vi.fn(), remove: toastRemove }))
 
 const writes: string[] = []
 let clipboardFails = false
@@ -19,7 +20,8 @@ const mounted: Array<{ unmount: () => void }> = []
 beforeEach(() => {
   writes.length = 0
   clipboardFails = false
-  toastAdd.mockClear()
+  toastAdd.mockReset()
+  toastRemove.mockClear()
   Object.defineProperty(navigator, 'clipboard', {
     configurable: true,
     value: {
@@ -80,6 +82,26 @@ describe('a tool with no picture', () => {
     const stop = vi.fn()
     description.props.onPointerdown({ stopPropagation: stop })
     expect(stop).toHaveBeenCalled()
+  })
+
+  it('takes the toast that shows an address back when its page is left or the position it holds is forgotten', async () => {
+    clipboardFails = true
+    toastAdd.mockReturnValue({ id: 'failed' })
+    let position = true
+    const Tool = defineComponent({
+      setup() {
+        provideShareAddition({ query: () => ({ lat: '50.73', lon: '13.75' }), ownPosition: () => position })
+        return () => null
+      },
+    })
+    const share = await mountShare('/kostra')
+    mounted.push(await mountSuspended(Tool, { route: '/kostra' }))
+    await share.get('[data-testid="share-button"]').trigger('click')
+    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledTimes(1))
+    expect(toastRemove).not.toHaveBeenCalled()
+    await useRouter().replace({ path: '/explorer' })
+    await vi.waitFor(() => expect(toastRemove).toHaveBeenCalledWith('failed'))
+    position = false
   })
 
   it('is the icon alone, named, beside the ⓘ of a phone', async () => {

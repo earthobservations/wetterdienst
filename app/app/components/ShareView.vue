@@ -40,6 +40,17 @@ function linkNow(): string {
   return new URL(href, window.location.origin).href
 }
 
+// The toast of a copy that failed stays until it is closed and shows the address, which may hold the reader's position: it goes with the page it was made on, and with the
+// position it holds
+let failed: { id: string | number } | undefined
+function forgetFailed() {
+  if (failed)
+    toast.remove(failed.id)
+  failed = undefined
+}
+watch(() => [route.path, addition.value?.ownPosition?.() ?? false], forgetFailed)
+onBeforeUnmount(forgetFailed)
+
 /** What was copied, told by the toast (announced as the app's other copies are) */
 async function copy(text: string, what: 'link' | 'image') {
   try {
@@ -49,7 +60,7 @@ async function copy(text: string, what: 'link' | 'image') {
     // no clipboard (a page that is not a secure context, a refusal): the address is shown, so that it can be copied by hand
     // the toast stays until it is closed, and the address in it can be selected with the mouse: a drag along it is not the toast's swipe, which would close it (the
     // toast is the only place the address, a picture's or a link with the position, is)
-    toast.add({
+    failed = toast.add({
       title: t(what === 'link' ? 'share.linkNotCopied' : 'share.imageNotCopied'),
       description: h('span', { class: 'select-text break-all', onPointerdown: (event: Event) => event.stopPropagation() }, text),
       color: 'error',
@@ -77,7 +88,7 @@ function copyImage() {
 /** The device's share sheet. Closing it is no failure; one that cannot be opened leaves the link on the clipboard instead */
 async function shareLink() {
   const url = linkNow()
-  // the sheet takes the screen, so what the link holds is said before it opens: nobody sends the position of "Use my location" without knowing
+  // the sheet takes the screen, so what the link holds is said as it opens (the toast is not behind it where the page stays in view): nobody sends the position of "Use my location" without knowing
   if (addition.value?.ownPosition?.())
     toast.add({ title: t('share.sharingPosition'), color: 'info' })
   try {
