@@ -25,23 +25,25 @@ from wetterdienst.metadata.parameter_table import (
 SUMMARIZED = (
     (
         "a code of the weather or of a phenomenon, of precipitation or fog",
-        r"^(weather|precipitation_(form|index|type_flags)|visibility_index)",
+        r"^(weather$|weather_(last_6h|past|secondary_past|significant)|precipitation_(form|index|type_flags)|visibility_index)",
         "heterogeneous",
     ),
-    ("whether a kind of weather was observed", r"^weather_type_", "heterogeneous"),
     (
         "a count of the days of a kind of weather, of precipitation or of snow",
-        r"^count_(weather_type_|days_(?!valid_).*(precipitation|snow))",
+        r"^count_(weather_type_|days_(?!valid_|multiday_).*(precipitation|snow))",
         "heterogeneous",
     ),
-    ("a count of the days or hours of another kind", r"^count_(days|hours)_(?!valid_|in_month)", "homogeneous"),
+    (
+        "a count of the days or hours of another kind",
+        r"^count_(days|hours)_(?!valid_|in_month|multiday_)",
+        "homogeneous",
+    ),
     (
         "a direction, which a blend cannot give and a single value has no trouble with",
         r"^wind_direction",
         "homogeneous",
     ),
     ("the day of a phenological phase, DWD's Jultag as it is given", r"^phenology_", "homogeneous"),
-    ("a class of pollen load", r"^pollen_load_", "homogeneous"),
     (
         "the highest UV index of the day and the code of the soil's state",
         r"^(uv_index_max|soil_state_index)$",
@@ -57,6 +59,11 @@ LEFT_OUT = (
         "a quantity of one body of water",
         r"^(discharge|stage|temperature_water|groundwater|wave_|flow_|oxygen_level|ph_value|electric_conductivity|turbidity|volume_reservoir|distance_river|ice_on_water|clearance_height)",
     ),
+    (
+        "an event the source records only where it happened, so that a null is none and no gap",
+        r"^(weather_type_|count_days_multiday_)",
+    ),
+    ("a class given for regions that have no position, which no station is nearest to", r"^pollen_load_"),
     ("a road station's condition", r"^(road_surface_condition|water_film_thickness)"),
     (
         "a layer of the station's own sky or ground, where no layer is a null",

@@ -347,14 +347,14 @@ def count_stations_in_reach(
     df_stations_ranked: pl.DataFrame,
     parameters: Iterable[object],
     options: Options,
-    interpolatable: Collection[str],
+    covered: Collection[str],
     *,
     zero_is_unknown: bool = False,
 ) -> dict[tuple[str, str, str], StationsInReach]:
     """Count what each parameter has within its own radius, before a single value is downloaded.
 
-    Only the parameters the walk would collect: one it skips outright, for not being
-    interpolatable at all, is never unanswerable for want of an elevation, and counting it would keep
+    Only the parameters the walk would collect, those of `covered` (the names the estimate covers): one it skips
+    outright, for not being covered at all, is never unanswerable for want of an elevation, and counting it would keep
     the refusal that costs no download from ever being reached.
 
     Per parameter, because the radius is: a quantity that decorrelates fast in space is given a
@@ -374,7 +374,7 @@ def count_stations_in_reach(
     # than the walk does would refuse a request the walk would have answered
     as_the_walk_reads_it = one_row_per_station(df_stations_ranked, zero_is_unknown=zero_is_unknown)
     for parameter in parameters:
-        if not isinstance(parameter, ParameterModel) or parameter.name not in interpolatable:
+        if not isinstance(parameter, ParameterModel) or parameter.name not in covered:
             continue
         dataset = parameter.dataset
         radius = options.geo_station_distance_for(parameter.name, dataset.resolution.name)

@@ -20,9 +20,9 @@ Types of changes:
 
 - `summarize` has a list of parameters of its own, wider than `interpolate`'s: it takes the
   nearest station's value and blends nothing, so it now answers a category (`precipitation_form`,
-  the weather codes, `weather_type_*`), a count (`count_days_*`, `count_weather_type_*`), a wind
-  direction, a phenology date and a pollen class, which it used to leave out like `interpolate`.
-  What neither covers (a river's stage, the error of a station's own reading, a cloud layer, the
+  the weather codes), a count (`count_days_*`, `count_weather_type_*`), a wind direction and a
+  phenology date, which it used to leave out like `interpolate`. A `summarize` of a whole dataset
+  (`daily/kl`) therefore returns rows for these parameters too. What neither covers (a river's stage, the error of a station's own reading, a cloud layer, the
   quality marks) is still told by `parameter-not-estimated`, and an `interpolate` of a parameter a
   summary covers now names `summarize` in it. The radius of a summarized category follows its
   class: a radius given for one in `geo_station_distance` is read by `summarize` and no longer

@@ -239,17 +239,17 @@ never averaged:
 
 - **Categories and codes of the weather**: `precipitation_form`, `precipitation_index`,
   `precipitation_type_flags`, `weather`, `weather_past`, `weather_significant*` (the MOSMIX codes),
-  `visibility_index`, `weather_type_*` (whether a kind of weather was observed) and `soil_state_index`.
-  Those of precipitation, fog and visibility reach as far as precipitation does (the
-  heterogeneous distance, scaled by the resolution), the others as far as a temperature.
+  `visibility_index` and `soil_state_index`. The weather codes and those of precipitation and
+  visibility reach as far as precipitation does (the heterogeneous distance, scaled by the
+  resolution), `soil_state_index` as far as a temperature.
 - **Counts**: `count_days_*` (frost days, days of rain of at least 1 mm, ...), `count_weather_type_*` and
-  `count_hours_*`: the station's own count of the period.
+  `count_hours_cooling_degree`: the station's own count of the period.
 - **Directions**: `wind_direction*`. Interpolating 350° and 10° linearly would give south, which
   is why an interpolation leaves them out; a single value has no such problem.
 - **Dates of phenology**: `phenology_*`, DWD's `Jultag` as it is given, with the caveats of
   [its reading](../data/provider/dwd/phenology/index.md). Nothing is converted into a day of the
   year, and, like every quantity that does not fall with height, it gets no elevation correction.
-- **Classes of pollen load** (`pollen_load_*`) and the highest UV index of the day (`uv_index_max`).
+- **The highest UV index of the day** (`uv_index_max`).
 
 **Neither covers** what says nothing about the point when it is taken from a station elsewhere,
 however near that station is:
@@ -263,9 +263,13 @@ however near that station is:
 - the layers of a station's own sky or ground (`cloud_*_layer1` ... `4`, `frozen_ground_layer_*`,
   `thawing_thickness_*`), where no layer is a null, which a summary would read as "take the next
   station's";
+- events a source writes only where they happened (`weather_type_*`, the `count_days_multiday_*` of
+  NOAA GHCN), where a null is "none here" and a summary would read it as "take the next station's";
+- the classes of pollen load (`pollen_load_*`), which are given for regions that have no position,
+  so no station is nearest to a point;
 - values computed from the station's position or kept for the record (`sun_zenith_angle`,
-  `true_local_time_offset`, `count_days_valid_*`, `count_days_in_month`, the `*_measurement_method`
-  codes, `climate_correction_factor`);
+  `true_local_time_offset`, `count_days_valid_*`, `count_days_in_month`, `count_hours_in_month`, the
+  `*_measurement_method` codes, `climate_correction_factor`);
 - the soil temperatures of an unrecorded cover (`temperature_soil_*_unknown_*`), the wetness of
   leaves and the optical density of a cloud, which are left out as an interpolation leaves them: a
   name can be added to a list later, and one that is taken away is a break.

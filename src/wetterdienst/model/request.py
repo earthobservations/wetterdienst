@@ -1151,7 +1151,7 @@ class TimeseriesRequest:
         from wetterdienst.core.reach_warnings import estimated_parameters  # noqa: PLC0415
 
         if not estimated_parameters(self, kind):
-            return pl.DataFrame(schema=STATIONS_SCHEMA)
+            return shape_stations_frame(pl.DataFrame(), columns=self._base_columns, provider=type(self).__name__)
         return self._stations_to_select_among()
 
     def _stations_for_id_search(self) -> pl.DataFrame:

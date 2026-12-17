@@ -197,11 +197,12 @@ NO_STATION_WITHIN_DISTANCE = "no-station-within-distance"
 POINT_NOT_SURROUNDED = "point-not-surrounded"
 
 #: the code of the warning an estimate (`interpolate`, `summarize`) carries for a parameter it does not estimate
-#: (GH-4768): the parameter is not one of `interpolatable_parameters` (a category such as `precipitation_form`, a
-#: count, a phenology date, a river's stage ...), so the walk leaves it out and the answer has no rows for it, or is
-#: empty where every parameter asked for is one. One warning for the request names every such parameter and points to
-#: `stations` and then `values`, which serve any parameter. Told for a parameter that is no value to estimate, never
-#: for one that has no station in reach (`no-station-within-distance`)
+#: (GH-4768): the parameter is not one of the list of that estimate (`interpolatable_parameters`, or the wider
+#: `summarizable_parameters` of a summary, GH-4812: a category such as `precipitation_form` is left out of an
+#: interpolation only, a river's stage of both), so the walk leaves it out and the answer has no rows for it, or is
+#: empty, before any station is ranked, where every parameter asked for is one. One warning for the request names
+#: every such parameter and points to `stations` and then `values`, which serve any parameter. Told for a parameter
+#: that is no value to estimate, never for one that has no station in reach (`no-station-within-distance`)
 PARAMETER_NOT_ESTIMATED = "parameter-not-estimated"
 
 

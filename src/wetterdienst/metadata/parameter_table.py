@@ -80,16 +80,16 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 # taken is one station's reading as the source gives it, rounded as ``values`` rounds it, never an average, so a
 # quantity that has no value between two stations may have one at the nearest:
 #
-# - a category (``precipitation_form``, the weather codes, ``weather_type_*``, ``soil_state_index``,
-#   ``visibility_index``) is taken as the station reports it. Those of precipitation, fog and visibility are
-#   "heterogeneous", as precipitation is.
-# - a count (``count_days_*``, ``count_weather_type_*``) is the station's own count of days or hours in the period.
+# - a category (``precipitation_form``, the weather codes, ``soil_state_index``, ``visibility_index``) is taken as the
+#   station reports it. The weather codes, and those of precipitation and visibility, are "heterogeneous", as
+#   precipitation is.
+# - a count (``count_days_*``, ``count_weather_type_*``, ``count_hours_*``) is the station's own count of the period.
 # - a date of phenology (``phenology_*``) is the station's DWD ``Jultag`` as it is given, with the caveats of
 #   ``docs/data/provider/dwd/phenology/index.md``; nothing is converted or rounded to a day of the year. A summary has
 #   no elevation correction for it (``lapse_rate`` is unset), as for every quantity that does not fall with height.
 # - a direction (``wind_direction*``) is the nearest station's direction: a blend of 350 and 10 degrees gives south and
 #   is why interpolation refuses it, a single value has no such problem.
-# - a pollen class (``pollen_load_*``), the highest UV index of the day and the code of the soil's state likewise.
+# - the highest UV index of the day, likewise.
 #
 # What a summary leaves out is a value that says nothing about the point when it is taken from another place, however
 # near the station is:
@@ -101,7 +101,11 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 #   chemistry) or of a road (``road_surface_condition*``, ``water_film_thickness``): the nearest gauge of another river
 #   says nothing about this one, and a road is a line.
 # - a layer counted from the station's own sky or ground (``cloud_*_layerN``, ``frozen_ground_layer_*``,
-#   ``thawing_thickness_*``): no layer is a null, which a summary reads as "no value here, take the next station's".
+#   ``thawing_thickness_*``), and an event that a source records only where it happened (``weather_type_*``, the
+#   ``count_days_multiday_*`` of NOAA GHCN, which has no row for a day without it): a null is "none here", which a
+#   summary reads as "no value, take the next station's" and answers with a station that had one.
+# - a quantity no network can answer: the pollen classes (``pollen_load_*``) are given for regions that have no
+#   position, so a summary has no station nearest to a point.
 # - a value computed from the station's position (``sun_zenith_angle``, ``true_local_time_offset``) or kept for the
 #   record (``count_days_valid_*``, ``count_days_in_month``, ``count_hours_in_month``, the ``*_measurement_method``
 #   codes, ``temperature_wet_ice_formation``, ``climate_correction_factor``, whose stations have no position).
@@ -474,49 +478,42 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Number of days covered by a multi-day evaporation total.",
         aggregation="count",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_multiday_precipitation",
         "dimensionless",
         "Number of days covered by a multi-day precipitation total.",
         aggregation="count",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_multiday_precipitation_amount_gt_0mm",
         "dimensionless",
         "Number of days with measurable precipitation within a multi-day total.",
         aggregation="count",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_multiday_snow_depth_new",
         "dimensionless",
         "Number of days covered by a multi-day fresh snow total.",
         aggregation="count",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_multiday_temperature_air_max_2m",
         "dimensionless",
         "Number of days covered by a multi-day maximum air temperature.",
         aggregation="count",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_multiday_temperature_air_min_2m",
         "dimensionless",
         "Number of days covered by a multi-day minimum air temperature.",
         aggregation="count",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_multiday_wind_movement",
         "dimensionless",
         "Number of days covered by a multi-day wind run total.",
         aggregation="count",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_precipitation_amount_ge_0_1mm",
@@ -1317,14 +1314,46 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="date",
         summary="homogeneous",
     ),
-    CanonicalParameter("pollen_load_alder", "dimensionless", _pollen("alder (Erle)"), summary="homogeneous"),
-    CanonicalParameter("pollen_load_ash", "dimensionless", _pollen("ash (Esche)"), summary="homogeneous"),
-    CanonicalParameter("pollen_load_birch", "dimensionless", _pollen("birch (Birke)"), summary="homogeneous"),
-    CanonicalParameter("pollen_load_grass", "dimensionless", _pollen("grass (Gräser)"), summary="homogeneous"),
-    CanonicalParameter("pollen_load_hazel", "dimensionless", _pollen("hazel (Hasel)"), summary="homogeneous"),
-    CanonicalParameter("pollen_load_mugwort", "dimensionless", _pollen("mugwort (Beifuß)"), summary="homogeneous"),
-    CanonicalParameter("pollen_load_ragweed", "dimensionless", _pollen("ragweed (Ambrosia)"), summary="homogeneous"),
-    CanonicalParameter("pollen_load_rye", "dimensionless", _pollen("rye (Roggen)"), summary="homogeneous"),
+    CanonicalParameter(
+        "pollen_load_alder",
+        "dimensionless",
+        _pollen("alder (Erle)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_ash",
+        "dimensionless",
+        _pollen("ash (Esche)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_birch",
+        "dimensionless",
+        _pollen("birch (Birke)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_grass",
+        "dimensionless",
+        _pollen("grass (Gräser)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_hazel",
+        "dimensionless",
+        _pollen("hazel (Hasel)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_mugwort",
+        "dimensionless",
+        _pollen("mugwort (Beifuß)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_ragweed",
+        "dimensionless",
+        _pollen("ragweed (Ambrosia)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_rye",
+        "dimensionless",
+        _pollen("rye (Roggen)"),
+    ),
     CanonicalParameter(
         "precipitation_duration",
         "duration",
@@ -4283,182 +4312,156 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Whether blowing or drifting snow was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_blowing_spray",
         "dimensionless",
         "Whether blowing spray was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_drizzle",
         "dimensionless",
         "Whether drizzle was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_dust_ash_sand",
         "dimensionless",
         "Whether dust, volcanic ash or blowing sand was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_fog",
         "dimensionless",
         "Whether fog was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_freezing_drizzle",
         "dimensionless",
         "Whether freezing drizzle was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_freezing_rain",
         "dimensionless",
         "Whether freezing rain was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_glaze_rime",
         "dimensionless",
         "Whether glaze or rime was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_ground_fog",
         "dimensionless",
         "Whether ground fog was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_hail",
         "dimensionless",
         "Whether hail was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_heavy_fog",
         "dimensionless",
         "Whether heavy or freezing fog was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_high_damaging_winds",
         "dimensionless",
         "Whether high, damaging winds was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_ice_fog_freezing_fog",
         "dimensionless",
         "Whether ice fog or freezing fog was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_ice_sleet_snow_hail",
         "dimensionless",
         "Whether ice pellets, sleet, snow or hail was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_mist",
         "dimensionless",
         "Whether mist was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_precipitation_unknown_source",
         "dimensionless",
         "Whether precipitation of unknown type was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_rain",
         "dimensionless",
         "Whether rain was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_smoke_haze",
         "dimensionless",
         "Whether smoke or haze was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_snow_pellets_snow_grains_ice_crystals",
         "dimensionless",
         "Whether snow pellets, snow grains or ice crystals was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_thunder",
         "dimensionless",
         "Whether thunder was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_tornado_waterspout",
         "dimensionless",
         "Whether a tornado, waterspout or funnel cloud was observed.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_vicinity_dust_ash_sand",
         "dimensionless",
         "Whether dust, volcanic ash or blowing sand was observed in the vicinity of the station.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_vicinity_fog_any",
         "dimensionless",
         "Whether fog of any kind was observed in the vicinity of the station.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_vicinity_rain_snow_shower",
         "dimensionless",
         "Whether a rain or snow shower was observed in the vicinity of the station.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_vicinity_snow_ice_crystals",
         "dimensionless",
         "Whether snow or ice crystals was observed in the vicinity of the station.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_vicinity_thunder",
         "dimensionless",
         "Whether thunder was observed in the vicinity of the station.",
         aggregation="occurrence",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "wind_direction",

@@ -1057,11 +1057,9 @@ def test_a_network_without_positions_is_told_by_its_own_code_and_not_as_out_of_r
 
     getattr(request, estimate)(INSIDE)
 
-    # a pollen class is no quantity to blend (GH-4768): an interpolation answers it empty before it ranks a station
-    # (GH-4808), so it says that and no more. A summary takes the nearest region's class (GH-4812), reaches the ranking
-    # and is told that the regions have no position, not that none was within the distance
-    expected = {"interpolate": [PARAMETER_NOT_ESTIMATED], "summarize": ["positions-unavailable"]}
-    assert [w["code"] for w in recorded_warnings()] == expected[estimate]
+    # a pollen class is given for regions that have no position, so no estimate covers it (GH-4768): both answer empty
+    # before they rank a station (GH-4808), say so, and tell too that the regions have no position, which needs no list
+    assert [w["code"] for w in recorded_warnings()] == [PARAMETER_NOT_ESTIMATED, "positions-unavailable"]
 
 
 # --- every surface -----------------------------------------------------------------------------------------------
