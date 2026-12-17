@@ -281,7 +281,8 @@ function parseBibtex(entry: string): { type: string, key: string, fields: Record
 }
 
 /** What TeX makes of the escapes of a text, the way `bibtexEscape` wrote them */
-const unescapeTex = (text: string) => text.replace(/\\textbackslash\{\}/g, '\\').replace(/\\textasciitilde\{\}/g, '~').replace(/\\textasciicircum\{\}/g, '^').replace(/\\([{}&%$#_])/g, '$1')
+const TEX_UNESCAPES: Record<string, string> = { 'textbackslash{}': '\\', 'textasciitilde{}': '~', 'textasciicircum{}': '^' }
+const unescapeTex = (text: string) => text.replace(/\\(textbackslash\{\}|textasciitilde\{\}|textasciicircum\{\}|[{}&%$#_])/g, (_, escaped: string) => TEX_UNESCAPES[escaped] ?? escaped)
 
 describe('the BibTeX', () => {
   it('is an entry that BibTeX reads: balanced braces, the address as it was and the texts as they were, for every case', () => {

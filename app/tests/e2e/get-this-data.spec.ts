@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { mockBackend } from './accessibility/mock-backend'
+import { copiedText, stubClipboard } from './clipboard'
 import { gotoWaitsForHydration } from './hydration'
 
 // "Get this data" (GH-4801) in the Explorer: the dialog is made by the first press (its code is a file of its own that no page load asks for), shows the request
@@ -23,12 +24,13 @@ async function showTable(page: Page, baseURL: string, language = 'en') {
   await expect(page.getByRole('table').first()).toBeVisible()
 }
 
-const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
+const clipboard = copiedText
 
 test.describe('on a wide screen', () => {
   test.use({ viewport: { width: 1280, height: 900 } })
-  test.beforeEach(async ({ context, baseURL }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! })
+  // the clipboard is a stand-in that keeps what was written (Firefox has no permission to read the real one)
+  test.beforeEach(async ({ page }) => {
+    await stubClipboard(page)
   })
 
   test('is a lazy dialog: its code is asked for by the press and by no load', async ({ page, baseURL }) => {
