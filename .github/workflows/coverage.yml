@@ -135,7 +135,7 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./junit-parallel.xml,./junit-cflakes.xml,./junit-offline.xml
+          files: ./junit-parallel.xml,./junit-cflakes.xml,./junit-offline.xml,./junit-offline-cflakes.xml
           report_type: test_results
           flags: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'offline' }}
           fail_ci_if_error: false
