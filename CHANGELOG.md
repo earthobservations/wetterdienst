@@ -25,11 +25,10 @@ Types of changes:
 ### Changed
 
 - **Breaking**: `dwd/mosmix` `e_ppp` is `error_absolute_pressure_air_sea_level`, no longer
-  `error_absolute_pressure_air_site`: DWD's element table calls `PPPP` "Surface pressure, reduced"
-  (`pressure_air_sea_level`) and `E_PPP` "Absolute error surface pressure", MOSMIX has no other
-  pressure, and every other `E_` element is the error of its namesake. The values are unchanged;
-  the old name is refused with the new one named, and the results carry the new name. Use the new
-  name to request, filter and key the result (GH-4772)
+  `error_absolute_pressure_air_site`: it is the error of `PPPP` (`pressure_air_sea_level`), the only
+  pressure MOSMIX has. The values are unchanged; the old name is refused with the new one named,
+  and the results carry the new name. Use the new name to request, filter and key the result
+  (GH-4772)
 
 ### Fixed
 

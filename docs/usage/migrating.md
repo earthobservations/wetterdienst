@@ -214,7 +214,6 @@ release ([Parameter names](compatibility.md#parameter-names-units-and-timestamps
 | `temperature_air_max_2m_multiday`, `temperature_air_min_2m_multiday` | `temperature_air_max_2m`, `temperature_air_min_2m` | `aemet/observation` monthly and annual | 0.145.0, GH-2614 |
 | `temperature_air_mean_0_05m` | `temperature_surface_mean` | `rmi/observation` (grass thermometer) | 0.155.0, GH-2846 |
 | `error_absolute_temperature_air_mean_2m`, `error_absolute_temperature_dew_point_mean_2m` | `error_absolute_temperature_air_2m`, `error_absolute_temperature_dew_point_2m` | `dwd/mosmix` hourly large | 0.152.0, GH-2659 |
-| `error_absolute_pressure_air_site` | `error_absolute_pressure_air_sea_level` | `dwd/mosmix` hourly large `e_ppp`, "Absolute error surface pressure": the error of `PPPP`, "Surface pressure, reduced", MOSMIX's only pressure | unreleased, GH-4772 |
 
 A mean that a source states keeps its `_mean_` name in sub-daily rows too (IPMA, MeteoSwiss hourly means, KNMI 10-minute
 `tg` and `tb`, DMI and RMI). If a rule above does not tell you the name, request the old one and read the error.
@@ -230,6 +229,7 @@ A mean that a source states keeps its `_mean_` name in sub-daily rows too (IPMA,
 | `wind_speed_rolling_mean_max_yesterday` | `wind_speed_rolling_mean_max_last_6h` | `dwd/poi` | 0.155.0, GH-2817 |
 | `pressure_air_site_reduced` | `pressure_air_sea_level` | `dwd/mosmix`, `dwd/dmo` (`pppp`) | 0.155.0, GH-2840 |
 | `pressure_air_site` | `pressure_air_site_reduced` | `nws/observation` (the altimeter setting) | 0.155.0, GH-2842 |
+| `error_absolute_pressure_air_site` | `error_absolute_pressure_air_sea_level` | `dwd/mosmix` hourly large `e_ppp`, "Absolute error surface pressure": the error of `PPPP`, "Surface pressure, reduced", MOSMIX's only pressure | unreleased, GH-4772 |
 | `precipitation_amount` | `precipitation_amount_since_last_routine_report` | the METAR precipitation group: `noaa/ghcn` hourly, `nws/observation` | 0.156.0, GH-2841 |
 | `precipitation_amount_last_6h` | `precipitation_amount_liquid_last_6h` | `dwd/swsmos` (`RR6`) | 0.155.0, GH-2845 |
 | `probability_radiation_global_last_1h` | `radiation_global_relative_last_1h` | `dwd/mosmix` large (`rrad1`) | 0.155.0, GH-2843 |

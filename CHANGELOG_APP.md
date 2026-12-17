@@ -28,6 +28,10 @@ Types of changes:
 
 ### Changed
 
+- `[Glossary]` The label of `error_absolute_pressure_air_sea_level` ("Air pressure (sea level),
+  absolute error") replaces that of `error_absolute_pressure_air_site` (DWD MOSMIX `e_ppp`), in all
+  eleven languages (GH-4772). Needs the backend that serves the new name: release the backend
+  first. The Low German and Luxembourgish labels are not reviewed by a native speaker
 - `[Language]` Every language has its own address: English has none (`/about`), the other ten are
   prefixed (`/de/about`, `/fr/about`, `/de-hh/about`). Every page names its versions in the other
   languages (`hreflang`, English as `x-default`) and is its own canonical, and the sitemap lists
