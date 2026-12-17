@@ -404,6 +404,36 @@ def test_nrcs_a_page_that_is_no_list_of_values_is_an_outage_too(monkeypatch: pyt
     assert "/data?" in dropped[0]
 
 
+def test_nrcs_an_error_the_api_reports_for_an_element_is_an_outage_and_no_empty_element(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The OpenAPI document gives an entry an `error` that is "only included when there is an error", in a 200."""
+    from wetterdienst.exceptions import DownloadError  # noqa: PLC0415
+
+    dropped: list[str] = []
+    monkeypatch.setattr(api, "drop_cached_file", lambda url, *_args, **_kwargs: dropped.append(url))
+    failing = json.dumps(
+        [{"stationTriplet": "713:CO:SNTL", "data": [{"stationElement": {"elementCode": "WTEQ"}, "error": "no way"}]}]
+    ).encode()
+    _serve(monkeypatch, lambda _url: failing)
+
+    with pytest.raises(DownloadError, match="no way"):
+        _values([("daily", "snowpack")], "2026-12-12", "2026-12-12")
+    assert len(dropped) == 1
+
+
+def test_nrcs_the_running_total_of_the_water_year_ends_at_its_stamp() -> None:
+    """`PREC` is the total up to the reading at the stamp, so it is `end` where the increment of the day is `start`."""
+    daily = NrcsSnotelRequest.metadata["daily"]["precipitation"]
+    hourly = NrcsSnotelRequest.metadata["hourly"]["precipitation"]
+
+    assert {p.name: p.effective_timestamp_position for p in daily.parameters} == {
+        "precipitation_amount": "start",
+        "precipitation_amount_water_year": "end",
+    }
+    assert [p.effective_timestamp_position for p in hourly.parameters] == ["end"]
+
+
 def test_nrcs_a_station_without_an_entry_is_no_data_and_no_outage(monkeypatch: pytest.MonkeyPatch) -> None:
     """An unknown station and a window without values are `[]` with a 200, which is an answer."""
     _serve(monkeypatch, lambda _url: b"[]")

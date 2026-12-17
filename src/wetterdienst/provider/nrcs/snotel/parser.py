@@ -118,7 +118,8 @@ def parse_awdb_values(content: bytes, elements: list[str], *, hourly: bool, shif
     a time of the station's standard time, which `shift` (the offset in hours, as a time) carries to UTC. A value the
     source has none of is a row without ``value``, with the quality flag ``M`` (missing) or ``S`` (suspect, which the
     API leaves out unless it is asked to return it), and is null. The second sensor of an element (``ordinal`` 2) is
-    not read: no element of SNOTEL has one today.
+    not read: it is a series of its own that 15 stations have for the soil temperature (949 and 2080 in Alaska, 1056 in
+    Utah and 12 in Nevada, 2026-12-17), and the values of the first sensor are the station's.
 
     ``quality_flags`` is the quality control flag of the source, then ``qa:`` and its quality assurance flag.
     """

@@ -55,7 +55,7 @@ def _soil_temperature() -> list[dict[str, str]]:
     return [_reading(name, name_original, "degree_fahrenheit") for name, name_original in _SOIL_TEMPERATURES]
 
 
-def _dataset(name: str, parameters: list[dict[str, str]], timestamp_position: str) -> dict[str, object]:
+def _dataset(name: str, parameters: list[dict[str, str]], timestamp_position: str | None) -> dict[str, object]:
     return {
         "name": name,
         "name_original": name,
@@ -70,10 +70,16 @@ _DAILY_DATASETS = [
     _dataset(
         "precipitation",
         [
-            {"name": "precipitation_amount", "name_original": "PRCP", "unit": "inch"},
-            {"name": "precipitation_amount_water_year", "name_original": "PREC", "unit": "inch"},
+            {"name": "precipitation_amount", "name_original": "PRCP", "unit": "inch", "timestamp_position": "start"},
+            # the total since 1 October up to the start of the day, which the stamp of the date says
+            {
+                "name": "precipitation_amount_water_year",
+                "name_original": "PREC",
+                "unit": "inch",
+                "timestamp_position": "end",
+            },
         ],
-        "start",
+        None,
     ),
     _dataset(
         "temperature_air",
@@ -93,7 +99,7 @@ _HOURLY_DATASETS = [
     _dataset(
         "precipitation",
         [{"name": "precipitation_amount_water_year", "name_original": "PREC", "unit": "inch"}],
-        "instant",
+        "end",
     ),
     _dataset("temperature_air", [_reading("temperature_air", "TOBS", "degree_fahrenheit")], "instant"),
     _dataset("temperature_soil", _soil_temperature(), "instant"),

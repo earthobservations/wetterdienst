@@ -2171,6 +2171,7 @@
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_a_station_without_an_entry_is_no_data_and_no_outage": [["NrcsSnotelRequest", "8b758427", 3, "4fbff6dd17a3733c"]],
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_a_window_before_every_station_reads_none_of_them": [["NrcsSnotelRequest", "8b758427", 3, "4fbff6dd17a3733c"]],
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_a_window_before_the_begin_of_the_list_is_still_read": [["NrcsSnotelRequest", "8b758427", 1, "286da1466d7fc1c6"]],
+  "tests/provider/nrcs/snotel/test_api.py::test_nrcs_an_error_the_api_reports_for_an_element_is_an_outage_and_no_empty_element": [["NrcsSnotelRequest", "8b758427", 3, "4fbff6dd17a3733c"]],
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_daily_temperature_and_precipitation_are_converted": [["NrcsSnotelRequest", "8b758427", 3, "c9a3b1e550d0299c"]],
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_daily_values_ask_for_the_start_of_the_day_and_come_back_in_metric_units": [["NrcsSnotelRequest", "8b758427", 3, "4fbff6dd17a3733c"]],
   "tests/provider/nrcs/snotel/test_api.py::test_nrcs_hourly_values_are_in_the_station_time_zone_and_converted_to_utc": [["NrcsSnotelRequest", "8b758427", 3, "725235a3ee8969d7"]],

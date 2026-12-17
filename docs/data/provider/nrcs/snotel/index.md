@@ -47,6 +47,8 @@ leaves out no station that has values in it. It is no begin of the station.
   depth in metres, so each takes the nearest: 2 in (5.08 cm) is `temperature_soil_0_05m`, 4 in (10.16 cm)
   `temperature_soil_0_1m`, 8 in (20.32 cm) `temperature_soil_0_2m`, 20 in (50.8 cm) `temperature_soil_0_5m` and 40 in
   (101.6 cm) `temperature_soil_1m`. The standard of SNOTEL is 2, 8 and 20 inches; a depth a station lacks has no values.
+  Only the first sensor of a depth is read: 15 stations (949 and 2080 in Alaska, 1056 in Utah and 12 in Nevada,
+  2026-12-17) have a second one (`ordinal` 2), which is a series of its own and is not returned.
   Soil moisture (`SMS`, percent of the volume at the same depths) is not read: the canonical table has no name for it
   that is not tied to DWD's soil models.
 - **Air temperature** has no sensor height in the source, so it is `temperature_air`, `temperature_air_max`,

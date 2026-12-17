@@ -85,7 +85,19 @@ def _checked(content: bytes, url: str, ttl: CacheExpiry, settings: Settings) -> 
         payload = json.loads(content)
     except ValueError:  # a `JSONDecodeError`, or a body that is no text at all
         payload = None
-    if not isinstance(payload, list):
+    # the API reports an element it could not read as an `error` of its entry, inside a 200 answer
+    failed = (
+        [
+            str(entry["error"])
+            for station in payload
+            if isinstance(station, dict)
+            for entry in station.get("data") or []
+            if isinstance(entry, dict) and entry.get("error")
+        ]
+        if isinstance(payload, list)
+        else []
+    )
+    if not isinstance(payload, list) or failed:
         drop_cached_file(
             url,
             settings.cache_dir,
@@ -94,7 +106,8 @@ def _checked(content: bytes, url: str, ttl: CacheExpiry, settings: Settings) -> 
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
         )
-        raise DownloadError(_without_url_secrets(url), "the answer is no list of stations or values")
+        reason = f"the API reports an error: {failed[0]}" if failed else "the answer is no list of stations or values"
+        raise DownloadError(_without_url_secrets(url), reason)
     return content
 
 
