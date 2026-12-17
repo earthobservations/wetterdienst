@@ -109,6 +109,11 @@ LADDERS: tuple[Ladder, ...] = (
         "extremes",
     ),
     Ladder(
+        "air temperature (height not stated)",
+        (("temperature_air_max",), ("temperature_air_mean",), ("temperature_air_min",)),
+        "extremes",
+    ),
+    Ladder(
         "air temperature (5 cm)",
         (("temperature_air_max_0_05m",), ("temperature_air_mean_0_05m",), ("temperature_air_min_0_05m",)),
         "extremes",

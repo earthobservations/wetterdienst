@@ -517,7 +517,7 @@ def test_a_network_that_opts_out_names_why() -> None:
                 assert api.station_list_bounds_note
             else:
                 assert api.station_list_bounds_note is None
-    assert opted_out == ["eccc/observation"]
+    assert opted_out == ["eccc/observation", "nrcs/snotel"]
 
 
 def test_eccc_counts_every_station_and_its_walk_reads_as_it_did(monkeypatch: pytest.MonkeyPatch) -> None:

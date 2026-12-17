@@ -122,7 +122,7 @@ Here's a quick overview of the data sources currently supported by `wetterdienst
 - NRCS (USDA Natural Resources Conservation Service / United States)
     - SNOTEL
         - snow depth, snow water equivalent, precipitation, air and soil temperature of the snow telemetry network
-        - 919 stations in the western United States and Alaska; daily and hourly values, from the 1980s
+        - 919 stations in service (934 listed) in the western United States and Alaska; daily and hourly values
         - open data, no authentication required
 - Météo-France (French National Meteorological Service / France)
     - Synop

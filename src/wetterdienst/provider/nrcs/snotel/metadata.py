@@ -3,8 +3,8 @@
 """NRCS SNOTEL (USA) metadata.
 
 SNOTEL (SNOwpack TELemetry) is the automated snow and climate network of the USDA Natural Resources Conservation
-Service (NRCS), run by its National Water and Climate Center (NWCC): 919 stations in the mountains of the western
-United States and Alaska. The values come from the key-less AWDB REST API of the NWCC
+Service (NRCS), run by its National Water and Climate Center (NWCC): 919 stations in service (934 listed) in the
+mountains of the western United States and Alaska. The values come from the key-less AWDB REST API of the NWCC
 (https://wcc.sc.egov.usda.gov/awdbRestApi/swagger-ui/index.html), which serves the same database as the NWCC's
 report generator (https://wcc.sc.egov.usda.gov/reportGenerator/).
 
@@ -26,7 +26,7 @@ from wetterdienst.model.metadata import LicenseModel, build_metadata_model
 
 # the depths of the soil sensors in inches, which the API writes as the negative `heightDepth` of an element and asks
 # for as `STO:-2`; the name of the parameter has an underscore for the colon, which is a separator of a parameter in a
-# request (`daily/temperature_soil/STO_-2`). Read from the station list of the 919 stations on 2026-12-17: the
+# request (`daily/temperature_soil/STO_-2`). Read from the elements of the stations on 2026-12-17: the
 # standard of SNOTEL is 2, 8 and 20 inches, with 4 and 40 at some. The canonical names state the depth in metres, so
 # they are the nearest round depth: 2 in is 5.08 cm (`0_05m`), 4 in 10.16 cm (`0_1m`), 8 in 20.32 cm (`0_2m`), 20 in
 # 50.8 cm (`0_5m`) and 40 in 101.6 cm (`1m`)
@@ -125,7 +125,7 @@ _NrcsSnotelMetadataSpec = {
         "scope": "national",
         "continents": ["north_america"],
         "country_codes": ["US"],
-        # the mountains of the western states and Alaska, as the 919 stations of the list stand (2026-12-17: latitude
+        # the mountains of the western states and Alaska, as the 934 stations of the list stand (2026-12-17: latitude
         # 32.9 to 70.3, longitude -164.9 to -103.8)
         "bbox": [-166.0, 32.0, -103.0, 71.0],
     },

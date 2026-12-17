@@ -14,6 +14,7 @@ See ``metadata.py`` for the elements and units and ``parser.py`` for the shape o
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, cast
@@ -21,13 +22,14 @@ from urllib.parse import quote
 
 import polars as pl
 
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.metadata.cache import CacheExpiry
 from wetterdienst.model.metadata import DatasetModel
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.nrcs.snotel.metadata import NrcsSnotelMetadata
 from wetterdienst.provider.nrcs.snotel.parser import parse_awdb_stations, parse_awdb_values, station_offsets
-from wetterdienst.util.network import download_file
+from wetterdienst.util.network import _without_url_secrets, download_file, drop_cached_file
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -41,7 +43,7 @@ _BASE_URL = "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1"
 _STATIONS_URL = f"{_BASE_URL}/stations"
 _DATA_URL = f"{_BASE_URL}/data"
 #: the network code of the triplet of a station (``713:CO:SNTL``); the state is a wildcard, since an id is the
-#: network's own (919 ids for 919 stations, 2026-12-17) and the answer names the triplet it found
+#: network's own (934 ids for 934 stations, 2026-12-17) and the answer names the triplet it found
 _NETWORK = "SNTL"
 #: the longest stretch one request of hourly values asks for: a year of one element is 8,760 values, and 6 years of
 #: two (116,000 values, 6.6 MB) took 40 s of a request that answered (2026-12-17)
@@ -72,6 +74,30 @@ def _expiry(end: dt.datetime) -> CacheExpiry:
     return CacheExpiry.TWELVE_HOURS
 
 
+def _checked(content: bytes, url: str, ttl: CacheExpiry, settings: Settings) -> bytes:
+    """Give the answer back if it is the JSON list the API writes, else drop its cached copy and raise.
+
+    A page that is no list (an HTML page of an outage or of a proxy, answered with a 200) is no answer, and read as
+    one it would be a network without stations, kept for a day, or a station without values. An unknown station and
+    a window without data are a real `[]`, which stays no data.
+    """
+    try:
+        payload = json.loads(content)
+    except ValueError:  # a `JSONDecodeError`, or a body that is no text at all
+        payload = None
+    if not isinstance(payload, list):
+        drop_cached_file(
+            url,
+            settings.cache_dir,
+            ttl,
+            settings.fsspec_client_kwargs,
+            cache_disable=settings.cache_disable,
+            use_certifi=settings.use_certifi,
+        )
+        raise DownloadError(_without_url_secrets(url), "the answer is no list of stations or values")
+    return content
+
+
 def _chunks(
     start: dt.datetime, end: dt.datetime, step: dt.timedelta | None
 ) -> Iterator[tuple[dt.datetime, dt.datetime]]:
@@ -90,6 +116,10 @@ class NrcsSnotelValues(TimeseriesValues):
     """Values class for the NRCS SNOTEL network."""
 
     _station_offsets_cache: dict[str, float] | None = None
+
+    def _begins_after_window(self, df_station_meta: pl.DataFrame) -> bool:  # noqa: ARG002
+        """Say that no station begins after the window: its begin in the list bounds none of its elements."""
+        return False
 
     def _offsets(self, settings: Settings) -> dict[str, float]:
         """Map the id of a station to the offset of its time zone from UTC in hours, from the station list."""
@@ -183,13 +213,14 @@ class NrcsSnotelValues(TimeseriesValues):
         if isinstance(file.content, Exception):
             log.debug(f"No NRCS data for {station_id}: {file.content}")
             return None
-        return file.content.read()
+        return _checked(file.content.read(), url, _expiry(stop), settings)
 
 
 def _download_stations(settings: Settings) -> bytes:
     """Read the station list of the network, which the NWCC answers in one body and the cache keeps."""
+    url = f"{_STATIONS_URL}?stationTriplets=*:*:{_NETWORK}&activeOnly=false"
     file = download_file(
-        url=f"{_STATIONS_URL}?stationTriplets=*:*:{_NETWORK}&activeOnly=false",
+        url=url,
         cache_dir=settings.cache_dir,
         ttl=CacheExpiry.METAINDEX,
         client_kwargs=settings.fsspec_client_kwargs,
@@ -201,7 +232,7 @@ def _download_stations(settings: Settings) -> bytes:
     file.raise_if_exception()
     if isinstance(file.content, Exception):
         return b"[]"
-    return file.content.read()
+    return _checked(file.content.read(), url, CacheExpiry.METAINDEX, settings)
 
 
 @dataclass
@@ -211,8 +242,15 @@ class NrcsSnotelRequest(TimeseriesRequest):
     metadata = NrcsSnotelMetadata
     _values = NrcsSnotelValues
 
-    #: the stations of the list start when they began to report and end when they were taken out of service
-    station_list_bounds_hold: ClassVar[bool] = True
+    # the begin of a station in the list is when the station began, not when its first value was: the snow water
+    # equivalent of Spratt Creek (778) begins on 1979-10-01 and the station is listed from 1983-10-01 (read
+    # 2026-12-17), so a window before the list start still has values, and the list cannot say who has data in it.
+    # Every station is counted and read, whatever the window (`NrcsSnotelValues._begins_after_window`)
+    station_list_bounds_hold: ClassVar[bool] = False
+    station_list_bounds_note = (
+        "the begin of a station in the list is after the first value of some stations: the snow water equivalent of "
+        "Spratt Creek begins in 1979 and the station is listed from 1983"
+    )
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)

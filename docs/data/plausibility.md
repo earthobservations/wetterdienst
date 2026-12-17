@@ -146,7 +146,7 @@ of 51.7 m/s at Helgoland, 180 to 308 readings, an anemometer that stopped in a s
 | `pressure_air_sea_level`, `pressure_air_sea_level_mean`, `pressure_air_site`, `pressure_air_site_mean` | daily | 5 | 21 | 28 | all | ECA&D (ATBD v11, section 3): PP not the same value 5 days in a row; own derivation for a coarser step: HadISD's 21 and 28 days at 0.5 and 1 hPa (table 4), read as counts of daily values |
 | `snow_depth` | daily | 90 | 90 | 90 | above 0 cm | Durre et al. 2010 (table 1): SNWD, 90 consecutive identical nonzero values |
 | `snow_depth_new` | daily | 10 | 10 | 10 | above 0 cm | Durre et al. 2010 (table 1): SNOW, 10 consecutive identical nonzero values |
-| `temperature_air_2m`, `temperature_air_max_2m`, `temperature_air_mean_2m`, `temperature_air_min_2m` | daily | 5 | 20 | 20 | all | ECA&D (ATBD v11, section 3): TX, TN, TG not the same value 5 days in a row; own derivation for a coarser step: the 20 identical values of Durre et al. 2010 (table 1) for TMAX and TMIN, applied to every daily temperature |
+| `temperature_air_2m`, `temperature_air_max`, `temperature_air_max_2m`, `temperature_air_mean`, `temperature_air_mean_2m`, `temperature_air_min`, `temperature_air_min_2m` | daily | 5 | 20 | 20 | all | ECA&D (ATBD v11, section 3): TX, TN, TG not the same value 5 days in a row; own derivation for a coarser step: the 20 identical values of Durre et al. 2010 (table 1) for TMAX and TMIN, applied to every daily temperature |
 | `wind_gust_max` | daily | 5 | - | - | from 4 m/s | ECA&D (ATBD v11, section 3): FX not the same value 5 days in a row if at least 4.0 m/s |
 | `wind_speed`, `wind_speed_mean` | daily | 6 | - | - | from 2 m/s | ECA&D (ATBD v11, section 3): FG not the same value 6 days in a row if at least 2.0 m/s |
 
@@ -287,7 +287,7 @@ DWD's hourly station pressure. DMI's 5 to 8 hPa and MADIS's 15 hPa would flag th
 | --- | --- | --- | --- | --- | --- |
 | `pressure_air_sea_level`, `pressure_air_sea_level_mean`, `pressure_air_site`, `pressure_air_site_mean` | 10_minutes | 60 | 60 | hPa | own derivation: the limits of the hour, which a change in 10 minutes cannot exceed by the weather (Zahumenský's step limits are for 1-minute data and the strictest tolerance, and are not used) |
 | `pressure_air_sea_level`, `pressure_air_sea_level_mean`, `pressure_air_site`, `pressure_air_site_mean` | hourly | 60 | 60 | hPa | own derivation from data: 60 hPa, between 43 hPa an hour of Hurricane Irma at Saint-Barthélemy (2017-09-06; the minimum of 917.4 hPa is 18.6 hPa below the hour before) and 64 hPa an hour of the smallest of the 19 keying slips found in DWD's hourly station pressure; the limits of the sources would flag that hurricane (DMI: a change of 5 hPa (May to August) to 8 hPa (October to March) in an hour is a certain error; MADIS: 15 hPa questioned) |
-| `temperature_air_2m`, `temperature_air_max_2m`, `temperature_air_mean_2m`, `temperature_air_min_2m` | daily | 25 | - | °C | Durre et al. 2010 (table 3): a daily TMAX or TMIN at least 25 K above or below both the day before and the day after (here: more than 25 K); own derivation for the daily mean, which is smoother than an extreme: the same limit |
+| `temperature_air_2m`, `temperature_air_max`, `temperature_air_max_2m`, `temperature_air_mean`, `temperature_air_mean_2m`, `temperature_air_min`, `temperature_air_min_2m` | daily | 25 | - | °C | Durre et al. 2010 (table 3): a daily TMAX or TMIN at least 25 K above or below both the day before and the day after (here: more than 25 K); own derivation for the daily mean, which is smoother than an extreme: the same limit |
 | `temperature_air`, `temperature_air_2m`, `temperature_air_mean_2m` | hourly | 8 | 20 | °C | ISD (Lott 2004, section 4): a rise of 8 K in an hour that falls back by 8 K is a spike (here: more than 8 K); MADIS (temporal consistency): 35 F (19.4 K) in an hour |
 | `temperature_air`, `temperature_air_2m`, `temperature_air_mean_2m`, `temperature_dew_point`, `temperature_dew_point_2m`, `temperature_dew_point_mean_2m` | 10_minutes | 8 | 20 | °C | own derivation: the limits of the hour, which a change in 10 minutes cannot exceed by the weather (Zahumenský's step limits are for 1-minute data and the strictest tolerance, and are not used) |
 | `temperature_dew_point`, `temperature_dew_point_2m`, `temperature_dew_point_mean_2m` | hourly | 8 | 20 | °C | own derivation for the spike: the temperature's 8 K (ISD applies its continuity test to the dew point as well but gives no limit for it); MADIS (temporal consistency) for the step: 35 F (19.4 K) in an hour, for the dew point as for the air |
@@ -425,6 +425,7 @@ partner reading, and that one reading is flagged.
 | quantity | parameters, highest first (the first of a rung that the dataset has) | tolerance | source |
 | --- | --- | --- | --- |
 | air temperature (2 m) | `temperature_air_max_2m`, `temperature_air_mean_2m` or `temperature_air_mean_minmax_2m`, `temperature_air_min_2m` | none | WMO-No. 100 (3.3.6), Durre et al. 2010, ECA&D, Vejen et al. 2002 (3.2.1 to 3.2.3): a maximum is not below the mean, nor the mean below the minimum (not for the daily temperatures of Météo-France, nor the daily mean of FMI: [below](#what-relations-does-not-judge)) |
+| air temperature (height not stated) | `temperature_air_max`, `temperature_air_mean`, `temperature_air_min` | none | The same rule as the 2 m ladder for a source that states no height of the sensor (NRCS SNOTEL): a maximum is not below the mean, nor the mean below the minimum |
 | air temperature (5 cm) | `temperature_air_max_0_05m`, `temperature_air_mean_0_05m`, `temperature_air_min_0_05m` | none | the same, for the thermometer at 5 cm |
 | relative humidity | `humidity_relative_max`, `humidity_relative_mean`, `humidity_relative_min` | none | WMO-No. 100 (3.3.6): a maximum is not below a minimum, and the mean of the same period lies between |
 | pressure (site) | `pressure_air_site_max`, `pressure_air_site_mean`, `pressure_air_site_min` | none | the same |
@@ -1172,6 +1173,7 @@ unless you set [bounds of your own](#bounds-of-your-own-limits), which any netwo
 | `relations` | `metno/frost` | `*` |
 | `relations` | `metoffice/observation` | `*` |
 | `relations` | `noaa/ghcn` | `*` |
+| `relations` | `nrcs/snotel` | `*` |
 | `relations` | `nws/observation` | `*` |
 | `relations` | `rmi/observation` | `*` |
 | `consistency` | `dwd/road` | `15_minutes/data` |

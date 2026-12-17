@@ -3953,10 +3953,6 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
         ("monthly", "data", "UN"): ("Monthly minimum relative atmospheric humidity."),
         ("monthly", "data", "UX"): ("Monthly maximum relative atmospheric humidity."),
     },
-    # the observation section of the field list on https://api.meteo.lt/ (Lithuanian, read 2026-10-21), translated
-    # sentence by sentence: "airTemperature - oro temperatūra, °C.", "windGust - vėjo gūsis, m/s. Maksimalus gūsis per
-    # valandą.", "precipitation - kritulių kiekis, mm. Kritulių suma per valandą." and so on. It states no height for
-    # any field, so the 2 m of the temperature's name is the shelter convention
     # the AWDB element list of the NWCC (`/services/v1/reference-data?referenceLists=elements`, read 2026-12-17: the
     # description of each element) and the comment lines of its report generator, quoted beside each row. The values
     # are written in US customary units, which the reader converts; the NWCC states no sensor height of the air
@@ -4024,6 +4020,10 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
             for inches, depth in ((-2, "5 cm"), (-4, "10 cm"), (-8, "20 cm"), (-20, "50 cm"), (-40, "1 m"))
         },
     },
+    # the observation section of the field list on https://api.meteo.lt/ (Lithuanian, read 2026-10-21), translated
+    # sentence by sentence: "airTemperature - oro temperatūra, °C.", "windGust - vėjo gūsis, m/s. Maksimalus gūsis per
+    # valandą.", "precipitation - kritulių kiekis, mm. Kritulių suma per valandą." and so on. It states no height for
+    # any field, so the 2 m of the temperature's name is the shelter convention
     "LhmtObservationMetadata": {
         ("hourly", "data", "airTemperature"): (
             "Air temperature, °C. The source states no height; the 2 m of the name is the shelter convention."

@@ -18,7 +18,7 @@ Types of changes:
 
 ### Added
 
-- A new provider, `nrcs/snotel`: the 919 SNOTEL stations of the USDA Natural Resources Conservation
+- A new provider, `nrcs/snotel`: the SNOTEL stations (919 in service) of the USDA Natural Resources Conservation
   Service in the western United States and Alaska, daily and hourly, with the datasets `snowpack`
   (snow depth, snow water equivalent), `precipitation`, `temperature_air` and `temperature_soil`,
   read key-less from the NWCC's AWDB API in metric units (the source writes inches and degrees

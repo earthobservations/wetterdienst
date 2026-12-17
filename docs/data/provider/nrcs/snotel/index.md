@@ -2,7 +2,8 @@
 
 ## Overview
 
-SNOTEL (SNOwpack TELemetry) is the automated snow and climate network of the NRCS: 919 stations (2026-12-17) in the
+SNOTEL (SNOwpack TELemetry) is the automated snow and climate network of the NRCS: 934 stations in the station list
+(2026-12-17), 919 of them in service, in the
 mountains of the western United States and Alaska, which report snow depth, snow water equivalent, accumulated
 precipitation, air temperature and, at most of them, soil temperature, and some more elements that are not read here
 (wind, humidity, radiation, soil moisture). The values come from the key-less
@@ -12,9 +13,11 @@ required.
 
 Two endpoints are used: the station list (`/services/v1/stations`: id, name, state, position, elevation, begin and end,
 the offset of the station's clock) and the values (`/services/v1/data`) for one station, the elements of one dataset and
-a window. The station list holds the stations in service only (all 919 end in 2100, the API's "still in service").
+a window. The station list holds the 919 stations in service (their end is written as 2100-01-01, the API's "still in service",
+and is null here) and 15 that were taken out of service (305 in Colorado in 2013, 678 in New Mexico in 2015, 1038 in Idaho
+in 2008, 201 in Alaska in 1986, ...), which keep their end.
 
-A station is named by the number of its triplet (`713` for `713:CO:SNTL`, Red Mountain Pass, Colorado); the 919 numbers
+A station is named by the number of its triplet (`713` for `713:CO:SNTL`, Red Mountain Pass, Colorado); the 934 numbers
 are unique in the network. A request for values asks for it as `713:*:SNTL`.
 
 ## Datasets
@@ -26,7 +29,7 @@ are unique in the network. A request for values asks for it as `713:*:SNTL`.
 | `temperature_air` | observed (`TOBS`), maximum (`TMAX`), minimum (`TMIN`), average (`TAVG`) | all four | observed only |
 | `temperature_soil` | observed at 2, 4, 8, 20 and 40 inches below the surface (`STO`) | yes | yes |
 
-A station's `start_timestamp` is the begin of the station list (the earliest of the 919 is 1937-10-01), and each element
+A station's `start_timestamp` is the begin of the station list (the earliest of the 934 is 1937-10-01), and each element
 has a begin of its own: at Red Mountain Pass the snow water equivalent begins on 1979-10-01 and the snow depth on 1996-11-05.
 
 - **Precipitation** is two things in the NWCC's database. `PREC` is the *accumulation since the start of the water year*
@@ -61,7 +64,7 @@ temperature 14.5 °F is -9.72 °C.
 ## Time
 
 - **A day** is the station's own, in standard time at a fixed offset from UTC, with no change of clocks: the
-  `dataTimeZone` of the station list is -8 for the 841 stations of the contiguous states and -9 for the 78 of Alaska
+  `dataTimeZone` of the station list is -8 for the 846 stations of the contiguous states and -9 for the 88 of Alaska
   (2026-12-17); the report generator says the same by drawing its charts "for the Pacific Standard Time timezone". The daily
   stamp is the date of that day at 00:00 UTC, as for every daily stamp of the library.
 - **Readings are the reading at the start of the day.** The report generator writes "Report Instantaneous Data As: Start
@@ -93,9 +96,10 @@ hour for the weeks after, and for twelve hours for what is older, never for good
 The API writes no sentinel (no `-99.9`) in the 58,000 daily values of 20 stations over a year, nor in the hourly values read:
 a value that is missing is an entry with the flag `M` (or `S`) and no `value`, which is null here and has no row unless
 `drop_nulls` is off. A day the database has no entry for has no row. The API leaves out the values flagged `S` (suspect)
-unless it is asked for them (`returnSuspectData`), which the reader does not do, so no suspect value is returned. Values
-that are no number no sensor can have produced (an original value of -14,710 °F, flagged `S` and then `M`) therefore
-never arrive; the library's own plausibility checks apply to what does.
+unless it is asked for them (`returnSuspectData`), which the reader does not do, so no suspect value is returned. The
+original value of a day that the database marks missing can be a number no sensor produced (-14,710 °F, flagged `S`
+and then `M`): the reader never asks for original values, so such a number never arrives. The library's own plausibility
+checks (`range`, `stuck`, `step`, `relations`) apply to the values that do.
 
 ## License
 

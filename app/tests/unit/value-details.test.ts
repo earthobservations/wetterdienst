@@ -105,6 +105,9 @@ describe('the window a name states', () => {
     ['precipitation_amount_last_6h', '6_hours', false],
     ['precipitation_amount_last_3h', '6_hours', false],
     ['precipitation_amount_last_1h', 'daily', false],
+    // the running total since 1 October holds the rows before it, whatever the rows
+    ['precipitation_amount_water_year', 'daily', true],
+    ['precipitation_amount_water_year', 'hourly', true],
     // a name that states no window
     ['precipitation_amount', 'hourly', false],
     ['precipitation_amount', undefined, false],

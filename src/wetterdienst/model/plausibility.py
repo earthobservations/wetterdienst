@@ -336,6 +336,7 @@ COVERAGE: dict[str, dict[str, tuple[str, ...]]] = {
         "metno/frost": ("*",),
         "metoffice/observation": ("*",),
         "noaa/ghcn": ("*",),
+        "nrcs/snotel": ("*",),
         "nws/observation": ("*",),
         "rmi/observation": ("*",),
     },

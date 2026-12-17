@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 UTC = dt.UTC
 
-# three of the 919 stations, as `/stations?stationTriplets=*:*:SNTL` writes them (read 2026-12-17)
+# three of the 934 stations, as `/stations?stationTriplets=*:*:SNTL` writes them (read 2026-12-17)
 STATIONS = [
     {
         "stationTriplet": "713:CO:SNTL",
@@ -363,6 +363,67 @@ def test_nrcs_a_failed_download_of_values_is_raised_and_not_read_as_no_values(mo
 
     with pytest.raises(DownloadError):
         _values([("daily", "snowpack")], "2026-12-12", "2026-12-12")
+
+
+@pytest.mark.parametrize("body", [b"<html>Service unavailable</html>", b"{}", b"", b"\xff\xfe"])
+def test_nrcs_a_page_that_is_no_list_is_an_outage_and_its_cached_copy_is_dropped(
+    monkeypatch: pytest.MonkeyPatch, body: bytes
+) -> None:
+    """An outage page answered with a 200 is no network without stations, nor a station without values.
+
+    Read as one, the station list would be kept for twelve hours as empty. A real `[]` stays no data (an unknown
+    station, a window without values).
+    """
+    from wetterdienst.exceptions import DownloadError  # noqa: PLC0415
+
+    dropped: list[str] = []
+    monkeypatch.setattr(api, "drop_cached_file", lambda url, *_args, **_kwargs: dropped.append(url))
+    monkeypatch.setattr(
+        api, "download_file", lambda **kwargs: File(url=str(kwargs["url"]), content=BytesIO(body), status=200)
+    )
+
+    with pytest.raises(DownloadError):
+        NrcsSnotelRequest(parameters=[("daily", "snowpack")], start="2026-12-12", end="2026-12-12").all()
+    assert len(dropped) == 1
+    assert "/stations?" in dropped[0]
+
+
+def test_nrcs_a_page_that_is_no_list_of_values_is_an_outage_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The same of the values of a station, which would read as a station without values."""
+    from wetterdienst.exceptions import DownloadError  # noqa: PLC0415
+
+    dropped: list[str] = []
+    monkeypatch.setattr(api, "drop_cached_file", lambda url, *_args, **_kwargs: dropped.append(url))
+    _serve(monkeypatch, lambda _url: b"<html>Service unavailable</html>")
+
+    with pytest.raises(DownloadError):
+        _values([("daily", "snowpack")], "2026-12-12", "2026-12-12")
+    assert len(dropped) == 1
+    assert "/data?" in dropped[0]
+
+
+def test_nrcs_a_station_without_an_entry_is_no_data_and_no_outage(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An unknown station and a window without values are `[]` with a 200, which is an answer."""
+    _serve(monkeypatch, lambda _url: b"[]")
+
+    assert _values([("daily", "snowpack")], "2026-12-12", "2026-12-12").is_empty()
+
+
+def test_nrcs_a_window_before_the_begin_of_the_list_is_still_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The begin of a station in the list is no first value (Spratt Creek, 778: WTEQ from 1979, listed from 1983)."""
+    station = {**STATIONS[0], "stationId": "778", "beginDate": "1983-10-01 00:00"}
+    answer = _answer(_element("WTEQ", [{"date": "1981-03-01", "value": 20.0, "qcFlag": "V"}]))
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        content = json.dumps([station]).encode() if "/stations" in url else answer
+        return File(url=url, content=BytesIO(content), status=200)
+
+    monkeypatch.setattr(api, "download_file", _download)
+
+    df = _values([("daily", "snowpack")], "1981-03-01", "1981-03-04", station="778")
+
+    assert df.get_column("timestamp").to_list() == [dt.datetime(1981, 3, 1, tzinfo=UTC)]
 
 
 @pytest.mark.remote

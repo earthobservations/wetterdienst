@@ -106,6 +106,10 @@ _TEMPERATURE_DAILY = (
     "temperature_air_mean_2m",
     "temperature_air_max_2m",
     "temperature_air_min_2m",
+    # the same quantities of a source that states no height of the sensor (NRCS SNOTEL, GH-4806)
+    "temperature_air_mean",
+    "temperature_air_max",
+    "temperature_air_min",
 )
 _PRESSURE = ("pressure_air_site", "pressure_air_site_mean", "pressure_air_sea_level", "pressure_air_sea_level_mean")
 _WIND_SPEED = ("wind_speed", "wind_speed_mean", "wind_speed_mean_last_10min", "wind_speed_mean_last_2min")
