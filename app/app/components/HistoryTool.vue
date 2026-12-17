@@ -6,6 +6,7 @@ import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationSelection from '~/components/StationSelection.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { formatDate } from '~/utils/format'
+import { historyRequestQuery } from '~/utils/history-request'
 
 const { t } = useI18n()
 
@@ -135,13 +136,13 @@ const parameterSelection = computed(() => ({
 // The request the selection makes, new each call: what Fetch sends, and what holdsSelection compares with.
 // Sections are sorted, so the order they were picked in doesn't make a request of its own.
 function historyQuery() {
-  return {
+  return historyRequestQuery({
     provider: provider.value,
     network: network.value,
     parameters: parametersString.value,
-    stations: stationIds.value || undefined,
-    sections: selectedSections.value.length ? [...selectedSections.value].sort() : undefined,
-  }
+    stations: stationIds.value,
+    sections: selectedSections.value,
+  })
 }
 const selectedQuery = computed(historyQuery)
 type Stations = StationSelectionState['selection']['stations']
@@ -200,7 +201,8 @@ function run() {
   refresh()
 }
 
-// "Get this data" (GH-4801): what Show sent last, which the histories on screen are the answer to
+// "Get this data" (GH-4801): what Show sent last. The histories on screen are the answer to it once it has answered: until then the button is off, since the card keeps the
+// histories of the request before while the next is on its way
 const dataRequest = computed<DataRequest | null>(() => sent.value ? { operation: 'history', query: sent.value.query } : null)
 const dataRequestStations = computed(() => sent.value?.stations.map(station => ({ id: station.station_id, name: station.name ?? null })) ?? [])
 
@@ -285,7 +287,7 @@ function clear() {
                 </h2>
               </div>
               <!-- the request the histories on screen answer (GH-4801) -->
-              <GetDataButton v-if="data.histories?.length && dataRequest" :request="dataRequest" :stations="dataRequestStations" />
+              <GetDataButton v-if="data.histories?.length && dataRequest" :request="dataRequest" :stations="dataRequestStations" :disabled="pending" />
             </div>
           </template>
 

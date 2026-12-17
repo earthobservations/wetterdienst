@@ -378,7 +378,21 @@ export function snippetsOf(request: DataRequest, origin: string): Snippets {
   }
 }
 
-/** The extra of the library a request needs (`interpolate` has scipy, shapely and utm in `interpolation`), or null */
-export function extraOf(operation: DataOperation): string | null {
-  return operation === 'interpolate' ? 'interpolation' : null
+/**
+ * The extras of the library the request needs, which `pip install` has to name: `interpolation` (scipy, shapely and utm) for an interpolation, `bufr` for DWD's road
+ * weather (`DwdRoadRequest` decodes BUFR). Read from the whole request, so that the hint holds for every request and not the first one asked.
+ */
+export function extrasOf(request: DataRequest): string[] {
+  const extras: string[] = []
+  if (request.operation === 'interpolate')
+    extras.push('interpolation')
+  if (request.operation !== 'kostra' && request.query.provider === 'dwd' && request.query.network === 'road')
+    extras.push('bufr')
+  return extras
+}
+
+/** `pip install wetterdienst`, with the extras the request needs */
+export function installOf(request: DataRequest): string {
+  const extras = extrasOf(request)
+  return extras.length ? `pip install "wetterdienst[${extras.join(',')}]"` : 'pip install wetterdienst'
 }

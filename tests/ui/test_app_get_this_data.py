@@ -38,7 +38,11 @@ from wetterdienst.model.result import (
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.dwd.kostra import DwdKostraRequest, DwdKostraResult
 from wetterdienst.ui.cli import cli
+from wetterdienst.util.datetime import parse_date_window, timestamp_parts
 
+UNIT_DEFAULTS = json.loads(
+    (Path(__file__).parents[2] / "app" / "tests" / "unit" / "unit-target-defaults.json").read_text()
+)
 SNIPPETS = json.loads(
     (Path(__file__).parents[2] / "app" / "tests" / "fixtures" / "data-request-snippets.json").read_text()
 )
@@ -131,6 +135,40 @@ def test_what_the_snippets_call_on_a_result_is_there() -> None:
     assert hasattr(DwdKostraResult, "to_dict")
 
 
+def _check_request(request: Any, query: dict[str, Any]) -> None:  # noqa: ANN401
+    """Hold the request the snippet built to the query: the datasets, the window, the periods and the lead time."""
+    # a dataset may be named by an alias (`kl` is the climate summary): the resolution is what is held
+    assert request.parameters
+    assert request.parameters[0].dataset.resolution.name.lower() == query["parameters"].split(",")[0].split("/")[0]
+    if "timestamp" in query:
+        # the window of the request is the one the REST API reads from `timestamp`, from the same bounds
+        parts = timestamp_parts(query["timestamp"])
+        start, _ = parse_date_window(parts[0])
+        _, end = parse_date_window(parts[-1])
+        assert (request.start, request.end) == type(request).convert_timestamps(start, end), query["timestamp"]
+    if "periods" in query:
+        assert {period.value for period in request.periods} == set(query["periods"].split(",")), "periods"
+    if "lead_time" in query:
+        assert request.lead_time.name.lower() == query["lead_time"], "lead_time"
+
+
+def _check_options(request: Any, query: dict[str, Any]) -> None:  # noqa: ANN401
+    """Hold the `Options` the snippet built to the options of the query."""
+    for key, option in OPTION_OF_KEY.items():
+        if key in query:
+            held = getattr(request.options, option)
+            asked = _typed(key, query[key])
+            if isinstance(asked, dict):
+                # a per-parameter distance is laid over the radius of every other parameter
+                assert {name: held[name] for name in asked} == asked, key
+            else:
+                assert _same(held, asked), key
+    for unit_type, unit in json.loads(query.get("unit_targets", "{}")).items():
+        # what the snippet leaves out is the library's own default, which `test_app_unit_target_defaults.py` holds the
+        # app's list to
+        assert request.options.unit_targets.get(unit_type, UNIT_DEFAULTS[unit_type]["default"]) == unit, unit_type
+
+
 @pytest.mark.parametrize("name", SNIPPETS)
 def test_python_is_the_request_on_the_library(name: str) -> None:
     """Run the Python of a case: the library builds the request with what the query names."""
@@ -142,36 +180,16 @@ def test_python_is_the_request_on_the_library(name: str) -> None:
     if operation == "kostra":
         assert request.latitude == query["latitude"]
         assert request.longitude == query["longitude"]
-        assert request.version == query.get("version", "2020").upper().replace("R", "R")
+        assert request.version == query.get("version", "2020").upper()
         return
 
-    # a dataset may be named by an alias (`kl` is the climate summary): the resolution is what is held, and that
-    # something was requested
-    assert request.parameters
-    assert request.parameters[0].dataset.resolution.name.lower() == query["parameters"].split(",")[0].split("/")[0]
-    if "timestamp" in query:
-        start, _, end = query["timestamp"].partition("/")
-        assert request.start.date().isoformat() >= start[:10]
-        assert request.end.date().isoformat() >= (end or start)[:10]
-    for key, option in OPTION_OF_KEY.items():
-        if key in query and key != "unit_targets":
-            held = getattr(request.options, option)
-            asked = _typed(key, query[key])
-            if isinstance(asked, dict):
-                # a per-parameter distance is laid over the radius of every other parameter
-                assert {name: held[name] for name in asked} == asked, key
-            else:
-                assert _same(held, asked), key
-    if "unit_targets" in query:
-        # what the snippet names are the units that are not the library's own; the rest are the library's
-        asked = json.loads(query["unit_targets"])
-        for unit_type, unit in asked.items():
-            assert request.options.unit_targets.get(unit_type, unit) == unit, unit_type
-    if operation == "values":
+    _check_request(request, query)
+    _check_options(request, query)
+    if operation in {"values", "history"}:
         assert tuple(seen["station_id"]) == tuple(query["stations"].split(","))
+    if operation == "values":
         seen["stations"].values.assert_called_once_with()
     elif operation == "history":
-        assert tuple(seen["station_id"]) == tuple(query["stations"].split(","))
         sections = query.get("sections")
         seen["history"].to_json.assert_called_once()
         assert seen["history"].to_json.call_args.kwargs.get("sections") == (set(sections) if sections else None)

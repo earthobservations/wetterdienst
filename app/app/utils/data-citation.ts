@@ -41,10 +41,24 @@ export function bibtexUrl(url: string): string {
   return url.replace(/[%#&]/g, '\\$&')
 }
 
-/** A key for the entry: letters, digits and underscores of the provider and the dataset, and the year */
-export function bibtexKey(author: string | null, title: string, retrieved: string): string {
-  const words = `${author ?? 'wetterdienst'} ${title}`.normalize('NFKD').replace(/[^\w ]+/g, ' ').trim().split(/\s+/).slice(0, 4)
-  return `${words.join('_').toLowerCase()}_${retrieved.slice(0, 4)}`
+/** Letters and digits of a text, lower case, without the marks of an accent (`Météo` is `meteo`), as many words of it as `words` */
+function slug(text: string, words: number): string {
+  return text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^A-Z0-9]+/gi, ' ').trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, words).join('_')
+}
+
+/** A short number that tells one address from another (FNV-1a, six hex digits): two entries of one provider and dataset must not share a key */
+function shortHash(text: string): string {
+  let hash = 0x811C9DC5
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0').slice(0, 6)
+}
+
+/** A key for the entry: the provider and the dataset (a few words of each), the year and a number of the request's address, so that no two requests share one */
+export function bibtexKey(author: string | null, title: string, retrieved: string, url: string): string {
+  return [slug(author ?? 'wetterdienst', 3), slug(title.split(':')[0] ?? '', 3), retrieved.slice(0, 4), shortHash(url)].filter(Boolean).join('_')
 }
 
 /** The BibTeX entry of the data */
@@ -60,5 +74,5 @@ export function bibtexOf(input: BibtexInput): string {
     ...(note ? [['note', bibtexEscape(note)] as [string, string]] : []),
   ]
   const body = fields.map(([name, value]) => `  ${name} = {${value}}`).join(',\n')
-  return `@misc{${bibtexKey(input.author, input.title, input.retrieved)},\n${body}\n}`
+  return `@misc{${bibtexKey(input.author, input.title, input.retrieved, input.url)},\n${body}\n}`
 }

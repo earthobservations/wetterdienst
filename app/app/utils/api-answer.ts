@@ -202,3 +202,6 @@ export async function readJsonAnswer<T>(request: string, response: Response): Pr
     throw new UnexpectedAnswerError(reason)
   return data as T
 }
+
+/** The key of the request for `GET /api/version`, which the footer makes on every page and the dialog "Get this data" reads the version of wetterdienst from (GH-4801): one request for both */
+export const VERSION_KEY = 'backend-version'

@@ -1,10 +1,11 @@
 import type { DataSettings } from '../../app/types/data-settings.type'
 import type { DataRequest } from '../../app/utils/data-request'
 import { explorerQuery } from '../../app/utils/explorer-request'
+import { historyRequestQuery } from '../../app/utils/history-request'
 import { kostraQuery } from '../../app/utils/kostra'
 import { dwdStripesQuery } from '../../app/utils/stripes-source'
 
-// The requests the tools make, built by the functions the tools build them with (`explorerQuery`, `dwdStripesQuery`, `kostraQuery`), so that a key a tool
+// The requests the tools make, built by the functions the tools build them with (`explorerQuery`, `dwdStripesQuery`, `kostraQuery`, `historyRequestQuery`), so that a key a tool
 // starts to send is in a case, and no snippet can lack it without `tests/unit/data-request.test.ts` saying so. They are the input of the snippets file
 // (`tests/fixtures/data-request-snippets.json`), which `tests/ui/test_app_get_this_data.py` holds to the library and to the command line.
 
@@ -98,11 +99,11 @@ export const CASES: Case[] = [
   },
   {
     name: 'history',
-    request: { operation: 'history', query: { provider: 'dwd', network: 'observation', parameters: 'daily/kl', stations: '01048,04411', sections: ['geography', 'name'] } },
+    request: { operation: 'history', query: historyRequestQuery({ provider: 'dwd', network: 'observation', parameters: 'daily/kl', stations: '01048,04411', sections: ['name', 'geography'] }) },
   },
   {
     name: 'history-all-sections',
-    request: { operation: 'history', query: { provider: 'dwd', network: 'observation', parameters: 'daily/climate_summary', stations: '01048' } },
+    request: { operation: 'history', query: historyRequestQuery({ provider: 'dwd', network: 'observation', parameters: 'daily/climate_summary', stations: '01048', sections: [] }) },
   },
   {
     name: 'kostra',

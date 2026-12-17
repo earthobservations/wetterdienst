@@ -31,21 +31,29 @@ test.describe('on a wide screen', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! })
   })
 
-  test('is a lazy dialog: its code is asked for by the press and by no load, and nothing else is', async ({ page, baseURL }) => {
-    const scripts: string[] = []
+  test('is a lazy dialog: its code is asked for by the press and by no load', async ({ page, baseURL }) => {
+    // the files of code the page asks for, read as they come: a module of the dialog has its own markup in it
+    const scripts = new Map<string, Promise<string>>()
     page.on('response', (response) => {
-      // a module the page imports, in the build a file of the chunks, in the dev server a file of the source
       if (response.request().resourceType() === 'script')
-        scripts.push(response.url())
+        scripts.set(response.url(), response.text().catch(() => ''))
     })
     await showTable(page, baseURL!)
     await page.waitForLoadState('networkidle')
     await expect(page.getByTestId('get-data-dialog')).toHaveCount(0)
-    const loaded = new Set(scripts)
+    const loaded = new Set(scripts.keys())
+    // none of what the page loaded holds the dialog's markup, the snippets' writer or the citation's
+    for (const code of await Promise.all(loaded.values().map(url => scripts.get(url)!))) {
+      expect(code).not.toContain('get-data-dialog')
+      expect(code).not.toContain('wetterdienst.provider.dwd.kostra')
+      expect(code).not.toContain('@misc{')
+    }
     await page.getByTestId('get-data-button').click()
     await expect(page.getByTestId('get-data-dialog')).toBeVisible()
     // the dialog's code came with the press, in a file the page had not loaded
-    expect(scripts.filter(url => !loaded.has(url)).length).toBeGreaterThan(0)
+    const arrived = [...scripts.keys()].filter(url => !loaded.has(url))
+    expect(arrived.length).toBeGreaterThan(0)
+    expect((await Promise.all(arrived.map(url => scripts.get(url)!))).some(code => code.includes('get-data-dialog'))).toBe(true)
   })
 
   test('has the five ways, with the link of the table first, and copies each of them', async ({ page, baseURL }) => {

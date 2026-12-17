@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { bibtexEscape, bibtexOf, bibtexUrl } from '../../app/utils/data-citation'
+import { bibtexEscape, bibtexKey, bibtexOf, bibtexUrl } from '../../app/utils/data-citation'
 import { cliOf, curlOf, paramsOf, pythonString, pythonValue, shellQuote, snippetsOf, urlOf } from '../../app/utils/data-request'
 import { CASES, ORIGIN } from '../helpers/data-request-cases'
 
@@ -150,6 +150,18 @@ describe('what Python reads', () => {
   })
 })
 
+describe('the extras of the library', () => {
+  it('are named for an interpolation, for the road weather of DWD, and for both', async () => {
+    const { installOf } = await import('../../app/utils/data-request')
+    const query = { provider: 'dwd', network: 'observation', parameters: 'daily/kl' }
+    expect(installOf({ operation: 'values', query })).toBe('pip install wetterdienst')
+    expect(installOf({ operation: 'interpolate', query })).toBe('pip install "wetterdienst[interpolation]"')
+    expect(installOf({ operation: 'values', query: { ...query, network: 'road' } })).toBe('pip install "wetterdienst[bufr]"')
+    expect(installOf({ operation: 'interpolate', query: { ...query, network: 'road' } })).toBe('pip install "wetterdienst[interpolation,bufr]"')
+    expect(installOf({ operation: 'kostra', query: { latitude: 50, longitude: 10 } })).toBe('pip install wetterdienst')
+  })
+})
+
 describe('the Python of the case', () => {
   const python = (name: string) => snippetsOf(CASES.find(entry => entry.name === name)!.request, ORIGIN).python
 
@@ -217,7 +229,7 @@ describe('the BibTeX', () => {
       credit: 'Source: Deutscher Wetterdienst',
     })
     expect(entry).toBe([
-      '@misc{deutscher_wetterdienst_daily_climate_summary_2026,',
+      '@misc{deutscher_wetterdienst_daily_climate_summary_2026_92d488,',
       '  author = {{Deutscher Wetterdienst}},',
       '  title = {daily/climate\\_summary: temperature\\_air\\_mean\\_2m, 00011 Donaueschingen},',
       '  howpublished = {Retrieved with wetterdienst 0.160.0},',
@@ -227,6 +239,13 @@ describe('the BibTeX', () => {
       '  note = {Source: Deutscher Wetterdienst. Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/}',
       '}',
     ].join('\n'))
+  })
+
+  it('has a key that is one word of letters, whichever the provider is called, and none of two requests share', () => {
+    expect(bibtexKey('Météo-France', 'hourly/observation: temperature', '2026-12-17', 'https://x.test/a')).toMatch(/^meteo_france_hourly_observation_2026_[0-9a-f]{6}$/)
+    expect(bibtexKey('National Oceanic and Atmospheric Administration', 'daily/data: x', '2026-12-17', 'https://x.test/a')).toMatch(/^national_oceanic_and_daily_data_2026_/)
+    expect(bibtexKey('Český hydrometeorologický ústav', 'daily/data: x', '2026-12-17', 'u')).toMatch(/^cesky_hydrometeorologicky_ustav_daily_data_2026_/)
+    expect(bibtexKey('DWD', 'daily/kl', '2026-12-17', 'https://x.test/?stations=00011')).not.toBe(bibtexKey('DWD', 'daily/kl', '2026-12-17', 'https://x.test/?stations=00044'))
   })
 
   it('has no author and no version where it does not know them', () => {

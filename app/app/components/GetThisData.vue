@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { DataRequest } from '~/utils/data-request'
 import { bibtexOf } from '~/utils/data-citation'
-import { extraOf, snippetsOf } from '~/utils/data-request'
+import { installOf, snippetsOf } from '~/utils/data-request'
 import { termsOfProvider } from '~/utils/provider-credit'
 
 // "Get this data" (GH-4801): the request behind what a tool shows as a link, as curl, as Python and as a command of the command line, and a citation of it, with
 // the provider's own credit line and licence, the version of wetterdienst and the day. A lazy component, made by the first press of `GetDataButton`: nothing of
-// it, the snippets (`utils/data-request.ts`) or the citation is in the first load of a tool, and it asks for nothing of its own (the version is the footer's request,
-// the providers are the page's).
+// it, the snippets (`utils/data-request.ts`) or the citation is in the first load of a tool, and it asks for nothing of its own on a page's load (the version is the
+// footer's request, which it shares by its key, the providers are the page's).
 const props = defineProps<{
   request: DataRequest
   stations: { id: string, name: string | null }[]
@@ -24,7 +24,8 @@ const hold = useModalDialogHold(open)
 // ---- what is known about the data: the page's providers and the footer's version, both asked for already ------------------------------------------------------
 
 const { data: providerList } = useProviders()
-const { data: versionData } = useFetch<{ version: string }>('/api/version', { ...API_ANSWER, server: false })
+// the footer's own request, by its key: one request for the page, which the dialog finds answered
+const { data: versionData } = useFetch<{ version: string }>('/api/version', { ...API_ANSWER, server: false, key: VERSION_KEY })
 const version = computed(() => versionData.value?.version ?? null)
 
 // ---- the four ways ----------------------------------------------------------------------------------------------------------------------------------------
@@ -43,12 +44,16 @@ const ways = computed(() => [
 ])
 const panelId = useId()
 
-const extra = extraOf(props.request.operation)
-const install = extra ? `pip install "wetterdienst[${extra}]"` : 'pip install wetterdienst'
+const install = computed(() => installOf(props.request))
 
 // ---- the citation -------------------------------------------------------------------------------------------------------------------------------------------
 
-const retrieved = new Date()
+// the day of the press, not of the first one: a dialog that is opened again cites the day it is opened on
+const retrieved = ref(new Date())
+watch(open, (isOpen) => {
+  if (isOpen)
+    retrieved.value = new Date()
+})
 const providerId = computed(() => props.request.operation === 'kostra' ? 'dwd' : String(props.request.query.provider ?? ''))
 const provider = computed(() => providerList.value?.providers.find(entry => entry.provider === providerId.value) ?? null)
 const terms = computed(() => termsOfProvider(providerList.value?.providers, providerId.value))
@@ -85,7 +90,7 @@ const windowText = computed(() => {
   return timestamp ? timestamp.split('/').map(dayOf).join(' – ') : ''
 })
 const retrievedText = computed(() => {
-  const date = new Intl.DateTimeFormat(formatLanguage.value, { dateStyle: 'long', timeZone: 'UTC' }).format(retrieved)
+  const date = new Intl.DateTimeFormat(formatLanguage.value, { dateStyle: 'long', timeZone: 'UTC' }).format(retrieved.value)
   return version.value ? t('getData.citeRetrievedWith', { date, version: version.value }) : date
 })
 const citationLines = computed(() => {
@@ -112,7 +117,7 @@ const bibtex = computed(() => {
     author: provider.value?.name_local ?? null,
     title: what,
     version: version.value,
-    retrieved: retrieved.toISOString().slice(0, 10),
+    retrieved: retrieved.value.toISOString().slice(0, 10),
     url: snippets.value.url,
     licence: terms.value?.license ?? null,
     credit: terms.value?.attribution ?? null,
@@ -150,8 +155,8 @@ const blocks = computed(() => {
 const hint = computed(() => ({
   link: t('getData.linkHint'),
   curl: t('getData.curlHint'),
-  python: t('getData.pythonHint', { install }),
-  cli: t('getData.cliHint', { install }),
+  python: t('getData.pythonHint', { install: install.value }),
+  cli: t('getData.cliHint', { install: install.value }),
   cite: t('getData.citeHint'),
 })[way.value])
 </script>
