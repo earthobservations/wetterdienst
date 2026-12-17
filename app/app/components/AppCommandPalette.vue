@@ -695,9 +695,12 @@ watch(flat, (list, old) => {
   if (!previous)
     return
   if (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao') {
-    // the offer was reached below greyed rows of the text before, by an arrow key or the pointer, and results that answer are above it: the highlight is the first result again (GH-4821)
-    activeIndex.value = 0
-    moved = false
+    // the offer was reached below greyed rows of the text before, by an arrow key or the pointer, and results that answer are above it: the highlight is the first result again
+    // (GH-4821), but not once the reader has chosen it: its own search recomputes the list, and the offer stays what is highlighted
+    if (!idSearch.value) {
+      activeIndex.value = 0
+      moved = false
+    }
     return
   }
   const at = list.findIndex(item => item.id === previous.id)

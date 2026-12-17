@@ -254,10 +254,19 @@ describe('the place field with the DWD stations, while the places arrive after t
     type('hamburg')
     await vi.waitFor(() => expect(choices()).toHaveLength(2))
     await settle()
-    // no pause between the key and the answer of the places
+    // the frame in which the key is read is held back until the places are listed
+    const frames: FrameRequestCallback[] = []
+    const spy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    onTestFinished(() => spy.mockRestore())
     press('ArrowDown')
     release()
     await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    spy.mockRestore()
+    frames.splice(0).forEach(callback => callback(performance.now()))
     await settle()
     expect(highlighted()[0]).toContain('Hamburg-Altona')
     press('Enter')
