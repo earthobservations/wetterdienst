@@ -20,6 +20,7 @@ let respond: (query: Record<string, string>) => unknown = query => statisticsAns
 let status = 200
 let failWith = 0
 let stationsStatus = 200
+let stationsOutage = false
 /** The list of stations is held until the test lets it go, where a test needs the order of two answers */
 let gate: Promise<void> | null = null
 registerEndpoint('/api/statistics', (event) => {
@@ -35,7 +36,9 @@ registerEndpoint('/api/stations', async (event) => {
   await gate
   if (stationsStatus !== 200)
     setResponseStatus(event, stationsStatus)
-  return stationsStatus === 200 ? compareStationsAnswer() : { detail: 'no list' }
+  if (stationsStatus !== 200)
+    return { detail: 'no list' }
+  return stationsOutage ? { ...compareStationsAnswer(), metadata: { warnings: [{ code: 'file-skipped', message: 'DWD did not deliver a directory.' }] } } : compareStationsAnswer()
 })
 registerEndpoint('/api/providers', () => providersAnswer())
 
@@ -59,6 +62,7 @@ afterEach(() => {
   status = 200
   failWith = 0
   stationsStatus = 200
+  stationsOutage = false
   gate = null
   clearNuxtData()
 })
@@ -93,6 +97,18 @@ describe('the page with no side', () => {
     const wrapper = await mountCompare(MUNICH_HAMBURG)
     await vi.waitFor(() => expect(byId(wrapper, 'compare-empty').text()).toContain('The stations with monthly values could not be loaded.'))
     expect(byId(wrapper, 'compare-empty').text()).not.toContain('Choose a station or a place')
+  })
+
+  it('tells an outage of the list of stations as one, with Retry, and says of no station that it is not in the list', async () => {
+    stationsOutage = true
+    const wrapper = await mountCompare('?side=dwd/observation/99999&side=dwd/observation/01975')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-stations-failed').exists()).toBe(true))
+    expect(byId(wrapper, 'compare-unknown-a').exists()).toBe(false)
+    expect(byId(wrapper, 'compare-empty').text()).toContain('The stations with monthly values could not be loaded.')
+    stationsOutage = false
+    await byId(wrapper, 'compare-stations-failed').find('button').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-unknown-a').exists()).toBe(true))
+    expect(byId(wrapper, 'compare-stations-failed').exists()).toBe(false)
   })
 
   it('keeps side B where only B is chosen: the letters are the same after a reload', async () => {

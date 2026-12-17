@@ -15,10 +15,16 @@ export type CompareFetch = <T>(url: string, options?: { query?: Record<string, s
 
 const DWD = { provider: 'dwd', network: 'observation' } as const
 
+/** The list of the stations the page offers, and whether DWD did not deliver a directory of it (`file-skipped`: the list may be partial, which is an outage and no fact about a station) */
+export interface CompareStationList {
+  stations: Station[]
+  outage: boolean
+}
+
 /** The stations the page offers: those of the list of the monthly climate indices, which have the monthly climate summary too (see `STATION_LIST_PARAMETERS`) */
-export async function fetchCompareStations(fetch: CompareFetch): Promise<Station[]> {
-  const answer = await fetch<StationsResponse>('/api/stations', { query: { ...DWD, parameters: STATION_LIST_PARAMETERS, all: 'true' } })
-  return answer.stations ?? []
+export async function fetchCompareStations(fetch: CompareFetch): Promise<CompareStationList> {
+  const answer = await fetch<StationsResponse & { metadata?: { warnings?: { code: string }[] } }>('/api/stations', { query: { ...DWD, parameters: STATION_LIST_PARAMETERS, all: 'true' } })
+  return { stations: answer.stations ?? [], outage: !!answer.metadata?.warnings?.some(warning => warning.code === 'file-skipped') }
 }
 
 /** The query of the `statistics` request for the stations of the sides over the years of the period */

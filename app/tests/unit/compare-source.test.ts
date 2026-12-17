@@ -2,10 +2,28 @@ import type { StatisticsResponse } from '../../shared/types/api'
 import { describe, expect, it } from 'vitest'
 import { COMPARE_MEASURES } from '../../app/utils/compare-measures'
 import { monthKey, rollUp } from '../../app/utils/compare-rollup'
-import { fetchCompareRecords, mergeRecords, recordsOfAnswer, statisticsQuery } from '../../app/utils/compare-source'
+import { fetchCompareRecords, fetchCompareStations, mergeRecords, recordsOfAnswer, statisticsQuery } from '../../app/utils/compare-source'
 import { monthlyValue, statisticsAnswer } from '../helpers/compare-answer'
 
 // What the comparison asks `statistics` and what it makes of the answer (GH-4826)
+
+describe('the list of stations', () => {
+  it('is the stations of the monthly indices, and says where DWD did not deliver a directory of it', async () => {
+    const whole = await fetchCompareStations((async () => ({ stations: [{ station_id: '03379' }], metadata: { warnings: [] } })) as never)
+    expect(whole).toEqual({ stations: [{ station_id: '03379' }], outage: false })
+    let query: Record<string, string> = {}
+    const partial = await fetchCompareStations((async (_url: string, options?: { query?: Record<string, string> }) => {
+      query = options!.query!
+      return { stations: [], metadata: { warnings: [{ code: 'file-skipped', message: 'x' }] } }
+    }) as never)
+    expect(partial).toEqual({ stations: [], outage: true })
+    expect(query).toMatchObject({ provider: 'dwd', network: 'observation', parameters: 'monthly/climate_indices', all: 'true' })
+  })
+
+  it('is none, not an error, for an answer with no list', async () => {
+    expect(await fetchCompareStations((async () => ({})) as never)).toEqual({ stations: [], outage: false })
+  })
+})
 
 describe('the request', () => {
   it('asks for the seven monthly parameters of both stations, by year and month, as the mean of the one value of a month', () => {

@@ -91,33 +91,45 @@ watch(() => route.query, (query) => {
 })
 
 watch([sides, view, period], () => {
-  void router.replace({ query: queryOfCompareLink(linkOf()) }).catch(() => {})
+  const query = queryOfCompareLink(linkOf())
+  // an address that says it already is not written again: a navigation the reader has started is cancelled by a write, even by one that changes nothing
+  if (JSON.stringify(query) === JSON.stringify(queryOfCompareLink(compareLinkOfQuery(route.query))))
+    return
+  void router.replace({ query }).catch(() => {})
 }, { deep: true })
 
 // ---- the stations -----------------------------------------------------------------------------------------------------------
 
 const compareFetch: CompareFetch = (url, options) => $fetch<never>(url, { ...options, ...API_FETCH })
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData('compare-stations', () => fetchCompareStations(compareFetch))
-const stations = computed<Station[]>(() => stationsData.value ?? [])
+const stations = computed<Station[]>(() => stationsData.value?.stations ?? [])
+/** The list could not be had, or DWD did not deliver all of it: no station is then said not to be in it, and none is said to be missing near a place */
+const listFailed = computed(() => !!stationsError.value || !!stationsData.value?.outage)
 const stationsById = computed(() => new Map(stations.value.map(station => [station.station_id, station])))
 /** The stations a place may stand for: the ones that still report (a closed one has no weather now) */
 const candidates = computed(() => stations.value.filter(station => isReporting(station)))
 
 const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.value.get(side.id) ?? null : null
 /** A station of a link that the list has not: told beside its side, once the list is in */
-const unknownIds = computed(() => stationsData.value ? sides.value.map(side => side.id && !stationsById.value.has(side.id) ? side.id : null) : [null, null])
+const unknownIds = computed(() => stationsData.value && !listFailed.value ? sides.value.map(side => side.id && !stationsById.value.has(side.id) ? side.id : null) : [null, null])
 const nearOf = (side: SideChoice) => side.place ? stationsNear(side.place, candidates.value) : []
 
 const near = computed(() => sides.value.map(nearOf))
 
 // A place chosen before the list of stations was in has no station yet: it gets its closest within reach as soon as the list is (also after a Retry)
 watch(candidates, () => {
-  sides.value = sides.value.map((side) => {
+  let changed = false
+  const next = sides.value.map((side) => {
     if (!side.place || side.id !== null)
       return side
     const closest = stationForPlace(stationsNear(side.place, candidates.value))
-    return closest ? { ...side, id: closest.station.station_id } : side
+    if (!closest)
+      return side
+    changed = true
+    return { ...side, id: closest.station.station_id }
   })
+  if (changed)
+    sides.value = next
 })
 
 function setSide(index: number, choice: SideChoice) {
@@ -362,7 +374,7 @@ async function copyLink() {
 const emptyText = computed(() => {
   const chosen = sides.value.map(side => side.id !== null)
   if (chosen[0] && chosen[1]) {
-    if (stationsError.value)
+    if (listFailed.value)
       return t('compare.stationsFailed')
     const unknown = unknownIds.value.find(id => id !== null)
     return unknown ? t('compare.unknownStation', { id: unknown }) : t('compare.empty')
@@ -397,7 +409,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
               :letter="index === 0 ? 'A' : 'B'"
               :stations="stations"
               :loading="stationsPending"
-              :failed="!!stationsError"
+              :failed="listFailed"
               :station="stationOf(side)"
               :place="side.place"
               :near="near[index]!"
@@ -406,7 +418,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
               @pick-near="onPickNear(index, $event)"
               @pick-place="onPickPlace(index, $event)"
             />
-            <div v-if="stationsError" class="flex flex-col items-start gap-2" data-testid="compare-stations-failed">
+            <div v-if="listFailed" class="flex flex-col items-start gap-2" data-testid="compare-stations-failed">
               <p role="alert" class="text-sm text-red-600 dark:text-red-400">
                 {{ t('compare.stationsFailed') }}
               </p>
