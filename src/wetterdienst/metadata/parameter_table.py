@@ -661,9 +661,9 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Electrical conductivity of the water, a proxy for its dissolved salt content.",
     ),
     CanonicalParameter(
-        "error_absolute_pressure_air_site",
+        "error_absolute_pressure_air_sea_level",
         "pressure",
-        "Absolute error attached to the reported air pressure.",
+        "Absolute error attached to the reported air pressure reduced to sea level (`pressure_air_sea_level`).",
         aggregation="uncertainty",
     ),
     CanonicalParameter(
