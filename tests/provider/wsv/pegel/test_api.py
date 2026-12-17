@@ -134,9 +134,67 @@ def test_wsv_flow_direction_is_a_bearing() -> None:
     """
     df = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all().values().all().df
     series = df.get_column("value").drop_nulls()
-    assert not series.is_empty()
+    # one gauge publishes `R` (D1 HANSKALBSAND OBERFLAECHE, 71160198, on 2026-12-17) and the endpoint answers the last
+    # 10 days unless asked for more: a gauge that has been silent for 10 days (it was, since 2026-12-07) has nothing
+    # to measure, which says nothing of the unit. `test_wsv_flow_direction_is_read_as_the_degrees_the_source_gives`
+    # holds the reading of the unit offline
+    if series.is_empty():
+        pytest.skip("no gauge of Pegelonline reported a flow direction in the last 10 days")
     assert series.min() >= 0
     assert series.max() <= 360
+
+
+def test_wsv_flow_direction_is_read_as_the_degrees_the_source_gives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The direction of the current (`R`, unit `MGN`) is a bearing in degrees, passed on unscaled (GH-4835).
+
+    WSV confirmed `MGN` to mean degrees from magnetic north, 0 to 359, the direction the current flows towards. The
+    live gauge that publishes it (71160198, 5 minutes) gave 0.1 to 359.8 degrees over 31 days (read 2026-12-17), so a
+    bearing is not rescaled, and `MGN` needs no entry in `_SOURCE_UNIT_FACTORS`. This holds what the live test
+    `test_wsv_flow_direction_is_a_bearing` checks on the days the gauge reports, and on the days it does not.
+    """
+    from io import BytesIO  # noqa: PLC0415
+
+    from wetterdienst.provider.wsv.pegel import api  # noqa: PLC0415
+
+    listing = json.dumps(
+        [
+            {
+                "number": "71160198",
+                "shortname": "D1 HANSKALBSAND OBERFLAECHE",
+                "km": 1.0,
+                "latitude": 53.9,
+                "longitude": 8.9,
+                "water": {"shortname": "TEST"},
+                "timeseries": [
+                    {
+                        "shortname": "R",
+                        "longname": "RICHTUNGSTROM",
+                        "unit": "MGN",
+                        "equidistance": 5,
+                        "characteristicValues": [],
+                    },
+                ],
+            },
+        ],
+    ).encode()
+    measurements = [
+        {"timestamp": "2026-12-07T12:35:00+01:00", "value": 0.1},
+        {"timestamp": "2026-12-07T12:40:00+01:00", "value": 96.04},
+        {"timestamp": "2026-12-07T12:45:00+01:00", "value": 359.8},
+    ]
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        body = json.dumps(measurements).encode() if url.endswith("measurements.json") else listing
+        return File(url=url, content=BytesIO(body), status=200)
+
+    monkeypatch.setattr(api, "download_file", _download)
+
+    df = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all().values().all().df
+
+    assert df.sort("timestamp").get_column("value").to_list() == [0.1, 96.04, 359.8]
+    assert df.get_column("parameter").unique().to_list() == ["flow_direction"]
+    assert "R" not in _SOURCE_UNIT_FACTORS
 
 
 @pytest.mark.remote
