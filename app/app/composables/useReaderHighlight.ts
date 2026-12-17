@@ -39,6 +39,8 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
   let sending = false
   /** The keys of the reader that move the highlight, whose row is still being read, and the last of them */
   let readingMoves = 0
+  /** The text the key being read was pressed for: a move for the text before is none for this one */
+  let readingFor = ''
   let reading: Promise<void> | null = null
 
   function content(): Element | null {
@@ -74,7 +76,7 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
         return
       if (event.key === 'Enter') {
         // a move that is still being read is the reader's (the menu has run its own handler for it: the row it took is a choice or Enter takes nothing)
-        if (!moved.value && !readingMoves && toValue(options.awaiting)) {
+        if (!moved.value && !(readingMoves && readingFor === toValue(options.text)) && toValue(options.awaiting)) {
           // before the menu's own handler, which would take the highlighted row
           event.preventDefault()
           event.stopPropagation()
@@ -88,6 +90,7 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
       // that End or Home asks for (it highlights the row at the edge of what is drawn first): a frame and a task of their own, noted at once (`reading`), so that the
       // places that answer in the meantime, or Enter, wait for it. A text typed meanwhile is another list.
       const typed = toValue(options.text)
+      readingFor = typed
       readingMoves++
       reading = (async () => {
         await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)))

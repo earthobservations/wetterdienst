@@ -288,6 +288,30 @@ describe('the place field with the DWD stations, while the places arrive after t
     release()
   })
 
+  it('does not let a key that moved the highlight for the text before open Enter for the text after, before the key has been read', async () => {
+    const { wrapper } = await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    const release = holdPlaces()
+    const frames: FrameRequestCallback[] = []
+    const spy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frames.push(callback)
+      return frames.length
+    })
+    onTestFinished(() => spy.mockRestore())
+    press('End')
+    type('hamburgs')
+    await vi.waitFor(() => expect(options().some(option => said(option).startsWith('Hamburg-') && isChoice(option))).toBe(true))
+    await stationsOf('hamburgs')
+    expect(highlighted()[0]).toContain('Hamburg-Altona')
+    press('Enter')
+    await settle()
+    expect(wrapper.emitted('pickStation')).toBeUndefined()
+    spy.mockRestore()
+    frames.splice(0).forEach(callback => callback(performance.now()))
+    release()
+  })
+
   it('takes the highlighted station by Enter within the pause where the reader moved to it', async () => {
     const { wrapper } = await openField()
     type('hamburg')
