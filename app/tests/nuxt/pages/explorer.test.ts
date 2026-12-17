@@ -1774,4 +1774,68 @@ describe('explorer Page URL state of the mode and the link\'s stations (GH-4773,
     await vi.waitFor(() => expect(query().mode).toBe('interpolation'))
     expect(others(query())).toEqual(before)
   })
+
+  describe('the address keeps the stations (GH-4790)', () => {
+    it('writes the link\'s stations while the station list has not arrived, and after it has', async () => {
+      let release!: () => void
+      const held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      releases.push(release)
+      const { vm } = await open('mode=station&stations=00001,00002&startDate=2020-01-01', held)
+
+      // any write of the address (here the date range) while no station is selected yet
+      vm.stationSelectionState.dateRange.endDate = '2020-01-31'
+      await vi.waitFor(() => expect(query().endDate).toBe('2020-01-31'))
+      expect(chosen(vm)).toEqual([])
+      expect(query().stations).toBe('00001,00002')
+
+      release()
+      await vi.waitFor(() => expect(chosen(vm)).toEqual(['00001', '00002']))
+      await nextTick()
+      expect(query().stations).toBe('00001,00002')
+    })
+
+    it('leaves the stations out once the list has answered without any of them', async () => {
+      const { vm } = await open('mode=station&stations=99999')
+      // nothing of the link is in the list: nothing is selected, and the address says so
+      await vi.waitFor(() => expect(vm.initialStationIds).toEqual([]))
+      await vi.waitFor(() => expect(query().stations).toBeUndefined())
+      expect(chosen(vm)).toEqual([])
+    })
+
+    it('keeps the stations of a link opened in another mode, and restores them when the mode is switched back', async () => {
+      const { wrapper, vm } = await open('mode=interpolation&interpolationSource=manual&lat=50&lon=10&stations=00001')
+      await vi.waitFor(() => expect(query().shape).toBeDefined())
+      // the picker is not on screen, so the stations are the link's, waiting
+      expect(wrapper.findComponent(StationPicker).exists()).toBe(false)
+      expect(query().stations).toBe('00001')
+
+      await chooseMode(wrapper, 'Summary')
+      await vi.waitFor(() => expect(query().mode).toBe('summary'))
+      expect(query().stations).toBe('00001')
+
+      await chooseMode(wrapper, 'Station')
+      await vi.waitFor(() => expect(chosen(vm)).toEqual(['00001']))
+      expect(query().mode).toBe('station')
+      expect(query().stations).toBe('00001')
+    })
+
+    it('keeps the stations picked in the station mode when another mode is chosen', async () => {
+      const { wrapper, vm } = await open('mode=station&stations=00001')
+      await vi.waitFor(() => expect(chosen(vm)).toEqual(['00001']))
+      vm.stationSelectionState.selection.stations = [{ station_id: '00002', name: 'Second' }]
+      await vi.waitFor(() => expect(query().stations).toBe('00002'))
+
+      await chooseMode(wrapper, 'Interpolation')
+      await vi.waitFor(() => expect(query().mode).toBe('interpolation'))
+      expect(query().stations).toBe('00002')
+      // not the link's, which the pick overruled
+      await chooseMode(wrapper, 'Station')
+      await vi.waitFor(() => expect(wrapper.findComponent(StationPicker).exists()).toBe(true))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(chosen(vm)).toEqual(['00002'])
+      expect(query().stations).toBe('00002')
+    })
+  })
 })
