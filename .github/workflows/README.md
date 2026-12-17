@@ -203,8 +203,9 @@ The app has two workflows, split along what each of them reads.
 
 ### `app-tests.yml`
 
-Runs on changes to `app/**`, the two backend files the vitest suite reads, and the OpenAPI document
-`tests/ui/openapi.snapshot.json`, which the type check generates the app's types from.
+Runs on changes to `app/**`, the backend files the vitest suite reads, `NOTICE.md` (its note on the pictures of
+the About panels, GH-4824), and the OpenAPI document `tests/ui/openapi.snapshot.json`, which the type check
+generates the app's types from.
 
 **Jobs:**
 1. **typecheck** - `pnpm typecheck`: `openapi-typescript` writes the types of the document to the

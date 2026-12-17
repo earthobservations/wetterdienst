@@ -85,7 +85,7 @@ describe('the manifest', () => {
     }
   })
 
-  it('has, next to the files, a README that says they are not MIT and names the licence, the author, the source and the files of each, and the licence file points to it', () => {
+  it('has, next to the files, a README that says they are not MIT and names the licence, the author, the source and the files of each, and the notice file points to it', () => {
     const readme = readFileSync(join(APP, 'public', 'about', 'README.md'), 'utf8')
     expect(readme).toMatch(/not\*\* under the MIT licence/)
     for (const [tool, image] of Object.entries(manifest.images)) {
@@ -96,7 +96,7 @@ describe('the manifest', () => {
       for (const file of image.files)
         expect(row, file.src).toContain(file.src.replace('/about/', ''))
     }
-    expect(readFileSync(join(APP, '..', 'LICENSE.md'), 'utf8')).toContain('app/public/about/README.md')
+    expect(readFileSync(join(APP, '..', 'NOTICE.md'), 'utf8')).toContain('app/public/about/README.md')
   })
 
   it('says of every picture that it is a changed copy, since a CC BY-SA licence asks for a note of changes', () => {
