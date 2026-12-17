@@ -1845,8 +1845,8 @@ def _nws(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
     # `KA`, `FM` and `PW` from 2026-12-17), tab-separated with the columns padded: the world's METAR stations, of which
     # the reader keeps those of `US`, of `PU`, `MY` and `WK` (Puerto Rico, the Marianas, Wake), of `MH`, `KA`, `FM` and
     # `PW` (the Marshall Islands, Micronesia, Palau) and the three of the Virgin Islands and Hawaii it files under a
-    # state code (PHBK, TIST, TISX); a missing elevation is 9999. PKMJ is written with the east of its longitude lost
-    # (-171.38), which the reader puts back. The first column is the WMO number zero-padded to ten digits,
+    # state code (PHBK, TIST, TISX); a missing elevation is 9999. PKMJ is written with a minus too many in its longitude
+    # (-171.38), which the reader takes off. The first column is the WMO number zero-padded to ten digits,
     # `0000000000` where there is none; the id of the second is MADIS's station id, not an ICAO code: it is also an FAA
     # identifier (`03PS`), a road-weather site or a radar, so `icao_id` is null (GH-4070)
     catalogue = (

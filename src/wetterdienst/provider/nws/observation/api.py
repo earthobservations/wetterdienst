@@ -510,7 +510,7 @@ class NwsObservationRequest(TimeseriesRequest):
     # over the endpoint's rolling week on that day (PKWA has no station record, `/stations/PKWA` is a 404, and serves
     # observations all the same); PTKR and TT02 returned none, and are listed all the same, as PGAC and TJMZ are
     # (GH-4771): a station that returns nothing is walked past by a search by rank. The three countries lie wholly
-    # in the eastern hemisphere (131 to 173 degrees east), and MADIS writes two rows with the east gone from the
+    # in the eastern hemisphere (131 to 173 degrees east), and MADIS writes two rows with a minus too many in the
     # longitude: PKMJ at -171.38 and PKWA at -167.73, which are in the open Pacific south of Johnston Atoll, where
     # Majuro (api.weather.gov: 171.27 east) and Kwajalein are in the Marshall Islands
     _freely_associated_country_codes = ("MH", "KA", "FM", "PW")
@@ -552,7 +552,7 @@ class NwsObservationRequest(TimeseriesRequest):
             | pl.col("column_2").str.strip_chars().is_in(self._stations_filed_under_a_state_code),
         )
         # a longitude west of the prime meridian cannot be one of the Pacific states' (all of them are east of 131
-        # degrees east): MADIS has lost the sign of PKMJ and PKWA, which is put back
+        # degrees east): MADIS has written PKMJ and PKWA with a minus too many, which is taken off
         longitude = pl.col("column_4").str.strip_chars()
         df = df.with_columns(
             pl.when(pl.col("column_7").is_in(self._freely_associated_country_codes) & longitude.str.starts_with("-"))

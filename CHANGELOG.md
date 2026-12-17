@@ -22,7 +22,7 @@ Types of changes:
   Micronesia (`PTKK`, `PTPN`, `PTSA`, `PTYA`, `PTTP`, `TT02`) and Palau (`PTRO`, `PTKR`), which the
   NWS serves and MADIS files under `MH`, `KA`, `FM` and `PW`: asking for them by id was
   `unknown-station`. Its extent is regional and names `US`, `MH`, `FM` and `PW`. MADIS writes
-  `PKMJ` and `PKWA` with the east lost from the longitude (-171.38, -167.73): they are listed at
+  `PKMJ` and `PKWA` with a minus too many in the longitude (-171.38, -167.73): they are listed at
   171.38 and 167.73 east. `PTKR` and `TT02` return no observations (GH-4816)
 - The docs have a page of the warning codes (Reference, `/docs/usage/warnings`): every code of
   `metadata.warnings` with what it means, what to do and which requests and surfaces tell it,

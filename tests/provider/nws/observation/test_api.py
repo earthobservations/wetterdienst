@@ -217,7 +217,7 @@ def test_nws_stations_keeps_puerto_rico_the_marianas_and_wake_and_not_peru_or_gu
 def test_nws_stations_lists_the_marshall_islands_micronesia_and_palau_east_of_the_prime_meridian(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Test that the rows of `MH`, `KA`, `FM` and `PW` are listed, with the east MADIS lost put back (GH-4816).
+    """Test that the rows of `MH`, `KA`, `FM` and `PW` are listed, with a minus too many taken off (GH-4816).
 
     The code is not the country: `KA` holds Micronesia's four states and also Koror, Palau (`PTRO`). The three states
     lie in the eastern hemisphere, and MADIS writes Majuro at -171.38 (and Kwajalein at -167.73), which is in the

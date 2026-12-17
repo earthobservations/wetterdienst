@@ -46,10 +46,11 @@ Islands, which is Micronesia (`PTKK` Chuuk, `PTPN` Pohnpei, `PTSA` Kosrae, `PTYA
 code is therefore not the country, and no other country's row carries one of them (11 rows, the table
 of 2026-12-17). Nine of the eleven returned observations over the endpoint's rolling week that day
 (`PKWA` has no station record, `/stations/PKWA` is a 404, and serves observations all the same);
-`PTKR` and `TT02` returned none and are listed all the same. MADIS writes two of them with the
-east lost from the longitude, `PKMJ` at -171.38 and `PKWA` at -167.73, which is in the open Pacific
+`PTKR` and `TT02` returned none and are listed all the same. MADIS writes two of them with a
+minus too many in the longitude, `PKMJ` at -171.38 and `PKWA` at -167.73, which is in the open Pacific
 south of Johnston Atoll: all three states lie in the eastern hemisphere (131 to 173 degrees east), so
-the reader gives a longitude west of the prime meridian that sign back (`PKMJ` at 171.38 east, `PKWA` at 167.73 east).
+the reader drops the minus of a longitude west of the prime meridian (`PKMJ` at 171.38 east, `PKWA` at 167.73
+east).
 Johnston Atoll (`PJON`) is still left out.
 
 MADIS files three further genuinely American stations under a state code rather than a country
