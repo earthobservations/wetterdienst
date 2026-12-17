@@ -1,0 +1,217 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""Hold the snippets of the app's "Get this data" dialog to the library and to the command line (GH-4801).
+
+The dialog (`app/app/components/GetThisData.vue`) writes the request behind a tool's table as Python and as a
+command of the command line, from the query the tool sends to the REST API (`app/app/utils/data-request.ts`).
+`app/tests/fixtures/data-request-snippets.json` holds what it writes for every case of
+`app/tests/helpers/data-request-cases.ts`, and `app/tests/unit/data-request.test.ts` keeps it equal to what the
+code writes.
+
+This test runs those snippets against the real library, where the methods that read from a provider are stand-ins
+that keep the signature (`autospec`), so that nothing is downloaded: the request is built for real (`Options`
+takes the keywords, the request class takes the arguments, the station selection and the estimate take theirs).
+The command line is parsed for real by click, which refuses an option, a choice or a number that is not its own.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import inspect
+import json
+import shlex
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+import pytest
+
+from wetterdienst.model.history import TimeseriesHistory
+from wetterdienst.model.request import TimeseriesRequest
+from wetterdienst.model.result import (
+    HistoryResult,
+    InterpolatedValuesResult,
+    StationsResult,
+    SummarizedValuesResult,
+    ValuesResult,
+)
+from wetterdienst.model.values import TimeseriesValues
+from wetterdienst.provider.dwd.kostra import DwdKostraRequest, DwdKostraResult
+from wetterdienst.ui.cli import cli
+
+SNIPPETS = json.loads(
+    (Path(__file__).parents[2] / "app" / "tests" / "fixtures" / "data-request-snippets.json").read_text()
+)
+
+# : the option of the library each key of the REST query is, the one table of the app (`OPTION_KEYS`) written again,
+# so that a wrong entry of it fails here
+OPTION_OF_KEY = {
+    "humanize": "humanize",
+    "convert_units": "convert_units",
+    "shape": "shape",
+    "skip_empty": "skip_empty",
+    "skip_threshold": "skip_threshold",
+    "skip_criteria": "skip_criteria",
+    "drop_nulls": "drop_nulls",
+    "interpolation_station_distance": "geo_station_distance",
+    "interpolation_station_distance_homogeneous": "geo_station_distance_homogeneous",
+    "interpolation_station_distance_heterogeneous": "geo_station_distance_heterogeneous",
+    "summary_station_distance": "geo_station_distance",
+    "summary_station_distance_homogeneous": "geo_station_distance_homogeneous",
+    "summary_station_distance_heterogeneous": "geo_station_distance_heterogeneous",
+    "use_nearby_station_distance": "geo_use_nearby_station_distance",
+    "min_gain_of_value_pairs": "geo_min_gain_of_value_pairs",
+    "num_additional_stations": "geo_num_additional_stations",
+}
+
+
+def _typed(key: str, value: Any) -> Any:  # noqa: ANN401
+    """Give the value of a key of the query as the library holds it."""
+    if key in {"interpolation_station_distance", "summary_station_distance"}:
+        return json.loads(value)
+    return value
+
+
+def _run(code: str, operation: str) -> dict[str, Any]:
+    """Run the Python snippet against the real library, with what reads from a provider replaced by stand-ins."""
+    seen: dict[str, Any] = {}
+    stations = mock.MagicMock(name="stations")
+    history = mock.MagicMock(name="history")
+    history.to_json.return_value = "{}"
+    stations.history.return_value.query.return_value = iter([history])
+    seen["stations"], seen["history"] = stations, history
+
+    def filter_by_station_id(self: TimeseriesRequest, station_id: Any) -> Any:  # noqa: ANN401
+        seen["request"], seen["station_id"] = self, station_id
+        return stations
+
+    def estimate(name: str) -> Any:  # noqa: ANN401
+        def call(self: TimeseriesRequest, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+            seen["request"], seen["estimate"] = self, (name, args, kwargs)
+            return mock.MagicMock(name=name)
+
+        return call
+
+    # `autospec` binds the stand-ins to the real signatures: a keyword that is no argument of the method is a TypeError
+    with (
+        mock.patch.object(TimeseriesRequest, "filter_by_station_id", autospec=True, side_effect=filter_by_station_id),
+        mock.patch.object(TimeseriesRequest, "interpolate", autospec=True, side_effect=estimate("interpolate")),
+        mock.patch.object(TimeseriesRequest, "summarize", autospec=True, side_effect=estimate("summarize")),
+        mock.patch.object(
+            TimeseriesRequest,
+            "interpolate_by_station_id",
+            autospec=True,
+            side_effect=estimate("interpolate_by_station_id"),
+        ),
+        mock.patch.object(
+            TimeseriesRequest, "summarize_by_station_id", autospec=True, side_effect=estimate("summarize_by_station_id")
+        ),
+        mock.patch.object(
+            DwdKostraRequest,
+            "query",
+            autospec=True,
+            side_effect=lambda self: seen.update(request=self) or mock.MagicMock(),
+        ),
+        mock.patch("builtins.print"),
+    ):
+        compiled = compile(code, f"<snippet {operation}>", "exec")
+        exec(compiled, {"__name__": "__snippet__"})  # noqa: S102
+    return seen
+
+
+def test_what_the_snippets_call_on_a_result_is_there() -> None:
+    """Hold the names the snippets use on the stand-ins (stations, readers, results) to the real classes."""
+    assert not inspect.signature(StationsResult.values).bind(None).kwargs
+    assert not inspect.signature(StationsResult.history).bind(None).kwargs
+    assert not inspect.signature(TimeseriesValues.all).bind(None).kwargs
+    assert not inspect.signature(TimeseriesHistory.query).bind(None).kwargs
+    assert "sections" in inspect.signature(HistoryResult.to_json).parameters
+    for result in (ValuesResult, InterpolatedValuesResult, SummarizedValuesResult):
+        assert "df" in {field.name for field in dataclasses.fields(result)} or hasattr(result, "df"), result
+    assert hasattr(DwdKostraResult, "to_dict")
+
+
+@pytest.mark.parametrize("name", SNIPPETS)
+def test_python_is_the_request_on_the_library(name: str) -> None:
+    """Run the Python of a case: the library builds the request with what the query names."""
+    case = SNIPPETS[name]
+    query, operation = case["query"], case["operation"]
+    seen = _run(case["python"], operation)
+    request = seen["request"]
+
+    if operation == "kostra":
+        assert request.latitude == query["latitude"]
+        assert request.longitude == query["longitude"]
+        assert request.version == query.get("version", "2020").upper().replace("R", "R")
+        return
+
+    # a dataset may be named by an alias (`kl` is the climate summary): the resolution is what is held, and that
+    # something was requested
+    assert request.parameters
+    assert request.parameters[0].dataset.resolution.name.lower() == query["parameters"].split(",")[0].split("/")[0]
+    if "timestamp" in query:
+        start, _, end = query["timestamp"].partition("/")
+        assert request.start.date().isoformat() >= start[:10]
+        assert request.end.date().isoformat() >= (end or start)[:10]
+    for key, option in OPTION_OF_KEY.items():
+        if key in query and key != "unit_targets":
+            held = getattr(request.options, option)
+            asked = _typed(key, query[key])
+            if isinstance(asked, dict):
+                # a per-parameter distance is laid over the radius of every other parameter
+                assert {name: held[name] for name in asked} == asked, key
+            else:
+                assert _same(held, asked), key
+    if "unit_targets" in query:
+        # what the snippet names are the units that are not the library's own; the rest are the library's
+        asked = json.loads(query["unit_targets"])
+        for unit_type, unit in asked.items():
+            assert request.options.unit_targets.get(unit_type, unit) == unit, unit_type
+    if operation == "values":
+        assert tuple(seen["station_id"]) == tuple(query["stations"].split(","))
+        seen["stations"].values.assert_called_once_with()
+    elif operation == "history":
+        assert tuple(seen["station_id"]) == tuple(query["stations"].split(","))
+        sections = query.get("sections")
+        seen["history"].to_json.assert_called_once()
+        assert seen["history"].to_json.call_args.kwargs.get("sections") == (set(sections) if sections else None)
+    else:
+        name_called, args, kwargs = seen["estimate"]
+        assert name_called == operation
+        assert kwargs["latlon"] == (query["latitude"], query["longitude"])
+        assert kwargs.get("elevation") == query.get("elevation")
+        assert not args
+
+
+@pytest.mark.parametrize("name", SNIPPETS)
+def test_command_is_a_command_of_the_command_line(name: str) -> None:
+    """Parse the command of a case with click: each option is the command's own and holds what the query says."""
+    case = SNIPPETS[name]
+    query = case["query"]
+    tokens = shlex.split(case["cli"].replace(" \\\n", " "))
+    assert tokens[0] == "wetterdienst"
+    command = cli.commands[tokens[1]]
+    assert tokens[1] == case["operation"]
+    context = command.make_context(tokens[1], tokens[2:], resilient_parsing=False)
+    for key, value in query.items():
+        if key in {"with_metadata", "unit_targets"}:
+            continue
+        # the option of the design rainfall's `version` is held as `kostra_version`
+        assert _same(
+            context.params["kostra_version" if key == "version" and case["operation"] == "kostra" else key], value
+        ), key
+
+
+def _same(parsed: Any, expected: Any) -> bool:  # noqa: ANN401
+    """Tell whether what click parsed is what the query says (a list is the comma-separated text, and so on)."""
+    if isinstance(expected, str) and expected in {"true", "false"}:
+        expected = expected == "true"
+    if isinstance(parsed, str) and isinstance(expected, list):
+        return parsed == ",".join(expected)
+    if isinstance(parsed, (list, tuple)):
+        return list(parsed) == (expected.split(",") if isinstance(expected, str) else expected)
+    if isinstance(expected, str) and isinstance(parsed, (int, float)) and not isinstance(parsed, bool):
+        return float(expected) == float(parsed)
+    if isinstance(expected, str) and expected.startswith("{"):
+        return json.loads(expected) == (json.loads(parsed) if isinstance(parsed, str) else parsed)
+    return parsed == expected

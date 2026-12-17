@@ -1,0 +1,384 @@
+/**
+ * "Get this data" (GH-4801): the request behind what a tool shows, as a link, as `curl`, as Python and as a command of the command line.
+ *
+ * The request is the query the page sent to the REST API, exactly (the page builds it once: `explorerRequest`, `dwdStripesQuery`, `kostraQuery`,
+ * `historyQuery`), so the link and `curl` are what the page asked, and Python and the command line are the same request read by one table, `OPTION_KEYS`
+ * and the key lists of `OPERATIONS`: a key of the query that no table knows is an error here, not a line that is silently left out of a snippet.
+ * `tests/unit/data-request.test.ts` holds the link to the OpenAPI snapshot, the command to the options of the command line and, through a file
+ * of the snippets that `tests/ui/test_app_get_this_data.py` reads, the Python to the signatures of the library; both escapes (a shell's, Python's)
+ * are tried against a real shell and a real Python.
+ *
+ * Pure (no Vue, no Nuxt), so that a unit test calls it with plain values. The dialog that shows it is loaded on the first press of its button (`GetDataButton.vue`):
+ * nothing of this file is in the first load of a tool.
+ */
+
+import { requestUnitTargets } from './unit-targets'
+
+export type DataOperation = 'values' | 'interpolate' | 'summarize' | 'history' | 'kostra'
+
+export interface DataRequest {
+  operation: DataOperation
+  /** The query of the request as the page sends it, or the closest: the values it sends are text, numbers, booleans, lists and objects */
+  query: Record<string, unknown>
+}
+
+export interface Snippets {
+  /** The address of the answer, from the origin of the page */
+  url: string
+  curl: string
+  python: string
+  cli: string
+}
+
+/** What a key of the query is, which decides how Python and the command line write it */
+type Kind = 'text' | 'bool' | 'number' | 'integer' | 'list' | 'object'
+
+/** The keys the page sends that are for the page alone: the answer is not asked for them, so a link for a reader does not carry them */
+const PAGE_ONLY = new Set(['with_metadata'])
+
+/** The REST option and what the library calls it (`Options`), and what it is */
+const OPTION_KEYS: Record<string, { name: string, kind: Kind }> = {
+  humanize: { name: 'humanize', kind: 'bool' },
+  convert_units: { name: 'convert_units', kind: 'bool' },
+  shape: { name: 'shape', kind: 'text' },
+  skip_empty: { name: 'skip_empty', kind: 'bool' },
+  skip_threshold: { name: 'skip_threshold', kind: 'number' },
+  skip_criteria: { name: 'skip_criteria', kind: 'text' },
+  drop_nulls: { name: 'drop_nulls', kind: 'bool' },
+  unit_targets: { name: 'unit_targets', kind: 'object' },
+  // the radii and the search of an estimate are `geo_*` in the library, whichever of the two estimates asks (`interpolation_` or `summary_`)
+  interpolation_station_distance: { name: 'geo_station_distance', kind: 'object' },
+  interpolation_station_distance_homogeneous: { name: 'geo_station_distance_homogeneous', kind: 'number' },
+  interpolation_station_distance_heterogeneous: { name: 'geo_station_distance_heterogeneous', kind: 'number' },
+  summary_station_distance: { name: 'geo_station_distance', kind: 'object' },
+  summary_station_distance_homogeneous: { name: 'geo_station_distance_homogeneous', kind: 'number' },
+  summary_station_distance_heterogeneous: { name: 'geo_station_distance_heterogeneous', kind: 'number' },
+  use_nearby_station_distance: { name: 'geo_use_nearby_station_distance', kind: 'number' },
+  min_gain_of_value_pairs: { name: 'geo_min_gain_of_value_pairs', kind: 'number' },
+  num_additional_stations: { name: 'geo_num_additional_stations', kind: 'integer' },
+}
+
+/** The keys of the request itself, and what each is */
+const REQUEST_KEYS: Record<string, Kind> = {
+  provider: 'text',
+  network: 'text',
+  parameters: 'list',
+  periods: 'list',
+  lead_time: 'text',
+  issue: 'text',
+  timestamp: 'text',
+  stations: 'list',
+  station: 'text',
+  latitude: 'number',
+  longitude: 'number',
+  elevation: 'number',
+  sections: 'list',
+  version: 'text',
+  duration: 'integer',
+  return_period: 'integer',
+}
+
+/** The keys each operation takes: the path it is asked at, the request's own keys and whether the options of `OPTION_KEYS` go with it */
+const OPERATIONS: Record<DataOperation, { path: string, keys: readonly string[], options: readonly string[] }> = {
+  values: {
+    path: 'values',
+    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'stations'],
+    options: ['humanize', 'convert_units', 'shape', 'skip_empty', 'skip_threshold', 'skip_criteria', 'drop_nulls', 'unit_targets'],
+  },
+  interpolate: {
+    path: 'interpolate',
+    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'interpolation_station_distance', 'interpolation_station_distance_homogeneous', 'interpolation_station_distance_heterogeneous', 'use_nearby_station_distance', 'min_gain_of_value_pairs', 'num_additional_stations'],
+  },
+  summarize: {
+    path: 'summarize',
+    keys: ['provider', 'network', 'parameters', 'periods', 'lead_time', 'issue', 'timestamp', 'station', 'latitude', 'longitude', 'elevation'],
+    options: ['humanize', 'convert_units', 'unit_targets', 'summary_station_distance', 'summary_station_distance_homogeneous', 'summary_station_distance_heterogeneous', 'min_gain_of_value_pairs', 'num_additional_stations'],
+  },
+  history: {
+    path: 'history',
+    keys: ['provider', 'network', 'parameters', 'stations', 'sections'],
+    options: [],
+  },
+  kostra: {
+    path: 'kostra',
+    keys: ['latitude', 'longitude', 'version', 'duration', 'return_period'],
+    options: [],
+  },
+}
+
+/** The stable path of the REST API: `/api/v1`, which does not move with the next version of the contract (the unversioned `/api` follows it), for a link that is kept */
+export const API_PATH = '/api/v1'
+
+// ------------------------------------------------------------------------------------------------------------------ the query
+
+/** A value of the query as the text the request carries: a list as its comma-separated names, an object as JSON, `undefined` for what holds nothing */
+function textOf(value: unknown): string | undefined {
+  if (value === undefined || value === null)
+    return undefined
+  if (Array.isArray(value))
+    return value.length ? value.map(String).join(',') : undefined
+  if (typeof value === 'number')
+    return Number.isFinite(value) ? String(value) : undefined
+  if (typeof value === 'object')
+    return JSON.stringify(value)
+  const text = String(value)
+  return text === '' ? undefined : text
+}
+
+export interface Param {
+  key: string
+  text: string
+}
+
+/**
+ * The parameters of a request in the order the page sent them, without the ones that hold nothing and the ones that are the page's own.
+ *
+ * @throws {Error} A key that the operation does not take: the table of the keys is to be extended, with the library and the command line read for it
+ */
+export function paramsOf(request: DataRequest): Param[] {
+  const spec = OPERATIONS[request.operation]
+  const params: Param[] = []
+  for (const [key, value] of Object.entries(request.query)) {
+    if (PAGE_ONLY.has(key))
+      continue
+    const text = textOf(value)
+    if (text === undefined)
+      continue
+    if (!spec.keys.includes(key) && !spec.options.includes(key))
+      throw new Error(`The query key "${key}" of ${request.operation} has no snippet: add it to the table of data-request.ts`)
+    params.push({ key, text })
+  }
+  return params
+}
+
+/** A text as a part of a query: percent-encoded, but for the characters that read well and mean nothing there (`,` `/` `:`) */
+function encodeQuery(text: string): string {
+  return encodeURIComponent(text).replace(/%2C/g, ',').replace(/%2F/g, '/').replace(/%3A/g, ':')
+}
+
+/**
+ * The parameters as the library and the command line take them: the page sends the unit of every type (`unit_targets`, 18 of them), and the library's own
+ * are those (`tests/model/test_app_unit_target_defaults.py` holds the two lists together), so what the reader did not change is not a line of code; none
+ * changed leaves the option out
+ */
+function forLibrary(request: DataRequest): Param[] {
+  const defaults = requestUnitTargets({})
+  return paramsOf(request).flatMap((param) => {
+    if (param.key !== 'unit_targets')
+      return [param]
+    const changed = Object.fromEntries(Object.entries(JSON.parse(param.text) as Record<string, string>).filter(([type, unit]) => defaults[type] !== unit))
+    return Object.keys(changed).length ? [{ key: param.key, text: JSON.stringify(changed) }] : []
+  })
+}
+
+/** The address of the answer: the origin of the page, the stable path of the operation and the query as the page sent it */
+export function urlOf(request: DataRequest, origin: string): string {
+  const query = paramsOf(request).map(({ key, text }) => `${key}=${encodeQuery(text)}`).join('&')
+  return `${origin.replace(/\/+$/, '')}${API_PATH}/${OPERATIONS[request.operation].path}${query ? `?${query}` : ''}`
+}
+
+// ------------------------------------------------------------------------------------------------------------------ escapes
+
+const SHELL_SAFE = /^[\w@%+=:,./-]+$/
+
+/** A word of a command for a POSIX shell: as it is where nothing in it means something to the shell, else in single quotes, in which the only character that needs a way out is the quote */
+export function shellQuote(word: string): string {
+  if (word === '')
+    return '\'\''
+  return SHELL_SAFE.test(word) ? word : `'${word.replace(/'/g, '\'\\\'\'')}'`
+}
+
+/** A text as a Python string literal: JSON's, whose escapes (`\"`, `\\`, `\n`, `\uXXXX`) Python reads as it does, and whose own characters it keeps as they are */
+export function pythonString(text: string): string {
+  return JSON.stringify(text)
+}
+
+/** A JSON value as the Python that makes it: `true` is `True`, `null` is `None`, an object a dict, an array a list; one line */
+export function pythonValue(value: unknown): string {
+  if (value === null || value === undefined)
+    return 'None'
+  if (typeof value === 'boolean')
+    return value ? 'True' : 'False'
+  if (typeof value === 'number')
+    return String(value)
+  if (typeof value === 'string')
+    return pythonString(value)
+  if (Array.isArray(value))
+    return `[${value.map(pythonValue).join(', ')}]`
+  return `{${Object.entries(value as Record<string, unknown>).map(([key, entry]) => `${pythonString(key)}: ${pythonValue(entry)}`).join(', ')}}`
+}
+
+// ------------------------------------------------------------------------------------------------------------------ typed values
+
+/** The value of a key as the kind it is: a number that is none, a boolean that is neither, an object that is not one are errors of the page that made the request */
+function typed(key: string, text: string, kind: Kind): unknown {
+  switch (kind) {
+    case 'bool':
+      if (text !== 'true' && text !== 'false')
+        throw new Error(`"${key}" is not true or false: ${text}`)
+      return text === 'true'
+    case 'number':
+    case 'integer': {
+      const number = Number(text)
+      if (!Number.isFinite(number) || (kind === 'integer' && !Number.isInteger(number)))
+        throw new Error(`"${key}" is not a ${kind === 'integer' ? 'whole ' : ''}number: ${text}`)
+      return number
+    }
+    case 'list':
+      return text.split(',').filter(Boolean)
+    case 'object': {
+      const parsed: unknown = JSON.parse(text)
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+        throw new Error(`"${key}" is not an object: ${text}`)
+      return parsed
+    }
+    default:
+      return text
+  }
+}
+
+interface Typed {
+  request: Map<string, unknown>
+  options: [name: string, value: unknown][]
+}
+
+function typedParams(request: DataRequest): Typed {
+  const result: Typed = { request: new Map(), options: [] }
+  for (const { key, text } of forLibrary(request)) {
+    const option = OPTION_KEYS[key]
+    if (option && OPERATIONS[request.operation].options.includes(key))
+      result.options.push([option.name, typed(key, text, option.kind)])
+    else
+      result.request.set(key, typed(key, text, REQUEST_KEYS[key] ?? 'text'))
+  }
+  return result
+}
+
+// ------------------------------------------------------------------------------------------------------------------ curl
+
+/** `curl` for the request: the options of the query one to a line, which curl joins into it (`--get`) and encodes (`--data-urlencode`) */
+export function curlOf(request: DataRequest, origin: string): string {
+  const url = `${origin.replace(/\/+$/, '')}${API_PATH}/${OPERATIONS[request.operation].path}`
+  const lines = [`curl --get ${shellQuote(url)}`]
+  for (const { key, text } of paramsOf(request))
+    lines.push(`  --data-urlencode ${shellQuote(`${key}=${text}`)}`)
+  return lines.join(' \\\n')
+}
+
+// ------------------------------------------------------------------------------------------------------------------ the command line
+
+/** The command of the command line for the request: its options are the keys of the query, in kebab case, one to a line */
+export function cliOf(request: DataRequest): string {
+  const lines = [`wetterdienst ${request.operation}`]
+  for (const { key, text } of forLibrary(request))
+    lines.push(`  ${`--${key.replace(/_/g, '-')}=`}${shellQuote(text)}`)
+  return lines.join(' \\\n')
+}
+
+// ------------------------------------------------------------------------------------------------------------------ Python
+
+/** A call that is written on one line where it fits and with an argument to a line where it does not */
+function call(head: string, args: string[], indent: string): string {
+  const oneLine = `${head}(${args.join(', ')})`
+  if (oneLine.length + indent.length <= 100)
+    return oneLine
+  return `${head}(\n${args.map(argument => `${indent}    ${argument},`).join('\n')}\n${indent})`
+}
+
+/** `("daily", "climate_summary", "temperature_air_mean_2m")` for `daily/climate_summary/temperature_air_mean_2m`; a dataset is a pair */
+function parameterTuple(parameter: string): string {
+  return `(${parameter.split('/').map(pythonString).join(', ')})`
+}
+
+/** The window of a `timestamp` as `start` and `end`: an interval has both, a date alone is the whole of what it names, which is the same date at both ends */
+function windowOf(timestamp: string): { start: string, end: string } {
+  const [start, end] = timestamp.split('/')
+  return { start: start!, end: end || start! }
+}
+
+function optionsOf(options: [string, unknown][]): string {
+  if (!options.length)
+    return ''
+  return call('Options', options.map(([name, value]) => `${name}=${pythonValue(value)}`), '')
+}
+
+/** The Python of the library for the request: what is imported, the request, the stations or the point, and what is read from them */
+export function pythonOf(request: DataRequest): string {
+  const { request: given, options } = typedParams(request)
+  if (request.operation === 'kostra') {
+    const args = ['latitude', 'longitude', 'version', 'duration', 'return_period']
+      .filter(key => given.has(key))
+      .map(key => `${key}=${pythonValue(given.get(key))}`)
+    return [
+      'from wetterdienst.provider.dwd.kostra import DwdKostraRequest',
+      '',
+      `request = ${call('DwdKostraRequest', args, '')}`,
+      'print(request.query().to_dict())',
+    ].join('\n')
+  }
+
+  for (const key of ['provider', 'network', 'parameters']) {
+    if (!given.has(key))
+      throw new Error(`The request has no ${key}`)
+  }
+  const requestArguments: string[] = []
+  if (given.has('parameters'))
+    requestArguments.push(`parameters=[${(given.get('parameters') as string[]).map(parameterTuple).join(', ')}]`)
+  if (given.has('timestamp')) {
+    const { start, end } = windowOf(given.get('timestamp') as string)
+    requestArguments.push(`start=${pythonString(start)}`, `end=${pythonString(end)}`)
+  }
+  if (given.has('periods'))
+    requestArguments.push(`periods=${pythonValue(given.get('periods'))}`)
+  if (given.has('lead_time'))
+    requestArguments.push(`lead_time=${pythonString(given.get('lead_time') as string)}`)
+  if (given.has('issue'))
+    requestArguments.push(`issue=${pythonString(given.get('issue') as string)}`)
+  const optionsCall = optionsOf(options)
+  if (optionsCall)
+    requestArguments.push(`options=${optionsCall}`)
+
+  const imports = `from wetterdienst import ${optionsCall ? 'Options, ' : ''}Wetterdienst`
+  const resolve = `Wetterdienst.resolve(${pythonString(String(given.get('provider')))}, ${pythonString(String(given.get('network')))})`
+  const lines = [imports, '', `request = ${resolve}(\n${requestArguments.map(argument => `    ${argument.split('\n').join('\n    ')},`).join('\n')}\n)`]
+
+  if (request.operation === 'values' || request.operation === 'history') {
+    const ids = (given.get('stations') as string[] | undefined) ?? []
+    lines.push(`stations = request.filter_by_station_id(station_id=(${ids.map(pythonString).join(', ')}${ids.length === 1 ? ',' : ''}))`)
+    if (request.operation === 'values') {
+      lines.push('result = stations.values().all()', 'print(result.df)')
+    }
+    else {
+      const sections = given.get('sections') as string[] | undefined
+      lines.push('for history in stations.history().query():', `    print(history.to_json(${sections ? `sections={${sections.map(pythonString).join(', ')}}` : ''}))`)
+    }
+    return lines.join('\n')
+  }
+
+  // an estimate for a point, or for the place of a station
+  const elevation = given.has('elevation') ? `, elevation=${pythonValue(given.get('elevation'))}` : ''
+  if (given.has('station'))
+    lines.push(`result = request.${request.operation}_by_station_id(station_id=${pythonString(given.get('station') as string)}${elevation})`)
+  else
+    lines.push(`result = request.${request.operation}(latlon=(${pythonValue(given.get('latitude'))}, ${pythonValue(given.get('longitude'))})${elevation})`)
+  lines.push('print(result.df)')
+  return lines.join('\n')
+}
+
+// ------------------------------------------------------------------------------------------------------------------ all of them
+
+/** The four ways to the request, for an app served at `origin` (`https://wetterdienst.eobs.org`) */
+export function snippetsOf(request: DataRequest, origin: string): Snippets {
+  return {
+    url: urlOf(request, origin),
+    curl: curlOf(request, origin),
+    python: pythonOf(request),
+    cli: cliOf(request),
+  }
+}
+
+/** The extra of the library a request needs (`interpolate` has scipy, shapely and utm in `interpolation`), or null */
+export function extraOf(operation: DataOperation): string | null {
+  return operation === 'interpolate' ? 'interpolation' : null
+}
