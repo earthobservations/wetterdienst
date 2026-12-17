@@ -1,6 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, nextTick, ref } from 'vue'
 import { ShareView } from '#components'
 import { provideShareAddition } from '~/composables/useShareView'
 
@@ -190,7 +190,7 @@ describe('where the device has a share sheet', () => {
 
 describe('a tool with a picture', () => {
   /** The tool whose picture is on the screen, or not yet (`drawn`) */
-  const drawn = { value: true }
+  const drawn = ref(true)
   const Tool = defineComponent({
     setup() {
       provideShareAddition({ imageShown: () => drawn.value })
@@ -252,11 +252,16 @@ describe('a tool with a picture', () => {
     await vi.waitFor(() => expect(writes).toEqual([`${origin()}/warnings.svg?lat=53.5500&lon=9.9900`]))
   })
 
-  it('follows the address as the tool writes it, and the picture as the tool draws it', async () => {
+  it('follows the address as the tool writes it, and offers the picture when the tool draws it', async () => {
     drawn.value = false
     const wrapper = await mountWithTool('/stripes')
     await useRouter().replace({ query: { station: '00433' } })
     expect((await openMenu(wrapper)).map(item => item.textContent?.trim())).toEqual(['Copy link'])
+    // the picture comes: the same control, now with the picture of the address as it is
+    drawn.value = true
+    await vi.waitFor(() => expect(menuItems().map(item => item.textContent?.trim())).toEqual(['Copy link', 'Copy image address']))
+    menuItems()[1]!.click()
+    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/stripes.svg?station=00433`]))
   })
 })
 

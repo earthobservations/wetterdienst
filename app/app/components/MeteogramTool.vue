@@ -64,7 +64,8 @@ const pending = ref(false)
 const failure = ref<RequestError | null>(null)
 // the Share control offers the address of the forecast's picture (`/meteogram.svg`, GH-4786) once the forecast is on the screen: for a station whose forecast is not there (or failed) it
 // would answer an error picture
-provideShareAddition({ imageShown: () => Boolean(selectedStation.value) && values.value.length > 0 && !pending.value && !failure.value })
+// the forecast on the screen is the address's: a link to another station (the header's search) is not shown until that station's forecast is
+provideShareAddition({ imageShown: () => Boolean(selectedStation.value) && route.query.station === selectedStation.value?.station_id && values.value.length > 0 && !pending.value && !failure.value })
 const error = computed(() => failure.value ? describeRequestError(failure.value, t) : null)
 
 // '' = latest (auto), iso string = a specific run

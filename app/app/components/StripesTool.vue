@@ -185,9 +185,6 @@ const tableRows = computed(() => stripesTableYears(stripeRows.value).map(year =>
 ]))
 // the stripes could not be drawn: the chart says so itself, with its Retry, and the table and the image are not offered
 const plotFailed = computed(() => chart.value?.renderFailed ?? false)
-// the Share control offers the address of the stripes' picture (`/stripes.svg`, GH-4786) once there are stripes on the screen: for a station that is chosen and not drawn (or has no record
-// the stripes can be made of) it would answer an error picture
-provideShareAddition({ imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) })
 // the options the page offers, as the chart draws them
 const display = computed<StripesDisplay>(() => ({
   showTitle: showTitle.value,
@@ -210,6 +207,15 @@ const fetchMirrorNote = ref('')
 // (GH-3980). A unit changed in the settings fetches this again, so that no selection the user has not confirmed is drawn
 interface ShownStripes { station: string, startYear: number | null, endYear: number | null }
 let shown: ShownStripes | null = null
+// the same, as a state the Share control reads: the stripes on the screen are the form's only while the station and the years are those they were fetched for
+const shownState = ref<ShownStripes | null>(null)
+// the Share control offers the address of the stripes' picture (`/stripes.svg`, GH-4786) once there are stripes on the screen: for a station that is chosen and not drawn (or has no record
+// the stripes can be made of) it would answer an error picture
+provideShareAddition({
+  imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) && shownState.value !== null
+    && selectedStation.value?.station_id === shownState.value.station
+    && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null),
+})
 // the unit changed while a fetch was under way: fetched again once it ends
 let refetchShownAfter = false
 
@@ -257,6 +263,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
     hasPlot.value = true
     lastFetchedData.value = response
     shown = asked
+    shownState.value = asked
   }
   catch (error) {
     if (started !== fetchesStarted)
@@ -336,6 +343,7 @@ function clearStripes() {
   hasPlot.value = false
   lastFetchedData.value = null
   shown = null
+  shownState.value = null
   refetchShownAfter = false
   // a fetch still under way shows nothing, and its failure is not told
   fetchesStarted++
