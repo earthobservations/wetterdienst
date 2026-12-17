@@ -25,7 +25,7 @@ from wetterdienst.metadata.parameter_table import (
 SUMMARIZED = (
     (
         "a code of the weather or of a phenomenon, of precipitation or fog",
-        r"^(weather$|weather_(last_6h|past|secondary_past|significant)|precipitation_(form|index|type_flags)|visibility_index)",
+        r"^(weather_(last_6h|significant)|precipitation_(form|index|type_flags)|visibility_index)",
         "heterogeneous",
     ),
     (
@@ -61,6 +61,10 @@ LEFT_OUT = (
     (
         "a direction, which a provider nulls in a calm, so that a summary takes the next station's bearing",
         r"^wind_direction",
+    ),
+    (
+        "a code written only where something was reported, so that a null is nothing to report",
+        r"^weather(_past|_secondary_past)?$",
     ),
     ("a class given for regions that have no position, which no station is nearest to", r"^pollen_load_"),
     ("a road station's condition", r"^(road_surface_condition|water_film_thickness)"),
@@ -143,7 +147,7 @@ def test_the_radius_of_a_summarized_name_follows_the_class_of_the_table() -> Non
     from wetterdienst.options import Options  # noqa: PLC0415
 
     options = Options()
-    for name in ("precipitation_form", "weather", "count_weather_type_fog"):
+    for name in ("precipitation_form", "weather_significant", "count_weather_type_fog"):
         assert PARAMETERS[name].correlation == "heterogeneous"
         assert options.geo_station_distance_for(name, "hourly") == 20.0
     for name in ("phenology_flowering_beginning", "count_days_frost", "uv_index_max"):

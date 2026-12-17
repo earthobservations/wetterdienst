@@ -238,10 +238,10 @@ station, which `summarize` returns as the station reports it, rounded as `values
 never averaged:
 
 - **Categories and codes of the weather**: `precipitation_form`, `precipitation_index`,
-  `precipitation_type_flags`, `weather`, `weather_past`, `weather_significant*` (the MOSMIX codes),
-  `visibility_index` and `soil_state_index`. The weather codes and those of precipitation and
-  visibility reach as far as precipitation does (the heterogeneous distance, scaled by the
-  resolution), `soil_state_index` as far as a temperature.
+  `precipitation_type_flags`, `weather_significant*` and `weather_last_6h` (the forecast codes),
+  `visibility_index` and `soil_state_index`. The codes of weather, precipitation and visibility reach as
+  far as precipitation does (the heterogeneous distance, scaled by the resolution), `soil_state_index`
+  as far as a temperature.
 - **Counts**: `count_days_*` (frost days, days of rain of at least 1 mm, ...), `count_weather_type_*` and
   `count_hours_cooling_degree`: the station's own count of the period.
 - **Dates of phenology**: `phenology_*`, DWD's `Jultag` as it is given, with the caveats of
@@ -264,8 +264,10 @@ however near that station is:
 - wind directions (`wind_direction*`): a blend of 350° and 10° gives south, so no interpolation, and a
   provider nulls the direction of a calm, which a summary would read as "take the next station's" and
   answer with a bearing from a station further out;
-- events a source writes only where they happened (`weather_type_*`, the `count_days_multiday_*` of
-  NOAA GHCN), where a null is "none here" and a summary would read it as "take the next station's";
+- events and codes a source writes only where they happened or where something was reported
+  (`weather_type_*`, the `count_days_multiday_*` of NOAA GHCN, the observed `weather`, `weather_past`
+  and `weather_secondary_past`), where a null is "none here" and a summary would read it as "take the
+  next station's";
 - the classes of pollen load (`pollen_load_*`), which are given for regions that have no position,
   so no station is nearest to a point;
 - values computed from the station's position or kept for the record (`sun_zenith_angle`,

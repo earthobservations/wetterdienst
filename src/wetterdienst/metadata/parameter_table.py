@@ -80,9 +80,9 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 # taken is one station's reading as the source gives it, rounded as ``values`` rounds it, never an average, so a
 # quantity that has no value between two stations may have one at the nearest:
 #
-# - a category (``precipitation_form``, the weather codes, ``soil_state_index``, ``visibility_index``) is taken as the
-#   station reports it. The weather codes, and those of precipitation and visibility, are "heterogeneous", as
-#   precipitation is.
+# - a category (``precipitation_form``, the forecast codes ``weather_significant*``, ``soil_state_index``,
+#   ``visibility_index``) is taken as the station reports it. The codes of weather, precipitation and visibility are
+#   "heterogeneous", as precipitation is.
 # - a count (``count_days_*``, ``count_weather_type_*``, ``count_hours_*``) is the station's own count of the period.
 # - a date of phenology (``phenology_*``) is the station's DWD ``Jultag`` as it is given, with the caveats of
 #   ``docs/data/provider/dwd/phenology/index.md``; nothing is converted or rounded to a day of the year. A summary has
@@ -102,6 +102,9 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 #   ``thawing_thickness_*``), and an event that a source records only where it happened (``weather_type_*``, the
 #   ``count_days_multiday_*`` of NOAA GHCN, which has no row for a day without it): a null is "none here", which a
 #   summary reads as "no value, take the next station's" and answers with a station that had one.
+# - the weather codes an observation writes only where something was reported (``weather``, ``weather_past``,
+#   ``weather_secondary_past``: DWD's WW is -1 for "nothing to report", a null, in 60 to 70 % of the hours, and a
+#   synoptic report has no past weather in a dry window): a summary would answer from a station further out.
 # - a wind direction (``wind_direction*``): a blend of 350 and 10 degrees gives south, which is why interpolation
 #   refuses it, but a provider nulls the direction of a calm (DWD's 990, `raw:0` and the like), "no direction here",
 #   which a summary reads as "no value, take the next station's" and answers with a bearing from a station further out.
@@ -4232,7 +4235,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Coded present weather at the time of observation.",
         aggregation="code",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_last_6h",
@@ -4248,7 +4250,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "station, 10 to 19 for an automatic one), over the 6 hours before the reports of 00, 06, 12 and 18 UTC "
         "and the 3 hours before those of 03, 09, 15 and 21 UTC.",
         aggregation="code",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_secondary_past",
@@ -4257,7 +4258,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "coded as `weather_past` is), over the same hours: the 6 hours before the reports of 00, 06, 12 and 18 "
         "UTC and the 3 hours before those of 03, 09, 15 and 21 UTC.",
         aggregation="code",
-        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_significant",

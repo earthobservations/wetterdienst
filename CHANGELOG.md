@@ -20,8 +20,9 @@ Types of changes:
 
 - `summarize` has a list of parameters of its own, wider than `interpolate`'s: it takes the
   nearest station's value and blends nothing, so it now answers a category (`precipitation_form`,
-  the weather codes), a count (`count_days_*`) and a phenology date, which it used to leave out
-  like `interpolate`. A `summarize` of a whole dataset (`daily/kl`) returns rows for these too.
+  the forecast weather codes), a count (`count_days_*`) and a phenology date, which it used to
+  leave out like `interpolate`. A `summarize` of a whole dataset (`daily/kl`) returns rows for
+  these too.
   What neither covers (a river's stage, a station's own error, a cloud layer) is still told by
   `parameter-not-estimated`, which an `interpolate` words with a hint to `summarize` where it
   answers. A radius set for such a parameter in `geo_station_distance` is read, not warned about
