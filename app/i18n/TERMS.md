@@ -710,3 +710,18 @@ The key is a glossary key (a family is named by its stem, `...` standing for the
 | `nl` | `pressure_vapor`, `pressure_vapor_mean` | `Dampdruk` | `Dampspanning`, the term of KNMI | low |
 | `da` | `temperature_air_mean_2m`, `temperature_air_mean_minmax_2m` | `Middellufttemperatur` next to `Gennemsnitlig` in 40 labels | one word for "mean" (`Gennemsnitlig`; `Middelvandføring` is a hydrology term and stays) | medium |
 | `da` | `weather_type_blowing_spray`, `annual_autumn_crocus`, `urban_*` | `fygende havskum` (sea foam), `Høst-tidløs`, `Byens nedbør` | `fygende søsprøjt`, `Høsttidløs`, `Nedbør i byområder` | low |
+
+## Review status of the comparison (GH-4826)
+
+The `compare.*` keys, `seo.pages.compare` and the About-less page text of `/compare` were written for the first version of the comparison page by a language
+model (Claude) in all ten languages besides `en`, `de` included, and read by no person; the long method text exists in `de` and `en` only (`i18n/compare/`), as
+the other long texts of the methods do. The terms follow the table above (Station, Statioun, Estación, ...); the page avoids "period" and "date range" and says
+"years" (`Jahre`, `Johren`, `Années`) where it asks for two. What a native reader should look at first:
+
+| Locale | Key | Now | Suggestion | Sure |
+| --- | --- | --- | --- | --- |
+| `lb` | `compare.*` | the whole group, with the n-rule applied by hand; `Monatswäerter` for "monthly values", `Sonnestonnen` for the sunshine duration | Luxembourgish words for these (the LOD has no `Monatswäert`) | low |
+| `de-hh` | `compare.*` | the whole group; `Maandweerten`, `Sünnschien-Duer`, `Nedderslag` | Low German words | low |
+| `pl`, `cs` | `compare.honesty.lacked`, `compare.row.*` | the dative of the letter (`Stronie A brakuje`, `Straně A chybějí`) and "by" with a size (`o 0,4 K wyższe`) | a native phrasing | low |
+| `fr`, `es`, `it`, `nl`, `da` | `compare.measure.*` | `Jours d'été`, `Días de verano`, `Giorni estivi`, `Zomerse dagen`, `Sommerdage` for DWD's summer days (25 °C) | the weather service's own term where it has one | medium |
+

@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 import polars as pl
 
 from wetterdienst.provider.eaufrance.hubeau import api as hubeau_api
+from wetterdienst.provider.imgw.meteorology import api as imgw_meteorology_api
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -42,9 +43,9 @@ Bbox = tuple[float, float, float, float]
 
 # (south, north, west, east) in degrees, generous: the rule catches a station in another country, not a station near
 # the border. A provider is left out where its catalogue is not one country's: the global lists (MOSMIX, DMO, SYNOP,
-# GHCN, POI), the NWS with its Pacific and Caribbean territories. Hubeau has overseas departments, so its country is
-# several boxes (GH-3468), the very boxes its reader swaps a misplaced position by: a station is in the country when it
-# is in one of them
+# GHCN, POI), the NWS with its Pacific and Caribbean territories and the three Pacific states it also serves. Hubeau
+# has overseas departments, so its country is several boxes (GH-3468), the very boxes its reader swaps a misplaced
+# position by: a station is in the country when it is in one of them
 COUNTRY_BBOX: dict[str, Bbox | tuple[Bbox, ...]] = {
     "chmi/observation": (48.5, 51.1, 12.0, 18.9),
     "dmi/observation": (54.0, 84.0, -75.0, 16.0),  # Denmark with Greenland
@@ -61,7 +62,7 @@ COUNTRY_BBOX: dict[str, Bbox | tuple[Bbox, ...]] = {
     "fmi/observation": (59.0, 70.2, 19.0, 32.0),
     "geosphere/observation": (46.3, 49.1, 9.4, 17.3),
     "imgw/hydrology": (49.0, 54.9, 14.1, 24.2),
-    "imgw/meteorology": (49.0, 54.9, 14.1, 24.2),
+    "imgw/meteorology": imgw_meteorology_api._POLAND,  # noqa: SLF001
     "ipma/observation": (30.0, 42.2, -31.5, -6.1),  # with Madeira and the Azores
     "lhmt/observation": (53.8, 56.5, 20.9, 26.9),
     "meteoswiss/observation": (45.7, 47.9, 5.9, 10.6),

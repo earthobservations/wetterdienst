@@ -75,7 +75,7 @@ export function usePlacesSearch(query: Ref<string>, options: { enabled?: MaybeRe
       if (answer.state === 'off')
         off.value = true
       // the text first, then the places: between the two a watcher that runs at once sees the places before as current, never new places as stale, which
-      // is what StationPicker's sync watcher of `placesAwaited` relies on (it must not take a text that had no places for one that awaited them) (GH-4775)
+      // is what the pickers' `awaiting` (greyed places of the text before are listed) relies on, as a place that is current is never told as awaited (GH-4775)
       answeredFor.value = text
       places.value = answer.state === 'off' ? [] : answer.places
       failed.value = false

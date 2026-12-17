@@ -90,7 +90,7 @@
 | {term}`cloud_cover_below_7km`                                    | nlm           | Cloud cover low and mid level clouds below 7000 m                                   | %     | >=0,<=100   |
 | {term}`cloud_cover_effective`                                    | neff          | Effective cloud cover                                                               | %     | >=0,<=100   |
 | {term}`cloud_cover_total`                                        | n             | Total cloud cover                                                                   | %     | >=0,<=100   |
-| {term}`error_absolute_pressure_air_site`                         | e_ppp         | Absolute error surface pressure                                                     | Pa    | -           |
+| {term}`error_absolute_pressure_air_sea_level`                    | e_ppp         | Absolute error surface pressure                                                     | Pa    | -           |
 | {term}`error_absolute_temperature_air_2m`                        | e_ttt         | Absolute error temperature 2m above surface                                         | K     | -           |
 | {term}`error_absolute_temperature_dew_point_2m`                  | e_td          | Absolute error dew point 2m above surface                                           | K     | -           |
 | {term}`error_absolute_wind_direction`                            | e_dd          | Absolute error wind direction                                                       | °     | -           |

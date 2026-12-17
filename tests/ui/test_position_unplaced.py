@@ -24,7 +24,8 @@ from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
 from tests.provider.station_catalogue_stubs import hubeau_request
-from wetterdienst.model.request import ANSWER_WINDOW, answer_cut_to_window
+from wetterdienst.metadata.parameter_table import PARAMETERS
+from wetterdienst.model.request import ANSWER_WINDOW, TimeseriesRequest, answer_cut_to_window
 from wetterdienst.provider.eaufrance.hubeau import HubeauRequest, api
 from wetterdienst.ui import restapi
 from wetterdienst.ui.cli import cli
@@ -88,6 +89,10 @@ NOT_TOLD = {*SELECTIONS, *COMMAND_LINE_ONLY} - TOLD
 def hubeau(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> HubeauRequest:  # noqa: ANN401
     """Serve the referential, and let every test be the process's first to tell a station without a position."""
     monkeypatch.setattr(api, "_reported_unplaced", set())
+    # the stubs are about the warnings of the walk, whatever it reads: let both estimates cover every parameter, as the
+    # water quantities these networks have are covered by neither (GH-4812)
+    for name in ("interpolatable_parameters", "summarizable_parameters"):
+        monkeypatch.setattr(TimeseriesRequest, name, frozenset(PARAMETERS))
     monkeypatch.chdir(tmp_path)
     begin_response()
     return hubeau_request(monkeypatch)

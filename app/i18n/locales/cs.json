@@ -312,7 +312,8 @@
       "map": "Mapa stanic Německé meteorologické služby: vyber stanici nebo libovolný bod a uvidíš její předpověď, klimatické pruhy a měření.",
       "radar": "Srážkový radar DWD nad Německem jako smyčka posledních dvou hodin s předpovědí na další dvě a bouřkovými buňkami navrchu.",
       "kostra": "Návrhové srážky (KOSTRA) DWD pro libovolný bod v Německu: kolik deště spadne za 5 minut až 7 dní a jak často, v tabulce i na křivkách, v mm nebo l/(s·ha).",
-      "query": "SQL nad meteorologickými daty mnoha poskytovatelů: pojmenuj v dotazu stanice, parametry a data a dotaz se spustí ve tvém prohlížeči nad řádky, které pošle server."
+      "query": "SQL nad meteorologickými daty mnoha poskytovatelů: pojmenuj v dotazu stanice, parametry a data a dotaz se spustí ve tvém prohlížeči nad řádky, které pošle server.",
+      "compare": "Porovnej vedle sebe dvě stanice nebo místa německé meteorologické služby: teplota, srážky, sluneční svit, mrazové a letní dny za roky, které mají obě."
     }
   },
   "values": {
@@ -1946,6 +1947,132 @@
         "caption": "Meteorologická observatoř na Hohenpeißenbergu v Bavorsku, jejíž pozorování začínají v roce 1781."
       }
     }
+  },
+  "compare": {
+    "title": "Porovnání",
+    "subtitle": "Dvě stanice nebo místa vedle sebe: klimatický přehled za roky, které mají obě.",
+    "navLabel": "Porovnání",
+    "sidesTitle": "Dvě stanice nebo místa",
+    "sideHeading": "Strana {letter}",
+    "pickerLabel": "Stanice nebo místo strany {letter}",
+    "swap": "Prohodit A a B",
+    "yearsTitle": "Roky",
+    "firstYear": "První rok",
+    "lastYear": "Poslední rok",
+    "yearsHint": "Alespoň {min} a nejvýše {max} let. Výchozí je klimatická norma 1991–2020.",
+    "yearsInvalid": "Zadej dva roky, které zahrnují {min} až {max} let, poslední ne později než letos.",
+    "reset": "Výchozí roky",
+    "emptyTitle": "Vyber dvě strany",
+    "empty": "Vyber stanici nebo místo pro stranu A a pro stranu B, abys je viděl vedle sebe.",
+    "needSecond": "Vyber i stranu {letter}.",
+    "noStationAtAll": "V okolí místa {place} nebyla nalezena žádná stanice s měsíčními hodnotami.",
+    "stationsFailed": "Stanice s měsíčními hodnotami se nepodařilo načíst.",
+    "unknownStation": "Stanice {id} nepatří mezi stanice DWD, které mají měsíční klimatický přehled i měsíční klimatické indexy (mrazové a letní dny), a nelze ji zde porovnat.",
+    "noStationNear": "Žádná stanice s měsíčními hodnotami není do {reach} km od místa {place}. Nejbližší, {station}, je {distance} daleko: vyber ji níže nebo jiné místo.",
+    "loading": "Porovnávám stanice …",
+    "loadFailed": "Porovnání se nepodařilo načíst",
+    "notRead": "DWD odpovídal příliš dlouho pro: {stations}. Zkus to znovu.",
+    "noValues": "{letter} ({station}) nemá v těchto letech měsíční hodnoty.",
+    "announceDone": "Porovnání načteno. Roky, které mají obě: {shared} z {years}.",
+    "announceNoFigures": "Porovnání načteno. Příliš málo společných let na číslo: {shared} z {years}.",
+    "resultTitle": "Klimatický přehled",
+    "viewLabel": "Zobrazení",
+    "view": {
+      "summary": "Přehled",
+      "table": "Tabulka"
+    },
+    "measure": {
+      "temperatureMean": "Teplota vzduchu",
+      "temperatureMax": "Denní maximum",
+      "temperatureMin": "Denní minimum",
+      "precipitation": "Srážky",
+      "sunshine": "Délka slunečního svitu",
+      "frostDays": "Mrazové dny",
+      "summerDays": "Letní dny"
+    },
+    "basis": {
+      "yearMean": "průměr roku",
+      "yearSum": "součet roku",
+      "monthMean": "průměr měsíce",
+      "monthSum": "součet měsíce"
+    },
+    "unit": {
+      "days": "dny"
+    },
+    "table": {
+      "caption": "Klimatický přehled stanic {a} a {b} za roky, které mají obě",
+      "measure": "Veličina",
+      "monthsCaption": "{measure}, {unit}: měsíce roku, průměr za roky, které mají obě",
+      "month": "Měsíc"
+    },
+    "row": {
+      "years": "Roky: {years}",
+      "tooFew": "Žádné číslo: společné roky {years}, potřeba je alespoň {min}.",
+      "noFigure": "Žádné číslo",
+      "higher": "{a} je o {size} vyšší než {b}",
+      "lower": "{a} je o {size} nižší než {b}",
+      "equal": "{a} a {b} jsou při této přesnosti stejné"
+    },
+    "chart": {
+      "label": "{measure}, {unit}: dvanáct měsíců, {a} a {b}. Hodnoty jsou v tabulce pod grafem.",
+      "none": "Žádné grafy: žádná veličina nemá dost společných let na číslo."
+    },
+    "honesty": {
+      "title": "Co se porovnává a co chybí",
+      "what": "Co se porovnává",
+      "over": "Za jaké roky",
+      "left": "Co bylo vynecháno",
+      "differs": "V čem se liší kromě počasí",
+      "heightUnknown": "nadmořská výška není uvedena",
+      "height": "{height} m n. m.",
+      "station": "{letter}: {name} (stanice {id}), {height}.",
+      "place": "{letter}: {place}, zastoupené stanicí {name} ({id}), {distance} daleko, {height}.",
+      "apart": "Obě stanice jsou od sebe {distance}.",
+      "heightMissing": "Výška jedné stanice není uvedena, výšky se proto nedají porovnat.",
+      "higher": "{higher} leží o {meters} m výše než {lower}.",
+      "lapse": "Jako hrubé pravidlo je vzduch na každých 100 m výšky asi o {rate} K chladnější, což by tu samo činilo asi {kelvin} K. Pravidlo je hrubé a neplatí při inverzích a v údolích; žádná hodnota se neupravuje.",
+      "overNone": "Roky {from}–{to}. Žádný rok, v němž by obě měly všech dvanáct měsíců.",
+      "rule": "Rok se počítá, jen když mají obě strany všech jeho dvanáct měsíců. Každá veličina se počítá zvlášť, a má-li méně let, řekne to její řádek. Číslo potřebuje alespoň {min} společných let.",
+      "lacked": "Straně {letter} chybějí měsíce v těchto letech: {years}.",
+      "andMore": "a {count} dalších",
+      "noFigure": "Příliš málo společných let na číslo (potřeba je {min}): {measures}.",
+      "outage": "DWD nedodal každý soubor nebo každou stanici, takže z toho důvodu mohou některé roky chybět. Je to výpadek, ne mezera v řadě: zkus to později.",
+      "differsText": "Stanice se liší výškou a okolím. Přesuny stanice a výměny přístrojů se nezkoumají: hodnoty jsou naměřené, nehomogenizované.",
+      "rounding": "Rozdíl se počítá z čísel před zaokrouhlením.",
+      "overYears": "Roky {from}–{to}. Roky, v nichž mají obě všech dvanáct měsíců: {shared} z {years}."
+    },
+    "method": {
+      "title": "Jak čísla vznikají",
+      "link": "Jak čísla vznikají, na stránce metod",
+      "sectionTitle": "Porovnání dvou stanic nebo míst"
+    },
+    "csv": {
+      "measure": "Veličina",
+      "unit": "Jednotka",
+      "scope": "Rok nebo měsíc",
+      "year": "Rok",
+      "years": "Společné roky"
+    },
+    "download": "Stáhnout jako CSV",
+    "copyLink": "Kopírovat odkaz",
+    "linkCopied": "Odkaz zkopírován",
+    "linkNotCopied": "Odkaz se nepodařilo zkopírovat",
+    "openInCompare": "Otevřít v Porovnání",
+    "compareWith": "Porovnat s jinou stanicí",
+    "creditNote": "Měsíční hodnoty jsou hodnoty DWD; čísla vytváří wetterdienst.",
+    "sameStation": "Obě strany jsou tatáž stanice. Vyber pro jednu z nich jinou stanici nebo místo.",
+    "placeClosest": "{place}: stanice {station}, {distance} daleko.",
+    "nearLabel": "Stanice s měsíčními hodnotami poblíž místa {place}",
+    "inUse": "Používá se",
+    "useStation": "Použít",
+    "useStationOf": "Použít {station} pro {place}",
+    "stationsPending": "Načítám stanice …",
+    "brief": {
+      "years": "Společné roky {from}–{to}: {shared} z {years}."
+    },
+    "details": "Podrobnosti",
+    "placeCloser": "{place}: stanice {station}, {distance} daleko. Bližší stanice {closer}, {closerDistance} daleko, má pro {from}–{to} příliš krátkou řadu teploty.",
+    "placeTooShort": "{place}: žádná stále měřící stanice do {reach} km nemá dost dlouhou řadu pro {from}–{to}. Použita je nejbližší, {station}, {distance} daleko; její řada je příliš krátká pro většinu čísel."
   },
   "getData": {
     "button": "Získat tato data",

@@ -33,6 +33,7 @@
 // how far it is; where none is within `PLACE_REACH_KM` it says so and picks none, never a far one. A page that finds the
 // stations near a place itself (`places`, the forecast) is handed the entry as a place instead (`update:place`).
 import type { PlaceMatch } from '#shared/utils/places'
+import type { HighlightMenu } from '~/composables/useReaderHighlight'
 import type { Point } from '~/utils/map-tool'
 import type { SavedPlace, SavedPlaceDraft } from '~/utils/saved-places'
 import type { StationPickerStation } from '~/utils/station'
@@ -232,31 +233,14 @@ const items = computed(() => headed.value
 
 // The first place is the one Enter takes (GH-4775): the rows of the text before are disabled while the answer of the text is awaited, so the menu's highlight (which it moves to the
 // first row that is not disabled at every key) is on the first station then, and nothing moves it up to the places that arrive. Where places come that can be chosen, the first is
-// highlighted by the key that does it (Home, answered by the search box of the menu), as in `PlaceField`.
-const menu = useTemplateRef<{ viewportRef?: HTMLElement | { $el: HTMLElement } | null }>('menu')
+// highlighted, however fast the text was typed, unless the reader has put the highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, as in `PlaceField`,
+// GH-4821). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
+const menu = useTemplateRef<HighlightMenu>('menu')
+const { highlightFirst } = useReaderHighlight(menu, { text: searchTerm, open, awaiting: () => placeItems.value.some(item => item.disabled) })
 const choosablePlaces = computed(() => placeItems.value.filter(item => !item.disabled).map(item => item.value).join('\n'))
-// only for places that come in place of the stale ones: for a text that had none the menu keeps its own highlight (none, until a key), as it always did
-let placesAwaited = false
-watch(() => placeItems.value.length ? placeItems.value.every(item => item.disabled) : null, (stale) => {
-  placesAwaited = stale === null ? false : stale || placesAwaited
-}, { flush: 'sync' })
-watch(choosablePlaces, async (now) => {
-  if (!now || !placesAwaited)
-    return
-  placesAwaited = false
-  await nextTick()
-  const viewport = menu.value?.viewportRef
-  const element = viewport && '$el' in viewport ? viewport.$el : viewport
-  const content = element?.closest('[data-slot="content"]')
-  // a reader who has arrowed on to a later station while the places were awaited keeps the highlight: the one the menu starts on, while the places are disabled, is the first
-  // station (the rows are told apart by their text, since a virtualised list has only the visible ones in the document and no index to count by)
-  const bare = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, '')
-  const highlighted = bare(content?.querySelector('[role="option"][data-highlighted]')?.textContent)
-  const first = bare(shownStations.value[0]?.label)
-  // a place's row is its name and its description, whole (a station that starts with the name of a place is no place)
-  if (highlighted && !placeItems.value.some(place => bare(`${place.label}${place.description}`) === highlighted) && highlighted !== first)
-    return
-  content?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+watch(choosablePlaces, (now) => {
+  if (now)
+    void highlightFirst()
 }, { flush: 'post' })
 
 // A virtualised list draws a heading (a label of the menu) as a bare element with `aria-setsize` and `aria-posinset`, which no role allows (axe: aria-allowed-attr, critical),

@@ -312,7 +312,8 @@
       "map": "Et kort over stationerne hos Tysklands vejrtjeneste: vælg en station eller et vilkårligt punkt og se dens udsigt, klimastriber og målinger.",
       "radar": "DWD's nedbørsradar over Tyskland som et loop af de seneste to timer med udsigten for de næste to og tordencellerne ovenpå.",
       "kostra": "DWD's dimensioneringsnedbør (KOSTRA) for ethvert punkt i Tyskland: hvor meget regn der falder på 5 minutter til 7 dage, og hvor ofte, som tabel og som kurver, i mm eller l/(s·ha).",
-      "query": "SQL på vejrdata fra mange udbydere: nævn stationer, parametre og datoer i en forespørgsel, så kører den i din browser på de rækker, serveren sender."
+      "query": "SQL på vejrdata fra mange udbydere: nævn stationer, parametre og datoer i en forespørgsel, så kører den i din browser på de rækker, serveren sender.",
+      "compare": "Sammenlign to stationer eller steder fra den tyske vejrtjeneste side om side: temperatur, nedbør, solskin, frost- og sommerdage over de år, begge har."
     }
   },
   "values": {
@@ -1946,6 +1947,132 @@
         "caption": "Det meteorologiske observatorium på Hohenpeißenberg i Bayern, hvis observationer begynder i 1781."
       }
     }
+  },
+  "compare": {
+    "title": "Sammenlign",
+    "subtitle": "To stationer eller steder side om side: et klimaoverblik over de år, begge har.",
+    "navLabel": "Sammenlign",
+    "sidesTitle": "To stationer eller steder",
+    "sideHeading": "Valg {letter}",
+    "pickerLabel": "Station eller sted for side {letter}",
+    "swap": "Byt A og B",
+    "yearsTitle": "År",
+    "firstYear": "Første år",
+    "lastYear": "Sidste år",
+    "yearsHint": "Mindst {min} og højst {max} år. Standard er klimanormalen 1991–2020.",
+    "yearsInvalid": "Skriv to år, der spænder over {min} til {max} år, det sidste ikke efter i år.",
+    "reset": "Standardår",
+    "emptyTitle": "Vælg to sider",
+    "empty": "Vælg en station eller et sted til side A og til side B for at se dem side om side.",
+    "needSecond": "Vælg også side {letter}.",
+    "noStationAtAll": "Der blev ikke fundet nogen station med månedsværdier nær {place}.",
+    "stationsFailed": "Stationerne med månedsværdier kunne ikke indlæses.",
+    "unknownStation": "Station {id} hører ikke til de DWD-stationer, der har både det månedlige klimaoverblik og de månedlige klimaindeks (frost- og sommerdage), og kan ikke sammenlignes her.",
+    "noStationNear": "Ingen station med månedsværdier ligger inden for {reach} km af {place}. Den nærmeste, {station}, ligger {distance} væk: vælg den nedenfor eller et andet sted.",
+    "loading": "Stationerne sammenlignes …",
+    "loadFailed": "Sammenligningen kunne ikke indlæses",
+    "notRead": "DWD brugte for lang tid på {stations}. Prøv igen.",
+    "noValues": "{letter} ({station}) har ingen månedsværdier i disse år.",
+    "announceDone": "Sammenligning indlæst. År, begge har: {shared} af {years}.",
+    "announceNoFigures": "Sammenligning indlæst. For få fælles år til et tal: {shared} af {years}.",
+    "resultTitle": "Klimaoverblik",
+    "viewLabel": "Visning",
+    "view": {
+      "summary": "Overblik",
+      "table": "Tabel"
+    },
+    "measure": {
+      "temperatureMean": "Luftens temperatur",
+      "temperatureMax": "Daglig maksimum",
+      "temperatureMin": "Daglig minimum",
+      "precipitation": "Nedbør",
+      "sunshine": "Solskinsvarighed",
+      "frostDays": "Frostdage",
+      "summerDays": "Sommerdage"
+    },
+    "basis": {
+      "yearMean": "gennemsnit for året",
+      "yearSum": "sum for året",
+      "monthMean": "gennemsnit for måneden",
+      "monthSum": "sum for måneden"
+    },
+    "unit": {
+      "days": "dage"
+    },
+    "table": {
+      "caption": "Klimaoverblik for {a} og {b} over de år, begge har",
+      "measure": "Størrelse",
+      "monthsCaption": "{measure}, {unit}: årets måneder, gennemsnit over de år, begge har",
+      "month": "Måned"
+    },
+    "row": {
+      "years": "År: {years}",
+      "tooFew": "Intet tal: fælles år {years}, mindst {min} er nødvendige.",
+      "noFigure": "Intet tal",
+      "higher": "{a} er {size} højere end {b}",
+      "lower": "{a} er {size} lavere end {b}",
+      "equal": "{a} og {b} er ens med denne nøjagtighed"
+    },
+    "chart": {
+      "label": "{measure}, {unit}: tolv måneder, {a} og {b}. Værdierne står i tabellen under diagrammet.",
+      "none": "Ingen diagrammer: ingen størrelse har nok fælles år til et tal."
+    },
+    "honesty": {
+      "title": "Hvad der sammenlignes, og hvad der mangler",
+      "what": "Hvad der sammenlignes",
+      "over": "Over hvad",
+      "left": "Hvad der er udeladt",
+      "differs": "Hvad der adskiller sig ud over vejret",
+      "heightUnknown": "højde ikke oplyst",
+      "height": "{height} m over havet",
+      "station": "{letter}: {name}, station {id}, {height}.",
+      "place": "{letter}: {place}, repræsenteret af stationen {name} ({id}), {distance} væk, {height}.",
+      "apart": "De to stationer ligger {distance} fra hinanden.",
+      "heightMissing": "Højden af en station er ikke oplyst, så højderne kan ikke sammenlignes.",
+      "higher": "{higher} ligger {meters} m højere end {lower}.",
+      "lapse": "Som tommelfingerregel er luften omkring {rate} K køligere for hver 100 m højde, hvilket alene ville give omkring {kelvin} K her. Reglen er grov og holder ikke ved inversioner og i dale; ingen værdi justeres.",
+      "overNone": "År {from}–{to}. Intet år, hvor begge har alle tolv måneder.",
+      "rule": "Et år tæller kun, hvis begge sider har alle dets tolv måneder. Hver størrelse tælles for sig, og har den færre år, siger dens række det. Et tal kræver mindst {min} fælles år.",
+      "lacked": "{letter} mangler måneder i disse år: {years}.",
+      "andMore": "og {count} flere",
+      "noFigure": "For få fælles år til et tal ({min} er nødvendige): {measures}.",
+      "outage": "DWD leverede ikke alle filer eller stationer, så nogle år kan mangle af den grund. Det er et udfald og ikke et hul i rækken: prøv igen senere.",
+      "differsText": "Stationerne adskiller sig i højde og omgivelser. Flytninger af en station og skift af instrumenter ses ikke på: værdierne er målt, ikke homogeniseret.",
+      "rounding": "Forskellen udregnes af tallene før afrunding.",
+      "overYears": "År {from}–{to}. År, hvor begge har alle tolv måneder: {shared} af {years}."
+    },
+    "method": {
+      "title": "Sådan laves tallene",
+      "link": "Sådan laves tallene, på siden om metoder",
+      "sectionTitle": "Sammenligning af to stationer eller steder"
+    },
+    "csv": {
+      "measure": "Størrelse",
+      "unit": "Enhed",
+      "scope": "År eller måned",
+      "year": "År",
+      "years": "Fælles år"
+    },
+    "download": "Download som CSV",
+    "copyLink": "Kopiér link",
+    "linkCopied": "Link kopieret",
+    "linkNotCopied": "Linket kunne ikke kopieres",
+    "openInCompare": "Åbn i Sammenlign",
+    "compareWith": "Sammenlign med en anden station",
+    "creditNote": "Månedsværdierne er DWD's egne; tallene laves af wetterdienst.",
+    "sameStation": "Begge sider er den samme station. Vælg en anden station eller et andet sted til den ene.",
+    "placeClosest": "{place}: station {station}, {distance} væk.",
+    "nearLabel": "Stationer med månedsværdier nær {place}",
+    "inUse": "I brug",
+    "useStation": "Brug",
+    "useStationOf": "Brug {station} for {place}",
+    "stationsPending": "Stationerne indlæses …",
+    "brief": {
+      "years": "Fælles år {from}–{to}: {shared} af {years}."
+    },
+    "details": "Detaljer",
+    "placeCloser": "{place}: station {station}, {distance} væk. Den nærmere station {closer}, {closerDistance} væk, har en for kort temperaturrække til {from}–{to}.",
+    "placeTooShort": "{place}: ingen station inden for {reach} km, der stadig måler, har en række, der er lang nok til {from}–{to}. Den nærmeste, {station}, {distance} væk, bruges; dens række er for kort til de fleste tal."
   },
   "getData": {
     "button": "Hent disse data",

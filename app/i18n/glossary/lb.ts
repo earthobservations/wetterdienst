@@ -283,7 +283,7 @@ export const parameters: Record<string, string> = {
   count_weather_type_storm_stormier_wind: 'Deeg mat schwéiere Stuerm',
   count_weather_type_storm_strong_wind: 'Deeg mat Stuerm',
   count_weather_type_thunder: 'Deeg mat Donnerwieder',
-  error_absolute_pressure_air_site: 'Loftdrock, absolute Feeler',
+  error_absolute_pressure_air_sea_level: 'Loftdrock (Mieresniveau), absolute Feeler',
   error_absolute_temperature_air_2m: 'Lofttemperatur, absolute Feeler',
   error_absolute_temperature_dew_point_2m: 'Dapunkt, absolute Feeler',
   error_absolute_wind_direction: 'Wandrichtung, absolute Feeler',
