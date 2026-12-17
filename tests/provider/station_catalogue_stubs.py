@@ -228,6 +228,8 @@ def _imgw_meteorology(monkeypatch: pytest.MonkeyPatch) -> pl.DataFrame:
         "1;249170080;Dzierżkowice;Opawa (112);2024;49 59 32;17 50 47;270\r\n"
         "2;249180010;Pszczyna;Pszczynka (2116);1954;49 59 44;18 55 09;270\r\n"
         "84;249190890;RADZIECHOWY ;Soła (2132);2008;49 38 55;19 09 20;395\r\n"
+        # as published on 2026-12-17: latitude and longitude the wrong way round (GH-4834), which the reader puts right
+        "93;249191050;Międzbrodzie Żywieckie;Soła (2132);;19 13 13;49 46 16;384\r\n"
         "516;252150270;BABIMOST;Gniła Obra (1568);2007;52 08 37;15 48 12;57\r\n"
         "539;252180290;Tuliszków ;Powa (18352);2005;52 04 04;18 16 07;111\r\n"
     )

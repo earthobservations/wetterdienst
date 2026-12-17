@@ -3224,7 +3224,7 @@ def overlay_options(base: Options, given: Mapping[str, Any]) -> Options:
     `Options.replace` is not used because it replaces a mapping wholesale, where the surfaces
     document a merge, and because it builds quietly: this goes through `options_from_mapping`, which
     gives the notices a build gives (`drop_nulls` ignored in the wide shape, a radius for a parameter
-    never interpolated), as an option given on the command line or in a query always has.
+    neither interpolated nor summarized), as an option given on the command line or in a query always has.
 
     Raises:
         ValidationError: Where an option is invalid, located by the option's name.
