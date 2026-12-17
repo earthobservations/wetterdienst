@@ -242,9 +242,7 @@ test.describe('the Forecast finds places', () => {
     await expect(listbox.getByRole('option', { name: /Bad Tölz/ }).first()).toBeVisible()
     // the count of the results, said politely a moment after the last key
     await expect(picker.getByTestId('station-picker-results')).toHaveText(/^\d+ results?/)
-    // the keys choose the first place: Home highlights it (where the text was typed over slowly, an earlier answer's places were replaced by these and the first is highlighted already,
-    // which an arrow key would move on from), and Enter takes it
-    await page.keyboard.press('Home')
+    // the keys choose the first place, which is highlighted however fast the text was typed (GH-4821: no Home is needed), and Enter takes it
     await expect(listbox.getByRole('option', { name: /^Bad Tölz.*Town/ }).first()).toHaveAttribute('data-highlighted', '')
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('place-stations').getByTestId('place-name')).toHaveText('Bad Tölz')
