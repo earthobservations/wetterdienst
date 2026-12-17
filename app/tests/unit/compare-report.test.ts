@@ -1,0 +1,219 @@
+import type { ReportContext, SideFacts } from '../../app/utils/compare-report'
+import { describe, expect, it } from 'vitest'
+import { COMPARE_MEASURES } from '../../app/utils/compare-measures'
+import { compareCsv, compareFilename, differenceUnit, distanceBetween, honestyLines, monthNames, monthRows, summaryRows } from '../../app/utils/compare-report'
+import { monthKey, overlapOf, rollUpAll } from '../../app/utils/compare-rollup'
+import en from '../../i18n/locales/en.json'
+
+// The sentences, cells and file of the comparison (GH-4826), with the English catalog as the translator
+
+function flat(object: Record<string, unknown>, prefix = ''): Record<string, string> {
+  return Object.fromEntries(Object.entries(object).flatMap(([key, value]) => value && typeof value === 'object' ? Object.entries(flat(value as Record<string, unknown>, `${prefix}${key}.`)) : [[`${prefix}${key}`, String(value)]]))
+}
+const CATALOG = flat(en as unknown as Record<string, unknown>)
+const t = (key: string, params: Record<string, unknown> = {}) => (CATALOG[key] ?? `<${key}>`).replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`))
+
+const WINDOW = { from: 1991, to: 2020 }
+
+function months(from: number, to: number, value: (month: number, year: number) => number, lacking: number[] = []) {
+  const map = new Map<number, number | null>()
+  for (let year = from; year <= to; year++) {
+    for (let month = 1; month <= 12; month++)
+      map.set(monthKey(year, month), lacking.includes(year) && month === 3 ? null : value(month, year))
+  }
+  return map
+}
+
+const MUNICH: SideFacts = { letter: 'A', id: '03379', name: 'München-Stadt', elevation: 515, latitude: 48.1632, longitude: 11.5429, place: null }
+const HAMBURG: SideFacts = { letter: 'B', id: '01975', name: 'Hamburg-Fuhlsbüttel', elevation: 11, latitude: 53.6332, longitude: 9.9881, place: null }
+
+function contextOf(options: { a?: SideFacts, b?: SideFacts, aFrom?: number, lackingB?: number[], outage?: boolean } = {}): ReportContext {
+  const a = options.a ?? MUNICH
+  const b = options.b ?? HAMBURG
+  // A is warmer by 1 K and wetter by 10 mm a month
+  const side = (first: number, offset: number, lacking: number[] = []) => ({
+    temperatureMean: months(first, 2020, () => 10 + offset, lacking),
+    precipitation: months(first, 2020, () => 50 + offset * 10, lacking),
+  })
+  const rollups = rollUpAll(side(options.aFrom ?? 1991, 1), side(1991, 0, options.lackingB), WINDOW)
+  return { sides: [a, b], period: WINDOW, rollups, overlap: overlapOf(rollups, WINDOW), units: { temperatureMean: '°C', precipitation: 'mm', frostDays: '-' }, outage: options.outage ?? false, language: 'en', t }
+}
+
+describe('the honesty block', () => {
+  it('names both stations with their heights and how far apart they are, and says what the years are', () => {
+    const lines = honestyLines(contextOf())
+    const text = lines.map(line => line.text)
+    expect(text).toContain('A: München-Stadt (station 03379), 515 m above sea level.')
+    expect(text).toContain('B: Hamburg-Fuhlsbüttel (station 01975), 11 m above sea level.')
+    expect(text.some(line => /^The two stations are 6\d\d km apart\.$/.test(line))).toBe(true)
+    // temperature is complete for both: 30 of 30 years
+    expect(text).toContain('Years 1991–2020. Years in which both have all twelve months: 30 of 30.')
+    expect(lines.filter(line => line.group === 'what')).toHaveLength(3)
+  })
+
+  it('says which side stands higher and, from 50 m, the rule of thumb, as a rule and not as a correction', () => {
+    const text = honestyLines(contextOf()).map(line => line.text)
+    expect(text).toContain('A stands 504 m higher than B.')
+    const lapse = text.find(line => line.startsWith('As a rule of thumb'))!
+    // 504 m is 5.04 hundreds of metres at 0.65 K: 3.3 K
+    expect(lapse).toContain('about 0.65 K cooler for every 100 m')
+    expect(lapse).toContain('about 3.3 K here')
+    expect(lapse).toContain('no value is adjusted')
+    const low = honestyLines(contextOf({ b: { ...HAMBURG, elevation: 480 } })).map(line => line.text)
+    expect(low).toContain('A stands 35 m higher than B.')
+    expect(low.some(line => line.startsWith('As a rule of thumb'))).toBe(false)
+  })
+
+  it('says that the heights cannot be compared where one is not given', () => {
+    const text = honestyLines(contextOf({ b: { ...HAMBURG, elevation: null } })).map(line => line.text)
+    expect(text).toContain('B: Hamburg-Fuhlsbüttel (station 01975), height not given.')
+    expect(text).toContain('The height of a station is not given, so the heights cannot be compared.')
+  })
+
+  it('names the station that stands for a place, how far it is and how high', () => {
+    const text = honestyLines(contextOf({ a: { ...MUNICH, place: { name: 'München', distanceKm: 3.2 } } })).map(line => line.text)
+    expect(text).toContain('A: München, represented by the station München-Stadt (03379), 3.2 km away, 515 m above sea level.')
+  })
+
+  it('lists the years a side lacks months in, a few of them and how many more', () => {
+    const lacking = Array.from({ length: 10 }, (_, index) => 1992 + index)
+    const text = honestyLines(contextOf({ lackingB: lacking })).map(line => line.text)
+    expect(text).toContain('B lacks months in these years: 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999 and 2 more.')
+    expect(text).toContain('Years 1991–2020. Years in which both have all twelve months: 20 of 30.')
+  })
+
+  it('tells an outage apart from a gap, only where the answer says so', () => {
+    expect(honestyLines(contextOf({ outage: true })).some(line => line.text.includes('This is an outage and no gap in the record'))).toBe(true)
+    expect(honestyLines(contextOf()).some(line => line.text.includes('outage'))).toBe(false)
+  })
+
+  it('always says the rule of the years and what the stations differ in besides the weather', () => {
+    const lines = honestyLines(contextOf())
+    expect(lines.map(line => line.text)).toContain('A year counts only if both sides have all twelve of its months. Each measure is counted on its own, and where it has fewer years its row says so. A figure needs at least 20 shared years.')
+    expect(lines.filter(line => line.group === 'differs').map(line => line.text).join(' ')).toContain('not homogenised')
+  })
+
+  it('says that there is no year both have, and that no figure was made of too few', () => {
+    const none = honestyLines(contextOf({ aFrom: 2019 }))
+    expect(none.map(line => line.text).some(line => line.startsWith('Too few shared years for a figure (20 are needed): '))).toBe(true)
+  })
+})
+
+describe('the rows of the summary', () => {
+  it('writes the figures of A and B and the signed difference, kelvin for a temperature', () => {
+    const rows = summaryRows(contextOf())
+    const temperature = rows.find(row => row.measure === 'temperatureMean')!
+    expect(temperature).toMatchObject({ a: '11.0', b: '10.0', difference: '+1.0', unit: '°C', differenceUnit: 'K', years: 30, fewerThanHeading: false, note: null })
+    expect(temperature.differenceSpeech).toBe('A is 1.0 K higher than B')
+    const rain = rows.find(row => row.measure === 'precipitation')!
+    // 12 months of 60 and of 50 mm
+    expect(rain).toMatchObject({ a: '720', b: '600', difference: '+120', unit: 'mm', differenceUnit: 'mm' })
+  })
+
+  it('has the sign of a fall as the language\'s minus, and words for a difference that is none at the digits shown', () => {
+    const swapped = contextOf({ a: HAMBURG, b: MUNICH })
+    const rows = summaryRows({ ...swapped, rollups: rollUpAll({ temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50.01) }, { temperatureMean: months(1991, 2020, () => 11), precipitation: months(1991, 2020, () => 50) }, WINDOW) })
+    expect(rows.find(row => row.measure === 'temperatureMean')!.difference).toBe('-1.0')
+    expect(rows.find(row => row.measure === 'temperatureMean')!.differenceSpeech).toBe('B is 1.0 K lower than A')
+    expect(rows.find(row => row.measure === 'precipitation')!.differenceSpeech).toBe('B and A are equal at this precision')
+  })
+
+  it('writes no number for a measure with too few shared years and says why, in the row', () => {
+    const rows = summaryRows(contextOf({ aFrom: 2005 }))
+    const temperature = rows.find(row => row.measure === 'temperatureMean')!
+    expect(temperature).toMatchObject({ a: null, b: null, difference: null, differenceSpeech: null, years: 16 })
+    expect(temperature.note).toBe('No figure: shared years 16, at least 20 are needed.')
+  })
+
+  it('says how many years a measure has where it has fewer than the heading, and nothing where it has as many', () => {
+    const context = contextOf({ lackingB: [2001, 2002] })
+    // temperature and rain both lack the two years here, so give the rain more
+    const rollups = rollUpAll(
+      { temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50) },
+      { temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50, [2001, 2002, 2003]) },
+      WINDOW,
+    )
+    const rows = summaryRows({ ...context, rollups, overlap: overlapOf(rollups, WINDOW) })
+    expect(rows.find(row => row.measure === 'temperatureMean')).toMatchObject({ years: 30, fewerThanHeading: false, note: null })
+    expect(rows.find(row => row.measure === 'precipitation')).toMatchObject({ years: 27, fewerThanHeading: true, note: 'Years: 27' })
+  })
+
+  it('has a row for each of the seven measures, in order, with days as the unit of a count', () => {
+    const rows = summaryRows(contextOf())
+    expect(rows.map(row => row.measure)).toEqual(COMPARE_MEASURES.map(measure => measure.id))
+    expect(rows.find(row => row.measure === 'frostDays')!.unit).toBe('days')
+  })
+
+  it('writes the numbers in the language\'s way', () => {
+    const rows = summaryRows({ ...contextOf(), language: 'de' })
+    expect(rows.find(row => row.measure === 'temperatureMean')!.a).toBe('11,0')
+  })
+
+  it('calls the unit of a difference of temperatures kelvin and no other unit anything else', () => {
+    expect(differenceUnit(COMPARE_MEASURES[0]!, '°C')).toBe('K')
+    expect(differenceUnit(COMPARE_MEASURES[3]!, 'mm')).toBe('mm')
+  })
+})
+
+describe('the months', () => {
+  it('names the twelve months in the language, January first', () => {
+    expect(monthNames('en', 'long')[0]).toBe('January')
+    expect(monthNames('de', 'long')[2]).toBe('März')
+    expect(monthNames('en', 'narrow')).toHaveLength(12)
+  })
+
+  it('has a row for each month with A, B and the difference at one decimal', () => {
+    const rollup = contextOf().rollups.find(entry => entry.measure === 'temperatureMean')!
+    const rows = monthRows(rollup, 'en', '–')
+    expect(rows).toHaveLength(12)
+    expect(rows[0]).toEqual(['January', '11.0', '10.0', '+1.0'])
+  })
+
+  it('has a dash for a month with no figure', () => {
+    const rollup = contextOf({ aFrom: 2005 }).rollups.find(entry => entry.measure === 'temperatureMean')!
+    expect(monthRows(rollup, 'en', '–')[0]).toEqual(['January', '–', '–', '–'])
+  })
+})
+
+describe('the distance between the stations', () => {
+  it('is the great-circle distance, and none where a position is missing', () => {
+    expect(distanceBetween(MUNICH, HAMBURG)).toBeGreaterThan(600)
+    expect(distanceBetween(MUNICH, HAMBURG)).toBeLessThan(640)
+    expect(distanceBetween(MUNICH, { ...HAMBURG, latitude: null })).toBeNull()
+  })
+})
+
+describe('the file', () => {
+  const context = contextOf()
+  const comments = ['Compare', ...honestyLines(context).map(line => line.text), 'Source: Deutscher Wetterdienst']
+  const csv = compareCsv(context, comments)
+  const lines = csv.replace('﻿', '').split('\n')
+
+  it('starts with a byte order mark and carries what was compared, over what and the credit as comment lines', () => {
+    expect(csv.startsWith('﻿')).toBe(true)
+    const header = lines.filter(line => line.startsWith('# '))
+    expect(header.join('\n')).toContain('# A: München-Stadt (station 03379), 515 m above sea level.')
+    expect(header.join('\n')).toContain('# Years 1991–2020. Years in which both have all twelve months: 30 of 30.')
+    expect(header.join('\n')).toContain('# Source: Deutscher Wetterdienst')
+    expect(header.every(line => !line.includes('\n'))).toBe(true)
+  })
+
+  it('has one table: the year and the twelve months of each measure, A, B and A - B, and the years they rest on', () => {
+    const table = lines.filter(line => !line.startsWith('# ') && line !== '')
+    expect(table[0]).toBe('Measure,Unit,Year or month,A,B,A - B,Shared years')
+    expect(table).toHaveLength(1 + 7 * 13)
+    expect(table[1]).toBe('"Air temperature, mean of the year",°C,Year,11,10,1,30')
+    expect(table[2]).toBe('"Air temperature, mean of the year",°C,January,11,10,1,30')
+    // plain numbers with a point whatever the language
+    expect(csv).not.toContain('11,0')
+  })
+
+  it('has empty cells for a measure with no figure, and says how many years it has', () => {
+    const short = compareCsv(contextOf({ aFrom: 2005 }), ['x'])
+    expect(short).toContain('"Air temperature, mean of the year",°C,Year,,,,16')
+  })
+
+  it('names the file by the stations and the years', () => {
+    expect(compareFilename([MUNICH, HAMBURG], WINDOW, 'csv')).toBe('compare_03379_01975_1991-2020.csv')
+  })
+})
