@@ -38,10 +38,11 @@ from wetterdienst.util.network import download_file, drop_cached_file, silence_t
 from wetterdienst.util.polars_util import read_fwf_from_df
 from wetterdienst.util.response_warnings import (
     UNREADABLE_TIMESTAMP,
+    UNREADABLE_TIMESTAMP_MESSAGE,
     SkipCause,
+    count_response_warning,
     note_skipped_download,
     note_source_fallback,
-    warn_response,
 )
 
 if TYPE_CHECKING:
@@ -238,31 +239,40 @@ def _restore_lost_signs(df: pl.DataFrame) -> pl.DataFrame:
 _GHCNH_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S"
 
 
-def _without_unreadable_timestamps(df: pl.DataFrame, station_id: str) -> pl.DataFrame:
+def _without_unreadable_timestamps(df: pl.DataFrame, station_id: str, url: str) -> pl.DataFrame:
     """Leave out the rows whose `DATE` is no time of day, and say so (GH-4859).
 
     The file of Tokyo (`JAI0000RJTD`, JMA's BUFR, read 2026-12-17) holds a row dated `2026-04-03T24:00:00` on the third
     of each month from April to December 2026 (9 of its 514,766 rows). `24` is no hour of a day that `%H` reads, and the
     row is not the midnight that ends the day either: the rows of `2026-04-03T23:00:00` and of `2026-04-04T00:00:00`
     stand on both sides of it with their own values (14.75, 15.35 degC), and the row between them reads 0.7 degC (the
-    other months' 8.7, 9.6, 10.8, 26.7, 22.6, 16.4 and 1.9 degC beside 15 to 25). Read as the next midnight
-    it would be a second reading of the instant, which `_one_report_per_hour` could take over the real one, so it is
-    left out. One row of a file must not fail every request of the station (`InvalidOperationError`, a 500), whatever
-    its window.
+    other months' 8.7, 9.6, 10.8, 26.7, 22.6, 16.4 and 1.9 degC beside 15 to 25). Read as the next midnight it would be
+    a second reading of the instant, which `_one_report_per_hour` could take over the real one, so it is left out. One
+    row of a file must not fail every request of the station (`InvalidOperationError`, a 500), whatever its window.
+
+    A file in which more than half of the rows are no time of day is not a file with a stray row but one whose date
+    format has changed, and is a `DownloadError`: an answer of no rows would read as a station without data. The count
+    is of the file, which is read whole whatever the window: the warning says so, and does not claim the answer lacks
+    them.
     """
     unreadable = pl.col("timestamp").str.to_datetime(_GHCNH_TIMESTAMP_FORMAT, time_zone="UTC", strict=False).is_null()
     left_out = df.filter(unreadable)
     if left_out.is_empty():
         return df
-    first = left_out.get_column("timestamp").head(3).to_list()
     count = left_out.height
-    warn_response(
-        log,
+    first = left_out.get_column("timestamp").head(3).to_list()
+    if count * 2 > df.height:
+        reason = (
+            f"{count} of its {df.height} rows are dated in a form that is no time of day "
+            f"({', '.join(repr(text) for text in first)}, ...): NOAA may have changed the format"
+        )
+        raise DownloadError(url, reason)
+    log.debug(f"The file of station {station_id} has rows whose date is no time of day: {first}")
+    count_response_warning(
         UNREADABLE_TIMESTAMP,
-        f"The file of station {station_id} has {count} {'row' if count == 1 else 'rows'} whose date is no time of day "
-        f"({', '.join(repr(text) for text in first)}{', ...' if count > len(first) else ''}): "
-        f"{'it is' if count == 1 else 'they are'} left out of the answer.",
-        stations=[station_id],
+        count,
+        UNREADABLE_TIMESTAMP_MESSAGE,
+        station=station_id,
     )
     return df.filter(~unreadable)
 
@@ -553,7 +563,7 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
                 "DATE": "timestamp",
             },
         )
-        df = _without_unreadable_timestamps(df, station_id)
+        df = _without_unreadable_timestamps(df, station_id, url)
         parameters = [parameter.name_original for parameter in dataset]
         # `<element>_Quality_Code` is what the source's own quality control made of the value, a code that Table 3 of
         # the documentation lists per source, and `<element>_Source_Code` is that source (ghcnh-source-list.pdf), which

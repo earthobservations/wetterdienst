@@ -10,6 +10,7 @@ import pytest
 
 from tests.provider.value_stubs import ghcnh_inventory, ghcnh_psv, serve
 from wetterdienst import Options, Settings
+from wetterdienst.exceptions import DownloadError
 from wetterdienst.provider.noaa.ghcn import NoaaGhcnRequest, api
 from wetterdienst.util.response_warnings import UNREADABLE_TIMESTAMP, begin_response, recorded_warnings
 
@@ -73,13 +74,13 @@ def test_a_row_at_hour_24_does_not_fail_the_request_and_is_not_taken_for_the_nex
     }
 
 
-def test_a_row_at_hour_24_is_told_once_with_its_station_and_its_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The answer has one warning that counts the rows and names the station and the dates as the file wrote them."""
+def test_a_row_at_hour_24_is_counted_in_one_warning_for_the_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The answer has one counted warning that gives the number of rows and names the station."""
     _read(monkeypatch, _TOKYO)
     (warning,) = [w for w in recorded_warnings() if w["code"] == UNREADABLE_TIMESTAMP]
     assert warning["stations"] == ["JAI0000RJTD"]
-    assert "1 row" in warning["message"]
-    assert "2026-04-03T24:00:00" in warning["message"]
+    assert warning["message"].startswith("1 rows of the files read have a date that is no time of day")
+    assert "JAI0000RJTD (1)" in warning["message"]
 
 
 def test_a_file_without_such_a_row_tells_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -89,9 +90,16 @@ def test_a_file_without_such_a_row_tells_nothing(monkeypatch: pytest.MonkeyPatch
 
 
 def test_text_that_is_no_date_is_left_out_too(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Not only `24`: a date that cannot be read at all is left out and counted, and the rest is read."""
-    rows = [*_TOKYO, ("not-a-date", {"temperature": "1.0"}), ("2026-04-03T25:00:00", {"temperature": "2.0"})]
+    """Not only `24`: a date that cannot be read at all is not read and counted, and the rest is read."""
+    rows = [*(_TOKYO * 20), ("not-a-date", {"temperature": "1.0"}), ("2026-04-03T25:00:00", {"temperature": "2.0"})]
     df = _read(monkeypatch, rows).df
     assert df.height == 4
     (warning,) = [w for w in recorded_warnings() if w["code"] == UNREADABLE_TIMESTAMP]
-    assert "3 rows" in warning["message"]
+    assert warning["message"].startswith("22 rows")
+
+
+def test_a_file_whose_dates_are_all_in_another_form_is_not_an_empty_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A format that NOAA changed is a failure, not a station without data (a stray row is the only one let go)."""
+    rows = [(f"{date}Z", row) for date, row in _TOKYO]
+    with pytest.raises(DownloadError, match="may have changed the format"):
+        _read(monkeypatch, rows)

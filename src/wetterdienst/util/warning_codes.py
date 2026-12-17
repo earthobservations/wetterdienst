@@ -286,12 +286,14 @@ WARNING_CODES: tuple[WarningCode, ...] = (
     WarningCode(
         "unreadable-timestamp",
         "source",
-        "Rows of a file were left out because the date they carry is no time of day, and the answer has no row for "
-        "them: the hourly file of `noaa/ghcn` for Tokyo (`JAI0000RJTD`) holds a row dated `T24:00:00` on the third of "
-        "each month of 2026, between the rows of 23:00 and of the next 00:00 and with values of neither. The message "
-        "gives how many rows, the first three dates as written, and the station.",
-        "Nothing: the readings of the hours around it are in the answer, and the row is not a reading of any of "
-        "them. If a file holds many of these, report it to the provider.",
+        "Rows of a file were not read because the date they carry is no time of day: the hourly file of `noaa/ghcn` "
+        "for Tokyo (`JAI0000RJTD`) holds a row dated `T24:00:00` on the third of each month from April to December "
+        "2026, between the rows of 23:00 and of the next 00:00 and with values of neither. The count is of the rows of "
+        "the files read, whatever the window and the parameters asked for, so the answer may hold every reading it "
+        "could. The message gives how many rows and names the first stations. " + _COUNTED,
+        "Nothing: the readings of the hours around the row are in the answer, and the row is no reading of any of "
+        "them. A file in which more than half of the rows are no time of day is not read at all (a 502): the "
+        "format has changed.",
         "`values`, `statistics`, `interpolate` and `summarize` of the hourly data of `noaa/ghcn`.",
     ),
     WarningCode(

@@ -128,9 +128,12 @@ WSFG of 0 below 31 km/h is not reported, and the direction beside it) read the s
 
 ## Rows whose date is no time of day
 
-A row of an hourly file whose `DATE` is no time of day is left out, and the answer carries one
-`unreadable-timestamp` warning with how many rows and the first dates as the file wrote them
-(GH-4859). The file of Tokyo (`JAI0000RJTD`, read 2026-12-17) has nine, `2026-04-03T24:00:00` to
+A row of an hourly file whose `DATE` is no time of day is not read, and the answer carries one
+`unreadable-timestamp` warning with how many rows of the files read there were, whatever the window
+(GH-4859). A file in which more than half of the rows are such is a 502 (`DownloadError`): its
+format has changed, and an answer of no rows would read as a station without data.
+
+The file of Tokyo (`JAI0000RJTD`, read 2026-12-17) has nine, `2026-04-03T24:00:00` to
 `2026-12-03T24:00:00`, on the third of each month. They are not the midnight that ends the day:
 the rows of 23:00 and of the next 00:00 stand on both sides of them with values of their own
 (14.75 and 15.35 degC on 3 April), and the row between reads 0.7 degC. Read as a second reading of
