@@ -33,6 +33,11 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `dwd/mosmix` `e_ppp` is `error_absolute_pressure_air_sea_level`, no longer
+  `error_absolute_pressure_air_site`: it is the error of `PPPP` (`pressure_air_sea_level`), the only
+  pressure MOSMIX has. The values are unchanged; the old name is refused with the new one named,
+  and the results carry the new name. Use the new name to request, filter and key the result
+  (GH-4772)
 - **Breaking**: `imgw/meteorology` lists Międzybrodzie Żywieckie (249191050) at its place, 49.77
   north and 19.22 east, where it was 19.22 north and 49.77 east, a point in Saudi Arabia: IMGW's
   `kody_stacji.csv` gives its latitude and longitude the wrong way round, so a search by place
@@ -46,6 +51,14 @@ Types of changes:
   asks for the days the window reaches back (`start=P<n>D`, 31 at most; no window: 31), so a
   request for the last day downloads one day, not 31. A window that ended before the 31 days is
   not downloaded and `parameter-without-rows` names the limit (GH-4844)
+- The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
+  `stations`, `values` and `statistics`, where it was a 400 from the place check.
+  `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or
+  infinite one does, in place of a plain `ValueError`: it is a `ValueError` still, so a caller
+  that catches that is unaffected, one that tests the exact type is not. A heterogeneous radius of
+  infinity at a resolution whose factor is 0 (or an option of 0 and a factor of infinity) is 0
+  and no longer `NaN`, which was read as unbounded: the answer is empty with
+  `no-station-within-distance`, where it was made from stations at any distance (GH-4809)
 - `interpolate` and `summarize` of parameters that the estimate does not cover ranked every
   station in reach and downloaded each of them before they answered empty. The answer, empty with
   its `parameter-not-estimated` warning, is now given before any station is listed, ranked or read

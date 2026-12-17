@@ -9,6 +9,7 @@ import re
 import polars as pl
 import pytest
 
+from wetterdienst import Options
 from wetterdienst.exceptions import NoInternetError
 from wetterdienst.provider.wsv.pegel import WsvPegelRequest
 from wetterdienst.provider.wsv.pegel.api import _SOURCE_UNIT_FACTORS
@@ -133,11 +134,76 @@ def test_wsv_flow_direction_is_a_bearing() -> None:
     the direction the current flows towards. It had been read as a magnetic quantity and declared as
     magnetic field strength in A/m.
     """
-    df = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all().values().all().df
+    # the core drops null rows and nulls a value outside 0 to 360, which would leave an empty frame that reads as a
+    # silence: both are kept here, so that a series that reads as null, or as numbers out of range, fails
+    options = Options(drop_nulls=False, plausibility="soft")
+    stations = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], options=options, **WINDOW).all()
+    # the listing still names the gauge that publishes `R` every 5 minutes: a renamed series or another interval is
+    # a failure, not a silence
+    assert not stations.df.is_empty()
+    df = stations.values().all().df
+    # one gauge publishes `R` (D1 HANSKALBSAND OBERFLAECHE, 71160198, on 2026-12-17) and the endpoint answers the last
+    # 10 days unless asked for more: a gauge that has been silent for 10 days (it was, since 2026-12-07) answers `[]`,
+    # which says nothing of the unit. `test_wsv_flow_direction_is_read_as_the_values_the_source_gives` holds the
+    # reading offline
+    if df.is_empty():
+        pytest.skip("the gauge that publishes a flow direction reported nothing in the last 10 days")
     series = df.get_column("value").drop_nulls()
     assert not series.is_empty()
     assert series.min() >= 0
     assert series.max() <= 360
+
+
+def test_wsv_flow_direction_is_read_as_the_values_the_source_gives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The direction of the current (`R`, unit `MGN`) is passed on as the bearing in degrees the source gives (GH-4835).
+
+    WSV confirmed `MGN` to mean degrees from magnetic north, 0 to 359, the direction the current flows towards. The
+    live gauge that publishes it (71160198, 5 minutes) gave 0.1 to 359.8 over 31 days (read 2026-12-17), so the values
+    are not rescaled. This holds that on the days the gauge is silent too, which the live test
+    `test_wsv_flow_direction_is_a_bearing` cannot.
+    """
+    from io import BytesIO  # noqa: PLC0415
+
+    from wetterdienst.provider.wsv.pegel import api  # noqa: PLC0415
+
+    listing = json.dumps(
+        [
+            {
+                "number": "71160198",
+                "shortname": "D1 HANSKALBSAND OBERFLAECHE",
+                "km": 1.0,
+                "latitude": 53.9,
+                "longitude": 8.9,
+                "water": {"shortname": "TEST"},
+                "timeseries": [
+                    {
+                        "shortname": "R",
+                        "longname": "RICHTUNGSTROM",
+                        "unit": "MGN",
+                        "equidistance": 5,
+                        "characteristicValues": [],
+                    },
+                ],
+            },
+        ],
+    ).encode()
+    measurements = [
+        {"timestamp": "2026-12-07T12:35:00+01:00", "value": 0.1},
+        {"timestamp": "2026-12-07T12:40:00+01:00", "value": 96.04},
+        {"timestamp": "2026-12-07T12:45:00+01:00", "value": 359.8},
+    ]
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        body = json.dumps(measurements).encode() if url.endswith("measurements.json") else listing
+        return File(url=url, content=BytesIO(body), status=200)
+
+    monkeypatch.setattr(api, "download_file", _download)
+
+    df = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all().values().all().df
+
+    assert df.sort("timestamp").get_column("value").to_list() == [0.1, 96.04, 359.8]
+    assert df.get_column("parameter").unique().to_list() == ["flow_direction"]
 
 
 @pytest.mark.remote

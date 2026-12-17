@@ -53,6 +53,17 @@ flagged `suspect:range`, the value kept, as every forecast value outside the ran
 the wind that MOSMIX-L writes below 0 now and then (`RSunD` to -10 %, `N05` to -8 %, `wwS` -1 %, `FF` -0.51 m/s) are not
 named by the floor and are held to the range, 0 at the low end: `suspect:range`. `E_DD`, a signed error, has no bound.
 
+## The error of the pressure, `E_PPP`
+
+`E_PPP` is `error_absolute_pressure_air_sea_level`, the error of `PPPP`, `pressure_air_sea_level`. DWD's
+[element definition](https://opendata.dwd.de/weather/lib/MetElementDefinition.xml) calls `PPPP` "Surface pressure,
+reduced" and `E_PPP` "Absolute error surface pressure", without the word reduced. The name rests on the pairing: every
+other `E_` element is the error of its namesake (`E_TTT` of `TTT`, `E_Td` of `Td`, `E_FF` of `FF`, `E_DD` of `DD`), and
+`PPPP` is the only pressure MOSMIX forecasts (`QNH`, the other reduced pressure of the definition, is not an element of
+MOSMIX). DWD does not say in a sentence that `E_PPP` is the error of `PPPP`, so the element table's text stays the
+description of the parameter. The parameter was called `error_absolute_pressure_air_site` before, which named the
+pressure at the station; MOSMIX has none, and the old name is refused with the new one named.
+
 ## The 24 hours of `TM`
 
 `temperature_air_mean_2m_last_24h` (`TM`, MOSMIX-L only) is "Mean temperature during the last 24 hours" in DWD's

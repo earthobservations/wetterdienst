@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PlaceMatch } from '#shared/utils/places'
+import type { HighlightMenu } from '~/composables/useReaderHighlight'
 import type { NamedStation } from '~/composables/useStationNameSearch'
 import { isPlaceQuery } from '#shared/utils/places'
 import { PLACES_DEBOUNCE_MS } from '~/composables/usePlacesSearch'
@@ -169,16 +170,16 @@ const announced = refDebounced(computed(() => {
 
 // The first result is the one Enter takes: Reka highlights the first item when the list goes from none to some, but here the rows that say "looking" or
 // "unavailable" are items too (they cannot be chosen, and the arrow keys and Enter skip them), and so are the rows of the text before (GH-4775: disabled until the
-// answer of the text now is there), so the list is never none. Where a result comes that can be chosen, the first one is highlighted by the key that does it (Home, which the search box of the menu answers by highlighting the first item that is not disabled), sent to the search box, which is public behaviour of the menu.
-const menu = useTemplateRef<{ viewportRef?: HTMLElement | { $el: HTMLElement } | null }>('menu')
+// answer of the text now is there), so the list is never none. Where a result comes that can be chosen, the first one is highlighted, unless the reader has put the
+// highlight somewhere: the arrow keys and the pointer are told (`useReaderHighlight`, GH-4815, GH-4821: where the stations answered first and the reader arrowed to one
+// of them, the places that arrive do not take the highlight back). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
+const menu = useTemplateRef<HighlightMenu>('menu')
+const open = ref(false)
+const { highlightFirst } = useReaderHighlight(menu, { text: term, open, awaiting: () => placeItems.value.some(item => item.disabled) })
 const choices = computed(() => items.value.flat().map(item => 'value' in item && !item.disabled ? item.value : '').filter(Boolean).join('\n'))
-watch(choices, async (now) => {
-  if (!now)
-    return
-  await nextTick()
-  const viewport = menu.value?.viewportRef
-  const element = viewport && '$el' in viewport ? viewport.$el : viewport
-  element?.closest('[data-slot="content"]')?.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+watch(choices, (now) => {
+  if (now)
+    void highlightFirst()
 }, { flush: 'post' })
 </script>
 
@@ -188,6 +189,7 @@ watch(choices, async (now) => {
       ref="menu"
       v-model="model"
       v-model:search-term="term"
+      v-model:open="open"
       :items="items"
       :ignore-filter="true"
       :search-input="{ placeholder }"

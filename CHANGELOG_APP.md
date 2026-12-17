@@ -28,6 +28,10 @@ Types of changes:
 
 ### Changed
 
+- `[Glossary]` The label of `error_absolute_pressure_air_sea_level` ("Air pressure (sea level),
+  absolute error") replaces that of `error_absolute_pressure_air_site` (DWD MOSMIX `e_ppp`), in all
+  eleven languages (GH-4772). Needs the backend that serves the new name: release the backend
+  first. The Low German and Luxembourgish labels are not reviewed by a native speaker
 - `[Language]` Every language has its own address: English has none (`/about`), the other ten are
   prefixed (`/de/about`, `/fr/about`, `/de-hh/about`). Every page names its versions in the other
   languages (`hreflang`, English as `x-default`) and is its own canonical, and the sitemap lists
@@ -66,6 +70,19 @@ Types of changes:
 
 ### Fixed
 
+- `[Heavy rainfall, Forecast]` The highlight in the place field and the station search follows one
+  rule while the places arrive after the stations: a row you moved to with the arrow keys or the
+  pointer is kept (the places no longer take the highlight back, also where you arrowed away and
+  returned to the first row), otherwise the first place is highlighted, however fast the text was
+  typed. Enter pressed while the places of the text before are still listed greyed takes nothing,
+  not the first station of the new text; press it again once the places are there.
+  (GH-4815, GH-4821)
+- `[Search]` The offer to search every network for an ICAO code (`eddh`) appears as
+  soon as nothing answers the text, no longer waiting for the greyed results of the text before to
+  go. (GH-4821)
+- `[Ask the weather]` The search of a place by a station's name gives up after 4 seconds: with a
+  backend that does not answer, the greyed results of the text before go and the failure is said,
+  instead of "Looking for places …" for ever. (GH-4822)
 - `[Search, Ask the weather, Forecast, Explorer, Heavy rainfall]` Enter pressed right after the text
   was typed over, before the new search had answered, no longer takes a place or station of the
   text before (typing `ark`, then `dresden` and Enter chose Arkona). The old results stay listed
