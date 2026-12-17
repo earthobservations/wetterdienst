@@ -1960,13 +1960,13 @@
     "firstYear": "Primo anno",
     "lastYear": "Ultimo anno",
     "yearsHint": "Da {min} a {max} anni al massimo. Di default la norma climatica 1991–2020.",
-    "yearsInvalid": "Inserisci due anni distanti almeno {min} e al massimo {max} anni, l'ultimo non dopo quest'anno.",
+    "yearsInvalid": "Inserisci due anni che coprano da {min} a {max} anni, l'ultimo non dopo quest'anno.",
     "reset": "Anni predefiniti",
     "emptyTitle": "Scegli due lati",
     "empty": "Scegli una stazione o un luogo per il lato A e per il lato B per vederli affiancati.",
     "needSecond": "Scegli anche il lato {letter}.",
     "stationsFailed": "Non è stato possibile caricare le stazioni con valori mensili.",
-    "unknownStation": "La stazione {id} non ha valori mensili nelle osservazioni del DWD e qui non si può confrontare.",
+    "unknownStation": "La stazione {id} non è nell'elenco delle stazioni del DWD con valori mensili e qui non si può confrontare.",
     "noStationNear": "Nessuna stazione con valori mensili si trova entro {reach} km da {place}. La più vicina, {station}, dista {distance}: sceglila qui sotto o scegli un altro luogo.",
     "loading": "Confronto delle stazioni in corso …",
     "loadFailed": "Non è stato possibile caricare il confronto",
@@ -1981,13 +1981,19 @@
       "table": "Tabella"
     },
     "measure": {
-      "temperatureMean": "Temperatura dell'aria, media dell'anno",
-      "temperatureMax": "Massima giornaliera, media dell'anno",
-      "temperatureMin": "Minima giornaliera, media dell'anno",
-      "precipitation": "Precipitazioni, totale dell'anno",
-      "sunshine": "Durata del sole, totale dell'anno",
-      "frostDays": "Giorni di gelo, totale dell'anno",
-      "summerDays": "Giorni estivi, totale dell'anno"
+      "temperatureMean": "Temperatura dell'aria",
+      "temperatureMax": "Massima giornaliera",
+      "temperatureMin": "Minima giornaliera",
+      "precipitation": "Precipitazioni",
+      "sunshine": "Durata del sole",
+      "frostDays": "Giorni di gelo",
+      "summerDays": "Giorni estivi"
+    },
+    "basis": {
+      "yearMean": "media dell'anno",
+      "yearSum": "totale dell'anno",
+      "monthMean": "media del mese",
+      "monthSum": "totale del mese"
     },
     "unit": {
       "days": "giorni"

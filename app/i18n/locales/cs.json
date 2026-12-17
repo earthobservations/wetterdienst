@@ -1960,13 +1960,13 @@
     "firstYear": "První rok",
     "lastYear": "Poslední rok",
     "yearsHint": "Alespoň {min} a nejvýše {max} let. Výchozí je klimatická norma 1991–2020.",
-    "yearsInvalid": "Zadej dva roky, které jsou od sebe alespoň {min} a nejvýše {max} let, poslední ne později než letos.",
+    "yearsInvalid": "Zadej dva roky, které zahrnují {min} až {max} let, poslední ne později než letos.",
     "reset": "Výchozí roky",
     "emptyTitle": "Vyber dvě strany",
     "empty": "Vyber stanici nebo místo pro stranu A a pro stranu B, abys je viděl vedle sebe.",
     "needSecond": "Vyber i stranu {letter}.",
     "stationsFailed": "Stanice s měsíčními hodnotami se nepodařilo načíst.",
-    "unknownStation": "Stanice {id} nemá měsíční hodnoty v pozorováních DWD a nelze ji zde porovnat.",
+    "unknownStation": "Stanice {id} není v seznamu stanic DWD s měsíčními hodnotami a nelze ji zde porovnat.",
     "noStationNear": "Žádná stanice s měsíčními hodnotami není do {reach} km od místa {place}. Nejbližší, {station}, je {distance} daleko: vyber ji níže nebo jiné místo.",
     "loading": "Porovnávám stanice …",
     "loadFailed": "Porovnání se nepodařilo načíst",
@@ -1981,13 +1981,19 @@
       "table": "Tabulka"
     },
     "measure": {
-      "temperatureMean": "Teplota vzduchu, průměr roku",
-      "temperatureMax": "Denní maximum, průměr roku",
-      "temperatureMin": "Denní minimum, průměr roku",
-      "precipitation": "Srážky, součet roku",
-      "sunshine": "Délka slunečního svitu, součet roku",
-      "frostDays": "Mrazové dny, součet roku",
-      "summerDays": "Letní dny, součet roku"
+      "temperatureMean": "Teplota vzduchu",
+      "temperatureMax": "Denní maximum",
+      "temperatureMin": "Denní minimum",
+      "precipitation": "Srážky",
+      "sunshine": "Délka slunečního svitu",
+      "frostDays": "Mrazové dny",
+      "summerDays": "Letní dny"
+    },
+    "basis": {
+      "yearMean": "průměr roku",
+      "yearSum": "součet roku",
+      "monthMean": "průměr měsíce",
+      "monthSum": "součet měsíce"
     },
     "unit": {
       "days": "dny"

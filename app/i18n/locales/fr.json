@@ -1960,13 +1960,13 @@
     "firstYear": "Première année",
     "lastYear": "Dernière année",
     "yearsHint": "Au moins {min} et au plus {max} années. Par défaut, la normale climatique 1991–2020.",
-    "yearsInvalid": "Saisis deux années séparées d'au moins {min} et d'au plus {max} années, la dernière au plus tard cette année.",
+    "yearsInvalid": "Saisis deux années qui couvrent de {min} à {max} années, la dernière au plus tard cette année.",
     "reset": "Années par défaut",
     "emptyTitle": "Choisis deux côtés",
     "empty": "Choisis une station ou un lieu pour le côté A et pour le côté B afin de les voir côte à côte.",
     "needSecond": "Choisis aussi le côté {letter}.",
     "stationsFailed": "Les stations avec des valeurs mensuelles n'ont pas pu être chargées.",
-    "unknownStation": "La station {id} n'a pas de valeurs mensuelles dans les observations du DWD ; elle ne peut pas être comparée ici.",
+    "unknownStation": "La station {id} ne figure pas dans la liste des stations du DWD avec des valeurs mensuelles ; elle ne peut pas être comparée ici.",
     "noStationNear": "Aucune station avec des valeurs mensuelles n'est à moins de {reach} km de {place}. La plus proche, {station}, est à {distance} : choisis-la ci-dessous ou un autre lieu.",
     "loading": "Comparaison des stations …",
     "loadFailed": "La comparaison n'a pas pu être chargée",
@@ -1981,13 +1981,19 @@
       "table": "Tableau"
     },
     "measure": {
-      "temperatureMean": "Température de l'air, moyenne de l'année",
-      "temperatureMax": "Maximum quotidien, moyenne de l'année",
-      "temperatureMin": "Minimum quotidien, moyenne de l'année",
-      "precipitation": "Précipitations, total de l'année",
-      "sunshine": "Durée d'ensoleillement, total de l'année",
-      "frostDays": "Jours de gel, total de l'année",
-      "summerDays": "Jours d'été, total de l'année"
+      "temperatureMean": "Température de l'air",
+      "temperatureMax": "Maximum quotidien",
+      "temperatureMin": "Minimum quotidien",
+      "precipitation": "Précipitations",
+      "sunshine": "Durée d'ensoleillement",
+      "frostDays": "Jours de gel",
+      "summerDays": "Jours d'été"
+    },
+    "basis": {
+      "yearMean": "moyenne de l'année",
+      "yearSum": "total de l'année",
+      "monthMean": "moyenne du mois",
+      "monthSum": "total du mois"
     },
     "unit": {
       "days": "jours"

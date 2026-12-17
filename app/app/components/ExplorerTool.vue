@@ -459,17 +459,20 @@ const modeOptions = computed(() => [
   { value: 'summary' as const, label: t('explorer.modeSummary'), icon: 'i-ph-chart-bar' },
 ])
 
-// show mode/station/datasource cards once a dataset is chosen; parameters are needed only for the actual fetch
-/** The stations to open in Compare: two to four chosen stations of DWD's observations (the comparison takes the first two), none otherwise */
+/**
+ * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary (the comparison takes the first two),
+ * none otherwise: a station of another dataset may not be one that has monthly values
+ */
 const compareStationIds = computed(() => {
   const picked = stationSelectionState.value
-  const { provider, network } = parameterSelectionState.value.selection
-  if (picked.mode !== 'station' || `${provider}/${network}` !== COMPARE_NETWORK)
+  const { provider, network, dataset } = parameterSelectionState.value.selection
+  if (picked.mode !== 'station' || `${provider}/${network}` !== COMPARE_NETWORK || dataset !== 'climate_summary')
     return null
   const ids = picked.selection.stations.map(station => station.station_id)
   return ids.length >= MAX_SIDES && ids.length <= 4 ? ids : null
 })
 
+// show mode/station/datasource cards once a dataset is chosen; parameters are needed only for the actual fetch
 const showModeSelection = computed(() => {
   return !!parameterSelectionState.value.selection.dataset
 })

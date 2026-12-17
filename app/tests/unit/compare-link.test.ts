@@ -1,3 +1,4 @@
+import type { CompareLink } from '../../app/utils/compare-link'
 import { describe, expect, it } from 'vitest'
 import { compareLinkOfQuery, comparePath, DEFAULT_PERIOD, periodOfQuery, queryOfCompareLink, stationOfSide } from '../../app/utils/compare-link'
 
@@ -16,18 +17,23 @@ describe('a side of a link', () => {
 
 describe('the comparison a link names', () => {
   it('keeps the sides in the order of the link: the first is A', () => {
-    expect(compareLinkOfQuery({ side: ['dwd/observation/03379', 'dwd/observation/01975'] }, NOW).sides.map(side => side.id)).toEqual(['03379', '01975'])
-    expect(compareLinkOfQuery({ side: ['dwd/observation/01975', 'dwd/observation/03379'] }, NOW).sides.map(side => side.id)).toEqual(['01975', '03379'])
+    expect(compareLinkOfQuery({ side: ['dwd/observation/03379', 'dwd/observation/01975'] }, NOW).sides.map(side => side?.id)).toEqual(['03379', '01975'])
+    expect(compareLinkOfQuery({ side: ['dwd/observation/01975', 'dwd/observation/03379'] }, NOW).sides.map(side => side?.id)).toEqual(['01975', '03379'])
   })
 
   it('takes one side given once as a text, and none as no side', () => {
-    expect(compareLinkOfQuery({ side: 'dwd/observation/03379' }, NOW).sides).toEqual([{ id: '03379', place: null }])
-    expect(compareLinkOfQuery({}, NOW).sides).toEqual([])
+    expect(compareLinkOfQuery({ side: 'dwd/observation/03379' }, NOW).sides).toEqual([{ id: '03379', place: null }, null])
+    expect(compareLinkOfQuery({}, NOW).sides).toEqual([null, null])
   })
 
-  it('leaves out what is invalid and a station named twice, and takes the first two', () => {
-    const link = compareLinkOfQuery({ side: ['dwd/observation/03379', 'bad', 'dwd/observation/03379', 'dwd/observation/01975', 'dwd/observation/00433'] }, NOW)
-    expect(link.sides.map(side => side.id)).toEqual(['03379', '01975'])
+  it('leaves what is invalid out of its side, which keeps its letter, and takes the first two', () => {
+    expect(compareLinkOfQuery({ side: ['bad', 'dwd/observation/01975'] }, NOW).sides).toEqual([null, { id: '01975', place: null }])
+    expect(compareLinkOfQuery({ side: ['', 'dwd/observation/01975'] }, NOW).sides).toEqual([null, { id: '01975', place: null }])
+    expect(compareLinkOfQuery({ side: ['dwd/observation/03379', 'dwd/observation/01975', 'dwd/observation/00433'] }, NOW).sides.map(side => side?.id)).toEqual(['03379', '01975'])
+  })
+
+  it('keeps a station named twice as both sides, which the page says is the same station, so that the link reads back as it was written', () => {
+    expect(compareLinkOfQuery({ side: ['dwd/observation/03379', 'dwd/observation/03379'] }, NOW).sides.map(side => side?.id)).toEqual(['03379', '03379'])
   })
 
   it('reads the place a side stands for from the names and positions in the order of the sides', () => {
@@ -91,13 +97,25 @@ describe('the keys of a comparison', () => {
     })
   })
 
-  it('reads back what it wrote', () => {
-    const link = { sides: [{ id: '01975', place: { name: 'Hamburg', region: null, latitude: 53.5511, longitude: 9.9937 } }, { id: '03379', place: null }], view: 'table' as const, period: { from: 1981, to: 2010 } }
+  it('holds the place of side A with an empty side where only B is chosen, so that B stays B', () => {
+    const link = { sides: [null, { id: '03379', place: null }] as CompareLink['sides'], view: 'summary' as const, period: DEFAULT_PERIOD }
+    expect(queryOfCompareLink(link)).toEqual({ side: ['', 'dwd/observation/03379'] })
     expect(compareLinkOfQuery(queryOfCompareLink(link), NOW)).toEqual(link)
   })
 
+  it('writes side A alone as one side', () => {
+    expect(queryOfCompareLink({ sides: [{ id: '03379', place: null }, null], view: 'summary', period: DEFAULT_PERIOD })).toEqual({ side: ['dwd/observation/03379'] })
+  })
+
+  it('reads back what it wrote, a station twice included', () => {
+    const link = { sides: [{ id: '01975', place: { name: 'Hamburg', region: null, latitude: 53.5511, longitude: 9.9937 } }, { id: '03379', place: null }] as CompareLink['sides'], view: 'table' as const, period: { from: 1981, to: 2010 } }
+    expect(compareLinkOfQuery(queryOfCompareLink(link), NOW)).toEqual(link)
+    const same = { sides: [{ id: '03379', place: null }, { id: '03379', place: null }] as CompareLink['sides'], view: 'summary' as const, period: DEFAULT_PERIOD }
+    expect(compareLinkOfQuery(queryOfCompareLink(same), NOW)).toEqual(same)
+  })
+
   it('has no sides in the keys of a link with none', () => {
-    expect(queryOfCompareLink({ sides: [], view: 'summary', period: DEFAULT_PERIOD })).toEqual({})
+    expect(queryOfCompareLink({ sides: [null, null], view: 'summary', period: DEFAULT_PERIOD })).toEqual({})
   })
 })
 
@@ -111,6 +129,6 @@ describe('the address the pages that lead to it write', () => {
   it('is read back by the page', () => {
     const path = comparePath(['03379', '01975'])
     const query = Object.fromEntries([...new URLSearchParams(path.split('?')[1]!).entries()].map(([key]) => [key, new URLSearchParams(path.split('?')[1]!).getAll(key)]))
-    expect(compareLinkOfQuery(query, NOW).sides.map(side => side.id)).toEqual(['03379', '01975'])
+    expect(compareLinkOfQuery(query, NOW).sides.map(side => side?.id)).toEqual(['03379', '01975'])
   })
 })

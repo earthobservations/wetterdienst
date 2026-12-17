@@ -6,8 +6,8 @@ import { PLACE_LINK_TEXT_MAX } from './place-link'
 // What the address of a comparison keeps (GH-4826), as the reader chose it: the sides, repeated as `side=dwd/observation/<id>` and in the order of their letters
 // (A, then B; a link keeps its order, GH-4314), the period as `period=<from>/<to>` in years, the view as `view=table` where it is not the summary, and for a
 // side that was a place and not a station its name and position, in the order of the sides: `placeName` and `placeAt` (`lat,lon`), an empty text for a side
-// that is a station. What is invalid is left out and never an error: a side that is none of DWD's observations is no side, a period of the wrong length is the
-// default one, a view that is none is the summary.
+// that is a station. What is invalid is left out and never an error: a side that is none of DWD's observations is no side (its letter stays free: the sides keep
+// their places, and an empty `side=` holds one), a period of the wrong length is the default one, a view that is none is the summary.
 
 export type CompareView = 'summary' | 'table'
 
@@ -27,7 +27,8 @@ export interface CompareSideLink {
 }
 
 export interface CompareLink {
-  sides: CompareSideLink[]
+  /** Side A and side B, each null where the link names none (or names what is none of DWD's observations) */
+  sides: [CompareSideLink | null, CompareSideLink | null]
   view: CompareView
   period: PeriodYears
 }
@@ -73,18 +74,17 @@ export function periodOfQuery(value: QueryValue, now = Date.now()): PeriodYears 
 export function compareLinkOfQuery(query: Record<string, QueryValue>, now = Date.now()): CompareLink {
   const names = list(query.placeName)
   const positions = list(query.placeAt)
-  const sides: CompareSideLink[] = []
-  list(query.side).forEach((side, index) => {
-    const id = stationOfSide(side)
-    // a repeated station is the same side once: comparing a station with itself says nothing
-    if (id === null || sides.some(known => known.id === id))
-      return
+  const entries = list(query.side)
+  const side = (index: number): CompareSideLink | null => {
+    const id = stationOfSide(entries[index] ?? '')
+    if (id === null)
+      return null
     const name = placeName(names[index])
     const position = placePosition(positions[index])
-    sides.push({ id, place: name && position ? { name, region: null, ...position } : null })
-  })
+    return { id, place: name && position ? { name, region: null, ...position } : null }
+  }
   return {
-    sides: sides.slice(0, MAX_SIDES),
+    sides: [side(0), side(1)],
     view: list(query.view)[0] === 'table' ? 'table' : 'summary',
     period: periodOfQuery(query.period, now),
   }
@@ -93,11 +93,13 @@ export function compareLinkOfQuery(query: Record<string, QueryValue>, now = Date
 /** The keys of a link for a comparison: the default period and the summary are left out */
 export function queryOfCompareLink(link: CompareLink): Record<string, string | string[]> {
   const query: Record<string, string | string[]> = {}
-  if (link.sides.length) {
-    query.side = link.sides.map(side => `${COMPARE_NETWORK}/${side.id}`)
-    if (link.sides.some(side => side.place)) {
-      query.placeName = link.sides.map(side => side.place?.name ?? '')
-      query.placeAt = link.sides.map(side => side.place ? `${side.place.latitude.toFixed(4)},${side.place.longitude.toFixed(4)}` : '')
+  // side B alone is written after an empty side, so that it is B when the link is read: the sides keep their letters
+  const written = link.sides[1] ? [link.sides[0], link.sides[1]] : link.sides[0] ? [link.sides[0]] : []
+  if (written.length) {
+    query.side = written.map(side => side ? `${COMPARE_NETWORK}/${side.id}` : '')
+    if (written.some(side => side?.place)) {
+      query.placeName = written.map(side => side?.place?.name ?? '')
+      query.placeAt = written.map(side => side?.place ? `${side.place.latitude.toFixed(4)},${side.place.longitude.toFixed(4)}` : '')
     }
   }
   if (link.view === 'table')

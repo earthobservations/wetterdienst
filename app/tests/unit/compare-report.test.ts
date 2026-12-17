@@ -1,7 +1,7 @@
 import type { ReportContext, SideFacts } from '../../app/utils/compare-report'
 import { describe, expect, it } from 'vitest'
 import { COMPARE_MEASURES } from '../../app/utils/compare-measures'
-import { compareCsv, compareFilename, differenceUnit, distanceBetween, honestyLines, monthNames, monthRows, summaryRows } from '../../app/utils/compare-report'
+import { compareCsv, compareFilename, differenceUnit, distanceBetween, honestyLines, measureLabel, monthNames, monthRows, summaryRows } from '../../app/utils/compare-report'
 import { monthKey, overlapOf, rollUpAll } from '../../app/utils/compare-rollup'
 import en from '../../i18n/locales/en.json'
 
@@ -93,9 +93,18 @@ describe('the honesty block', () => {
     expect(lines.filter(line => line.group === 'differs').map(line => line.text).join(' ')).toContain('not homogenised')
   })
 
-  it('says that there is no year both have, and that no figure was made of too few', () => {
-    const none = honestyLines(contextOf({ aFrom: 2019 }))
-    expect(none.map(line => line.text).some(line => line.startsWith('Too few shared years for a figure (20 are needed): '))).toBe(true)
+  it('says that no figure was made of too few shared years, naming the measures, those with no shared year at all among them', () => {
+    const few = honestyLines(contextOf({ aFrom: 2005 })).map(line => line.text)
+    // temperature and precipitation share 16 years; the five measures the test gives no months share none: all seven are named
+    const named = few.find(line => line.startsWith('Too few shared years for a figure (20 are needed): '))!
+    expect(named).toContain('Air temperature')
+    expect(named).toContain('Sunshine duration')
+    expect(named).toContain('Summer days')
+  })
+
+  it('says that there is no year in which both have all twelve months', () => {
+    const none = honestyLines(contextOf({ aFrom: 2021 })).map(line => line.text)
+    expect(none).toContain('Years 1991–2020. No year in which both have all twelve months.')
   })
 })
 
@@ -155,6 +164,16 @@ describe('the rows of the summary', () => {
   })
 })
 
+describe('the labels', () => {
+  it('say what a figure is of: the year in the table, the month in a chart of the months', () => {
+    const [mean, , , rain] = COMPARE_MEASURES
+    expect(measureLabel(mean!, t, 'year')).toBe('Air temperature, mean of the year')
+    expect(measureLabel(mean!, t, 'month')).toBe('Air temperature, mean of the month')
+    expect(measureLabel(rain!, t, 'year')).toBe('Precipitation, total of the year')
+    expect(measureLabel(rain!, t, 'month')).toBe('Precipitation, total of the month')
+  })
+})
+
 describe('the months', () => {
   it('names the twelve months in the language, January first', () => {
     expect(monthNames('en', 'long')[0]).toBe('January')
@@ -202,15 +221,17 @@ describe('the file', () => {
     const table = lines.filter(line => !line.startsWith('# ') && line !== '')
     expect(table[0]).toBe('Measure,Unit,Year or month,A,B,A - B,Shared years')
     expect(table).toHaveLength(1 + 7 * 13)
-    expect(table[1]).toBe('"Air temperature, mean of the year",°C,Year,11,10,1,30')
-    expect(table[2]).toBe('"Air temperature, mean of the year",°C,January,11,10,1,30')
+    // the unit cell says the unit of the difference where it is another one
+    expect(table[1]).toBe('Air temperature,°C (A - B: K),Year,11,10,1,30')
+    expect(table[2]).toBe('Air temperature,°C (A - B: K),January,11,10,1,30')
+    expect(table.find(line => line.startsWith('Precipitation,'))).toBe('Precipitation,mm,Year,720,600,120,30')
     // plain numbers with a point whatever the language
     expect(csv).not.toContain('11,0')
   })
 
   it('has empty cells for a measure with no figure, and says how many years it has', () => {
     const short = compareCsv(contextOf({ aFrom: 2005 }), ['x'])
-    expect(short).toContain('"Air temperature, mean of the year",°C,Year,,,,16')
+    expect(short).toContain('Air temperature,°C (A - B: K),Year,,,,16')
   })
 
   it('names the file by the stations and the years', () => {

@@ -1960,13 +1960,13 @@
     "firstYear": "Éischt Joer",
     "lastYear": "Lescht Joer",
     "yearsHint": "Mindestens {min} a héchstens {max} Joer. De Standard ass d'Klimanorm 1991–2020.",
-    "yearsInvalid": "Gëff zwee Joren an, déi mindestens {min} a héchstens {max} Joer ausenee leien, dat leschte net no dësem Joer.",
+    "yearsInvalid": "Gëff zwee Joren an, déi {min} bis {max} Joer ëmfaassen, dat leschte net no dësem Joer.",
     "reset": "Standardjoren",
     "emptyTitle": "Wiel zwou Säiten",
     "empty": "Wiel eng Statioun oder een Uert fir d'Säit A a fir d'Säit B, fir se niewenteneen ze gesinn.",
     "needSecond": "Wiel och d'Säit {letter}.",
     "stationsFailed": "D'Statioune mat Monatswäerter konnten net geluede ginn.",
-    "unknownStation": "D'Statioun {id} huet keng Monatswäerter an de Miessunge vum DWD a kann hei net verglach ginn.",
+    "unknownStation": "D'Statioun {id} steet net op der Lëscht vun den DWD-Statioune mat Monatswäerter a kann hei net verglach ginn.",
     "noStationNear": "Keng Statioun mat Monatswäerter läit bannent {reach} km ëm {place}. Déi nootst, {station}, ass {distance} ewech: Wiel se ënnen oder een aneren Uert.",
     "loading": "D'Statioune gi verglach …",
     "loadFailed": "De Verglach konnt net geluede ginn",
@@ -1981,13 +1981,19 @@
       "table": "Tabell"
     },
     "measure": {
-      "temperatureMean": "Loftdemperatur, Duerchschnëtt vum Joer",
-      "temperatureMax": "Deegleche Maximum, Duerchschnëtt vum Joer",
-      "temperatureMin": "Deegleche Minimum, Duerchschnëtt vum Joer",
-      "precipitation": "Nidderschlag, Zomm vum Joer",
-      "sunshine": "Sonnestonnen, Zomm vum Joer",
-      "frostDays": "Frostdeeg, Zomm vum Joer",
-      "summerDays": "Summerdeeg, Zomm vum Joer"
+      "temperatureMean": "Loftdemperatur",
+      "temperatureMax": "Deegleche Maximum",
+      "temperatureMin": "Deegleche Minimum",
+      "precipitation": "Nidderschlag",
+      "sunshine": "Sonnestonnen",
+      "frostDays": "Fraschtdeeg",
+      "summerDays": "Summerdeeg"
+    },
+    "basis": {
+      "yearMean": "Duerchschnëtt vum Joer",
+      "yearSum": "Zomm vum Joer",
+      "monthMean": "Duerchschnëtt vum Mount",
+      "monthSum": "Zomm vum Mount"
     },
     "unit": {
       "days": "Deeg"

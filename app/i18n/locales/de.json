@@ -1960,13 +1960,13 @@
     "firstYear": "Erstes Jahr",
     "lastYear": "Letztes Jahr",
     "yearsHint": "Mindestens {min} und höchstens {max} Jahre. Standard ist die Klimanormalperiode 1991–2020.",
-    "yearsInvalid": "Gib zwei Jahre ein, die mindestens {min} und höchstens {max} Jahre auseinanderliegen; das letzte nicht nach diesem Jahr.",
+    "yearsInvalid": "Gib zwei Jahre ein, die {min} bis {max} Jahre umfassen; das letzte nicht nach diesem Jahr.",
     "reset": "Standardjahre",
     "emptyTitle": "Wähle zwei Seiten",
     "empty": "Wähle eine Station oder einen Ort für Seite A und für Seite B, um sie nebeneinander zu sehen.",
     "needSecond": "Wähle auch Seite {letter}.",
     "stationsFailed": "Die Stationen mit Monatswerten konnten nicht geladen werden.",
-    "unknownStation": "Station {id} hat keine Monatswerte der DWD-Beobachtungen und kann hier nicht verglichen werden.",
+    "unknownStation": "Station {id} steht nicht in der Liste der DWD-Stationen mit Monatswerten und kann hier nicht verglichen werden.",
     "noStationNear": "Keine Station mit Monatswerten liegt innerhalb von {reach} km um {place}. Die nächste, {station}, ist {distance} entfernt: Wähle sie unten oder einen anderen Ort.",
     "loading": "Die Stationen werden verglichen …",
     "loadFailed": "Der Vergleich konnte nicht geladen werden",
@@ -1981,13 +1981,19 @@
       "table": "Tabelle"
     },
     "measure": {
-      "temperatureMean": "Lufttemperatur, Mittel des Jahres",
-      "temperatureMax": "Tagesmaximum, Mittel des Jahres",
-      "temperatureMin": "Tagesminimum, Mittel des Jahres",
-      "precipitation": "Niederschlag, Summe des Jahres",
-      "sunshine": "Sonnenscheindauer, Summe des Jahres",
-      "frostDays": "Frosttage, Summe des Jahres",
-      "summerDays": "Sommertage, Summe des Jahres"
+      "temperatureMean": "Lufttemperatur",
+      "temperatureMax": "Tagesmaximum",
+      "temperatureMin": "Tagesminimum",
+      "precipitation": "Niederschlag",
+      "sunshine": "Sonnenscheindauer",
+      "frostDays": "Frosttage",
+      "summerDays": "Sommertage"
+    },
+    "basis": {
+      "yearMean": "Mittel des Jahres",
+      "yearSum": "Summe des Jahres",
+      "monthMean": "Mittel des Monats",
+      "monthSum": "Summe des Monats"
     },
     "unit": {
       "days": "Tage"

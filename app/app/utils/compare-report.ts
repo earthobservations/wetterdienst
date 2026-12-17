@@ -1,6 +1,6 @@
 import type { CompareMeasure, MeasureId } from './compare-measures'
 import type { MeasureRollup, Overlap, PeriodYears } from './compare-rollup'
-import { COMPARE_MEASURES } from './compare-measures'
+import { basisKey, COMPARE_MEASURES } from './compare-measures'
 import { MIN_SHARED_YEARS } from './compare-rollup'
 import { formatNumber, formatSigned, withData } from './format'
 import { distanceKm, formatDistance } from './map-tool'
@@ -107,7 +107,7 @@ export function honestyLines(context: ReportContext): HonestyLine[] {
   }
   add('over', t('compare.honesty.rule', { min: MIN_SHARED_YEARS }))
   // a measure that has fewer years than the heading says is told in its own row; the ones with no figure are told here as well, since a reader may read only this block
-  const few = context.rollups.filter(rollup => !rollup.usable && rollup.sharedYears.length > 0)
+  const few = context.rollups.filter(rollup => !rollup.usable)
   if (few.length)
     add('left', t('compare.honesty.noFigure', { measures: few.map(rollup => t(measureOf(rollup.measure).label)).join(', '), min: MIN_SHARED_YEARS }))
   if (context.outage)
@@ -122,6 +122,11 @@ function measureOf(id: MeasureId): CompareMeasure {
 }
 
 // ---------------------------------------------------------------------------------------------------- the summary table
+
+/** What a measure is called where its figure is of the year (the table) or of the month (a chart of the months): its name and what the figure is of */
+export function measureLabel(measure: CompareMeasure, t: Translate, scope: 'year' | 'month'): string {
+  return `${t(measure.label)}, ${t(basisKey(measure, scope))}`
+}
 
 /** The unit a measure's values are written with: the answer's, and days for a count (the answer has none) */
 export function unitOf(measure: CompareMeasure, units: Partial<Record<MeasureId, string>>, t: Translate): string {
@@ -173,7 +178,7 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
     const fewer = years < overlap.shared
     const row: SummaryRow = {
       measure: measure.id,
-      label: t(measure.label),
+      label: measureLabel(measure, t, 'year'),
       unit,
       differenceUnit: delta,
       a: null,
@@ -252,7 +257,9 @@ export function compareCsv(context: ReportContext, comments: readonly string[]):
   for (const rollup of context.rollups) {
     const measure = measureOf(rollup.measure)
     const unit = unitOf(measure, context.units, t)
-    const base = { [columns[0]!]: t(measure.label), [columns[1]!]: unit, [columns[6]!]: rollup.sharedYears.length }
+    // the unit of a difference of temperatures is another one (kelvin): said in the cell, since the file has one unit column
+    const unitCell = differenceUnit(measure, unit) === unit ? unit : `${unit} (${a.letter} - ${b.letter}: ${differenceUnit(measure, unit)})`
+    const base = { [columns[0]!]: t(measure.label), [columns[1]!]: unitCell, [columns[6]!]: rollup.sharedYears.length }
     rows.push({ ...base, [columns[2]!]: t('compare.csv.year'), [columns[3]!]: plain(rollup.year.a), [columns[4]!]: plain(rollup.year.b), [columns[5]!]: plain(rollup.year.difference) })
     months.forEach((month, index) => {
       rows.push({ ...base, [columns[2]!]: month, [columns[3]!]: plain(rollup.months.a[index] ?? null), [columns[4]!]: plain(rollup.months.b[index] ?? null), [columns[5]!]: plain(rollup.months.difference[index] ?? null) })

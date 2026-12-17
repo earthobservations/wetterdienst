@@ -15,7 +15,7 @@ export type CompareFetch = <T>(url: string, options?: { query?: Record<string, s
 
 const DWD = { provider: 'dwd', network: 'observation' } as const
 
-/** The stations that have the monthly values of every measure: the list of the indices (see `STATION_LIST_PARAMETERS`) */
+/** The stations the page offers: those of the list of the monthly indices (see `STATION_LIST_PARAMETERS`), which all have the monthly climate summary too */
 export async function fetchCompareStations(fetch: CompareFetch): Promise<Station[]> {
   const answer = await fetch<StationsResponse>('/api/stations', { query: { ...DWD, parameters: STATION_LIST_PARAMETERS, all: 'true' } })
   return answer.stations ?? []
@@ -93,12 +93,19 @@ export function mergeRecords(first: CompareRecords, later: CompareRecords): Comp
 
 /**
  * The records of the stations over the period. An answer that ran out of time and read only some of the stations (`timeout-partial`) is asked once more for
- * exactly the stations it did not read; those that still do not arrive are `notRead`, and the page shows the side that has come and says which has not.
+ * exactly the stations it did not read (a failure of that second asking leaves them unread); those that still do not arrive are `notRead`, and the page shows the side that has come and says which has not.
  */
 export async function fetchCompareRecords(fetch: CompareFetch, stationIds: readonly string[], period: PeriodYears): Promise<CompareRecords> {
   const read = async (ids: readonly string[]) => recordsOfAnswer(await fetch<StatisticsResponse>('/api/statistics', { query: statisticsQuery(ids, period) }), ids)
   const first = await read(stationIds)
   if (!first.notRead.length)
     return first
-  return mergeRecords(first, await read(first.notRead))
+  // The backend answers in part only after it has read a station, so a station that is still too slow alone is no partial answer but a failure (a 504): the station
+  // that did arrive is kept, and the one that did not is said not to have
+  try {
+    return mergeRecords(first, await read(first.notRead))
+  }
+  catch {
+    return first
+  }
 }

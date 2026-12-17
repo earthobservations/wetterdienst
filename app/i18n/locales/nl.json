@@ -1960,13 +1960,13 @@
     "firstYear": "Eerste jaar",
     "lastYear": "Laatste jaar",
     "yearsHint": "Minstens {min} en hoogstens {max} jaar. Standaard is de klimaatnorm 1991–2020.",
-    "yearsInvalid": "Vul twee jaren in die minstens {min} en hoogstens {max} jaar uit elkaar liggen, het laatste niet na dit jaar.",
+    "yearsInvalid": "Vul twee jaren in die {min} tot {max} jaar beslaan, het laatste niet na dit jaar.",
     "reset": "Standaardjaren",
     "emptyTitle": "Kies twee kanten",
     "empty": "Kies een station of een plaats voor kant A en voor kant B om ze naast elkaar te zien.",
     "needSecond": "Kies ook kant {letter}.",
     "stationsFailed": "De stations met maandwaarden konden niet worden geladen.",
-    "unknownStation": "Station {id} heeft geen maandwaarden in de waarnemingen van de DWD en kan hier niet worden vergeleken.",
+    "unknownStation": "Station {id} staat niet in de lijst met DWD-stations met maandwaarden en kan hier niet worden vergeleken.",
     "noStationNear": "Geen station met maandwaarden ligt binnen {reach} km van {place}. Het dichtstbijzijnde, {station}, ligt op {distance}: kies het hieronder of kies een andere plaats.",
     "loading": "De stations worden vergeleken …",
     "loadFailed": "De vergelijking kon niet worden geladen",
@@ -1981,13 +1981,19 @@
       "table": "Tabel"
     },
     "measure": {
-      "temperatureMean": "Luchttemperatuur, gemiddelde van het jaar",
-      "temperatureMax": "Dagelijks maximum, gemiddelde van het jaar",
-      "temperatureMin": "Dagelijks minimum, gemiddelde van het jaar",
-      "precipitation": "Neerslag, totaal van het jaar",
-      "sunshine": "Zonneschijnduur, totaal van het jaar",
-      "frostDays": "Vorstdagen, totaal van het jaar",
-      "summerDays": "Zomerse dagen, totaal van het jaar"
+      "temperatureMean": "Luchttemperatuur",
+      "temperatureMax": "Dagelijks maximum",
+      "temperatureMin": "Dagelijks minimum",
+      "precipitation": "Neerslag",
+      "sunshine": "Zonneschijnduur",
+      "frostDays": "Vorstdagen",
+      "summerDays": "Zomerse dagen"
+    },
+    "basis": {
+      "yearMean": "gemiddelde van het jaar",
+      "yearSum": "totaal van het jaar",
+      "monthMean": "gemiddelde van de maand",
+      "monthSum": "totaal van de maand"
     },
     "unit": {
       "days": "dagen"

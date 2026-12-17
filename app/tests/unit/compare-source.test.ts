@@ -76,17 +76,26 @@ describe('an answer that ran out of time', () => {
     expect(records.notRead).toEqual([])
   })
 
-  it('keeps the stations that did not arrive the second time as not read, and asks no third time', async () => {
+  it('keeps the station that did arrive where the second asking fails (the backend answers in part only after it read a station, so a station too slow alone is a 504), and asks no third time', async () => {
     const asked: string[] = []
     const fetch = async (_url: string, options?: { query?: Record<string, string> }) => {
       const stations = options!.query!.stations!.split(',')
       asked.push(options!.query!.stations!)
+      if (asked.length > 1)
+        throw new Error('Gateway Timeout')
       return statisticsAnswer(stations, { timestamp: '1991/2020', unread: ['01975'] })
     }
     const records = await fetchCompareRecords(fetch as never, ['03379', '01975'], { from: 1991, to: 2020 })
-    expect(asked).toHaveLength(2)
+    expect(asked).toEqual(['03379,01975', '01975'])
     expect(records.months.has('03379')).toBe(true)
     expect(records.notRead).toEqual(['01975'])
+  })
+
+  it('fails where the first asking fails', async () => {
+    const fetch = async () => {
+      throw new Error('Bad Gateway')
+    }
+    await expect(fetchCompareRecords(fetch as never, ['03379', '01975'], { from: 1991, to: 2020 })).rejects.toThrow('Bad Gateway')
   })
 
   it('asks once for an answer that is whole', async () => {

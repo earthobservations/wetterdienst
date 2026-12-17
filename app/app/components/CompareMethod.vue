@@ -39,9 +39,9 @@ const numbers = computed(() => ({ min: MIN_SHARED_YEARS, max: MAX_PERIOD_YEARS, 
       {{ texts.summary }}
     </p>
     <section v-for="section in texts.sections" :id="variant === 'section' ? section.id : undefined" :key="section.id" class="mt-4">
-      <h4 :lang="lang" class="font-bold text-highlighted">
+      <component :is="variant === 'section' ? 'h4' : 'h3'" :lang="lang" class="font-bold text-highlighted">
         {{ section.title }}
-      </h4>
+      </component>
       <p v-for="(paragraph, index) in section.paragraphs" :key="index" :lang="lang" class="mt-1 text-gray-600 dark:text-gray-400">
         {{ fill(paragraph, numbers) }}
       </p>

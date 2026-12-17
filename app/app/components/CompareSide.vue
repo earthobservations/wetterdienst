@@ -3,7 +3,7 @@ import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { NearStation } from '~/utils/place-stations'
-import { formatDistance } from '~/utils/map-tool'
+import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_REACH_KM, stationForPlace, withinReach } from '~/utils/place-stations'
 import { stationShortLabel } from '~/utils/station'
 
@@ -42,18 +42,36 @@ const distance = (km: number) => formatDistance(km, locale.value)
 const height = (station: Station) => station.elevation == null ? t('compare.honesty.heightUnknown') : t('compare.honesty.height', { height: Math.round(station.elevation) })
 const difference = (entry: NearStation<Station>) => entry.heightDifference == null || entry.heightDifference === 0 ? '' : `${entry.heightDifference > 0 ? '+' : '−'}${Math.abs(entry.heightDifference)} m`
 
+/** How far the station of the side is from the place: the station in use, which is the closest only where the reader has not chosen another */
+const stationDistance = computed(() => {
+  const place = props.place
+  const station = props.station
+  if (!place || !station || station.latitude == null || station.longitude == null)
+    return closest.value?.distanceKm ?? 0
+  return distanceKm(place, { latitude: station.latitude, longitude: station.longitude })
+})
+
 const summary = computed(() => {
   if (!props.place)
     return ''
-  if (!nearest.value)
-    return t('place.noneAtAll', { place: props.place.name })
+  if (!nearest.value) {
+    // the stations are on their way: the place gets its station when they are in
+    return props.loading ? t('compare.stationsPending') : t('place.noneAtAll', { place: props.place.name })
+  }
   if (!closest.value)
     return t('compare.noStationNear', { reach: PLACE_REACH_KM, place: props.place.name, station: stationShortLabel(nearest.value.station), distance: distance(nearest.value.distanceKm) })
-  return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(props.station ?? closest.value.station), distance: distance(closest.value.distanceKm) })
+  return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(props.station ?? closest.value.station), distance: distance(stationDistance.value) })
 })
 
 function onPicked(picked: Station[]) {
   emit('pickStation', picked[0] ?? null)
+}
+
+const list = useTemplateRef<HTMLElement>('list')
+/** A station chosen under the place: its button is gone for the badge, so the focus goes to its row, which a screen reader reads as the one in use */
+function chooseNear(station: Station) {
+  emit('pickNear', station)
+  void nextTick(() => list.value?.querySelector<HTMLElement>('[aria-current="true"]')?.focus())
 }
 </script>
 
@@ -90,8 +108,8 @@ function onPicked(picked: Station[]) {
       <p class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">
         {{ summary }}
       </p>
-      <ul v-if="listed.length" class="flex flex-col divide-y divide-default" :aria-label="t('compare.nearLabel', { place: place.name })">
-        <li v-for="(entry, index) in listed" :key="entry.station.station_id" class="flex flex-col gap-1 py-2 text-sm" :aria-current="entry.station.station_id === station?.station_id ? 'true' : undefined">
+      <ul v-if="listed.length" ref="list" class="flex flex-col divide-y divide-default" :aria-label="t('compare.nearLabel', { place: place.name })">
+        <li v-for="(entry, index) in listed" :key="entry.station.station_id" tabindex="-1" class="flex flex-col gap-1 py-2 text-sm focus-visible:outline-2" :aria-current="entry.station.station_id === station?.station_id ? 'true' : undefined">
           <span class="break-words font-medium">
             {{ stationShortLabel(entry.station) }}
             <span v-if="index === 0 && closest" class="ms-1 rounded-sm bg-elevated px-1.5 text-xs font-normal text-toned">{{ t('place.closestTag') }}</span>
@@ -113,7 +131,7 @@ function onPicked(picked: Station[]) {
               class="ms-auto"
               :label="t('compare.useStation')"
               :aria-label="t('compare.useStationOf', { station: stationShortLabel(entry.station), place: place.name })"
-              @click="emit('pickNear', entry.station)"
+              @click="chooseNear(entry.station)"
             />
           </span>
         </li>

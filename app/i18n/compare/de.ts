@@ -15,7 +15,7 @@ export const compareMethod: CompareMethodTexts = {
       id: 'compare-place',
       title: 'Ein Ort',
       paragraphs: [
-        'Ein Ort ist keine Station und hat keine eigenen Messwerte. Wählst du einen Ort, vertritt ihn die nächstgelegene Station innerhalb von {reach} km, die noch Werte liefert und alle sieben Größen hat; die Seite nennt sie mit ihrer Entfernung und ihrer Höhe. Gibt es für einen Ort keine solche Station, sagt die Seite das, nennt die nächste und verwendet sie nicht. Du kannst eine andere der Stationen in der Nähe des Ortes wählen.',
+        'Ein Ort ist keine Station und hat keine eigenen Messwerte. Wählst du einen Ort, vertritt ihn die nächstgelegene Station innerhalb von {reach} km, die noch Werte liefert und Monatswerte hat; die Seite nennt sie mit ihrer Entfernung und ihrer Höhe. Gibt es für einen Ort keine solche Station, sagt die Seite das, nennt die nächste und verwendet sie nicht. Du kannst eine andere der Stationen in der Nähe des Ortes wählen. Einer Station kann in den gewählten Jahren eine der sieben Größen fehlen: Ihre Zeile hat dann keine Zahl.',
       ],
     },
     {

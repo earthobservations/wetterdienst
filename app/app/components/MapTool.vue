@@ -1150,7 +1150,7 @@ function takeAddress(query: Record<string, unknown>) {
                 <div class="flex flex-col items-start">
                   <UButton :to="localePath(measurementsLink(source, measuredPoint.station.station_id))" :label="t('mapTool.openExplorer')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
                   <UButton :to="localePath(historyLink(source, measuredPoint.station.station_id))" :label="t('mapTool.openHistory')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" />
-                  <UButton :to="localePath(comparePath([measuredPoint.station.station_id]))" :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-compare" />
+                  <UButton v-if="source.dataset === 'climate_summary'" :to="localePath(comparePath([measuredPoint.station.station_id]))" :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="map-link" data-testid="map-open-compare" />
                 </div>
               </template>
               <p v-else-if="measured.status.value === 'pending' || measured.status.value === 'idle'" class="map-card-note" role="status">

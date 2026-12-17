@@ -1960,13 +1960,13 @@
     "firstYear": "Eerste Johr",
     "lastYear": "Letzt Johr",
     "yearsHint": "Mindestens {min} un hööchstens {max} Johren. Standard is de Klimanorm 1991–2020.",
-    "yearsInvalid": "Geev twee Johren in, de mindestens {min} un hööchstens {max} Johren utenanner liggt, dat letzte nich na dit Johr.",
+    "yearsInvalid": "Geev twee Johren in, de {min} bit {max} Johren ümfaat, dat letzte nich na dit Johr.",
     "reset": "Standardjohren",
     "emptyTitle": "Söök twee Sieden ut",
     "empty": "Söök en Station oder en Oort för Siet A un för Siet B ut, dat du se blangenanner sühst.",
     "needSecond": "Söök ok Siet {letter} ut.",
     "stationsFailed": "De Stationen mit Maandweerten leten sik nich laden.",
-    "unknownStation": "Station {id} hett keen Maandweerten in de Beobachtungen vun den DWD un lett sik hier nich vergliken.",
+    "unknownStation": "Station {id} steiht nich in de List vun de DWD-Stationen mit Maandweerten un lett sik hier nich vergliken.",
     "noStationNear": "Keen Station mit Maandweerten liggt binnen {reach} km vun {place}. De neegste, {station}, is {distance} weg: Söök se ünnen ut oder en annern Oort.",
     "loading": "De Stationen warrt vergleken …",
     "loadFailed": "De Vergliek leet sik nich laden",
@@ -1981,13 +1981,19 @@
       "table": "Tabell"
     },
     "measure": {
-      "temperatureMean": "Luchttemperatur, Dörchschnitt vun dat Johr",
-      "temperatureMax": "Daags-Maximum, Dörchschnitt vun dat Johr",
-      "temperatureMin": "Daags-Minimum, Dörchschnitt vun dat Johr",
-      "precipitation": "Nedderslag, Summ vun dat Johr",
-      "sunshine": "Sünnschien-Duer, Summ vun dat Johr",
-      "frostDays": "Frostdaag, Summ vun dat Johr",
-      "summerDays": "Summerdaag, Summ vun dat Johr"
+      "temperatureMean": "Luchttemperatur",
+      "temperatureMax": "Daags-Maximum",
+      "temperatureMin": "Daags-Minimum",
+      "precipitation": "Nedderslag",
+      "sunshine": "Sünnschien-Duer",
+      "frostDays": "Frostdaag",
+      "summerDays": "Sommerdaag"
+    },
+    "basis": {
+      "yearMean": "Dörchschnitt vun dat Johr",
+      "yearSum": "Summ vun dat Johr",
+      "monthMean": "Dörchschnitt vun den Maand",
+      "monthSum": "Summ vun den Maand"
     },
     "unit": {
       "days": "Daag"
@@ -2030,7 +2036,7 @@
       "lacked": "{letter} fehlt Maanden in disse Johren: {years}.",
       "andMore": "un {count} mehr",
       "noFigure": "To weinig gemeensame Johren för en Tall ({min} warrt bruukt): {measures}.",
-      "outage": "De DWD hett nich elke Datei oder Station levert, dorüm köönt dorüm en poor Johren fehlen. Dat is en Utfall un keen Lück in de Reeg: Versöök dat later noch eenmal.",
+      "outage": "De DWD hett nich elke Datei oder Station levert, köönt dorüm en poor Johren fehlen. Dat is en Utfall un keen Lück in de Reeg: Versöök dat later noch eenmal.",
       "differsText": "De Stationen unnerscheedt sik in Höögde un Ümgeven. Ümtööch vun en Station un Wessel vun de Geräte warrt nich ankeken: De Weerten sünd meten, nich homogeniseert.",
       "rounding": "De Unnerscheed warrt ut de Tallen vör dat Runnen maakt.",
       "overYears": "Johren {from}–{to}. Johren, in de beide all twölf Maanden hebbt: {shared} vun {years}."

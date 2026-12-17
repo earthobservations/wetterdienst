@@ -1960,13 +1960,13 @@
     "firstYear": "First year",
     "lastYear": "Last year",
     "yearsHint": "At least {min} and at most {max} years. The standard is the climate normal 1991–2020.",
-    "yearsInvalid": "Enter two years that are at least {min} and at most {max} years apart, the last one not after this year.",
+    "yearsInvalid": "Enter two years that span {min} to {max} years, the last one not after this year.",
     "reset": "Standard years",
     "emptyTitle": "Choose two sides",
     "empty": "Choose a station or a place for side A and for side B to see them side by side.",
     "needSecond": "Choose side {letter} too.",
     "stationsFailed": "The stations with monthly values could not be loaded.",
-    "unknownStation": "Station {id} has no monthly values of DWD's observations, so it cannot be compared here.",
+    "unknownStation": "Station {id} is not in the list of DWD stations with monthly values, so it cannot be compared here.",
     "noStationNear": "No station with monthly values is within {reach} km of {place}. The nearest, {station}, is {distance} away: choose it below or another place.",
     "loading": "Comparing the stations …",
     "loadFailed": "The comparison could not be loaded",
@@ -1981,13 +1981,13 @@
       "table": "Table"
     },
     "measure": {
-      "temperatureMean": "Air temperature, mean of the year",
-      "temperatureMax": "Daily maximum, mean of the year",
-      "temperatureMin": "Daily minimum, mean of the year",
-      "precipitation": "Precipitation, total of the year",
-      "sunshine": "Sunshine duration, total of the year",
-      "frostDays": "Frost days, total of the year",
-      "summerDays": "Summer days, total of the year"
+      "temperatureMean": "Air temperature",
+      "temperatureMax": "Daily maximum",
+      "temperatureMin": "Daily minimum",
+      "precipitation": "Precipitation",
+      "sunshine": "Sunshine duration",
+      "frostDays": "Frost days",
+      "summerDays": "Summer days"
     },
     "unit": {
       "days": "days"
@@ -2029,11 +2029,11 @@
       "rule": "A year counts only if both sides have all twelve of its months. Each measure is counted on its own, and where it has fewer years its row says so. A figure needs at least {min} shared years.",
       "lacked": "{letter} lacks months in these years: {years}.",
       "andMore": "and {count} more",
-      "noFigure": "Too few shared years for a figure ({min} are needed): {measures}.",
       "outage": "DWD did not deliver every file or station, so some years may be missing for that reason. This is an outage and no gap in the record: try again later.",
       "rounding": "The difference is made from the numbers before they are rounded.",
       "overYears": "Years {from}–{to}. Years in which both have all twelve months: {shared} of {years}.",
-      "differsText": "The stations differ in height and surroundings. Moves of a station and changes of instruments are not looked at: the values are as measured, not homogenised."
+      "differsText": "The stations differ in height and surroundings. Moves of a station and changes of instruments are not looked at: the values are as measured, not homogenised.",
+      "noFigure": "Too few shared years for a figure ({min} are needed): {measures}."
     },
     "method": {
       "title": "How the figures are made",
@@ -2060,6 +2060,12 @@
     "inUse": "In use",
     "useStation": "Use",
     "useStationOf": "Use {station} for {place}",
-    "stationsPending": "Loading the stations …"
+    "stationsPending": "Loading the stations …",
+    "basis": {
+      "yearMean": "mean of the year",
+      "yearSum": "total of the year",
+      "monthMean": "mean of the month",
+      "monthSum": "total of the month"
+    }
   }
 }

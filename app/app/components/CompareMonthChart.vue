@@ -104,7 +104,7 @@ const patternId = useId()
   --cc-b: #d97706;
   font-family: inherit;
 }
-:global(.dark) .compare-chart {
+:global(.dark .compare-chart) {
   --cc-b: #f59e0b;
 }
 .cc-grid line {

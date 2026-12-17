@@ -8,9 +8,9 @@ import type { PlaceInLink } from '~/utils/place-link'
 import { API_FETCH } from '~/utils/api-answer'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
-import { compareLinkOfQuery, DEFAULT_PERIOD, MAX_SIDES, queryOfCompareLink } from '~/utils/compare-link'
+import { compareLinkOfQuery, DEFAULT_PERIOD, queryOfCompareLink } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
-import { compareCsv, compareFilename, honestyLines, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
+import { compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
 import { MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
 import { distanceKm } from '~/utils/map-tool'
@@ -43,7 +43,8 @@ interface SideChoice {
   place: PlaceInLink | null
 }
 
-const sides = ref<SideChoice[]>([0, 1].map(index => ({ id: initial.sides[index]?.id ?? null, place: initial.sides[index]?.place ?? null })))
+const choiceOf = (side: CompareSideLink | null): SideChoice => ({ id: side?.id ?? null, place: side?.place ?? null })
+const sides = ref<SideChoice[]>([choiceOf(initial.sides[0]), choiceOf(initial.sides[1])])
 const view = ref<CompareView>(initial.view)
 const firstYear = ref<number | null>(initial.period.from)
 const lastYear = ref<number | null>(initial.period.to)
@@ -61,12 +62,26 @@ const isStandardPeriod = computed(() => firstYear.value === DEFAULT_PERIOD.from 
 function resetPeriod() {
   firstYear.value = DEFAULT_PERIOD.from
   lastYear.value = DEFAULT_PERIOD.to
+  // the button goes with the standard years: the focus goes to the first field, not to the page
+  void nextTick(() => document.querySelector<HTMLElement>('[data-testid="compare-first-year"]')?.focus())
 }
 
 function linkOf(): CompareLink {
-  const named: CompareSideLink[] = sides.value.filter(side => side.id !== null).map(side => ({ id: side.id!, place: side.place }))
-  return { sides: named.slice(0, MAX_SIDES), view: view.value, period: period.value ?? DEFAULT_PERIOD }
+  const sideOf = (side: SideChoice): CompareSideLink | null => side.id !== null ? { id: side.id, place: side.place } : null
+  return { sides: [sideOf(sides.value[0]!), sideOf(sides.value[1]!)], view: view.value, period: period.value ?? DEFAULT_PERIOD }
 }
+
+// A link that arrives while the page is open (the search's "Compare", the back button) is the comparison the page shows now: what the page wrote itself is the
+// state it holds, so only an address that says something else changes it
+watch(() => route.query, (query) => {
+  const link = compareLinkOfQuery(query)
+  if (JSON.stringify(queryOfCompareLink(link)) === JSON.stringify(queryOfCompareLink(linkOf())))
+    return
+  sides.value = [choiceOf(link.sides[0]), choiceOf(link.sides[1])]
+  view.value = link.view
+  firstYear.value = link.period.from
+  lastYear.value = link.period.to
+})
 
 watch([sides, view, period], () => {
   void router.replace({ query: queryOfCompareLink(linkOf()) }).catch(() => {})
@@ -87,6 +102,16 @@ const unknownIds = computed(() => stationsData.value ? sides.value.map(side => s
 const nearOf = (side: SideChoice) => side.place ? stationsNear(side.place, candidates.value) : []
 
 const near = computed(() => sides.value.map(nearOf))
+
+// A place chosen before the list of stations was in has no station yet: it gets its closest within reach as soon as the list is (also after a Retry)
+watch(candidates, () => {
+  sides.value = sides.value.map((side) => {
+    if (!side.place || side.id !== null)
+      return side
+    const closest = stationForPlace(stationsNear(side.place, candidates.value))
+    return closest ? { ...side, id: closest.station.station_id } : side
+  })
+})
 
 function setSide(index: number, choice: SideChoice) {
   sides.value = sides.value.map((side, at) => at === index ? choice : side)
@@ -124,6 +149,9 @@ const asked = computed(() => {
   return found[0] && found[1] && found[0].station_id !== found[1].station_id ? [found[0].station_id, found[1].station_id] as const : null
 })
 
+/** Whether DWD did not deliver every file or station of the answer: an outage, which is no gap in the record and is asked for again, not kept */
+const hasOutage = (read: CompareRecords) => read.warnings.some(warning => warning.code === 'file-skipped')
+
 const records = shallowRef<CompareRecords | null>(null)
 const status = ref<Status>('idle')
 const failure = ref('')
@@ -155,8 +183,8 @@ async function load() {
     const read = await fetchCompareRecords(compareFetch, [...ids].sort(), years)
     if (mine !== generation)
       return
-    // an answer that left a station unread is shown as far as it goes, and not kept: a later look asks again
-    if (!read.notRead.length)
+    // an answer that left a station unread, or in which DWD did not deliver every file, is shown as far as it goes and not kept: a later look asks again
+    if (!read.notRead.length && !hasOutage(read))
       answers.set(key, read)
     records.value = read
     status.value = 'done'
@@ -222,12 +250,13 @@ const context = computed(() => {
     rollups,
     overlap: overlapOf(rollups, years),
     units: read.units,
-    outage: read.warnings.some(warning => warning.code === 'file-skipped'),
+    outage: hasOutage(read),
     language: formatLanguage.value,
     t,
   }
 })
 
+const outageNow = computed(() => !!records.value && hasOutage(records.value))
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
 const rows = computed(() => context.value ? summaryRows(context.value) : [])
 const HONESTY_GROUPS = ['what', 'over', 'left', 'differs'] as const
@@ -243,7 +272,7 @@ const charts = computed(() => {
   return current.rollups.filter(rollup => rollup.usable).map((rollup) => {
     const measure = COMPARE_MEASURES.find(entry => entry.id === rollup.measure)!
     const unit = unitOf(measure, current.units, t)
-    const name = t(measure.label)
+    const name = measureLabel(measure, t, 'month')
     return {
       id: measure.id,
       title: name,
@@ -289,7 +318,7 @@ function csvComments(): string[] {
   return [
     t('compare.title'),
     ...honesty.value.map(line => line.text),
-    creditLine(provider?.attribution) || t('compare.creditNote'),
+    creditLine(provider?.attribution),
     licence ? t('credit.licence', { name: licence.name, url: licence.url }) : '',
     processingNote(t, true),
     t('compare.creditNote'),
@@ -318,14 +347,22 @@ async function copyLink() {
   }
 }
 
+/** What the empty result says: which side to choose, or why two chosen sides give no comparison (the list failed, a station is not in it) */
 const emptyText = computed(() => {
   const chosen = sides.value.map(side => side.id !== null)
-  if (chosen[0] && !chosen[1])
+  if (chosen[0] && chosen[1]) {
+    if (stationsError.value)
+      return t('compare.stationsFailed')
+    const unknown = unknownIds.value.find(id => id !== null)
+    return unknown ? t('compare.unknownStation', { id: unknown }) : t('compare.empty')
+  }
+  if (chosen[0])
     return t('compare.needSecond', { letter: 'B' })
-  if (!chosen[0] && chosen[1])
+  if (chosen[1])
     return t('compare.needSecond', { letter: 'A' })
   return t('compare.empty')
 })
+const emptyTitle = computed(() => sides.value.every(side => side.id !== null) ? t('compare.sidesTitle') : t('compare.emptyTitle'))
 const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]!.id === sides.value[1]!.id)
 </script>
 
@@ -410,7 +447,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
         <div v-else-if="!asked" class="rounded-xl border-2 border-dashed border-default p-12 text-center text-muted" data-testid="compare-empty">
           <UIcon name="i-ph-scales" class="mx-auto mb-3 size-10" aria-hidden="true" />
           <p class="font-medium">
-            {{ t('compare.emptyTitle') }}
+            {{ emptyTitle }}
           </p>
           <p class="mt-1 text-sm">
             {{ emptyText }}
@@ -449,9 +486,18 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
               </p>
               <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
             </div>
-            <p v-for="side in withoutValues" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
-              {{ t('compare.noValues', { letter: side.letter, station: side.name }) }}
-            </p>
+            <!-- a side with no series may have none because DWD did not deliver its files: that is told as the outage it is, with Retry, and not as no values -->
+            <div v-if="outageNow && withoutValues.length" role="alert" class="flex flex-col items-start gap-2" data-testid="compare-outage">
+              <p class="text-sm text-red-600 dark:text-red-400">
+                {{ t('compare.honesty.outage') }}
+              </p>
+              <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" @click="load()" />
+            </div>
+            <template v-else>
+              <p v-for="side in withoutValues" :key="side.letter" role="status" class="text-sm text-toned" :data-testid="`compare-no-values-${side.letter.toLowerCase()}`">
+                {{ t('compare.noValues', { letter: side.letter, station: side.name }) }}
+              </p>
+            </template>
 
             <template v-if="context">
               <section aria-labelledby="compare-honesty-title" class="rounded-lg border border-default p-3" data-testid="compare-honesty">
@@ -467,6 +513,9 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
                       {{ line.text }}
                     </li>
                   </ul>
+                </div>
+                <div v-if="outageNow" class="mt-3">
+                  <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" data-testid="compare-outage-retry" @click="load()" />
                 </div>
                 <p class="mt-3 text-sm">
                   <NuxtLink :to="localePath('/methods#compare')" class="text-primary-700 underline hover:no-underline dark:text-primary-500" data-testid="compare-method-link">

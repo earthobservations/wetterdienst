@@ -40,7 +40,7 @@ test.describe('the comparison of two stations', () => {
     // twelve months of each measure, as a picture with its table behind it
     await expect(page.getByTestId('compare-chart-svg')).toHaveCount(7)
     await page.getByTestId('compare-chart-temperatureMean').getByRole('button', { name: 'Show as table' }).click()
-    await expect(page.getByRole('region', { name: /Air temperature, mean of the year, °C: the months of the year/ })).toBeVisible()
+    await expect(page.getByRole('region', { name: /Air temperature, mean of the month, °C: the months of the year/ })).toBeVisible()
     await expect(page.getByTestId('compare-credit')).toContainText('Source: Deutscher Wetterdienst')
   })
 

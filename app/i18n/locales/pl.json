@@ -1960,13 +1960,13 @@
     "firstYear": "Pierwszy rok",
     "lastYear": "Ostatni rok",
     "yearsHint": "Co najmniej {min} i najwyżej {max} lat. Domyślnie norma klimatyczna 1991–2020.",
-    "yearsInvalid": "Wpisz dwa lata oddalone o co najmniej {min} i najwyżej {max} lat, ostatni nie później niż w tym roku.",
+    "yearsInvalid": "Wpisz dwa lata obejmujące od {min} do {max} lat, ostatni nie później niż w tym roku.",
     "reset": "Lata domyślne",
     "emptyTitle": "Wybierz dwie strony",
     "empty": "Wybierz stację lub miejsce dla strony A i dla strony B, aby zobaczyć je obok siebie.",
     "needSecond": "Wybierz też stronę {letter}.",
     "stationsFailed": "Nie udało się wczytać stacji z wartościami miesięcznymi.",
-    "unknownStation": "Stacja {id} nie ma wartości miesięcznych w obserwacjach DWD i nie można jej tu porównać.",
+    "unknownStation": "Stacji {id} nie ma na liście stacji DWD z wartościami miesięcznymi i nie można jej tu porównać.",
     "noStationNear": "Żadna stacja z wartościami miesięcznymi nie leży w promieniu {reach} km od miejsca {place}. Najbliższa, {station}, jest oddalona o {distance}: wybierz ją poniżej lub inne miejsce.",
     "loading": "Porównywanie stacji …",
     "loadFailed": "Nie udało się wczytać porównania",
@@ -1981,13 +1981,19 @@
       "table": "Tabela"
     },
     "measure": {
-      "temperatureMean": "Temperatura powietrza, średnia roku",
-      "temperatureMax": "Maksimum dobowe, średnia roku",
-      "temperatureMin": "Minimum dobowe, średnia roku",
-      "precipitation": "Opady, suma roku",
-      "sunshine": "Czas trwania usłonecznienia, suma roku",
-      "frostDays": "Dni mroźne, suma roku",
-      "summerDays": "Dni letnie, suma roku"
+      "temperatureMean": "Temperatura powietrza",
+      "temperatureMax": "Maksimum dobowe",
+      "temperatureMin": "Minimum dobowe",
+      "precipitation": "Opady",
+      "sunshine": "Czas trwania usłonecznienia",
+      "frostDays": "Dni przymrozkowe",
+      "summerDays": "Dni letnie"
+    },
+    "basis": {
+      "yearMean": "średnia roku",
+      "yearSum": "suma roku",
+      "monthMean": "średnia miesiąca",
+      "monthSum": "suma miesiąca"
     },
     "unit": {
       "days": "dni"

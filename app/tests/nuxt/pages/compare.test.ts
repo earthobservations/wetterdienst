@@ -1,11 +1,14 @@
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { getQuery, setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { clearNuxtData, useRouter } from '#imports'
+import CompareSide from '~/components/CompareSide.vue'
 import ComparePage from '~/pages/compare.vue'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
 import { overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { recordsOfAnswer } from '~/utils/compare-source'
+import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { compareStationsAnswer, statisticsAnswer } from '../../helpers/compare-answer'
 import { providersAnswer } from '../fixtures/providers'
 
@@ -15,15 +18,21 @@ import { providersAnswer } from '../fixtures/providers'
 const asked: Array<Record<string, string>> = []
 let respond: (query: Record<string, string>) => unknown = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp! })
 let status = 200
+let failWith = 0
 let stationsStatus = 200
+/** The list of stations is held until the test lets it go, where a test needs the order of two answers */
+let gate: Promise<void> | null = null
 registerEndpoint('/api/statistics', (event) => {
   const query = getQuery(event) as Record<string, string>
   asked.push(query)
+  if (failWith && asked.length > 1)
+    status = failWith
   if (status !== 200)
     setResponseStatus(event, status)
   return status === 200 ? respond(query) : { detail: 'The backend is down' }
 })
-registerEndpoint('/api/stations', (event) => {
+registerEndpoint('/api/stations', async (event) => {
+  await gate
   if (stationsStatus !== 200)
     setResponseStatus(event, stationsStatus)
   return stationsStatus === 200 ? compareStationsAnswer() : { detail: 'no list' }
@@ -48,7 +57,9 @@ afterEach(() => {
   asked.length = 0
   respond = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp! })
   status = 200
+  failWith = 0
   stationsStatus = 200
+  gate = null
   clearNuxtData()
 })
 
@@ -70,16 +81,77 @@ describe('the page with no side', () => {
 
   it('says that both sides are the same station, and asks for nothing', async () => {
     const wrapper = await mountCompare('?side=dwd/observation/03379&side=dwd/observation/03379')
-    // a station named twice is one side
-    await vi.waitFor(() => expect(byId(wrapper, 'compare-empty').exists()).toBe(true))
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-same').exists()).toBe(true))
+    expect(byId(wrapper, 'compare-same').text()).toBe('Both sides are the same station. Choose another station or place for one of them.')
     expect(asked).toEqual([])
+    // and the link is read back as it was written
+    expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/03379'])
+  })
+
+  it('does not tell a reader who chose both sides to choose them, but why there is no comparison: the list of stations that failed', async () => {
+    stationsStatus = 500
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-empty').text()).toContain('The stations with monthly values could not be loaded.'))
+    expect(byId(wrapper, 'compare-empty').text()).not.toContain('Choose a station or a place')
+  })
+
+  it('keeps side B where only B is chosen: the letters are the same after a reload', async () => {
+    const wrapper = await mountCompare('?side=&side=dwd/observation/03379')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-empty').text()).toContain('Choose side A too.'))
+    expect(queryOfRoute().side).toEqual(['', 'dwd/observation/03379'])
+  })
+
+  it('shows a link that the search or the back button brings while the page is open', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    await useRouter().push('/compare')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-empty').exists()).toBe(true))
+    expect(asked).toHaveLength(1)
+    await useRouter().push('/compare?side=dwd/observation/00433&side=dwd/observation/01975&period=1981/2010')
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-honesty').text()).toContain('A: Berlin-Tempelhof (station 00433)')
+    expect(asked.at(-1)!.timestamp).toBe('1981/2010')
   })
 
   it('says that a station of the link has no monthly values, beside its side', async () => {
     const wrapper = await mountCompare('?side=dwd/observation/99999&side=dwd/observation/01975')
     await vi.waitFor(() => expect(byId(wrapper, 'compare-unknown-a').exists()).toBe(true))
-    expect(byId(wrapper, 'compare-unknown-a').text()).toBe('Station 99999 has no monthly values of DWD\'s observations, so it cannot be compared here.')
+    expect(byId(wrapper, 'compare-unknown-a').text()).toBe('Station 99999 is not in the list of DWD stations with monthly values, so it cannot be compared here.')
     expect(asked).toEqual([])
+  })
+})
+
+const BAD_TOELZ = { id: 'bad-toelz', name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596, kind: 'town' }
+
+describe('a place', () => {
+  it('chosen before the list of stations is in gets its station when the list is: nothing is lost to the order', async () => {
+    let open!: () => void
+    gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const wrapper = await mountCompare('?side=dwd/observation/01975')
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await nextTick()
+    expect(wrapper.findAllComponents(CompareSide)[1]!.text()).toContain('Loading the stations')
+    // the place has no station yet, so the link has side A alone
+    expect(queryOfRoute().side).toBe('dwd/observation/01975')
+    open()
+    await shown(wrapper)
+    // the closest station that reports within 50 km is München-Stadt (44 km); the place is in the link, beside it
+    expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379'])
+    expect(queryOfRoute().placeName).toEqual(['', 'Bad Tölz'])
+    expect(byId(wrapper, 'compare-honesty').text()).toContain('B: Bad Tölz, represented by the station München-Stadt (03379)')
+  })
+
+  it('has the distance of the station in use, not of the closest one, where the reader chose another station under the place', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/05792&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596')
+    await shown(wrapper)
+    const place = byId(wrapper, 'compare-place-b')
+    const zugspitze = distanceKm({ latitude: 47.761, longitude: 11.5596 }, { latitude: 47.4209, longitude: 10.9847 })
+    const munich = distanceKm({ latitude: 47.761, longitude: 11.5596 }, { latitude: 48.1632, longitude: 11.5429 })
+    expect(zugspitze).not.toBeCloseTo(munich, 0)
+    expect(place.find('[role="status"]').text()).toBe(`Bad Tölz: station Zugspitze (05792), ${formatDistance(zugspitze, 'en')} away.`)
+    expect(byId(wrapper, 'compare-honesty').text()).toContain(`B: Bad Tölz, represented by the station Zugspitze (05792), ${formatDistance(zugspitze, 'en')} away`)
   })
 })
 
@@ -127,7 +199,7 @@ describe('two stations of a link', () => {
     await shown(wrapper)
     expect(wrapper.findAll('[data-testid="compare-chart-svg"]')).toHaveLength(7)
     expect(wrapper.find('[data-testid="compare-chart-svg"]').attributes('role')).toBe('img')
-    expect(wrapper.find('[data-testid="compare-chart-svg"]').attributes('aria-label')).toContain('Air temperature, mean of the year, °C: twelve months, A and B.')
+    expect(wrapper.find('[data-testid="compare-chart-svg"]').attributes('aria-label')).toContain('Air temperature, mean of the month, °C: twelve months, A and B.')
     expect(wrapper.findAll('[data-testid="compare-charts"] button').length).toBeGreaterThanOrEqual(7)
   })
 
@@ -191,7 +263,8 @@ describe('the data a pair lacks', () => {
     expect(byId(wrapper, 'compare-partial').exists()).toBe(false)
   })
 
-  it('says which station did not arrive, with Retry, where the second asking is cut short too', async () => {
+  it('says which station did not arrive, with Retry, where the second asking fails (a station too slow alone is a 504, not a partial answer)', async () => {
+    failWith = 504
     respond = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp!, unread: ['03379'] })
     const wrapper = await mountCompare(MUNICH_HAMBURG)
     await vi.waitFor(() => expect(byId(wrapper, 'compare-partial').exists()).toBe(true))
@@ -199,6 +272,31 @@ describe('the data a pair lacks', () => {
     // no difference until both are in
     expect(byId(wrapper, 'compare-table').exists()).toBe(false)
     expect(byId(wrapper, 'compare-honesty').exists()).toBe(false)
+  })
+})
+
+describe('an outage', () => {
+  it('is told as one, with Retry, and is not kept: a station that has no series because DWD did not deliver its files is no station without values', async () => {
+    respond = query => statisticsAnswer(query.stations!.split(',').filter(id => id !== '01975'), { timestamp: query.timestamp!, outage: true })
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-outage').exists()).toBe(true))
+    expect(byId(wrapper, 'compare-outage').text()).toContain('This is an outage and no gap in the record')
+    expect(byId(wrapper, 'compare-no-values-b').exists()).toBe(false)
+    respond = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp! })
+    await byId(wrapper, 'compare-outage').find('button').trigger('click')
+    await shown(wrapper)
+    expect(asked).toHaveLength(2)
+  })
+
+  it('says so in the honesty block of a comparison that has both sides, with Retry, and asks again rather than serve the answer kept', async () => {
+    respond = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp!, outage: true })
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-honesty').text()).toContain('This is an outage and no gap in the record')
+    respond = query => statisticsAnswer(query.stations!.split(','), { timestamp: query.timestamp! })
+    await byId(wrapper, 'compare-outage-retry').trigger('click')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-honesty').text()).not.toContain('outage'))
+    expect(asked).toHaveLength(2)
   })
 })
 
@@ -259,7 +357,7 @@ describe('the address', () => {
     await shown(wrapper)
     expect(wrapper.findAll('[data-testid="compare-chart-svg"]')).toHaveLength(0)
     expect(wrapper.findAll('[data-testid^="compare-months-"]')).toHaveLength(7)
-    expect(byId(wrapper, 'compare-months-precipitation').find('table caption').text()).toBe('Precipitation, total of the year, mm: the months of the year, mean over the years both have')
+    expect(byId(wrapper, 'compare-months-precipitation').find('table caption').text()).toBe('Precipitation, total of the month, mm: the months of the year, mean over the years both have')
     expect(byId(wrapper, 'compare-months-precipitation').findAll('tbody tr')).toHaveLength(12)
     expect(queryOfRoute().view).toBe('table')
     await wrapper.find('[data-testid="compare-view"] [role="radio"]').trigger('click')

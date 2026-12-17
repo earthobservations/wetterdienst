@@ -34,6 +34,9 @@ export const COMPARE_MEASURES: readonly CompareMeasure[] = [
   { id: 'summerDays', dataset: 'climate_indices', parameter: 'count_days_summer', year: 'sum', digits: 0, temperature: false, label: 'compare.measure.summerDays', chart: 'bars' },
 ]
 
+/** The key of the catalog of what a figure of the measure is of: the mean or the total, of the year or of the month */
+export const basisKey = (measure: Pick<CompareMeasure, 'year'>, scope: 'year' | 'month'): string => `compare.basis.${scope}${measure.year === 'mean' ? 'Mean' : 'Sum'}`
+
 /** The parameter of a request: `monthly/<dataset>/<parameter>` */
 export const measureParameter = (measure: CompareMeasure): string => `monthly/${measure.dataset}/${measure.parameter}`
 
@@ -43,7 +46,8 @@ export function measureOfSeries(series: { dataset: string, parameter: string }):
 }
 
 /**
- * The stations that have all the measures: the list of the indices, whose every station has the climate summary as well (the 37 stations that
- * have only the summary are left out, as a comparison of the seven measures could not be made for them)
+ * The stations the page offers: the list of the monthly climate indices, whose every station has the climate summary as well (the 37 stations that
+ * have only the summary are left out). A station of the list may still lack a measure over the years asked for (one that never measured the sunshine):
+ * its row then has no figure, and the page says so.
  */
 export const STATION_LIST_PARAMETERS = 'monthly/climate_indices'

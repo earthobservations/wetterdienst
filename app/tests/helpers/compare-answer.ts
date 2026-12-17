@@ -60,6 +60,8 @@ export interface StatisticsOptions {
   gaps?: Record<string, [number, number][]>
   /** The stations the answer leaves out (a timeout that read none of them, `timeout-partial`) */
   unread?: string[]
+  /** DWD did not deliver a file: the answer says so (`file-skipped`) */
+  outage?: boolean
 }
 
 /** The answer of `/api/statistics` for the comparison's request: a series for each station and measure, a group for each month of the years the station has */
@@ -84,7 +86,10 @@ export function statisticsAnswer(stations: string[], options: StatisticsOptions)
   return {
     metadata: {
       provider: PROVIDER,
-      warnings: unread.length ? [{ code: 'timeout-partial', message: 'The answer is partial: the stations not read are listed.', stations: unread }] : [],
+      warnings: [
+        ...(unread.length ? [{ code: 'timeout-partial', message: 'The answer is partial: the stations not read are listed.', stations: unread }] : []),
+        ...(options.outage ? [{ code: 'file-skipped', message: 'DWD did not deliver a file.' }] : []),
+      ],
     },
     series,
   } as unknown as StatisticsResponse

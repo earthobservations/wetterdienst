@@ -1960,13 +1960,13 @@
     "firstYear": "Primer año",
     "lastYear": "Último año",
     "yearsHint": "Al menos {min} y como máximo {max} años. Por defecto, la normal climática 1991–2020.",
-    "yearsInvalid": "Introduce dos años separados por al menos {min} y como máximo {max} años, el último no posterior a este año.",
+    "yearsInvalid": "Introduce dos años que abarquen de {min} a {max} años, el último no posterior a este año.",
     "reset": "Años por defecto",
     "emptyTitle": "Elige dos lados",
     "empty": "Elige una estación o un lugar para el lado A y para el lado B para verlos lado a lado.",
     "needSecond": "Elige también el lado {letter}.",
     "stationsFailed": "No se pudieron cargar las estaciones con valores mensuales.",
-    "unknownStation": "La estación {id} no tiene valores mensuales en las observaciones del DWD y no se puede comparar aquí.",
+    "unknownStation": "La estación {id} no está en la lista de estaciones del DWD con valores mensuales y no se puede comparar aquí.",
     "noStationNear": "Ninguna estación con valores mensuales está a menos de {reach} km de {place}. La más cercana, {station}, está a {distance}: elígela abajo o elige otro lugar.",
     "loading": "Comparando las estaciones …",
     "loadFailed": "No se pudo cargar la comparación",
@@ -1981,13 +1981,19 @@
       "table": "Tabla"
     },
     "measure": {
-      "temperatureMean": "Temperatura del aire, media del año",
-      "temperatureMax": "Máxima diaria, media del año",
-      "temperatureMin": "Mínima diaria, media del año",
-      "precipitation": "Precipitación, total del año",
-      "sunshine": "Duración del sol, total del año",
-      "frostDays": "Días de helada, total del año",
-      "summerDays": "Días de verano, total del año"
+      "temperatureMean": "Temperatura del aire",
+      "temperatureMax": "Máxima diaria",
+      "temperatureMin": "Mínima diaria",
+      "precipitation": "Precipitación",
+      "sunshine": "Duración del sol",
+      "frostDays": "Días de helada",
+      "summerDays": "Días de verano"
+    },
+    "basis": {
+      "yearMean": "media del año",
+      "yearSum": "total del año",
+      "monthMean": "media del mes",
+      "monthSum": "total del mes"
     },
     "unit": {
       "days": "días"

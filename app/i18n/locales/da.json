@@ -1960,13 +1960,13 @@
     "firstYear": "Første år",
     "lastYear": "Sidste år",
     "yearsHint": "Mindst {min} og højst {max} år. Standard er klimanormalen 1991–2020.",
-    "yearsInvalid": "Skriv to år, der ligger mindst {min} og højst {max} år fra hinanden, det sidste ikke efter i år.",
+    "yearsInvalid": "Skriv to år, der spænder over {min} til {max} år, det sidste ikke efter i år.",
     "reset": "Standardår",
     "emptyTitle": "Vælg to sider",
     "empty": "Vælg en station eller et sted til side A og til side B for at se dem side om side.",
     "needSecond": "Vælg også side {letter}.",
     "stationsFailed": "Stationerne med månedsværdier kunne ikke indlæses.",
-    "unknownStation": "Station {id} har ingen månedsværdier i DWD's observationer og kan ikke sammenlignes her.",
+    "unknownStation": "Station {id} er ikke på listen over DWD's stationer med månedsværdier og kan ikke sammenlignes her.",
     "noStationNear": "Ingen station med månedsværdier ligger inden for {reach} km af {place}. Den nærmeste, {station}, ligger {distance} væk: vælg den nedenfor eller et andet sted.",
     "loading": "Stationerne sammenlignes …",
     "loadFailed": "Sammenligningen kunne ikke indlæses",
@@ -1981,13 +1981,19 @@
       "table": "Tabel"
     },
     "measure": {
-      "temperatureMean": "Lufttemperatur, gennemsnit for året",
-      "temperatureMax": "Daglig maksimum, gennemsnit for året",
-      "temperatureMin": "Daglig minimum, gennemsnit for året",
-      "precipitation": "Nedbør, sum for året",
-      "sunshine": "Solskinsvarighed, sum for året",
-      "frostDays": "Frostdage, sum for året",
-      "summerDays": "Sommerdage, sum for året"
+      "temperatureMean": "Luftens temperatur",
+      "temperatureMax": "Daglig maksimum",
+      "temperatureMin": "Daglig minimum",
+      "precipitation": "Nedbør",
+      "sunshine": "Solskinsvarighed",
+      "frostDays": "Frostdage",
+      "summerDays": "Sommerdage"
+    },
+    "basis": {
+      "yearMean": "gennemsnit for året",
+      "yearSum": "sum for året",
+      "monthMean": "gennemsnit for måneden",
+      "monthSum": "sum for måneden"
     },
     "unit": {
       "days": "dage"

@@ -15,7 +15,7 @@ export const compareMethod: CompareMethodTexts = {
       id: 'compare-place',
       title: 'A place',
       paragraphs: [
-        'A place is no station and has no measurements of its own. Where you choose a place, the closest station within {reach} km that still reports and has all seven measures stands for it, and the page names it with its distance and its height. For a place with no such station the page says so, names the nearest one and does not use it. You can choose another of the stations near the place.',
+        'A place is no station and has no measurements of its own. Where you choose a place, the closest station within {reach} km that still reports and has monthly values stands for it, and the page names it with its distance and its height. For a place with no such station the page says so, names the nearest one and does not use it. You can choose another of the stations near the place. A station may lack one of the seven measures over the years you ask for: its row then has no figure.',
       ],
     },
     {
