@@ -1,34 +1,34 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { SavedPlace, SavedPlaceDraft } from '~/utils/saved-places'
+import type { SavedPlace } from '~/utils/saved-places'
 import { SAVED_PLACE_NAME_MAX, SAVED_PLACES_MAX } from '~/utils/saved-places'
 
-// The reader's saved places (GH-4618) as a dropdown over the choice of a place or station, in the station picker of every
-// tool and in "Ask the weather": the list of towns and stations the reader kept (`useSavedPlaces`, at most ten, in the
-// browser only), the means to save the place or the stations shown (`candidates`), and a panel to rename, reorder, make
-// the default and remove entries. What choosing an entry does is the page's (`choose`): a station of the page's own
-// network is picked as it is, any other entry has its position used for the page's own nearest station.
+// The reader's saved places (GH-4618) as a dropdown over the choice of a place or station, in the station picker of the tools
+// that have one and in "Ask the weather": the list of towns and stations the reader kept (`useSavedPlaces`, at most ten, in the
+// browser only) to choose from, and a panel to rename, reorder, make the default and remove entries (a removal with Undo). It
+// only chooses and manages (GH-4793): a place is kept with the Save control beside the name of what is shown (`SavePlace`), and
+// the dropdown is not there while the list is empty. What choosing an entry does is the page's (`choose`): a station of the
+// page's own network is picked as it is, any other entry has its position used for the page's own nearest station.
 //
 // The panel is a disclosure that follows its button in the tab order (not a popover or a dialog), as the stored
-// position's control is. Everything it says is in a polite status that is in the tree from the start.
-const props = defineProps<{
-  /** The places that are shown and could be saved: the stations picked, the town chosen */
-  candidates: SavedPlaceDraft[]
-}>()
+// position's control is. Everything it says is in a polite status that is in the tree from the start. A full list that a
+// Save control found asks it to open (`useSavedPlacesManager`).
 const emit = defineEmits<{
   /** An entry was chosen in the dropdown */
   choose: [entry: SavedPlace]
 }>()
 
 const { t } = useI18n()
-const { places, full, defaultId, find, save, rename, remove, move, setDefault } = useSavedPlaces()
+const { places, defaultId, rename, move, setDefault } = useSavedPlaces()
+const { removeEntry: removeWithUndo } = useSavePlace()
+const manager = useSavedPlacesManager()
 
 const status = ref('')
 const manageOpen = ref(false)
 const panelId = useId()
 const manageButton = ref<{ $el: HTMLElement } | null>(null)
-const menuButton = ref<{ $el: HTMLElement } | null>(null)
 const root = ref<HTMLElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
 
 /** What an entry is, in a line: a town or a station (with its network), and where it lies */
 function describe(entry: SavedPlace): string {
@@ -38,49 +38,24 @@ function describe(entry: SavedPlace): string {
   return [kind, entry.region, entry.id === defaultId.value ? t('savedPlaces.defaultTag') : null].filter(Boolean).join(' · ')
 }
 
-/** The candidates the list has not got yet: a place that is saved is not offered again */
-const offered = computed(() => props.candidates.filter(candidate => !find(candidate)))
-
-function saveCandidate(candidate: SavedPlaceDraft) {
-  const result = save(candidate)
-  status.value = result === 'saved'
-    ? t('savedPlaces.saved', { name: candidate.name })
-    : result === 'full'
-      ? t('savedPlaces.full', { max: SAVED_PLACES_MAX })
-      : t('savedPlaces.exists', { name: candidate.name })
-}
-
-const menuItems = computed<DropdownMenuItem[][]>(() => {
-  const groups: DropdownMenuItem[][] = [
-    places.value.length
-      ? places.value.map(entry => ({
-          label: entry.name,
-          description: describe(entry),
-          icon: entry.kind === 'station' ? 'i-ph-broadcast' : 'i-ph-map-pin',
-          onSelect: () => {
-            status.value = ''
-            emit('choose', entry)
-          },
-        }))
-      : [{ label: t('savedPlaces.none'), disabled: true }],
-  ]
-  if (offered.value.length) {
-    groups.push(offered.value.map(candidate => ({
-      label: t('savedPlaces.save', { name: candidate.name }),
-      icon: 'i-ph-bookmark-simple',
-      onSelect: () => saveCandidate(candidate),
-    })))
-  }
-  groups.push([{
+const menuItems = computed<DropdownMenuItem[][]>(() => [
+  places.value.map(entry => ({
+    label: entry.name,
+    description: describe(entry),
+    icon: entry.kind === 'station' ? 'i-ph-broadcast' : 'i-ph-map-pin',
+    onSelect: () => {
+      status.value = ''
+      emit('choose', entry)
+    },
+  })),
+  [{
     label: t('savedPlaces.manage'),
     icon: 'i-ph-pencil-simple',
-    disabled: !places.value.length,
     onSelect: () => {
       manageOpen.value = true
     },
-  }])
-  return groups
-})
+  }],
+])
 
 // ---- the panel -----------------------------------------------------------------------------------------------
 
@@ -137,11 +112,14 @@ function makeDefault(entry: SavedPlace) {
   status.value = t('savedPlaces.nowDefault', { name: entry.name })
 }
 
-/** A removed entry takes the focus with it: it goes to the entry that took its place, else to the one before, else to the button of the panel */
+/**
+ * A removed entry takes the focus with it: it goes to the entry that took its place, else to the one before, else to the button of the panel.
+ * The removal is told by the notice with its Undo (`useSavePlace`), which a screen reader hears, so the panel's own status says nothing of it.
+ */
 async function removeEntry(entry: SavedPlace) {
   const index = places.value.findIndex(one => one.id === entry.id)
-  remove(entry.id)
-  status.value = t('savedPlaces.removed', { name: entry.name })
+  removeWithUndo(entry)
+  status.value = ''
   await nextTick()
   const rows = [...(root.value?.querySelectorAll<HTMLElement>('[data-saved-row]') ?? [])]
   const target = rows[Math.min(index, rows.length - 1)]?.querySelector<HTMLElement>('[data-saved-action="remove"]')
@@ -149,9 +127,11 @@ async function removeEntry(entry: SavedPlace) {
     target.focus()
   }
   else {
-    // the last entry went and the panel with it, and the button of the panel too: the dropdown's button is what remains
+    // the last entry went, and the panel, its button and the dropdown with it: the focus goes to the page's Save control where there is one (it is the way to put the
+    // place back), else to this component's own place in the page
     manageOpen.value = false
-    menuButton.value?.$el.focus()
+    const save = document.querySelector<HTMLElement>('[data-testid="save-place"]')
+    ;(save ?? root.value)?.focus()
   }
 }
 
@@ -166,14 +146,32 @@ watch(() => places.value.length, (count) => {
   if (!count)
     manageOpen.value = false
 })
+
+// a Save control that found the list full asks for the panel (GH-4793): it opens, and the focus goes to it
+async function openRequested() {
+  if (!manager.requested.value || !places.value.length)
+    return
+  manager.requested.value = false
+  manageOpen.value = true
+  await nextTick()
+  panel.value?.focus()
+}
+onMounted(() => {
+  manager.hosts.value++
+  void openRequested()
+})
+onBeforeUnmount(() => {
+  manager.hosts.value--
+})
+watch(manager.requested, openRequested)
 </script>
 
 <template>
-  <div ref="root" class="flex flex-col gap-2" data-testid="saved-places" data-print="hide">
+  <!-- not there while the list is empty (GH-4793): the Save control is where a place is kept, and a dropdown of none is no use -->
+  <div v-if="places.length" ref="root" class="flex flex-col gap-2" tabindex="-1" data-testid="saved-places" data-print="hide">
     <div class="flex flex-wrap items-center gap-2">
       <UDropdownMenu :items="menuItems" :modal="false" :content="{ align: 'start' }" :ui="{ content: 'min-w-64 max-w-[calc(100vw-2rem)]' }">
         <UButton
-          ref="menuButton"
           type="button"
           color="neutral"
           variant="outline"
@@ -185,7 +183,6 @@ watch(() => places.value.length, (count) => {
         />
       </UDropdownMenu>
       <UButton
-        v-if="places.length"
         ref="manageButton"
         type="button"
         color="neutral"
@@ -204,6 +201,8 @@ watch(() => places.value.length, (count) => {
     <section
       v-if="manageOpen && places.length"
       :id="panelId"
+      ref="panel"
+      tabindex="-1"
       class="flex flex-col gap-2 rounded-lg border border-default p-3"
       :aria-label="t('savedPlaces.manageTitle')"
       data-testid="saved-places-panel"
@@ -295,12 +294,9 @@ watch(() => places.value.length, (count) => {
       </div>
     </section>
 
-    <!-- in the tree from the start, so that what fills it is announced; a full list is told here, in words, never by an entry that went -->
+    <!-- in the tree from the start, so that what fills it is announced; a removal is told by its notice (`useSavePlace`) -->
     <p class="text-sm text-toned empty:sr-only" role="status" aria-live="polite" data-testid="saved-places-status">
       {{ status }}
-    </p>
-    <p v-if="full && offered.length && !status" class="text-xs text-muted" data-testid="saved-places-full-note">
-      {{ t('savedPlaces.full', { max: SAVED_PLACES_MAX }) }}
     </p>
   </div>
 </template>

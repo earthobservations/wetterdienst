@@ -3,7 +3,6 @@ import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clearNuxtState } from '#app'
 import SavedPlaces from '~/components/SavedPlaces.vue'
-import { SAVED_PLACES_MAX } from '~/utils/saved-places'
 
 // The dropdown of the saved places and the panel that manages them (GH-4618): what the menu holds, that it opens and is
 // used by keyboard, saving what is shown, a full list told in words, and rename, reorder, default and remove with the
@@ -12,17 +11,20 @@ import { SAVED_PLACES_MAX } from '~/utils/saved-places'
 const hamburg = { kind: 'station' as const, name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, station: { provider: 'dwd', network: 'observation', id: '01975' } }
 const potsdam = { ...hamburg, name: 'Potsdam', region: 'Brandenburg', latitude: 52.38, longitude: 13.06, station: { provider: 'dwd', network: 'observation', id: '03987' } }
 const toelz = { kind: 'town' as const, name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596 }
-const town = (index: number) => ({ kind: 'town' as const, name: `Town ${index}`, region: null, latitude: 40 + index, longitude: 10 })
 
 beforeEach(() => {
   clearNuxtState('saved-places')
+  clearNuxtState('saved-places-kept')
+  clearNuxtState('saved-places-manage-requested')
+  clearNuxtState('saved-places-hosts')
+  useToast().clear()
 })
 
-async function mountPlaces(candidates: unknown[] = [], saved: unknown[] = []) {
+async function mountPlaces(_unused: unknown[] = [], saved: unknown[] = []) {
   const list = useSavedPlaces()
   for (const place of saved)
     list.save(place as never)
-  const wrapper = await mountSuspended(SavedPlaces, { props: { candidates: candidates as never }, attachTo: document.body })
+  const wrapper = await mountSuspended(SavedPlaces, { attachTo: document.body })
   onTestFinished(() => wrapper.unmount())
   return { wrapper, list }
 }
@@ -60,14 +62,21 @@ describe('the dropdown', () => {
     expect(entries[1]).not.toContain('default')
   })
 
-  it('says so where nothing is saved, offers no management, and offers to save what is shown', async () => {
-    const { wrapper } = await mountPlaces([toelz])
+  it('is not there while nothing is saved: the Save control is where a place is kept, and a dropdown of none is no use', async () => {
+    const { wrapper, list } = await mountPlaces([], [])
+    expect(button(wrapper).exists()).toBe(false)
     expect(wrapper.find('[data-testid="saved-places-manage"]').exists()).toBe(false)
+    list.save(toelz)
+    await vi.waitFor(() => expect(button(wrapper).exists()).toBe(true))
+    expect(button(wrapper).text()).toBe('Saved places (1)')
+  })
+
+  it('only chooses and manages: it holds the places and Manage, and never an item to save one', async () => {
+    const { wrapper } = await mountPlaces([], [hamburg, toelz])
     await openMenu(wrapper)
-    expect(labels().some(label => label?.includes('No places saved yet'))).toBe(true)
-    expect(item('No places saved yet').getAttribute('aria-disabled')).toBe('true')
-    expect(item('Save Bad Tölz')).toBeDefined()
-    expect(item('Manage saved places').getAttribute('aria-disabled') ?? item('Manage saved places').getAttribute('data-disabled')).not.toBeNull()
+    expect(labels().some(label => label?.startsWith('Save'))).toBe(false)
+    expect(labels()).toHaveLength(3)
+    expect(item('Manage saved places')).toBeDefined()
   })
 
   it('hands the chosen entry over', async () => {
@@ -76,26 +85,6 @@ describe('the dropdown', () => {
     item('Bad Tölz').click()
     await vi.waitFor(() => expect(wrapper.emitted('choose')).toHaveLength(1))
     expect(wrapper.emitted('choose')![0]![0]).toMatchObject({ name: 'Bad Tölz', kind: 'town' })
-  })
-
-  it('saves a place that is shown, tells it, and no longer offers it', async () => {
-    const { wrapper, list } = await mountPlaces([toelz, hamburg], [hamburg])
-    await openMenu(wrapper)
-    // the station is saved already: only the town is offered
-    expect(labels().some(label => label?.startsWith('Save Hamburg'))).toBe(false)
-    item('Save Bad Tölz').click()
-    await vi.waitFor(() => expect(status(wrapper)).toBe('Saved: Bad Tölz.'))
-    expect(list.places.value.map(place => place.name)).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz'])
-    expect(button(wrapper).text()).toBe('Saved places (2)')
-  })
-
-  it('tells the reader in words that the list is full, and drops nothing', async () => {
-    const { wrapper, list } = await mountPlaces([toelz], Array.from({ length: SAVED_PLACES_MAX }, (_, index) => town(index)))
-    const before = list.places.value.map(place => place.id)
-    await openMenu(wrapper)
-    item('Save Bad Tölz').click()
-    await vi.waitFor(() => expect(status(wrapper)).toBe(`The list is full: ${SAVED_PLACES_MAX} places are saved. Remove one to save another.`))
-    expect(list.places.value.map(place => place.id)).toEqual(before)
   })
 })
 
@@ -189,12 +178,13 @@ describe('the panel that manages the list', () => {
     expect(list.places.value[0]!.name).toBe('Hamburg-Fuhlsbüttel')
   })
 
-  it('removes an entry, tells it, and puts the focus on the entry that took its place', async () => {
-    const { wrapper, list } = await openPanel()
+  it('removes an entry with a notice that has Undo, and puts the focus on the entry that took its place', async () => {
+    const { list } = await openPanel()
     action(1, 'remove').focus()
     action(1, 'remove').click()
     await vi.waitFor(() => expect(names()).toEqual(['Hamburg-Fuhlsbüttel', 'Potsdam']))
-    expect(status(wrapper)).toBe('Removed: Bad Tölz.')
+    // told by the notice, which a screen reader hears; the panel's own status does not say it again
+    expect(useToast().toasts.value[0]).toMatchObject({ title: 'Removed: Bad Tölz.' })
     expect(list.places.value).toHaveLength(2)
     expect(document.activeElement).toBe(action(1, 'remove'))
     // the last one: the focus goes to the one before
@@ -203,16 +193,33 @@ describe('the panel that manages the list', () => {
     expect(document.activeElement).toBe(action(0, 'remove'))
   })
 
-  it('closes where the last entry is removed, with the focus on the dropdown\'s button: the button of the panel is gone with the entry', async () => {
-    const { wrapper } = await openPanel([], [hamburg])
+  it('puts a removed entry back with Undo, the order and the default as they were', async () => {
+    const { list } = await openPanel()
+    list.setDefault(list.places.value[1]!.id)
+    const before = JSON.stringify(list.places.value)
+    action(1, 'remove').click()
+    await vi.waitFor(() => expect(names()).toEqual(['Hamburg-Fuhlsbüttel', 'Potsdam']))
+    ;(useToast().toasts.value[0]!.actions as Array<{ onClick: () => void }>)[0]!.onClick()
+    await vi.waitFor(() => expect(names()).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz', 'Potsdam']))
+    expect(JSON.stringify(list.places.value)).toBe(before)
+    expect(list.defaultPlace.value?.name).toBe('Bad Tölz')
+  })
+
+  it('closes where the last entry is removed, and the focus goes where the place can be put back, not into the dropdown that went with the list', async () => {
+    const { wrapper, list } = await openPanel([], [hamburg])
+    const save = document.createElement('button')
+    save.dataset.testid = 'save-place'
+    document.body.append(save)
+    onTestFinished(() => save.remove())
     action(0, 'remove').focus()
     action(0, 'remove').click()
     await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(false))
-    expect(status(wrapper)).toBe('Removed: Hamburg-Fuhlsbüttel.')
-    expect(button(wrapper).text()).toBe('Saved places (0)')
-    // the focus is somewhere that is still there, and it is the button that remains
-    await vi.waitFor(() => expect(document.activeElement).toBe(button(wrapper).element))
+    expect(useToast().toasts.value[0]).toMatchObject({ title: 'Removed: Hamburg-Fuhlsbüttel.' })
+    // the dropdown, its button and the manage button are gone with the list
+    expect(button(wrapper).exists()).toBe(false)
     expect(wrapper.find('[data-testid="saved-places-manage"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(document.activeElement).toBe(save))
+    expect(list.places.value).toEqual([])
   })
 
   it('announces nothing where the entry that is the default is made the default again, and nothing changes', async () => {
@@ -229,5 +236,31 @@ describe('the panel that manages the list', () => {
     await flushPromises()
     expect(status(wrapper)).toBe('Bad Tölz is now the default.')
     expect(list.defaultPlace.value?.name).toBe('Bad Tölz')
+  })
+})
+
+describe('a Save control that found the list full (GH-4793)', () => {
+  it('opens the panel and puts the focus in it', async () => {
+    const { wrapper } = await mountPlaces([], [hamburg, toelz])
+    expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(false)
+    useSavedPlacesManager().requested.value = true
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
+    expect(useSavedPlacesManager().requested.value).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('[data-testid="saved-places-panel"]').element)
+    expect(useSavedPlacesManager().hosts.value).toBe(1)
+  })
+
+  it('opens the panel of a list that starts after the request: the home page, which the request led to', async () => {
+    useSavedPlacesManager().requested.value = true
+    const { wrapper } = await mountPlaces([], [hamburg])
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(true))
+    expect(useSavedPlacesManager().requested.value).toBe(false)
+  })
+
+  it('is no host once it is gone', async () => {
+    const { wrapper } = await mountPlaces([], [hamburg])
+    expect(useSavedPlacesManager().hosts.value).toBe(1)
+    wrapper.unmount()
+    expect(useSavedPlacesManager().hosts.value).toBe(0)
   })
 })

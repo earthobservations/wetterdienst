@@ -1,0 +1,111 @@
+import type { RemovedPlace } from '~/composables/useSavedPlaces'
+import type { SavedPlace, SavedPlaceDraft } from '~/utils/saved-places'
+import { SAVED_PLACES_MAX } from '~/utils/saved-places'
+
+/** The toast of the saved places: one at a time, the latest replacing the one before (an Undo is of the last change) */
+const TOAST_ID = 'saved-places'
+/** How long an Undo is offered: longer than a toast's usual five seconds, since the reader has to find it */
+const UNDO_MS = 10_000
+/** How long the notice of an Undo, or of a full list, stays */
+const NOTICE_MS = 5_000
+
+/**
+ * Saving and removing a place with the notice every surface gives (GH-4793): a toast that says what was done, with Undo, which puts the list back as it was
+ * (the place an entry had and whether it was the default included; `useSavedPlaces.restore`). One press of the Save control saves, the next removes; the
+ * panel's remove button removes. A full list is told in words, with the way to manage it, and nothing is dropped.
+ *
+ * `focusBack` is where the focus goes when Undo is used from the keyboard: the control that was pressed (the toast and its button are then replaced by the
+ * notice of the undo, and a focus on a button that is gone would be lost).
+ */
+export function useSavePlace() {
+  const { t } = useI18n()
+  const toast = useToast()
+  const saved = useSavedPlaces()
+  const manager = useSavedPlacesManager()
+
+  /** The notice after a change, with Undo; the note under it says where it is kept (or that it is not) */
+  function offerUndo(title: string, undo: () => string, focusBack?: () => void) {
+    toast.add({
+      id: TOAST_ID,
+      title,
+      description: saved.kept.value ? t('savedPlaces.keptHere') : t('savedPlaces.notKept'),
+      color: 'neutral',
+      type: 'background',
+      duration: UNDO_MS,
+      actions: [{
+        label: t('savedPlaces.undo'),
+        color: 'neutral',
+        variant: 'outline',
+        size: 'md',
+        class: 'min-h-11 min-w-11',
+        closeOnClick: false,
+        onClick: () => {
+          const said = undo()
+          // the notice of the undo takes the toast's place, without its button
+          toast.update(TOAST_ID, { title: said, description: undefined, actions: [], duration: NOTICE_MS })
+          focusBack?.()
+        },
+      }],
+    })
+  }
+
+  /** What the list said when the entry was taken out again or put back, as the notice of an Undo */
+  function putBack(removed: RemovedPlace): string {
+    const result = saved.restore(removed)
+    if (result === 'full')
+      return t('savedPlaces.restoreFull', { name: removed.entry.name, max: SAVED_PLACES_MAX })
+    return t('savedPlaces.restored', { name: removed.entry.name })
+  }
+
+  /** The list is full: told in words, with the way to take an entry out */
+  function tellFull() {
+    toast.add({
+      id: TOAST_ID,
+      title: t('savedPlaces.full', { max: SAVED_PLACES_MAX }),
+      description: undefined,
+      color: 'warning',
+      type: 'background',
+      duration: UNDO_MS,
+      actions: [{
+        label: t('savedPlaces.manageShort'),
+        color: 'neutral',
+        variant: 'outline',
+        size: 'md',
+        class: 'min-h-11 min-w-11',
+        onClick: () => { void manager.request() },
+      }],
+    })
+  }
+
+  /** Keeps `draft`, or takes the entry that keeps it out; what came of it */
+  function toggle(draft: SavedPlaceDraft, focusBack?: () => void): 'saved' | 'removed' | 'full' {
+    const held = saved.find(draft)
+    if (held) {
+      removeEntry(held, focusBack)
+      return 'removed'
+    }
+    const { result, entry } = saved.add(draft)
+    if (result === 'full') {
+      tellFull()
+      return 'full'
+    }
+    if (entry) {
+      offerUndo(t('savedPlaces.saved', { name: entry.name }), () => {
+        saved.remove(entry.id)
+        return t('savedPlaces.removed', { name: entry.name })
+      }, focusBack)
+    }
+    return 'saved'
+  }
+
+  /** Takes an entry out, with the notice and its Undo */
+  function removeEntry(entry: SavedPlace, focusBack?: () => void): boolean {
+    const removed = saved.remove(entry.id)
+    if (!removed)
+      return false
+    offerUndo(t('savedPlaces.removed', { name: removed.entry.name }), () => putBack(removed), focusBack)
+    return true
+  }
+
+  return { toggle, removeEntry }
+}
