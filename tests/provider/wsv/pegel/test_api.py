@@ -132,25 +132,30 @@ def test_wsv_flow_direction_is_a_bearing() -> None:
     the direction the current flows towards. It had been read as a magnetic quantity and declared as
     magnetic field strength in A/m.
     """
-    df = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all().values().all().df
-    series = df.get_column("value").drop_nulls()
+    stations = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all()
+    # the listing still names the gauge that publishes `R` every 5 minutes: a renamed series or another interval is
+    # a failure, not a silence
+    assert not stations.df.is_empty()
+    df = stations.values().all().df
     # one gauge publishes `R` (D1 HANSKALBSAND OBERFLAECHE, 71160198, on 2026-12-17) and the endpoint answers the last
-    # 10 days unless asked for more: a gauge that has been silent for 10 days (it was, since 2026-12-07) has nothing
-    # to measure, which says nothing of the unit. `test_wsv_flow_direction_is_read_as_the_degrees_the_source_gives`
-    # holds the reading of the unit offline
-    if series.is_empty():
-        pytest.skip("no gauge of Pegelonline reported a flow direction in the last 10 days")
+    # 10 days unless asked for more: a gauge that has been silent for 10 days (it was, since 2026-12-07) answers `[]`,
+    # which says nothing of the unit. `test_wsv_flow_direction_is_read_as_the_values_the_source_gives` holds the
+    # reading offline. Rows that are all null are not a silence
+    if df.is_empty():
+        pytest.skip("the gauge that publishes a flow direction reported nothing in the last 10 days")
+    series = df.get_column("value").drop_nulls()
+    assert not series.is_empty()
     assert series.min() >= 0
     assert series.max() <= 360
 
 
-def test_wsv_flow_direction_is_read_as_the_degrees_the_source_gives(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The direction of the current (`R`, unit `MGN`) is a bearing in degrees, passed on unscaled (GH-4835).
+def test_wsv_flow_direction_is_read_as_the_values_the_source_gives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The direction of the current (`R`, unit `MGN`) is passed on as the bearing in degrees the source gives (GH-4835).
 
     WSV confirmed `MGN` to mean degrees from magnetic north, 0 to 359, the direction the current flows towards. The
-    live gauge that publishes it (71160198, 5 minutes) gave 0.1 to 359.8 degrees over 31 days (read 2026-12-17), so a
-    bearing is not rescaled, and `MGN` needs no entry in `_SOURCE_UNIT_FACTORS`. This holds what the live test
-    `test_wsv_flow_direction_is_a_bearing` checks on the days the gauge reports, and on the days it does not.
+    live gauge that publishes it (71160198, 5 minutes) gave 0.1 to 359.8 over 31 days (read 2026-12-17), so the values
+    are not rescaled. This holds that on the days the gauge is silent too, which the live test
+    `test_wsv_flow_direction_is_a_bearing` cannot.
     """
     from io import BytesIO  # noqa: PLC0415
 
@@ -194,7 +199,6 @@ def test_wsv_flow_direction_is_read_as_the_degrees_the_source_gives(monkeypatch:
 
     assert df.sort("timestamp").get_column("value").to_list() == [0.1, 96.04, 359.8]
     assert df.get_column("parameter").unique().to_list() == ["flow_direction"]
-    assert "R" not in _SOURCE_UNIT_FACTORS
 
 
 @pytest.mark.remote

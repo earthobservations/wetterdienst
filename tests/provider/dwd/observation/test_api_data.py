@@ -1395,7 +1395,8 @@ def test_dwd_observations_urban_10_minutes_sunshine_duration_keeps_the_hours_of_
 
     The values are those of station 00399 as the file writes them, the stub of `tests/provider/value_stubs.py`:
     a full-sun interval is 0.17, one minute 0.02, and -999 is no reading. Nothing is scaled, so a reading of 0.17
-    is 612 s, not 10.2 s. The live test of the same name holds it against the source, on a month that the file keeps.
+    is 612 s, not 10.2 s. The live test `..._sunshine_duration_is_hours` holds it against the source, on a month of
+    the closed file.
     """
     from tests.provider.value_stubs import _dwd_10_minutes_urban_solar  # noqa: PLC0415
 

@@ -898,9 +898,9 @@ def _steps_in_minutes(timestamps: pl.Series) -> list[int]:
 
     The gauges stamp a reading with the second it was taken at, and many drift: a step of a fifteen-minute station is
     14 min 39 s or 15 min 22 s (9121000102 on 2026-12-17), and one that is a second early is 899 s. Truncated to
-    minutes, as the test did, those are 14 and the station was off its grid with every such step: 2 of 28 stations
-    sampled on 2026-12-17 failed the 90 % that way, and none did when rounded, so a sample of ten could fall below
-    80 % on a day more gauges drifted (GH-4835). A step of a few seconds, two series of one gauge side by side,
+    minutes, as the test did, the short ones are 14 and the station was off its grid with every such step: 2 of 28
+    stations sampled on 2026-12-17 failed the 90 % that way, and none did when rounded, so a sample of ten could fall
+    below 80 % on a day more gauges drifted (GH-4835). A step of a few seconds, two series of one gauge side by side,
     rounds to 0, which is no off-grid step either, as before.
     """
     seconds = timestamps.unique().sort().diff().drop_nulls().dt.total_seconds().to_list()
@@ -917,7 +917,15 @@ _CADENCE_SAMPLE_SHARE = 0.8
 def test_the_steps_of_a_station_are_counted_to_the_nearest_minute() -> None:
     """A fifteen-minute station whose clock drifts by seconds keeps its grid (GH-4835)."""
     start = dt.datetime(2026, 12, 1, tzinfo=ZoneInfo("UTC"))
-    offsets = [0, 900, 1801, 2700, 3579, 4501, 4506]  # seconds: 15:00, 15:01, 14:59, 14:59, 15:22 and a duplicate
+    offsets = [
+        0,
+        900,
+        1801,
+        2700,
+        3579,
+        4501,
+        4506,
+    ]  # seconds: steps of 15:00, 15:01, 14:59, 14:39, 15:22 and 0:05, a duplicate
     timestamps = pl.Series([start + dt.timedelta(seconds=offset) for offset in offsets])
 
     assert _steps_in_minutes(timestamps) == [15, 15, 15, 15, 15, 0]
