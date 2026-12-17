@@ -31,6 +31,14 @@ Types of changes:
   `metadata.warnings` with what it means, what to do and which requests and surfaces tell it,
   and an address of its own (`/docs/usage/warnings#timeout-partial`) (GH-3419)
 
+### Changed
+
+- **Breaking**: `imgw/meteorology` lists Międzybrodzie Żywieckie (249191050) at its place, 49.77
+  north and 19.22 east, where it was 19.22 north and 49.77 east, a point in Saudi Arabia: IMGW's
+  `kody_stacji.csv` gives its latitude and longitude the wrong way round, so a search by place
+  never found it and one near there did. A position outside Poland that is inside once swapped is
+  swapped; no other is touched. A filter on the old position needs the new one (GH-4834)
+
 ### Fixed
 
 - `interpolate` and `summarize` of parameters that the estimate does not cover ranked every
