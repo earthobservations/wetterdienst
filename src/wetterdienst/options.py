@@ -49,7 +49,7 @@ StationWindowEndBuffer = Annotated[int, Field(ge=0, le=3660)]
 
 #: how far a station may be from the target point to still be used, in km
 _STATION_DISTANCE_HOMOGENEOUS = 40.0
-#: the same for a quantity that decorrelates faster -- see `CanonicalParameter.interpolation`
+#: the same for a quantity that decorrelates faster -- see `CanonicalParameter.interpolation` and `.summary`
 _STATION_DISTANCE_HETEROGENEOUS = 20.0
 #: how far the heterogeneous radius reaches at a given resolution, relative to its hourly value.
 #: a quantity that decorrelates fast in space does so less the longer it is accumulated: gauge
@@ -95,7 +95,7 @@ _STATION_DISTANCE_RESOLUTION_FACTOR_DEFAULT = 1.0
 #: a first instance has already said. A context variable so that threads and tasks do not see each other's
 _REPLACING: contextvars.ContextVar[bool] = contextvars.ContextVar("wetterdienst_options_replacing", default=False)
 #: whether the notices an instance gives as it is built -- the ignored `drop_nulls`, a radius for a
-#: parameter never interpolated -- are held back, as for a copy and for the check of the environment,
+#: parameter neither interpolated nor summarized -- are held back, as for a copy and for the check of the environment,
 #: which builds options only to see whether they are valid
 _QUIET: contextvars.ContextVar[bool] = contextvars.ContextVar("wetterdienst_options_quiet", default=False)
 
@@ -163,7 +163,7 @@ def _build_geo_station_distance(
     """
     d: defaultdict[str, float] = defaultdict(lambda: homogeneous)
     for parameter in PARAMETER_TABLE:
-        if parameter.interpolation == "heterogeneous":
+        if parameter.correlation == "heterogeneous":
             d[parameter.name] = heterogeneous
     d.update(overrides)
     return d
@@ -204,8 +204,8 @@ def _checked_geo_station_distance_keys(values: object, prefix: str, logger: logg
     for keys in it failed with a bare `TypeError` that named nothing (GH-2353).
 
     `prefix` is what the field's name starts with where it is given, so that the message names it
-    as the caller wrote it. `logger` is where a radius for a parameter never interpolated is
-    warned about, none to say nothing.
+    as the caller wrote it. `logger` is where a radius for a parameter neither interpolated nor summarized
+    is warned about, none to say nothing.
     """
     if not values:
         return {}
@@ -226,11 +226,11 @@ def _checked_geo_station_distance_keys(values: object, prefix: str, logger: logg
         if renamed:
             msg += f" ({', '.join(renamed)})"
         raise ValueError(msg)
-    never_interpolated = sorted(name for name in values if not PARAMETERS[name].interpolation)
-    if never_interpolated and logger is not None:
+    never_estimated = sorted(name for name in values if not PARAMETERS[name].correlation)
+    if never_estimated and logger is not None:
         logger.warning(
-            f"option '{prefix}geo_station_distance' sets a radius for {never_interpolated}, which are never "
-            "interpolated, and is thus ignored for them in this request.",
+            f"option '{prefix}geo_station_distance' sets a radius for {never_estimated}, which are never "
+            "interpolated or summarized, and is thus ignored for them in this request.",
         )
     return values
 
@@ -326,7 +326,7 @@ def _station_distance_for(
     if parameter_name in overrides:
         return overrides[parameter_name]
     parameter = PARAMETERS.get(parameter_name)
-    if parameter is None or parameter.interpolation != "heterogeneous":
+    if parameter is None or parameter.correlation != "heterogeneous":
         return homogeneous
     return heterogeneous * _resolution_factor(factors, resolution)
 
@@ -390,9 +390,9 @@ class Options(BaseSettings):
     # reading), so no buffer is taken on that side (GH-3220)
     station_window_end_buffer: StationWindowEndBuffer | None = None
     # how far a station may be from the target point to still be interpolated or summarized from.
-    # the two radii follow `CanonicalParameter.interpolation`: a homogeneous quantity such as air
-    # temperature varies slowly across a region and may be drawn from farther away than a
-    # heterogeneous one such as precipitation, which decorrelates within a few tens of kilometres
+    # the two radii follow `CanonicalParameter.interpolation` (`.summary` where only a summary covers it): a
+    # homogeneous quantity such as air temperature varies slowly across a region and may be drawn from farther away
+    # than a heterogeneous one such as precipitation, which decorrelates within a few tens of kilometres
     geo_station_distance_homogeneous: Annotated[float, Field(ge=0)] = _STATION_DISTANCE_HOMOGENEOUS
     geo_station_distance_heterogeneous: Annotated[float, Field(ge=0)] = _STATION_DISTANCE_HETEROGENEOUS
     # per-parameter overrides of the two radii above, given as canonical parameter names. holds the
@@ -645,7 +645,7 @@ def options_from_mapping(given: Mapping[str, Any], base: Options | None = None) 
     default wholesale. ``Options(**given)`` would merge the environment into a mapping that was
     named -- a ``WD_TS_UNIT_TARGETS`` the caller never meant to keep would add to theirs -- so the
     named options are laid over a base the environment has already shaped, as `Options.replace` does.
-    A shape that drops no nulls and a radius for a parameter never interpolated are noted, as they
+    A shape that drops no nulls and a radius for a parameter neither interpolated nor summarized are noted, as they
     are for options built the usual way. `base` is the ``Options()`` of the environment, for a
     caller that has built it already.
     """

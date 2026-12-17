@@ -252,11 +252,13 @@ class StationsInReach(NamedTuple):
 _LONGEST_DISTANCE_IN_KM = 2 * math.pi * EARTH_RADIUS_IN_KM
 
 
-def widest_station_distance(request: TimeseriesRequest) -> float:
-    """Give the widest radius, in km, any requested parameter may draw its stations from.
+def widest_station_distance(request: TimeseriesRequest, covered: Collection[str]) -> float:
+    """Give the widest radius, in km, any parameter the estimate reads may draw its stations from.
 
-    The stations a point is ranked against are those within it: a station a parameter's own radius leaves
-    out is passed over, but one the widest radius reaches is walked.
+    `covered` are the names the estimate covers (`reach_warnings.covered_parameters`): a parameter outside it is never
+    read, so its radius is no reason to rank or count a station (GH-4808). The stations a point is ranked against are
+    those within the radius: a station a parameter's own radius leaves out is passed over, but one the widest radius
+    reaches is walked. Where no parameter is covered there is nothing to rank, and the caller answers before it asks.
 
     A radius the options leave unbounded (`inf` passes their `ge=0`, and so does NaN) is given as the longest
     distance two points of the globe have, which reaches every station as the unbounded one did and is a distance
@@ -270,7 +272,7 @@ def widest_station_distance(request: TimeseriesRequest) -> float:
         for radius in (
             options.geo_station_distance_for(parameter.name, parameter.dataset.resolution.name)
             for parameter in request.parameters
-            if isinstance(parameter, ParameterModel)
+            if isinstance(parameter, ParameterModel) and parameter.name in covered
         )
     ]
     return min(max(radii), _LONGEST_DISTANCE_IN_KM)
@@ -345,14 +347,14 @@ def count_stations_in_reach(
     df_stations_ranked: pl.DataFrame,
     parameters: Iterable[object],
     options: Options,
-    interpolatable: Collection[str],
+    covered: Collection[str],
     *,
     zero_is_unknown: bool = False,
 ) -> dict[tuple[str, str, str], StationsInReach]:
     """Count what each parameter has within its own radius, before a single value is downloaded.
 
-    Only the parameters the walk would collect: one it skips outright, for not being
-    interpolatable at all, is never unanswerable for want of an elevation, and counting it would keep
+    Only the parameters the walk would collect, those of `covered` (the names the estimate covers): one it skips
+    outright, for not being covered at all, is never unanswerable for want of an elevation, and counting it would keep
     the refusal that costs no download from ever being reached.
 
     Per parameter, because the radius is: a quantity that decorrelates fast in space is given a
@@ -372,7 +374,7 @@ def count_stations_in_reach(
     # than the walk does would refuse a request the walk would have answered
     as_the_walk_reads_it = one_row_per_station(df_stations_ranked, zero_is_unknown=zero_is_unknown)
     for parameter in parameters:
-        if not isinstance(parameter, ParameterModel) or parameter.name not in interpolatable:
+        if not isinstance(parameter, ParameterModel) or parameter.name not in covered:
             continue
         dataset = parameter.dataset
         radius = options.geo_station_distance_for(parameter.name, dataset.resolution.name)

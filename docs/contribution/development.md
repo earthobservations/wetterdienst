@@ -80,7 +80,9 @@ What the guard catches is a connection being made, not one already open or made 
 per-test fixture is in place -- `tests/conftest.py` says what that leaves out. `poe test:offline`
 runs the selection on its own, which is how CI asks the question: everything `-m "not remote"`
 selects, less `explorer`, which no job here runs and which nothing in the tree is marked with. It
-runs serially, two of those tests being marked `cflake`.
+runs in two steps, as `poe test` does: the selection in one worker per core, then its tests that are marked
+`cflake` alone in one process. It takes no further arguments (the steps are `test:offline:parallel` and
+`test:offline:cflakes`, which do: `uv run poe "test:offline:parallel" -k name`).
 
 ## The contract snapshots
 

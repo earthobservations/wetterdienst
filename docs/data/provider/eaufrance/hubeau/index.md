@@ -26,18 +26,19 @@ overseas is moved. One that no swap puts right is listed with a null `latitude` 
 and the answer carries the warning `position-unplaced`, which names the station and the position
 the referential wrote as `raw:<latitude>,<longitude>`. It is there when the station is in the answer
 (selected by id, name or SQL, or the whole list) and when a search by place (a rank, a distance, a
-bounding box, an interpolation or a summary) had to leave it out, which every search by place of a
+bounding box) had to leave it out, which every search by place of a
 resolution that lists the station does, whether or not the place is near where the source put it;
 a request for other stations, or for a resolution that does not list it, does not carry it. An
-answer for a window (`timestamp`), whether a stations listing, the values of stations or an
-interpolation or a summary, tells it for the whole list and for a search by place only if the
+answer for a window (`timestamp`), whether a stations listing or the values of stations, tells it for the whole list and for a search by place only if the
 station has a record in the window, as it would otherwise not be in the answer; a station named
 by id or SQL is told whatever the window does to it, and a name is matched among the stations with
 a record in the window like any other. In the Python library `all()` and the filters by id, SQL,
 rank, distance and bounding box tell it whatever the `start` and `end` of the request, as they cut
 nothing to them; a name is matched among the stations with a record in the window there too, and
-`interpolate` and `summarize` cut to it as the command line and REST do. The warning is also a log line there, once
-for the process.
+The warning is also a log line there, once for the process. An `interpolate` or `summarize` of its
+parameters (a stage and a discharge, which no estimate covers) answers empty with `parameter-not-estimated` before
+the station list is read, and tells neither this nor the stations left out of it; one by `station` reads the list
+for the station's position and does not tell them either.
 
 A site publishes no altitude for about a quarter of the stations, and a few publish 0 or a value
 no ground in France lies at (-999 m, or 12 km and more); their `elevation` is null. The altitude
@@ -104,8 +105,7 @@ cannot be taken back once 1.0 is out, and it would serve a few dozen stations of
 
 The answers of `eaufrance/hubeau` say so. Every answer that selects stations carries the warning
 `step-without-resolution` in its `metadata` when stations were left out: the whole list, a search by
-place (a rank, a distance, a bounding box), by name or by SQL, the values of those, an interpolation
-and a summary. It gives how many stations were left out, at which steps, and names the first ten by id
+place (a rank, a distance, a bounding box), by name or by SQL and the values of those. It gives how many stations were left out, at which steps, and names the first ten by id
 (`stations` carries them too), for example `27 stations were left out of the list because they report at a
 step that no resolution of Hub'Eau has (the resolutions are 5, 6, 10, 15 and 60 minutes): 25 at 30
 minutes and 2 at 20 minutes, among them ...`. It is the same whatever the resolution asked for, since

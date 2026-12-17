@@ -34,6 +34,11 @@ hand-maintained name lists -- ``TimeseriesRequest.interpolatable_parameters``, t
 ``core.interpolate`` -- which had to agree about the same names and could only be kept in step by a
 test. All three are derived from these two fields now.
 
+``summary`` says whether a quantity that is not interpolated can still be summarized, and how far its value stays good
+(GH-4812): ``summarize`` takes the nearest station's value and blends nothing, so it answers what a blend cannot, a
+category, a count, a date. The two lists differ, ``INTERPOLATABLE_PARAMETERS`` is the table's names with
+an ``interpolation`` and ``SUMMARIZABLE_PARAMETERS`` those and the names with a ``summary``.
+
 ``aggregation`` says what a value is relative to its own interval (a mean, a maximum, a total, a count, ...), where
 the name of the quantity decides it (GH-3134). It is ``None`` for a name that states no statistic, which a provider
 may declare where its source does.
@@ -56,10 +61,10 @@ if TYPE_CHECKING:
 #   fresh snow, which are convectively driven, and visibility, which is made and unmade by fog
 #   banks a few kilometres across. Half the radius at hourly resolution, and the radius follows the
 #   accumulation period from there -- see `Options.geo_station_distance_for`.
-# - ``None``: not interpolated at all. Coded observations (weather type, cloud genus, road surface
-#   condition), quality flags, counts and bookkeeping have no meaningful value between two
-#   stations, and neither do quantities tied to a particular body of water (discharge, stage,
-#   water temperature) or to a station's own instrument (measurement errors, uncertainties).
+# - ``None``: not interpolated at all (``summary`` may still let a summary answer it). Coded observations
+#   (weather type, cloud genus, road surface condition), quality flags, counts and bookkeeping have no
+#   meaningful value between two stations, and neither do quantities tied to a particular body of water
+#   (discharge, stage, water temperature) or to a station's own instrument (measurement errors, uncertainties).
 #   Directions are excluded too: interpolating 350 deg and 10 deg linearly gives south. So are the
 #   soil temperatures whose surface cover is recorded as "unknown": the rest of that family is
 #   interpolatable because the cover is part of the name, and that is exactly what does not hold
@@ -68,6 +73,48 @@ if TYPE_CHECKING:
 # A ``Literal`` rather than an enum, for the same reason as ``UnitType``: a typo in a table entry
 # is then a type error under ``ty`` rather than something only a test can catch.
 Interpolation = Literal["homogeneous", "heterogeneous"]
+
+# Whether the value of the *nearest station* answers for a point (``summarize``) where no blend of stations can, and how
+# far in space that holds -- the two classes of ``Interpolation``, which set the radius in the same way. Set only on a
+# name whose ``interpolation`` is ``None``: a name that is interpolated is summarized too, with its own class. What is
+# taken is one station's reading as the source gives it, rounded as ``values`` rounds it, never an average, so a
+# quantity that has no value between two stations may have one at the nearest:
+#
+# - a category (``precipitation_form``, the forecast codes ``weather_significant*``, ``soil_state_index``,
+#   ``visibility_index``) is taken as the station reports it. The codes of weather, precipitation and visibility are
+#   "heterogeneous", as precipitation is.
+# - a count (``count_days_*``, ``count_weather_type_*``, ``count_hours_*``) is the station's own count of the period.
+# - a date of phenology (``phenology_*``) is the station's DWD ``Jultag`` as it is given, with the caveats of
+#   ``docs/data/provider/dwd/phenology/index.md``; nothing is converted or rounded to a day of the year. A summary has
+#   no elevation correction for it (``lapse_rate`` is unset), as for every quantity that does not fall with height.
+# - the highest UV index of the day, likewise.
+#
+# What a summary leaves out is a value that says nothing about the point when it is taken from another place, however
+# near the station is:
+#
+# - a quality mark (``quality_flag``), which is not a quantity at all.
+# - the error or uncertainty of a station's own reading or forecast (``error_absolute_*``, ``*_uncertainty``): it is
+#   about that station's instrument or model, and taken as the summary's would read as the error of the summary.
+# - a quantity of one body of water (discharge, stage, water temperature, groundwater, waves, flow, the water's
+#   chemistry) or of a road (``road_surface_condition*``, ``water_film_thickness``): the nearest gauge of another river
+#   says nothing about this one, and a road is a line.
+# - a layer counted from the station's own sky or ground (``cloud_*_layerN``, ``frozen_ground_layer_*``,
+#   ``thawing_thickness_*``), and an event that a source records only where it happened (``weather_type_*``, the
+#   ``count_days_multiday_*`` of NOAA GHCN, which has no row for a day without it): a null is "none here", which a
+#   summary reads as "no value, take the next station's" and answers with a station that had one.
+# - the weather codes an observation writes only where something was reported (``weather``, ``weather_past``,
+#   ``weather_secondary_past``: DWD's WW is -1 for "nothing to report", a null, in 60 to 70 % of the hours, and a
+#   synoptic report has no past weather in a dry window): a summary would answer from a station further out.
+# - a wind direction (``wind_direction*``): a blend of 350 and 10 degrees gives south, which is why interpolation
+#   refuses it, but a provider nulls the direction of a calm (DWD's 990, `raw:0` and the like), "no direction here",
+#   which a summary reads as "no value, take the next station's" and answers with a bearing from a station further out.
+# - a quantity no network can answer: the pollen classes (``pollen_load_*``) are given for regions that have no
+#   position, so a summary has no station nearest to a point.
+# - a value computed from the station's position (``sun_zenith_angle``, ``true_local_time_offset``) or kept for the
+#   record (``count_days_valid_*``, ``count_days_in_month``, ``count_hours_in_month``, the ``*_measurement_method``
+#   codes, ``temperature_wet_ice_formation``, ``climate_correction_factor``, whose stations have no position).
+# - the soil temperatures of an unrecorded cover, and ``leaf_wetness_duration``, ``cloud_density``: left out as
+#   interpolation leaves them, since a name that is added can be answered later and one that is taken away is a break.
 
 # What a value is, relative to the interval of its own row (the hour of an hourly row, the day of a daily one) or to
 # the window its name states (``_last_3h``), as ``docs/data/parameters.md`` ("The statistic in a name") defines the
@@ -157,6 +204,10 @@ class CanonicalParameter:
     # comfort indices derived from several quantities at once, and for pressure, which falls
     # exponentially rather than linearly and wants the barometric formula instead
     lapse_rate: float | None = None
+    # whether the nearest station's value answers for a point though the quantity is not interpolated, and in which
+    # class of ``Interpolation`` it decorrelates, which sets the radius of ``summarize``. ``None`` for a name that is
+    # interpolated (its ``interpolation`` says it) and for one a summary cannot answer either
+    summary: Interpolation | None = None
     # a quality mark of the source, not a quantity: it is never requested and comes back in the
     # ``quality_flags`` column of the readings it qualifies, so the glossary, which lists what a request can
     # ask for, leaves it out (docs/data/quality-flags.md tells what the columns hold). ``is_quality_flag``
@@ -166,6 +217,11 @@ class CanonicalParameter:
     # stated" and is what a plain name holds (a provider says a reading where its source does). Written out, not
     # derived from the name, so that a rename after v1 cannot move a frozen value; the rule test holds it to the name
     aggregation: Aggregation | None = None
+
+    @property
+    def correlation(self) -> Interpolation | None:
+        """Give the class of the quantity's decorrelation in space, which sets the radius, or None where it has none."""
+        return self.interpolation or self.summary
 
 
 # The rates the atmosphere thins at, in kelvin per metre. The dry-bulb figure is the ICAO standard
@@ -377,42 +433,49 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Number of days on which the mean total cloud cover was more than 80 percent.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_cloud_cover_total_mean_lt_20pct",
         "dimensionless",
         "Number of days on which the mean total cloud cover was less than 20 percent.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_cooling_degree",
         "dimensionless",
         "Number of days on which cooling was required.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_frost",
         "dimensionless",
         "Number of days on which the minimum air temperature fell below 0 degrees Celsius.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_heating_degree",
         "dimensionless",
         "Number of days on which heating was required.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_hot",
         "dimensionless",
         "Number of days on which the maximum air temperature reached at least 30 degrees Celsius.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_ice",
         "dimensionless",
         "Number of days on which the maximum air temperature stayed below 0 degrees Celsius.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_multiday_evaporation",
@@ -461,36 +524,42 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Number of days on which at least 0.1 mm of precipitation fell.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_precipitation_amount_ge_10mm",
         "dimensionless",
         "Number of days on which at least 10 mm of precipitation fell.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_precipitation_amount_ge_1mm",
         "dimensionless",
         "Number of days on which at least 1 mm of precipitation fell.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_precipitation_amount_ge_20mm",
         "dimensionless",
         "Number of days on which at least 20 mm of precipitation fell.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_precipitation_amount_ge_2_5mm",
         "dimensionless",
         "Number of days on which at least 2.5 mm of precipitation fell.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_precipitation_amount_ge_5mm",
         "dimensionless",
         "Number of days on which at least 5 mm of precipitation fell.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_snow_cover_gt_50pct",
@@ -498,36 +567,42 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Number of days on which the snow depth was more than 0 and more than 50 percent of the ground was covered "
         "by snow.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_snow_depth_ge_1cm",
         "dimensionless",
         "Number of days on which the snow depth reached at least 1 cm.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_snow_depth_ge_5cm",
         "dimensionless",
         "Number of days on which the snow depth reached at least 5 cm.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_days_summer",
         "dimensionless",
         "Number of days on which the maximum air temperature reached at least 25 degrees Celsius.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_temperature_air_min_2m_lt_minus_10c",
         "dimensionless",
         "Number of days on which the minimum air temperature fell below -10 degrees Celsius.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_tropical_night",
         "dimensionless",
         "Number of nights on which the minimum air temperature stayed at or above 20 degrees Celsius.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_valid_precipitation_amount",
@@ -572,6 +647,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Number of days on which the highest rolling mean wind speed (`wind_speed_rolling_mean_max`) reached at "
         "least 10.8 m/s.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_wind_speed_rolling_mean_max_ge_20_8mps",
@@ -579,6 +655,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Number of days on which the highest rolling mean wind speed (`wind_speed_rolling_mean_max`) reached at "
         "least 20.8 m/s.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_wind_speed_rolling_mean_max_ge_24_5mps",
@@ -586,6 +663,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Number of days on which the highest rolling mean wind speed (`wind_speed_rolling_mean_max`) reached at "
         "least 24.5 m/s.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_days_wind_speed_rolling_mean_max_ge_28_5mps",
@@ -593,54 +671,77 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Number of days on which the highest rolling mean wind speed (`wind_speed_rolling_mean_max`) reached at "
         "least 28.5 m/s.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "count_hours_cooling_degree",
         "dimensionless",
         "Number of hours during which cooling was required.",
         aggregation="count",
+        summary="homogeneous",
     ),
     CanonicalParameter(
-        "count_weather_type_dew", "dimensionless", "Number of days on which dew was observed.", aggregation="count"
+        "count_weather_type_dew",
+        "dimensionless",
+        "Number of days on which dew was observed.",
+        aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
-        "count_weather_type_fog", "dimensionless", "Number of days on which fog was observed.", aggregation="count"
+        "count_weather_type_fog",
+        "dimensionless",
+        "Number of days on which fog was observed.",
+        aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_weather_type_glaze",
         "dimensionless",
         "Number of days on which glaze ice was observed.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_weather_type_graupel",
         "dimensionless",
         "Number of days on which graupel was observed.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
-        "count_weather_type_hail", "dimensionless", "Number of days on which hail was observed.", aggregation="count"
+        "count_weather_type_hail",
+        "dimensionless",
+        "Number of days on which hail was observed.",
+        aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_weather_type_hoar_frost",
         "dimensionless",
         "Number of days on which hoar frost was observed.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_weather_type_storm_stormier_wind",
         "dimensionless",
         "Number of days with wind reaching at least Beaufort 8.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "count_weather_type_storm_strong_wind",
         "dimensionless",
         "Number of days with wind reaching at least Beaufort 6.",
         aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
-        "count_weather_type_thunder", "dimensionless", "Number of days on which thunder was heard.", aggregation="count"
+        "count_weather_type_thunder",
+        "dimensionless",
+        "Number of days on which thunder was heard.",
+        aggregation="count",
+        summary="heterogeneous",
     ),
     CanonicalParameter("discharge", "volume_per_time", "Volume of water passing the gauge per unit of time."),
     CanonicalParameter(
@@ -860,42 +961,49 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         _phase("on which the recorded farming activity began"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_activity_end",
         "dimensionless",
         _phase("on which the recorded farming activity ended"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_bleeding_first",
         "dimensionless",
         _phase("on which sap first bled from the pruned vine"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_bud_formation_beginning",
         "dimensionless",
         _phase("on which the terminal or flower bud of about half of the plants became visible"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_bud_swelling",
         "dimensionless",
         _phase("on which the buds first swelled noticeably"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_dough_ripeness_beginning",
         "dimensionless",
         _phase("on which the grain reached dough (wax-ripe) stage"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_emergence_beginning",
         "dimensionless",
         _phase("on which the plants or seedlings had broken through the soil"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_flowering_beginning",
@@ -906,6 +1014,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
             "50%)"
         ),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_flowering_end",
@@ -915,12 +1024,14 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
             "inflorescences (grapevine) had faded"
         ),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_flowering_end_observation_area",
         "dimensionless",
         _phase("on which flowering ended across the whole observation area"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_flowering_general",
@@ -930,33 +1041,42 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
             "spike-like panicles, spikelets or plants releasing pollen)"
         ),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_fruit_ripe_first",
         "dimensionless",
         _phase("on which the first fruits were fully ripe"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_full_ripeness_beginning",
         "dimensionless",
         _phase("on which the crop reached full ripeness"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_grain_harvest_beginning",
         "dimensionless",
         _phase("on which the grain harvest began"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
-        "phenology_grape_harvest", "dimensionless", _phase("on which the grapes were harvested"), aggregation="date"
+        "phenology_grape_harvest",
+        "dimensionless",
+        _phase("on which the grapes were harvested"),
+        aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_grape_picking_ripeness",
         "dimensionless",
         _phase("on which the grapes were ripe for picking"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_grape_ripeness_beginning",
@@ -965,210 +1085,279 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
             "on which the berries began to soften and lighten (veraison), on about a quarter of the bunches or berries"
         ),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
-        "phenology_harvest", "dimensionless", _phase("on which the crop was harvested"), aggregation="date"
+        "phenology_harvest",
+        "dimensionless",
+        _phase("on which the crop was harvested"),
+        aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_harvest_by_hand",
         "dimensionless",
         _phase("on which the harvest began with a scythe or a simple machine"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_hay_cut_first",
         "dimensionless",
         _phase("of the first cut of the grassland for hay"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_hay_cut_second",
         "dimensionless",
         _phase("of the second cut of the grassland for hay"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_hay_or_silage_cut_first",
         "dimensionless",
         _phase("of the first cut of the grassland for hay or silage"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_hay_or_silage_cut_second",
         "dimensionless",
         _phase("of the second cut of the grassland for hay or silage"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_heading_beginning",
         "dimensionless",
         _phase("on which the tips of the ears pushed out of the leaf sheaths on about half of the stems"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_height_growth_beginning",
         "dimensionless",
         _phase("on which about half of the plants had begun to grow in height"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_leaf_colouring_autumn",
         "dimensionless",
         _phase("on which about half of the leaves had taken on their autumn colour"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_leaf_fall_autumn",
         "dimensionless",
         _phase("on which about half of the leaves had fallen"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_leaf_formation_beginning",
         "dimensionless",
         _phase("on which about half of the plants had unfolded their first pair of leaves"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_leaf_unfolding_beginning",
         "dimensionless",
         _phase("on which the first leaves had unfolded (for the horse chestnut, the leaflets risen into a hand)"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_may_sprouting",
         "dimensionless",
         _phase("on which the May shoots of the conifer broke from the buds"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_milk_ripeness_beginning",
         "dimensionless",
         _phase("on which the grain reached milk ripeness"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_needle_colouring_autumn",
         "dimensionless",
         _phase("on which about half of the needles had taken on their autumn colour"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_needle_fall_autumn",
         "dimensionless",
         _phase("on which about half of the needles had fallen"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_needle_unfolding_beginning",
         "dimensionless",
         _phase("on which the first needle bundles unfolded"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_panicle_emergence_beginning",
         "dimensionless",
         _phase("on which the tips of the panicles pushed out of the leaf sheaths on about half of the stems"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_picking_ripeness_beginning",
         "dimensionless",
         _phase("on which the fruit was first ripe for picking"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_planting_beginning",
         "dimensionless",
         _phase("on which planting out of the crop began"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_rosette_formation_beginning",
         "dimensionless",
         _phase("on which about half of the plants had formed the fourth leaf of the rosette"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_shooting_beginning",
         "dimensionless",
         _phase("on which about half of the plants were elongating clearly and the first stem node was palpable"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_silage_cut_first",
         "dimensionless",
         _phase("of the first cut of the grassland for silage"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_silage_cut_second",
         "dimensionless",
         _phase("of the second cut of the grassland for silage"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_silage_harvest_beginning",
         "dimensionless",
         _phase("on which the silage harvest began"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_silk_emergence_beginning",
         "dimensionless",
         _phase("on which the female inflorescences, with long silks, appeared on about half of the maize plants"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_sowing_beginning",
         "dimensionless",
         _phase("on which sowing or drilling of the crop began"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_sprouting_beginning",
         "dimensionless",
         _phase("on which the first buds broke open, for most plants with the first leaf green visible"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_st_johns_sprouting",
         "dimensionless",
         _phase("on which the midsummer (St. John's) shoot appeared"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_stand_closed",
         "dimensionless",
         _phase("on which about half of the plants touched across the rows"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_tassel_tip_visible",
         "dimensionless",
         _phase("on which the tassel became visible on about half of the maize plants"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_turning_green_beginning",
         "dimensionless",
         _phase("on which about a quarter of the grassland showed fresh green"),
         aggregation="date",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "phenology_yellow_ripeness_beginning",
         "dimensionless",
         _phase("on which the crop reached yellow ripeness"),
         aggregation="date",
+        summary="homogeneous",
     ),
-    CanonicalParameter("pollen_load_alder", "dimensionless", _pollen("alder (Erle)")),
-    CanonicalParameter("pollen_load_ash", "dimensionless", _pollen("ash (Esche)")),
-    CanonicalParameter("pollen_load_birch", "dimensionless", _pollen("birch (Birke)")),
-    CanonicalParameter("pollen_load_grass", "dimensionless", _pollen("grass (Gräser)")),
-    CanonicalParameter("pollen_load_hazel", "dimensionless", _pollen("hazel (Hasel)")),
-    CanonicalParameter("pollen_load_mugwort", "dimensionless", _pollen("mugwort (Beifuß)")),
-    CanonicalParameter("pollen_load_ragweed", "dimensionless", _pollen("ragweed (Ambrosia)")),
-    CanonicalParameter("pollen_load_rye", "dimensionless", _pollen("rye (Roggen)")),
+    CanonicalParameter(
+        "pollen_load_alder",
+        "dimensionless",
+        _pollen("alder (Erle)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_ash",
+        "dimensionless",
+        _pollen("ash (Esche)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_birch",
+        "dimensionless",
+        _pollen("birch (Birke)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_grass",
+        "dimensionless",
+        _pollen("grass (Gräser)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_hazel",
+        "dimensionless",
+        _pollen("hazel (Hasel)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_mugwort",
+        "dimensionless",
+        _pollen("mugwort (Beifuß)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_ragweed",
+        "dimensionless",
+        _pollen("ragweed (Ambrosia)"),
+    ),
+    CanonicalParameter(
+        "pollen_load_rye",
+        "dimensionless",
+        _pollen("rye (Roggen)"),
+    ),
     CanonicalParameter(
         "precipitation_duration",
         "duration",
@@ -1182,6 +1371,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Coded form of the precipitation, such as rain, snow or freezing rain.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "precipitation_intensity_mean",
@@ -1196,6 +1386,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Set of precipitation types observed at once, as a bit per type rather than a single code.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "precipitation_amount",
@@ -1419,6 +1610,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Coded indicator of whether precipitation occurred.",
         aggregation="occurrence",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "precipitation_intensity",
@@ -2470,6 +2662,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Coded state of the ground surface, such as dry, moist, frozen or snow-covered.",
         aggregation="code",
+        summary="homogeneous",
     ),
     CanonicalParameter("stage", "length_medium", "Water level at the gauge, measured against the gauge datum."),
     CanonicalParameter(
@@ -3939,6 +4132,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Highest UV index of the day, the WHO's scale of the sunburn-effective UV radiation at the ground "
         "(0 to 2 low, 3 to 5 moderate, 6 to 7 high, 8 to 10 very high, 11 and above extreme).",
         aggregation="max",
+        summary="homogeneous",
     ),
     CanonicalParameter(
         "vapor_pressure_deficit_mean",
@@ -3960,6 +4154,7 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "dimensionless",
         "Coded class the visibility range falls into, rather than a measured distance.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "visibility_mean",
@@ -4036,10 +4231,17 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
     ),
     CanonicalParameter("wave_period", "time", "Mean time between successive wave crests."),
     CanonicalParameter(
-        "weather", "dimensionless", "Coded present weather at the time of observation.", aggregation="code"
+        "weather",
+        "dimensionless",
+        "Coded present weather at the time of observation.",
+        aggregation="code",
     ),
     CanonicalParameter(
-        "weather_last_6h", "dimensionless", "Coded weather observed over the preceding 6 hours.", aggregation="code"
+        "weather_last_6h",
+        "dimensionless",
+        "Coded weather observed over the preceding 6 hours.",
+        aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_past",
@@ -4062,42 +4264,49 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "significant_weather",
         "Coded significant weather at the time of observation.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_significant_last_3h",
         "significant_weather",
         "Coded significant weather over the preceding 3 hours.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_significant_optional_last_12h",
         "significant_weather",
         "Coded significant weather over the preceding 12 hours, where reported.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_significant_optional_last_1h",
         "significant_weather",
         "Coded significant weather over the preceding hour, where reported.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_significant_optional_last_24h",
         "significant_weather",
         "Coded significant weather over the preceding 24 hours, where reported.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_significant_optional_last_3h",
         "significant_weather",
         "Coded significant weather over the preceding 3 hours, where reported.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_significant_optional_last_6h",
         "significant_weather",
         "Coded significant weather over the preceding 6 hours, where reported.",
         aggregation="code",
+        summary="heterogeneous",
     ),
     CanonicalParameter(
         "weather_type_blowing_drifting_snow",
@@ -4106,10 +4315,16 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="occurrence",
     ),
     CanonicalParameter(
-        "weather_type_blowing_spray", "dimensionless", "Whether blowing spray was observed.", aggregation="occurrence"
+        "weather_type_blowing_spray",
+        "dimensionless",
+        "Whether blowing spray was observed.",
+        aggregation="occurrence",
     ),
     CanonicalParameter(
-        "weather_type_drizzle", "dimensionless", "Whether drizzle was observed.", aggregation="occurrence"
+        "weather_type_drizzle",
+        "dimensionless",
+        "Whether drizzle was observed.",
+        aggregation="occurrence",
     ),
     CanonicalParameter(
         "weather_type_dust_ash_sand",
@@ -4117,7 +4332,12 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Whether dust, volcanic ash or blowing sand was observed.",
         aggregation="occurrence",
     ),
-    CanonicalParameter("weather_type_fog", "dimensionless", "Whether fog was observed.", aggregation="occurrence"),
+    CanonicalParameter(
+        "weather_type_fog",
+        "dimensionless",
+        "Whether fog was observed.",
+        aggregation="occurrence",
+    ),
     CanonicalParameter(
         "weather_type_freezing_drizzle",
         "dimensionless",
@@ -4125,15 +4345,29 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="occurrence",
     ),
     CanonicalParameter(
-        "weather_type_freezing_rain", "dimensionless", "Whether freezing rain was observed.", aggregation="occurrence"
+        "weather_type_freezing_rain",
+        "dimensionless",
+        "Whether freezing rain was observed.",
+        aggregation="occurrence",
     ),
     CanonicalParameter(
-        "weather_type_glaze_rime", "dimensionless", "Whether glaze or rime was observed.", aggregation="occurrence"
+        "weather_type_glaze_rime",
+        "dimensionless",
+        "Whether glaze or rime was observed.",
+        aggregation="occurrence",
     ),
     CanonicalParameter(
-        "weather_type_ground_fog", "dimensionless", "Whether ground fog was observed.", aggregation="occurrence"
+        "weather_type_ground_fog",
+        "dimensionless",
+        "Whether ground fog was observed.",
+        aggregation="occurrence",
     ),
-    CanonicalParameter("weather_type_hail", "dimensionless", "Whether hail was observed.", aggregation="occurrence"),
+    CanonicalParameter(
+        "weather_type_hail",
+        "dimensionless",
+        "Whether hail was observed.",
+        aggregation="occurrence",
+    ),
     CanonicalParameter(
         "weather_type_heavy_fog",
         "dimensionless",
@@ -4158,16 +4392,29 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Whether ice pellets, sleet, snow or hail was observed.",
         aggregation="occurrence",
     ),
-    CanonicalParameter("weather_type_mist", "dimensionless", "Whether mist was observed.", aggregation="occurrence"),
+    CanonicalParameter(
+        "weather_type_mist",
+        "dimensionless",
+        "Whether mist was observed.",
+        aggregation="occurrence",
+    ),
     CanonicalParameter(
         "weather_type_precipitation_unknown_source",
         "dimensionless",
         "Whether precipitation of unknown type was observed.",
         aggregation="occurrence",
     ),
-    CanonicalParameter("weather_type_rain", "dimensionless", "Whether rain was observed.", aggregation="occurrence"),
     CanonicalParameter(
-        "weather_type_smoke_haze", "dimensionless", "Whether smoke or haze was observed.", aggregation="occurrence"
+        "weather_type_rain",
+        "dimensionless",
+        "Whether rain was observed.",
+        aggregation="occurrence",
+    ),
+    CanonicalParameter(
+        "weather_type_smoke_haze",
+        "dimensionless",
+        "Whether smoke or haze was observed.",
+        aggregation="occurrence",
     ),
     CanonicalParameter(
         "weather_type_snow_pellets_snow_grains_ice_crystals",
@@ -4176,7 +4423,10 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         aggregation="occurrence",
     ),
     CanonicalParameter(
-        "weather_type_thunder", "dimensionless", "Whether thunder was observed.", aggregation="occurrence"
+        "weather_type_thunder",
+        "dimensionless",
+        "Whether thunder was observed.",
+        aggregation="occurrence",
     ),
     CanonicalParameter(
         "weather_type_tornado_waterspout",
@@ -4456,8 +4706,14 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
 
 PARAMETERS: dict[str, CanonicalParameter] = {parameter.name: parameter for parameter in PARAMETER_TABLE}
 
-# the names a request may interpolate or summarize over, i.e. everything the table classifies at
-# all. A frozenset rather than the list this used to be: membership is what every caller tests.
+# the names a request may interpolate, i.e. every name the table gives an ``interpolation``. A frozenset rather than the
+# list this used to be: membership is what every caller tests.
 INTERPOLATABLE_PARAMETERS: frozenset[str] = frozenset(
     parameter.name for parameter in PARAMETER_TABLE if parameter.interpolation
+)
+
+# the names a request may summarize: those it may interpolate and the ones whose nearest value answers (``summary``).
+# Wider than the interpolatable names, which it contains (GH-4812)
+SUMMARIZABLE_PARAMETERS: frozenset[str] = frozenset(
+    parameter.name for parameter in PARAMETER_TABLE if parameter.correlation
 )
