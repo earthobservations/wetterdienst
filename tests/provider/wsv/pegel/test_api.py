@@ -8,6 +8,7 @@ import re
 import polars as pl
 import pytest
 
+from wetterdienst import Options
 from wetterdienst.exceptions import NoInternetError
 from wetterdienst.provider.wsv.pegel import WsvPegelRequest
 from wetterdienst.provider.wsv.pegel.api import _SOURCE_UNIT_FACTORS
@@ -132,7 +133,10 @@ def test_wsv_flow_direction_is_a_bearing() -> None:
     the direction the current flows towards. It had been read as a magnetic quantity and declared as
     magnetic field strength in A/m.
     """
-    stations = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], **WINDOW).all()
+    # the core drops null rows and nulls a value outside 0 to 360, which would leave an empty frame that reads as a
+    # silence: both are kept here, so that a series that reads as null, or as numbers out of range, fails
+    options = Options(drop_nulls=False, plausibility="soft")
+    stations = WsvPegelRequest(parameters=[("5_minutes", "data", "flow_direction")], options=options, **WINDOW).all()
     # the listing still names the gauge that publishes `R` every 5 minutes: a renamed series or another interval is
     # a failure, not a silence
     assert not stations.df.is_empty()
@@ -140,7 +144,7 @@ def test_wsv_flow_direction_is_a_bearing() -> None:
     # one gauge publishes `R` (D1 HANSKALBSAND OBERFLAECHE, 71160198, on 2026-12-17) and the endpoint answers the last
     # 10 days unless asked for more: a gauge that has been silent for 10 days (it was, since 2026-12-07) answers `[]`,
     # which says nothing of the unit. `test_wsv_flow_direction_is_read_as_the_values_the_source_gives` holds the
-    # reading offline. Rows that are all null are not a silence
+    # reading offline
     if df.is_empty():
         pytest.skip("the gauge that publishes a flow direction reported nothing in the last 10 days")
     series = df.get_column("value").drop_nulls()
