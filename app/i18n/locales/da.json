@@ -1967,6 +1967,7 @@
     "copied": "{name} kopieret",
     "notCopied": "{name} kunne ikke kopieres",
     "open": "Åbn i en ny fane",
+    "notLoaded": "Dialogen kunne ikke indlæses. Tryk på knappen igen for at prøve igen.",
     "citeAsText": "Tekst",
     "citeBibtex": "BibTeX",
     "citeDataset": "Datasæt",

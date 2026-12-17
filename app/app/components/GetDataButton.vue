@@ -16,8 +16,21 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const toast = useToast()
 const open = ref(false)
 const shown = shallowRef<{ request: DataRequest, stations: { id: string, name: string | null }[] } | null>(null)
+
+// the dialog's code, a file of its own that the first press asks for (as `LazyGetThisData` does): where it cannot be loaded (a tab left open across a deploy, a network
+// that dropped) the press says so and the next one asks again, which a component that failed once would not
+const Dialog = defineAsyncComponent({
+  loader: () => import('~/components/GetThisData.vue'),
+  onError: (_error, _retry, fail) => {
+    shown.value = null
+    open.value = false
+    toast.add({ title: t('getData.notLoaded'), color: 'error' })
+    fail()
+  },
+})
 
 function show() {
   if (!props.request)
@@ -40,5 +53,5 @@ function show() {
     data-testid="get-data-button"
     @click="show"
   />
-  <LazyGetThisData v-if="shown" v-model:open="open" :request="shown.request" :stations="shown.stations" />
+  <Dialog v-if="shown" v-model:open="open" :request="shown.request" :stations="shown.stations" />
 </template>

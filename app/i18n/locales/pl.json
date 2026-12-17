@@ -1967,6 +1967,7 @@
     "copied": "Skopiowano: {name}",
     "notCopied": "Nie udało się skopiować: {name}",
     "open": "Otwórz w nowej karcie",
+    "notLoaded": "Nie udało się wczytać okna. Naciśnij przycisk jeszcze raz, aby spróbować ponownie.",
     "citeAsText": "Tekst",
     "citeBibtex": "BibTeX",
     "citeDataset": "Zbiór danych",

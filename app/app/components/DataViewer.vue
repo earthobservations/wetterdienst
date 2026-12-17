@@ -590,7 +590,8 @@ async function copyAllValues() {
 const MODE_OPERATION = { station: 'values', interpolation: 'interpolate', summary: 'summarize' } as const
 const dataRequest = computed<DataRequest | null>(() => {
   const request = fetchedRequest.value
-  return request && allValues.value.length ? { operation: MODE_OPERATION[request.mode], query: request.query } : null
+  // not for the rows of a query of the query panel: the request is for the fetched rows, which the table no longer shows (as GeoJSON, the button is off)
+  return request && allValues.value.length && !isDataTransformed.value ? { operation: MODE_OPERATION[request.mode], query: request.query } : null
 })
 const dataRequestStations = computed(() => fetchedRequest.value?.stations.map(station => ({ id: station.id, name: station.name })) ?? [])
 

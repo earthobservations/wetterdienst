@@ -65,8 +65,12 @@ export function bibtexKey(author: string | null, title: string, retrieved: strin
 
 /** The BibTeX entry of the data */
 export function bibtexOf(input: BibtexInput): string {
-  const estimate = input.estimate ? `Values calculated by wetterdienst for the point from the stations around it (${input.estimate === 'interpolate' ? 'interpolation' : 'summary'}), not measured there` : null
-  const note = [input.credit, input.licence ? `Licence: ${input.licence.name}, ${input.licence.url}` : null, estimate].filter(Boolean).join('. ')
+  // an interpolation calculates, a summary takes the reading of the nearest station that has one: both are selected or calculated from the stations around the point
+  const estimate = input.estimate ? 'Values selected or calculated by wetterdienst from the stations around the point, not measured at the point' : null
+  const note = [input.credit, input.licence ? `Licence: ${input.licence.name}, ${input.licence.url}` : null, estimate]
+    .filter((part): part is string => Boolean(part))
+    .map(part => part.replace(/\.+$/, ''))
+    .join('. ')
   const fields: [string, string][] = [
     ...(input.author ? [['author', `{${bibtexEscape(input.author)}}`] as [string, string]] : []),
     ['title', bibtexEscape(input.title)],

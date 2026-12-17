@@ -1967,6 +1967,7 @@
     "copied": "{name} kopéiert",
     "notCopied": "{name} konnt net kopéiert ginn",
     "open": "An engem neien Tab opmaachen",
+    "notLoaded": "De Dialog konnt net gelueden ginn. Dréck nach eng Kéier op de Knäppchen, fir et nach eng Kéier ze probéieren.",
     "citeAsText": "Text",
     "citeBibtex": "BibTeX",
     "citeDataset": "Datesaz",

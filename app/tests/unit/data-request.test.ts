@@ -250,7 +250,9 @@ describe('the BibTeX', () => {
 
   it('says that the values were calculated, for an estimate', () => {
     const entry = bibtexOf({ author: 'Deutscher Wetterdienst', title: 'daily/kl', version: '0.160.0', retrieved: '2026-12-17', url: 'https://x.test/api/v1/interpolate', licence: null, credit: 'Source: Deutscher Wetterdienst', estimate: 'interpolate' })
-    expect(entry).toContain('note = {Source: Deutscher Wetterdienst. Values calculated by wetterdienst for the point from the stations around it (interpolation), not measured there}')
+    expect(entry).toContain('note = {Source: Deutscher Wetterdienst. Values selected or calculated by wetterdienst from the stations around the point, not measured at the point}')
+    // a credit line that ends in a full stop is not followed by a second
+    expect(bibtexOf({ author: 'ECCC', title: 'x', version: null, retrieved: '2026-12-17', url: 'https://x.test/', licence: { name: 'OGL', url: 'https://x.test/l' }, credit: 'Environment and Climate Change Canada.' })).toContain('note = {Environment and Climate Change Canada. Licence: OGL, https://x.test/l}')
   })
 
   it('has no author and no version where it does not know them', () => {

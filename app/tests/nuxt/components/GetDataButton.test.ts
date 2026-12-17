@@ -146,7 +146,7 @@ describe('the dialog', () => {
     await choose('Cite')
     await vi.waitFor(() => expect(codes()[0]).toContain('Source: Deutscher Wetterdienst'))
     expect(codes()[0]).toContain('calculated')
-    expect(codes()[1]).toContain('Values calculated by wetterdienst for the point')
+    expect(codes()[1]).toContain('Values selected or calculated by wetterdienst from the stations around the point')
   })
 
   it('names the provider where it states no credit line', async () => {

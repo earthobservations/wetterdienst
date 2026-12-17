@@ -93,12 +93,12 @@ const retrievedText = computed(() => {
   const date = new Intl.DateTimeFormat(formatLanguage.value, { dateStyle: 'long', timeZone: 'UTC' }).format(retrieved.value)
   return version.value ? t('getData.citeRetrievedWith', { date, version: version.value }) : date
 })
-/** `interpolate` or `summarize`: the values are calculated for the point, not measured */
+/** `interpolate` or `summarize`: the values are selected or calculated from the stations around the point, not measured at it */
 const estimate = computed(() => props.request.operation === 'interpolate' || props.request.operation === 'summarize' ? props.request.operation : null)
 const citationLines = computed(() => {
   const lines: string[] = []
   // the provider's own credit line; the name of the provider where it states none (WSV, the National Weather Service), so that the source is always named
-  const source = credit.value || provider.value?.name_local
+  const source = credit.value || provider.value?.name_local || providerId.value
   if (source)
     lines.push(source)
   const row = (label: string, value: string) => value ? lines.push(`${label}${t('common.colon')} ${value}`) : 0
@@ -121,7 +121,7 @@ const bibtex = computed(() => {
     ? `KOSTRA-DWD ${props.request.query.version ?? '2020'}: design rainfall at ${pointText.value}`
     : `${ids ? `${ids[0]}/${ids[1]}` : ''}${parameterIds.value.length && ids?.[2] ? `: ${parameterIds.value.map(entry => entry[2]).join(', ')}` : ''}${stationsText.value ? `, ${stationsText.value}` : ''}${pointText.value ? `, ${pointText.value}` : ''}`
   return bibtexOf({
-    author: provider.value?.name_local ?? null,
+    author: provider.value?.name_local ?? (providerId.value || null),
     title: what,
     version: version.value,
     retrieved: retrieved.value.toISOString().slice(0, 10),

@@ -1967,6 +1967,7 @@
     "copied": "Zkopírováno: {name}",
     "notCopied": "Nepodařilo se zkopírovat: {name}",
     "open": "Otevřít na nové kartě",
+    "notLoaded": "Dialog se nepodařilo načíst. Stiskni tlačítko znovu a zkus to ještě jednou.",
     "citeAsText": "Text",
     "citeBibtex": "BibTeX",
     "citeDataset": "Datová sada",
