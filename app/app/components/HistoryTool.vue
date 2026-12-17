@@ -83,8 +83,11 @@ function historyToQuery(): Record<string, string> {
     q.resolution = resolution.value
   if (dataset.value)
     q.dataset = dataset.value
+  // the link's stations are written as they came until the picker has restored them (GH-4790)
   if (stationIds.value)
     q.stations = stationIds.value
+  else if (initialStationIds.value.length)
+    q.stations = initialStationIds.value.join(',')
   if (selectedSections.value.length)
     q.sections = selectedSections.value.join(',')
   return q
@@ -92,7 +95,7 @@ function historyToQuery(): Record<string, string> {
 
 // Sync state → URL (replace so browser back/forward stack stays clean)
 watch(
-  [paramSel, () => stationIds.value, selectedSections],
+  [paramSel, () => stationIds.value, selectedSections, initialStationIds],
   // A rejected navigation (e.g. superseded by a subsequent replace() before
   // this one resolves) would otherwise be an unhandled promise rejection.
   () => router.replace({ query: historyToQuery() }).catch(() => {}),
