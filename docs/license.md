@@ -12,6 +12,13 @@ Natural Earth 1:50m, in the TopoJSON of [world-atlas](https://github.com/topojso
 is public domain, "Made with Natural Earth. Free vector and raster map data at
 [naturalearthdata.com](https://www.naturalearthdata.com)".
 
+## Pictures of the app
+
+The pictures in `app/public/about/` (the About panels of the app) are not covered by the MIT licence above: they are files
+of Wikimedia Commons under their own free licences (public domain, CC BY-SA), listed with their authors in
+[`app/public/about/README.md`](https://github.com/earthobservations/wetterdienst/blob/main/app/public/about/README.md).
+The repository's `NOTICE.md` says the same.
+
 Cite us with
 
 [![DOI](https://zenodo.org/badge/160953150.svg)](https://doi.org/10.5281/zenodo.3960624)
