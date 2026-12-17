@@ -35,6 +35,8 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
   const moved = ref(false)
   /** What the row said that the reader moved to, to find it again where the list is drawn again */
   let movedTo = ''
+  /** Where that row was in the list, from its top (not from what is in sight: the list may have been scrolled by the reader) */
+  let movedAt = 0
   /** The events sent by the composable are not the reader's */
   let sending = false
   /** The keys of the reader that move the highlight, whose row is still being read, and the last of them */
@@ -42,6 +44,17 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
   /** The text the key being read was pressed for: a move for the text before is none for this one */
   let readingFor = ''
   let reading: Promise<void> | null = null
+
+  /** The list that scrolls: the menu's viewport */
+  function viewport(): HTMLElement | null {
+    const element = menu.value?.viewportRef
+    return (element && '$el' in element ? element.$el : element) ?? null
+  }
+  /** Where the row is in the list, whatever the list is scrolled to: it changes where rows came in front of it, or it was drawn again, and not where the reader scrolled */
+  function positionOf(row: Element): number {
+    const list = viewport()
+    return list ? row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop : 0
+  }
 
   function content(): Element | null {
     const viewport = menu.value?.viewportRef
@@ -65,6 +78,7 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
   function movedToRow(row: Element) {
     moved.value = true
     movedTo = said(row)
+    movedAt = positionOf(row)
   }
 
   if (import.meta.client) {
@@ -125,7 +139,8 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
 
   /**
    * Settles the highlight where the rows have changed: the reader's row is kept (or found again, where the list was drawn again, and highlighted by the pointer's event
-   * on it), and where there is none the first row that is a choice is highlighted
+   * on it), brought into sight only where the list changed under it (rows in front of it, or drawn again), never for a scroll of the reader's; and where there is none the
+   * first row that is a choice is highlighted
    */
   async function highlightFirst() {
     await nextTick()
@@ -136,15 +151,22 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
       return
     if (moved.value) {
       const current = highlightedRow()
-      // the row is in sight: the pointer's event highlights it without scrolling, and the places above it may have pushed it out of the list
       if (current && isChoice(current) && said(current) === movedTo) {
-        current.scrollIntoView?.({ block: 'nearest' })
+        // rows that came in front of it have pushed it down, and out of sight of a short list: it is brought back. Never where the list was only scrolled by the reader, or
+        // rows came behind it: it is where it was in the list
+        const now = positionOf(current)
+        if (Math.abs(now - movedAt) > 1) {
+          current.scrollIntoView?.({ block: 'nearest' })
+          movedAt = now
+        }
         return
       }
       const mine = [...(content()?.querySelectorAll('[role="option"]') ?? [])].find(row => isChoice(row) && said(row) === movedTo)
       if (mine) {
+        // the list was drawn again under the reader's row (the headings came with the places): the new element is highlighted by the pointer's event, which does not scroll
         send(mine, new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
         mine.scrollIntoView?.({ block: 'nearest' })
+        movedAt = positionOf(mine)
         return
       }
       // the row is gone, or is not drawn (a long list draws the rows that are in sight, and one that was drawn with headings and is not any more may not draw it): another

@@ -25,8 +25,11 @@ registerEndpoint('/_search/places', async (event) => {
 })
 const row = (station_id: string, name: string) => ({ station_id, name, region: 'Hamburg', latitude: 53.6, longitude: 9.9, elevation: 40, start_timestamp: '1931-01-01T00:00:00+00:00', end_timestamp: null })
 const stationQueries: string[] = []
-registerEndpoint('/api/stations', (event) => {
+/** The same for the stations */
+let stationsHeld: Promise<void> = Promise.resolve()
+registerEndpoint('/api/stations', async (event) => {
   stationQueries.push(getQuery(event).name as string)
+  await stationsHeld
   return { stations: [row('01975', 'Hamburg-Fuhlsbüttel'), row('01971', 'Hamburg-Altona')] }
 })
 
@@ -47,8 +50,35 @@ function withLayout() {
   }
 }
 
+/**
+ * The rows have a place in the list (50 px each, from its top) and the list can be scrolled, which this document does not lay out; `scrollIntoView` is counted. The place of a
+ * row in the list does not depend on how far the list is scrolled, as in a window.
+ */
+function withRowPositions() {
+  const rowsOf = () => [...document.body.querySelectorAll('[role="option"]')]
+  const rect = Element.prototype.getBoundingClientRect
+  const scrolled = vi.fn()
+  const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+  Element.prototype.getBoundingClientRect = function (this: Element) {
+    const top = this.getAttribute('role') === 'option' ? rowsOf().indexOf(this) * 50 - (this.closest('[data-slot="viewport"]')?.scrollTop ?? 0) : 0
+    return { ...rect.call(this), top, bottom: top + 50, height: 50, y: top } as DOMRect
+  }
+  Element.prototype.scrollIntoView = function (this: Element, ...args: unknown[]) {
+    scrolled(this, ...args)
+  }
+  onTestFinished(() => {
+    Element.prototype.getBoundingClientRect = rect
+    if (scrollIntoView)
+      Object.defineProperty(Element.prototype, 'scrollIntoView', scrollIntoView)
+    else
+      delete (Element.prototype as unknown as Record<string, unknown>).scrollIntoView
+  })
+  return scrolled
+}
+
 afterEach(() => {
   placesHeld = Promise.resolve()
+  stationsHeld = Promise.resolve()
   placeQueries.length = 0
   stationQueries.length = 0
   clearNuxtState('places-search-off')
@@ -58,6 +88,13 @@ afterEach(() => {
 function holdPlaces() {
   let release!: () => void
   placesHeld = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return release
+}
+function holdStations() {
+  let release!: () => void
+  stationsHeld = new Promise<void>((resolve) => {
     release = resolve
   })
   return release
@@ -141,6 +178,47 @@ describe('the place field with the DWD stations, while the places arrive after t
     await vi.waitFor(() => expect(wrapper.emitted('pickStation')).toHaveLength(1))
     expect((wrapper.emitted('pickStation')![0]![0] as { station_id: string }).station_id).toBe('01971')
     expect(wrapper.emitted('pick')).toBeUndefined()
+  })
+
+  it('brings the station the reader arrowed to into sight where the places came in front of it', async () => {
+    const scrolled = withRowPositions()
+    const release = holdPlaces()
+    await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(2))
+    await settle()
+    press('ArrowDown')
+    await settle()
+    // (the menu scrolls to the row it highlights itself: what counts is what comes after)
+    const before = scrolled.mock.calls.length
+    release()
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Altona')
+    expect(scrolled.mock.calls.length).toBeGreaterThan(before)
+    expect(said(scrolled.mock.calls.at(-1)![0] as Element)).toContain('Hamburg-Altona')
+  })
+
+  it('leaves the list where the reader scrolled it, where rows come behind the row the reader is on', async () => {
+    const scrolled = withRowPositions()
+    const release = holdStations()
+    await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort hamburg'))
+    await settle()
+    press('ArrowDown')
+    await settle()
+    expect(highlighted()[0]).toContain('Kreis hamburg')
+    // the reader scrolls the list
+    const list = document.body.querySelector('[data-slot="viewport"]') as HTMLElement
+    list.scrollTop = 40
+    const before = scrolled.mock.calls.length
+    release()
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    expect(highlighted()[0]).toContain('Kreis hamburg')
+    expect(scrolled.mock.calls.length).toBe(before)
+    expect(list.scrollTop).toBe(40)
   })
 
   it('keeps the highlight of a reader who arrowed away and came back to the first row, which no row text tells', async () => {
@@ -419,6 +497,7 @@ describe('the station picker that also finds places', () => {
 
   it('keeps the station the reader arrowed to where the places arrive and the list is drawn again with headings (GH-4821)', async () => {
     withLayout()
+    const scrolled = withRowPositions()
     const release = holdPlaces()
     const { wrapper } = await openPicker()
     // a text that had no places: a short list of stations only, drawn as a window would
@@ -431,11 +510,14 @@ describe('the station picker that also finds places', () => {
     const mine = highlighted()
     expect(mine).toHaveLength(1)
     expect(mine[0]).toContain('SEEHAUSEN B')
+    const before = scrolled.mock.calls.length
     release()
-    // the places come: the headings make it another list, and the reader's row is the highlight of it
+    // the places come: the headings make it another list, and the reader's row is the highlight of it, in sight (the list was drawn again under it)
     await vi.waitFor(() => expect(choices()[0]).toContain('Ort seeh'))
     await settle()
     expect(highlighted()).toEqual(mine)
+    expect(scrolled.mock.calls.length).toBeGreaterThan(before)
+    expect(said(scrolled.mock.calls.at(-1)![0] as Element)).toContain('SEEHAUSEN B')
     press('Enter')
     await vi.waitFor(() => expect(wrapper.emitted('update:selected')).toHaveLength(1))
     expect((wrapper.emitted('update:selected')![0]![0] as Array<{ station_id: string }>)[0]!.station_id).toBe('S2')
