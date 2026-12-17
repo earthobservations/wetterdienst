@@ -237,6 +237,13 @@ def _no_station_text(
             f"{text} {reached}, but no value of {option.short(kind)} reaches it: the distance is the option times "
             f"{option.scale:g} at {resolution} resolution (`geo_station_distance_resolution_factors`)."
         )
+    if math.isinf(option.scale):
+        # the option is 0 (a factor of infinity makes any other value reach every station): ask for more than 0
+        way = (
+            f"{option.short(kind)} above 0 (the distance is the option times {option.scale:g} at {resolution} "
+            "resolution)"
+        )
+        return f"{text} {reached}: {way} reaches it, though the list does not say it has a value of the parameter."
     needed = math.ceil(station.distance / option.scale)
     scaled = (
         f" (the distance is the option times {option.scale:g} at {resolution} resolution)" if option.scale != 1 else ""

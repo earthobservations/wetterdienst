@@ -127,6 +127,8 @@ def test_the_command_line_refuses_a_distance_of_the_storm_cells_that_is_no_lengt
 
     assert result.exit_code == 2, result.output
     assert "distance" in result.output
+    if spelling == "inf":
+        assert "finite number" in result.output
 
 
 def test_the_tool_refuses_a_negative_distance_of_the_storm_cells() -> None:
