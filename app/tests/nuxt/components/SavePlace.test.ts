@@ -107,6 +107,18 @@ describe('a press', () => {
     expect(toasts()[0]).toMatchObject({ title: 'Removed: Bad Tölz.' })
   })
 
+  it('restarts the notice for every change: a second change within the first one\'s time does not keep its close timer', async () => {
+    const { wrapper } = await mountControl(toelz)
+    await control(wrapper).trigger('click')
+    const first = toasts()[0]!.duration
+    await control(wrapper).trigger('click')
+    const second = toasts()[0]!.duration
+    // the toaster restarts the timer of a toast only where its duration changes
+    expect(second).not.toBe(first)
+    expect(toasts()).toHaveLength(1)
+    expect(Math.abs(second! - first!)).toBe(1)
+  })
+
   it('is undone: a save is taken out again, and the notice says so without a button', async () => {
     const { wrapper, list } = await mountControl(toelz, [hamburg])
     await control(wrapper).trigger('click')

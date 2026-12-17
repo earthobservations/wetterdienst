@@ -120,7 +120,7 @@ async function removeEntry(entry: SavedPlace) {
   const index = places.value.findIndex(one => one.id === entry.id)
   // where the focus can go if this is the last entry and this component goes with it: the place that holds it
   const host = root.value?.parentElement ?? null
-  removeWithUndo(entry)
+  removeWithUndo(entry, () => void focusRestored(entry.id, host))
   status.value = ''
   await nextTick()
   const rows = [...(root.value?.querySelectorAll<HTMLElement>('[data-saved-row]') ?? [])]
@@ -129,14 +129,33 @@ async function removeEntry(entry: SavedPlace) {
     target.focus()
   }
   else {
-    // the last entry went, and the panel, its button and the dropdown with it: the focus goes to the page's Save control where there is one (it is the way to put the
-    // place back), else to the first control of the place that held this list (the picker's toggle, Ask the weather's place), never to the body
+    // the last entry went, and the panel, its button and the dropdown with it
     manageOpen.value = false
-    const scope = host?.closest('main') ?? document
-    const fallback = scope.querySelector<HTMLElement>('[data-testid="save-place"]')
-      ?? host?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [role="radio"][aria-checked="true"]')
-    fallback?.focus()
+    focusOutside(host)
   }
+}
+
+/**
+ * Where the focus goes where this list is not there to take it: the page's Save control where there is one (it is the way to put the place back), else the first
+ * control of the place that holds the list (the picker's toggle, Ask the weather's place), never the body
+ */
+function focusOutside(host: HTMLElement | null) {
+  const scope = host?.closest('main') ?? document
+  const fallback = scope.querySelector<HTMLElement>('[data-testid="save-place"]')
+    ?? host?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [role="radio"][aria-checked="true"]')
+  fallback?.focus()
+}
+
+/** An Undo that came from the keyboard took the focused button of the notice with it: the focus goes to the entry that is back, else to the button of the panel, else outside */
+async function focusRestored(id: string, host: HTMLElement | null) {
+  await nextTick()
+  const row = root.value?.querySelector<HTMLElement>(`[data-saved-row="${CSS.escape(id)}"] [data-saved-action="remove"]`)
+  if (row)
+    row.focus()
+  else if (manageButton.value?.$el)
+    manageButton.value.$el.focus()
+  else
+    focusOutside(host)
 }
 
 function closePanel() {

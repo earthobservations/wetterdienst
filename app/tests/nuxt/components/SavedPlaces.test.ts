@@ -206,6 +206,17 @@ describe('the panel that manages the list', () => {
     expect(list.defaultPlace.value?.name).toBe('Bad Tölz')
   })
 
+  it('gives the focus to the entry that is back where Undo was pressed from the keyboard: the button of the notice went with it', async () => {
+    const { wrapper } = await openPanel()
+    action(1, 'remove').click()
+    await vi.waitFor(() => expect(names()).toEqual(['Hamburg-Fuhlsbüttel', 'Potsdam']))
+    document.body.focus()
+    ;(useToast().toasts.value[0]!.actions as Array<{ onClick: () => void }>)[0]!.onClick()
+    await vi.waitFor(() => expect(names()).toEqual(['Hamburg-Fuhlsbüttel', 'Bad Tölz', 'Potsdam']))
+    await vi.waitFor(() => expect(document.activeElement).toBe(action(1, 'remove')))
+    expect(wrapper.exists()).toBe(true)
+  })
+
   it('closes where the last entry is removed, and the focus goes where the place can be put back, not into the dropdown that went with the list', async () => {
     const { wrapper, list } = await openPanel([], [hamburg])
     const save = document.createElement('button')

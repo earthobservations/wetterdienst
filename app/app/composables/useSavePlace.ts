@@ -4,6 +4,8 @@ import { SAVED_PLACES_MAX } from '~/utils/saved-places'
 
 /** The toast of the saved places: one at a time, the latest replacing the one before (an Undo is of the last change) */
 const TOAST_ID = 'saved-places'
+/** Which of the two durations the next change takes (see `show`) */
+let beat = 0
 /** How long an Undo is offered: longer than a toast's usual five seconds, since the reader has to find it */
 const UNDO_MS = 10_000
 /** How long the notice of an Undo, or of a full list, stays */
@@ -23,10 +25,22 @@ export function useSavePlace() {
   const saved = useSavedPlaces()
   const manager = useSavedPlacesManager()
 
+  /**
+   * Shows a notice in the one toast, new or in place of the one before. A toast that is merged into the one before keeps that one's close timer (the toaster
+   * restarts it only where the toast's `duration` changes), so its Undo could run out a moment after it came: the duration alternates by a millisecond, which
+   * restarts the timer for every change and is no difference to a reader
+   */
+  function show(body: Parameters<typeof toast.add>[0] & { duration: number }) {
+    const duration = body.duration + (beat++ % 2)
+    if (toast.toasts.value.some(one => one.id === TOAST_ID))
+      toast.update(TOAST_ID, { ...body, duration })
+    else
+      toast.add({ ...body, id: TOAST_ID, duration })
+  }
+
   /** The notice after a change, with Undo; the note under it says where it is kept (or that it is not) */
   function offerUndo(title: string, undo: () => string, focusBack?: () => void) {
-    toast.add({
-      id: TOAST_ID,
+    show({
       title,
       description: saved.kept.value ? t('savedPlaces.keptHere') : t('savedPlaces.notKept'),
       color: 'neutral',
@@ -59,8 +73,7 @@ export function useSavePlace() {
 
   /** The list is full: told in words, with the way to take an entry out */
   function tellFull() {
-    toast.add({
-      id: TOAST_ID,
+    show({
       title: t('savedPlaces.full', { max: SAVED_PLACES_MAX }),
       description: undefined,
       color: 'warning',
