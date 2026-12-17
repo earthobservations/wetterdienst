@@ -46,6 +46,14 @@ Types of changes:
 
 ### Fixed
 
+- The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
+  `stations`, `values` and `statistics`, where it was a 400 from the place check.
+  `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or
+  infinite one does, in place of a plain `ValueError`: it is a `ValueError` still, so a caller
+  that catches that is unaffected, one that tests the exact type is not. A heterogeneous radius of
+  infinity at a resolution whose factor is 0 (or an option of 0 and a factor of infinity) is 0
+  and no longer `NaN`, which was read as unbounded: the answer is empty with
+  `no-station-within-distance`, where it was made from stations at any distance (GH-4809)
 - `interpolate` and `summarize` of parameters that the estimate does not cover ranked every
   station in reach and downloaded each of them before they answered empty. The answer, empty with
   its `parameter-not-estimated` warning, is now given before any station is listed, ranked or read

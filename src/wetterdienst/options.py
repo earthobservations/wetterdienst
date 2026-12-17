@@ -14,6 +14,7 @@ import contextlib
 import contextvars
 import functools
 import logging
+import math
 from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, get_args
@@ -321,14 +322,22 @@ def _station_distance_for(
     """Return how far a station may be to still be used for this parameter at this resolution.
 
     A radius set for the parameter by hand is returned as it was given: a number written out means
-    that number, at every resolution.
+    that number, at every resolution. The heterogeneous radius is the option times the resolution's factor, and where
+    one of them is 0 and the other infinite it is 0: `inf * 0` is NaN, which the walk reads as unbounded, where the
+    text of `no-station-within-distance` says that no value of the option reaches a station (GH-4809).
     """
     if parameter_name in overrides:
         return overrides[parameter_name]
     parameter = PARAMETERS.get(parameter_name)
     if parameter is None or parameter.correlation != "heterogeneous":
         return homogeneous
-    return heterogeneous * _resolution_factor(factors, resolution)
+    factor = _resolution_factor(factors, resolution)
+    radius = heterogeneous * factor
+    # the product is NaN where the option or the factor is 0 and the other infinite: that is 0, not unbounded. A NaN
+    # option or factor stays NaN, which the walk reads as unbounded, as it always did
+    if math.isnan(radius) and not (math.isnan(heterogeneous) or math.isnan(factor)):
+        return 0.0
+    return radius
 
 
 def _note_drop_nulls_ignored(shape: str, prefix: str, logger: logging.Logger) -> None:
