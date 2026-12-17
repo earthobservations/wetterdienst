@@ -10,14 +10,14 @@
 
 ## datasets
 
-### snow
+### snowpack
 
 #### metadata
 
 | property      | value |
 |---------------|-------|
-| name          | snow |
-| original name | snow |
+| name          | snowpack |
+| original name | snowpack |
 | description   | Snow depth and snow water equivalent of the snow telemetry stations. |
 | access        | [here](https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data) |
 
