@@ -69,6 +69,9 @@ function copyImage() {
 /** The device's share sheet. Closing it is no failure; one that cannot be opened leaves the link on the clipboard instead */
 async function shareLink() {
   const url = linkNow()
+  // the sheet takes the screen, so what the link holds is said before it opens: nobody sends the position of "Use my location" without knowing
+  if (addition.value?.ownPosition?.())
+    toast.add({ title: t('share.sharingPosition'), color: 'info' })
   try {
     await navigator.share({ title: document.title, url })
   }

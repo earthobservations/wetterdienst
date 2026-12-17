@@ -1950,10 +1950,11 @@
     "shareVia": "Delen…",
     "copyImage": "Bildadress koperen",
     "linkCopied": "Link kopeert",
-    "linkCopiedHint": "He maakt apen, wat du hier süst.",
-    "linkCopiedPosition": "He maakt apen, wat du hier süst, mit den Punkt vun dien Positschoon.",
+    "linkCopiedHint": "He maakt disse Siet apen mit de Utwahl, de in de Adress steiht.",
+    "linkCopiedPosition": "He maakt disse Siet apen mit de Utwahl, de in de Adress steiht, un den Punkt vun dien Positschoon.",
+    "sharingPosition": "De Link hett dien Positschoon in",
     "imageCopied": "Bildadress kopeert",
-    "imageCopiedHint": "Bruuk dat as Quell vun een Bild in een README, een Wiki oder op een Siet.",
+    "imageCopiedHint": "Bruuk disse Adress as Quell vun een Bild in een README, een Wiki oder op een Siet.",
     "linkNotCopied": "De Link leet sik nich koperen",
     "imageNotCopied": "De Bildadress leet sik nich koperen"
   }

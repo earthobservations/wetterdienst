@@ -88,7 +88,7 @@ describe('the Share control of the page header', () => {
     expect(plain.find('[data-testid="share-button"]').exists()).toBe(false)
   })
 
-  it('makes the row of its own where the page has an About and nothing else', async () => {
+  it('has the control on a page that has no About', async () => {
     const wrapper = await mountSuspended(PageHeader, { props: { title: 'Explorer', share: true } })
     onTestFinished(() => wrapper.unmount())
     expect(wrapper.find('[data-testid="share-button"]').exists()).toBe(true)

@@ -433,7 +433,7 @@ describe('the link to the point', () => {
     expect(writes[0]).toBe(`${window.location.origin}/kostra?lat=50.73&lon=13.75`)
     await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Link copied',
-      description: 'It opens what you see here, with the point of your position.',
+      description: 'It opens this page with the choices the address holds and the point of your position.',
       color: 'success',
     })))
     // the address of the page is as it was
@@ -446,7 +446,7 @@ describe('the link to the point', () => {
     await byId(wrapper, 'share-button').trigger('click')
     await vi.waitFor(() => expect(writes).toHaveLength(1))
     expect(writes[0]).toBe(`${window.location.origin}/kostra?lat=50.7313&lon=13.7516&lang=en`)
-    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ description: 'It opens what you see here.' }))
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ description: 'It opens this page with the choices the address holds.' }))
   })
 
   it('shows the link where the clipboard refuses, so that it can be copied by hand', async () => {

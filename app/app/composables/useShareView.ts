@@ -11,6 +11,8 @@ export interface ShareAddition {
   ownPosition?: () => boolean
 }
 
+// the addition is kept as the object it is: Nuxt's state wraps what it holds in a proxy, which is never the object that was put in, and the tool
+// that leaves would not be found to be the one to remove (its addition, the reader's own position, would stay in the links of every other tool)
 function additionState() {
   return useState<ShareAddition | null>('share-addition', () => null)
 }
@@ -23,7 +25,7 @@ export function useShareAddition() {
 /** Registers `addition` for as long as the calling tool lives */
 export function provideShareAddition(addition: ShareAddition) {
   const state = additionState()
-  state.value = addition
+  state.value = markRaw(addition)
   onScopeDispose(() => {
     if (state.value === addition)
       state.value = null

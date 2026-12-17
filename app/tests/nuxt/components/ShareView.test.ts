@@ -1,6 +1,6 @@
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { defineComponent, nextTick } from 'vue'
 import { ShareView } from '#components'
 import { provideShareAddition } from '~/composables/useShareView'
 
@@ -65,7 +65,7 @@ describe('a tool with no picture', () => {
     expect(button.attributes('aria-haspopup')).toBeUndefined()
     await button.trigger('click')
     await vi.waitFor(() => expect(writes).toEqual([`${origin()}/explorer?provider=dwd&network=observation&stations=00011`]))
-    expect(toastAdd).toHaveBeenCalledWith({ title: 'Link copied', description: 'It opens what you see here.', color: 'success' })
+    expect(toastAdd).toHaveBeenCalledWith({ title: 'Link copied', description: 'It opens this page with the choices the address holds.', color: 'success' })
   })
 
   it('shows the address where the clipboard refuses, so that it can be copied by hand', async () => {
@@ -152,7 +152,7 @@ describe('where the device has a share sheet', () => {
 })
 
 describe('a tool with a picture', () => {
-  it('is a list of the link and the picture of the stripes, which is in the language of the address', async () => {
+  it('is a list of the link and the picture of the stripes', async () => {
     const wrapper = await mountShare('/stripes?kind=precipitation&station=02290&start_year=1900')
     const button = wrapper.get('[data-testid="share-button"]')
     expect(button.attributes('aria-haspopup')).toBe('menu')
@@ -201,16 +201,42 @@ describe('a tool with a picture', () => {
 })
 
 describe('what a tool adds to its link', () => {
+  /** A tool that registers its addition for as long as it lives */
+  const Tool = defineComponent({
+    setup() {
+      provideShareAddition({ query: () => ({ lat: '50.73', lon: '13.75' }), ownPosition: () => true })
+      return () => null
+    },
+  })
+
   it('is in the link, and said where it is the reader\'s own position', async () => {
-    let position = true
-    const wrapper = await mountShare('/kostra')
-    provideShareAddition({ query: () => ({ lat: '50.73', lon: '13.75' }), ownPosition: () => position })
-    await wrapper.get('[data-testid="share-button"]').trigger('click')
+    const share = await mountShare('/kostra')
+    const tool = await mountSuspended(Tool, { route: '/kostra' })
+    mounted.push(tool)
+    await share.get('[data-testid="share-button"]').trigger('click')
     await vi.waitFor(() => expect(writes).toEqual([`${origin()}/kostra?lat=50.73&lon=13.75`]))
-    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ description: 'It opens what you see here, with the point of your position.' }))
-    position = false
-    await wrapper.get('[data-testid="share-button"]').trigger('click')
-    await vi.waitFor(() => expect(writes).toHaveLength(2))
-    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ description: 'It opens what you see here.' }))
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ description: 'It opens this page with the choices the address holds and the point of your position.' }))
+  })
+
+  it('is gone with the tool: the link of another tool does not hold it', async () => {
+    const tool = await mountSuspended(Tool, { route: '/explorer?stations=00011' })
+    tool.unmount()
+    const share = await mountShare('/explorer?stations=00011')
+    await share.get('[data-testid="share-button"]').trigger('click')
+    await vi.waitFor(() => expect(writes).toEqual([`${origin()}/explorer?stations=00011`]))
+    expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ description: 'It opens this page with the choices the address holds.' }))
+  })
+
+  it('says that the link holds the position before the share sheet opens with it', async () => {
+    const order: string[] = []
+    toastAdd.mockImplementation(() => order.push('toast'))
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn(async () => { order.push('sheet') }) })
+    const share = await mountShare('/kostra')
+    const tool = await mountSuspended(Tool, { route: '/kostra' })
+    mounted.push(tool)
+    const items = await openMenu(share)
+    items[1]!.click()
+    await vi.waitFor(() => expect(order).toEqual(['toast', 'sheet']))
+    expect(toastAdd).toHaveBeenCalledWith({ title: 'The link holds your position', color: 'info' })
   })
 })
