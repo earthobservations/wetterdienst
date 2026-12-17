@@ -260,7 +260,7 @@ export const parameters: Record<string, string> = {
   cloud_type_layer2: 'Cloud type, layer 2',
   cloud_type_layer3: 'Cloud type, layer 3',
   cloud_type_layer4: 'Cloud type, layer 4',
-  error_absolute_pressure_air_site: 'Air pressure, absolute error',
+  error_absolute_pressure_air_sea_level: 'Air pressure (sea level), absolute error',
   error_absolute_temperature_air_2m: 'Air temperature, absolute error',
   error_absolute_temperature_dew_point_2m: 'Dew point, absolute error',
   error_absolute_wind_direction: 'Wind direction, absolute error',
