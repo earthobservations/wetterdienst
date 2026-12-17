@@ -28,7 +28,12 @@ from wetterdienst.model.metadata import DatasetModel
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.values import TimeseriesValues
 from wetterdienst.provider.nrcs.snotel.metadata import NrcsSnotelMetadata
-from wetterdienst.provider.nrcs.snotel.parser import parse_awdb_stations, parse_awdb_values, station_offsets
+from wetterdienst.provider.nrcs.snotel.parser import (
+    DEFAULT_OFFSET,
+    parse_awdb_stations,
+    parse_awdb_values,
+    station_offsets,
+)
 from wetterdienst.util.network import _without_url_secrets, download_file, drop_cached_file
 
 if TYPE_CHECKING:
@@ -48,6 +53,9 @@ _NETWORK = "SNTL"
 #: the longest stretch one request of hourly values asks for: a year of one element is 8,760 values, and 6 years of
 #: two (116,000 values, 6.6 MB) took 40 s of a request that answered (2026-12-17)
 _HOURLY_CHUNK = dt.timedelta(days=366)
+#: the longest stretch one request of daily values asks for: a record of 45 years of four elements is 3 MB and took 20 s
+#: of a request that answered (2026-12-17), against a read timeout of 30 s
+_DAILY_CHUNK = dt.timedelta(days=20 * 366)
 #: what is not yet settled: the NWCC revises values (quality assurance from raw to provisional to approved), and the
 #: last days are still being filled, so a chunk that reaches into them is read again soon; an older one hourly
 _OPEN_AFTER = dt.timedelta(days=3)
@@ -111,6 +119,10 @@ def _checked(content: bytes, url: str, ttl: CacheExpiry, settings: Settings) -> 
     return content
 
 
+def _floor_to_day(value: dt.datetime) -> dt.datetime:
+    return value.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def _chunks(
     start: dt.datetime, end: dt.datetime, step: dt.timedelta | None
 ) -> Iterator[tuple[dt.datetime, dt.datetime]]:
@@ -150,19 +162,15 @@ class NrcsSnotelValues(TimeseriesValues):
         hourly = dataset.resolution.name == "hourly"
         elements = [parameter.name_original for parameter in dataset.parameters]
         if hourly:
-            offset = self._offsets(settings).get(station_id)
-            if offset is None:
-                # a station that is not in the list has no time zone to read its hours in
-                log.debug(f"NRCS station {station_id} is not in the station list: no hourly values read")
-                return pl.DataFrame()
-            shift = dt.timedelta(hours=offset)
+            # a station that is not in the list, or that has no offset in it, is read at the offset of nearly all (-8)
+            shift = dt.timedelta(hours=self._offsets(settings).get(station_id, DEFAULT_OFFSET))
             # the window in the station's own standard time, which the API asks for and writes its hours in
             start, end = self.sr.start + shift, self.sr.end + shift
             windows = _chunks(start.replace(minute=0, second=0, microsecond=0), end, _HOURLY_CHUNK)
             fmt = "%Y-%m-%d %H:%M"
         else:
             shift = dt.timedelta()
-            windows = _chunks(self.sr.start, self.sr.end, None)
+            windows = _chunks(_floor_to_day(self.sr.start), _floor_to_day(self.sr.end), _DAILY_CHUNK)
             fmt = "%Y-%m-%d"
         frames = []
         for begin, finish in windows:
@@ -208,10 +216,11 @@ class NrcsSnotelValues(TimeseriesValues):
         # the end of a window in the station's time is a stamp of the station, and its age against now is within a
         # day of the UTC one, which the expiry does not need to know
         stop = dt.datetime.strptime(end[:10], "%Y-%m-%d").replace(tzinfo=dt.UTC)
+        ttl = _expiry(stop)
         file = download_file(
             url=url,
             cache_dir=settings.cache_dir,
-            ttl=_expiry(stop),
+            ttl=ttl,
             client_kwargs=settings.fsspec_client_kwargs,
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
@@ -222,7 +231,7 @@ class NrcsSnotelValues(TimeseriesValues):
         if isinstance(file.content, Exception):
             # narrows the type; `raise_if_exception` has raised for any failed download
             return None
-        return _checked(file.content.read(), url, _expiry(stop), settings)
+        return _checked(file.content.read(), url, ttl, settings)
 
 
 def _download_stations(settings: Settings) -> bytes:

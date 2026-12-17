@@ -271,6 +271,43 @@ def test_nrcs_hourly_window_is_asked_for_a_year_at_a_time(monkeypatch: pytest.Mo
         assert begin - end == dt.timedelta(hours=1)
 
 
+def test_nrcs_a_long_daily_window_is_asked_for_twenty_years_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The whole record of a station is one request of 20 s and 3 MB, against a read timeout of 30 s: three here."""
+    asked = _serve(monkeypatch, lambda _url: b"[]")
+
+    _values([("daily", "temperature_air")], "1980-01-01T20:00", "2026-12-17T05:00")
+
+    begins = [url.split("beginDate=")[1].split("&")[0] for url in asked]
+    ends = [url.split("endDate=")[1].split("&")[0] for url in asked]
+    assert begins[0] == "1980-01-01"
+    assert ends[-1] == "2026-12-17"
+    assert len(asked) == 3
+    # each stretch begins the day after the one before ended: no day is asked for twice or not at all
+    for previous, following in zip(ends, begins[1:], strict=False):
+        assert dt.date.fromisoformat(following) - dt.date.fromisoformat(previous) == dt.timedelta(days=1)
+
+
+def test_nrcs_a_station_without_an_offset_is_read_at_the_offset_of_nearly_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A station of the list with no `dataTimeZone` has its dates and its hours read at UTC-8, both the same."""
+    station = {**STATIONS[0], "dataTimeZone": None}
+    answer = _answer(_element("TOBS", [{"date": "2026-12-16 10:00", "value": 20.0, "qcFlag": "V"}], duration="HOURLY"))
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        content = json.dumps([station]).encode() if "/stations" in url else answer
+        return File(url=url, content=BytesIO(content), status=200)
+
+    monkeypatch.setattr(api, "download_file", _download)
+
+    df = _values([("hourly", "temperature_air")], "2026-12-16T00:00", "2026-12-17T00:00")
+
+    assert df.get_column("timestamp").to_list() == [dt.datetime(2026, 12, 16, 18, tzinfo=UTC)]
+    stations = NrcsSnotelRequest(parameters=[("daily", "snowpack")], start="2026-12-12", end="2026-12-12").all().df
+    assert stations.get_column("start_timestamp").to_list() == [
+        dt.datetime(1979, 10, 1, 8, tzinfo=UTC) - dt.timedelta(days=6 * 366)
+    ]
+
+
 def test_nrcs_soil_temperature_is_read_by_the_depth_of_the_sensor(monkeypatch: pytest.MonkeyPatch) -> None:
     """`STO` at -2, -8 and -20 inches are the 5, 20 and 50 cm names; a depth the station lacks is not in the answer."""
     day = "2026-12-12"

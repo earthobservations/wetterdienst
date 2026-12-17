@@ -15,6 +15,8 @@ from wetterdienst.model.quality_flags import join_quality_flags
 _METERS_PER_FOOT = 0.3048
 #: the API gives 2100-01-01 as the end of a station, or of an element, that is still in service
 _STILL_IN_SERVICE = 2100
+#: the offset of the standard time of a station that states none, in hours: that of 846 of the 934 stations
+DEFAULT_OFFSET = -8.0
 #: how much earlier than the begin of its station in the list a station can have values: the begin is when the station
 #: was put into service, and the elements of 131 of the 896 stations of 12 states have an earlier begin (the
 #: snow water equivalent of Spratt Creek, 778, from 1979-10-01 where the station is listed from 1983-10-01), by up to 4
@@ -42,7 +44,7 @@ def _local(value: object, offset: float | None) -> dt.datetime | None:
         stamp = dt.datetime.strptime(value, "%Y-%m-%d %H:%M").replace(tzinfo=dt.UTC)
     except ValueError:
         return None
-    return stamp - dt.timedelta(hours=offset or 0.0)
+    return stamp - dt.timedelta(hours=DEFAULT_OFFSET if offset is None else offset)
 
 
 def _shifted_back(begin: dt.datetime | None) -> dt.datetime | None:
