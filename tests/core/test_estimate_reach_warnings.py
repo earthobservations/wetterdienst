@@ -1360,6 +1360,9 @@ def test_a_request_of_only_uncovered_parameters_ranks_no_station_and_reads_no_va
 
     assert result.df.is_empty()
     assert result.stations.df.is_empty()
+    # the columns of the network's own stations, so that one of them can still be selected
+    base = list(request._base_columns)  # noqa: SLF001
+    assert result.stations.df.columns[: len(base)] == base
     assert reached == []
     assert [w["code"] for w in recorded_warnings()] == [PARAMETER_NOT_ESTIMATED]
 
