@@ -2071,7 +2071,7 @@
       "years": "Shared years {from}–{to}: {shared} of {years}."
     },
     "details": "Details",
-    "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a record for {from}–{to}.",
-    "placeTooShort": "{place}: no station within {reach} km that still reports has a record long enough for {from}–{to}. The closest, {station}, {distance} away, is used; its record is too short for figures."
+    "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a temperature record for {from}–{to}.",
+    "placeTooShort": "{place}: no station within {reach} km that still reports has a record long enough for {from}–{to}. The closest, {station}, {distance} away, is used; its record is too short for most of the figures."
   }
 }

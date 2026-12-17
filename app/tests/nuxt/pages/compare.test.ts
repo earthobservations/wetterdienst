@@ -194,7 +194,7 @@ describe('a place and its station', () => {
     wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
     await shown(wrapper)
     const status = byId(wrapper, 'compare-place-b').find('[role="status"]').text()
-    expect(status).toMatch(/^Bad Tölz: station München-Stadt \(03379\), \d\d km away\. The closer station Dietramszell \(19913\), \d+(?:\.\d)? km away, has too short a record for 1991–2020\.$/)
+    expect(status).toMatch(/^Bad Tölz: station München-Stadt \(03379\), \d\d km away\. The closer station Dietramszell \(19913\), \d+(?:\.\d)? km away, has too short a temperature record for 1991–2020\.$/)
     await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379']))
   })
 
@@ -242,7 +242,7 @@ describe('a place and its station', () => {
     const wrapper = await mountCompare('?side=dwd/observation/01975')
     wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', { ...BAD_TOELZ, name: 'Ehrwald', latitude: 47.4, longitude: 10.95 })
     await shown(wrapper)
-    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toMatch(/^Ehrwald: no station within 50 km that still reports has a record long enough for 1991–2020\. The closest, Zugspitze \(05792\), \d+(?:\.\d)? km away, is used; its record is too short for figures\.$/)
+    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toMatch(/^Ehrwald: no station within 50 km that still reports has a record long enough for 1991–2020\. The closest, Zugspitze \(05792\), \d+(?:\.\d)? km away, is used; its record is too short for most of the figures\.$/)
     expect(byId(wrapper, 'compare-note-temperatureMean').exists()).toBe(true)
   })
 

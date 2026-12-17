@@ -2071,7 +2071,7 @@
       "years": "Fælles år {from}–{to}: {shared} af {years}."
     },
     "details": "Detaljer",
-    "placeCloser": "{place}: station {station}, {distance} væk. Den nærmere station {closer}, {closerDistance} væk, har en for kort række til {from}–{to}.",
-    "placeTooShort": "{place}: ingen station inden for {reach} km, der stadig måler, har en række, der er lang nok til {from}–{to}. Den nærmeste, {station}, {distance} væk, bruges; dens række er for kort til tal."
+    "placeCloser": "{place}: station {station}, {distance} væk. Den nærmere station {closer}, {closerDistance} væk, har en for kort temperaturrække til {from}–{to}.",
+    "placeTooShort": "{place}: ingen station inden for {reach} km, der stadig måler, har en række, der er lang nok til {from}–{to}. Den nærmeste, {station}, {distance} væk, bruges; dens række er for kort til de fleste tal."
   }
 }

@@ -2071,7 +2071,7 @@
       "years": "Gemeenschappelijke jaren {from}–{to}: {shared} van {years}."
     },
     "details": "Toelichting",
-    "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte reeks voor {from}–{to}.",
-    "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor cijfers."
+    "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte temperatuurreeks voor {from}–{to}.",
+    "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor de meeste cijfers."
   }
 }

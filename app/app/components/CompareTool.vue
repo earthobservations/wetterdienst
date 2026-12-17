@@ -126,9 +126,6 @@ const candidates = computed(() => stations.value.filter(station => isReporting(s
 const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.value.get(side.id) ?? null : null
 /** A station of a link that the list has not: told beside its side, once the list is in */
 const unknownIds = computed(() => stationsData.value && !listFailed.value ? sides.value.map(side => side.id && !stationsById.value.has(side.id) ? side.id : null) : [null, null])
-const nearOf = (side: SideChoice) => side.place ? listedNear(side.place, candidates.value, side.id) : []
-
-const near = computed(() => sides.value.map(nearOf))
 
 /** The years a place's station has to cover: those asked for, or the standard ones while the fields say none */
 const lastPeriod = ref(askedPeriod.value ?? DEFAULT_PERIOD)
@@ -173,6 +170,9 @@ watch(askedPeriod, (now) => {
   if (changed)
     sides.value = next
 })
+
+/** The stations under a place: the nearest five, and the one in use and the one the page would choose where they are farther */
+const near = computed(() => sides.value.map(side => side.place ? listedNear(side.place, candidates.value, [side.id, resolutionOf(side)?.station.station.station_id]) : []))
 
 /** What the page made of each place: the closer station it passed over for its short record, or that none has a record long enough (only where the station in use is the one it found) */
 const placeNotes = computed(() => sides.value.map((side) => {

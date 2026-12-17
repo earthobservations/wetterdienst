@@ -33,9 +33,9 @@ describe('the stations listed under a place', () => {
   const many = Array.from({ length: 8 }, (_, index) => station(`s${index}`, at(2 + index * 3), 11, index === 7 ? '1950-01-01T00:00:00+00:00' : '2015-01-01T00:00:00+00:00'))
 
   it('are the nearest five, and the station in use where it is farther (it is the one the page chose, so it is on the list)', () => {
-    expect(listedNear(PLACE, many, null, 5).map(entry => entry.station.station_id)).toEqual(['s0', 's1', 's2', 's3', 's4'])
-    expect(listedNear(PLACE, many, 's2', 5).map(entry => entry.station.station_id)).toEqual(['s0', 's1', 's2', 's3', 's4'])
-    const withUse = listedNear(PLACE, many, 's7', 5)
+    expect(listedNear(PLACE, many, [null], 5, NOW).map(entry => entry.station.station_id)).toEqual(['s0', 's1', 's2', 's3', 's4'])
+    expect(listedNear(PLACE, many, ['s2'], 5, NOW).map(entry => entry.station.station_id)).toEqual(['s0', 's1', 's2', 's3', 's4'])
+    const withUse = listedNear(PLACE, many, ['s7'], 5, NOW)
     expect(withUse.map(entry => entry.station.station_id)).toEqual(['s0', 's1', 's2', 's3', 's4', 's7'])
     // its height is against the closest station's, as for the others
     expect(withUse.at(-1)!.distanceKm).toBeGreaterThan(20)
@@ -43,8 +43,13 @@ describe('the stations listed under a place', () => {
     expect(resolvePlace(PLACE, many, PERIOD, NOW)!.station.station.station_id).toBe('s7')
   })
 
+  it('keeps the station the page would choose on the list while the reader uses another, in the order of the distance', () => {
+    const listed = listedNear(PLACE, many, ['s0', 's7'], 3, NOW).map(entry => entry.station.station_id)
+    expect(listed).toEqual(['s0', 's1', 's2', 's7'])
+  })
+
   it('has no station in use that is not one that reports', () => {
-    expect(listedNear(PLACE, many, 'nobody', 5)).toHaveLength(5)
+    expect(listedNear(PLACE, many, ['nobody'], 5, NOW)).toHaveLength(5)
   })
 })
 
@@ -84,6 +89,14 @@ describe('the station that stands for a place', () => {
     expect(result).toMatchObject({ enough: true, passedOver: false })
     // one year earlier the 20 years are over, and the record counts
     expect(resolvePlace(PLACE, stations, { from: 2006, to: 2025 }, NOW)!.station.station.station_id).toBe('long')
+  })
+
+  it('does not count the running year of a record with no end, and does not wait for the December of the year just over', () => {
+    expect(fullYearsInPeriod(station('a', 0, 0, '2007-01-01T00:00:00+00:00', null), { from: 2006, to: 2026 }, NOW)).toBe(19)
+    // it is the first days of January 2027 and the list still ends in November 2026: 2007-2026 has no 20 years whole, and no station is at fault
+    const january = Date.UTC(2027, 0, 5)
+    const stations = [station('short', at(5), 11, '2012-01-01T00:00:00+00:00', '2026-11-30T00:00:00+00:00'), station('long', at(20), 11, '1950-01-01T00:00:00+00:00', '2026-11-30T00:00:00+00:00')]
+    expect(resolvePlace(PLACE, stations, { from: 2007, to: 2026 }, january)!.station.station.station_id).toBe('short')
   })
 
   it('follows the period: the same stations give another one for another years', () => {

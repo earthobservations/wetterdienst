@@ -2071,7 +2071,7 @@
       "years": "Gemeensame Johren {from}–{to}: {shared} vun {years}."
     },
     "details": "Enkelheiten",
-    "placeCloser": "{place}: Station {station}, {distance} weg. De neegere Station {closer}, {closerDistance} weg, hett för {from}–{to} en to korte Reeg.",
-    "placeTooShort": "{place}: Keen Station binnen {reach} km, de noch Weerten levert, hett en Reeg, de för {from}–{to} lang genoog is. Bruukt warrt de neegste, {station}, {distance} weg; ehr Reeg is för Tallen to kort."
+    "placeCloser": "{place}: Station {station}, {distance} weg. De neegere Station {closer}, {closerDistance} weg, hett för {from}–{to} en to korte Temperaturreeg.",
+    "placeTooShort": "{place}: Keen Station binnen {reach} km, de noch Weerten levert, hett en Reeg, de för {from}–{to} lang genoog is. Bruukt warrt de neegste, {station}, {distance} weg; ehr Reeg is för de meisten Tallen to kort."
   }
 }
