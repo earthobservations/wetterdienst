@@ -45,6 +45,15 @@ and left the offline jobs a landing waits for queued.
 | push to `main` | the offline legs and `Minimum dependency versions` (offline); no remote leg | `coverage` (offline selection) |
 | nightly (`schedule`, 02:23 UTC for `Tests`, 06:17 for `Coverage`) and `workflow_dispatch` | the whole remote matrix (9 legs) and `Minimum dependency versions` (remote suite); no offline leg on the schedule | `coverage` (whole suite) |
 
+Every job that runs the offline selection runs it as `poe "test:offline"` and `coverage:offline` do: in one worker per core
+(`--numprocesses=auto`, 4 on a hosted runner), then the offline tests marked `cflake` alone in one process, as `poe test`
+does for the whole suite (GH-4831). In one process the selection took 30 to 49 minutes on the Ubuntu legs and 47 to 60 on the
+Windows one, and the coverage job ran into its 45 minutes (26,000 tests, still growing): the Windows leg and the
+coverage job were cancelled with every test passed. The guard of `tests/conftest.py` is installed in every worker, which has a cache directory of its own, and the
+frame snapshot is only read in a run that is not a write run. The same tests run: the `passed` and `skipped` of the two steps
+add up to those of the one process (26,426 tests). `coverage:offline` writes `junit-offline.xml` and
+`junit-offline-cflakes.xml`, both uploaded.
+
 `Minimum dependency versions` stays non-blocking (`continue-on-error`) although its pull request run is offline:
 `UV_RESOLUTION: lowest-direct` resolves against PyPI on every run, so it is not deterministic per commit.
 

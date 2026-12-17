@@ -356,11 +356,18 @@ zizmor = { cmd = "zizmor .", executor = { type = "uv", no-sync = true } }
 # reading a url a `remote` test already fetched opens no socket, and the guard sees nothing to
 # refuse. Only a run without the remote tests in it asks the question this answers.
 #
-# Serial, unlike `test:parallel`: the selection holds two `cflake` tests, and xdist is the
-# concurrency they are flaky under. 30s that way against 13s split in two, which is not worth a
-# second task that could quietly collect nothing and still go green. `explorer` is excluded as
-# `test:parallel` excludes it -- no job here runs those, and nothing in the tree is marked (GH-2003)
-"test:offline" = "uv run pytest -m 'not (remote or explorer)'"
+# In two steps, as `test` is: the selection in workers (`--numprocesses=auto`, one process per core: the
+# guard is installed in each worker, which has its own cache directory, and the frame snapshot is only read, a
+# write run being refused in a worker), then the `cflake` tests of it, which xdist is the concurrency they are
+# flaky under, alone in one process. In one process the selection took 30 to 60 minutes on a 4-core runner and
+# outgrew the limits of two of its jobs (GH-4831). A step that selects nothing is red, not green (pytest exits 5), so a
+# `cflake` run that quietly collects nothing is noticed. `explorer` is excluded as `test:parallel` excludes it --
+# no job here runs those, and nothing in the tree is marked (GH-2003)
+"test:offline:parallel" = "uv run pytest --numprocesses=auto -m 'not (remote or explorer or cflake)'"
+"test:offline:cflakes" = "uv run pytest -m 'cflake and not (remote or explorer)'"
+# `ignore_fail = "return_non_zero"` as `test` below says: the `cflake` run is made after a red parallel one
+# a sequence passes no extra argument on: `poe "test:offline:parallel" -k name` narrows the selection
+"test:offline" = { sequence = ["test:offline:parallel", "test:offline:cflakes"], ignore_fail = "return_non_zero" }
 # `ignore_fail = "return_non_zero"`: a red parallel run still goes on to the cflake run, and the task
 # exits non-zero at the end. A bare sequence stops at the first red task, and `cflake` tests then never
 # ran in the jobs that run `poe test` (GH-3829). Not `true`, which would turn a red run green
@@ -373,9 +380,11 @@ coverage = [
     "coverage:parallel",
     "coverage:cflakes",
 ]
-# the offline selection with coverage, as `test:offline` runs it (serial, see there): what a pull request and a push to main
+# the offline selection with coverage, in the two steps `test:offline` runs it in: what a pull request and a push to main
 # report to Codecov; the whole suite, remote tests included, is `coverage` and runs nightly
-"coverage:offline" = "uv run pytest --cov-report xml --cov wetterdienst tests/ -m 'not (remote or explorer)' --junitxml=junit-offline.xml"
+"coverage:offline:parallel" = "uv run pytest --cov-report xml --cov wetterdienst tests/ --numprocesses=auto -m 'not (remote or explorer or cflake)' --junitxml=junit-offline.xml"
+"coverage:offline:cflakes" = "uv run pytest --cov-report xml --cov-append --cov wetterdienst tests/ -m 'cflake and not (remote or explorer)' --junitxml=junit-offline-cflakes.xml"
+"coverage:offline" = { sequence = ["coverage:offline:parallel", "coverage:offline:cflakes"], ignore_fail = "return_non_zero" }
 # the OpenAPI document as committed (tests/ui/openapi.snapshot.json), which a test holds the served one to: run after a
 # change to the contract, and read the diff
 "openapi:snapshot" = "uv run python -m tests.ui.openapi_snapshot"
