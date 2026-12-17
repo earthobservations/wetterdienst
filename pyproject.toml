@@ -152,6 +152,10 @@ cratedb = [
     # sqlalchemy-cratedb brings SQLAlchemy; >=2.1.10 for GHSA-r8f3-r58r-x62g (high; GH-4659)
     "sqlalchemy>=2.1.10,<3",
     "sqlalchemy-cratedb>=0.40,<1",
+    # crate 2.5.0 requires meteorjson, Trail of Bits' patched fork of orjson, in place of orjson, which has four
+    # advisories (CVE-2026-111182, -111186, -111189, -120506; GHSA-8w9h-qcf8-jg86, -gxwc-9pfr-x84p, -xx49-6mph-j9xm,
+    # -x24x-6cph-g679) and no fixed release (3.13.0 is affected); GH-4820
+    "crate>=2.5.0,<3",
 ]
 duckdb = [
     # >=1.5.3: the same release as the `sql` extra, so that one install holds both; <3: the export is
@@ -506,6 +510,8 @@ DEP002 = [
     "altair",
     # a floor only: fastmcp brings it (the `mcp` extra); wetterdienst never imports it (GH-4659)
     "authlib",
+    # a floor only: sqlalchemy-cratedb brings it (the `cratedb` extra); wetterdienst never imports it (GH-4820)
+    "crate",
     # imported by name through `util.extras.import_optional`, which deptry does not read as an import
     "duckdb",
     # a floor only: eccodes imports it, and the floor is what keeps the abort at exit of GH-2441 out
@@ -585,3 +591,7 @@ omit = [
 # Cooldown: ignore releases younger than this, so freshly published (and possibly
 # yanked or broken) versions never enter the lockfile.
 exclude-newer = "3 days"
+# crate 2.5.0 (orjson's four advisories, GH-4820; uploaded 2026-12-16T07:57Z) is inside the cooldown. This line lets
+# the lock take it. Delete it from 2026-12-19T08:00Z, when it is three days old: left in, it holds crate at the
+# cutoff below and no newer release enters the lock.
+exclude-newer-package = { crate = "2026-12-16T08:00:00Z" }
