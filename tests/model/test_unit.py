@@ -580,9 +580,10 @@ _SI: dict[str, dict[str, tuple[float, float]]] = {
         "kilometer": (1e3, 0),
         "mile": (1609.344, 0),
         "nautical_mile": (1852, 0),
+        "inch": (0.0254, 0),
     },
     # m (a depth of water: 1 l/m² is 1 mm)
-    "precipitation": {"millimeter": (1e-3, 0), "liter_per_square_meter": (1e-3, 0)},
+    "precipitation": {"millimeter": (1e-3, 0), "liter_per_square_meter": (1e-3, 0), "inch": (0.0254, 0)},
     # m/s (a depth of water per time)
     "precipitation_intensity": {
         "millimeter_per_hour": (1e-3 / 3600, 0),
@@ -842,3 +843,22 @@ def test_a_sum_of_radiation_is_in_megajoules_and_a_share_in_percent(unit_convert
     unit_converter.update_targets({"energy_per_area": "joule_per_square_centimeter", "fraction": "decimal"})
     assert unit_converter.get_lambda("megajoule_per_square_meter", "energy_per_area")(15.0) == 1500.0
     assert unit_converter.get_lambda("percent", "fraction")(87.0) == 0.87
+
+
+@pytest.mark.parametrize(
+    ("unit_type", "target", "expected"),
+    [
+        ("length_short", "centimeter", 2.54),
+        ("length_short", "meter", 0.0254),
+        ("precipitation", "millimeter", 25.4),
+        ("precipitation", "liter_per_square_meter", 25.4),
+    ],
+)
+def test_the_inch_the_nrcs_publishes_in_is_25_4_millimeters_and_no_target(
+    unit_converter: UnitConverter, unit_type: str, target: str, expected: float
+) -> None:
+    """The NRCS writes snow depth, water equivalent and precipitation in inches (GH-4806): exact, and never a target."""
+    assert unit_converter.lambdas["inch", target](1.0) == pytest.approx(expected, rel=1e-12)
+    assert unit_converter.target_problems({unit_type: "inch"}) == [
+        f"Unit inch is what a source publishes in and cannot be a target for type {unit_type}"
+    ]
