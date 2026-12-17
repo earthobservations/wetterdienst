@@ -317,7 +317,11 @@ def _utc(value: dt.datetime) -> dt.datetime:
 
 
 def _is_beyond_reach(end: dt.datetime | None) -> bool:
-    """Say whether a window ended before the 31 days the service serves, so that nothing is to be asked for."""
+    """Say whether a window ended before the 31 days that are read, so that nothing is to be asked for.
+
+    The service holds a little more, back to its local midnight 31 days ago (`start=P32D` reaches it); 31 days is what
+    the descriptions promise and what is asked for (GH-4844), so a window ended before that is not read.
+    """
     return end is not None and _utc(end) < _utc_now() - dt.timedelta(days=_REACH_DAYS)
 
 
@@ -325,8 +329,8 @@ def _days_to_ask_for(start: dt.datetime | None) -> int:
     """Give the `n` of `start=P<n>D` that reaches back to the start of a window, at most 31.
 
     Asked for exactly what the window needs, a request for the last day is 96 values of a 15-minute series, not the
-    2,976 of 31 days, and the same request for a window without a start (no window: the reader of a test) the 31 days
-    the descriptions promise. Values are never cached (`CacheExpiry.NO_CACHE`), so each `n` is no entry of its own and
+    2,976 of 31 days. A request without a window (the reader of a test: a request has one) gets the 31 days the
+    descriptions promise. Values are never cached (`CacheExpiry.NO_CACHE`), so each `n` is no entry of its own and
     nothing is multiplied by there being several: the download is as large as the window.
     """
     if start is None:
@@ -505,7 +509,7 @@ class WsvPegelRequest(TimeseriesRequest):
         """Add the 31 days the service holds to what the request is held to, for a window that ended before them."""
         narrowed = super()._narrowed_by(dataset)
         if _is_beyond_reach(cast("dt.datetime | None", self.end)):
-            narrowed.append((f"the last {_REACH_DAYS} days, which is all the service holds", None))
+            narrowed.append((f"the last {_REACH_DAYS} days, which is as far back as it is read", None))
         return narrowed
 
     # Characteristic/statistical values may be provided for stations_result

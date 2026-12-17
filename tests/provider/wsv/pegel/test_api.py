@@ -953,7 +953,7 @@ def test_wsv_a_window_that_ended_before_the_31_days_is_not_downloaded_and_says_s
     assert asked == []
     assert values.df.is_empty()
     (warning,) = [w for w in recorded_warnings() if w["code"] == "parameter-without-rows"]
-    assert "in the last 31 days, which is all the service holds" in warning["message"]
+    assert "in the last 31 days, which is as far back as it is read" in warning["message"]
 
 
 def test_wsv_a_window_that_reaches_into_the_31_days_is_read_and_not_called_out_of_reach(
@@ -970,7 +970,7 @@ def test_wsv_a_window_that_reaches_into_the_31_days_is_read_and_not_called_out_o
 
     assert asked == [f"{_URL}?start=P2D"]
     assert values.df.height == 2
-    assert not [w for w in recorded_warnings() if "all the service holds" in w["message"]]
+    assert not [w for w in recorded_warnings() if "as far back as it is read" in w["message"]]
 
 
 @pytest.mark.remote
@@ -990,3 +990,23 @@ def test_wsv_a_window_of_days_11_to_31_back_has_values() -> None:
     assert df.height > 900
     assert df.get_column("timestamp").min() >= now - dt.timedelta(days=25)
     assert df.get_column("timestamp").max() <= now - dt.timedelta(days=15)
+
+
+@pytest.mark.parametrize(
+    ("end", "beyond"),
+    [
+        (dt.datetime(2026, 11, 16, 11, 59, tzinfo=dt.UTC), True),
+        (dt.datetime(2026, 11, 16, 12, 1, tzinfo=dt.UTC), False),
+        (dt.datetime(2026, 12, 17, tzinfo=dt.UTC), False),
+        (None, False),
+    ],
+)
+def test_wsv_a_window_is_beyond_reach_when_it_ended_31_days_before_now(
+    monkeypatch: pytest.MonkeyPatch, end: dt.datetime | None, *, beyond: bool
+) -> None:
+    """The edge is now minus 31 days to the minute: a window ended a minute before it is not read, one after is."""
+    from wetterdienst.provider.wsv.pegel import api  # noqa: PLC0415
+
+    monkeypatch.setattr(api, "_utc_now", lambda: _NOW)
+
+    assert api._is_beyond_reach(end) is beyond  # noqa: SLF001
