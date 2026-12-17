@@ -210,8 +210,8 @@ describe('the panel that manages the list', () => {
     useSavedPlaces().save(hamburg as never)
     const Host = defineComponent({
       setup: () => () => h('main', [
-        h('section', [h('button', { 'id': 'save-a', 'data-testid': 'save-place' }, 'a')]),
-        h('section', [h('button', { 'id': 'save-b', 'data-testid': 'save-place' }, 'b'), h(SavedPlaces)]),
+        h('section', [h('div', { 'data-testid': 'station-picker' }, [h('button', { 'id': 'save-a', 'data-testid': 'save-place' }, 'a')])]),
+        h('section', [h('div', { 'data-testid': 'station-picker' }, [h('button', { 'id': 'save-b', 'data-testid': 'save-place' }, 'b'), h(SavedPlaces)])]),
       ]),
     })
     const wrapper = await mountSuspended(Host, { attachTo: document.body })

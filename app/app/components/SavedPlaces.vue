@@ -142,6 +142,9 @@ async function removeEntry(entry: SavedPlace) {
 function focusOutside(host: HTMLElement | null) {
   // the nearest Save control round the list: the one of its own tool (on the comparison each side has one), found from the list outwards
   for (let scope = host; scope; scope = scope.parentElement) {
+    // not beyond the place that holds the lists of two tools (the comparison's sides): the other one's control is not this one's
+    if (scope.querySelectorAll('[data-testid="station-picker"]').length > 1)
+      break
     const save = scope.querySelector<HTMLElement>('[data-testid="save-place"]')
     if (save) {
       save.focus()

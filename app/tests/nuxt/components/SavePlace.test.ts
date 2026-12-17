@@ -157,20 +157,20 @@ describe('a press', () => {
     expect(toasts()[0]).toMatchObject({ title: 'Put back: Bad Tölz.', actions: [] })
   })
 
-  it('takes out every entry that keeps the place, so that the control does not say Saved after a removal, and puts them all back with one Undo', async () => {
+  it('takes out the one entry that is the place, and not the town that was saved apart with it as its nearest station', async () => {
     const station = { kind: 'station' as const, name: 'Kiel-Holtenau', region: null, latitude: 54.3776, longitude: 10.1424, station: { provider: 'dwd', network: 'observation', id: '02564' } }
-    const kiel = { kind: 'town' as const, name: 'Kiel', region: 'Schleswig-Holstein', latitude: 54.32, longitude: 10.14, nearest: { id: '02564', name: 'Kiel-Holtenau', latitude: 54.3776, longitude: 10.1424, distanceKm: 6 } }
-    // a list of an older version can hold both; saving cannot make it
-    localStorage.setItem('wd-places', JSON.stringify({ places: [{ id: 'a', ...kiel }, { id: 'b', ...toelz }, { id: 'c', ...station }] }))
-    clearNuxtState('saved-places')
-    const { wrapper, list } = await mountControl({ ...station, origin: 'Kiel-Holtenau' })
-    expect(list.places.value).toHaveLength(3)
+    const kiel = { kind: 'town' as const, name: 'Home', origin: 'Kiel', region: 'Schleswig-Holstein', latitude: 54.32, longitude: 10.14, nearest: { id: '02564', name: 'Kiel-Holtenau', latitude: 54.3776, longitude: 10.1424, distanceKm: 6 } }
+    // the station first, then the town that has it as its nearest: saving allows it, since a town shown is not stood for by a station
+    const { wrapper, list } = await mountControl({ ...station, origin: 'Kiel-Holtenau' }, [station, kiel])
+    expect(list.places.value).toHaveLength(2)
     await control(wrapper).trigger('click')
-    expect(list.places.value.map(place => place.id)).toEqual(['b'])
-    expect(control(wrapper).text()).toBe('Save place')
+    expect(list.places.value.map(place => place.name)).toEqual(['Home'])
+    expect(toasts()[0]).toMatchObject({ title: 'Removed: Kiel-Holtenau.' })
+    // what is left still keeps the place, and says so
+    expect(control(wrapper).text()).toBe('Saved')
     undo()
     await flushPromises()
-    expect(list.places.value.map(place => place.id)).toEqual(['a', 'b', 'c'])
+    expect(list.places.value.map(place => place.name)).toEqual(['Kiel-Holtenau', 'Home'])
   })
 
   it('gives the focus back to the control after an Undo, so that a keyboard user is not left on a button that went with the notice', async () => {
