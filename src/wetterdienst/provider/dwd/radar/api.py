@@ -295,14 +295,24 @@ class DwdRadarValues:  # noqa: PLW1641
             start = dt.datetime.now(ZoneInfo("UTC")).replace(tzinfo=None) - dt.timedelta(minutes=lag)
             end = None
 
-        if start == DwdRadarDate.MOST_RECENT and parameter == DwdRadarParameter.RADOLAN_CDC:
+        # `self.parameter`, not the argument: `parameter="radolan_cdc"` is the product all the same (GH-4857)
+        if start == DwdRadarDate.MOST_RECENT and self.parameter == DwdRadarParameter.RADOLAN_CDC:
             start = dt.datetime.now(ZoneInfo("UTC")).replace(tzinfo=None) - dt.timedelta(minutes=50)
             end = None
+
+        # a product that is none of those, a binary one (`rw_reflectivity`, `sf_reflectivity`, ...), has no slot to go
+        # back to: the enum would stay in `start`, match no file and give an empty answer without a word (GH-4857)
+        if start == DwdRadarDate.MOST_RECENT:
+            msg = (
+                "start=MOST_RECENT is read for the HDF5 and XML products and for RADOLAN_CDC, not for "
+                f"{self.parameter.name}: ask for a time, or for start=CURRENT"
+            )
+            raise ValueError(msg)
 
         # Evaluate "RadarDate.CURRENT" for "start".
         if start == DwdRadarDate.CURRENT:
             start = dt.datetime.now(ZoneInfo("UTC")).replace(tzinfo=None)
-            if parameter == DwdRadarParameter.RADOLAN_CDC and start.minute < 20:
+            if self.parameter == DwdRadarParameter.RADOLAN_CDC and start.minute < 20:
                 start = start - dt.timedelta(hours=1)
             end = None
 
