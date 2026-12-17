@@ -13,7 +13,7 @@ Wetterdienst is a Python library providing unified access to weather, climate an
 ```bash
 uv run poe test              # full suite (parallel + cflake)
 uv run poe "test:parallel"   # parallel only (faster for dev)
-uv run poe "test:offline"    # the offline selection, on its own -- see the marker note below
+uv run poe "test:offline"    # the offline selection, on its own (workers, then its `cflake` tests alone) -- see the marker note below
 uv run poe coverage          # tests with coverage
 uv run poe format            # ruff format + lint --fix
 uv run poe lint              # check only, no fixes

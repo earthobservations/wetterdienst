@@ -61,7 +61,12 @@ function fromQuery(q: Record<string, any>): ParameterSelectionState {
   }
 }
 
-function toQuery(paramSel: ParameterSelectionState, stationSel: StationSelectionState, linkedStationId?: string): Record<string, string> {
+function toQuery(
+  paramSel: ParameterSelectionState,
+  stationSel: StationSelectionState,
+  linkedStationId?: string,
+  linkedStationIds: string[] = [],
+): Record<string, string> {
   const q: Record<string, string> = {}
   if (paramSel.selection.provider)
     q.provider = paramSel.selection.provider
@@ -74,8 +79,14 @@ function toQuery(paramSel: ParameterSelectionState, stationSel: StationSelection
   if (paramSel.selection.parameters.length)
     q.parameters = paramSel.selection.parameters.join(',')
   q.mode = stationSel.mode
-  if (stationSel.mode === 'station' && stationSel.selection.stations.length) {
+  // The stations, in every mode (GH-4790): the picker is on screen in the station mode only, and a link opened
+  // in another mode, or a switch to it, must not lose them. Those still waiting to be restored (the picker has
+  // not answered its list yet, or is not mounted) are written as they came, until a selection takes their place
+  if (stationSel.selection.stations.length) {
     q.stations = stationSel.selection.stations.map(s => s.station_id).join(',')
+  }
+  else if (linkedStationIds.length) {
+    q.stations = linkedStationIds.join(',')
   }
   if (stationSel.mode === 'interpolation' || stationSel.mode === 'summary') {
     q.interpolationSource = stationSel.interpolation.source
@@ -428,6 +439,7 @@ watch(
     () => stationSelectionState.value.dateRange,
     rangeCleared,
     initialInterpolationStationId,
+    initialStationIds,
     () => dataSettings.value.humanize,
     () => dataSettings.value.convertUnits,
     () => dataSettings.value.shape,
@@ -439,7 +451,7 @@ watch(
   // this one resolves) would otherwise be an unhandled promise rejection.
   () => router.replace({
     query: {
-      ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value),
+      ...toQuery(parameterSelectionState.value, stationSelectionState.value, initialInterpolationStationId.value, initialStationIds.value),
       ...dataSettingsToQuery(dataSettings.value),
       // a range cleared stays so in a link: with none, the page would start one (GH-3457)
       ...(rangeCleared.value && !stationSelectionState.value.dateRange.startDate && !stationSelectionState.value.dateRange.endDate ? { range: 'all' } : {}),
