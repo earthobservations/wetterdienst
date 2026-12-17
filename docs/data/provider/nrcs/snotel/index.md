@@ -88,7 +88,7 @@ temperature 14.5 °F is -9.72 °C.
 
 Each value has two flags, which `quality_flags` carries as the quality control flag, then `qa:` and the quality assurance
 flag (`V,qa:P`): the legend of both is in the answer's metadata (`with_metadata`) and on the page of
-[quality flags](../../quality-flags.md). The NWCC states that "the data you have obtained ... are subject to revision
+[quality flags](../../../quality-flags.md). The NWCC states that "the data you have obtained ... are subject to revision
 regardless of indicated Quality Assurance level", and a value changes from raw (`R`) to provisional (`P`) to approved
 (`A`) as it is reviewed, so the answers are kept for five minutes where they reach into the last three days, for an
 hour for the weeks after, and for twelve hours for what is older, never for good.
