@@ -2072,6 +2072,6 @@
     },
     "details": "Podrobnosti",
     "placeCloser": "{place}: stanice {station}, {distance} daleko. Bližší stanice {closer}, {closerDistance} daleko, má pro {from}–{to} příliš krátkou řadu.",
-    "placeTooShort": "{place}: žádná stanice do {reach} km nemá dost dlouhou řadu pro {from}–{to}. Použita je nejbližší, {station}, {distance} daleko; její řada je na čísla příliš krátká."
+    "placeTooShort": "{place}: žádná stále měřící stanice do {reach} km nemá dost dlouhou řadu pro {from}–{to}. Použita je nejbližší, {station}, {distance} daleko; její řada je na čísla příliš krátká."
   }
 }

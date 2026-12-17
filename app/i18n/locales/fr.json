@@ -2072,6 +2072,6 @@
     },
     "details": "Détails",
     "placeCloser": "{place} : station {station}, à {distance}. La station plus proche {closer}, à {closerDistance}, a une série trop courte pour {from}–{to}.",
-    "placeTooShort": "{place} : aucune station à moins de {reach} km n'a une série assez longue pour {from}–{to}. La plus proche, {station}, à {distance}, est utilisée ; sa série est trop courte pour des chiffres."
+    "placeTooShort": "{place} : aucune station encore en service à moins de {reach} km n'a une série assez longue pour {from}–{to}. La plus proche, {station}, à {distance}, est utilisée ; sa série est trop courte pour des chiffres."
   }
 }

@@ -2072,6 +2072,6 @@
     },
     "details": "Detailer",
     "placeCloser": "{place}: Statioun {station}, {distance} ewech. Déi méi no Statioun {closer}, {closerDistance} ewech, huet eng ze kuerz Reih fir {from}–{to}.",
-    "placeTooShort": "{place}: Keng Statioun bannent {reach} km huet eng Reih, déi laang genuch ass fir {from}–{to}. Déi nootst, {station}, {distance} ewech, gëtt benotzt; hir Reih ass ze kuerz fir Zuelen."
+    "placeTooShort": "{place}: Keng Statioun bannent {reach} km, déi nach Wäerter liwwert, huet eng Reih, déi laang genuch ass fir {from}–{to}. Déi nootst, {station}, {distance} ewech, gëtt benotzt; hir Reih ass ze kuerz fir Zuelen."
   }
 }

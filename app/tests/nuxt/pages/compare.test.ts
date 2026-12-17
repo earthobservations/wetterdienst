@@ -216,6 +216,20 @@ describe('a place and its station', () => {
     expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/19912'])
   })
 
+  it('keeps the station of a place where a year field is emptied or half typed: there is no period to judge by until there is one', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/01975')
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await shown(wrapper)
+    await byId(wrapper, 'compare-first-year').setValue('2006')
+    await byId(wrapper, 'compare-last-year').setValue('2025')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/19913']), { timeout: 4000 })
+    await byId(wrapper, 'compare-first-year').setValue('')
+    await new Promise(resolve => setTimeout(resolve, 900))
+    expect(byId(wrapper, 'compare-years-invalid').exists()).toBe(true)
+    expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/19913'])
+    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).not.toContain('1991–2020')
+  })
+
   it('opens a link with the stations it was made with, whatever the years would now choose', async () => {
     const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/03379&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596&period=2006/2025')
     await shown(wrapper)
@@ -228,7 +242,7 @@ describe('a place and its station', () => {
     const wrapper = await mountCompare('?side=dwd/observation/01975')
     wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', { ...BAD_TOELZ, name: 'Ehrwald', latitude: 47.4, longitude: 10.95 })
     await shown(wrapper)
-    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toMatch(/^Ehrwald: no station within 50 km has a record long enough for 1991–2020\. The closest, Zugspitze \(05792\), \d+(?:\.\d)? km away, is used; its record is too short for figures\.$/)
+    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toMatch(/^Ehrwald: no station within 50 km that still reports has a record long enough for 1991–2020\. The closest, Zugspitze \(05792\), \d+(?:\.\d)? km away, is used; its record is too short for figures\.$/)
     expect(byId(wrapper, 'compare-note-temperatureMean').exists()).toBe(true)
   })
 

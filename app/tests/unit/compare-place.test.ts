@@ -1,6 +1,6 @@
 import type { Station } from '../../shared/types/api'
 import { describe, expect, it } from 'vitest'
-import { fullYearsInPeriod, resolvePlace } from '../../app/utils/compare-place'
+import { fullYearsInPeriod, listedNear, resolvePlace } from '../../app/utils/compare-place'
 
 // Which station stands for a place (GH-4826): the closest within 50 km that still reports and has 20 full years of the period
 
@@ -26,6 +26,25 @@ describe('the full years of a period that a record covers', () => {
     expect(fullYearsInPeriod(station('a', 0, 0, '1950-01-01T00:00:00+00:00', '1960-12-31T00:00:00+00:00'), PERIOD)).toBe(0)
     expect(fullYearsInPeriod(station('a', 0, 0, '2001-01-01T00:00:00+00:00', null), PERIOD)).toBe(20)
     expect(fullYearsInPeriod(station('a', 0, 0, null, null), PERIOD)).toBe(30)
+  })
+})
+
+describe('the stations listed under a place', () => {
+  const many = Array.from({ length: 8 }, (_, index) => station(`s${index}`, at(2 + index * 3), 11, index === 7 ? '1950-01-01T00:00:00+00:00' : '2015-01-01T00:00:00+00:00'))
+
+  it('are the nearest five, and the station in use where it is farther (it is the one the page chose, so it is on the list)', () => {
+    expect(listedNear(PLACE, many, null, 5).map(entry => entry.station.station_id)).toEqual(['s0', 's1', 's2', 's3', 's4'])
+    expect(listedNear(PLACE, many, 's2', 5).map(entry => entry.station.station_id)).toEqual(['s0', 's1', 's2', 's3', 's4'])
+    const withUse = listedNear(PLACE, many, 's7', 5)
+    expect(withUse.map(entry => entry.station.station_id)).toEqual(['s0', 's1', 's2', 's3', 's4', 's7'])
+    // its height is against the closest station's, as for the others
+    expect(withUse.at(-1)!.distanceKm).toBeGreaterThan(20)
+    // the one the page chose for 1991-2020 is the eighth: the first with the years
+    expect(resolvePlace(PLACE, many, PERIOD, NOW)!.station.station.station_id).toBe('s7')
+  })
+
+  it('has no station in use that is not one that reports', () => {
+    expect(listedNear(PLACE, many, 'nobody', 5)).toHaveLength(5)
   })
 })
 
@@ -55,6 +74,16 @@ describe('the station that stands for a place', () => {
     expect(resolvePlace(PLACE, [closed], PERIOD, NOW)).toBeNull()
     expect(resolvePlace(PLACE, [closed, station('open', at(30), 11, '1950-01-01T00:00:00+00:00')], PERIOD, NOW)!.station.station.station_id).toBe('open')
     expect(resolvePlace(PLACE, [], PERIOD, NOW)).toBeNull()
+  })
+
+  it('takes the closest where the period ends in the running year: no station is at fault that fewer than 20 of its years are over', () => {
+    // 2007-2026 has 19 years that are over (it is December 2026): the closest stands, whatever its record
+    const stations = [station('short', at(5), 11, '2012-01-01T00:00:00+00:00'), station('long', at(20), 11, '1950-01-01T00:00:00+00:00')]
+    const result = resolvePlace(PLACE, stations, { from: 2007, to: 2026 }, NOW)!
+    expect(result.station.station.station_id).toBe('short')
+    expect(result).toMatchObject({ enough: true, passedOver: false })
+    // one year earlier the 20 years are over, and the record counts
+    expect(resolvePlace(PLACE, stations, { from: 2006, to: 2025 }, NOW)!.station.station.station_id).toBe('long')
   })
 
   it('follows the period: the same stations give another one for another years', () => {

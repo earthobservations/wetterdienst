@@ -2072,6 +2072,6 @@
     },
     "details": "Einzelheiten",
     "placeCloser": "{place}: Station {station}, {distance} entfernt. Die nähere Station {closer}, {closerDistance} entfernt, hat für {from}–{to} eine zu kurze Reihe.",
-    "placeTooShort": "{place}: Keine Station innerhalb von {reach} km hat eine Reihe, die für {from}–{to} lang genug ist. Verwendet wird die nächste, {station}, {distance} entfernt; ihre Reihe ist für Zahlen zu kurz."
+    "placeTooShort": "{place}: Keine Station innerhalb von {reach} km, die noch Werte liefert, hat eine Reihe, die für {from}–{to} lang genug ist. Verwendet wird die nächste, {station}, {distance} entfernt; ihre Reihe ist für Zahlen zu kurz."
   }
 }

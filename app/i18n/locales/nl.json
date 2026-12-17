@@ -2072,6 +2072,6 @@
     },
     "details": "Toelichting",
     "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte reeks voor {from}–{to}.",
-    "placeTooShort": "{place}: geen station binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor cijfers."
+    "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor cijfers."
   }
 }

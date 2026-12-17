@@ -3,7 +3,7 @@ import type { PeriodYears } from './compare-rollup'
 import type { Point } from './map-tool'
 import type { NearStation } from './place-stations'
 import { MIN_SHARED_YEARS } from './compare-rollup'
-import { isReporting, stationsNear, withinReach } from './place-stations'
+import { isReporting, NEAR_STATIONS_COUNT, stationsNear, withinReach } from './place-stations'
 
 // Which station stands for a place in the comparison (GH-4826): the closest within `PLACE_REACH_KM` that still reports and whose record covers at least
 // `MIN_SHARED_YEARS` full years of the period, since a station with fewer can give no figure. Where the closest is not that one, the page says so and names the
@@ -18,6 +18,11 @@ export function fullYearsInPeriod(station: Pick<Station, 'start_timestamp' | 'en
   const first = start ? start.getUTCFullYear() + (start.getUTCMonth() === 0 && start.getUTCDate() === 1 ? 0 : 1) : Number.NEGATIVE_INFINITY
   const last = end ? end.getUTCFullYear() - (end.getUTCMonth() === 11 ? 0 : 1) : Number.POSITIVE_INFINITY
   return Math.max(0, Math.min(last, period.to) - Math.max(first, period.from) + 1)
+}
+
+/** The years of the period that are over: the running year is no year that can be paired */
+function yearsOver(period: PeriodYears, now: number): number {
+  return Math.max(0, Math.min(period.to, new Date(now).getUTCFullYear() - 1) - period.from + 1)
 }
 
 export interface PlaceResolution {
@@ -38,8 +43,21 @@ export function resolvePlace(place: Point, stations: readonly Station[], period:
   const closest = near[0]
   if (!closest)
     return null
+  // a period with fewer than the years a figure needs that are over (it ends in the running year) cannot be judged by the records: it is no station's fault, and the closest stands
+  if (yearsOver(period, now) < MIN_SHARED_YEARS)
+    return { station: closest, closest, enough: true, passedOver: false }
   const chosen = near.find(entry => fullYearsInPeriod(entry.station, period) >= MIN_SHARED_YEARS)
   return chosen
     ? { station: chosen, closest, enough: true, passedOver: chosen !== closest }
     : { station: closest, closest, enough: false, passedOver: false }
+}
+
+/** The stations listed under a place: the nearest few, and the station in use where it is not among them (it is the one the page chose, so it is on the list) */
+export function listedNear(place: Point, stations: readonly Station[], inUseId: string | null, count = NEAR_STATIONS_COUNT): NearStation<Station>[] {
+  const reporting = stations.filter(station => isReporting(station))
+  const nearest = stationsNear(place, reporting, count)
+  if (!inUseId || nearest.some(entry => entry.station.station_id === inUseId))
+    return nearest
+  const used = stationsNear(place, reporting, reporting.length).find(entry => entry.station.station_id === inUseId)
+  return used ? [...nearest, used] : nearest
 }

@@ -2072,6 +2072,6 @@
     },
     "details": "Szczegóły",
     "placeCloser": "{place}: stacja {station}, {distance} stąd. Bliższa stacja {closer}, {closerDistance} stąd, ma zbyt krótką serię dla {from}–{to}.",
-    "placeTooShort": "{place}: żadna stacja w promieniu {reach} km nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {station}, {distance} stąd; jej seria jest za krótka na liczby."
+    "placeTooShort": "{place}: żadna działająca stacja w promieniu {reach} km nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {station}, {distance} stąd; jej seria jest za krótka na liczby."
   }
 }

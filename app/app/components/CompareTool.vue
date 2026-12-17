@@ -10,12 +10,12 @@ import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
 import { compareLinkOfQuery, DEFAULT_PERIOD, queryOfCompareLink } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
-import { resolvePlace } from '~/utils/compare-place'
+import { listedNear, resolvePlace } from '~/utils/compare-place'
 import { briefLine, compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
 import { MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
 import { distanceKm } from '~/utils/map-tool'
-import { isReporting, stationsNear } from '~/utils/place-stations'
+import { isReporting } from '~/utils/place-stations'
 import { processingNote } from '~/utils/processing-note'
 
 // The comparison of two stations or places (GH-4826): the climate summary of each side over the years both have. A side is a station of DWD's observations that has the
@@ -126,12 +126,17 @@ const candidates = computed(() => stations.value.filter(station => isReporting(s
 const stationOf = (side: SideChoice): Station | null => side.id ? stationsById.value.get(side.id) ?? null : null
 /** A station of a link that the list has not: told beside its side, once the list is in */
 const unknownIds = computed(() => stationsData.value && !listFailed.value ? sides.value.map(side => side.id && !stationsById.value.has(side.id) ? side.id : null) : [null, null])
-const nearOf = (side: SideChoice) => side.place ? stationsNear(side.place, candidates.value) : []
+const nearOf = (side: SideChoice) => side.place ? listedNear(side.place, candidates.value, side.id) : []
 
 const near = computed(() => sides.value.map(nearOf))
 
 /** The years a place's station has to cover: those asked for, or the standard ones while the fields say none */
-const placePeriod = () => askedPeriod.value ?? DEFAULT_PERIOD
+const lastPeriod = ref(askedPeriod.value ?? DEFAULT_PERIOD)
+watch(askedPeriod, (now) => {
+  if (now)
+    lastPeriod.value = now
+})
+const placePeriod = () => lastPeriod.value
 const resolutionOf = (side: SideChoice) => side.place ? resolvePlace(side.place, candidates.value, placePeriod()) : null
 
 // A place chosen before the list of stations was in has no station yet: it gets its station as soon as the list is (also after a Retry)
@@ -151,7 +156,10 @@ watch(candidates, () => {
 })
 
 // A change of the years moves the station of a place that the page found, and only of such a place: a station the reader chose, or a link names, stays
-watch(askedPeriod, () => {
+watch(askedPeriod, (now) => {
+  // a field that is empty or half typed is no period: the station of a place stays where it is until there is one
+  if (!now)
+    return
   let changed = false
   const next = sides.value.map((side) => {
     if (!side.place || !side.auto)
