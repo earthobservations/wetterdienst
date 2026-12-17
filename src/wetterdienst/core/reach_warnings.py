@@ -9,7 +9,8 @@ dataset the answer is empty, and where the stations found do not surround the po
 rows. Neither said why: a caller read the second as the first and widened the wrong thing.
 
 `parameter-not-estimated` (GH-4768) is the third silence: a parameter that is not estimated at all is left out of the
-walk, and an answer of such parameters alone is empty. It is told from the request, before any station is ranked.
+walk, and an answer of such parameters alone is empty and is given before any station is ranked (GH-4808). It is told
+from the request. The two estimates cover different lists (`interpolatable_parameters`, `summarizable_parameters`).
 
 `no-station-within-distance` is told from the station list the ranking read already, before any value is read, and
 `point-not-surrounded` from the stations a parameter took. Stations that are in reach and hold nothing for the window
@@ -73,7 +74,7 @@ def distance_option(options: Options, parameter_name: str, resolution: str) -> D
     if parameter_name in (options._geo_station_distance_overrides or {}):  # noqa: SLF001
         return DistanceOption("per-parameter", 1.0)
     parameter = PARAMETERS.get(parameter_name)
-    if parameter is None or parameter.interpolation != "heterogeneous":
+    if parameter is None or parameter.correlation != "heterogeneous":
         return DistanceOption("homogeneous", 1.0)
     return DistanceOption("heterogeneous", options.geo_station_distance_resolution_factor(resolution))
 
@@ -141,30 +142,56 @@ def _km(distance: float) -> str:
 _VERB: dict[Kind, str] = {"interpolation": "interpolated", "summary": "summarized"}
 
 
-def warn_parameters_not_estimated(request: TimeseriesRequest, *, kind: Kind) -> None:
+def covered_parameters(request: TimeseriesRequest, kind: Kind) -> frozenset[str]:
+    """Give the names an estimate covers, which a summary does more of than an interpolation (GH-4812).
+
+    `interpolatable_parameters` for an interpolation, `summarizable_parameters` for a summary, which takes the nearest
+    station's value and so answers more than a blend can.
+    """
+    return request.interpolatable_parameters if kind == "interpolation" else request.summarizable_parameters
+
+
+def estimated_parameters(request: TimeseriesRequest, kind: Kind) -> list[ParameterModel]:
+    """Give the parameters of the request the estimate reads: the walk, the radius and the count take these alone."""
+    covered = covered_parameters(request, kind)
+    return [p for p in request.parameters if isinstance(p, ParameterModel) and p.name in covered]
+
+
+def warn_parameters_not_estimated(request: TimeseriesRequest, *, kind: Kind) -> bool:
     """Tell, in one warning, every parameter asked for that an estimate does not cover, and where to read it instead.
 
-    `interpolatable_parameters` is the list both estimates take (a parameter outside it is skipped by the walk of
-    either), so the parameter is not read at all: with only such parameters the answer is empty, with others it has no
-    rows for these. Told once for the request, whatever the number of parameters, never per station.
+    The list is that of the estimate (`covered_parameters`): a parameter outside it is skipped by the walk, so it is
+    not read at all: with only such parameters the answer is empty, with others it has no rows for these. Told once for
+    the request, whatever the number of parameters, never per station. An interpolation says of those that a summary
+    covers that `summarize` answers them (GH-4812).
+
+    Returns whether any parameter of the request is estimated, so that a caller whose request has none can answer
+    before it ranks a station (GH-4808).
     """
-    left_out = [
-        parameter
-        for parameter in request.parameters
-        if isinstance(parameter, ParameterModel) and parameter.name not in request.interpolatable_parameters
-    ]
+    covered = covered_parameters(request, kind)
+    asked = [p for p in request.parameters if isinstance(p, ParameterModel)]
+    left_out = [p for p in asked if p.name not in covered]
     if not left_out:
-        return
+        return bool(asked)
     names = ", ".join(f"{p.dataset.resolution.name}/{p.dataset.name}/{p.name}" for p in left_out)
     plural = len(left_out) > 1
+    summarized = [
+        f"{p.dataset.resolution.name}/{p.dataset.name}/{p.name}"
+        for p in left_out
+        if kind == "interpolation" and p.name in request.summarizable_parameters
+    ]
+    nearest = (
+        f" `summarize` answers {', '.join(summarized)} with the value of the nearest station." if summarized else ""
+    )
     warn_response(
         log,
         PARAMETER_NOT_ESTIMATED,
         f"{names} cannot be {_VERB[kind]} and {'are' if plural else 'is'} left out of the answer, whatever the "
-        f"distance or the window. Ask `stations` for the stations near the point, then `values` for "
+        f"distance or the window.{nearest} Ask `stations` for the stations near the point, then `values` for "
         f"{'them' if plural else 'it'}.",
         parameter=None if plural else names,
     )
+    return len(left_out) < len(asked)
 
 
 def warn_no_station_within_distance(

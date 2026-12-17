@@ -1020,7 +1020,7 @@ class ImgwMeteorologyRequest(TimeseriesRequest):
             "longitude",
             "elevation",
         ]
-        return df.with_columns(
+        df = df.with_columns(
             # the list pads some names with a trailing blank (`RADZIECHOWY `),
             # which an exact comparison of the name then misses
             pl.col("name").str.strip_chars(),
@@ -1030,6 +1030,53 @@ class ImgwMeteorologyRequest(TimeseriesRequest):
             convert_dms_string_to_dd(pl.col("longitude")),
             pl.col("elevation").str.replace(" ", ""),
         )
+        return _swap_misplaced_positions(df)
+
+
+#: Where Poland is, `(south, north, west, east)` in degrees, a little wider than its borders (49.0 to 54.84 north, 14.12
+#: to 24.15 east): the box `_swap_misplaced_positions` tells a swapped position by, and the box the catalogue rules hold
+#: the list to (`COUNTRY_BBOX` of the tests)
+_POLAND = (49.0, 54.9, 14.1, 24.2)
+
+
+def _swap_misplaced_positions(df: pl.DataFrame) -> pl.DataFrame:
+    """Swap latitude and longitude of the stations the list gives with the two the wrong way round (GH-4834).
+
+    `kody_stacji.csv` lists Miedzybrodzie Zywieckie (249191050, on the Sola) at latitude 19 13 13 and longitude
+    49 46 16 (read 2026-12-17: the one row of 804 that is outside Poland), which is a point in Saudi Arabia, so a
+    search by place never found the station and one near there did. The id confirms it: IMGW's ids of this list carry
+    the degrees of the latitude and of the longitude (`2 49 19 1050`: 49 north, 19 east; 803 of the 804 ids agree with
+    their position to the degree, Szczyrk 249180210 at 19.02 east is the one that does not). A swapped pair is a
+    valid position, so it is told by where it lies: a position is swapped only when it is outside ``_POLAND`` and
+    swapped it is inside. A position inside is never touched, and one that is outside either way is left as the list
+    gives it, as no swap puts it right.
+
+    Args:
+        df: stations with ``station_id``, ``latitude`` and ``longitude`` columns
+
+    Returns:
+        the stations with the pair swapped where the rule says so, in the same order
+
+    """
+    latitude, longitude = pl.col("latitude"), pl.col("longitude")
+    south, north, west, east = _POLAND
+
+    def inside(lat: pl.Expr, lon: pl.Expr) -> pl.Expr:
+        return lat.is_between(south, north) & lon.is_between(west, east)
+
+    # a station without a position is null in both and never swapped
+    swap = (~inside(latitude, longitude) & inside(longitude, latitude)).fill_null(value=False)
+    swapped = df.filter(swap)
+    if swapped.is_empty():
+        return df
+    log.debug(
+        f"IMGW: swapped latitude and longitude of {swapped.height} stations whose position is outside Poland: "
+        f"{', '.join(swapped.get_column('station_id').to_list())}"
+    )
+    return df.with_columns(
+        pl.when(swap).then(longitude).otherwise(latitude).alias("latitude"),
+        pl.when(swap).then(latitude).otherwise(longitude).alias("longitude"),
+    )
 
 
 #: IMGW's own list of the stations of its meteorological archives (`Opis.txt`: the station code, the name and the

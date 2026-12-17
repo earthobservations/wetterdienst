@@ -28,6 +28,8 @@ import pytest
 from tests.nginx_stub import NginxLike, serving
 from tests.provider.value_stubs import stations_result
 from wetterdienst import Settings
+from wetterdienst.metadata.parameter_table import PARAMETERS
+from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.provider.imgw.fileindex import list_files_for_interval
 from wetterdienst.provider.imgw.hydrology import ImgwHydrologyRequest
 from wetterdienst.provider.imgw.hydrology.api import ImgwHydrologyMetadata, ImgwHydrologyValues
@@ -177,8 +179,14 @@ def test_an_archive_that_is_gone_at_its_download_is_told(server: NginxLike, tmp_
     assert "parameter-without-rows" not in told
 
 
-def test_a_summary_tells_a_folder_that_is_gone_once_as_source_data_left_out(server: NginxLike, tmp_path: Path) -> None:
+def test_a_summary_tells_a_folder_that_is_gone_once_as_source_data_left_out(
+    server: NginxLike, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """`summarize` folds the station's skip into `source-data-left-out`; the per-station `file-skipped` stays off."""
+    # the stubs are about the warnings of the walk, whatever it reads: let both estimates cover every parameter, as the
+    # water quantities these networks have are covered by neither (GH-4812)
+    for name in ("interpolatable_parameters", "summarizable_parameters"):
+        monkeypatch.setattr(TimeseriesRequest, name, frozenset(PARAMETERS))
     server.missing.add(f"{DIRECTORY}2023/")
     request = _request(tmp_path, *_BOTH_YEARS, parameter="stage")
     begin_response()

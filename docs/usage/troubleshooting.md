@@ -37,8 +37,9 @@ The usual reasons:
   cover), or the selection holds no station (a name, a box or a distance that matches none, with a record in the window; check it
   with `stations`). The request did not fail.
 - **An `interpolate` or `summarize` answers nothing for a parameter.** A `parameter-not-estimated` warning names the
-  parameters an estimate does not cover (`precipitation_form`, a count of days, ...): no distance or window changes
-  that, ask `stations` for the stations near the point, then `values`. See
+  parameters that estimate does not cover (an `interpolate` leaves out `precipitation_form` and a count of days, which
+  a `summarize` answers; both leave out a river's stage): no distance or window changes that, ask `summarize` where the
+  warning says it answers, or `stations` for the stations near the point, then `values`. See
   [Interpolation](interpolation.md#when-the-answer-is-empty-or-null).
 - **An `interpolate` or `summarize` finds no station within its distance.** The answer carries a
   `no-station-within-distance` warning: the distance that was used and the option that set it, the nearest station with a
