@@ -152,6 +152,10 @@ cratedb = [
     # sqlalchemy-cratedb brings SQLAlchemy; >=2.1.10 for GHSA-r8f3-r58r-x62g (high; GH-4659)
     "sqlalchemy>=2.1.10,<3",
     "sqlalchemy-cratedb>=0.40,<1",
+    # crate 2.5.0 requires meteorjson, Trail of Bits' patched fork of orjson, in place of orjson, which has four
+    # advisories (CVE-2026-111182, -111186, -111189, -120506; GHSA-8w9h-qcf8-jg86, -gxwc-9pfr-x84p, -xx49-6mph-j9xm,
+    # -x24x-6cph-g679) and no fixed release (3.13.0 is affected); GH-4820
+    "crate>=2.5.0,<3",
 ]
 duckdb = [
     # >=1.5.3: the same release as the `sql` extra, so that one install holds both; <3: the export is
@@ -356,11 +360,18 @@ zizmor = { cmd = "zizmor .", executor = { type = "uv", no-sync = true } }
 # reading a url a `remote` test already fetched opens no socket, and the guard sees nothing to
 # refuse. Only a run without the remote tests in it asks the question this answers.
 #
-# Serial, unlike `test:parallel`: the selection holds two `cflake` tests, and xdist is the
-# concurrency they are flaky under. 30s that way against 13s split in two, which is not worth a
-# second task that could quietly collect nothing and still go green. `explorer` is excluded as
-# `test:parallel` excludes it -- no job here runs those, and nothing in the tree is marked (GH-2003)
-"test:offline" = "uv run pytest -m 'not (remote or explorer)'"
+# In two steps, as `test` is: the selection in workers (`--numprocesses=auto`, one process per core: the
+# guard is installed in each worker, which has its own cache directory, and the frame snapshot is only read, a
+# write run being refused in a worker), then the `cflake` tests of it, which xdist is the concurrency they are
+# flaky under, alone in one process. In one process the selection took 30 to 60 minutes on a 4-core runner and
+# outgrew the limits of two of its jobs (GH-4831). A step that selects nothing is red, not green (pytest exits 5), so a
+# `cflake` run that quietly collects nothing is noticed. `explorer` is excluded as `test:parallel` excludes it --
+# no job here runs those, and nothing in the tree is marked (GH-2003)
+"test:offline:parallel" = "uv run pytest --numprocesses=auto -m 'not (remote or explorer or cflake)'"
+"test:offline:cflakes" = "uv run pytest -m 'cflake and not (remote or explorer)'"
+# `ignore_fail = "return_non_zero"` as `test` below says: the `cflake` run is made after a red parallel one
+# a sequence passes no extra argument on: `poe "test:offline:parallel" -k name` narrows the selection
+"test:offline" = { sequence = ["test:offline:parallel", "test:offline:cflakes"], ignore_fail = "return_non_zero" }
 # `ignore_fail = "return_non_zero"`: a red parallel run still goes on to the cflake run, and the task
 # exits non-zero at the end. A bare sequence stops at the first red task, and `cflake` tests then never
 # ran in the jobs that run `poe test` (GH-3829). Not `true`, which would turn a red run green
@@ -373,9 +384,11 @@ coverage = [
     "coverage:parallel",
     "coverage:cflakes",
 ]
-# the offline selection with coverage, as `test:offline` runs it (serial, see there): what a pull request and a push to main
+# the offline selection with coverage, in the two steps `test:offline` runs it in: what a pull request and a push to main
 # report to Codecov; the whole suite, remote tests included, is `coverage` and runs nightly
-"coverage:offline" = "uv run pytest --cov-report xml --cov wetterdienst tests/ -m 'not (remote or explorer)' --junitxml=junit-offline.xml"
+"coverage:offline:parallel" = "uv run pytest --cov-report xml --cov wetterdienst tests/ --numprocesses=auto -m 'not (remote or explorer or cflake)' --junitxml=junit-offline.xml"
+"coverage:offline:cflakes" = "uv run pytest --cov-report xml --cov-append --cov wetterdienst tests/ -m 'cflake and not (remote or explorer)' --junitxml=junit-offline-cflakes.xml"
+"coverage:offline" = { sequence = ["coverage:offline:parallel", "coverage:offline:cflakes"], ignore_fail = "return_non_zero" }
 # the OpenAPI document as committed (tests/ui/openapi.snapshot.json), which a test holds the served one to: run after a
 # change to the contract, and read the diff
 "openapi:snapshot" = "uv run python -m tests.ui.openapi_snapshot"
@@ -506,6 +519,8 @@ DEP002 = [
     "altair",
     # a floor only: fastmcp brings it (the `mcp` extra); wetterdienst never imports it (GH-4659)
     "authlib",
+    # a floor only: sqlalchemy-cratedb brings it (the `cratedb` extra); wetterdienst never imports it (GH-4820)
+    "crate",
     # imported by name through `util.extras.import_optional`, which deptry does not read as an import
     "duckdb",
     # a floor only: eccodes imports it, and the floor is what keeps the abort at exit of GH-2441 out
@@ -585,3 +600,7 @@ omit = [
 # Cooldown: ignore releases younger than this, so freshly published (and possibly
 # yanked or broken) versions never enter the lockfile.
 exclude-newer = "3 days"
+# crate 2.5.0 (orjson's four advisories, GH-4820; uploaded 2026-12-16T07:57Z) is inside the cooldown. This line lets
+# the lock take it. Delete it from 2026-12-19T08:00Z, when it is three days old: left in, it holds crate at the
+# cutoff below and no newer release enters the lock.
+exclude-newer-package = { crate = "2026-12-16T08:00:00Z" }
