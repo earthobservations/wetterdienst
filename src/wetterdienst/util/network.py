@@ -2501,13 +2501,23 @@ class _LockedWholeFileCacheFileSystem(WholeFileCacheFileSystem):
 _bypassed = threading.local()
 
 
-def _took_bypass(url: str) -> bool:
-    """Say whether the file this thread has just read was read without the cache, which the read says only to this."""
+def _took_bypass(filesystem: object, url: str) -> bool:
+    """Say whether the file this thread has just read was read without the cache, which the read says only to this.
+
+    Asked by the name the filesystem keeps a copy under, which is the one the note is made by (a url that ends in `/`
+    is kept without it). Asked once before the read as well, to forget a note that no read took: a body that was refused
+    after it was read, or a reader that opens the file itself and never asks.
+    """
     urls: set[str] = getattr(_bypassed, "urls", set())
-    if url not in urls:
+    key = filesystem._strip_protocol(url) if isinstance(filesystem, WholeFileCacheFileSystem) else url  # noqa: SLF001
+    if key not in urls:
         return False
-    urls.discard(url)
+    urls.discard(key)
     return True
+
+
+#: How many urls a thread keeps a note of: a reader that opens files itself never takes them, while a volume stays full
+_BYPASS_NOTES = 256
 
 
 def _read_without_cache(
@@ -2531,7 +2541,11 @@ def _read_without_cache(
     payload = filesystem.fs.cat_file(origin, **fetch_kwargs)
     # a copy this was asked to fetch again (`refetch_before`, `refetch_undated`) stays in the view of the filesystem,
     # and `download_file` would date the body by it (`cached_at`): it is told that this one is not held
-    _bypassed.urls = {*getattr(_bypassed, "urls", ()), path}
+    urls: set[str] = getattr(_bypassed, "urls", set())
+    if len(urls) >= _BYPASS_NOTES:
+        urls.clear()
+    urls.add(path)
+    _bypassed.urls = urls
     if registry is not None and origin != path:
         _remember_last_modified(registry, path, registry.pop(origin, None))
     return BytesIO(payload)
@@ -3561,6 +3575,7 @@ def download_file(
                     read_url = (
                         url if fetch_url is None or isinstance(filesystem, WholeFileCacheFileSystem) else fetch_url
                     )
+                    _took_bypass(filesystem, url)
                     payload = filesystem.cat_file(read_url, **fetch_kwargs)
                     _refuse_unannounced_compression(url, payload)
                 except Exception as e:  # noqa: BLE001 -- re-raised, never swallowed
@@ -3569,7 +3584,7 @@ def download_file(
                     # info, header and all, before any of the handlers below are reached
                     raise _without_credentials(e, sent_credentials=sent_credentials) from None
                 log.info(f"Read file {shown} from cache" if served_from_cache else f"Downloaded file {shown}")
-                copy = False if _took_bypass(url) else _held_in_view(filesystem, url)
+                copy = False if _took_bypass(filesystem, url) else _held_in_view(filesystem, url)
                 return File(
                     url=url,
                     content=BytesIO(payload),

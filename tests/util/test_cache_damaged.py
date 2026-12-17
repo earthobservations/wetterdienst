@@ -82,6 +82,7 @@ def _forget_state() -> None:
     network.HTTPFileSystem.clear_instance_cache()
     _LockedWholeFileCacheFileSystem.clear_instance_cache()
     NetworkFilesystemManager._get_filesystems().clear()  # noqa: SLF001
+    network._bypassed.__dict__.clear()  # noqa: SLF001
 
 
 @pytest.fixture(autouse=True)
@@ -563,8 +564,9 @@ def test_a_sweep_frees_the_blobs_of_a_volume_that_cannot_take_the_metadata_file(
         download_file(_url(source, f"/full{index}.txt"), tmp_path, ttl)
     storage = _storage(tmp_path, ttl)
     assert len(_blobs(storage)) == 4
+    # past the TTL and within the hour that keeps a file no row names: only the blobs the sweep removes itself are gone
     real_time = time.time
-    monkeypatch.setattr(time, "time", lambda: real_time() + 7200)
+    monkeypatch.setattr(time, "time", lambda: real_time() + 600)
 
     def full(_self: object, _metadata: dict, _fn: str) -> None:
         raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
@@ -585,10 +587,39 @@ def test_a_sweep_does_not_change_the_view_that_other_threads_read(
     for index in range(3):
         download_file(_url(source, f"/view{index}.txt"), tmp_path, ttl)
     filesystem = NetworkFilesystemManager.get(cache_dir=tmp_path, cache_expiry=ttl, cache_disable=False)
-    held = filesystem._metadata.cached_files[-1]  # noqa: SLF001
-    before = dict(held)
     real_time = time.time
     monkeypatch.setattr(time, "time", lambda: real_time() + 7200)
+    seen: list[tuple[dict, dict]] = []
+    original = network._OneWriteCacheMetadata.clear_expired  # noqa: SLF001
+
+    def spy(self: object, expiry_time: int) -> object:
+        # the dict a reader of the view holds at the moment the rows are popped, and what it held then
+        reader_holds = filesystem._metadata.cached_files[-1]  # noqa: SLF001
+        seen.append((reader_holds, dict(reader_holds)))
+        return original(self, expiry_time)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(network._OneWriteCacheMetadata, "clear_expired", spy)  # noqa: SLF001
     filesystem.clear_expired_cache(expiry_time=ttl.value)
-    assert held == before
+
+    ((reader_holds, then),) = seen
+    assert len(then) == 3
+    assert reader_holds == then
     assert filesystem._metadata.cached_files[-1] == {}  # noqa: SLF001
+
+
+def test_a_note_that_no_read_took_does_not_date_a_later_read_of_the_url(
+    source: ThreadingHTTPServer, tmp_path: Path
+) -> None:
+    """A body read without the cache and refused afterwards, or a url with a slash at its end, leaves no note behind."""
+    url = _url(source, "/noted.txt")
+    download_file(url, tmp_path, CacheExpiry.ONE_HOUR)
+    filesystem = NetworkFilesystemManager.get(
+        cache_dir=tmp_path, cache_expiry=CacheExpiry.ONE_HOUR, cache_disable=False
+    )
+    network._bypassed.urls = {filesystem._strip_protocol(url)}  # noqa: SLF001
+    file = download_file(url, tmp_path, CacheExpiry.ONE_HOUR)
+    assert file.from_cache
+    assert file.cached_at is not None
+    # the notes are held to a number, whatever reads never take them
+    network._bypassed.urls = {f"u{index}" for index in range(network._BYPASS_NOTES)}  # noqa: SLF001
+    assert network._took_bypass(filesystem, "http://x/with-slash/") is False  # noqa: SLF001
