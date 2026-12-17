@@ -33,6 +33,8 @@ FILED_UNDER_A_STATE_CODE = ["PHBK", "TIST", "TISX"]
 # Islands (Guam and the Northern Marianas) `MY` and Wake `WK` (GH-4771): the ones of them that report
 # today, since the live list also holds rows that are silent and may go
 TERRITORIES = ["TJSJ", "TJBQ", "TJNR", "TJPS", "PGUM", "PGUA", "PGRO", "PGSN", "PGWT", "PWAK"]
+# The Marshall Islands, Micronesia and Palau (GH-4816), under `MH`, `KA`, `FM` and `PW`: the ones that report today
+FREELY_ASSOCIATED_STATES = ["PKMJ", "PKMR", "PKWA", "PTKK", "PTPN", "PTRO", "PTSA", "PTTP", "PTYA"]
 # Peru and Guatemala, whose country codes (`PR`, `GU`) a reader may take for Puerto Rico and Guam;
 # and the two British rows among the four the column marks `VI`
 NOT_AMERICAN = ["SPIM", "MGGT", "TQPF", "TUPJ"]
@@ -212,6 +214,49 @@ def test_nws_stations_keeps_puerto_rico_the_marianas_and_wake_and_not_peru_or_gu
     assert df.get_column("station_id").to_list() == ["TJSJ", "PGUM", "PWAK"]
 
 
+def test_nws_stations_lists_the_marshall_islands_micronesia_and_palau_east_of_the_prime_meridian(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Test that the rows of `MH`, `KA`, `FM` and `PW` are listed, with a minus too many taken off (GH-4816).
+
+    The code is not the country: `KA` holds Micronesia's four states and also Koror, Palau (`PTRO`). The three states
+    lie in the eastern hemisphere, and MADIS writes Majuro at -171.38 (and Kwajalein at -167.73), which is in the
+    open Pacific south of Johnston Atoll. The longitude of another row, an American one in the western hemisphere
+    included, is not touched, and Johnston Atoll (`PN`) is still left out.
+    """
+    table = (
+        "0000091376\tPKMJ\t 7.08\t-171.38\t    3\tMAJURO/MARSHALL_ISL,MH\tMH\tMTR\n"
+        "0000000000\tPKMR\t 7.08\t 171.20\t    4\tMAJURO ATOLL, NWS OFFIC\tMH\tMTR\n"
+        "0000091366\tPKWA\t 8.73\t-167.73\t    8\tKWAJALEIN/BUCHOLZ, MH\tMH\tMTR\n"
+        "0000091334\tPTKK\t 7.47\t 151.85\t    2\tTRUK INTL/MOEN IS   \tKA\tMTR\n"
+        "0000091408\tPTRO\t 7.33\t 134.48\t   33\tKOROR/PALAU IS      \tKA\tMTR\n"
+        "0000000000\tPTTP\t 6.97\t 158.22\t   39\tPOHNPEI, NWS OFFICE \tFM\tMTR\n"
+        "0000000000\tPTKR\t 7.33\t 134.48\t   30\tKOROR, PALAU, NWS OFFIC\tPW\tMTR\n"
+        "0000091275\tPJON\t16.73\t-168.48\t    5\tJOHNSTON_ISLAND, PN \tPN\tMTR\n"
+        "0000070273\tPANC\t61.17\t-150.02\t   40\tANCHORAGE INTL ARPT, AK\tUS\tMTR\n"
+        "0000091356\tNGTA\t 1.38\t 173.15\t    2\tTARAWA              \tKR\tMTR\n"
+    )
+    serve(monkeypatch, nws_api, {"METARTable.txt": table.encode()})
+    df = _request(Settings(cache_disable=True)).all().df
+    assert df.select("station_id", "longitude").rows() == [
+        ("PKMJ", 171.38),
+        ("PKMR", 171.2),
+        ("PKWA", 167.73),
+        ("PTKK", 151.85),
+        ("PTRO", 134.48),
+        ("PTTP", 158.22),
+        ("PTKR", 134.48),
+        ("PANC", -150.02),
+    ]
+
+
+def test_nws_declares_the_countries_it_lists() -> None:
+    """Test that the extent names the United States and the three Pacific states the NWS serves (GH-4816)."""
+    extent = NwsObservationRequest.metadata.extent
+    assert extent.scope == "regional"
+    assert set(extent.country_codes) == {"US", "MH", "FM", "PW"}
+
+
 @pytest.mark.remote
 def test_nws_stations_holds_the_territories_under_their_own_country_codes() -> None:
     """Test that every territory station of the live table that reports is listed (GH-4771)."""
@@ -219,6 +264,16 @@ def test_nws_stations_holds_the_territories_under_their_own_country_codes() -> N
 
     assert set(TERRITORIES).issubset(station_ids)
     assert not set(NOT_AMERICAN).intersection(station_ids)
+
+
+@pytest.mark.remote
+def test_nws_stations_holds_the_freely_associated_states_east_of_the_prime_meridian() -> None:
+    """Test that the Marshall Islands, Micronesia and Palau stations that report are listed in the east (GH-4816)."""
+    df = _request().all().df.filter(pl.col("station_id").is_in(FREELY_ASSOCIATED_STATES))
+
+    assert set(df.get_column("station_id")) == set(FREELY_ASSOCIATED_STATES)
+    assert df.get_column("longitude").min() > 130
+    assert df.get_column("latitude").is_between(0, 12).all()
 
 
 @pytest.mark.remote

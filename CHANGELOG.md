@@ -18,6 +18,12 @@ Types of changes:
 
 ### Added
 
+- `nws/observation` now lists the stations of the Marshall Islands (`PKMJ`, `PKMR`, `PKWA`),
+  Micronesia (`PTKK`, `PTPN`, `PTSA`, `PTYA`, `PTTP`, `TT02`) and Palau (`PTRO`, `PTKR`), which the
+  NWS serves and MADIS files under `MH`, `KA`, `FM` and `PW`: asking for them by id was
+  `unknown-station`. Its extent is regional and names `US`, `MH`, `FM` and `PW`. MADIS writes
+  `PKMJ` and `PKWA` with a minus too many in the longitude (-171.38, -167.73): they are listed at
+  171.38 and 167.73 east. `PTKR` and `TT02` return no observations (GH-4816)
 - `summarize` has a list of parameters of its own, wider than `interpolate`'s: it takes the
   nearest station's value and blends nothing, so it now answers a category (`precipitation_form`,
   the forecast weather codes), a count (`count_days_*`) and a phenology date, which it used to
