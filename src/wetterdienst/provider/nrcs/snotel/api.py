@@ -1,0 +1,220 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""NRCS SNOTEL (USA) observation provider.
+
+The snow and climate network of the USDA Natural Resources Conservation Service, read through the key-less AWDB REST
+API of its National Water and Climate Center (https://wcc.sc.egov.usda.gov/awdbRestApi/): a station list
+(``/services/v1/stations``) and, for a station, the values of the elements of a dataset over a window
+(``/services/v1/data``), which is asked once per station and dataset, and for the hourly data once per year of the
+window.
+
+See ``metadata.py`` for the elements and units and ``parser.py`` for the shape of the answers.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, ClassVar, cast
+from urllib.parse import quote
+
+import polars as pl
+
+from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.model.metadata import DatasetModel
+from wetterdienst.model.request import TimeseriesRequest
+from wetterdienst.model.values import TimeseriesValues
+from wetterdienst.provider.nrcs.snotel.metadata import NrcsSnotelMetadata
+from wetterdienst.provider.nrcs.snotel.parser import parse_awdb_stations, parse_awdb_values, station_offsets
+from wetterdienst.util.network import download_file
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from wetterdienst.model.metadata import ParameterModel
+    from wetterdienst.settings import Settings
+
+log = logging.getLogger(__name__)
+
+_BASE_URL = "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1"
+_STATIONS_URL = f"{_BASE_URL}/stations"
+_DATA_URL = f"{_BASE_URL}/data"
+#: the network code of the triplet of a station (``713:CO:SNTL``); the state is a wildcard, since an id is the
+#: network's own (919 ids for 919 stations, 2026-12-17) and the answer names the triplet it found
+_NETWORK = "SNTL"
+#: the longest stretch one request of hourly values asks for: a year of one element is 8,760 values, and 6 years of
+#: two (116,000 values, 6.6 MB) took 40 s of a request that answered (2026-12-17)
+_HOURLY_CHUNK = dt.timedelta(days=366)
+#: what is not yet settled: the NWCC revises values (quality assurance from raw to provisional to approved), and the
+#: last days are still being filled, so a chunk that reaches into them is read again soon; an older one hourly
+_OPEN_AFTER = dt.timedelta(days=3)
+_SETTLED_AFTER = dt.timedelta(days=60)
+
+
+def _now() -> dt.datetime:
+    """Give the time the age of a chunk is taken against (a seam for a test, which pins it)."""
+    return dt.datetime.now(dt.UTC)
+
+
+def _expiry(end: dt.datetime) -> CacheExpiry:
+    """Say how long the answer for a window ending at `end` is kept.
+
+    Five minutes where it reaches into the last days, which are still being filled, an hour for the weeks after,
+    which the quality assurance still revises, and twelve hours for what is older: the NWCC says that the data "are
+    subject to revision regardless of indicated Quality Assurance level", so none is kept for good.
+    """
+    age = _now() - end
+    if age < _OPEN_AFTER:
+        return CacheExpiry.FIVE_MINUTES
+    if age < _SETTLED_AFTER:
+        return CacheExpiry.ONE_HOUR
+    return CacheExpiry.TWELVE_HOURS
+
+
+def _chunks(
+    start: dt.datetime, end: dt.datetime, step: dt.timedelta | None
+) -> Iterator[tuple[dt.datetime, dt.datetime]]:
+    """Cut the window into the stretches asked for one at a time, the first begin to the last end, inclusive."""
+    if step is None:
+        yield start, end
+        return
+    cursor = start
+    while cursor <= end:
+        stop = min(cursor + step - dt.timedelta(hours=1), end)
+        yield cursor, stop
+        cursor = stop + dt.timedelta(hours=1)
+
+
+class NrcsSnotelValues(TimeseriesValues):
+    """Values class for the NRCS SNOTEL network."""
+
+    _station_offsets_cache: dict[str, float] | None = None
+
+    def _offsets(self, settings: Settings) -> dict[str, float]:
+        """Map the id of a station to the offset of its time zone from UTC in hours, from the station list."""
+        if self._station_offsets_cache is None:
+            self._station_offsets_cache = station_offsets(_download_stations(settings))
+        return self._station_offsets_cache
+
+    def _collect_station_parameter_or_dataset(
+        self,
+        station_id: str,
+        parameter_or_dataset: ParameterModel | DatasetModel,
+    ) -> pl.DataFrame:
+        dataset = (
+            parameter_or_dataset if isinstance(parameter_or_dataset, DatasetModel) else parameter_or_dataset.dataset
+        )
+        if not self.sr.start or not self.sr.end:
+            return pl.DataFrame()
+        settings = cast("Settings", self.sr.request.settings)
+        hourly = dataset.resolution.name == "hourly"
+        elements = [parameter.name_original for parameter in dataset.parameters]
+        if hourly:
+            offset = self._offsets(settings).get(station_id)
+            if offset is None:
+                # a station that is not in the list has no time zone to read its hours in
+                log.debug(f"NRCS station {station_id} is not in the station list: no hourly values read")
+                return pl.DataFrame()
+            shift = dt.timedelta(hours=offset)
+            # the window in the station's own standard time, which the API asks for and writes its hours in
+            start, end = self.sr.start + shift, self.sr.end + shift
+            windows = _chunks(start.replace(minute=0, second=0, microsecond=0), end, _HOURLY_CHUNK)
+            fmt = "%Y-%m-%d %H:%M"
+        else:
+            shift = dt.timedelta()
+            windows = _chunks(self.sr.start, self.sr.end, None)
+            fmt = "%Y-%m-%d"
+        frames = []
+        for begin, finish in windows:
+            content = self._download(
+                station_id,
+                elements,
+                "HOURLY" if hourly else "DAILY",
+                begin.strftime(fmt),
+                finish.strftime(fmt),
+                settings,
+            )
+            if content is None:
+                continue
+            df = parse_awdb_values(content, elements, hourly=hourly, shift=shift)
+            if not df.is_empty():
+                frames.append(df)
+        return pl.concat(frames) if frames else pl.DataFrame()
+
+    def _download(
+        self,
+        station_id: str,
+        elements: list[str],
+        duration: str,
+        begin: str,
+        end: str,
+        settings: Settings,
+    ) -> bytes | None:
+        query = {
+            "stationTriplets": f"{station_id}:*:{_NETWORK}",
+            # the name of a parameter has an underscore where the API has the colon of the depth: `STO_-2` is `STO:-2`
+            "elements": ",".join(element.replace("_", ":") for element in elements),
+            "duration": duration,
+            "beginDate": begin,
+            "endDate": end,
+            "returnFlags": "true",
+        }
+        if duration == "DAILY":
+            # an element that is a reading is the reading at the START of the day ("Instantaneous - Start of Day" of
+            # the NWCC's report generator), which the stamp of the date says; the API's default is the END of it, the
+            # reading of midnight a day later, which the report generator calls the end of day
+            query["periodRef"] = "START"
+        url = f"{_DATA_URL}?" + "&".join(f"{key}={quote(value, safe=':,*-')}" for key, value in query.items())
+        # the end of a window in the station's time is a stamp of the station, and its age against now is within a
+        # day of the UTC one, which the expiry does not need to know
+        stop = dt.datetime.strptime(end[:10], "%Y-%m-%d").replace(tzinfo=dt.UTC)
+        file = download_file(
+            url=url,
+            cache_dir=settings.cache_dir,
+            ttl=_expiry(stop),
+            client_kwargs=settings.fsspec_client_kwargs,
+            cache_disable=settings.cache_disable,
+            use_certifi=settings.use_certifi,
+        )
+        # an answer that is no answer is an outage, which swallowed would read as a station without values
+        if file.status != 404:
+            file.raise_if_exception()
+        if isinstance(file.content, Exception):
+            log.debug(f"No NRCS data for {station_id}: {file.content}")
+            return None
+        return file.content.read()
+
+
+def _download_stations(settings: Settings) -> bytes:
+    """Read the station list of the network, which the NWCC answers in one body and the cache keeps."""
+    file = download_file(
+        url=f"{_STATIONS_URL}?stationTriplets=*:*:{_NETWORK}&activeOnly=false",
+        cache_dir=settings.cache_dir,
+        ttl=CacheExpiry.METAINDEX,
+        client_kwargs=settings.fsspec_client_kwargs,
+        cache_disable=settings.cache_disable,
+        use_certifi=settings.use_certifi,
+    )
+    # the list is one required file, so any failure of it -- a 404 included -- is an outage, which swallowed would
+    # read as a network without stations
+    file.raise_if_exception()
+    if isinstance(file.content, Exception):
+        return b"[]"
+    return file.content.read()
+
+
+@dataclass
+class NrcsSnotelRequest(TimeseriesRequest):
+    """Request class for the NRCS SNOTEL network."""
+
+    metadata = NrcsSnotelMetadata
+    _values = NrcsSnotelValues
+
+    #: the stations of the list start when they began to report and end when they were taken out of service
+    station_list_bounds_hold: ClassVar[bool] = True
+
+    def _all(self) -> pl.LazyFrame:
+        settings = cast("Settings", self.settings)
+        # the catalogue is provider-wide; the core tags it with every requested (resolution, dataset)
+        return parse_awdb_stations(_download_stations(settings)).lazy()

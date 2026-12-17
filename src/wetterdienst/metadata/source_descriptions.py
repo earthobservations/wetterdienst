@@ -288,6 +288,27 @@ _EA_DAY = "the 24 hours from 09:00 of the day it is dated to 09:00 of the next (
 #   `..._hdh_..._en.pdf`) are the text of the heating degree days sheet (Monatsgradtage, Heiztage, 15 degree
 #   Celsius), so the docs link the English sheet one directory up (`..._cdh_..._en.pdf`), which gives the unit
 #   of Kuehlgradstunden as Kelvin * day (the German `hdh` sheet is the cooling one, with the same unit).
+# What the NWCC's report generator says of the daily values of the NRCS SNOTEL network (read 2026-12-17, the comment
+# lines of `view_csv/customSingleStationReport/daily/start_of_period/713:CO:SNTL|id=""|name/...`): "Report Instantaneous
+# Data As: Start of Day", and "Function Duration" "Instantaneous - Start of Day" for a reading, "Day" for a minimum, a
+# maximum, an average and an increment. The stamp is the date of the station's own day, in standard time at the fixed
+# offset of its `dataTimeZone` (UTC-8, in Alaska UTC-9), with no daylight saving time
+_NRCS_DAILY_READING = (
+    ' The NWCC\'s report generator gives it as "Instantaneous - Start of Day": the reading at 00:00 of the day, in the '
+    "station's standard time (UTC-8; Alaska UTC-9; no daylight saving time), stamped with that date."
+)
+_NRCS_DAILY_PERIOD = (
+    " The NWCC's report generator gives it as \"Day\": the day from 00:00 to 24:00 in the station's standard time "
+    "(UTC-8; Alaska UTC-9; no daylight saving time), stamped with that date."
+)
+_NRCS_HOURLY_READING = (
+    " The NWCC's report generator gives it as \"Instantaneous\": the reading at the stamped hour, in the station's "
+    "standard time (UTC-8; Alaska UTC-9; no daylight saving time), which is converted to UTC."
+)
+_NRCS_STO_DEPTH = (
+    " The sensor is {inches} inches ({centimeters} cm) below the surface, which the name rounds to {depth}."
+)
+
 SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
     # The swagger of the hydrometry API (https://hubeau.eaufrance.fr/api/v2/hydrometrie/api-docs, read 2026-10-22):
     # `date_obs` is the "Date d'observation hydro : date, exprimée en TU, d'occurence de la donnée" and `resultat_obs`
@@ -3936,6 +3957,73 @@ SOURCE_DESCRIPTIONS: dict[str, dict[tuple[str, str, str], str]] = {
     # sentence by sentence: "airTemperature - oro temperatūra, °C.", "windGust - vėjo gūsis, m/s. Maksimalus gūsis per
     # valandą.", "precipitation - kritulių kiekis, mm. Kritulių suma per valandą." and so on. It states no height for
     # any field, so the 2 m of the temperature's name is the shelter convention
+    # the AWDB element list of the NWCC (`/services/v1/reference-data?referenceLists=elements`, read 2026-12-17: the
+    # description of each element) and the comment lines of its report generator, quoted beside each row. The values
+    # are written in US customary units, which the reader converts; the NWCC states no sensor height of the air
+    # temperature, so the name is `temperature_air` with no height
+    "NrcsSnotelMetadata": {
+        **{
+            (resolution, "snowpack", "SNWD"): (
+                'Total snow depth (element SNWD, "Total Snow Depth"), in whole inches.'
+                + (_NRCS_DAILY_READING if resolution == "daily" else _NRCS_HOURLY_READING)
+            )
+            for resolution in ("daily", "hourly")
+        },
+        **{
+            (resolution, "snowpack", "WTEQ"): (
+                "Snow water equivalent (element WTEQ), in inches: the depth of water that would theoretically result "
+                "if the entire snowpack were melted instantaneously."
+                + (_NRCS_DAILY_READING if resolution == "daily" else _NRCS_HOURLY_READING)
+            )
+            for resolution in ("daily", "hourly")
+        },
+        ("daily", "precipitation", "PRCP"): (
+            'Precipitation increment (element PRCP, "Total Precipitation"), in inches: the precipitation of the day, '
+            "which the NWCC derives from the accumulation (`PREC`; the API marks the element as derived) and edits "
+            "where it falls (at Red Mountain Pass on 2026-12-12 the original -0.1 is given as 0.0 with the flag `E`)."
+            + _NRCS_DAILY_PERIOD
+        ),
+        ("daily", "precipitation", "PREC"): (
+            'Precipitation accumulation (element PREC, "Water Year Accumulated Precipitation"), in inches: the '
+            "total since the start of the water year on 1 October, a running total that is no precipitation of the "
+            "day (that is `PRCP`)." + _NRCS_DAILY_READING
+        ),
+        ("hourly", "precipitation", "PREC"): (
+            'Precipitation accumulation (element PREC, "Water year accumulated precipitation"), in inches: the total '
+            "since the start of the water year on 1 October, a running total that is no precipitation of the hour. "
+            "The source has no hourly increment (`PRCP` is hourly at one of the 919 stations, 2026-12-17)."
+            + _NRCS_HOURLY_READING
+        ),
+        ("daily", "temperature_air", "TOBS"): (
+            'Observed air temperature (element TOBS, "Instantaneously Observed Air Temperature"), in degrees '
+            "Fahrenheit. The source states no height of the sensor." + _NRCS_DAILY_READING
+        ),
+        ("hourly", "temperature_air", "TOBS"): (
+            'Observed air temperature (element TOBS, "Instantaneously Observed Air Temperature"), in degrees '
+            "Fahrenheit. The source states no height of the sensor." + _NRCS_HOURLY_READING
+        ),
+        ("daily", "temperature_air", "TMAX"): (
+            'Maximum air temperature of the day (element TMAX, "Maximum Air Temperature - Sub-Hourly Sampling '
+            'Frequency"), in degrees Fahrenheit.' + _NRCS_DAILY_PERIOD
+        ),
+        ("daily", "temperature_air", "TMIN"): (
+            'Minimum air temperature of the day (element TMIN, "Minimum Air Temperature - Sub-Hourly Sampling '
+            'Frequency"), in degrees Fahrenheit.' + _NRCS_DAILY_PERIOD
+        ),
+        ("daily", "temperature_air", "TAVG"): (
+            'Average air temperature of the day (element TAVG, "Average Air Temperature - Sub-Hourly Sampling '
+            'Frequency"), in degrees Fahrenheit.' + _NRCS_DAILY_PERIOD
+        ),
+        **{
+            (resolution, "temperature_soil", f"STO_{inches}"): (
+                'Observed soil temperature (element STO, "Observed Soil Temperature"), in whole degrees Fahrenheit.'
+                + _NRCS_STO_DEPTH.format(inches=-inches, centimeters=f"{-inches * 2.54:.2f}", depth=depth)
+                + (_NRCS_DAILY_READING if resolution == "daily" else _NRCS_HOURLY_READING)
+            )
+            for resolution in ("daily", "hourly")
+            for inches, depth in ((-2, "5 cm"), (-4, "10 cm"), (-8, "20 cm"), (-20, "50 cm"), (-40, "1 m"))
+        },
+    },
     "LhmtObservationMetadata": {
         ("hourly", "data", "airTemperature"): (
             "Air temperature, °C. The source states no height; the 2 m of the name is the shelter convention."
@@ -4858,6 +4946,16 @@ DATASET_DESCRIPTIONS: dict[str, dict[tuple[str, str], str]] = {
             "hour: the METAR or SPECI report nearest to the full hour, else the nearest 5-minute row; a quantity it "
             "lacks (but the gust and the wind chill) is filled from the nearest other row of the hour."
         ),
+    },
+    "NrcsSnotelMetadata": {
+        (resolution, dataset): description
+        for resolution in ("daily", "hourly")
+        for dataset, description in (
+            ("snowpack", "Snow depth and snow water equivalent of the snow telemetry stations."),
+            ("precipitation", "Precipitation of the snow telemetry stations."),
+            ("temperature_air", "Air temperature of the snow telemetry stations."),
+            ("temperature_soil", "Soil temperature of the snow telemetry stations at the depths of their sensors."),
+        )
     },
     "WsvPegelMetadata": {
         (resolution, "data"): (

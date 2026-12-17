@@ -1,0 +1,375 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""Tests for the NRCS SNOTEL network, read through the AWDB REST API of the National Water and Climate Center."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from io import BytesIO
+from typing import TYPE_CHECKING
+
+import pytest
+
+from wetterdienst import Options
+from wetterdienst.metadata.cache import CacheExpiry
+from wetterdienst.provider.nrcs.snotel import NrcsSnotelRequest, api
+from wetterdienst.provider.nrcs.snotel.parser import parse_awdb_stations, parse_awdb_values
+from wetterdienst.util.network import File
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    import polars as pl
+
+UTC = dt.UTC
+
+# three of the 919 stations, as `/stations?stationTriplets=*:*:SNTL` writes them (read 2026-12-17)
+STATIONS = [
+    {
+        "stationTriplet": "713:CO:SNTL",
+        "stationId": "713",
+        "stateCode": "CO",
+        "networkCode": "SNTL",
+        "name": "Red Mountain Pass",
+        "elevation": 11060.0,
+        "latitude": 37.89,
+        "longitude": -107.71,
+        "dataTimeZone": -8.0,
+        "beginDate": "1979-10-01 00:00",
+        "endDate": "2100-01-01 00:00",
+    },
+    {
+        "stationTriplet": "1267:AK:SNTL",
+        "stationId": "1267",
+        "stateCode": "AK",
+        "networkCode": "SNTL",
+        "name": "Alexander Lake",
+        "elevation": 150.0,
+        "latitude": 61.75,
+        "longitude": -150.89,
+        "dataTimeZone": -9.0,
+        "beginDate": "1990-10-01 00:00",
+        "endDate": "2100-01-01 00:00",
+    },
+    {
+        "stationTriplet": "1:WA:SNTL",
+        "stationId": "1",
+        "stateCode": "WA",
+        "networkCode": "SNTL",
+        "name": "A station that left",
+        "elevation": None,
+        "latitude": 47.0,
+        "longitude": -121.0,
+        "dataTimeZone": -8.0,
+        "beginDate": "1985-10-01 00:00",
+        "endDate": "2010-09-30 00:00",
+    },
+]
+
+
+def _close(expected: object) -> object:
+    """Compare to what the library hands over, which it rounds to four decimals once it has converted a unit."""
+    return pytest.approx(expected, abs=1e-3)
+
+
+def _element(code: str, values: list[dict], depth: int | None = None, duration: str = "DAILY", **extra: object) -> dict:
+    """Give an element of an answer of `/data` as the API writes it."""
+    info = {"elementCode": code, "ordinal": 1, "durationName": duration, "storedUnitCode": "in", **extra}
+    if depth is not None:
+        info["heightDepth"] = depth
+    return {"stationElement": info, "values": values}
+
+
+def _answer(*elements: dict, triplet: str = "713:CO:SNTL") -> bytes:
+    return json.dumps([{"stationTriplet": triplet, "data": list(elements)}]).encode()
+
+
+def _serve(monkeypatch: pytest.MonkeyPatch, data: Callable[[str], bytes]) -> list[str]:
+    """Serve the station list and `data(url)` for each request of values; give the list of the URLs asked."""
+    asked: list[str] = []
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        if "/stations" in url:
+            return File(url=url, content=BytesIO(json.dumps(STATIONS).encode()), status=200)
+        asked.append(url)
+        return File(url=url, content=BytesIO(data(url)), status=200)
+
+    monkeypatch.setattr(api, "download_file", _download)
+    return asked
+
+
+def _values(
+    parameters: list[tuple[str, str]], start: str, end: str, station: str = "713", **options: object
+) -> pl.DataFrame:
+    request = NrcsSnotelRequest(parameters=parameters, start=start, end=end, options=Options(**options))
+    return request.filter_by_station_id(station).values().all().df
+
+
+def test_nrcs_stations_are_the_triplets_ids_with_their_state_metres_and_utc_bounds() -> None:
+    """The id is the number of the triplet, the elevation is in metres, the dates are UTC and 2100 is no end."""
+    df = parse_awdb_stations(json.dumps(STATIONS).encode())
+
+    assert df.get_column("station_id").to_list() == ["713", "1267", "1"]
+    assert df.get_column("region").to_list() == ["CO", "AK", "WA"]
+    assert df.get_column("elevation").to_list() == pytest.approx([11060 * 0.3048, 150 * 0.3048, None])
+    # 1979-10-01 00:00 in standard time at UTC-8 is 08:00 UTC, and in Alaska at UTC-9 09:00 UTC
+    assert df.get_column("start_timestamp").to_list() == [
+        dt.datetime(1979, 10, 1, 8, tzinfo=UTC),
+        dt.datetime(1990, 10, 1, 9, tzinfo=UTC),
+        dt.datetime(1985, 10, 1, 8, tzinfo=UTC),
+    ]
+    # a station still in service is written as ending in 2100, which is no end
+    assert df.get_column("end_timestamp").to_list() == [None, None, dt.datetime(2010, 9, 30, 8, tzinfo=UTC)]
+
+
+def test_nrcs_stations_are_read_through_the_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The request lists each station once for each dataset asked for."""
+    _serve(monkeypatch, lambda _url: b"[]")
+
+    df = (
+        NrcsSnotelRequest(
+            parameters=[("daily", "snowpack"), ("hourly", "snowpack")], start="2026-12-10", end="2026-12-11"
+        )
+        .all()
+        .df
+    )
+
+    assert df.height == 6
+    assert set(df.get_column("resolution")) == {"daily", "hourly"}
+
+
+def test_nrcs_daily_values_ask_for_the_start_of_the_day_and_come_back_in_metric_units(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The URL names the triplet with a wildcard state, the elements, the dates and `periodRef=START`.
+
+    The values are those of Red Mountain Pass on 2026-12-12 as the NWCC's report generator writes them as "Start of
+    Day Values" (`/reportGenerator/view_csv/customSingleStationReport/daily/start_of_period/713:CO:SNTL...`, read
+    2026-12-17): snow water equivalent 10.6 in, snow depth 40 in, air temperature maximum 14.5 °F and precipitation
+    accumulation 17.70 in, which are 269.24 mm, 101.6 cm, -9.7222 °C and 449.58 mm.
+    """
+    answer = _answer(
+        _element("SNWD", [{"date": "2026-12-12", "value": 40, "qcFlag": "V", "qaFlag": "P"}]),
+        _element("WTEQ", [{"date": "2026-12-12", "value": 10.6, "qcFlag": "E", "qaFlag": "P"}]),
+    )
+    asked = _serve(monkeypatch, lambda _url: answer)
+
+    df = _values([("daily", "snowpack")], "2026-12-12", "2026-12-12")
+
+    assert asked == [
+        (
+            "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=713:*:SNTL&elements=SNWD,WTEQ"
+            "&duration=DAILY&beginDate=2026-12-12&endDate=2026-12-12&returnFlags=true&periodRef=START"
+        )
+    ]
+    rows = {row["parameter"]: row for row in df.iter_rows(named=True)}
+    assert rows["snow_depth"]["value"] == _close(101.6)
+    assert rows["water_equivalent_snow_depth"]["value"] == _close(269.24)
+    # a day is its date at midnight UTC, as for every daily stamp of the library
+    assert rows["snow_depth"]["timestamp"] == dt.datetime(2026, 12, 12, tzinfo=UTC)
+    # the quality control flag as the source writes it, then the quality assurance flag
+    assert rows["snow_depth"]["quality_flags"] == "V,qa:P"
+    assert rows["water_equivalent_snow_depth"]["quality_flags"] == "E,qa:P"
+
+
+def test_nrcs_daily_temperature_and_precipitation_are_converted(monkeypatch: pytest.MonkeyPatch) -> None:
+    """°F become °C, and the increment of a day is no accumulation of the water year."""
+    day = "2026-12-12"
+    answer = _answer(
+        _element("TOBS", [{"date": day, "value": 14.7, "qcFlag": "V", "qaFlag": "P"}], durationName="DAILY"),
+        _element("TMAX", [{"date": day, "value": 14.5, "qcFlag": "V", "qaFlag": "P"}]),
+        _element("TMIN", [{"date": day, "value": -8.7, "qcFlag": "V", "qaFlag": "P"}]),
+        _element("TAVG", [{"date": day, "value": 3.6, "qcFlag": "C", "qaFlag": "P"}]),
+    )
+    _serve(monkeypatch, lambda _url: answer)
+
+    df = _values([("daily", "temperature_air")], day, day)
+
+    values = dict(zip(df.get_column("parameter"), df.get_column("value"), strict=True))
+    assert values == _close(
+        {
+            "temperature_air": (14.7 - 32) * 5 / 9,
+            "temperature_air_max": (14.5 - 32) * 5 / 9,
+            "temperature_air_min": (-8.7 - 32) * 5 / 9,
+            "temperature_air_mean": (3.6 - 32) * 5 / 9,
+        }
+    )
+
+
+def test_nrcs_precipitation_is_the_daily_increment_and_the_water_year_accumulation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`PRCP` is the precipitation of the day, `PREC` the total since 1 October: two parameters, never one."""
+    day = "2026-12-12"
+    answer = _answer(
+        _element("PRCP", [{"date": day, "value": 0.1, "qcFlag": "V", "qaFlag": "U"}], derivedData=True),
+        _element("PREC", [{"date": day, "value": 17.7, "qcFlag": "V", "qaFlag": "P"}]),
+    )
+    _serve(monkeypatch, lambda _url: answer)
+
+    df = _values([("daily", "precipitation")], day, day)
+
+    values = dict(zip(df.get_column("parameter"), df.get_column("value"), strict=True))
+    assert values == _close({"precipitation_amount": 2.54, "precipitation_amount_water_year": 449.58})
+
+
+def test_nrcs_hourly_values_are_in_the_station_time_zone_and_converted_to_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The hours are standard time at the offset of the station (-8, in Alaska -9), no daylight saving time.
+
+    The API is asked for the window in that time: 2026-12-16 22:00 to 2026-12-17 00:00 UTC is 14:00 to 16:00 at -8.
+    """
+    values = [
+        {"date": "2026-12-16 14:00", "value": 10.8, "qcFlag": "V", "qaFlag": "R"},
+        {"date": "2026-12-16 15:00", "value": 10.9, "qcFlag": "V", "qaFlag": "R"},
+    ]
+    asked = _serve(monkeypatch, lambda _url: _answer(_element("WTEQ", values, duration="HOURLY")))
+
+    df = _values([("hourly", "snowpack")], "2026-12-16T22:00", "2026-12-17T00:00")
+
+    assert asked == [
+        (
+            "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?stationTriplets=713:*:SNTL&elements=SNWD,WTEQ"
+            "&duration=HOURLY&beginDate=2026-12-16 14:00&endDate=2026-12-16 16:00&returnFlags=true".replace(" ", "%20")
+        )
+    ]
+    assert df.get_column("timestamp").to_list() == [
+        dt.datetime(2026, 12, 16, 22, tzinfo=UTC),
+        dt.datetime(2026, 12, 16, 23, tzinfo=UTC),
+    ]
+    assert df.get_column("value").to_list() == _close([10.8 * 25.4, 10.9 * 25.4])
+
+
+def test_nrcs_hourly_values_of_an_alaska_station_are_nine_hours_behind(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Alaska Standard Time is UTC-9 all year: 10:00 of the station is 19:00 UTC."""
+    values = [{"date": "2026-12-16 10:00", "value": 20.0, "qcFlag": "V", "qaFlag": "R"}]
+    _serve(monkeypatch, lambda _url: _answer(_element("TOBS", values, duration="HOURLY"), triplet="1267:AK:SNTL"))
+
+    df = _values([("hourly", "temperature_air")], "2026-12-16T00:00", "2026-12-17T00:00", station="1267")
+
+    assert df.get_column("timestamp").to_list() == [dt.datetime(2026, 12, 16, 19, tzinfo=UTC)]
+    assert df.get_column("value").to_list() == _close([(20.0 - 32) * 5 / 9])
+
+
+def test_nrcs_hourly_window_is_asked_for_a_year_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A window of years is several requests, each of at most a year, so none is the size of the whole."""
+    asked = _serve(monkeypatch, lambda _url: b"[]")
+
+    _values([("hourly", "snowpack")], "2020-01-01", "2022-06-30")
+
+    begins = [url.split("beginDate=")[1].split("&")[0] for url in asked]
+    ends = [url.split("endDate=")[1].split("&")[0] for url in asked]
+    assert len(asked) == 3
+    assert begins[0] == "2019-12-31%2016:00"
+    # each stretch begins an hour after the one before ended: no hour is asked for twice or not at all
+    for previous, following in zip(ends, begins[1:], strict=False):
+        end = dt.datetime.strptime(previous.replace("%20", " "), "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+        begin = dt.datetime.strptime(following.replace("%20", " "), "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+        assert begin - end == dt.timedelta(hours=1)
+
+
+def test_nrcs_soil_temperature_is_read_by_the_depth_of_the_sensor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`STO` at -2, -8 and -20 inches are the 5, 20 and 50 cm names; a depth the station lacks is not in the answer."""
+    day = "2026-12-12"
+    flag = {"qcFlag": "V", "qaFlag": "P"}
+    answer = _answer(
+        _element("STO", [{"date": day, "value": 33, **flag}], depth=-2),
+        _element("STO", [{"date": day, "value": 34, **flag}], depth=-8),
+        _element("STO", [{"date": day, "value": 35, **flag}], depth=-20),
+    )
+    asked = _serve(monkeypatch, lambda _url: answer)
+
+    df = _values([("daily", "temperature_soil")], day, day)
+
+    assert "elements=STO:-2,STO:-4,STO:-8,STO:-20,STO:-40" in asked[0]
+    values = dict(zip(df.get_column("parameter"), df.get_column("value"), strict=True))
+    assert values == _close(
+        {
+            "temperature_soil_0_05m": (33 - 32) * 5 / 9,
+            "temperature_soil_0_2m": (34 - 32) * 5 / 9,
+            "temperature_soil_0_5m": (35 - 32) * 5 / 9,
+        }
+    )
+
+
+def test_nrcs_a_missing_value_is_a_row_without_value_and_is_null(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The API writes no sentinel: a value that is missing is an entry with the flag `M` and no `value`."""
+    answer = _answer(
+        _element(
+            "TOBS",
+            [
+                {"date": "2025-01-01", "value": 40.0, "qcFlag": "V", "qaFlag": "A"},
+                {"date": "2025-01-02", "qcFlag": "M", "qaFlag": "P", "origQcFlag": "M"},
+            ],
+        )
+    )
+    _serve(monkeypatch, lambda _url: answer)
+
+    kept = _values([("daily", "temperature_air")], "2025-01-01", "2025-01-02")
+    all_rows = _values([("daily", "temperature_air")], "2025-01-01", "2025-01-02", drop_nulls=False)
+
+    assert kept.get_column("timestamp").to_list() == [dt.datetime(2025, 1, 1, tzinfo=UTC)]
+    assert all_rows.get_column("value").to_list() == _close([(40 - 32) * 5 / 9, None])
+    assert all_rows.get_column("quality_flags").to_list() == ["V,qa:A", "M,qa:P"]
+
+
+def test_nrcs_the_elements_a_station_lacks_and_unknown_answers_give_no_rows() -> None:
+    """An element that was not asked for, a second sensor, and an answer that is no list have no rows."""
+    elements = ["SNWD"]
+    other = _answer(_element("WTEQ", [{"date": "2026-12-12", "value": 1.0}]))
+    second_sensor = json.dumps(
+        [{"data": [{"stationElement": {"elementCode": "SNWD", "ordinal": 2}, "values": [{"date": "2026-12-12"}]}]}]
+    ).encode()
+
+    for content in (other, second_sensor, b"{}", b"not json", b"[]"):
+        assert parse_awdb_values(content, elements, hourly=False, shift=dt.timedelta()).is_empty()
+
+
+@pytest.mark.parametrize(
+    ("age", "expiry"),
+    [
+        (dt.timedelta(hours=1), CacheExpiry.FIVE_MINUTES),
+        (dt.timedelta(days=10), CacheExpiry.ONE_HOUR),
+        (dt.timedelta(days=400), CacheExpiry.TWELVE_HOURS),
+    ],
+)
+def test_nrcs_the_newer_the_window_the_shorter_it_is_kept(
+    monkeypatch: pytest.MonkeyPatch, age: dt.timedelta, expiry: CacheExpiry
+) -> None:
+    """The NWCC fills the last days and revises the weeks after, so no answer is kept for good.
+
+    Its words are "subject to revision regardless of indicated Quality Assurance level".
+    """
+    now = dt.datetime(2026, 12, 17, 12, tzinfo=UTC)
+    monkeypatch.setattr(api, "_now", lambda: now)
+
+    assert api._expiry(now - age) is expiry  # noqa: SLF001
+
+
+def test_nrcs_a_failed_download_of_values_is_raised_and_not_read_as_no_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 5xx of the values is an outage, which swallowed would read as a station without values."""
+    from fsspec.exceptions import FSTimeoutError  # noqa: PLC0415
+
+    from wetterdienst.exceptions import DownloadError  # noqa: PLC0415
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        if "/stations" in url:
+            return File(url=url, content=BytesIO(json.dumps(STATIONS).encode()), status=200)
+        return File(url=url, content=FSTimeoutError(), status=408)
+
+    monkeypatch.setattr(api, "download_file", _download)
+
+    with pytest.raises(DownloadError):
+        _values([("daily", "snowpack")], "2026-12-12", "2026-12-12")
+
+
+@pytest.mark.remote
+def test_nrcs_red_mountain_pass_has_snow_on_a_day_in_the_report_generator() -> None:
+    """Red Mountain Pass on 2026-12-12 (the NWCC report, "Start of Day"): 10.6 in of water equivalent, 40 in of snow."""
+    df = _values([("daily", "snowpack")], "2026-12-12", "2026-12-12")
+
+    values = dict(zip(df.get_column("parameter"), df.get_column("value"), strict=True))
+    assert values["water_equivalent_snow_depth"] == pytest.approx(269.24, abs=15)
+    assert values["snow_depth"] == pytest.approx(101.6, abs=10)
