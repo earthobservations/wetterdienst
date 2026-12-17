@@ -44,7 +44,8 @@ const MAX_HOURS = 264
 /** The forecast of a station as the picture of `/meteogram.svg`: its hours and panels as the address says them, in the language of the page */
 function forecastImage(query: Query, language: string): ShareImage | null {
   const station = text(query, 'station')
-  if (!station)
+  // the route draws the latest run: a link to a run chosen from the list has no picture of it
+  if (!station || text(query, 'issue'))
     return null
   const horizon = Number(text(query, 'horizon'))
   const hours = Number.isInteger(horizon) && horizon >= MIN_HOURS && horizon <= MAX_HOURS ? String(horizon) : ''

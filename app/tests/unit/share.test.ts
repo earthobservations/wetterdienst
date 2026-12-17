@@ -46,6 +46,10 @@ describe('the forecast', () => {
     expect(shareImage('forecast', { station: '10147', panels: 'snow,temp' }, 'en')?.path).toBe('/meteogram.svg?station=10147&panels=temp')
   })
 
+  it('is none for a run that is chosen: the route draws the latest', () => {
+    expect(shareImage('forecast', { station: '10147', issue: '2026-12-16T09:00:00+00:00' }, 'en')).toBeNull()
+  })
+
   it('is none until the address has a station', () => {
     expect(shareImage('forecast', { lat: '53.5', lon: '10' }, 'en')).toBeNull()
   })

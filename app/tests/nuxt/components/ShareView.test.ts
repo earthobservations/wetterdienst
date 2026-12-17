@@ -72,7 +72,7 @@ describe('a tool with no picture', () => {
     clipboardFails = true
     const wrapper = await mountShare('/explorer?stations=00011')
     await wrapper.get('[data-testid="share-button"]').trigger('click')
-    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith({ title: 'The link could not be copied', description: `${origin()}/explorer?stations=00011`, color: 'error' }))
+    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith({ title: 'The link could not be copied', description: `${origin()}/explorer?stations=00011`, color: 'error', duration: 0, ui: { description: 'select-text break-all' } }))
   })
 
   it('is the icon alone, named, beside the ⓘ of a phone', async () => {
@@ -143,6 +143,14 @@ describe('where the device has a share sheet', () => {
     await nextTick()
     expect(writes).toEqual([])
     expect(toastAdd).not.toHaveBeenCalled()
+    // a press while a sheet is open is refused by the browser: no link on the clipboard under the sheet
+    share.mockImplementation(async () => {
+      throw new DOMException('open', 'InvalidStateError')
+    })
+    await wrapper.get('[data-testid="share-button"]').trigger('click')
+    await vi.waitFor(() => expect(share).toHaveBeenCalledTimes(2))
+    await nextTick()
+    expect(writes).toEqual([])
     share.mockImplementation(async () => {
       throw new DOMException('not allowed', 'NotAllowedError')
     })
@@ -230,7 +238,10 @@ describe('what a tool adds to its link', () => {
   it('says that the link holds the position before the share sheet opens with it', async () => {
     const order: string[] = []
     toastAdd.mockImplementation(() => order.push('toast'))
-    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn(async () => { order.push('sheet') }) })
+    const sheet = vi.fn(async () => {
+      order.push('sheet')
+    })
+    Object.defineProperty(navigator, 'share', { configurable: true, value: sheet })
     const share = await mountShare('/kostra')
     const tool = await mountSuspended(Tool, { route: '/kostra' })
     mounted.push(tool)

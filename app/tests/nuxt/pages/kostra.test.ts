@@ -458,6 +458,8 @@ describe('the link to the point', () => {
       title: 'The link could not be copied',
       description: `${window.location.origin}/kostra?lat=50.7313&lon=13.7516`,
       color: 'error',
+      duration: 0,
+      ui: { description: 'select-text break-all' },
     }))
   })
 })

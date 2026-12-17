@@ -46,7 +46,8 @@ async function copy(text: string, what: 'link' | 'image') {
   }
   catch {
     // no clipboard (a page that is not a secure context, a refusal): the address is shown, so that it can be copied by hand
-    toast.add({ title: t(what === 'link' ? 'share.linkNotCopied' : 'share.imageNotCopied'), description: text, color: 'error' })
+    // the toast stays until it is closed and its text can be selected: it is the only place the address (a picture's, or a link with the position) is
+    toast.add({ title: t(what === 'link' ? 'share.linkNotCopied' : 'share.imageNotCopied'), description: text, color: 'error', duration: 0, ui: { description: 'select-text break-all' } })
     return
   }
   const position = what === 'link' && addition.value?.ownPosition?.()
@@ -76,7 +77,8 @@ async function shareLink() {
     await navigator.share({ title: document.title, url })
   }
   catch (error) {
-    if (!(error instanceof DOMException && error.name === 'AbortError'))
+    // a closed sheet is no failure; nor is a press while one is open (`InvalidStateError`), which must not put the link on the clipboard under the sheet
+    if (!(error instanceof DOMException && (error.name === 'AbortError' || error.name === 'InvalidStateError')))
       await copy(url, 'link')
   }
 }
