@@ -218,6 +218,7 @@ provideShareAddition({
     && selectedStation.value?.station_id === shownState.value.station
     // and the address says the same (the tool reads it once: a step back in the history, or a link to the page itself, changes the address and not the stripes)
     && route.query.station?.toString() === shownState.value.station && (route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature') === kind.value
+    && stripesYearFromQuery(route.query.start_year) === shownState.value.startYear && stripesYearFromQuery(route.query.end_year) === shownState.value.endYear
     && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null),
 })
 // the unit changed while a fetch was under way: fetched again once it ends

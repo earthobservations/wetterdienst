@@ -42,7 +42,7 @@ The eight tools are tabs in the header. Each has a page here, which starts with 
 
 ## Share a view
 
-Every tool whose view is kept in its address (Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare) has a **Share** button in the head of its page, beside **About** (on a narrow screen an icon beside the ⓘ). It hands on what is on the screen:
+Every tool whose view is kept in its address (Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare) has a **Share** button in the head of its page, beside **About** where it has one (on a narrow screen an icon in the row of the title, beside the ⓘ). It hands on what is on the screen:
 
 - **Copy link** puts the address of the page on the clipboard, as the address holds the view at that moment. The Heavy rainfall adds the point to it when it is your own position, which the address never holds, and says so.
 - **Share…** opens the share sheet of your device, where the browser has one. On a touch screen the button opens it at once, where the tool has no picture.
