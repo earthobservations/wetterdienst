@@ -357,10 +357,10 @@ what the answer is missing:
   `position-unplaced` (a station whose position the source writes where no swap of latitude and
   longitude puts it in the network's country, listed with a null position: `eaufrance/hubeau`; the
   answer has it when the station is in it, selected by `stations`, `name` or `all`, or when a
-  search by place, a `rank`, a `distance` or a bounding box, or an estimate by `interpolate` or
-  `summarize`, had to leave it out, which is every search by place of a resolution that lists it;
-  for a `timestamp`, the whole list and a search by place tell it, in a listing, in the values and in
-  an estimate, only if the station has a record in the window),
+  search by place, a `rank`, a `distance` or a bounding box, had to leave it out, which is every
+  search by place of a resolution that lists it; for a `timestamp`, the whole list and a search by
+  place tell it, in a listing and in the values, only if the station has a record in the window;
+  an `interpolate` or `summarize` of the parameters of such a network is answered before the list is read),
   `positions-unavailable` (a search by place, a `rank`, a `distance` or a bounding box, or an estimate by
   `interpolate` or `summarize` by a point, on a network whose source gives its stations no position, which is
   `dwd/pollen`, or for a dataset of one that gives them none, `dwd/derived`'s `monthly/climate_correction_factor`: the

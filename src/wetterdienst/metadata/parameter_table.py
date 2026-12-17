@@ -36,7 +36,7 @@ test. All three are derived from these two fields now.
 
 ``summary`` says whether a quantity that is not interpolated can still be summarized, and how far its value stays good
 (GH-4812): ``summarize`` takes the nearest station's value and blends nothing, so it answers what a blend cannot, a
-category, a count, a date, a direction. The two lists differ, ``INTERPOLATABLE_PARAMETERS`` is the table's names with
+category, a count, a date. The two lists differ, ``INTERPOLATABLE_PARAMETERS`` is the table's names with
 an ``interpolation`` and ``SUMMARIZABLE_PARAMETERS`` those and the names with a ``summary``.
 
 ``aggregation`` says what a value is relative to its own interval (a mean, a maximum, a total, a count, ...), where

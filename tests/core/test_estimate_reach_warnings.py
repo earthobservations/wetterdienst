@@ -1327,7 +1327,7 @@ def test_a_category_is_summarized_within_the_radius_of_its_class(monkeypatch: py
     options = Options()
 
     assert options.geo_station_distance_for("precipitation_form", "hourly") == 20.0
-    assert options.geo_station_distance_for("wind_direction_mean", "hourly") == 40.0
+    assert options.geo_station_distance_for("uv_index_max", "hourly") == 40.0
     assert options.geo_station_distance_for("count_days_frost", "monthly") == 40.0
     # a category outside the radius of its class is not taken from a station beyond it
     _serve(monkeypatch, SOUTH_EAST, _on(SOUTH_EAST, "precipitation_form"))
