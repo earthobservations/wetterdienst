@@ -119,6 +119,19 @@ describe('a press', () => {
     expect(Math.abs(second! - first!)).toBe(1)
   })
 
+  it('has a toast of its own where the one before is closed and about to be dropped: a notice merged into it would go with it', async () => {
+    const { wrapper } = await mountControl(toelz)
+    await control(wrapper).trigger('click')
+    const firstId = toasts()[0]!.id
+    toasts()[0]!.open = false
+    await control(wrapper).trigger('click')
+    await flushPromises()
+    const open = toasts().filter(one => one.open !== false)
+    expect(open).toHaveLength(1)
+    expect(open[0]!.id).not.toBe(firstId)
+    expect(open[0]).toMatchObject({ title: 'Removed: Bad Tölz.' })
+  })
+
   it('is undone: a save is taken out again, and the notice says so without a button', async () => {
     const { wrapper, list } = await mountControl(toelz, [hamburg])
     await control(wrapper).trigger('click')

@@ -10,7 +10,7 @@ import { formatNumber, formatSigned } from '~/utils/format'
 import { ghcnCountryName } from '~/utils/ghcn-country'
 import { GHCN_NETWORK } from '~/utils/map-tool'
 import { processingNote } from '~/utils/processing-note'
-import { draftOfStation } from '~/utils/saved-places'
+import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { stripesMethodNote, stripesMirrorNote, stripesReferenceShort, stripesReferenceText, stripesSummaryParams, stripeYears } from '~/utils/stripes'
 import { isStripesDrawing, STRIPES_VIEW_QUERY, stripesViewFromQuery, stripesYearFromQuery } from '~/utils/stripes-model'
 import { MENU_SCALE } from '~/utils/stripes-option'
@@ -145,7 +145,13 @@ function plotTitle(data: StripesValuesResponse) {
 const shownStation = computed(() => {
   const id = lastFetchedData.value?.series.station.station_id
   const found = id ? stations.value.find(station => station.station_id === id) : undefined
-  return found ? draftOfStation(found, source.value === 'ghcn' ? GHCN_NETWORK : { provider: 'dwd', network: 'observation' }) : null
+  if (!found)
+    return null
+  // the precipitation stripes' stations are those of the annual precipitation (`annual/precipitation_more`), which need not have the daily climate summary that Ask the weather
+  // reads at a DWD station: kept as a place by position, as the map's and Heavy rainfall's are (#4881)
+  if (source.value === 'dwd' && kind.value === 'precipitation')
+    return found.latitude == null || found.longitude == null ? null : draftOfTown({ name: found.name ?? found.station_id, region: found.region ?? null, latitude: found.latitude, longitude: found.longitude })
+  return draftOfStation(found, source.value === 'ghcn' ? GHCN_NETWORK : { provider: 'dwd', network: 'observation' })
 })
 // the stripes' accessible name, their title
 const plotLabel = computed(() => lastFetchedData.value ? plotTitle(lastFetchedData.value) : undefined)

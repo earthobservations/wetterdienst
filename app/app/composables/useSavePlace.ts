@@ -2,8 +2,12 @@ import type { RemovedPlace } from '~/composables/useSavedPlaces'
 import type { SavedPlace, SavedPlaceDraft } from '~/utils/saved-places'
 import { SAVED_PLACES_MAX } from '~/utils/saved-places'
 
-/** The toast of the saved places: one at a time, the latest replacing the one before (an Undo is of the last change) */
-const TOAST_ID = 'saved-places'
+/**
+ * The toast of the saved places: one at a time, the latest replacing the one before (an Undo is of the last change). A toast that is closed is dropped by the toaster
+ * 200 ms later, and a change that is merged into it in between would lose its notice with it: it has a toast of its own then, with a new id
+ */
+let toastId = ''
+let toastCount = 0
 /** Which of the two durations the next change takes (see `show`) */
 let beat = 0
 /** How long an Undo is offered: longer than a toast's usual five seconds, since the reader has to find it */
@@ -30,17 +34,21 @@ export function useSavePlace() {
    * restarts it only where the toast's `duration` changes), so its Undo could run out a moment after it came: the duration alternates by a millisecond, which
    * restarts the timer for every change and is no difference to a reader
    */
-  function show(body: Parameters<typeof toast.add>[0] & { duration: number }) {
+  function show(body: Parameters<typeof toast.add>[0] & { duration: number }): string {
     const duration = body.duration + (beat++ % 2)
-    if (toast.toasts.value.some(one => one.id === TOAST_ID))
-      toast.update(TOAST_ID, { ...body, duration })
-    else
-      toast.add({ ...body, id: TOAST_ID, duration })
+    if (toast.toasts.value.some(one => one.id === toastId && one.open !== false)) {
+      toast.update(toastId, { ...body, duration })
+    }
+    else {
+      toastId = `saved-places-${++toastCount}`
+      toast.add({ ...body, id: toastId, duration })
+    }
+    return toastId
   }
 
   /** The notice after a change, with Undo; the note under it says where it is kept (or that it is not) */
   function offerUndo(title: string, undo: () => string, focusBack?: () => void) {
-    show({
+    const id = show({
       title,
       description: saved.kept.value ? t('savedPlaces.keptHere') : t('savedPlaces.notKept'),
       color: 'neutral',
@@ -56,7 +64,7 @@ export function useSavePlace() {
         onClick: () => {
           const said = undo()
           // the notice of the undo takes the toast's place, without its button
-          toast.update(TOAST_ID, { title: said, description: undefined, actions: [], duration: NOTICE_MS })
+          toast.update(id, { title: said, description: undefined, actions: [], duration: NOTICE_MS })
           focusBack?.()
         },
       }],

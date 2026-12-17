@@ -37,7 +37,7 @@ vi.mock('~/utils/echarts-loader', () => {
 })
 
 const { toastAdd } = vi.hoisted(() => ({ toastAdd: vi.fn() }))
-mockNuxtImport('useToast', () => () => ({ add: toastAdd, clear: vi.fn() }))
+mockNuxtImport('useToast', () => () => ({ add: toastAdd, clear: vi.fn(), update: vi.fn(), toasts: { value: [] } }))
 
 const ZINNWALD = { lat: '50.7313', lon: '13.7516' }
 const asked: Array<Record<string, string>> = []
@@ -420,6 +420,16 @@ describe('the Save control (GH-4793)', () => {
     wrapper.findComponent(UseMyLocation).vm.$emit('position', { latitude: 50.73, longitude: 13.75 })
     await vi.waitFor(() => expect(byId(wrapper, 'kostra-point').text()).toContain('Your position'))
     expect(control(wrapper).exists()).toBe(false)
+  })
+
+  it('is gone where a link that is another point is opened in the page: the point has no name of its own, and the place before is not offered for it', async () => {
+    const wrapper = await mountKostra()
+    wrapper.findComponent(PlaceField).vm.$emit('pick', { id: 'N1', name: 'Dresden', kind: 'city', region: null, latitude: 51.0493, longitude: 13.7381 })
+    await shown(wrapper)
+    expect(control(wrapper).exists()).toBe(true)
+    await useRouter().push(`/kostra?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(false))
+    expect(byId(wrapper, 'kostra-point').text()).not.toContain('Dresden')
   })
 
   it('is gone with the name where another point is chosen after the place', async () => {

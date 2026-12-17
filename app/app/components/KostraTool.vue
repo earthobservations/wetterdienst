@@ -93,8 +93,13 @@ function moveTo(at: Point, zoom = VIEW_ZOOM) {
   goTo.value = { latitude: at.latitude, longitude: at.longitude, count: ++moves, zoom }
 }
 
+/** The point of the link that `setPoint` wrote last, as the link holds it: a point of the link that is another one was not chosen here */
+let chosenAt: Point | null = null
+
 function setPoint(at: Point, from: Source) {
   source.value = from
+  const written = queryOfPoint(at)
+  chosenAt = { latitude: Number(written.lat), longitude: Number(written.lon) }
   if (from !== 'position')
     positionStatus.value = ''
   if (from !== 'place') {
@@ -135,6 +140,16 @@ watch(linked, (now) => {
   if (source.value === 'position') {
     source.value = 'link'
     positionStatus.value = ''
+  }
+  // a point that is not the one this page wrote for the place, the station or the click (a link opened in the page) is a point of the link: it has no name, and the
+  // panel and the Save control do not keep naming what was chosen before it (GH-4793)
+  const wrote = chosenAt
+  if (source.value !== 'link' && wrote && (now.latitude !== wrote.latitude || now.longitude !== wrote.longitude)) {
+    source.value = 'link'
+    placeName.value = ''
+    placeFound.value = null
+    stationChosen.value = null
+    stationFound.value = null
   }
 })
 
