@@ -445,9 +445,9 @@ etalab-2.0,Etalab Open License 2.0,https://www.data.gouv.fr/pages/legal/licences
 ...
 
 ## networks
-provider,network,kind,scope,continents,bbox,date_required,parameters,url,copyright
-chmi,observation,observation,national,europe,12 48.5 18.9 51.1,true,26,https://opendata.chmi.cz/,© Czech Hydrometeorological Institute (CHMI)
-dmi,observation,observation,national,europe|north_america,-75 54 16 84,true,127,https://www.dmi.dk/friedata/,"© DMI (Danish Meteorological Institute), CC BY 4.0"
+provider,network,kind,scope,continents,country_codes,bbox,date_required,parameters,url,copyright
+chmi,observation,observation,national,europe,,12 48.5 18.9 51.1,true,26,https://opendata.chmi.cz/,© Czech Hydrometeorological Institute (CHMI)
+dmi,observation,observation,national,europe|north_america,,-75 54 16 84,true,127,https://www.dmi.dk/friedata/,"© DMI (Danish Meteorological Institute), CC BY 4.0"
 ...
 
 ## credentials
