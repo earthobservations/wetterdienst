@@ -201,6 +201,22 @@ describe('the Python of the case', () => {
     expect(cliOf(CASES.find(entry => entry.name === 'explorer-values')!.request)).toBe('wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --timestamp=2020-01-01/2020-01-31 \\\n  --stations=00011,05779')
   })
 
+  it('has every option of an estimate that the reader changed, and none that is the library\'s own', () => {
+    const interpolate = python('explorer-interpolate-all-changed')
+    for (const line of ['geo_use_nearby_station_distance=2', 'geo_station_distance={"precipitation_amount": 12}', 'geo_station_distance_homogeneous=55', 'geo_station_distance_heterogeneous=25', 'geo_min_gain_of_value_pairs=0.2', 'geo_num_additional_stations=5'])
+      expect(interpolate).toContain(line)
+    const summarize = python('explorer-summarize-all-changed')
+    for (const line of ['geo_station_distance={"precipitation_amount": 12}', 'geo_station_distance_homogeneous=55', 'geo_station_distance_heterogeneous=25', 'geo_min_gain_of_value_pairs=0.2', 'geo_num_additional_stations=5'])
+      expect(summarize).toContain(line)
+    expect(summarize).not.toContain('geo_use_nearby_station_distance')
+    // the command names the same, by its flags
+    const command = cliOf(CASES.find(entry => entry.name === 'explorer-summarize-all-changed')!.request)
+    for (const flag of ['--summary-station-distance=', '--summary-station-distance-homogeneous=55', '--summary-station-distance-heterogeneous=25', '--min-gain-of-value-pairs=0.2', '--num-additional-stations=5'])
+      expect(command).toContain(flag)
+    // a plain estimate has none of them
+    expect(python('explorer-summarize')).not.toContain('Options')
+  })
+
   it('resolves by name a network it has no class for', () => {
     expect(snippetsOf({ operation: 'values', query: { provider: 'newprovider', network: 'observation', parameters: 'daily/kl', stations: '1' } }, ORIGIN).python)
       .toContain('from wetterdienst import Wetterdienst\n\nrequest = Wetterdienst.resolve("newprovider", "observation")(')

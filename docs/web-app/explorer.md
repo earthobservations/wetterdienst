@@ -37,7 +37,7 @@ With the point given as coordinates, a field "Find a place" fills the latitude a
 - **CLI**: the same request as a `wetterdienst values`, `interpolate` or `summarize` command.
 - **Cite**: the provider's own credit line, the dataset, the stations or the point, the window, the day and the version of wetterdienst, and the licence, as text and as BibTeX.
 
-Python and the command leave out what is the library's own default: the options you did not change and the units you did not change. The dialog is made when you press the button and asks for nothing of its own on a page's load (the version of wetterdienst is the footer's). The History, the climate stripes of DWD's stations (not those of GHCN daily, which the app's own server works out from the days) and the Heavy rainfall have the same button, for their own request.
+Python and the command leave out what is the library's own default (a server that sets other defaults, `WD_TS_*`, is another matter for the library on your machine, not for this one): the options you did not change and the units you did not change. The dialog is made when you press the button and asks for nothing of its own on a page's load (the version of wetterdienst is the footer's). The History, the climate stripes of DWD's stations (not those of GHCN daily, which the app's own server works out from the days) and the Heavy rainfall have the same button, for their own request.
 
 ## Settings
 

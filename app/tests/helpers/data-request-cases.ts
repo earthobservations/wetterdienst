@@ -83,6 +83,37 @@ export const CASES: Case[] = [
     },
   },
   {
+    // every option of an estimate away from the library's default, so that none of them can be left out unseen
+    name: 'explorer-interpolate-all-changed',
+    request: {
+      operation: 'interpolate',
+      query: explorerQuery({
+        mode: 'interpolation',
+        parameterSelection: DAILY,
+        stationIds: [],
+        point: POINT,
+        dateRange: { startDate: '2020-01-01', endDate: '2020-01-31' },
+        settings: { ...SETTINGS, stationDistanceHomogeneous: 55, stationDistanceHeterogeneous: 25, useNearbyStationDistance: 2, minGainOfValuePairs: 0.2, numAdditionalStations: 5, useStationDistancePerParameter: { precipitation_amount: 12 } },
+        app: APP,
+      }),
+    },
+  },
+  {
+    name: 'explorer-summarize-all-changed',
+    request: {
+      operation: 'summarize',
+      query: explorerQuery({
+        mode: 'summary',
+        parameterSelection: DAILY,
+        stationIds: [],
+        point: { latitude: 53.55, longitude: 9.99 },
+        dateRange: { startDate: '2020-01-01', endDate: '2020-01-31' },
+        settings: { ...SETTINGS, stationDistanceHomogeneous: 55, stationDistanceHeterogeneous: 25, minGainOfValuePairs: 0.2, numAdditionalStations: 5, useStationDistancePerParameter: { precipitation_amount: 12 } },
+        app: APP,
+      }),
+    },
+  },
+  {
     name: 'explorer-summarize',
     request: {
       operation: 'summarize',
