@@ -1749,10 +1749,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} d"
-    },
-    "copyLink": "Link zu dësem Punkt kopéieren",
-    "linkCopied": "Link kopéiert.",
-    "linkNotCopied": "De Link konnt net kopéiert ginn."
+    }
   },
   "queryPage": {
     "title": "Ufro",
@@ -1946,5 +1943,18 @@
         "caption": "De Meteorologeschen Observatoire um Hohenpeißenberg a Bayern, deem seng Observatioune 1781 ufänken."
       }
     }
+  },
+  "share": {
+    "button": "Deelen",
+    "copyLink": "Link kopéieren",
+    "shareVia": "Deelen…",
+    "copyImage": "Bildadress kopéieren",
+    "linkCopied": "Link kopéiert",
+    "linkCopiedHint": "Et mécht op, wat du hei gesäis.",
+    "linkCopiedPosition": "Et mécht op, wat du hei gesäis, mat dem Punkt vun denger Positioun.",
+    "imageCopied": "Bildadress kopéiert",
+    "imageCopiedHint": "Benotz se als Quell vun engem Bild, zum Beispill an engem README oder op enger Säit.",
+    "linkNotCopied": "De Link konnt net kopéiert ginn",
+    "imageNotCopied": "D'Bildadress konnt net kopéiert ginn"
   }
 }

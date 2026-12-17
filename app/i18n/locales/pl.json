@@ -1749,10 +1749,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} d"
-    },
-    "copyLink": "Skopiuj link do tego punktu",
-    "linkCopied": "Skopiowano link.",
-    "linkNotCopied": "Nie udało się skopiować linku."
+    }
   },
   "queryPage": {
     "title": "Zapytanie",
@@ -1946,5 +1943,18 @@
         "caption": "Obserwatorium meteorologiczne na Hohenpeißenbergu w Bawarii, którego obserwacje zaczynają się w 1781 roku."
       }
     }
+  },
+  "share": {
+    "button": "Udostępnij",
+    "copyLink": "Skopiuj link",
+    "shareVia": "Udostępnij…",
+    "copyImage": "Skopiuj adres obrazu",
+    "linkCopied": "Skopiowano link",
+    "linkCopiedHint": "Otwiera to, co tu widzisz.",
+    "linkCopiedPosition": "Otwiera to, co tu widzisz, z punktem twojej pozycji.",
+    "imageCopied": "Skopiowano adres obrazu",
+    "imageCopiedHint": "Użyj go jako źródła obrazu w README, na wiki lub na stronie.",
+    "linkNotCopied": "Nie udało się skopiować linku",
+    "imageNotCopied": "Nie udało się skopiować adresu obrazu"
   }
 }

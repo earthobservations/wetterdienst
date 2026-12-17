@@ -1749,10 +1749,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} d"
-    },
-    "copyLink": "Link to dissen Punkt koperen",
-    "linkCopied": "Link kopeert.",
-    "linkNotCopied": "De Link leet sik nich koperen."
+    }
   },
   "queryPage": {
     "title": "Afraag",
@@ -1946,5 +1943,18 @@
         "caption": "Dat Meteorologische Observatorium op den Hohenpeißenberg in Bayern, dat siene Beobachtungen 1781 anfangt."
       }
     }
+  },
+  "share": {
+    "button": "Delen",
+    "copyLink": "Link koperen",
+    "shareVia": "Delen…",
+    "copyImage": "Bildadress koperen",
+    "linkCopied": "Link kopeert",
+    "linkCopiedHint": "He maakt apen, wat du hier süst.",
+    "linkCopiedPosition": "He maakt apen, wat du hier süst, mit den Punkt vun dien Positschoon.",
+    "imageCopied": "Bildadress kopeert",
+    "imageCopiedHint": "Bruuk dat as Quell vun een Bild in een README, een Wiki oder op een Siet.",
+    "linkNotCopied": "De Link leet sik nich koperen",
+    "imageNotCopied": "De Bildadress leet sik nich koperen"
   }
 }

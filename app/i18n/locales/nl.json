@@ -1749,10 +1749,7 @@
       "minutes": "{n} min",
       "hours": "{n} u",
       "days": "{n} d"
-    },
-    "copyLink": "Link naar dit punt kopiëren",
-    "linkCopied": "Link gekopieerd.",
-    "linkNotCopied": "De link kon niet worden gekopieerd."
+    }
   },
   "queryPage": {
     "title": "Zoekopdracht",
@@ -1946,5 +1943,18 @@
         "caption": "Het meteorologisch observatorium op de Hohenpeißenberg in Beieren, waarvan de waarnemingen in 1781 beginnen."
       }
     }
+  },
+  "share": {
+    "button": "Delen",
+    "copyLink": "Link kopiëren",
+    "shareVia": "Delen…",
+    "copyImage": "Afbeeldingsadres kopiëren",
+    "linkCopied": "Link gekopieerd",
+    "linkCopiedHint": "Hij opent wat je hier ziet.",
+    "linkCopiedPosition": "Hij opent wat je hier ziet, met het punt van je positie.",
+    "imageCopied": "Afbeeldingsadres gekopieerd",
+    "imageCopiedHint": "Gebruik het als bron van een afbeelding in een README, een wiki of een pagina.",
+    "linkNotCopied": "De link kon niet worden gekopieerd",
+    "imageNotCopied": "Het afbeeldingsadres kon niet worden gekopieerd"
   }
 }

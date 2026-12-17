@@ -18,6 +18,8 @@ const props = defineProps<{
   aboutLabel?: string
   /** On a phone only the title and the ⓘ are shown (the map's page, whose room is the map's): the eyebrow and the lede are for a screen reader alone (GH-4227) */
   compact?: boolean
+  /** The Share control of a tool (GH-4786): in the row of actions beside "About", and on a phone an icon beside the ⓘ, so that it adds no row */
+  share?: boolean
 }>()
 
 const slots = defineSlots<{
@@ -104,6 +106,7 @@ if (import.meta.client) {
               data-testid="page-info"
               @click="showAbout ? closeAbout() : (showAbout = true)"
             />
+            <ShareView v-if="share" icon />
           </div>
           <h1 v-else class="page-title">
             {{ title }}
@@ -116,8 +119,9 @@ if (import.meta.client) {
           </p>
         </div>
       </div>
-      <div v-if="slots.actions || (hasAbout && !phone)" class="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:shrink-0" data-print="hide">
+      <div v-if="slots.actions || ((hasAbout || share) && !phone)" class="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:shrink-0" data-print="hide">
         <slot name="actions" />
+        <ShareView v-if="share && !phone" />
         <UButton
           v-if="hasAbout && !phone"
           :label="aboutLabel"

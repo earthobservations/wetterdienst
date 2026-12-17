@@ -71,6 +71,30 @@ describe('the About button of the page header', () => {
   })
 })
 
+// The Share control (GH-4786): the one place every tool has it, in the row of the actions before About, and on a phone the icon beside the ⓘ, which adds no row.
+describe('the Share control of the page header', () => {
+  it('is in the row of the actions, before About, and only where the page asks for it', async () => {
+    const wrapper = await mountSuspended(PageHeader, {
+      props: { title: 'Explorer', aboutLabel: 'About the explorer', share: true },
+      slots: { about: () => 'What this is for' },
+    })
+    onTestFinished(() => wrapper.unmount())
+    const actions = wrapper.get('div[data-print="hide"]').element
+    const buttons = [...actions.querySelectorAll('button')]
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Share', 'About the explorer'])
+
+    const plain = await mountSuspended(PageHeader, { props: { title: 'Settings' } })
+    onTestFinished(() => plain.unmount())
+    expect(plain.find('[data-testid="share-button"]').exists()).toBe(false)
+  })
+
+  it('makes the row of its own where the page has an About and nothing else', async () => {
+    const wrapper = await mountSuspended(PageHeader, { props: { title: 'Explorer', share: true } })
+    onTestFinished(() => wrapper.unmount())
+    expect(wrapper.find('[data-testid="share-button"]').exists()).toBe(true)
+  })
+})
+
 // On a phone (the tab bar's breakpoint, GH-4227) the button is a small ⓘ beside the title: it has a name, says whether the panel is
 // open and which panel it controls (an element that is always there, hidden, so the reference holds), and Escape closes the panel
 // and gives the focus back to it. The window's width is a media query, which the test serves.
@@ -192,6 +216,29 @@ describe('the ⓘ of the page header on a phone', () => {
     const wrapper = await mountSuspended(PageHeader, { props: { title: 'Settings', aboutLabel: 'About' } })
     onTestFinished(() => wrapper.unmount())
     expect(wrapper.find('[data-testid="page-info"]').exists()).toBe(false)
+  })
+
+  // GH-4786: the Share control is an icon in the row of the title, beside the ⓘ, and the page has no row of actions for it
+  it('has the Share control as an icon beside the ⓘ, with no row of actions of its own', async () => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const wrapper = await mountSuspended(PageHeader, {
+      props: { title: 'Explorer', aboutLabel: 'About the explorer', share: true },
+      slots: { about: () => 'What this is for' },
+      attachTo: host,
+    })
+    onTestFinished(() => {
+      wrapper.unmount()
+      host.remove()
+    })
+    const row = wrapper.get('.page-title-row')
+    const share = wrapper.get('[data-testid="share-button"]')
+    expect(row.element.contains(share.element)).toBe(true)
+    expect(share.attributes('aria-label')).toBe('Share')
+    expect(share.text()).toBe('')
+    // after the ⓘ, and nothing else below the title but the panel
+    expect([...row.element.querySelectorAll('button')].map(button => button.dataset.testid)).toEqual(['page-info', 'share-button'])
+    expect(wrapper.find('div[data-print="hide"]').exists()).toBe(false)
   })
 
   it('keeps the lede for a screen reader alone on a page that is compact (the map)', async () => {

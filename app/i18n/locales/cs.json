@@ -1749,10 +1749,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} d"
-    },
-    "copyLink": "Zkopírovat odkaz na tento bod",
-    "linkCopied": "Odkaz zkopírován.",
-    "linkNotCopied": "Odkaz se nepodařilo zkopírovat."
+    }
   },
   "queryPage": {
     "title": "Dotaz",
@@ -1946,5 +1943,18 @@
         "caption": "Meteorologická observatoř na Hohenpeißenbergu v Bavorsku, jejíž pozorování začínají v roce 1781."
       }
     }
+  },
+  "share": {
+    "button": "Sdílet",
+    "copyLink": "Zkopírovat odkaz",
+    "shareVia": "Sdílet…",
+    "copyImage": "Zkopírovat adresu obrázku",
+    "linkCopied": "Odkaz zkopírován",
+    "linkCopiedHint": "Otevře to, co tu vidíš.",
+    "linkCopiedPosition": "Otevře to, co tu vidíš, s bodem tvé polohy.",
+    "imageCopied": "Adresa obrázku zkopírována",
+    "imageCopiedHint": "Použij ji jako zdroj obrázku v README, na wiki nebo na stránce.",
+    "linkNotCopied": "Odkaz se nepodařilo zkopírovat",
+    "imageNotCopied": "Adresu obrázku se nepodařilo zkopírovat"
   }
 }

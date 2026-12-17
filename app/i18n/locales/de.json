@@ -1749,10 +1749,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} d"
-    },
-    "copyLink": "Link zu diesem Punkt kopieren",
-    "linkCopied": "Link kopiert.",
-    "linkNotCopied": "Der Link konnte nicht kopiert werden."
+    }
   },
   "queryPage": {
     "title": "Abfrage",
@@ -1946,5 +1943,18 @@
         "caption": "Das Meteorologische Observatorium auf dem Hohenpeißenberg in Bayern, dessen Beobachtungen 1781 beginnen."
       }
     }
+  },
+  "share": {
+    "button": "Teilen",
+    "copyLink": "Link kopieren",
+    "shareVia": "Teilen…",
+    "copyImage": "Bildadresse kopieren",
+    "linkCopied": "Link kopiert",
+    "linkCopiedHint": "Er öffnet, was du hier siehst.",
+    "linkCopiedPosition": "Er öffnet, was du hier siehst, mit dem Punkt deiner Position.",
+    "imageCopied": "Bildadresse kopiert",
+    "imageCopiedHint": "Nutze sie als Quelle eines Bildes in einer README, einem Wiki oder auf einer Seite.",
+    "linkNotCopied": "Der Link konnte nicht kopiert werden",
+    "imageNotCopied": "Die Bildadresse konnte nicht kopiert werden"
   }
 }

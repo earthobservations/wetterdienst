@@ -1749,10 +1749,7 @@
       "minutes": "{n} min",
       "hours": "{n} t",
       "days": "{n} d"
-    },
-    "copyLink": "Kopiér link til dette punkt",
-    "linkCopied": "Link kopieret.",
-    "linkNotCopied": "Linket kunne ikke kopieres."
+    }
   },
   "queryPage": {
     "title": "Forespørgsel",
@@ -1946,5 +1943,18 @@
         "caption": "Det meteorologiske observatorium på Hohenpeißenberg i Bayern, hvis observationer begynder i 1781."
       }
     }
+  },
+  "share": {
+    "button": "Del",
+    "copyLink": "Kopiér link",
+    "shareVia": "Del…",
+    "copyImage": "Kopiér billedadresse",
+    "linkCopied": "Link kopieret",
+    "linkCopiedHint": "Det åbner det, du ser her.",
+    "linkCopiedPosition": "Det åbner det, du ser her, med punktet for din position.",
+    "imageCopied": "Billedadresse kopieret",
+    "imageCopiedHint": "Brug den som kilde til et billede i en README, en wiki eller på en side.",
+    "linkNotCopied": "Linket kunne ikke kopieres",
+    "imageNotCopied": "Billedadressen kunne ikke kopieres"
   }
 }
