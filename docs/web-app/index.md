@@ -40,6 +40,14 @@ The eight tools are tabs in the header. Each has a page here, which starts with 
 - [Embedding](embedding.md): the forecast as a frame or an image, the climate stripes as an image and the weather warnings as a badge, for another site.
 - [Run your own](run-your-own.md): the Docker images, the settings of the server, search engines, the rate limit, CORS and what the app serves itself.
 
+## Share a view
+
+Every tool whose view is kept in its address (Forecast, Explorer, Climate stripes, History, Map and Heavy rainfall) has a **Share** button in the head of its page, beside **About** (on a narrow screen an icon beside the ⓘ). It hands on what is on the screen:
+
+- **Copy link** puts the address of the page on the clipboard, as the address holds the view at that moment. The Heavy rainfall adds the point to it when it is your own position, which the address never holds, and says so.
+- **Share…** opens the share sheet of your device, where the browser has one. On a touch screen the button opens it at once, where the tool has no picture.
+- **Copy image address** is offered by the tools that have a picture of their view for a README, a wiki or a page (see [Embedding](embedding.md)): the Forecast's `/meteogram.svg` with the hours and panels the address names, the climate stripes' `/stripes.svg` with their kind and window, and the Map's `/warnings.svg` badge for the place in the address while the warnings are on. The Radar and the Query keep nothing in their address, so they have no Share button.
+
 ## What is in it
 
 The eight tools, Forecast, Explorer, Climate stripes, Radar, History, Map, Heavy rainfall and Query, are tabs in the header (the ones that do not fit are under **More**); Providers, Glossary, Measurement, Methods, API and the Documentation are under **Reference**; the project's pages (about, support, the legal notices, the documentation) are in the footer, the same on every page.
