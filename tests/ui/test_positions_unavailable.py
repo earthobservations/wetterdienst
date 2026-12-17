@@ -159,7 +159,7 @@ def test_a_network_whose_stations_have_a_position_never_has_the_flag_down(provid
 
 @pytest.mark.parametrize("estimate", ["interpolate", "summarize"])
 def test_the_library_tells_an_estimate_by_a_point_that_the_stations_have_no_position(estimate: str) -> None:
-    """The library's `interpolate` and `summarize` by a point record the warning, whether they rank or answer at once."""
+    """The library's `interpolate` and `summarize` by a point record the warning, ranking or not."""
     request = DwdPollenRequest(
         parameters=[("daily", "data", "pollen_load_birch")],
         start=dt.datetime(2026, 11, 17, tzinfo=dt.UTC),
