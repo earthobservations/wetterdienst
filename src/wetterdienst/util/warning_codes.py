@@ -284,6 +284,17 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "`values`, `statistics`, `interpolate` and `summarize` of `noaa/ghcn`.",
     ),
     WarningCode(
+        "unreadable-timestamp",
+        "source",
+        "Rows of a file were left out because the date they carry is no time of day, and the answer has no row for "
+        "them: the hourly file of `noaa/ghcn` for Tokyo (`JAI0000RJTD`) holds a row dated `T24:00:00` on the third of "
+        "each month of 2026, between the rows of 23:00 and of the next 00:00 and with values of neither. The message "
+        "gives how many rows, the first three dates as written, and the station.",
+        "Nothing: the readings of the hours around it are in the answer, and the row is not a reading of any of "
+        "them. If a file holds many of these, report it to the provider.",
+        "`values`, `statistics`, `interpolate` and `summarize` of the hourly data of `noaa/ghcn`.",
+    ),
+    WarningCode(
         "other-window-left-out",
         "source",
         "The source has no value of the window a parameter is on some dates, and the answer leaves them out, since "

@@ -126,6 +126,16 @@ mirror's `by_year` and `parquet` files, which the library does not read (read 20
 (`CAN01012475`) where network `0` (`CA001012475`) was used. The rules of the reader for these stations (a peak gust
 WSFG of 0 below 31 km/h is not reported, and the direction beside it) read the source flag `C` of the row, not the id.
 
+## Rows whose date is no time of day
+
+A row of an hourly file whose `DATE` is no time of day is left out, and the answer carries one
+`unreadable-timestamp` warning with how many rows and the first dates as the file wrote them
+(GH-4859). The file of Tokyo (`JAI0000RJTD`, read 2026-12-17) has nine, `2026-04-03T24:00:00` to
+`2026-12-03T24:00:00`, on the third of each month. They are not the midnight that ends the day:
+the rows of 23:00 and of the next 00:00 stand on both sides of them with values of their own
+(14.75 and 15.35 degC on 3 April), and the row between reads 0.7 degC. Read as a second reading of
+that midnight, one could replace the real one.
+
 ## One reading an hour
 
 The hourly files hold every report of a station, and `hourly` returns one reading for each parameter

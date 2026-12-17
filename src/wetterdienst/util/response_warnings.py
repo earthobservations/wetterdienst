@@ -109,6 +109,12 @@ OTHER_WINDOW_LEFT_OUT = "other-window-left-out"
 #: GH-4727, GH-4741). Not missing data: ask again once the window has closed
 WINDOW_NOT_CLOSED = "window-not-closed"
 
+#: the code of the warning that names the rows of a file the provider left out because the date they carry is no time
+#: of day (GH-4859): `noaa/ghcn`'s hourly file of Tokyo (JMA's BUFR) holds a row for `2026-04-03T24:00:00` on the
+#: third of each month, beside the rows of the 23:00 and of the next 00:00, with values of neither. One such row must
+#: not fail the request of a station, so the row is left out and this says how many
+UNREADABLE_TIMESTAMP = "unreadable-timestamp"
+
 #: the code of the one warning an estimate (`interpolate`, `summarize`) tells of the source data its walk left out
 #: (GH-3848): the stations it read whose file the provider let go (`note_skipped_download`), those whose dates of
 #: another series or half a window were left out (`note_left_out`), those whose values of a window that had not

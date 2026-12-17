@@ -41,6 +41,11 @@ Types of changes:
 
 ### Fixed
 
+- `noaa/ghcn` `hourly` of Tokyo (`JAI0000RJTD`) failed with an `InvalidOperationError` (a 500 over
+  REST and MCP) for every window: its file has a row dated `T24:00:00` on the third of each month
+  of 2026, which is neither midnight (the rows of 23:00 and of the next 00:00 have their own values,
+  and this one reads 0.7 degC beside 15). A row whose date is no time of day is now left out, and
+  one `unreadable-timestamp` warning says how many and which (GH-4859)
 - `interpolate` and `summarize` of parameters that the estimate does not cover ranked every
   station in reach and downloaded each of them before they answered empty. The answer, empty with
   its `parameter-not-estimated` warning, is now given before any station is listed, ranked or read
