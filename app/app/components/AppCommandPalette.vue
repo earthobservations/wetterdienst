@@ -254,7 +254,8 @@ watchDebounced(query, async (value) => {
   stationsFailed.value = false
   if (!placeMode.value) {
     await searchNames(text, ticket)
-    if (ticket === stationTicket)
+    // not where a key gave the request up: that text was not answered (the next asks again)
+    if (ticket === stationTicket && !nameSearch?.signal.aborted)
       stationsSearchedFor.value = text
     return
   }

@@ -146,6 +146,8 @@ test.describe('the heavy rainfall finds a DWD station by its name', () => {
     await expect(page.getByRole('option', { name: /City/ })).toBeVisible()
     await expect(page.getByRole('option', { name: /City/ })).not.toHaveAttribute('data-highlighted', '')
     await expect(stations.getByRole('option', { name: /Hamburg-Altona/ })).toHaveAttribute('data-highlighted', '')
+    // in sight, below the places that came in front of it: Enter does not take a row the reader cannot see
+    await expect(stations.getByRole('option', { name: /Hamburg-Altona/ })).toBeInViewport()
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('kostra-point')).toHaveText(/^Chosen point: DWD station Hamburg-Altona/)
   })

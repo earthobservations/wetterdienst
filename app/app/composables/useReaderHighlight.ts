@@ -79,9 +79,13 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
       }
       if (!MOVING_KEYS.has(event.key))
         return
-      // a key that has nothing to move to (the rows are greyed) moves nothing: the highlight is the reader's only once it is on a row. Asked after the menu's own handler has run
-      // and the rows are drawn (this one is before it, and a micro task would run between the two): a task of its own
-      await new Promise(resolve => setTimeout(resolve))
+      // a key that has nothing to move to (the rows are greyed) moves nothing: the highlight is the reader's only once it is on a row. Asked after the menu's own handler
+      // has run (this one is before it, and a micro task would run between the two listeners of a real key) and after the frame in which a long list scrolls to the row
+      // that End or Home asks for (it highlights the row at the edge of what is drawn first): a frame and a task of their own. A text typed meanwhile is another list.
+      const typed = toValue(options.text)
+      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)))
+      if (typed !== toValue(options.text))
+        return
       const row = highlightedRow()
       if (row && isChoice(row))
         movedToRow(row)
@@ -117,14 +121,19 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
       return
     if (moved.value) {
       const current = highlightedRow()
-      if (current && isChoice(current) && said(current) === movedTo)
+      // the row is in sight: the pointer's event highlights it without scrolling, and the places above it may have pushed it out of the list
+      if (current && isChoice(current) && said(current) === movedTo) {
+        current.scrollIntoView?.({ block: 'nearest' })
         return
+      }
       const mine = [...(content()?.querySelectorAll('[role="option"]') ?? [])].find(row => isChoice(row) && said(row) === movedTo)
       if (mine) {
         send(mine, new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
+        mine.scrollIntoView?.({ block: 'nearest' })
         return
       }
-      // the row is gone, or is not drawn (a long list draws the rows that are in sight): another choice that is highlighted is left as it is
+      // the row is gone, or is not drawn (a long list draws the rows that are in sight, and one that was drawn with headings and is not any more may not draw it): another
+      // choice that is highlighted is left as it is, and with none the first choice is, as the reader's row cannot be found
       if (current && isChoice(current))
         return
       startOver()
