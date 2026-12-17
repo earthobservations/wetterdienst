@@ -24,9 +24,12 @@ Types of changes:
   station with monthly values within 50 km, side by side. A table of mean, maximum and minimum
   temperature, precipitation, sunshine, frost days and summer days gives A, B and A − B over the
   years in which both have all twelve months (at least 20 of them, else a dash and the count),
-  with a chart of the twelve months for each, a table view, a CSV and a link that keeps the order
-  of the sides. Above the result it always says what is compared, over what, what was left out and
-  what differs besides the weather; the method is on `/methods`. (GH-4826)
+  with a chart of the twelve months for each (its legend names the stations), a table view, a CSV
+  and a link that keeps the order of the sides. Two lines above the table say which stations, over
+  how many shared years and how much higher one stands, and what changes how the numbers may be
+  read; the rest (what is compared, over what, what differs) opens with "Details" and is in the
+  CSV. A place takes the closest station within 50 km whose record covers 20 years of the chosen
+  years, and says which closer one it passed over; the method is on `/methods`. (GH-4826)
 - `[Query]` The editor also offers the WMO, WIGOS and ICAO ids of the stations inside
   `wmo_id = '…'`, `wigos_id = '…'` and `icao_id = '…'` (and `<>`, `!=`, `LIKE`, `IN (…`, with a
   table alias), from the same station lists as the names, each with the station's name on the

@@ -627,7 +627,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
               </div>
 
               <div :id="`${resultId}-view`" class="space-y-6">
-                <div class="overflow-x-auto" role="region" tabindex="0" :aria-label="tableCaption">
+                <div class="relative overflow-x-auto" role="region" tabindex="0" :aria-label="tableCaption">
                   <table class="w-full text-sm" data-testid="compare-table">
                     <caption class="sr-only">
                       {{ tableCaption }}
@@ -637,7 +637,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
                         <th scope="col" class="py-2 pe-2 font-semibold">
                           {{ t('compare.table.measure') }}
                         </th>
-                        <th v-for="side in context.sides" :key="side.letter" scope="col" class="min-w-16 px-2 py-2 text-right align-bottom font-semibold">
+                        <th v-for="side in context.sides" :key="side.letter" scope="col" class="px-1.5 py-2 text-right align-bottom font-semibold">
                           <CompareKey :side="side.letter" :name="side.name" class="flex-col items-end gap-0.5 text-xs [&>span:last-child]:text-right" />
                         </th>
                         <th scope="col" class="ps-2 py-2 text-right font-semibold">
@@ -647,7 +647,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
                     </thead>
                     <tbody>
                       <tr v-for="row in rows" :key="row.measure" class="border-b border-default align-top" :data-testid="`compare-row-${row.measure}`">
-                        <th scope="row" class="py-2 pe-2 text-left font-normal">
+                        <th scope="row" class="py-2 pe-2 text-left font-normal [hyphens:auto] [overflow-wrap:anywhere]">
                           <span class="block font-medium">{{ row.label }}</span>
                           <span class="block text-xs text-muted">{{ row.unit }}</span>
                           <span v-if="row.note" class="mt-0.5 block text-xs text-toned" :data-testid="`compare-note-${row.measure}`">{{ row.note }}</span>
