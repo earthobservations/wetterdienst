@@ -24,6 +24,10 @@ Types of changes:
 
 ### Fixed
 
+- `imgw/meteorology` lists Międzybrodzie Żywieckie (249191050) at its place, 49.77 north and 19.22
+  east: IMGW's `kody_stacji.csv` gives its latitude and longitude the wrong way round (a point in
+  Saudi Arabia), so a search by place never found it and one near there did. A position outside
+  Poland that is inside once swapped is swapped; no other is touched (GH-4834)
 - `interpolate` and `summarize` told nothing of a parameter they do not estimate
   (`precipitation_form`, a count of days, a phenology date, a river's stage ...): it was left out,
   and an answer of such parameters alone was an empty 200 with no warning. One
