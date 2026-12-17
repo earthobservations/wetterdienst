@@ -33,11 +33,11 @@ With the point given as coordinates, a field "Find a place" fills the latitude a
 
 - **Link**: the address of the answer, as JSON, on this server (`/api/v1/...`, the path of the contract that does not move with the next version of the API).
 - **curl**: the same, one option to a line.
-- **Python**: the request with the library, `Wetterdienst.resolve(...)(...)`, the options of the request as `Options(...)`, the stations by id or the point, and `print(result.df)`. It needs `pip install wetterdienst` (`"wetterdienst[interpolation]"` for an interpolation).
+- **Python**: the request as the README writes it: the request class of the network imported from its package (`from wetterdienst.provider.dwd.observation import DwdObservationRequest`), its parameters and window, the stations by id or the point, and `print(result.df)`. Options of the library appear only where they are not its own defaults (`Options(...)`), so a plain request is a short snippet. It needs `pip install wetterdienst` (`"wetterdienst[interpolation]"` for an interpolation).
 - **CLI**: the same request as a `wetterdienst values`, `interpolate` or `summarize` command.
 - **Cite**: the provider's own credit line, the dataset, the stations or the point, the window, the day and the version of wetterdienst, and the licence, as text and as BibTeX.
 
-Python and the command have the units you did not change left out: they are the library's own. The dialog is made when you press the button and asks for nothing of its own on a page's load (the version of wetterdienst is the footer's). The History, the climate stripes of DWD's stations (not those of GHCN daily, which the app's own server works out from the days) and the Heavy rainfall have the same button, for their own request.
+Python and the command leave out what is the library's own default: the options you did not change and the units you did not change. The dialog is made when you press the button and asks for nothing of its own on a page's load (the version of wetterdienst is the footer's). The History, the climate stripes of DWD's stations (not those of GHCN daily, which the app's own server works out from the days) and the Heavy rainfall have the same button, for their own request.
 
 ## Settings
 

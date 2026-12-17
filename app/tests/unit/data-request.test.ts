@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { bibtexEscape, bibtexKey, bibtexOf, bibtexUrl } from '../../app/utils/data-citation'
-import { cliOf, curlOf, paramsOf, pythonString, pythonValue, shellQuote, snippetsOf, urlOf } from '../../app/utils/data-request'
+import { cliOf, curlOf, LIBRARY_OPTION_DEFAULTS, libraryParamsOf, paramsOf, pythonString, pythonValue, shellQuote, snippetsOf, urlOf } from '../../app/utils/data-request'
+import { REQUEST_CLASSES } from '../../app/utils/request-classes'
 import { CASES, ORIGIN } from '../helpers/data-request-cases'
 
 // "Get this data" (GH-4801). The snippets of every case are written to `tests/fixtures/data-request-snippets.json`, which
@@ -14,13 +15,25 @@ import { CASES, ORIGIN } from '../helpers/data-request-cases'
 const SNIPPETS = fileURLToPath(new URL('../fixtures/data-request-snippets.json', import.meta.url))
 const OPENAPI = fileURLToPath(new URL('../../../tests/ui/openapi.snapshot.json', import.meta.url))
 
-const written = () => Object.fromEntries(CASES.map(({ name, request }) => [name, { operation: request.operation, query: request.query, ...snippetsOf(request, ORIGIN) }]))
+// beside the cases, what the library's test holds to the library: the defaults the snippets leave out, and the request class of each network
+function written() {
+  return {
+    ...Object.fromEntries(CASES.map(({ name, request }) => [name, { operation: request.operation, query: request.query, ...snippetsOf(request, ORIGIN) }])),
+    _library: { option_defaults: LIBRARY_OPTION_DEFAULTS, request_classes: REQUEST_CLASSES },
+  }
+}
 
 describe('the snippets file', () => {
   it('is what the code writes for every case (UPDATE_SNIPPETS=1 writes it again)', () => {
     if (process.env.UPDATE_SNIPPETS === '1')
       writeFileSync(SNIPPETS, `${JSON.stringify(written(), null, 2)}\n`)
     expect(JSON.parse(readFileSync(SNIPPETS, 'utf8'))).toEqual(JSON.parse(JSON.stringify(written())))
+  })
+
+  it('has the library\'s tables beside the cases', () => {
+    const { _library: library } = JSON.parse(readFileSync(SNIPPETS, 'utf8'))
+    expect(Object.keys(library.request_classes).length).toBeGreaterThan(25)
+    expect(library.request_classes['dwd/observation']).toBe('wetterdienst.provider.dwd.observation.DwdObservationRequest')
   })
 
   it('has a case for every operation', () => {
@@ -131,11 +144,10 @@ describe('what a shell reads', () => {
     it(`${name}: curl and the command get the arguments of the query`, () => {
       const expected = paramsOf(request)
       expect(shellArguments(curlOf(request, ORIGIN), 'curl')).toEqual(['--get', urlOf({ ...request, query: {} }, ORIGIN), ...expected.flatMap(({ key, text }) => ['--data-urlencode', `${key}=${text}`])])
-      // the unit of every type is the page's; the command has only those that are not the library's own
-      const library = expected.filter(({ key }) => key !== 'unit_targets').map(({ key, text }) => `--${key.replace(/_/g, '-')}=${text}`)
-      const units = shellArguments(cliOf(request), 'wetterdienst').filter(argument => argument.startsWith('--unit-targets='))
-      expect(shellArguments(cliOf(request), 'wetterdienst').filter(argument => !argument.startsWith('--unit-targets='))).toEqual([request.operation, ...library])
-      expect(units.length).toBeLessThanOrEqual(1)
+      // the page sends every option; the command has those that are not the library's own (the units: only the types that differ)
+      const library = libraryParamsOf(request)
+      expect(shellArguments(cliOf(request), 'wetterdienst')).toEqual([request.operation, ...library.map(({ key, text }) => `--${key.replace(/_/g, '-')}=${text}`)])
+      expect(library.length).toBeLessThanOrEqual(expected.length)
     })
   }
 })
@@ -165,28 +177,33 @@ describe('the extras of the library', () => {
 describe('the Python of the case', () => {
   const python = (name: string) => snippetsOf(CASES.find(entry => entry.name === name)!.request, ORIGIN).python
 
-  it('asks for the stations by id and prints the table', () => {
+  it('imports the request class of the network, as the README does, and asks for the stations by id', () => {
     expect(python('explorer-values')).toBe([
-      'from wetterdienst import Options, Wetterdienst',
+      'from wetterdienst.provider.dwd.observation import DwdObservationRequest',
       '',
-      'request = Wetterdienst.resolve("dwd", "observation")(',
+      'request = DwdObservationRequest(',
       '    parameters=[("daily", "climate_summary", "temperature_air_mean_2m"), ("daily", "climate_summary", "precipitation_amount")],',
       '    start="2020-01-01",',
       '    end="2020-01-31",',
-      '    options=Options(',
-      '        humanize=True,',
-      '        convert_units=True,',
-      '        shape="long",',
-      '        skip_empty=False,',
-      '        skip_threshold=0.95,',
-      '        skip_criteria="min",',
-      '        drop_nulls=True,',
-      '    ),',
       ')',
       'stations = request.filter_by_station_id(station_id=("00011", "05779"))',
       'result = stations.values().all()',
       'print(result.df)',
     ].join('\n'))
+  })
+
+  it('names the options that are not the library\'s own, and imports `Options` only then', () => {
+    const changed = python('explorer-values-a-day-and-no-names')
+    expect(changed).toContain('from wetterdienst import Options\nfrom wetterdienst.provider.dwd.observation import DwdObservationRequest\n')
+    expect(changed).toContain('    options=Options(\n        humanize=False,\n        convert_units=False,\n        unit_targets={"temperature": "degree_fahrenheit", "speed": "knots"},\n        shape="wide",\n        skip_empty=True,\n        skip_threshold=0.5,\n        skip_criteria="mean",\n        drop_nulls=False,\n    ),')
+    expect(python('explorer-values')).not.toContain('Options')
+    // the command leaves out the same: a plain request has no option beside the request's own
+    expect(cliOf(CASES.find(entry => entry.name === 'explorer-values')!.request)).toBe('wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --timestamp=2020-01-01/2020-01-31 \\\n  --stations=00011,05779')
+  })
+
+  it('resolves by name a network it has no class for', () => {
+    expect(snippetsOf({ operation: 'values', query: { provider: 'newprovider', network: 'observation', parameters: 'daily/kl', stations: '1' } }, ORIGIN).python)
+      .toContain('from wetterdienst import Wetterdienst\n\nrequest = Wetterdienst.resolve("newprovider", "observation")(')
   })
 
   it('names the units that are not the library\'s own, and none where all of them are', () => {
@@ -199,9 +216,9 @@ describe('the Python of the case', () => {
 
   it('takes a day or a month as the whole of it, and an estimate for a point', () => {
     expect(python('explorer-values-a-day-and-no-names')).toContain('start="2020-05",\n    end="2020-05",')
-    expect(python('explorer-interpolate')).toContain('result = request.interpolate(latlon=(50.79, 13.79), elevation=700)')
+    expect(python('explorer-interpolate')).toContain('interpolated = request.interpolate(latlon=(50.79, 13.79), elevation=700)')
     expect(python('explorer-interpolate')).toContain('geo_station_distance={"precipitation_amount": 10}')
-    expect(python('explorer-summarize')).toContain('result = request.summarize(latlon=(53.55, 9.99))')
+    expect(python('explorer-summarize')).toContain('summarized = request.summarize(latlon=(53.55, 9.99))')
   })
 
   it('reads the history by station and the design rainfall by point', () => {
@@ -212,10 +229,67 @@ describe('the Python of the case', () => {
 
 // ---- the citation -----------------------------------------------------------------------------------------------------------------------------------------
 
+/** A BibTeX entry read the way BibTeX reads it: a type and a key, then `name = {value}` fields with balanced braces, the value verbatim (no TeX is run) */
+function parseBibtex(entry: string): { type: string, key: string, fields: Record<string, string> } {
+  const head = /^@(\w+)\{([^,\s]+),/.exec(entry)
+  if (!head)
+    throw new Error('no entry')
+  const fields: Record<string, string> = {}
+  let at = head[0].length
+  while (at < entry.length) {
+    const name = /\s*(\w+)\s*=\s*\{/y
+    name.lastIndex = at
+    const found = name.exec(entry)
+    if (!found)
+      break
+    let depth = 1
+    let end = name.lastIndex
+    while (depth > 0 && end < entry.length) {
+      if (entry[end] === '\\') {
+        end += 2
+        continue
+      }
+      depth += entry[end] === '{' ? 1 : entry[end] === '}' ? -1 : 0
+      end++
+    }
+    if (depth !== 0)
+      throw new Error(`the braces of ${found[1]} are not balanced`)
+    fields[found[1]!] = entry.slice(name.lastIndex, end - 1)
+    at = end
+    const comma = /\s*,/y
+    comma.lastIndex = at
+    if (comma.test(entry))
+      at = comma.lastIndex
+  }
+  return { type: head[1]!, key: head[2]!, fields }
+}
+
+/** What TeX makes of the escapes of a text, the way `bibtexEscape` wrote them */
+const unescapeTex = (text: string) => text.replace(/\\textbackslash\{\}/g, '\\').replace(/\\textasciitilde\{\}/g, '~').replace(/\\textasciicircum\{\}/g, '^').replace(/\\([{}&%$#_])/g, '$1')
+
 describe('the BibTeX', () => {
+  it('is an entry that BibTeX reads: balanced braces, the address as it was and the texts as they were, for every case', () => {
+    for (const { name, request } of CASES) {
+      const url = urlOf(request, ORIGIN)
+      const title = `daily/climate_summary: temperature_air_mean_2m, ${name} 100% {x} & #1`
+      const entry = bibtexOf({ author: 'Météo & Co_Ltd', title, version: '0.160.0', retrieved: '2026-12-17', url, licence: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' }, credit: 'Source: Météo' })
+      const parsed = parseBibtex(entry)
+      expect(parsed.type).toBe('misc')
+      // verbatim: what `\\url{}` and biblatex read is the address of the request, with no backslash in it
+      expect(parsed.fields.url, name).toBe(bibtexUrl(url))
+      expect(parsed.fields.url).not.toContain('\\')
+      expect(new URL(parsed.fields.url!).searchParams.toString()).toBe(new URL(url).searchParams.toString())
+      expect(unescapeTex(parsed.fields.title!)).toBe(title)
+      expect(unescapeTex(parsed.fields.author!.slice(1, -1))).toBe('Météo & Co_Ltd')
+      expect(parsed.fields.year).toBe('2026')
+    }
+  })
+
   it('escapes what TeX reads as commands, and writes an address as a style sets it', () => {
     expect(bibtexEscape('temperature_air_mean_2m & 5% #1 $ {x} ~ ^ \\')).toBe('temperature\\_air\\_mean\\_2m \\& 5\\% \\#1 \\$ \\{x\\} \\textasciitilde{} \\textasciicircum{} \\textbackslash{}')
-    expect(bibtexUrl('https://x.test/api/v1/values?a=1&b=%2C#c')).toBe('https://x.test/api/v1/values?a=1\\&b=\\%2C\\#c')
+    // the address is verbatim in the field: `&`, `%` and `#` are not escaped, what a braced field cannot hold is percent-encoded
+    expect(bibtexUrl('https://x.test/api/v1/values?a=1&b=%2C#c')).toBe('https://x.test/api/v1/values?a=1&b=%2C#c')
+    expect(bibtexUrl('https://x.test/a{b}c\\d e"f')).toBe('https://x.test/a%7Bb%7Dc%5Cd%20e%22f')
   })
 
   it('is an entry of the provider, the data, the version, the day, the address and the licence', () => {
@@ -235,7 +309,7 @@ describe('the BibTeX', () => {
       '  howpublished = {Retrieved with wetterdienst 0.160.0},',
       '  year = {2026},',
       '  urldate = {2026-12-17},',
-      '  url = {https://wetterdienst.example.org/api/v1/values?provider=dwd\\&network=observation},',
+      '  url = {https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation},',
       '  note = {Source: Deutscher Wetterdienst. Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/}',
       '}',
     ].join('\n'))

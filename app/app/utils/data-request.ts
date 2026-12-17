@@ -12,6 +12,7 @@
  * nothing of this file is in the first load of a tool.
  */
 
+import { requestClassOf } from './request-classes'
 import { requestUnitTargets } from './unit-targets'
 
 export type DataOperation = 'values' | 'interpolate' | 'summarize' | 'history' | 'kostra'
@@ -56,6 +57,25 @@ const OPTION_KEYS: Record<string, { name: string, kind: Kind }> = {
   use_nearby_station_distance: { name: 'geo_use_nearby_station_distance', kind: 'number' },
   min_gain_of_value_pairs: { name: 'geo_min_gain_of_value_pairs', kind: 'number' },
   num_additional_stations: { name: 'geo_num_additional_stations', kind: 'integer' },
+}
+
+/**
+ * What `Options` is where the option is not given (and the command line is where the flag is not given): the snippets leave these out, so that a plain request is a short one.
+ * `tests/ui/test_app_get_this_data.py` holds the table to `Options()` and to the command's options, so a default that the library changes fails there.
+ */
+export const LIBRARY_OPTION_DEFAULTS: Readonly<Record<string, unknown>> = {
+  humanize: true,
+  convert_units: true,
+  shape: 'long',
+  skip_empty: false,
+  skip_threshold: 0.95,
+  skip_criteria: 'min',
+  drop_nulls: true,
+  geo_station_distance_homogeneous: 40,
+  geo_station_distance_heterogeneous: 20,
+  geo_use_nearby_station_distance: 1,
+  geo_min_gain_of_value_pairs: 0.1,
+  geo_num_additional_stations: 3,
 }
 
 /** The keys of the request itself, and what each is */
@@ -158,13 +178,20 @@ function encodeQuery(text: string): string {
 }
 
 /**
- * The parameters as the library and the command line take them: the page sends the unit of every type (`unit_targets`, 18 of them), and the library's own
- * are those (`tests/model/test_app_unit_target_defaults.py` holds the two lists together), so what the reader did not change is not a line of code; none
- * changed leaves the option out
+ * The parameters as the library and the command line take them: the page sends every option, the unit of every type included (`unit_targets`, 18 of them), and the library's own
+ * are those (`LIBRARY_OPTION_DEFAULTS`; for the units `tests/model/test_app_unit_target_defaults.py` holds the two lists together), so what the reader did not change is not
+ * a line of code; none changed leaves the option out
  */
-function forLibrary(request: DataRequest): Param[] {
+export function libraryParamsOf(request: DataRequest): Param[] {
   const defaults = requestUnitTargets({})
   return paramsOf(request).flatMap((param) => {
+    const option = OPTION_KEYS[param.key]
+    if (option && OPERATIONS[request.operation].options.includes(param.key) && param.key !== 'unit_targets') {
+      // an option at the library's own value is no line of code (a per-parameter distance that holds nothing is none either)
+      const value = typed(param.key, param.text, option.kind)
+      const given = option.kind === 'object' ? Object.keys(value as object).length === 0 : value === LIBRARY_OPTION_DEFAULTS[option.name]
+      return given ? [] : [param]
+    }
     if (param.key !== 'unit_targets')
       return [param]
     const changed = Object.fromEntries(Object.entries(JSON.parse(param.text) as Record<string, string>).filter(([type, unit]) => defaults[type] !== unit))
@@ -245,7 +272,7 @@ interface Typed {
 
 function typedParams(request: DataRequest): Typed {
   const result: Typed = { request: new Map(), options: [] }
-  for (const { key, text } of forLibrary(request)) {
+  for (const { key, text } of libraryParamsOf(request)) {
     const option = OPTION_KEYS[key]
     if (option && OPERATIONS[request.operation].options.includes(key))
       result.options.push([option.name, typed(key, text, option.kind)])
@@ -271,7 +298,7 @@ export function curlOf(request: DataRequest, origin: string): string {
 /** The command of the command line for the request: its options are the keys of the query, in kebab case, one to a line */
 export function cliOf(request: DataRequest): string {
   const lines = [`wetterdienst ${request.operation}`]
-  for (const { key, text } of forLibrary(request))
+  for (const { key, text } of libraryParamsOf(request))
     lines.push(`  ${`--${key.replace(/_/g, '-')}=`}${shellQuote(text)}`)
   return lines.join(' \\\n')
 }
@@ -339,9 +366,16 @@ export function pythonOf(request: DataRequest): string {
   if (optionsCall)
     requestArguments.push(`options=${optionsCall}`)
 
-  const imports = `from wetterdienst import ${optionsCall ? 'Options, ' : ''}Wetterdienst`
-  const resolve = `Wetterdienst.resolve(${pythonString(String(given.get('provider')))}, ${pythonString(String(given.get('network')))})`
-  const lines = [imports, '', `request = ${resolve}(\n${requestArguments.map(argument => `    ${argument.split('\n').join('\n    ')},`).join('\n')}\n)`]
+  // the request class is imported from its package, as the README and the docs do; a network this app does not know yet is resolved by name, as the library does
+  const provider = String(given.get('provider'))
+  const network = String(given.get('network'))
+  const known = requestClassOf(provider, network)
+  const imports = [
+    ...(optionsCall ? ['from wetterdienst import Options'] : []),
+    ...(known ? [`from ${known.module} import ${known.name}`] : ['from wetterdienst import Wetterdienst']),
+  ]
+  const construct = known ? known.name : `Wetterdienst.resolve(${pythonString(provider)}, ${pythonString(network)})`
+  const lines = [...imports, '', `request = ${construct}(\n${requestArguments.map(argument => `    ${argument.split('\n').join('\n    ')},`).join('\n')}\n)`]
 
   if (request.operation === 'values' || request.operation === 'history') {
     const ids = (given.get('stations') as string[] | undefined) ?? []
@@ -356,13 +390,14 @@ export function pythonOf(request: DataRequest): string {
     return lines.join('\n')
   }
 
-  // an estimate for a point, or for the place of a station
+  // an estimate for a point, or for the place of a station, named as the README names them
+  const estimated = request.operation === 'interpolate' ? 'interpolated' : 'summarized'
   const elevation = given.has('elevation') ? `, elevation=${pythonValue(given.get('elevation'))}` : ''
   if (given.has('station'))
-    lines.push(`result = request.${request.operation}_by_station_id(station_id=${pythonString(given.get('station') as string)}${elevation})`)
+    lines.push(`${estimated} = request.${request.operation}_by_station_id(station_id=${pythonString(given.get('station') as string)}${elevation})`)
   else
-    lines.push(`result = request.${request.operation}(latlon=(${pythonValue(given.get('latitude'))}, ${pythonValue(given.get('longitude'))})${elevation})`)
-  lines.push('print(result.df)')
+    lines.push(`${estimated} = request.${request.operation}(latlon=(${pythonValue(given.get('latitude'))}, ${pythonValue(given.get('longitude'))})${elevation})`)
+  lines.push(`print(${estimated}.df)`)
   return lines.join('\n')
 }
 

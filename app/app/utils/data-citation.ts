@@ -38,9 +38,12 @@ export function bibtexEscape(text: string): string {
   })[character]!)
 }
 
-/** An address in the `url` field: `%`, `#` and `&` are written with a backslash, as a bibliography style that sets it with `\url` reads it */
+/**
+ * An address in the `url` field, as it is: BibTeX and biblatex read the field verbatim (`\url{}` of the styles is verbatim as well), so `&`, `%` and `#` are not escaped, since the
+ * backslash would stay in the address. What a field in braces cannot hold, braces and the backslash (and a space or a quote, which end an address), is percent-encoded.
+ */
 export function bibtexUrl(url: string): string {
-  return url.replace(/[%#&]/g, '\\$&')
+  return url.replace(/[{}\\\s"]/g, character => `%${character.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
 }
 
 /** Letters and digits of a text, lower case, without the marks of an accent (`Météo` is `meteo`), as many words of it as `words` */

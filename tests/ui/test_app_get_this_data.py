@@ -19,6 +19,7 @@ from __future__ import annotations
 import dataclasses
 import inspect
 import json
+import os
 import shlex
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ from unittest import mock
 
 import pytest
 
+from wetterdienst import Options, Wetterdienst
 from wetterdienst.model.history import TimeseriesHistory
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.result import (
@@ -43,9 +45,12 @@ from wetterdienst.util.datetime import parse_date_window, timestamp_parts
 UNIT_DEFAULTS = json.loads(
     (Path(__file__).parents[2] / "app" / "tests" / "unit" / "unit-target-defaults.json").read_text()
 )
-SNIPPETS = json.loads(
+_FILE = json.loads(
     (Path(__file__).parents[2] / "app" / "tests" / "fixtures" / "data-request-snippets.json").read_text()
 )
+LIBRARY = _FILE.pop("_library")
+SNIPPETS = _FILE
+
 
 # : the option of the library each key of the REST query is, the one table of the app (`OPTION_KEYS`) written again,
 # so that a wrong entry of it fails here
@@ -121,6 +126,28 @@ def _run(code: str, operation: str) -> dict[str, Any]:
         compiled = compile(code, f"<snippet {operation}>", "exec")
         exec(compiled, {"__name__": "__snippet__"})  # noqa: S102
     return seen
+
+
+def test_the_request_classes_are_the_registry() -> None:
+    """Hold the app's table of request classes to the registry, both ways: a new network without an entry fails here."""
+    registry = {
+        f"{provider}/{network}": path
+        for provider, networks in Wetterdienst.registry.items()
+        for network, path in networks.items()
+        if (provider, network) not in Wetterdienst.standalone
+    }
+    assert LIBRARY["request_classes"] == registry
+
+
+def test_the_defaults_the_snippets_leave_out_are_the_options_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hold the options the snippets leave out to `Options()`, without an environment that changes them."""
+    for name in [name for name in os.environ if name.startswith("WD_TS_")]:
+        monkeypatch.delenv(name)
+    options = Options()
+    for name, value in LIBRARY["option_defaults"].items():
+        assert getattr(options, name) == value, name
+    # the options of the app that are the library's `Options`, with no default left out that is not written down
+    assert not set(LIBRARY["option_defaults"]) - set(Options.model_fields)
 
 
 def test_what_the_snippets_call_on_a_result_is_there() -> None:
@@ -213,6 +240,14 @@ def test_command_is_a_command_of_the_command_line(name: str) -> None:
     context = command.make_context(tokens[1], tokens[2:], resilient_parsing=False)
     for key, value in query.items():
         if key in {"with_metadata", "unit_targets"}:
+            continue
+        # an option the command leaves out is the library's own default (the command takes it as none or the same)
+        if (
+            key in OPTION_OF_KEY
+            and OPTION_OF_KEY[key] in LIBRARY["option_defaults"]
+            and _typed(key, value) == LIBRARY["option_defaults"][OPTION_OF_KEY[key]]
+        ):
+            assert context.params[key] in {None, LIBRARY["option_defaults"][OPTION_OF_KEY[key]]}, key
             continue
         # the option of the design rainfall's `version` is held as `kostra_version`
         assert _same(
