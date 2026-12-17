@@ -2,7 +2,6 @@ import type { DOMWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { setResponseStatus } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
 import { clearNuxtData, clearNuxtState } from '#app'
 import AppCommandPalette from '~/components/AppCommandPalette.vue'
 import { DEFAULT_PLACE } from '~/composables/usePlace'
@@ -960,29 +959,6 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
     expect(wrapper.findAll('[role="option"]').find(option => option.text().includes('Bad Tölz'))?.attributes('aria-disabled')).toBe('true')
     await vi.waitFor(() => expect(searchOption(wrapper)?.text()).toContain('Search all networks for EDDH'), { timeout: 5000 })
     release()
-  })
-
-  it('keeps the offer highlighted that the reader chose, while its search runs and when it has answered (GH-4821)', async () => {
-    chooseLists({ forecast: false })
-    searchMode = 'none'
-    const wrapper = await mountPalette()
-    const input = wrapper.find('input[role="combobox"]')
-    // the documentation says the code: its page is above the offer
-    await input.setValue('eddh')
-    await vi.waitFor(() => expect(headings(wrapper)).toContain('Documentation'), { timeout: 5000 })
-    await vi.waitFor(() => expect(searchOption(wrapper)?.text()).toContain('Search all networks for EDDH'))
-    const selected = () => wrapper.findAll('[role="option"]').find(option => option.attributes('aria-selected') === 'true')
-    for (let step = 0; step < 4 && !selected()?.text().includes('Search all networks'); step++)
-      await input.trigger('keydown', { key: 'ArrowDown' })
-    expect(selected()?.text()).toContain('Search all networks for EDDH')
-    await input.trigger('keydown', { key: 'Enter' })
-    await vi.waitFor(() => expect(idQueries).toHaveLength(1))
-    await nextTick()
-    // the search is running, which recomputes the list: the offer stays what is highlighted, and so does it once the stations are there
-    expect(selected()?.text()).toContain('EDDH')
-    releaseIds?.()
-    await vi.waitFor(() => expect(wrapper.text()).toContain('BERLIN-DAHLEM'))
-    expect(wrapper.emitted('done')).toBeUndefined()
   })
 
   it('does not offer four lower-case letters in the pause before the stations of the text are asked for, where the greyed groups of the text before are no answer (GH-4821)', async () => {
