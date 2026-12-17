@@ -159,11 +159,15 @@ const failure = ref('')
 const answers = new Map<string, CompareRecords>()
 let generation = 0
 
-const requestKey = computed(() => asked.value && period.value ? `${[...asked.value].sort().join(',')}|${period.value.from}/${period.value.to}` : null)
+/** The years of the fields once they have rested: each step of a spinner is a valid period, and each is a request of two stations' seven parameters */
+const askedPeriod = refDebounced(period, 400)
+const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...asked.value].sort().join(',')}|${askedPeriod.value.from}/${askedPeriod.value.to}` : null)
+/** The years the records in hand were read for: the roll-up is made over them, not over what the fields say now */
+const loadedPeriod = ref<{ from: number, to: number } | null>(null)
 
 async function load() {
   const ids = asked.value
-  const years = period.value
+  const years = askedPeriod.value
   const key = requestKey.value
   const mine = ++generation
   if (!ids || !years || !key) {
@@ -174,6 +178,7 @@ async function load() {
   const kept = answers.get(key)
   if (kept) {
     records.value = kept
+    loadedPeriod.value = years
     status.value = 'done'
     return
   }
@@ -187,6 +192,7 @@ async function load() {
     if (!read.notRead.length && !hasOutage(read))
       answers.set(key, read)
     records.value = read
+    loadedPeriod.value = years
     status.value = 'done'
   }
   catch (error) {
@@ -239,7 +245,7 @@ const complete = computed(() => status.value === 'done' && !!facts.value && !!re
 
 const context = computed(() => {
   const read = records.value
-  const years = period.value
+  const years = loadedPeriod.value
   const sidesFacts = facts.value
   if (!complete.value || !read || !years || !sidesFacts)
     return null

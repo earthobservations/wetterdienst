@@ -15,7 +15,7 @@ export type CompareFetch = <T>(url: string, options?: { query?: Record<string, s
 
 const DWD = { provider: 'dwd', network: 'observation' } as const
 
-/** The stations the page offers: those of the list of the monthly indices (see `STATION_LIST_PARAMETERS`), which all have the monthly climate summary too */
+/** The stations the page offers: those of the list of the monthly climate summary (see `STATION_LIST_PARAMETERS`) */
 export async function fetchCompareStations(fetch: CompareFetch): Promise<Station[]> {
   const answer = await fetch<StationsResponse>('/api/stations', { query: { ...DWD, parameters: STATION_LIST_PARAMETERS, all: 'true' } })
   return answer.stations ?? []

@@ -461,7 +461,7 @@ const modeOptions = computed(() => [
 
 /**
  * The stations to open in Compare: two to four chosen stations of DWD's observations with the climate summary (the comparison takes the first two),
- * none otherwise: a station of another dataset may not be one that has monthly values
+ * none otherwise (the comparison says where a station has no monthly values)
  */
 const compareStationIds = computed(() => {
   const picked = stationSelectionState.value

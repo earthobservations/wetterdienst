@@ -313,7 +313,7 @@
       "radar": "Radar opadów DWD nad Niemcami jako pętla z ostatnich dwóch godzin z prognozą na kolejne dwie i komórkami burzowymi na wierzchu.",
       "kostra": "Opad miarodajny (KOSTRA) DWD dla dowolnego punktu w Niemczech: ile deszczu spada w ciągu od 5 minut do 7 dni i jak często, w tabeli i na krzywych, w mm lub l/(s·ha).",
       "query": "SQL na danych pogodowych wielu dostawców: nazwij w zapytaniu stacje, parametry i daty, a zapytanie wykona się w twojej przeglądarce na wierszach, które wyśle serwer.",
-      "compare": "Porównaj obok siebie dwie stacje lub miejsca niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni mroźne i letnie z lat, które mają obie."
+      "compare": "Porównaj obok siebie dwie stacje lub miejsca niemieckiej służby meteorologicznej: temperatura, opady, usłonecznienie, dni przymrozkowe i letnie z lat, które mają obie."
     }
   },
   "values": {
@@ -1965,6 +1965,7 @@
     "emptyTitle": "Wybierz dwie strony",
     "empty": "Wybierz stację lub miejsce dla strony A i dla strony B, aby zobaczyć je obok siebie.",
     "needSecond": "Wybierz też stronę {letter}.",
+    "noStationAtAll": "Nie znaleziono stacji z wartościami miesięcznymi w pobliżu miejsca {place}.",
     "stationsFailed": "Nie udało się wczytać stacji z wartościami miesięcznymi.",
     "unknownStation": "Stacji {id} nie ma na liście stacji DWD z wartościami miesięcznymi i nie można jej tu porównać.",
     "noStationNear": "Żadna stacja z wartościami miesięcznymi nie leży w promieniu {reach} km od miejsca {place}. Najbliższa, {station}, jest oddalona o {distance}: wybierz ją poniżej lub inne miejsce.",

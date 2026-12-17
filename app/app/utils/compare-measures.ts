@@ -46,8 +46,7 @@ export function measureOfSeries(series: { dataset: string, parameter: string }):
 }
 
 /**
- * The stations the page offers: the list of the monthly climate indices, whose every station has the climate summary as well (the 37 stations that
- * have only the summary are left out). A station of the list may still lack a measure over the years asked for (one that never measured the sunshine):
- * its row then has no figure, and the page says so.
+ * The stations the page offers: those of the monthly climate summary. A station of it may lack a measure over the years asked for (one that never measured the
+ * sunshine, one without the monthly climate indices, which about 30 stations are): its row then has no figure, and the page says so.
  */
-export const STATION_LIST_PARAMETERS = 'monthly/climate_indices'
+export const STATION_LIST_PARAMETERS = 'monthly/climate_summary'

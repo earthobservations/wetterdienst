@@ -1965,6 +1965,7 @@
     "emptyTitle": "Vælg to sider",
     "empty": "Vælg en station eller et sted til side A og til side B for at se dem side om side.",
     "needSecond": "Vælg også side {letter}.",
+    "noStationAtAll": "Der blev ikke fundet nogen station med månedsværdier nær {place}.",
     "stationsFailed": "Stationerne med månedsværdier kunne ikke indlæses.",
     "unknownStation": "Station {id} er ikke på listen over DWD's stationer med månedsværdier og kan ikke sammenlignes her.",
     "noStationNear": "Ingen station med månedsværdier ligger inden for {reach} km af {place}. Den nærmeste, {station}, ligger {distance} væk: vælg den nedenfor eller et andet sted.",

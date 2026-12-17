@@ -109,8 +109,8 @@ describe('the page with no side', () => {
     expect(asked).toHaveLength(1)
     await useRouter().push('/compare?side=dwd/observation/00433&side=dwd/observation/01975&period=1981/2010')
     await shown(wrapper)
-    expect(byId(wrapper, 'compare-honesty').text()).toContain('A: Berlin-Tempelhof (station 00433)')
-    expect(asked.at(-1)!.timestamp).toBe('1981/2010')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-honesty').text()).toContain('A: Berlin-Tempelhof (station 00433)'))
+    await vi.waitFor(() => expect(asked.at(-1)!.timestamp).toBe('1981/2010'))
   })
 
   it('says that a station of the link has no monthly values, beside its side', async () => {
@@ -152,6 +152,30 @@ describe('a place', () => {
     expect(zugspitze).not.toBeCloseTo(munich, 0)
     expect(place.find('[role="status"]').text()).toBe(`Bad Tölz: station Zugspitze (05792), ${formatDistance(zugspitze, 'en')} away.`)
     expect(byId(wrapper, 'compare-honesty').text()).toContain(`B: Bad Tölz, represented by the station Zugspitze (05792), ${formatDistance(zugspitze, 'en')} away`)
+  })
+})
+
+describe('a place and its station', () => {
+  it('names the station in use where the reader chose it beyond the reach of 50 km, not the reach as the reason there is none', async () => {
+    // Salzburg is about 100 km from München-Stadt and farther from every other station of the list
+    const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/03379&placeName=&placeName=Salzburg&placeAt=&placeAt=47.8,13.04')
+    await shown(wrapper)
+    const status = byId(wrapper, 'compare-place-b').find('[role="status"]').text()
+    expect(status).toMatch(/^Salzburg: station München-Stadt \(03379\), 1\d\d km away\.$/)
+  })
+
+  it('names no station for a place whose station of the link is not in the list: the page says so beside the side', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/99999&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-unknown-b').exists()).toBe(true))
+    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toBe('')
+  })
+
+  it('says that the list of stations could not be loaded, not that no station is near, where a place is chosen while it is down', async () => {
+    stationsStatus = 500
+    const wrapper = await mountCompare('?side=dwd/observation/01975')
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').exists()).toBe(true))
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toBe('The stations with monthly values could not be loaded.'))
   })
 })
 
@@ -320,6 +344,16 @@ describe('a failure', () => {
 })
 
 describe('the years', () => {
+  it('are asked for once they have rested: each step of a spinner is a valid period and none is a request', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    for (const year of ['1990', '1985', '1981'])
+      await byId(wrapper, 'compare-first-year').setValue(year)
+    await vi.waitFor(() => expect(asked.at(-1)!.timestamp).toBe('1981/2020'))
+    // the roll-up is over the years that were read, never over the fields' while they are on their way
+    expect(asked).toHaveLength(2)
+  })
+
   it('are asked for as chosen, and no request is made for a period that is too short', async () => {
     const wrapper = await mountCompare(`${MUNICH_HAMBURG}&period=1981/2010`)
     await shown(wrapper)

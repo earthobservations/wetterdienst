@@ -1965,6 +1965,7 @@
     "emptyTitle": "Wiel zwou Säiten",
     "empty": "Wiel eng Statioun oder een Uert fir d'Säit A a fir d'Säit B, fir se niewenteneen ze gesinn.",
     "needSecond": "Wiel och d'Säit {letter}.",
+    "noStationAtAll": "Bei {place} gouf keng Statioun mat Monatswäerter fonnt.",
     "stationsFailed": "D'Statioune mat Monatswäerter konnten net geluede ginn.",
     "unknownStation": "D'Statioun {id} steet net op der Lëscht vun den DWD-Statioune mat Monatswäerter a kann hei net verglach ginn.",
     "noStationNear": "Keng Statioun mat Monatswäerter läit bannent {reach} km ëm {place}. Déi nootst, {station}, ass {distance} ewech: Wiel se ënnen oder een aneren Uert.",

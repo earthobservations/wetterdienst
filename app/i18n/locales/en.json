@@ -2066,6 +2066,7 @@
       "yearSum": "total of the year",
       "monthMean": "mean of the month",
       "monthSum": "total of the month"
-    }
+    },
+    "noStationAtAll": "No station with monthly values was found near {place}."
   }
 }

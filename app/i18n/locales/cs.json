@@ -1965,6 +1965,7 @@
     "emptyTitle": "Vyber dvě strany",
     "empty": "Vyber stanici nebo místo pro stranu A a pro stranu B, abys je viděl vedle sebe.",
     "needSecond": "Vyber i stranu {letter}.",
+    "noStationAtAll": "V okolí místa {place} nebyla nalezena žádná stanice s měsíčními hodnotami.",
     "stationsFailed": "Stanice s měsíčními hodnotami se nepodařilo načíst.",
     "unknownStation": "Stanice {id} není v seznamu stanic DWD s měsíčními hodnotami a nelze ji zde porovnat.",
     "noStationNear": "Žádná stanice s měsíčními hodnotami není do {reach} km od místa {place}. Nejbližší, {station}, je {distance} daleko: vyber ji níže nebo jiné místo.",

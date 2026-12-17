@@ -1965,6 +1965,7 @@
     "emptyTitle": "Elige dos lados",
     "empty": "Elige una estación o un lugar para el lado A y para el lado B para verlos lado a lado.",
     "needSecond": "Elige también el lado {letter}.",
+    "noStationAtAll": "No se encontró ninguna estación con valores mensuales cerca de {place}.",
     "stationsFailed": "No se pudieron cargar las estaciones con valores mensuales.",
     "unknownStation": "La estación {id} no está en la lista de estaciones del DWD con valores mensuales y no se puede comparar aquí.",
     "noStationNear": "Ninguna estación con valores mensuales está a menos de {reach} km de {place}. La más cercana, {station}, está a {distance}: elígela abajo o elige otro lugar.",

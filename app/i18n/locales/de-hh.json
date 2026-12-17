@@ -1965,6 +1965,7 @@
     "emptyTitle": "Söök twee Sieden ut",
     "empty": "Söök en Station oder en Oort för Siet A un för Siet B ut, dat du se blangenanner sühst.",
     "needSecond": "Söök ok Siet {letter} ut.",
+    "noStationAtAll": "Bi {place} is keen Station mit Maandweerten funnen worrn.",
     "stationsFailed": "De Stationen mit Maandweerten leten sik nich laden.",
     "unknownStation": "Station {id} steiht nich in de List vun de DWD-Stationen mit Maandweerten un lett sik hier nich vergliken.",
     "noStationNear": "Keen Station mit Maandweerten liggt binnen {reach} km vun {place}. De neegste, {station}, is {distance} weg: Söök se ünnen ut oder en annern Oort.",

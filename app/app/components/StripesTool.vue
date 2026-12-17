@@ -649,7 +649,7 @@ watch([
               :fallback="source === 'ghcn' ? t('stripes.plotSourceGhcn') : t('stripes.plotSource')"
               class="mt-3" data-testid="stripes-table-credit"
             />
-            <!-- the stations of the temperature stripes are those of the climate summary, which have monthly values to compare (GH-4826); those of the precipitation are not all in the comparison's list -->
+            <!-- the stations of the temperature stripes are those of the climate summary, most of which have monthly values to compare (GH-4826): the page says where one has none -->
             <UButton
               v-if="hasPlot && !plotFailed && source === 'dwd' && kind === 'temperature' && lastFetchedData"
               :to="localePath(comparePath([lastFetchedData.series.station.station_id]))"

@@ -54,13 +54,21 @@ const stationDistance = computed(() => {
 const summary = computed(() => {
   if (!props.place)
     return ''
+  // a station the link names that is not in the list is the page's to say (`unknown`): no other station is named for the side
+  if (props.unknown)
+    return ''
   if (!nearest.value) {
-    // the stations are on their way: the place gets its station when they are in
-    return props.loading ? t('compare.stationsPending') : t('place.noneAtAll', { place: props.place.name })
+    // the stations are on their way, or could not be loaded: the place gets its station when they are in
+    if (props.failed)
+      return t('compare.stationsFailed')
+    return props.loading ? t('compare.stationsPending') : t('compare.noStationAtAll', { place: props.place.name })
   }
+  // the station in use is named whatever the reach: a reader who chose the nearest one beyond it has chosen it
+  if (props.station)
+    return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value) })
   if (!closest.value)
     return t('compare.noStationNear', { reach: PLACE_REACH_KM, place: props.place.name, station: stationShortLabel(nearest.value.station), distance: distance(nearest.value.distanceKm) })
-  return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(props.station ?? closest.value.station), distance: distance(stationDistance.value) })
+  return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(closest.value.station), distance: distance(closest.value.distanceKm) })
 })
 
 function onPicked(picked: Station[]) {
