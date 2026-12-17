@@ -36,8 +36,10 @@ describe('the forecast', () => {
       .toEqual({ kind: 'forecast', path: '/meteogram.svg?station=10147&hours=72&panels=temp%2Cwind&language=de' })
   })
 
-  it('leaves out English, which is the route\'s language, and hours and panels the route would refuse', () => {
-    expect(shareImage('forecast', { station: '10147', horizon: '5', panels: 'snow' }, 'en')?.path).toBe('/meteogram.svg?station=10147')
+  it('leaves out English, which is the route\'s language, and hours the route would refuse', () => {
+    expect(shareImage('forecast', { station: '10147', horizon: '5' }, 'en')?.path).toBe('/meteogram.svg?station=10147')
+    // the snow alone is no panel the picture has: none, not the five that are switched off
+    expect(shareImage('forecast', { station: '10147', panels: 'snow' }, 'en')).toBeNull()
     expect(shareImage('forecast', { station: '10147', horizon: '400' }, 'en')?.path).toBe('/meteogram.svg?station=10147')
     expect(shareImage('forecast', { station: '10147', horizon: '48.5' }, 'en')?.path).toBe('/meteogram.svg?station=10147')
   })

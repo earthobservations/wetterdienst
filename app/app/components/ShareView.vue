@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import { h } from 'vue'
 import { SHARE_IMAGE_TOOLS, shareImage } from '~/utils/share'
 
 // The Share control of a tool (GH-4786), in the head of the page beside "About" (`PageHeader`, the one place every tool has): it hands on the view as it is
@@ -46,8 +47,14 @@ async function copy(text: string, what: 'link' | 'image') {
   }
   catch {
     // no clipboard (a page that is not a secure context, a refusal): the address is shown, so that it can be copied by hand
-    // the toast stays until it is closed and its text can be selected: it is the only place the address (a picture's, or a link with the position) is
-    toast.add({ title: t(what === 'link' ? 'share.linkNotCopied' : 'share.imageNotCopied'), description: text, color: 'error', duration: 0, ui: { description: 'select-text break-all' } })
+    // the toast stays until it is closed, and the address in it can be selected with the mouse: a drag along it is not the toast's swipe, which would close it (the
+    // toast is the only place the address, a picture's or a link with the position, is)
+    toast.add({
+      title: t(what === 'link' ? 'share.linkNotCopied' : 'share.imageNotCopied'),
+      description: h('span', { class: 'select-text break-all', onPointerdown: (event: Event) => event.stopPropagation() }, text),
+      color: 'error',
+      duration: 0,
+    })
     return
   }
   const position = what === 'link' && addition.value?.ownPosition?.()

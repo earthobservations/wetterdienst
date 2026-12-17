@@ -51,12 +51,15 @@ function forecastImage(query: Query, language: string): ShareImage | null {
   const hours = Number.isInteger(horizon) && horizon >= MIN_HOURS && horizon <= MAX_HOURS ? String(horizon) : ''
   const named = text(query, 'panels').split(',').filter(Boolean)
   const panels = FORECAST_IMAGE_PANELS.filter(panel => named.includes(panel))
+  // panels named and none of them the picture can draw (the snow alone): the picture would show the ones the reader switched off
+  if (named.length && !panels.length)
+    return null
   return {
     kind: 'forecast',
     path: addressOf('/meteogram.svg', [
       ['station', station],
       ['hours', hours],
-      ['panels', panels.length && named.length ? panels.join(',') : ''],
+      ['panels', panels.join(',')],
       ['language', language === 'en' ? '' : language],
     ]),
   }

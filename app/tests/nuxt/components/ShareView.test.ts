@@ -72,7 +72,14 @@ describe('a tool with no picture', () => {
     clipboardFails = true
     const wrapper = await mountShare('/explorer?stations=00011')
     await wrapper.get('[data-testid="share-button"]').trigger('click')
-    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith({ title: 'The link could not be copied', description: `${origin()}/explorer?stations=00011`, color: 'error', duration: 0, ui: { description: 'select-text break-all' } }))
+    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: 'The link could not be copied', color: 'error', duration: 0 })))
+    // the address is a text that can be selected, and a press on it is not the toast's swipe
+    const description = toastAdd.mock.calls[0]![0].description
+    expect(description.children).toBe(`${origin()}/explorer?stations=00011`)
+    expect(description.props.class).toContain('select-text')
+    const stop = vi.fn()
+    description.props.onPointerdown({ stopPropagation: stop })
+    expect(stop).toHaveBeenCalled()
   })
 
   it('is the icon alone, named, beside the ⓘ of a phone', async () => {

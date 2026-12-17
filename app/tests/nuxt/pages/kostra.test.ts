@@ -454,13 +454,8 @@ describe('the link to the point', () => {
     const wrapper = await mountKostra(`?lat=${ZINNWALD.lat}&lon=${ZINNWALD.lon}`)
     await shown(wrapper)
     await byId(wrapper, 'share-button').trigger('click')
-    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith({
-      title: 'The link could not be copied',
-      description: `${window.location.origin}/kostra?lat=50.7313&lon=13.7516`,
-      color: 'error',
-      duration: 0,
-      ui: { description: 'select-text break-all' },
-    }))
+    await vi.waitFor(() => expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: 'The link could not be copied', color: 'error', duration: 0 })))
+    expect(toastAdd.mock.calls[0]![0].description.children).toBe(`${window.location.origin}/kostra?lat=50.7313&lon=13.7516`)
   })
 })
 
