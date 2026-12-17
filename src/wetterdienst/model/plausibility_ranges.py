@@ -234,6 +234,8 @@ PARAMETER_RANGES: dict[str, Range] = {
     "precipitation_amount_max_30min": Bounds(0.0, 350.0),  # inside the 60 minutes
     "precipitation_amount_since_last_routine_report": Bounds(0.0, 1_850.0),
     "precipitation_amount_multiday": Bounds(0.0, 30_000.0),
+    # the total of the water year, the 12 months from 1 October: the record of 12 months, 26,470 mm (W, Cherrapunji)
+    "precipitation_amount_water_year": Bounds(0.0, 30_000.0),
     "precipitation_amount_normal": Bounds(0.0, 10_000.0),  # a month
     "precipitation_amount_day": {"daily": Bounds(0.0, 1_150.0), "*": Bounds(0.0, 10_000.0)},  # the 12 hours of a day
     "precipitation_amount_night": {"daily": Bounds(0.0, 1_150.0), "*": Bounds(0.0, 10_000.0)},
