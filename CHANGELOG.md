@@ -30,8 +30,8 @@ Types of changes:
   infinite one does, in place of a plain `ValueError`: it is a `ValueError` still, so a caller
   that catches that is unaffected, one that tests the exact type is not. A heterogeneous radius of
   infinity at a resolution whose factor is 0 (or an option of 0 and a factor of infinity) is 0
-  and no longer `NaN`, which was read as unbounded, so `no-station-within-distance` says what
-  reaches a station (GH-4809)
+  and no longer `NaN`, which was read as unbounded: the answer is empty with
+  `no-station-within-distance`, where it was made from stations at any distance (GH-4809)
 - `interpolate` and `summarize` told nothing of a parameter they do not estimate
   (`precipitation_form`, a count of days, a phenology date, a river's stage ...): it was left out,
   and an answer of such parameters alone was an empty 200 with no warning. One
