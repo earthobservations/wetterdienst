@@ -2,8 +2,8 @@
 # Distributed under the MIT License. See LICENSE for more info.
 """Which parameters a `summarize` covers, which is more than an `interpolate` does (GH-4812).
 
-A summary takes the nearest station's value and blends nothing, so it answers a category, a count, a date and a
-direction, which have no value between two stations. The table says it per name (`CanonicalParameter.summary`, the
+A summary takes the nearest station's value and blends nothing, so it answers a category, a count and a date,
+which have no value between two stations. The table says it per name (`CanonicalParameter.summary`, the
 class of the quantity's decorrelation, which sets the radius). A name an interpolation leaves out is either answered
 by a summary, for a kind of reason named here, or is left out of it for another, named here as well: every name must
 fall under one of the two, so a parameter that is added is decided when it is added, not by accident.
@@ -38,11 +38,6 @@ SUMMARIZED = (
         r"^count_(days|hours)_(?!valid_|in_month|multiday_)",
         "homogeneous",
     ),
-    (
-        "a direction, which a blend cannot give and a single value has no trouble with",
-        r"^wind_direction",
-        "homogeneous",
-    ),
     ("the day of a phenological phase, DWD's Jultag as it is given", r"^phenology_", "homogeneous"),
     (
         "the highest UV index of the day and the code of the soil's state",
@@ -62,6 +57,10 @@ LEFT_OUT = (
     (
         "an event the source records only where it happened, so that a null is none and no gap",
         r"^(weather_type_|count_days_multiday_)",
+    ),
+    (
+        "a direction, which a provider nulls in a calm, so that a summary takes the next station's bearing",
+        r"^wind_direction",
     ),
     ("a class given for regions that have no position, which no station is nearest to", r"^pollen_load_"),
     ("a road station's condition", r"^(road_surface_condition|water_film_thickness)"),
@@ -122,10 +121,10 @@ def test_a_name_neither_estimate_covers_is_left_out_for_a_reason_named_here(para
     assert not _reasons_for_inclusion(name), f"{name} is of a kind a summary answers, and is left out"
 
 
-def test_the_directions_and_the_dates_a_blend_cannot_give_are_summarized() -> None:
-    """350 and 10 degrees blend to south, so no interpolation: the nearest direction has no such trouble."""
+def test_the_dates_and_categories_a_blend_cannot_give_are_summarized_and_the_directions_are_not() -> None:
+    """A direction blends to south, so no interpolation; a calm is a null, so no summary: it takes another's."""
     assert "wind_direction_mean" not in INTERPOLATABLE_PARAMETERS
-    assert "wind_direction_mean" in SUMMARIZABLE_PARAMETERS
+    assert "wind_direction_mean" not in SUMMARIZABLE_PARAMETERS
     assert "phenology_flowering_beginning" in SUMMARIZABLE_PARAMETERS
     assert "precipitation_form" in SUMMARIZABLE_PARAMETERS
     # a direction of water is a current, tied to one river: no summary either
@@ -147,6 +146,6 @@ def test_the_radius_of_a_summarized_name_follows_the_class_of_the_table() -> Non
     for name in ("precipitation_form", "weather", "count_weather_type_fog"):
         assert PARAMETERS[name].correlation == "heterogeneous"
         assert options.geo_station_distance_for(name, "hourly") == 20.0
-    for name in ("wind_direction_mean", "phenology_flowering_beginning", "count_days_frost"):
+    for name in ("phenology_flowering_beginning", "count_days_frost", "uv_index_max"):
         assert PARAMETERS[name].correlation == "homogeneous"
         assert options.geo_station_distance_for(name, "hourly") == 40.0

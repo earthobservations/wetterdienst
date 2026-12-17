@@ -87,8 +87,6 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 # - a date of phenology (``phenology_*``) is the station's DWD ``Jultag`` as it is given, with the caveats of
 #   ``docs/data/provider/dwd/phenology/index.md``; nothing is converted or rounded to a day of the year. A summary has
 #   no elevation correction for it (``lapse_rate`` is unset), as for every quantity that does not fall with height.
-# - a direction (``wind_direction*``) is the nearest station's direction: a blend of 350 and 10 degrees gives south and
-#   is why interpolation refuses it, a single value has no such problem.
 # - the highest UV index of the day, likewise.
 #
 # What a summary leaves out is a value that says nothing about the point when it is taken from another place, however
@@ -104,6 +102,9 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 #   ``thawing_thickness_*``), and an event that a source records only where it happened (``weather_type_*``, the
 #   ``count_days_multiday_*`` of NOAA GHCN, which has no row for a day without it): a null is "none here", which a
 #   summary reads as "no value, take the next station's" and answers with a station that had one.
+# - a wind direction (``wind_direction*``): a blend of 350 and 10 degrees gives south, which is why interpolation
+#   refuses it, but a provider nulls the direction of a calm (DWD's 990, `raw:0` and the like), "no direction here",
+#   which a summary reads as "no value, take the next station's" and answers with a bearing from a station further out.
 # - a quantity no network can answer: the pollen classes (``pollen_load_*``) are given for regions that have no
 #   position, so a summary has no station nearest to a point.
 # - a value computed from the station's position (``sun_zenith_angle``, ``true_local_time_offset``) or kept for the
@@ -4468,56 +4469,48 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "angle",
         "Direction the wind is blowing from, clockwise from true north, where the source states no statistic "
         "or a reading at one moment; the stated mean is `wind_direction_mean`.",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_gust_max",
         "angle",
         "Direction the strongest gust of the period blew from.",
         aggregation="at_max",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_gust_max_1mile",
         "angle",
         "Direction of the strongest gust measured over a one-mile passage of air.",
         aggregation="at_max",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_gust_max_1min",
         "angle",
         "Direction of the strongest gust averaged over one minute.",
         aggregation="at_max",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_gust_max_2min",
         "angle",
         "Direction of the strongest gust averaged over two minutes.",
         aggregation="at_max",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_gust_max_5sec",
         "angle",
         "Direction of the strongest gust averaged over five seconds.",
         aggregation="at_max",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_gust_max_instant",
         "angle",
         "Direction of the strongest instantaneous gust.",
         aggregation="at_max",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_mean",
         "angle",
         "Mean direction the wind is blowing from over the period, clockwise from true north.",
         aggregation="mean",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_mean_last_10min",
@@ -4525,7 +4518,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Mean direction the wind blew from over the 10 minutes before the timestamp, a window shorter than "
         "the dataset's own interval.",
         aggregation="mean",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_direction_mean_last_2min",
@@ -4533,7 +4525,6 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Mean direction the wind blew from over the 2 minutes before the timestamp, a window shorter than the"
         " dataset's own interval.",
         aggregation="mean",
-        summary="homogeneous",
     ),
     CanonicalParameter(
         "wind_force_beaufort",

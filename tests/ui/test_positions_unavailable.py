@@ -159,7 +159,7 @@ def test_a_network_whose_stations_have_a_position_never_has_the_flag_down(provid
 
 @pytest.mark.parametrize("estimate", ["interpolate", "summarize"])
 def test_the_library_tells_an_estimate_by_a_point_that_the_stations_have_no_position(estimate: str) -> None:
-    """The library's `interpolate` and `summarize` by a point rank by a distance and record the warning as well."""
+    """The library's `interpolate` and `summarize` by a point record the warning, whether they rank or answer at once."""
     request = DwdPollenRequest(
         parameters=[("daily", "data", "pollen_load_birch")],
         start=dt.datetime(2026, 11, 17, tzinfo=dt.UTC),
@@ -315,7 +315,7 @@ def test_rest_tells_a_search_by_place_on_the_correction_factor() -> None:
 @pytest.mark.usefixtures("_derived_listing")
 @pytest.mark.parametrize("estimate", ["interpolate", "summarize"])
 def test_the_library_tells_an_estimate_by_a_point_on_the_correction_factor(estimate: str) -> None:
-    """Whatever the estimate does with a parameter that is not interpolated, it ranks by a distance first."""
+    """An estimate of a parameter it does not cover answers before it ranks, and still tells of the positions."""
     request = DwdDerivedRequest(
         parameters=[("monthly", "climate_correction_factor", "climate_correction_factor")],
         start=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),

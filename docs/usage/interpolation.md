@@ -244,8 +244,6 @@ never averaged:
   resolution), `soil_state_index` as far as a temperature.
 - **Counts**: `count_days_*` (frost days, days of rain of at least 1 mm, ...), `count_weather_type_*` and
   `count_hours_cooling_degree`: the station's own count of the period.
-- **Directions**: `wind_direction*`. Interpolating 350° and 10° linearly would give south, which
-  is why an interpolation leaves them out; a single value has no such problem.
 - **Dates of phenology**: `phenology_*`, DWD's `Jultag` as it is given, with the caveats of
   [its reading](../data/provider/dwd/phenology/index.md). Nothing is converted into a day of the
   year, and, like every quantity that does not fall with height, it gets no elevation correction.
@@ -263,6 +261,9 @@ however near that station is:
 - the layers of a station's own sky or ground (`cloud_*_layer1` ... `4`, `frozen_ground_layer_*`,
   `thawing_thickness_*`), where no layer is a null, which a summary would read as "take the next
   station's";
+- wind directions (`wind_direction*`): a blend of 350° and 10° gives south, so no interpolation, and a
+  provider nulls the direction of a calm, which a summary would read as "take the next station's" and
+  answer with a bearing from a station further out;
 - events a source writes only where they happened (`weather_type_*`, the `count_days_multiday_*` of
   NOAA GHCN), where a null is "none here" and a summary would read it as "take the next station's";
 - the classes of pollen load (`pollen_load_*`), which are given for regions that have no position,
@@ -390,7 +391,7 @@ A key that is not a canonical parameter is rejected rather than kept and never r
 longer leaves the parameter you meant at its default radius without saying so, and a negative
 distance is rejected too. A radius set for a parameter that is neither interpolated nor summarized is a
 warning: the name is real, but both skip the parameter before the distance is ever compared. A
-radius for one that only a summary covers (`precipitation_form`, `wind_direction_mean`) is read by
+radius for one that only a summary covers (`precipitation_form`, `uv_index_max`) is read by
 `summarize` and is no warning.
 
 A name that was renamed in one dataset only (`wind_speed`, which is `wind_speed_mean_last_10min` in
@@ -472,7 +473,7 @@ options = Options()
 The same question for a homogeneous parameter answers 40 km at every resolution, and for a
 parameter that is neither interpolated nor summarized the radius is never consulted at all. A
 category or a count that a summary covers has the radius of its class: the shorter, resolution-scaled
-one for precipitation, fog and visibility, the longer one for a direction, a date or a count of
+one for precipitation, fog and visibility, the longer one for a date or a count of
 temperature days.
 
 To turn the scaling off altogether, flatten every factor:
@@ -539,7 +540,7 @@ df
 Four things leave an interpolation or a summary with no value, and only the second and third are about the radius.
 
 - **The parameter is not one the estimate covers** ([Supported parameters](#supported-parameters): the two have
-  their own lists). A category such as `precipitation_form`, a count of days, a phenology date or a direction is no
+  their own lists). A category such as `precipitation_form`, a count of days or a phenology date is no
   quantity to blend, so an interpolation leaves it out, where a summary answers it with the nearest station's value;
   a river's stage or the error of a station's own reading is left out of both. The walk skips it: the answer has no
   rows for it, and is empty where every parameter asked for is one (a 200, not an error), which is told before any
@@ -599,7 +600,7 @@ the summarized values of the parameter ``temperature_air_mean_2m`` from multiple
 
 It works with the observation request of any provider, and for individual parameters. It supports
 more parameters than interpolation does, as it takes the nearest station's value and blends nothing: a
-category, a count, a direction or a date as well (see [Supported parameters](#supported-parameters),
+category, a count or a date as well (see [Supported parameters](#supported-parameters),
 and the [parameter glossary](../data/parameters.md) for each name). It decides whether a station is close enough by
 [the search radius](#the-search-radius) above, resolution scaling and all. The scaling is about how
 far a measurement still says something about the target point, which is the same question here even

@@ -524,7 +524,7 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "A parameter asked for is not one the estimate covers, so it is left out: the answer has no rows for it, and "
         "is empty where every parameter asked for is one, which is answered before any station is ranked. An "
         "interpolation covers a quantity that varies between two stations and leaves out a category such as "
-        "`precipitation_form`, a count of days, a phenology date or a direction, which a summary takes from the "
+        "`precipitation_form`, a count of days or a phenology date, which a summary takes from the "
         "nearest station (the message says so); a summary leaves out what says nothing about the point from another "
         "place, such as a river's stage, the error of a station's own reading or a cloud layer. One warning for the "
         "request names every such parameter, whatever the distance or the window.",
