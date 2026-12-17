@@ -157,6 +157,22 @@ describe('a press', () => {
     expect(toasts()[0]).toMatchObject({ title: 'Put back: Bad Tölz.', actions: [] })
   })
 
+  it('takes out every entry that keeps the place, so that the control does not say Saved after a removal, and puts them all back with one Undo', async () => {
+    const station = { kind: 'station' as const, name: 'Kiel-Holtenau', region: null, latitude: 54.3776, longitude: 10.1424, station: { provider: 'dwd', network: 'observation', id: '02564' } }
+    const kiel = { kind: 'town' as const, name: 'Kiel', region: 'Schleswig-Holstein', latitude: 54.32, longitude: 10.14, nearest: { id: '02564', name: 'Kiel-Holtenau', latitude: 54.3776, longitude: 10.1424, distanceKm: 6 } }
+    // a list of an older version can hold both; saving cannot make it
+    localStorage.setItem('wd-places', JSON.stringify({ places: [{ id: 'a', ...kiel }, { id: 'b', ...toelz }, { id: 'c', ...station }] }))
+    clearNuxtState('saved-places')
+    const { wrapper, list } = await mountControl({ ...station, origin: 'Kiel-Holtenau' })
+    expect(list.places.value).toHaveLength(3)
+    await control(wrapper).trigger('click')
+    expect(list.places.value.map(place => place.id)).toEqual(['b'])
+    expect(control(wrapper).text()).toBe('Save place')
+    undo()
+    await flushPromises()
+    expect(list.places.value.map(place => place.id)).toEqual(['a', 'b', 'c'])
+  })
+
   it('gives the focus back to the control after an Undo, so that a keyboard user is not left on a button that went with the notice', async () => {
     const { wrapper } = await mountControl(toelz, [toelz])
     await control(wrapper).trigger('click')

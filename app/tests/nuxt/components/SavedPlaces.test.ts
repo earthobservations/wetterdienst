@@ -206,6 +206,23 @@ describe('the panel that manages the list', () => {
     expect(list.defaultPlace.value?.name).toBe('Bad Tölz')
   })
 
+  it('puts the focus on the Save control of its own place where the page has two (the comparison\'s sides), never on the other one\'s', async () => {
+    useSavedPlaces().save(hamburg as never)
+    const Host = defineComponent({
+      setup: () => () => h('main', [
+        h('section', [h('button', { 'id': 'save-a', 'data-testid': 'save-place' }, 'a')]),
+        h('section', [h('button', { 'id': 'save-b', 'data-testid': 'save-place' }, 'b'), h(SavedPlaces)]),
+      ]),
+    })
+    const wrapper = await mountSuspended(Host, { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    await wrapper.find('[data-testid="saved-places-manage"]').trigger('click')
+    await vi.waitFor(() => expect(rows()).toHaveLength(1))
+    action(0, 'remove').click()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement).toBe(wrapper.find('#save-b').element))
+  })
+
   it('gives the focus to the entry that is back where Undo was pressed from the keyboard: the button of the notice went with it', async () => {
     const { wrapper } = await openPanel()
     action(1, 'remove').click()

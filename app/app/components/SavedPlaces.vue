@@ -140,10 +140,18 @@ async function removeEntry(entry: SavedPlace) {
  * control of the place that holds the list (the picker's toggle, Ask the weather's place), never the body
  */
 function focusOutside(host: HTMLElement | null) {
-  const scope = host?.closest('main') ?? document
-  const fallback = scope.querySelector<HTMLElement>('[data-testid="save-place"]')
-    ?? host?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [role="radio"][aria-checked="true"]')
-  fallback?.focus()
+  // the nearest Save control round the list: the one of its own tool (on the comparison each side has one), found from the list outwards
+  for (let scope = host; scope; scope = scope.parentElement) {
+    const save = scope.querySelector<HTMLElement>('[data-testid="save-place"]')
+    if (save) {
+      save.focus()
+      return
+    }
+  }
+  // else the picker's own choice (the checked radio of its toggle) or its first control that is in the tab order
+  const first = host?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')
+    ?? host?.querySelector<HTMLElement>('button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled])')
+  first?.focus()
 }
 
 /** An Undo that came from the keyboard took the focused button of the notice with it: the focus goes to the entry that is back, else to the button of the panel, else outside */

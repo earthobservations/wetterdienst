@@ -53,4 +53,18 @@ describe('the Save control of the stripes', () => {
     expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'Berlin-Tempelhof', region: 'Berlin', latitude: 52.47, longitude: 13.4, station: { provider: 'dwd', network: 'observation', id: '1048' } })
     expect(wrapper.find('[data-testid="save-place"]').text()).toBe('Saved')
   })
+
+  it('keeps the station of the precipitation stripes as a place by its position: its list need not have the climate summary Ask the weather reads', async () => {
+    const wrapper = await mountSuspended(StripesPage, { attachTo: document.body, route: '/stripes?kind=precipitation' })
+    onTestFinished(() => wrapper.unmount())
+    const vm = wrapper.vm as any
+    await vi.waitFor(() => expect(vm.stations.length).toBe(1))
+    vm.selectedStation = tempelhof
+    await wrapper.vm.$nextTick()
+    await wrapper.findAll('button').find(button => button.text() === 'Show')!.trigger('click')
+    await vi.waitFor(() => expect(vm.hasPlot).toBe(true))
+    await wrapper.find('[data-testid="save-place"]').trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'town', name: 'Berlin-Tempelhof', latitude: 52.47, longitude: 13.4 })
+    expect(useSavedPlaces().places.value[0]!.station).toBeUndefined()
+  })
 })

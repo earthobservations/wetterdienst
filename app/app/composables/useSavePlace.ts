@@ -1,6 +1,6 @@
 import type { RemovedPlace } from '~/composables/useSavedPlaces'
 import type { SavedPlace, SavedPlaceDraft } from '~/utils/saved-places'
-import { SAVED_PLACES_MAX } from '~/utils/saved-places'
+import { SAVED_PLACES_MAX, standsFor } from '~/utils/saved-places'
 
 /**
  * The toast of the saved places: one at a time, the latest replacing the one before (an Undo is of the last change). A toast that is closed is dropped by the toaster
@@ -71,14 +71,6 @@ export function useSavePlace() {
     })
   }
 
-  /** What the list said when the entry was taken out again or put back, as the notice of an Undo */
-  function putBack(removed: RemovedPlace): string {
-    const result = saved.restore(removed)
-    if (result === 'full')
-      return t('savedPlaces.restoreFull', { name: removed.entry.name, max: SAVED_PLACES_MAX })
-    return t('savedPlaces.restored', { name: removed.entry.name })
-  }
-
   /** The list is full: told in words, with the way to take an entry out */
   function tellFull() {
     show({
@@ -102,7 +94,9 @@ export function useSavePlace() {
   function toggle(draft: SavedPlaceDraft, focusBack?: () => void): 'saved' | 'removed' | 'full' {
     const held = saved.find(draft)
     if (held) {
-      removeEntry(held, focusBack)
+      // every entry that keeps the place goes (a list of an older version can hold the town and its station), so that the control does not say "Saved" after a removal
+      const others = saved.places.value.filter(entry => entry.id !== held.id && standsFor(entry, draft))
+      removeEntry(held, focusBack, others)
       return 'removed'
     }
     const { result, entry } = saved.add(draft)
@@ -119,12 +113,17 @@ export function useSavePlace() {
     return 'saved'
   }
 
-  /** Takes an entry out, with the notice and its Undo */
-  function removeEntry(entry: SavedPlace, focusBack?: () => void): boolean {
+  /** Takes an entry out, with the notice and its Undo; `others` go with it, and come back with it */
+  function removeEntry(entry: SavedPlace, focusBack?: () => void, others: SavedPlace[] = []): boolean {
     const removed = saved.remove(entry.id)
     if (!removed)
       return false
-    offerUndo(t('savedPlaces.removed', { name: removed.entry.name }), () => putBack(removed), focusBack)
+    const alsoRemoved = others.map(other => saved.remove(other.id)).filter((one): one is RemovedPlace => one !== null)
+    offerUndo(t('savedPlaces.removed', { name: removed.entry.name }), () => {
+      // the last one that went comes back first: each of them has the place it had in the list as it was when it went
+      const results = [removed, ...alsoRemoved].reverse().map(one => saved.restore(one))
+      return results.includes('full') ? t('savedPlaces.restoreFull', { name: removed.entry.name, max: SAVED_PLACES_MAX }) : t('savedPlaces.restored', { name: removed.entry.name })
+    }, focusBack)
     return true
   }
 
