@@ -664,6 +664,14 @@ describe('the Save control of the station panel (GH-4793)', () => {
     expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'Hamburg-Fuhlsbüttel', station: { provider: 'dwd', network: 'observation', id: '01975' } })
   })
 
+  it('keeps a station of another dataset than the daily climate summary as a place by its position: it need not have the record that Ask the weather reads', async () => {
+    const wrapper = await mountMap('/map?layer=measured&resolution=hourly&dataset=temperature_air&station=00044')
+    await vi.waitFor(() => expect(control(wrapper).exists()).toBe(true))
+    await control(wrapper).trigger('click')
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'town', name: 'Großenkneten', latitude: 52.9336, longitude: 8.237 })
+    expect(useSavedPlaces().places.value[0]!.station).toBeUndefined()
+  })
+
   it('says Saved where the station is the same site as a saved station of another network', async () => {
     useSavedPlaces().save({ kind: 'station', name: 'Hamburg', region: 'Hamburg', latitude: 53.6332, longitude: 9.9881, station: { provider: 'dwd', network: 'observation', id: '01975' } })
     const wrapper = await mountMap('/map?station=10147')

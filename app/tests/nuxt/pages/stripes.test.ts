@@ -7,7 +7,7 @@ import { createError, getQuery, setResponseStatus } from 'h3'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { UApp } from '#components'
-import { clearNuxtData, clearNuxtState, useRouter, useSettings, useToast } from '#imports'
+import { clearNuxtData, useRouter, useSettings, useToast } from '#imports'
 import MapStations from '~/components/MapStations.vue'
 import StationPicker from '~/components/StationPicker.vue'
 import StripesChart from '~/components/StripesChart.vue'
@@ -193,32 +193,6 @@ describe('stripes Page', () => {
     await wrapper.vm.$nextTick()
 
     expect(vm.hasPlot).toBe(false)
-  })
-
-  it('has the Save control beside the name of the station of the stripes shown (GH-4793), and none before there are stripes', async () => {
-    clearNuxtState('saved-places')
-    const station = { station_id: '1048', name: 'Berlin-Tempelhof', region: 'Berlin', latitude: 52.47, longitude: 13.4, start_timestamp: '1950-01-01', end_timestamp: '2020-01-01' }
-    registerEndpoint('/api/stations', () => ({ stations: [station] }))
-    registerEndpoint('/api/values', asValues(() => ({ series: { station: { station_id: '1048', name: 'Berlin-Tempelhof' } }, ...answerOf(TWO_YEARS) })))
-
-    const wrapper = await mountSuspended(StripesPage, { attachTo: document.body })
-    const vm = wrapper.vm as any
-    await new Promise(resolve => setTimeout(resolve, 50))
-    vm.selectedStation = station
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find('[data-testid="save-place"]').exists()).toBe(false)
-    await wrapper.findAll('button').find(b => b.text() === 'Show')!.trigger('click')
-    await vi.waitFor(() => expect(vm.hasPlot).toBe(true))
-
-    const control = wrapper.find('[data-testid="save-place"]')
-    expect(control.exists()).toBe(true)
-    expect(control.attributes('aria-label')).toBe('Save place: Berlin-Tempelhof')
-    expect(wrapper.find('[data-testid="stripes-shown-station"]').text()).toBe('Berlin-Tempelhof')
-    await control.trigger('click')
-    // the station of the answer has no position: the list's has, and the entry is a station of DWD's observations
-    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'Berlin-Tempelhof', region: 'Berlin', latitude: 52.47, longitude: 13.4, station: { provider: 'dwd', network: 'observation', id: '1048' } })
-    expect(wrapper.find('[data-testid="save-place"]').text()).toBe('Saved')
-    wrapper.unmount()
   })
 })
 

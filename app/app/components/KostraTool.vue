@@ -13,9 +13,8 @@ import SavePlace from '~/components/SavePlace.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
-import { PRECIPITATION_STATIONS } from '~/composables/useStationNameSearch'
 import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
-import { draftOfStation, draftOfTown } from '~/utils/saved-places'
+import { draftOfTown } from '~/utils/saved-places'
 
 // The Heavy-rainfall tool (GH-4500): DWD's design rainfall (KOSTRA-DWD) of a point in Germany, the rain of a duration that comes
 // back every N years, which drains and retention basins are sized with. The point is chosen by a place's name or the name of a DWD precipitation
@@ -197,14 +196,16 @@ watch(() => point.value ? `${point.value.latitude},${point.value.longitude}` : n
 const table = computed(() => kostra.table.value)
 
 /**
- * What the Save control keeps (GH-4793): the place or the station that named the point, as it was chosen. A point that was clicked on the map, one that a link
+ * What the Save control keeps (GH-4793): the place or the station that named the point, as a place. A point that was clicked on the map, one that a link
  * brought and the reader's own position have no name of their own, and the position is never an entry: nothing is offered for them.
  */
 const saveDraft = computed(() => {
   if (source.value === 'place' && placeFound.value)
     return draftOfTown(placeFound.value)
+  // a precipitation station (`daily/more_precip`) need not have the climate summary that Ask the weather reads, so it is kept as a place by its position, never
+  // as a station of the network: the other tools then find the nearest station of their own
   if (source.value === 'station' && stationFound.value)
-    return draftOfStation(stationFound.value, PRECIPITATION_STATIONS)
+    return draftOfTown({ name: stationFound.value.name ?? stationFound.value.station_id, region: stationFound.value.region ?? null, latitude: stationFound.value.latitude, longitude: stationFound.value.longitude })
   return null
 })
 const corners = computed(() => table.value?.cell.corners ?? null)

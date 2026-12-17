@@ -119,20 +119,23 @@ export function samePlace(a: SavedPlaceDraft, b: SavedPlaceDraft): boolean {
 }
 
 /**
- * Whether what a tool shows (`shown`) is the place that the entry keeps (GH-4793), so that a second entry for it is not offered. Three ways, in this
- * order of certainty: it is the entry itself (`samePlace`: the same station of the same network, or the same name at the same position); the entry is a
- * town and the station shown is the nearest one the entry knows (`nearest`, the station of DWD's observations the town was saved with); or the
- * station shown lies within `STAND_IN_KM` of the entry's position, which is how the station of another network (the forecast's point of the airport
- * that DWD's observation station of a saved entry is at) is known without the entry having to list it. A town shown is only ever its own entry:
- * its position is the town's, and a station does not stand for it by lying near.
+ * Whether what a tool shows (`shown`) is the place that the entry keeps (GH-4793), so that a second entry for it is not offered. Three ways: it is the entry
+ * itself (`samePlace`: the same station of the same network, or the same name at the same position); the entry is a town and the station shown is the nearest
+ * one the entry knows (`nearest`, the station of DWD's observations the town was saved with); or the entry is a station and the one shown is a station of
+ * another* network within `STAND_IN_KM` of it, which is how the forecast's point of the airport that a saved DWD station is at is known without the entry having
+ * to list it. Two stations of one network are two places however near they are (a relocated site, a precipitation-only gauge), and a town is only ever its
+ * own entry: a station that lies near its centre does not stand for it.
  */
 export function standsFor(entry: SavedPlaceDraft, shown: SavedPlaceDraft): boolean {
   if (samePlace(entry, shown))
     return true
   if (shown.kind !== 'station' || !shown.station)
     return false
-  if (entry.kind === 'town' && entry.nearest && shown.station.provider === 'dwd' && shown.station.network === 'observation' && entry.nearest.id === shown.station.id)
-    return true
+  if (entry.kind === 'town')
+    return !!entry.nearest && shown.station.provider === 'dwd' && shown.station.network === 'observation' && entry.nearest.id === shown.station.id
+  const held = entry.station
+  if (!held || (held.provider === shown.station.provider && held.network === shown.station.network))
+    return false
   return distanceKm(entry, shown) <= STAND_IN_KM
 }
 

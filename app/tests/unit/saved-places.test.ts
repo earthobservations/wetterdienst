@@ -224,6 +224,16 @@ describe('what a station that is shown stands for (GH-4793)', () => {
     expect(standsFor(town, shown(53.1, 10.5, 'observation', '01976'))).toBe(false)
   })
 
+  it('is false for another station of the same network, however near: two stations are two places', () => {
+    expect(standsFor(entry, shown(53.6333, 9.9882, 'observation', '01976'))).toBe(false)
+  })
+
+  it('is false for a station near the centre of a saved town: a town is its own entry only, or the nearest station it was saved with', () => {
+    const town = { kind: 'town' as const, name: 'Hamburg', region: null, latitude: 53.6333, longitude: 9.9882 }
+    expect(standsFor(town, shown(53.6333, 9.9883, 'mosmix', '10147'))).toBe(false)
+    expect(standsFor(town, shown(53.6333, 9.9883, 'observation', '01975'))).toBe(false)
+  })
+
   it('is false for a town that is shown: it is its own entry only', () => {
     expect(standsFor(entry, { kind: 'town', name: 'Fuhlsbüttel', region: null, latitude: 53.6333, longitude: 9.9882 })).toBe(false)
   })

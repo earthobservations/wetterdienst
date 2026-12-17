@@ -400,12 +400,13 @@ describe('the Save control (GH-4793)', () => {
     expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({ title: 'Saved: Dresden.' }))
   })
 
-  it('keeps the station that was searched for as a station of DWD\'s observations', async () => {
+  it('keeps the station that was searched for as a place by its position: a precipitation station need not have the climate summary the other tools read', async () => {
     const wrapper = await mountKostra()
     wrapper.findComponent(PlaceField).vm.$emit('pickStation', { station_id: '01971', name: 'Hamburg-Altona', region: 'Hamburg', latitude: 53.577, longitude: 9.903 })
     await shown(wrapper)
     await control(wrapper).trigger('click')
-    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'station', name: 'Hamburg-Altona', station: { provider: 'dwd', network: 'observation', id: '01971' } })
+    expect(useSavedPlaces().places.value[0]).toMatchObject({ kind: 'town', name: 'Hamburg-Altona', region: 'Hamburg', latitude: 53.577, longitude: 9.903 })
+    expect(useSavedPlaces().places.value[0]!.station).toBeUndefined()
   })
 
   it('is not offered for a point that has no name of its own: a click on the map, a link, the reader\'s own position', async () => {

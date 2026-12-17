@@ -49,7 +49,7 @@ import {
   wmoNumber,
   yearOf,
 } from '~/utils/map-tool'
-import { draftOfStation } from '~/utils/saved-places'
+import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
 
@@ -319,6 +319,10 @@ const saveDraft = computed(() => {
   const station = selected.value
   if (!station || origin.value.kind === 'position')
     return null
+  // a station of another dataset than the daily climate summary (10 minutes, solar, ...) need not have the record that Ask the weather reads at a DWD station, so it is
+  // kept as a place by its position, not as a station of the network
+  if (layer.value === 'measured' && (source.value.resolution !== DEFAULT_MEASURED.resolution || source.value.dataset !== DEFAULT_MEASURED.dataset))
+    return draftOfTown({ name: stationName(station), region: station.region, latitude: station.latitude, longitude: station.longitude })
   const network = layer.value === 'forecast' ? { provider: FORECAST_STATIONS_QUERY.provider, network: FORECAST_STATIONS_QUERY.network } : layer.value === 'ghcn' ? GHCN_NETWORK : MEASURED_NETWORK
   return draftOfStation(station, network)
 })

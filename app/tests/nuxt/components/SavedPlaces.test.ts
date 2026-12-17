@@ -1,11 +1,12 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
 import { clearNuxtState } from '#app'
 import SavedPlaces from '~/components/SavedPlaces.vue'
 
 // The dropdown of the saved places and the panel that manages them (GH-4618): what the menu holds, that it opens and is
-// used by keyboard, saving what is shown, a full list told in words, and rename, reorder, default and remove with the
+// used by keyboard, a full list that asks for the panel, and rename, reorder, default and remove with the
 // focus where a keyboard user left it. The menu is teleported to the body.
 
 const hamburg = { kind: 'station' as const, name: 'Hamburg-Fuhlsbüttel', region: 'Hamburg', latitude: 53.63, longitude: 10, station: { provider: 'dwd', network: 'observation', id: '01975' } }
@@ -220,6 +221,22 @@ describe('the panel that manages the list', () => {
     expect(wrapper.find('[data-testid="saved-places-manage"]').exists()).toBe(false)
     await vi.waitFor(() => expect(document.activeElement).toBe(save))
     expect(list.places.value).toEqual([])
+  })
+
+  it('puts the focus on the first control of the place that holds the list where the last entry goes and the page has no Save control: never on the body', async () => {
+    clearNuxtState('saved-places')
+    clearNuxtState('saved-places-hosts')
+    useSavedPlaces().save(hamburg as never)
+    const Host = defineComponent({ setup: () => () => h('div', [h('button', { 'id': 'before', 'data-testid': 'before' }, 'before'), h(SavedPlaces)]) })
+    const wrapper = await mountSuspended(Host, { attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    const before = wrapper.find('#before').element
+    await wrapper.find('[data-testid="saved-places-manage"]').trigger('click')
+    await vi.waitFor(() => expect(rows()).toHaveLength(1))
+    action(0, 'remove').focus()
+    action(0, 'remove').click()
+    await vi.waitFor(() => expect(wrapper.find('[data-testid="saved-places-panel"]').exists()).toBe(false))
+    await vi.waitFor(() => expect(document.activeElement).toBe(before))
   })
 
   it('announces nothing where the entry that is the default is made the default again, and nothing changes', async () => {

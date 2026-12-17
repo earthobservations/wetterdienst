@@ -201,6 +201,17 @@ describe('what a station that is shown stands for (GH-4793)', () => {
     expect(saved.save({ ...mosmix, latitude: 53.67, longitude: 9.99 })).toBe('saved')
   })
 
+  it('is the entry that is the place itself before one that only stands for it, so that a press takes out the one that is shown', () => {
+    // two entries that stand for each other cannot be made by saving (the second would be "saved already"): an older list can hold both
+    localStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify({ places: [
+      { id: 'a', ...hamburg, latitude: 53.6332, longitude: 9.9881 },
+      { id: 'b', ...mosmix, name: 'Forecast point' },
+    ] }))
+    const saved = fresh()
+    expect(saved.find({ ...hamburg, latitude: 53.6332, longitude: 9.9881 })?.name).toBe('Hamburg-Fuhlsbüttel')
+    expect(saved.find(mosmix)?.name).toBe('Forecast point')
+  })
+
   it('is no town: a town shown is its own entry only, and a station that lies near it does not stand for it', () => {
     const saved = fresh()
     saved.save({ ...hamburg, latitude: 53.6332, longitude: 9.9881 })

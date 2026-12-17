@@ -165,7 +165,9 @@ describe('a press', () => {
       throw new Error('blocked')
     }
     vi.stubGlobal('localStorage', { getItem: refuse, setItem: refuse, removeItem: refuse })
-    onTestFinished(() => vi.unstubAllGlobals())
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
     const { wrapper, list } = await mountControl(toelz)
     await control(wrapper).trigger('click')
     expect(list.places.value).toHaveLength(1)

@@ -3,6 +3,7 @@ import {
   cleanName,
   newPlaceId,
   readSavedPlaces,
+  samePlace,
   SAVED_PLACES_MAX,
   SAVED_PLACES_STORAGE_KEY,
   standsFor,
@@ -51,9 +52,12 @@ export function useSavedPlaces() {
     kept.value = writeSavedPlaces(next)
   }
 
-  /** The entry that keeps the place `draft` is (`standsFor`: the same place, the town whose nearest station it is, the same site under another network's number), if the list has it */
+  /**
+   * The entry that keeps the place `draft` is (`standsFor`: the same place, the town whose nearest station it is, the same site under another network's number), if
+   * the list has it: the entry that is the place itself before one that only stands for it, so that a press on the control takes out the one that is shown
+   */
   function find(draft: SavedPlaceDraft): SavedPlace | undefined {
-    return list.value.places.find(entry => standsFor(entry, draft))
+    return list.value.places.find(entry => samePlace(entry, draft)) ?? list.value.places.find(entry => standsFor(entry, draft))
   }
 
   /** Adds a place at the end of the list: not where it is in the list already, and not beyond `SAVED_PLACES_MAX`; with the entry it made */

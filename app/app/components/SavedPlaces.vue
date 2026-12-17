@@ -113,11 +113,13 @@ function makeDefault(entry: SavedPlace) {
 }
 
 /**
- * A removed entry takes the focus with it: it goes to the entry that took its place, else to the one before, else to the button of the panel.
+ * A removed entry takes the focus with it: it goes to the entry that took its place, else to the one before, else (the last one) to the page's Save control or the first control of the place that holds the list.
  * The removal is told by the notice with its Undo (`useSavePlace`), which a screen reader hears, so the panel's own status says nothing of it.
  */
 async function removeEntry(entry: SavedPlace) {
   const index = places.value.findIndex(one => one.id === entry.id)
+  // where the focus can go if this is the last entry and this component goes with it: the place that holds it
+  const host = root.value?.parentElement ?? null
   removeWithUndo(entry)
   status.value = ''
   await nextTick()
@@ -128,10 +130,12 @@ async function removeEntry(entry: SavedPlace) {
   }
   else {
     // the last entry went, and the panel, its button and the dropdown with it: the focus goes to the page's Save control where there is one (it is the way to put the
-    // place back), else to this component's own place in the page
+    // place back), else to the first control of the place that held this list (the picker's toggle, Ask the weather's place), never to the body
     manageOpen.value = false
-    const save = document.querySelector<HTMLElement>('[data-testid="save-place"]')
-    ;(save ?? root.value)?.focus()
+    const scope = host?.closest('main') ?? document
+    const fallback = scope.querySelector<HTMLElement>('[data-testid="save-place"]')
+      ?? host?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), [role="radio"][aria-checked="true"]')
+    fallback?.focus()
   }
 }
 
@@ -168,7 +172,7 @@ watch(manager.requested, openRequested)
 
 <template>
   <!-- not there while the list is empty (GH-4793): the Save control is where a place is kept, and a dropdown of none is no use -->
-  <div v-if="places.length" ref="root" class="flex flex-col gap-2" tabindex="-1" data-testid="saved-places" data-print="hide">
+  <div v-if="places.length" ref="root" class="flex flex-col gap-2" data-testid="saved-places" data-print="hide">
     <div class="flex flex-wrap items-center gap-2">
       <UDropdownMenu :items="menuItems" :modal="false" :content="{ align: 'start' }" :ui="{ content: 'min-w-64 max-w-[calc(100vw-2rem)]' }">
         <UButton
