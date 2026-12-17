@@ -941,7 +941,7 @@ def test_wsv_without_a_window_asks_for_all_31_days() -> None:
 def test_wsv_a_window_that_ended_before_the_31_days_is_not_downloaded_and_says_so(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Nothing is asked for a window that ended before the 31 days that are read, and `parameter-without-rows` names the limit."""
+    """Nothing is asked for a window that ended before the 31 days read, and `parameter-without-rows` names it."""
     from wetterdienst.util.response_warnings import begin_response, recorded_warnings  # noqa: PLC0415
 
     asked = _serve_and_record(monkeypatch)
