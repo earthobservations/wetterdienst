@@ -26,6 +26,11 @@ The code comes from a second list, which the synop stations are picked by. For `
 an error. For the other datasets it is an addition: the stations come back with `short_code` null and the warning
 `station-codes-unavailable` (see [the warnings of an answer](../../../../usage/restapi.md)).
 
+IMGW's list of the stations with their positions, `kody_stacji.csv`, gives Międzybrodzie Żywieckie (249191050)
+with its latitude and longitude the wrong way round (19 13 13 and 49 46 16, read 2026-12-17). A position that is
+outside Poland and inside it swapped is swapped by the reader, so the station is listed at 49.77 north and 19.22
+east; no other position is touched.
+
 Five synop stations have daily synop archives and are in no station list that gives a position, so they
 are not listed and their history cannot be requested: Zgorzelec (351150405), Gdańsk-Port Północny
 (354180140), Bydgoszcz (353170240), Gdańsk-Rębiechowo (354180150) and Żarnowiec (354180131). IMGW's
