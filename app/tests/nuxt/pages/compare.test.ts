@@ -53,6 +53,7 @@ const byId = (wrapper: Wrapper, id: string) => wrapper.find(`[data-testid="${id}
 const queryOfRoute = () => useRouter().currentRoute.value.query
 const shown = (wrapper: Wrapper) => vi.waitFor(() => expect(byId(wrapper, 'compare-table').exists()).toBe(true), { timeout: 5000 })
 
+const BAD_TOELZ = { id: 'bad-toelz', name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596, kind: 'town' }
 const MUNICH_HAMBURG = '?side=dwd/observation/03379&side=dwd/observation/01975'
 
 afterEach(() => {
@@ -111,6 +112,19 @@ describe('the page with no side', () => {
     expect(byId(wrapper, 'compare-stations-failed').exists()).toBe(false)
   })
 
+  it('takes no station of a list that may be partial for a place, and gives it its station when the whole list is in', async () => {
+    stationsOutage = true
+    const wrapper = await mountCompare('?side=dwd/observation/01975')
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-stations-failed').exists()).toBe(true))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await vi.waitFor(() => expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toBe('The stations with monthly values could not be loaded.'))
+    expect(queryOfRoute().side).toBe('dwd/observation/01975')
+    stationsOutage = false
+    await byId(wrapper, 'compare-stations-failed').find('button').trigger('click')
+    await shown(wrapper)
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379']))
+  })
+
   it('keeps side B where only B is chosen: the letters are the same after a reload', async () => {
     const wrapper = await mountCompare('?side=&side=dwd/observation/03379')
     await vi.waitFor(() => expect(byId(wrapper, 'compare-empty').text()).toContain('Choose side A too.'))
@@ -138,8 +152,6 @@ describe('the page with no side', () => {
     expect(asked).toEqual([])
   })
 })
-
-const BAD_TOELZ = { id: 'bad-toelz', name: 'Bad Tölz', region: 'Bayern, Germany', latitude: 47.761, longitude: 11.5596, kind: 'town' }
 
 describe('a place', () => {
   it('chosen before the list of stations is in gets its station when the list is: nothing is lost to the order', async () => {
@@ -402,6 +414,18 @@ describe('the address', () => {
     // the letters follow: Hamburg is A now, and the statistics of the pair are the ones kept for the visit
     await vi.waitFor(() => expect(byId(wrapper, 'compare-honesty').text()).toContain('A: Hamburg-Fuhlsbüttel (station 01975)'))
     expect(asked).toHaveLength(1)
+  })
+
+  it('writes a change and its undo in a row as they were made: the second does not wait for the first write to settle', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    const swap = byId(wrapper, 'compare-swap')
+    await swap.trigger('click')
+    await swap.trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/01975']))
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(queryOfRoute().side).toEqual(['dwd/observation/03379', 'dwd/observation/01975'])
+    expect(byId(wrapper, 'compare-honesty').text()).toContain('A: München-Stadt (station 03379)')
   })
 
   it('writes the table view, which shows the months as tables in place of the charts, and reads it back', async () => {

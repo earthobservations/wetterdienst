@@ -90,21 +90,32 @@ watch(() => route.query, (query) => {
   askedPeriod.value = link.period
 })
 
+/** The writes of the address that are on their way: the address does not say yet what an earlier write will make it say */
+let writing = 0
 watch([sides, view, period], () => {
   const query = queryOfCompareLink(linkOf())
   // an address that says it already is not written again: a navigation the reader has started is cancelled by a write, even by one that changes nothing
-  if (JSON.stringify(query) === JSON.stringify(queryOfCompareLink(compareLinkOfQuery(route.query))))
+  if (!writing && JSON.stringify(query) === JSON.stringify(queryOfCompareLink(compareLinkOfQuery(route.query))))
     return
-  void router.replace({ query }).catch(() => {})
+  writing++
+  void router.replace({ query }).catch(() => {}).finally(() => {
+    writing--
+  })
 }, { deep: true })
 
 // ---- the stations -----------------------------------------------------------------------------------------------------------
 
 const compareFetch: CompareFetch = (url, options) => $fetch<never>(url, { ...options, ...API_FETCH })
 const { data: stationsData, pending: stationsPending, error: stationsError, refresh: refreshStations } = useAsyncData('compare-stations', () => fetchCompareStations(compareFetch))
-const stations = computed<Station[]>(() => stationsData.value?.stations ?? [])
 /** The list could not be had, or DWD did not deliver all of it: no station is then said not to be in it, and none is said to be missing near a place */
 const listFailed = computed(() => !!stationsError.value || !!stationsData.value?.outage)
+/** The last whole list: a list that may be partial is no list (a place would take a station of the part there is, and keep it), and a failed Retry does not take away the one the page has */
+const wholeList = shallowRef<Station[]>([])
+watch(stationsData, (list) => {
+  if (list && !list.outage)
+    wholeList.value = list.stations
+}, { immediate: true })
+const stations = computed<Station[]>(() => wholeList.value)
 const stationsById = computed(() => new Map(stations.value.map(station => [station.station_id, station])))
 /** The stations a place may stand for: the ones that still report (a closed one has no weather now) */
 const candidates = computed(() => stations.value.filter(station => isReporting(station)))
