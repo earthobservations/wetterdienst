@@ -1817,7 +1817,7 @@ describe('explorer Page URL state of the mode and the link\'s stations (GH-4773,
 
       await chooseMode(wrapper, 'Station')
       await vi.waitFor(() => expect(chosen(vm)).toEqual(['00001']))
-      expect(query().mode).toBe('station')
+      await vi.waitFor(() => expect(query().mode).toBe('station'))
       expect(query().stations).toBe('00001')
     })
 
