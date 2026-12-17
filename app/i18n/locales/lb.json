@@ -1967,7 +1967,7 @@
     "needSecond": "Wiel och d'Säit {letter}.",
     "noStationAtAll": "Bei {place} gouf keng Statioun mat Monatswäerter fonnt.",
     "stationsFailed": "D'Statioune mat Monatswäerter konnten net geluede ginn.",
-    "unknownStation": "D'Statioun {id} steet net op der Lëscht vun den DWD-Statioune mat Monatswäerter a kann hei net verglach ginn.",
+    "unknownStation": "D'Statioun {id} ass keng vun den DWD-Statioune, déi souwuel den monatleche Klimaiwwerbléck wéi och déi monatlech Klimaindizes (Fraschtdeeg a Summerdeeg) hunn, a kann hei net verglach ginn.",
     "noStationNear": "Keng Statioun mat Monatswäerter läit bannent {reach} km ëm {place}. Déi nootst, {station}, ass {distance} ewech: Wiel se ënnen oder een aneren Uert.",
     "loading": "D'Statioune gi verglach …",
     "loadFailed": "De Verglach konnt net geluede ginn",

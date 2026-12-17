@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { barOf, linePath, monthScale, yOf } from '~/utils/compare-chart'
+import { barOf, linePath, monthScale, tickDigits, yOf } from '~/utils/compare-chart'
 import { formatNumber } from '~/utils/format'
 
 // One small chart of the comparison (GH-4826): the twelve months of a measure, side A and side B beside each other. Bars for a total (rain, sunshine, days) and a line with
@@ -32,7 +32,7 @@ const y = (value: number) => yOf(value, scale.value, MARGIN.top, plot.height)
 const centres = computed(() => props.months.map((_, index) => MARGIN.left + (index + 0.5) * (plot.width / 12)))
 const slot = computed(() => plot.width / 12)
 const barWidth = computed(() => Math.max(2, slot.value * 0.34))
-const digits = computed(() => scale.value.max - scale.value.min <= 5 ? 1 : 0)
+const digits = computed(() => tickDigits(scale.value))
 const tick = (value: number) => formatNumber(value, formatLanguage.value, digits.value)
 
 const bars = computed(() => props.kind === 'bars'

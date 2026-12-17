@@ -1967,7 +1967,7 @@
     "needSecond": "Choisis aussi le côté {letter}.",
     "noStationAtAll": "Aucune station avec des valeurs mensuelles n'a été trouvée près de {place}.",
     "stationsFailed": "Les stations avec des valeurs mensuelles n'ont pas pu être chargées.",
-    "unknownStation": "La station {id} ne figure pas dans la liste des stations du DWD avec des valeurs mensuelles ; elle ne peut pas être comparée ici.",
+    "unknownStation": "La station {id} ne fait pas partie des stations du DWD qui ont à la fois le résumé climatique mensuel et les indices climatiques mensuels (jours de gel et d'été) ; elle ne peut pas être comparée ici.",
     "noStationNear": "Aucune station avec des valeurs mensuelles n'est à moins de {reach} km de {place}. La plus proche, {station}, est à {distance} : choisis-la ci-dessous ou un autre lieu.",
     "loading": "Comparaison des stations …",
     "loadFailed": "La comparaison n'a pas pu être chargée",

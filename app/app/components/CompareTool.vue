@@ -81,6 +81,8 @@ watch(() => route.query, (query) => {
   view.value = link.view
   firstYear.value = link.period.from
   lastYear.value = link.period.to
+  // a link is no edit of a field: its years are asked for at once, with its stations
+  askedPeriod.value = link.period
 })
 
 watch([sides, view, period], () => {
@@ -160,7 +162,10 @@ const answers = new Map<string, CompareRecords>()
 let generation = 0
 
 /** The years of the fields once they have rested: each step of a spinner is a valid period, and each is a request of two stations' seven parameters */
-const askedPeriod = refDebounced(period, 400)
+const askedPeriod = ref(period.value)
+watchDebounced(period, (now) => {
+  askedPeriod.value = now
+}, { debounce: 400 })
 const requestKey = computed(() => asked.value && askedPeriod.value ? `${[...asked.value].sort().join(',')}|${askedPeriod.value.from}/${askedPeriod.value.to}` : null)
 /** The years the records in hand were read for: the roll-up is made over them, not over what the fields say now */
 const loadedPeriod = ref<{ from: number, to: number } | null>(null)
@@ -474,7 +479,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
             {{ t('compare.yearsInvalid', { min: MIN_SHARED_YEARS, max: MAX_PERIOD_YEARS }) }}
           </div>
 
-          <div v-else-if="status === 'loading'" class="flex h-48 items-center justify-center gap-2 text-muted" data-testid="compare-loading">
+          <div v-else-if="status === 'loading' || status === 'idle'" class="flex h-48 items-center justify-center gap-2 text-muted" data-testid="compare-loading">
             <UIcon name="i-ph-circle-notch" class="animate-spin" aria-hidden="true" />
             {{ t('compare.loading') }}
           </div>

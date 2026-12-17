@@ -16,6 +16,8 @@ export interface CompareMeasure {
   year: YearRule
   /** The decimals of a value, of the year and of a month */
   digits: number
+  /** The unit a value is written in where the answer names none (it holds no series of the measure): the days of a count have none */
+  defaultUnit: string
   /** Whether it is a temperature, whose difference is a number of kelvin and not of degrees Celsius */
   temperature: boolean
   /** The key of the catalog of the measure's name as the table writes it */
@@ -25,13 +27,13 @@ export interface CompareMeasure {
 }
 
 export const COMPARE_MEASURES: readonly CompareMeasure[] = [
-  { id: 'temperatureMean', dataset: 'climate_summary', parameter: 'temperature_air_mean_2m', year: 'mean', digits: 1, temperature: true, label: 'compare.measure.temperatureMean', chart: 'lines' },
-  { id: 'temperatureMax', dataset: 'climate_summary', parameter: 'temperature_air_max_2m_mean', year: 'mean', digits: 1, temperature: true, label: 'compare.measure.temperatureMax', chart: 'lines' },
-  { id: 'temperatureMin', dataset: 'climate_summary', parameter: 'temperature_air_min_2m_mean', year: 'mean', digits: 1, temperature: true, label: 'compare.measure.temperatureMin', chart: 'lines' },
-  { id: 'precipitation', dataset: 'climate_summary', parameter: 'precipitation_amount', year: 'sum', digits: 0, temperature: false, label: 'compare.measure.precipitation', chart: 'bars' },
-  { id: 'sunshine', dataset: 'climate_summary', parameter: 'sunshine_duration', year: 'sum', digits: 0, temperature: false, label: 'compare.measure.sunshine', chart: 'bars' },
-  { id: 'frostDays', dataset: 'climate_indices', parameter: 'count_days_frost', year: 'sum', digits: 0, temperature: false, label: 'compare.measure.frostDays', chart: 'bars' },
-  { id: 'summerDays', dataset: 'climate_indices', parameter: 'count_days_summer', year: 'sum', digits: 0, temperature: false, label: 'compare.measure.summerDays', chart: 'bars' },
+  { id: 'temperatureMean', dataset: 'climate_summary', parameter: 'temperature_air_mean_2m', year: 'mean', digits: 1, defaultUnit: '°C', temperature: true, label: 'compare.measure.temperatureMean', chart: 'lines' },
+  { id: 'temperatureMax', dataset: 'climate_summary', parameter: 'temperature_air_max_2m_mean', year: 'mean', digits: 1, defaultUnit: '°C', temperature: true, label: 'compare.measure.temperatureMax', chart: 'lines' },
+  { id: 'temperatureMin', dataset: 'climate_summary', parameter: 'temperature_air_min_2m_mean', year: 'mean', digits: 1, defaultUnit: '°C', temperature: true, label: 'compare.measure.temperatureMin', chart: 'lines' },
+  { id: 'precipitation', dataset: 'climate_summary', parameter: 'precipitation_amount', year: 'sum', digits: 0, defaultUnit: 'mm', temperature: false, label: 'compare.measure.precipitation', chart: 'bars' },
+  { id: 'sunshine', dataset: 'climate_summary', parameter: 'sunshine_duration', year: 'sum', digits: 0, defaultUnit: 'h', temperature: false, label: 'compare.measure.sunshine', chart: 'bars' },
+  { id: 'frostDays', dataset: 'climate_indices', parameter: 'count_days_frost', year: 'sum', digits: 0, defaultUnit: '', temperature: false, label: 'compare.measure.frostDays', chart: 'bars' },
+  { id: 'summerDays', dataset: 'climate_indices', parameter: 'count_days_summer', year: 'sum', digits: 0, defaultUnit: '', temperature: false, label: 'compare.measure.summerDays', chart: 'bars' },
 ]
 
 /** The key of the catalog of what a figure of the measure is of: the mean or the total, of the year or of the month */
@@ -46,7 +48,8 @@ export function measureOfSeries(series: { dataset: string, parameter: string }):
 }
 
 /**
- * The stations the page offers: those of the monthly climate summary. A station of it may lack a measure over the years asked for (one that never measured the
- * sunshine, one without the monthly climate indices, which about 30 stations are): its row then has no figure, and the page says so.
+ * The stations the page offers: those of the monthly climate indices, which all have the monthly climate summary as well (about 40 stations of the summary, mostly
+ * airfields that measure the mean temperature alone, have no indices and are left out: a place would resolve to one that can give no figure). A station of
+ * the list may still lack a measure over the years asked for (one that never measured the sunshine): its row then has no figure, and the page says so.
  */
-export const STATION_LIST_PARAMETERS = 'monthly/climate_summary'
+export const STATION_LIST_PARAMETERS = 'monthly/climate_indices'

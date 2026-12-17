@@ -131,7 +131,10 @@ export function measureLabel(measure: CompareMeasure, t: Translate, scope: 'year
 /** The unit a measure's values are written with: the answer's, and days for a count (the answer has none) */
 export function unitOf(measure: CompareMeasure, units: Partial<Record<MeasureId, string>>, t: Translate): string {
   const unit = units[measure.id]
-  return unit && unit !== '-' ? unit : t('compare.unit.days')
+  if (unit && unit !== '-')
+    return unit
+  // the answer names none where it holds no series of the measure (neither side measured it): the unit is the measure's own, and a count of days has none
+  return measure.defaultUnit || t('compare.unit.days')
 }
 
 /** The unit of a difference: kelvin for a temperature (a difference of degrees Celsius is a number of kelvin), else the unit of the values */
@@ -161,9 +164,14 @@ function figureText(measure: CompareMeasure, value: number, language: string): s
   return formatNumber(value, language, measure.digits)
 }
 
-/** The difference as it is written: its sign for a rise, the language's own minus for a fall, one decimal more than a value of whole numbers has where it would round to nothing */
+/** The decimals a difference is written with: those of the measure, and one more where it would round to nothing (4.6 and 4.4 days are not "equal") */
+function differenceDigits(measure: CompareMeasure, value: number): number {
+  return value !== 0 && Number(Math.abs(value).toFixed(measure.digits)) === 0 ? measure.digits + 1 : measure.digits
+}
+
+/** The difference as it is written: its sign for a rise, the language's own minus for a fall */
 function differenceText(measure: CompareMeasure, value: number, language: string): string {
-  return formatSigned(value, language, measure.digits)
+  return formatSigned(value, language, differenceDigits(measure, value))
 }
 
 /** The row of each measure of the summary: the figures of A and B and A - B written for the table, with what is to be said of its years */
@@ -196,9 +204,10 @@ export function summaryRows(context: ReportContext): SummaryRow[] {
     row.a = figureText(measure, rollup.year.a!, language)
     row.b = figureText(measure, rollup.year.b!, language)
     row.difference = differenceText(measure, rollup.year.difference!, language)
-    const size = `${formatNumber(Math.abs(rollup.year.difference!), language, measure.digits)} ${delta}`
-    // a difference that is nothing at the digits shown is said to be none, whichever way it falls
-    const none = Number(Math.abs(rollup.year.difference!).toFixed(measure.digits)) === 0
+    const digits = differenceDigits(measure, rollup.year.difference!)
+    const size = `${formatNumber(Math.abs(rollup.year.difference!), language, digits)} ${delta}`
+    // a difference that is nothing at the digits it is written with is said to be none, whichever way it falls
+    const none = Number(Math.abs(rollup.year.difference!).toFixed(digits)) === 0
     row.differenceSpeech = none
       ? t('compare.row.equal', { a: a.letter, b: b.letter })
       : t(rollup.year.difference! > 0 ? 'compare.row.higher' : 'compare.row.lower', { a: a.letter, b: b.letter, size })

@@ -1967,7 +1967,7 @@
     "needSecond": "Vyber i stranu {letter}.",
     "noStationAtAll": "V okolí místa {place} nebyla nalezena žádná stanice s měsíčními hodnotami.",
     "stationsFailed": "Stanice s měsíčními hodnotami se nepodařilo načíst.",
-    "unknownStation": "Stanice {id} není v seznamu stanic DWD s měsíčními hodnotami a nelze ji zde porovnat.",
+    "unknownStation": "Stanice {id} nepatří mezi stanice DWD, které mají měsíční klimatický přehled i měsíční klimatické indexy (mrazové a letní dny), a nelze ji zde porovnat.",
     "noStationNear": "Žádná stanice s měsíčními hodnotami není do {reach} km od místa {place}. Nejbližší, {station}, je {distance} daleko: vyber ji níže nebo jiné místo.",
     "loading": "Porovnávám stanice …",
     "loadFailed": "Porovnání se nepodařilo načíst",

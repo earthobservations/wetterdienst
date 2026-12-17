@@ -1967,7 +1967,7 @@
     "needSecond": "Söök ok Siet {letter} ut.",
     "noStationAtAll": "Bi {place} is keen Station mit Maandweerten funnen worrn.",
     "stationsFailed": "De Stationen mit Maandweerten leten sik nich laden.",
-    "unknownStation": "Station {id} steiht nich in de List vun de DWD-Stationen mit Maandweerten un lett sik hier nich vergliken.",
+    "unknownStation": "Station {id} hört nich to de DWD-Stationen, de baide, den Maand-Klimaöverblick un de Maand-Klimaindizes (Frost- un Sommerdaag), hebbt, un lett sik hier nich vergliken.",
     "noStationNear": "Keen Station mit Maandweerten liggt binnen {reach} km vun {place}. De neegste, {station}, is {distance} weg: Söök se ünnen ut oder en annern Oort.",
     "loading": "De Stationen warrt vergleken …",
     "loadFailed": "De Vergliek leet sik nich laden",

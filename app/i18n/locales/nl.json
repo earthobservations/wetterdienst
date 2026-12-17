@@ -1967,7 +1967,7 @@
     "needSecond": "Kies ook kant {letter}.",
     "noStationAtAll": "Er is geen station met maandwaarden gevonden bij {place}.",
     "stationsFailed": "De stations met maandwaarden konden niet worden geladen.",
-    "unknownStation": "Station {id} staat niet in de lijst met DWD-stations met maandwaarden en kan hier niet worden vergeleken.",
+    "unknownStation": "Station {id} is geen van de DWD-stations die zowel het maandelijkse klimaatoverzicht als de maandelijkse klimaatindices (vorst- en zomerse dagen) hebben en kan hier niet worden vergeleken.",
     "noStationNear": "Geen station met maandwaarden ligt binnen {reach} km van {place}. Het dichtstbijzijnde, {station}, ligt op {distance}: kies het hieronder of kies een andere plaats.",
     "loading": "De stations worden vergeleken …",
     "loadFailed": "De vergelijking kon niet worden geladen",

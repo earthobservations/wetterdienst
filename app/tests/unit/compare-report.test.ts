@@ -119,12 +119,29 @@ describe('the rows of the summary', () => {
     expect(rain).toMatchObject({ a: '720', b: '600', difference: '+120', unit: 'mm', differenceUnit: 'mm' })
   })
 
-  it('has the sign of a fall as the language\'s minus, and words for a difference that is none at the digits shown', () => {
+  it('has the sign of a fall as the language\'s minus, and words for a difference that is none', () => {
     const swapped = contextOf({ a: HAMBURG, b: MUNICH })
-    const rows = summaryRows({ ...swapped, rollups: rollUpAll({ temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50.01) }, { temperatureMean: months(1991, 2020, () => 11), precipitation: months(1991, 2020, () => 50) }, WINDOW) })
+    const rows = summaryRows({ ...swapped, rollups: rollUpAll({ temperatureMean: months(1991, 2020, () => 10), precipitation: months(1991, 2020, () => 50) }, { temperatureMean: months(1991, 2020, () => 11), precipitation: months(1991, 2020, () => 50) }, WINDOW) })
     expect(rows.find(row => row.measure === 'temperatureMean')!.difference).toBe('-1.0')
     expect(rows.find(row => row.measure === 'temperatureMean')!.differenceSpeech).toBe('B is 1.0 K lower than A')
     expect(rows.find(row => row.measure === 'precipitation')!.differenceSpeech).toBe('B and A are equal at this precision')
+  })
+
+  it('writes one more decimal for a difference that would round to nothing, and says equal only where it is none', () => {
+    const rows = summaryRows({ ...contextOf(), rollups: rollUpAll({ summerDays: months(1991, 2020, () => 0.4) }, { summerDays: months(1991, 2020, () => 0.3) }, WINDOW) })
+    const summer = rows.find(row => row.measure === 'summerDays')!
+    // 4.8 and 3.6 days a year, 1.2 apart; and with 0.45 against 0.4 a month, 5.4 against 4.8
+    expect(summer.difference).toBe('+1')
+    const near = summaryRows({ ...contextOf(), rollups: rollUpAll({ summerDays: months(1991, 2020, () => 0.38) }, { summerDays: months(1991, 2020, () => 0.37) }, WINDOW) }).find(row => row.measure === 'summerDays')!
+    // 4.56 and 4.44: both 5 and 4 at no decimals, the difference 0.12 is written with one
+    expect(near).toMatchObject({ a: '5', b: '4', difference: '+0.1' })
+    expect(near.differenceSpeech).toBe('A is 0.1 days higher than B')
+  })
+
+  it('has the unit of the measure where the answer holds no series of it, and days only for a count', () => {
+    const rows = summaryRows({ ...contextOf(), units: {} })
+    expect(rows.map(row => row.unit)).toEqual(['°C', '°C', '°C', 'mm', 'h', 'days', 'days'])
+    expect(rows.find(row => row.measure === 'temperatureMax')!.differenceUnit).toBe('K')
   })
 
   it('writes no number for a measure with too few shared years and says why, in the row', () => {

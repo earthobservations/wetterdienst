@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barOf, linePath, monthScale, niceStep, yOf } from '../../app/utils/compare-chart'
+import { barOf, linePath, monthScale, niceStep, tickDigits, yOf } from '../../app/utils/compare-chart'
 
 // The scale and the marks of a month chart of the comparison (GH-4826)
 
@@ -46,6 +46,18 @@ describe('the scale of a chart', () => {
   it('has no float error in its ticks', () => {
     // step 0.1: 0.1 + 0.2 would be 0.30000000000000004
     expect(monthScale([0.1, 0.7], false).ticks).toEqual([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7])
+  })
+})
+
+describe('the digits of the ticks', () => {
+  it('are those of the step, so that no two ticks read alike', () => {
+    expect(tickDigits(monthScale([0, 0.1], true))).toBe(2)
+    const small = monthScale([0, 0.1, 0.05], true)
+    const written = small.ticks.map(tick => tick.toFixed(tickDigits(small)))
+    expect(new Set(written).size).toBe(written.length)
+    expect(tickDigits(monthScale([0, 9], true))).toBe(0)
+    expect(tickDigits(monthScale([0.2, 3.9], false))).toBe(0)
+    expect(tickDigits(monthScale([0.5, 1.9], false))).toBe(1)
   })
 })
 

@@ -1967,7 +1967,7 @@
     "needSecond": "Wybierz też stronę {letter}.",
     "noStationAtAll": "Nie znaleziono stacji z wartościami miesięcznymi w pobliżu miejsca {place}.",
     "stationsFailed": "Nie udało się wczytać stacji z wartościami miesięcznymi.",
-    "unknownStation": "Stacji {id} nie ma na liście stacji DWD z wartościami miesięcznymi i nie można jej tu porównać.",
+    "unknownStation": "Stacja {id} nie należy do stacji DWD, które mają zarówno miesięczne podsumowanie klimatu, jak i miesięczne wskaźniki klimatyczne (dni przymrozkowe i letnie), i nie można jej tu porównać.",
     "noStationNear": "Żadna stacja z wartościami miesięcznymi nie leży w promieniu {reach} km od miejsca {place}. Najbliższa, {station}, jest oddalona o {distance}: wybierz ją poniżej lub inne miejsce.",
     "loading": "Porównywanie stacji …",
     "loadFailed": "Nie udało się wczytać porównania",

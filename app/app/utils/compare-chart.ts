@@ -48,6 +48,12 @@ export function monthScale(values: readonly (number | null)[], bars: boolean, co
   return { min: ticks[0]!, max: ticks.at(-1)!, ticks }
 }
 
+/** The decimals the ticks of a scale are written with: those of their step (a step of 0.05 needs two), none for a step of a whole number */
+export function tickDigits(scale: ChartScale): number {
+  const step = (scale.ticks[1] ?? 1) - (scale.ticks[0] ?? 0)
+  return step >= 1 || step <= 0 ? 0 : Math.min(3, Math.ceil(-Math.log10(step) - 1e-9))
+}
+
 /** The vertical position of a value in a plot `top` to `top + height` (the larger value is higher on the page, so a smaller y) */
 export function yOf(value: number, scale: ChartScale, top: number, height: number): number {
   return top + height - ((value - scale.min) / (scale.max - scale.min)) * height

@@ -111,12 +111,14 @@ describe('the page with no side', () => {
     await shown(wrapper)
     await vi.waitFor(() => expect(byId(wrapper, 'compare-honesty').text()).toContain('A: Berlin-Tempelhof (station 00433)'))
     await vi.waitFor(() => expect(asked.at(-1)!.timestamp).toBe('1981/2010'))
+    // the stations and the years of a link come together: one asking, not the new stations over the old years first
+    expect(asked.map(query => `${query.stations}|${query.timestamp}`)).toEqual(['01975,03379|1991/2020', '00433,01975|1981/2010'])
   })
 
   it('says that a station of the link has no monthly values, beside its side', async () => {
     const wrapper = await mountCompare('?side=dwd/observation/99999&side=dwd/observation/01975')
     await vi.waitFor(() => expect(byId(wrapper, 'compare-unknown-a').exists()).toBe(true))
-    expect(byId(wrapper, 'compare-unknown-a').text()).toBe('Station 99999 is not in the list of DWD stations with monthly values, so it cannot be compared here.')
+    expect(byId(wrapper, 'compare-unknown-a').text()).toBe('Station 99999 is not among the DWD stations that have both the monthly climate summary and the monthly climate indices (frost and summer days), so it cannot be compared here.')
     expect(asked).toEqual([])
   })
 })

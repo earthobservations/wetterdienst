@@ -1966,7 +1966,7 @@
     "empty": "Choose a station or a place for side A and for side B to see them side by side.",
     "needSecond": "Choose side {letter} too.",
     "stationsFailed": "The stations with monthly values could not be loaded.",
-    "unknownStation": "Station {id} is not in the list of DWD stations with monthly values, so it cannot be compared here.",
+    "unknownStation": "Station {id} is not among the DWD stations that have both the monthly climate summary and the monthly climate indices (frost and summer days), so it cannot be compared here.",
     "noStationNear": "No station with monthly values is within {reach} km of {place}. The nearest, {station}, is {distance} away: choose it below or another place.",
     "loading": "Comparing the stations …",
     "loadFailed": "The comparison could not be loaded",
