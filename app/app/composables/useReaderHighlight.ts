@@ -37,6 +37,8 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
   let movedTo = ''
   /** Where that row was in the list, from its top (not from what is in sight: the list may have been scrolled by the reader) */
   let movedAt = 0
+  /** That row's element: another one is a list drawn again */
+  let movedElement: Element | null = null
   /** The events sent by the composable are not the reader's */
   let sending = false
   /** The keys of the reader that move the highlight, whose row is still being read, and the last of them */
@@ -79,6 +81,7 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
     moved.value = true
     movedTo = said(row)
     movedAt = positionOf(row)
+    movedElement = row
   }
 
   if (import.meta.client) {
@@ -144,7 +147,8 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
    */
   async function highlightFirst() {
     await nextTick()
-    // a key of the reader that moves the highlight is not read yet: it decides
+    // a key of the reader that moves the highlight is not read yet: it decides, and the row it moved to has been noted after rows may have come in front of it
+    const waited = readingMoves > 0
     await reading
     const input = searchInput()
     if (!input)
@@ -155,18 +159,23 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
         // rows that came in front of it have pushed it down, and out of sight of a short list: it is brought back. Never where the list was only scrolled by the reader, or
         // rows came behind it: it is where it was in the list
         const now = positionOf(current)
-        if (Math.abs(now - movedAt) > 1) {
+        if (waited || Math.abs(now - movedAt) > 1) {
           current.scrollIntoView?.({ block: 'nearest' })
           movedAt = now
         }
+        movedElement = current
         return
       }
       const mine = [...(content()?.querySelectorAll('[role="option"]') ?? [])].find(row => isChoice(row) && said(row) === movedTo)
       if (mine) {
         // the list was drawn again under the reader's row (the headings came with the places): the new element is highlighted by the pointer's event, which does not scroll
         send(mine, new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
-        mine.scrollIntoView?.({ block: 'nearest' })
+        // in sight only where it is another element (the list was drawn again) or has another place: the highlight may be off the row while the row is where it was (the pointer
+        // is on a row that is no choice, or the menu cleared it)
+        if (mine !== movedElement || waited || Math.abs(positionOf(mine) - movedAt) > 1)
+          mine.scrollIntoView?.({ block: 'nearest' })
         movedAt = positionOf(mine)
+        movedElement = mine
         return
       }
       // the row is gone, or is not drawn (a long list draws the rows that are in sight, and one that was drawn with headings and is not any more may not draw it): another

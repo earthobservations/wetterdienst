@@ -221,6 +221,29 @@ describe('the place field with the DWD stations, while the places arrive after t
     expect(list.scrollTop).toBe(40)
   })
 
+  it('leaves the list where the reader scrolled it where the highlight is off the reader\'s row and the row is where it was', async () => {
+    const scrolled = withRowPositions()
+    const release = holdStations()
+    await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort hamburg'))
+    await settle()
+    press('ArrowDown')
+    await settle()
+    expect(highlighted()[0]).toContain('Kreis hamburg')
+    // the pointer goes over the row that says the stations are looked for, and the reader scrolls
+    const looking = options().find(option => !isChoice(option))!
+    looking.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))
+    const list = document.body.querySelector('[data-slot="viewport"]') as HTMLElement
+    list.scrollTop = 40
+    await settle()
+    const before = scrolled.mock.calls.length
+    release()
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    expect(scrolled.mock.calls.length).toBe(before)
+  })
+
   it('keeps the highlight of a reader who arrowed away and came back to the first row, which no row text tells', async () => {
     const release = holdPlaces()
     await openField()
