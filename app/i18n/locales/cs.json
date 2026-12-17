@@ -2014,7 +2014,6 @@
       "equal": "{a} a {b} jsou při této přesnosti stejné"
     },
     "chart": {
-      "legend": "A je plná čára s kulatými body nebo plné sloupce, B přerušovaná čára se čtvercovými body nebo šrafované sloupce.",
       "label": "{measure}, {unit}: dvanáct měsíců, {a} a {b}. Hodnoty jsou v tabulce pod grafem.",
       "none": "Žádné grafy: žádná veličina nemá dost společných let na číslo."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "Používá se",
     "useStation": "Použít",
     "useStationOf": "Použít {station} pro {place}",
-    "stationsPending": "Načítám stanice …"
+    "stationsPending": "Načítám stanice …",
+    "brief": {
+      "years": "Společné roky {from}–{to}: {shared} z {years}."
+    },
+    "details": "Podrobnosti",
+    "placeCloser": "{place}: stanice {station}, {distance} daleko. Bližší stanice {closer}, {closerDistance} daleko, má pro {from}–{to} příliš krátkou řadu.",
+    "placeTooShort": "{place}: žádná stanice do {reach} km nemá dost dlouhou řadu pro {from}–{to}. Použita je nejbližší, {station}, {distance} daleko; její řada je na čísla příliš krátká."
   }
 }

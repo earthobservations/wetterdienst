@@ -465,6 +465,17 @@ const STATES: State[] = [
     },
   },
   {
+    // the short block above the table opened with Details: the full text of what was compared, over what and what differs
+    page: 'compare',
+    state: 'details-open',
+    path: '/compare?side=dwd/observation/03379&side=dwd/observation/01975',
+    reach: async (page) => {
+      await expect(page.getByTestId('compare-table')).toBeVisible()
+      await page.getByTestId('compare-details-summary').click()
+      await expect(page.getByTestId('compare-method-link')).toBeVisible()
+    },
+  },
+  {
     // the same at 320 px, where the table is four columns and the charts are one under the other
     page: 'compare',
     state: 'result-narrow',

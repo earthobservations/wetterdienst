@@ -14,6 +14,9 @@ export const COMPARE_STATIONS: Station[] = [
   { station_id: '03379', name: 'München-Stadt', region: 'Bayern', latitude: 48.1632, longitude: 11.5429, elevation: 515, wmo_id: '10865', start_timestamp: '1954-06-01T00:00:00+00:00', end_timestamp: RUNNING_END },
   { station_id: '00433', name: 'Berlin-Tempelhof', region: 'Berlin', latitude: 52.4676, longitude: 13.4021, elevation: 48, wmo_id: '10384', start_timestamp: '1991-01-01T00:00:00+00:00', end_timestamp: RUNNING_END },
   { station_id: '05792', name: 'Zugspitze', region: 'Bayern', latitude: 47.4209, longitude: 10.9847, elevation: 2964, wmo_id: '10961', start_timestamp: '2008-03-01T00:00:00+00:00', end_timestamp: RUNNING_END },
+  // two stations near Bad Tölz whose records are too short for the standard years: one began this year, one in 2004
+  { station_id: '19912', name: 'Bichl', region: 'Bayern', latitude: 47.7236, longitude: 11.4161, elevation: 620, start_timestamp: '2026-08-01T00:00:00+00:00', end_timestamp: RUNNING_END },
+  { station_id: '19913', name: 'Dietramszell', region: 'Bayern', latitude: 47.8, longitude: 11.55, elevation: 700, start_timestamp: '2004-01-01T00:00:00+00:00', end_timestamp: RUNNING_END },
   { station_id: '00198', name: 'Artern', region: 'Thüringen', latitude: 51.3745, longitude: 11.2915, elevation: 164, start_timestamp: '1991-01-01T00:00:00+00:00', end_timestamp: '2018-12-31T00:00:00+00:00' },
 ]
 
@@ -34,6 +37,8 @@ const CHARACTER: Record<string, { offset: number, rain: number, sun: number, fir
   '00433': { offset: 0.8, rain: 0.7, sun: 1.05, first: 1991 },
   '05792': { offset: -8, rain: 2.6, sun: 1.3, first: 2008, firstMonth: 3 },
   '00198': { offset: 0.5, rain: 0.6, sun: 1.05, first: 1991 },
+  '19912': { offset: 0.2, rain: 1.4, sun: 1.0, first: 2026 },
+  '19913': { offset: 0.1, rain: 1.3, sun: 1.0, first: 2004 },
 }
 
 /** The seasonal curve of a measure at a station, for a month (1 to 12) and a year (a slow trend and a small wobble of the year) */

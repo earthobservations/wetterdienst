@@ -2014,7 +2014,6 @@
       "equal": "{a} og {b} er ens med denne nøjagtighed"
     },
     "chart": {
-      "legend": "A er en hel linje med runde punkter eller fyldte søjler, B en stiplet linje med firkantede punkter eller skraverede søjler.",
       "label": "{measure}, {unit}: tolv måneder, {a} og {b}. Værdierne står i tabellen under diagrammet.",
       "none": "Ingen diagrammer: ingen størrelse har nok fælles år til et tal."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "I brug",
     "useStation": "Brug",
     "useStationOf": "Brug {station} for {place}",
-    "stationsPending": "Stationerne indlæses …"
+    "stationsPending": "Stationerne indlæses …",
+    "brief": {
+      "years": "Fælles år {from}–{to}: {shared} af {years}."
+    },
+    "details": "Detaljer",
+    "placeCloser": "{place}: station {station}, {distance} væk. Den nærmere station {closer}, {closerDistance} væk, har en for kort række til {from}–{to}.",
+    "placeTooShort": "{place}: ingen station inden for {reach} km har en række, der er lang nok til {from}–{to}. Den nærmeste, {station}, {distance} væk, bruges; dens række er for kort til tal."
   }
 }

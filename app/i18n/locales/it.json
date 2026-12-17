@@ -2014,7 +2014,6 @@
       "equal": "{a} e {b} sono uguali a questa precisione"
     },
     "chart": {
-      "legend": "A è una linea continua con punti tondi o barre piene, B una linea tratteggiata con punti quadrati o barre tratteggiate.",
       "label": "{measure}, {unit}: dodici mesi, {a} e {b}. I valori sono nella tabella sotto il grafico.",
       "none": "Nessun grafico: nessuna grandezza ha abbastanza anni in comune per un valore."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "In uso",
     "useStation": "Usa",
     "useStationOf": "Usa {station} per {place}",
-    "stationsPending": "Caricamento delle stazioni …"
+    "stationsPending": "Caricamento delle stazioni …",
+    "brief": {
+      "years": "Anni in comune {from}–{to}: {shared} su {years}."
+    },
+    "details": "Dettagli",
+    "placeCloser": "{place}: stazione {station}, a {distance}. La stazione più vicina {closer}, a {closerDistance}, ha una serie troppo corta per {from}–{to}.",
+    "placeTooShort": "{place}: nessuna stazione entro {reach} km ha una serie abbastanza lunga per {from}–{to}. Si usa la più vicina, {station}, a {distance}; la sua serie è troppo corta per i valori."
   }
 }

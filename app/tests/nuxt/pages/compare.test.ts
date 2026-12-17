@@ -186,6 +186,52 @@ describe('a place', () => {
 })
 
 describe('a place and its station', () => {
+  it('takes the closest station whose record covers 20 years of the period, and says which closer station it passed over', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/01975')
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)).toHaveLength(2))
+    // Dietramszell (8 km) began in 2004 and Bichl (13 km) this year: München-Stadt (44 km) is the one with the years
+    await vi.waitFor(() => expect(wrapper.findAllComponents(CompareSide)[1]!.exists()).toBe(true))
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await shown(wrapper)
+    const status = byId(wrapper, 'compare-place-b').find('[role="status"]').text()
+    expect(status).toMatch(/^Bad Tölz: station München-Stadt \(03379\), \d\d km away\. The closer station Dietramszell \(19913\), \d+(?:\.\d)? km away, has too short a record for 1991–2020\.$/)
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379']))
+  })
+
+  it('follows a change of the years where the page found the station, and keeps the one the reader chose', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/01975')
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', BAD_TOELZ)
+    await shown(wrapper)
+    await byId(wrapper, 'compare-first-year').setValue('2006')
+    await byId(wrapper, 'compare-last-year').setValue('2025')
+    // Dietramszell covers 2006 to 2025 whole: it is the closest with the years now, and no closer one was passed over
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/19913']), { timeout: 4000 })
+    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toMatch(/^Bad Tölz: station Dietramszell \(19913\), \d+(?:\.\d)? km away\.$/)
+    // a station chosen under the place is the reader's, however short its record: the years do not move it
+    await byId(wrapper, 'compare-place-b').findAll('button').find(button => button.attributes('aria-label')?.includes('Bichl'))!.trigger('click')
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/19912']))
+    await byId(wrapper, 'compare-first-year').setValue('2007')
+    await byId(wrapper, 'compare-last-year').setValue('2026')
+    await vi.waitFor(() => expect(asked.at(-1)!.timestamp).toBe('2007/2026'), { timeout: 4000 })
+    expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/19912'])
+  })
+
+  it('opens a link with the stations it was made with, whatever the years would now choose', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/03379&placeName=&placeName=Bad%20T%C3%B6lz&placeAt=&placeAt=47.7610,11.5596&period=2006/2025')
+    await shown(wrapper)
+    expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379'])
+    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toMatch(/^Bad Tölz: station München-Stadt \(03379\), \d\d km away\.$/)
+  })
+
+  it('says why there are no figures where no station has a record long enough, and uses the closest', async () => {
+    // Zugspitze alone is within reach of this point, and began in 2008
+    const wrapper = await mountCompare('?side=dwd/observation/01975')
+    wrapper.findAllComponents(CompareSide)[1]!.vm.$emit('pickPlace', { ...BAD_TOELZ, name: 'Ehrwald', latitude: 47.4, longitude: 10.95 })
+    await shown(wrapper)
+    expect(byId(wrapper, 'compare-place-b').find('[role="status"]').text()).toMatch(/^Ehrwald: no station within 50 km has a record long enough for 1991–2020\. The closest, Zugspitze \(05792\), \d+(?:\.\d)? km away, is used; its record is too short for figures\.$/)
+    expect(byId(wrapper, 'compare-note-temperatureMean').exists()).toBe(true)
+  })
+
   it('names the station in use where the reader chose it beyond the reach of 50 km, not the reach as the reason there is none', async () => {
     // Salzburg is about 100 km from München-Stadt and farther from every other station of the list
     const wrapper = await mountCompare('?side=dwd/observation/01975&side=dwd/observation/03379&placeName=&placeName=Salzburg&placeAt=&placeAt=47.8,13.04')
@@ -230,6 +276,48 @@ describe('two stations of a link', () => {
     expect(byId(wrapper, 'compare-method-link').attributes('href')).toBe('/methods#compare')
   })
 
+  it('puts two lines above the table and the rest of what was compared behind Details, which is a closed native disclosure', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    const brief = byId(wrapper, 'compare-brief-stations')
+    expect(brief.text()).toBe('A München-Stadt B Hamburg-Fuhlsbüttel')
+    expect(byId(wrapper, 'compare-brief').text()).toBe('Shared years 1991–2020: 30 of 30. A stands 504 m higher than B.')
+    const details = byId(wrapper, 'compare-details')
+    expect(details.element.tagName).toBe('DETAILS')
+    expect(details.attributes('open')).toBeUndefined()
+    expect(byId(wrapper, 'compare-details-summary').text()).toBe('Details')
+    // the full block is in it, the file has it all
+    expect(details.text()).toContain('A: München-Stadt (station 03379), 515 m above sea level.')
+    expect(details.text()).toContain('not homogenised')
+    // nothing was left out: nothing stands outside it
+    expect(byId(wrapper, 'compare-left').exists()).toBe(false)
+  })
+
+  it('keeps what changes how the numbers may be read outside Details: the years a side lacks, and the measures with too few years', async () => {
+    const wrapper = await mountCompare('?side=dwd/observation/03379&side=dwd/observation/05792')
+    await shown(wrapper)
+    const left = byId(wrapper, 'compare-left')
+    expect(left.text()).toContain('B lacks months in these years: 1991')
+    expect(left.text()).toContain('Too few shared years for a figure (20 are needed)')
+    expect(byId(wrapper, 'compare-details').find('[data-testid="compare-left"]').exists()).toBe(false)
+  })
+
+  it('marks A and B the same everywhere: the brief line, the heads of the table, the legend of each chart and the headings of the sides', async () => {
+    const wrapper = await mountCompare(MUNICH_HAMBURG)
+    await shown(wrapper)
+    const marks = (selector: string) => wrapper.findAll(`${selector} .compare-key`).map(key => `${key.attributes('data-side')} ${key.text()}`)
+    expect(marks('[data-testid="compare-brief-stations"]')).toEqual(['A A München-Stadt', 'B B Hamburg-Fuhlsbüttel'])
+    expect(marks('[data-testid="compare-table"] thead')).toEqual(['A A München-Stadt', 'B B Hamburg-Fuhlsbüttel'])
+    expect(marks('[data-testid="compare-side-a"] h3')).toEqual(['A Side A'])
+    expect(marks('[data-testid="compare-side-b"] h3')).toEqual(['B Side B'])
+    // each chart has its legend in its heading row, drawn as the chart: lines for the temperatures, bars for the totals
+    const legends = wrapper.findAll('[data-testid="compare-chart-legend"]')
+    expect(legends).toHaveLength(7)
+    expect(legends[0]!.findAll('.compare-key').map(key => key.text())).toEqual(['A München-Stadt', 'B Hamburg-Fuhlsbüttel'])
+    expect(wrapper.find('[data-testid="compare-chart-precipitation"] [data-testid="compare-chart-legend"] defs pattern').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="compare-chart-temperatureMean"] [data-testid="compare-chart-legend"] defs pattern').exists()).toBe(false)
+  })
+
   it('writes a row for each of the seven measures with the figures of A, B and A - B, made by the roll-up', async () => {
     const wrapper = await mountCompare(MUNICH_HAMBURG)
     await shown(wrapper)
@@ -253,7 +341,7 @@ describe('two stations of a link', () => {
     await shown(wrapper)
     expect(wrapper.findAll('[data-testid="compare-chart-svg"]')).toHaveLength(7)
     expect(wrapper.find('[data-testid="compare-chart-svg"]').attributes('role')).toBe('img')
-    expect(wrapper.find('[data-testid="compare-chart-svg"]').attributes('aria-label')).toContain('Air temperature, mean of the month, °C: twelve months, A and B.')
+    expect(wrapper.find('[data-testid="compare-chart-svg"]').attributes('aria-label')).toContain('Air temperature, mean of the month, °C: twelve months, A (München-Stadt) and B (Hamburg-Fuhlsbüttel).')
     expect(wrapper.findAll('[data-testid="compare-charts"] button').length).toBeGreaterThanOrEqual(7)
   })
 

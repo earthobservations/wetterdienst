@@ -2014,7 +2014,6 @@
       "equal": "{a} un {b} sünd bi disse Genauigkeit liek"
     },
     "chart": {
-      "legend": "A is en dörchtrokken Lien mit runde Punkten oder vulle Balken, B en streepte Lien mit eckige Punkten oder schraffeerte Balken.",
       "label": "{measure}, {unit}: twölf Maanden, {a} un {b}. De Weerten staht in de Tabell ünner dat Diagramm.",
       "none": "Keen Diagrammen: Keen Grött hett nog gemeensame Johren för en Tall."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "In Bruuk",
     "useStation": "Bruken",
     "useStationOf": "{station} för {place} bruken",
-    "stationsPending": "De Stationen warrt laadt …"
+    "stationsPending": "De Stationen warrt laadt …",
+    "brief": {
+      "years": "Gemeensame Johren {from}–{to}: {shared} vun {years}."
+    },
+    "details": "Enkelheiten",
+    "placeCloser": "{place}: Station {station}, {distance} weg. De neegere Station {closer}, {closerDistance} weg, hett för {from}–{to} en to korte Reeg.",
+    "placeTooShort": "{place}: Keen Station binnen {reach} km hett en Reeg, de för {from}–{to} lang genoog is. Bruukt warrt de neegste, {station}, {distance} weg; ehr Reeg is för Tallen to kort."
   }
 }

@@ -10,11 +10,12 @@ import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
 import { compareLinkOfQuery, DEFAULT_PERIOD, queryOfCompareLink } from '~/utils/compare-link'
 import { COMPARE_MEASURES } from '~/utils/compare-measures'
-import { compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
+import { resolvePlace } from '~/utils/compare-place'
+import { briefLine, compareCsv, compareFilename, honestyLines, measureLabel, monthNames, monthRows, summaryRows, unitOf } from '~/utils/compare-report'
 import { MAX_PERIOD_YEARS, MIN_SHARED_YEARS, overlapOf, rollUpAll } from '~/utils/compare-rollup'
 import { fetchCompareRecords, fetchCompareStations } from '~/utils/compare-source'
 import { distanceKm } from '~/utils/map-tool'
-import { isReporting, stationForPlace, stationsNear } from '~/utils/place-stations'
+import { isReporting, stationsNear } from '~/utils/place-stations'
 import { processingNote } from '~/utils/processing-note'
 
 // The comparison of two stations or places (GH-4826): the climate summary of each side over the years both have. A side is a station of DWD's observations that has the
@@ -41,6 +42,8 @@ const initial: CompareLink = compareLinkOfQuery(route.query)
 interface SideChoice {
   id: string | null
   place: PlaceInLink | null
+  /** Whether the station was found for the place by the page and not chosen by the reader or named by a link: only such a station follows a change of the years */
+  auto?: boolean
 }
 
 const choiceOf = (side: CompareSideLink | null): SideChoice => ({ id: side?.id ?? null, place: side?.place ?? null })
@@ -127,21 +130,52 @@ const nearOf = (side: SideChoice) => side.place ? stationsNear(side.place, candi
 
 const near = computed(() => sides.value.map(nearOf))
 
-// A place chosen before the list of stations was in has no station yet: it gets its closest within reach as soon as the list is (also after a Retry)
+/** The years a place's station has to cover: those asked for, or the standard ones while the fields say none */
+const placePeriod = () => askedPeriod.value ?? DEFAULT_PERIOD
+const resolutionOf = (side: SideChoice) => side.place ? resolvePlace(side.place, candidates.value, placePeriod()) : null
+
+// A place chosen before the list of stations was in has no station yet: it gets its station as soon as the list is (also after a Retry)
 watch(candidates, () => {
   let changed = false
   const next = sides.value.map((side) => {
     if (!side.place || side.id !== null)
       return side
-    const closest = stationForPlace(stationsNear(side.place, candidates.value))
-    if (!closest)
+    const found = resolutionOf(side)
+    if (!found)
       return side
     changed = true
-    return { ...side, id: closest.station.station_id }
+    return { ...side, id: found.station.station.station_id, auto: true }
   })
   if (changed)
     sides.value = next
 })
+
+// A change of the years moves the station of a place that the page found, and only of such a place: a station the reader chose, or a link names, stays
+watch(askedPeriod, () => {
+  let changed = false
+  const next = sides.value.map((side) => {
+    if (!side.place || !side.auto)
+      return side
+    const found = resolutionOf(side)
+    if (!found || found.station.station.station_id === side.id)
+      return side
+    changed = true
+    return { ...side, id: found.station.station.station_id }
+  })
+  if (changed)
+    sides.value = next
+})
+
+/** What the page made of each place: the closer station it passed over for its short record, or that none has a record long enough (only where the station in use is the one it found) */
+const placeNotes = computed(() => sides.value.map((side) => {
+  const found = resolutionOf(side)
+  const years = placePeriod()
+  if (!found || found.station.station.station_id !== side.id)
+    return null
+  if (!found.enough)
+    return { kind: 'short' as const, from: years.from, to: years.to }
+  return found.passedOver ? { kind: 'closer' as const, closer: found.closest, from: years.from, to: years.to } : null
+}))
 
 function setSide(index: number, choice: SideChoice) {
   sides.value = sides.value.map((side, at) => at === index ? choice : side)
@@ -152,13 +186,13 @@ function onPickStation(index: number, station: Station | null) {
 }
 
 function onPickNear(index: number, station: Station) {
-  setSide(index, { id: station.station_id, place: sides.value[index]!.place })
+  setSide(index, { id: station.station_id, place: sides.value[index]!.place, auto: false })
 }
 
 function onPickPlace(index: number, match: PlaceMatch) {
   const place: PlaceInLink = { name: match.name, region: match.region, latitude: Number(match.latitude.toFixed(4)), longitude: Number(match.longitude.toFixed(4)) }
-  const closest = stationForPlace(stationsNear(place, candidates.value))
-  setSide(index, { id: closest?.station.station_id ?? null, place })
+  const found = resolvePlace(place, candidates.value, placePeriod())
+  setSide(index, { id: found?.station.station.station_id ?? null, place, auto: true })
 }
 
 function swap() {
@@ -293,8 +327,12 @@ const context = computed(() => {
 const outageNow = computed(() => !!records.value && hasOutage(records.value))
 const honesty = computed(() => context.value ? honestyLines(context.value) : [])
 const rows = computed(() => context.value ? summaryRows(context.value) : [])
-const HONESTY_GROUPS = ['what', 'over', 'left', 'differs'] as const
-const honestyByGroup = computed(() => HONESTY_GROUPS.map(group => ({ group, lines: honesty.value.filter(line => line.group === group) })).filter(entry => entry.lines.length))
+/** The short line above the table: the years, the period and the height; the rest is behind "Details" */
+const brief = computed(() => context.value ? briefLine(context.value) : '')
+/** What changes how the numbers may be read stays in sight: the years a side lacks, the measures with too few years, an outage */
+const leftLines = computed(() => honesty.value.filter(line => line.group === 'left'))
+const DETAIL_GROUPS = ['what', 'over', 'differs'] as const
+const detailsByGroup = computed(() => DETAIL_GROUPS.map(group => ({ group, lines: honesty.value.filter(line => line.group === group) })).filter(entry => entry.lines.length))
 
 const monthLetters = computed(() => monthNames(formatLanguage.value, 'narrow'))
 const charts = computed(() => {
@@ -312,8 +350,9 @@ const charts = computed(() => {
       title: name,
       unit,
       kind: measure.chart,
+      shape: measure.chart === 'bars' ? 'bar' as const : 'line' as const,
       rollup,
-      label: t('compare.chart.label', { measure: name, unit, a: a.letter, b: b.letter }),
+      label: t('compare.chart.label', { measure: name, unit, a: `${a.letter} (${a.name})`, b: `${b.letter} (${b.name})` }),
       caption: t('compare.table.monthsCaption', { measure: name, unit }),
       columns: [t('compare.table.month'), a.letter, b.letter, `${a.letter} − ${b.letter}`],
       rows: monthRows(rollup, formatLanguage.value, '–'),
@@ -424,6 +463,7 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
               :station="stationOf(side)"
               :place="side.place"
               :near="near[index]!"
+              :note="placeNotes[index]"
               :unknown="unknownIds[index]"
               @pick-station="onPickStation(index, $event)"
               @pick-near="onPickNear(index, $event)"
@@ -534,28 +574,52 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
             </template>
 
             <template v-if="context">
-              <section aria-labelledby="compare-honesty-title" class="rounded-lg border border-default p-3" data-testid="compare-honesty">
-                <h3 id="compare-honesty-title" class="font-bold">
+              <section aria-labelledby="compare-honesty-title" class="flex flex-col gap-2" data-testid="compare-honesty">
+                <h3 id="compare-honesty-title" class="sr-only">
                   {{ t('compare.honesty.title') }}
                 </h3>
-                <div v-for="entry in honestyByGroup" :key="entry.group" class="mt-3">
-                  <h4 class="text-sm font-medium text-highlighted">
-                    {{ t(`compare.honesty.${entry.group}`) }}
-                  </h4>
-                  <ul class="mt-1 flex flex-col gap-1 text-sm text-muted">
-                    <li v-for="line in entry.lines" :key="line.text">
-                      {{ line.text }}
-                    </li>
-                  </ul>
-                </div>
-                <div v-if="outageNow" class="mt-3">
+                <!-- two lines are what stands above the table: which stations, over how many years of which period, and how far apart in height -->
+                <p class="flex flex-wrap items-center gap-x-4 gap-y-1 font-medium" data-testid="compare-brief-stations">
+                  <template v-for="side in context.sides" :key="side.letter">
+                    <CompareKey :side="side.letter" :name="side.name" />{{ ' ' }}
+                  </template>
+                </p>
+                <p class="text-sm text-muted" data-testid="compare-brief">
+                  {{ brief }}
+                </p>
+                <!-- what changes how the numbers may be read is not behind the control -->
+                <ul v-if="leftLines.length" class="flex flex-col gap-1 text-sm text-toned" data-testid="compare-left">
+                  <li v-for="line in leftLines" :key="line.text">
+                    {{ line.text }}
+                  </li>
+                </ul>
+                <div v-if="outageNow">
                   <UButton :label="t('common.retry')" icon="i-ph-arrow-clockwise" size="sm" color="neutral" variant="outline" data-testid="compare-outage-retry" @click="load()" />
                 </div>
-                <p class="mt-3 text-sm">
-                  <NuxtLink :to="localePath('/methods#compare')" class="text-primary-700 underline hover:no-underline dark:text-primary-500" data-testid="compare-method-link">
-                    {{ t('compare.method.link') }}
-                  </NuxtLink>
-                </p>
+                <!-- a native disclosure: the keys, the state and the name are the browser's, and its text is in the page the server sends -->
+                <details class="compare-details rounded-lg border border-default" data-testid="compare-details">
+                  <summary class="flex min-h-11 cursor-pointer items-center gap-2 px-3 text-sm font-medium" data-testid="compare-details-summary">
+                    <UIcon name="i-ph-caret-right" class="compare-details-caret size-4 shrink-0" aria-hidden="true" />
+                    {{ t('compare.details') }}
+                  </summary>
+                  <div class="border-t border-default px-3 pb-3">
+                    <div v-for="entry in detailsByGroup" :key="entry.group" class="mt-3">
+                      <h4 class="text-sm font-medium text-highlighted">
+                        {{ t(`compare.honesty.${entry.group}`) }}
+                      </h4>
+                      <ul class="mt-1 flex flex-col gap-1 text-sm text-muted">
+                        <li v-for="line in entry.lines" :key="line.text">
+                          {{ line.text }}
+                        </li>
+                      </ul>
+                    </div>
+                    <p class="mt-3 text-sm">
+                      <NuxtLink :to="localePath('/methods#compare')" class="text-primary-700 underline hover:no-underline dark:text-primary-500" data-testid="compare-method-link">
+                        {{ t('compare.method.link') }}
+                      </NuxtLink>
+                    </p>
+                  </div>
+                </details>
               </section>
 
               <div class="flex flex-wrap items-center justify-between gap-3">
@@ -573,8 +637,8 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
                         <th scope="col" class="py-2 pe-2 font-semibold">
                           {{ t('compare.table.measure') }}
                         </th>
-                        <th v-for="side in context.sides" :key="side.letter" scope="col" class="px-2 py-2 text-right font-semibold">
-                          <span aria-hidden="true">{{ side.letter }}</span><span class="sr-only">{{ side.letter }} {{ side.name }}</span>
+                        <th v-for="side in context.sides" :key="side.letter" scope="col" class="min-w-16 px-2 py-2 text-right align-bottom font-semibold">
+                          <CompareKey :side="side.letter" :name="side.name" class="flex-col items-end gap-0.5 text-xs [&>span:last-child]:text-right" />
                         </th>
                         <th scope="col" class="ps-2 py-2 text-right font-semibold">
                           {{ context.sides[0].letter }} − {{ context.sides[1].letter }}
@@ -614,14 +678,17 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
                   {{ t('compare.chart.none') }}
                 </p>
                 <template v-else-if="view === 'summary'">
-                  <p class="text-sm text-muted" data-testid="compare-legend">
-                    {{ t('compare.chart.legend') }}
-                  </p>
                   <div class="grid gap-6 sm:grid-cols-2" data-testid="compare-charts">
                     <section v-for="chart in charts" :key="chart.id" :aria-labelledby="`${resultId}-${chart.id}`" :data-testid="`compare-chart-${chart.id}`">
                       <h3 :id="`${resultId}-${chart.id}`" class="text-sm font-medium">
                         {{ chart.title }} <span class="text-muted">({{ chart.unit }})</span>
                       </h3>
+                      <!-- the legend is in each chart's heading row, so it is in sight with any of them, on a phone where the charts stand one below the other too -->
+                      <p class="mt-1 mb-1 flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="compare-chart-legend">
+                        <template v-for="side in context.sides" :key="side.letter">
+                          <CompareKey :side="side.letter" :shape="chart.shape" :name="side.name" />{{ ' ' }}
+                        </template>
+                      </p>
                       <CompareMonthChart :label="chart.label" :kind="chart.kind" :a="chart.rollup.months.a" :b="chart.rollup.months.b" :months="monthLetters" :unit="chart.unit" />
                       <ChartTable :caption="chart.caption" :columns="chart.columns" :rows="chart.rows" />
                     </section>
@@ -656,3 +723,20 @@ const sameStation = computed(() => sides.value[0]!.id !== null && sides.value[0]
     </ToolWorkbench>
   </div>
 </template>
+
+<style scoped>
+.compare-details > summary {
+  list-style: none;
+}
+.compare-details > summary::-webkit-details-marker {
+  display: none;
+}
+.compare-details[open] .compare-details-caret {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .compare-details-caret {
+    transition: transform 0.15s;
+  }
+}
+</style>

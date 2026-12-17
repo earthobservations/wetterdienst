@@ -2014,7 +2014,6 @@
       "equal": "{a} y {b} son iguales con esta precisión"
     },
     "chart": {
-      "legend": "A es una línea continua con puntos redondos o barras llenas, B una línea discontinua con puntos cuadrados o barras rayadas.",
       "label": "{measure}, {unit}: doce meses, {a} y {b}. Los valores están en la tabla debajo del gráfico.",
       "none": "Sin gráficos: ninguna magnitud tiene suficientes años en común para una cifra."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "En uso",
     "useStation": "Usar",
     "useStationOf": "Usar {station} para {place}",
-    "stationsPending": "Cargando las estaciones …"
+    "stationsPending": "Cargando las estaciones …",
+    "brief": {
+      "years": "Años en común {from}–{to}: {shared} de {years}."
+    },
+    "details": "Detalles",
+    "placeCloser": "{place}: estación {station}, a {distance}. La estación más cercana {closer}, a {closerDistance}, tiene un registro demasiado corto para {from}–{to}.",
+    "placeTooShort": "{place}: ninguna estación a menos de {reach} km tiene un registro lo bastante largo para {from}–{to}. Se usa la más cercana, {station}, a {distance}; su registro es demasiado corto para cifras."
   }
 }

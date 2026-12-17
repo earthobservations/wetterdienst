@@ -2007,7 +2007,6 @@
       "equal": "{a} and {b} are equal at this precision"
     },
     "chart": {
-      "legend": "A solid line with round marks or solid bars, B a dashed line with square marks or hatched bars.",
       "label": "{measure}, {unit}: twelve months, {a} and {b}. The values are in the table below the chart.",
       "none": "No charts: no measure has enough shared years for a figure."
     },
@@ -2067,6 +2066,12 @@
       "monthMean": "mean of the month",
       "monthSum": "total of the month"
     },
-    "noStationAtAll": "No station with monthly values was found near {place}."
+    "noStationAtAll": "No station with monthly values was found near {place}.",
+    "brief": {
+      "years": "Shared years {from}–{to}: {shared} of {years}."
+    },
+    "details": "Details",
+    "placeCloser": "{place}: station {station}, {distance} away. The closer station {closer}, {closerDistance} away, has too short a record for {from}–{to}.",
+    "placeTooShort": "{place}: no station within {reach} km has a record long enough for {from}–{to}. The closest, {station}, {distance} away, is used; its record is too short for figures."
   }
 }

@@ -100,12 +100,9 @@ const patternId = useId()
 
 <style scoped>
 .compare-chart {
-  --cc-a: #3b82f6;
-  --cc-b: #d97706;
+  --cc-a: var(--compare-a);
+  --cc-b: var(--compare-b);
   font-family: inherit;
-}
-:global(.dark .compare-chart) {
-  --cc-b: #f59e0b;
 }
 .cc-grid line {
   stroke: var(--app-chart-grid);
@@ -136,12 +133,5 @@ const patternId = useId()
 }
 .cc-b-bar {
   stroke: var(--cc-b);
-}
-@media (forced-colors: active) {
-  .cc-a-fill,
-  .cc-b-fill,
-  .cc-b-bar {
-    forced-color-adjust: none;
-  }
 }
 </style>

@@ -2014,7 +2014,6 @@
       "equal": "{a} et {b} sont égaux à cette précision"
     },
     "chart": {
-      "legend": "A est une ligne continue à points ronds ou des barres pleines, B une ligne en pointillés à points carrés ou des barres hachurées.",
       "label": "{measure}, {unit} : douze mois, {a} et {b}. Les valeurs figurent dans le tableau sous le graphique.",
       "none": "Pas de graphiques : aucune grandeur n'a assez d'années communes pour un chiffre."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "Utilisée",
     "useStation": "Utiliser",
     "useStationOf": "Utiliser {station} pour {place}",
-    "stationsPending": "Chargement des stations …"
+    "stationsPending": "Chargement des stations …",
+    "brief": {
+      "years": "Années communes {from}–{to} : {shared} sur {years}."
+    },
+    "details": "Détails",
+    "placeCloser": "{place} : station {station}, à {distance}. La station plus proche {closer}, à {closerDistance}, a une série trop courte pour {from}–{to}.",
+    "placeTooShort": "{place} : aucune station à moins de {reach} km n'a une série assez longue pour {from}–{to}. La plus proche, {station}, à {distance}, est utilisée ; sa série est trop courte pour des chiffres."
   }
 }

@@ -22,6 +22,8 @@ const props = defineProps<{
   near: NearStation<Station>[]
   /** A station of a link that has no monthly values: said beside the picker */
   unknown?: string | null
+  /** What was made of the place: the station in use is not the closest because its record is too short, or none has a record long enough (GH-4826) */
+  note?: { kind: 'closer', closer: NearStation<Station>, from: number, to: number } | { kind: 'short', from: number, to: number } | null
 }>()
 const emit = defineEmits<{
   /** A station chosen in the picker: the place before it, if any, is no longer the side's */
@@ -64,6 +66,10 @@ const summary = computed(() => {
     return props.loading ? t('compare.stationsPending') : t('compare.noStationAtAll', { place: props.place.name })
   }
   // the station in use is named whatever the reach: a reader who chose the nearest one beyond it has chosen it
+  if (props.station && props.note?.kind === 'closer')
+    return t('compare.placeCloser', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value), closer: stationShortLabel(props.note.closer.station), closerDistance: distance(props.note.closer.distanceKm), from: props.note.from, to: props.note.to })
+  if (props.station && props.note?.kind === 'short')
+    return t('compare.placeTooShort', { place: props.place.name, reach: PLACE_REACH_KM, station: stationShortLabel(props.station), distance: distance(stationDistance.value), from: props.note.from, to: props.note.to })
   if (props.station)
     return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(props.station), distance: distance(stationDistance.value) })
   if (!closest.value)
@@ -86,7 +92,7 @@ function chooseNear(station: Station) {
 <template>
   <section :aria-labelledby="headingId" class="flex flex-col gap-3" :data-testid="`compare-side-${letter.toLowerCase()}`">
     <h3 :id="headingId" class="font-bold">
-      {{ t('compare.sideHeading', { letter }) }}
+      <CompareKey :side="letter" :letter="false" :name="t('compare.sideHeading', { letter })" />
     </h3>
     <StationPicker
       tool="compare"

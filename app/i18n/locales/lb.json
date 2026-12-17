@@ -2014,7 +2014,6 @@
       "equal": "{a} an {b} si bei dëser Genauegkeet gläich"
     },
     "chart": {
-      "legend": "A ass eng duerchgezunne Linn mat ronne Punkten oder voll Balken, B eng gestrichelte Linn mat eckege Punkten oder schraffiert Balken.",
       "label": "{measure}, {unit}: zwielef Méint, {a} an {b}. D'Wäerter stinn an der Tabell ënnert dem Diagramm.",
       "none": "Keng Diagrammer: Keng Gréisst huet genuch gemeinsam Joren fir eng Zuel."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "Am Gebrauch",
     "useStation": "Notzen",
     "useStationOf": "{station} fir {place} notzen",
-    "stationsPending": "D'Statioune ginn gelueden …"
+    "stationsPending": "D'Statioune ginn gelueden …",
+    "brief": {
+      "years": "Gemeinsam Joren {from}–{to}: {shared} vun {years}."
+    },
+    "details": "Detailer",
+    "placeCloser": "{place}: Statioun {station}, {distance} ewech. Déi méi no Statioun {closer}, {closerDistance} ewech, huet eng ze kuerz Reih fir {from}–{to}.",
+    "placeTooShort": "{place}: Keng Statioun bannent {reach} km huet eng Reih, déi laang genuch ass fir {from}–{to}. Déi nootst, {station}, {distance} ewech, gëtt benotzt; hir Reih ass ze kuerz fir Zuelen."
   }
 }

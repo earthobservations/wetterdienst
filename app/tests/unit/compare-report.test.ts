@@ -1,7 +1,7 @@
 import type { ReportContext, SideFacts } from '../../app/utils/compare-report'
 import { describe, expect, it } from 'vitest'
 import { COMPARE_MEASURES } from '../../app/utils/compare-measures'
-import { compareCsv, compareFilename, differenceUnit, distanceBetween, honestyLines, measureLabel, monthNames, monthRows, summaryRows } from '../../app/utils/compare-report'
+import { briefLine, compareCsv, compareFilename, differenceUnit, distanceBetween, honestyLines, measureLabel, monthNames, monthRows, summaryRows } from '../../app/utils/compare-report'
 import { monthKey, overlapOf, rollUpAll } from '../../app/utils/compare-rollup'
 import en from '../../i18n/locales/en.json'
 
@@ -105,6 +105,18 @@ describe('the honesty block', () => {
   it('says that there is no year in which both have all twelve months', () => {
     const none = honestyLines(contextOf({ aFrom: 2021 })).map(line => line.text)
     expect(none).toContain('Years 1991–2020. No year in which both have all twelve months.')
+  })
+})
+
+describe('the short line above the table', () => {
+  it('says the shared years of the period and how much higher one side stands, in a line', () => {
+    expect(briefLine(contextOf())).toBe('Shared years 1991–2020: 30 of 30. A stands 504 m higher than B.')
+  })
+
+  it('has no sentence of height where it is equal or not given, and says where no year is shared', () => {
+    expect(briefLine(contextOf({ b: { ...HAMBURG, elevation: 515 } }))).toBe('Shared years 1991–2020: 30 of 30.')
+    expect(briefLine(contextOf({ b: { ...HAMBURG, elevation: null } }))).toBe('Shared years 1991–2020: 30 of 30.')
+    expect(briefLine(contextOf({ aFrom: 2021 }))).toBe('Years 1991–2020. No year in which both have all twelve months. A stands 504 m higher than B.')
   })
 })
 

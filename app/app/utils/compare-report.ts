@@ -121,6 +121,23 @@ function measureOf(id: MeasureId): CompareMeasure {
   return COMPARE_MEASURES.find(measure => measure.id === id)!
 }
 
+/**
+ * The short line above the table, which says over how many years the two have all twelve months, of which period, and how much higher one stands: the rest of the
+ * honesty block is behind "Details" (and whole in the file). A reader who sees this line and the table has what the numbers rest on.
+ */
+export function briefLine(context: ReportContext): string {
+  const { overlap, sides, t, language } = context
+  const years = overlap.shared > 0
+    ? t('compare.brief.years', { from: overlap.window.from, to: overlap.window.to, shared: overlap.shared, years: overlap.years })
+    : t('compare.honesty.overNone', { from: overlap.window.from, to: overlap.window.to })
+  const [a, b] = sides
+  const rise = a.elevation !== null && b.elevation !== null ? Math.round(b.elevation - a.elevation) : null
+  if (rise === null || rise === 0)
+    return years
+  const [higher, lower] = rise > 0 ? [b, a] : [a, b]
+  return `${years} ${t('compare.honesty.higher', { higher: higher.letter, lower: lower.letter, meters: formatNumber(Math.abs(rise), language, 0) })}`
+}
+
 // ---------------------------------------------------------------------------------------------------- the summary table
 
 /** What a measure is called where its figure is of the year (the table) or of the month (a chart of the months): its name and what the figure is of */

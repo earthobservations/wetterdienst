@@ -2014,7 +2014,6 @@
       "equal": "{a} und {b} sind in dieser Genauigkeit gleich"
     },
     "chart": {
-      "legend": "A ist eine durchgezogene Linie mit runden Punkten oder volle Balken, B eine gestrichelte Linie mit eckigen Punkten oder schraffierte Balken.",
       "label": "{measure}, {unit}: zwölf Monate, {a} und {b}. Die Werte stehen in der Tabelle unter dem Diagramm.",
       "none": "Keine Diagramme: Keine Größe hat genug gemeinsame Jahre für eine Zahl."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "Verwendet",
     "useStation": "Verwenden",
     "useStationOf": "{station} für {place} verwenden",
-    "stationsPending": "Die Stationen werden geladen …"
+    "stationsPending": "Die Stationen werden geladen …",
+    "brief": {
+      "years": "Gemeinsame Jahre {from}–{to}: {shared} von {years}."
+    },
+    "details": "Einzelheiten",
+    "placeCloser": "{place}: Station {station}, {distance} entfernt. Die nähere Station {closer}, {closerDistance} entfernt, hat für {from}–{to} eine zu kurze Reihe.",
+    "placeTooShort": "{place}: Keine Station innerhalb von {reach} km hat eine Reihe, die für {from}–{to} lang genug ist. Verwendet wird die nächste, {station}, {distance} entfernt; ihre Reihe ist für Zahlen zu kurz."
   }
 }

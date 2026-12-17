@@ -21,6 +21,12 @@ test.describe('the comparison of two stations', () => {
     await backend.idle()
     expect(backend.unanswered).toEqual([])
 
+    // two lines stand above the table; the rest of what was compared is behind Details
+    await expect(page.getByTestId('compare-brief')).toHaveText('Shared years 1991–2020: 30 of 30. A stands 504 m higher than B.')
+    const details = page.getByTestId('compare-details')
+    await expect(details.getByText('A: München-Stadt (station 03379), 515 m above sea level.')).toBeHidden()
+    await page.getByTestId('compare-details-summary').click()
+    await expect(details.getByText('A: München-Stadt (station 03379), 515 m above sea level.')).toBeVisible()
     const honesty = page.getByTestId('compare-honesty')
     await expect(honesty).toContainText('A: München-Stadt (station 03379), 515 m above sea level.')
     await expect(honesty).toContainText('B: Hamburg-Fuhlsbüttel (station 01975), 11 m above sea level.')
@@ -37,6 +43,11 @@ test.describe('the comparison of two stations', () => {
     await expect(difference).toContainText('+0.4')
     await expect(difference.locator('.sr-only')).toHaveText('A is 0.4 K higher than B')
 
+    // each chart has its legend: the stations named beside a mark drawn as the chart draws its lines
+    const legend = page.getByTestId('compare-chart-temperatureMean').getByTestId('compare-chart-legend')
+    await expect(legend).toContainText('A München-Stadt')
+    await expect(legend).toContainText('B Hamburg-Fuhlsbüttel')
+    await expect(page.getByTestId('compare-chart-svg').first()).toHaveAttribute('aria-label', /A \(München-Stadt\) and B \(Hamburg-Fuhlsbüttel\)/)
     // twelve months of each measure, as a picture with its table behind it
     await expect(page.getByTestId('compare-chart-svg')).toHaveCount(7)
     await page.getByTestId('compare-chart-temperatureMean').getByRole('button', { name: 'Show as table' }).click()
@@ -101,8 +112,9 @@ test.describe('the comparison of two stations', () => {
     const url = new URL(page.url())
     expect(url.searchParams.getAll('side')).toEqual(['dwd/observation/01975', 'dwd/observation/03379'])
     expect(url.searchParams.getAll('placeName')).toEqual(['', 'Bad Tölz'])
-    // the station is the nearest of the stations that report, within 50 km: the others near it are offered, one of them in use
-    await expect(place.getByRole('listitem').first()).toHaveAttribute('aria-current', 'true')
+    // the closest stations that report have no record of 20 years of 1991-2020: the page says so, and the station in use is the closest with the years
+    await expect(place.getByRole('status')).toContainText('The closer station Dietramszell (19913)')
+    await expect(place.locator('[aria-current="true"]')).toContainText('München-Stadt (03379)')
   })
 
   test('is the same place for a link that has the place in it, without asking the search of places', async ({ page, baseURL }) => {

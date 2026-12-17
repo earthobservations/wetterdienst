@@ -2014,7 +2014,6 @@
       "equal": "{a} i {b} są równe przy tej dokładności"
     },
     "chart": {
-      "legend": "A to linia ciągła z okrągłymi punktami lub pełne słupki, B linia przerywana z kwadratowymi punktami lub słupki kreskowane.",
       "label": "{measure}, {unit}: dwanaście miesięcy, {a} i {b}. Wartości są w tabeli pod wykresem.",
       "none": "Brak wykresów: żadna wielkość nie ma dość wspólnych lat na liczbę."
     },
@@ -2067,6 +2066,12 @@
     "inUse": "Używana",
     "useStation": "Użyj",
     "useStationOf": "Użyj stacji {station} dla miejsca {place}",
-    "stationsPending": "Wczytywanie stacji …"
+    "stationsPending": "Wczytywanie stacji …",
+    "brief": {
+      "years": "Wspólne lata {from}–{to}: {shared} z {years}."
+    },
+    "details": "Szczegóły",
+    "placeCloser": "{place}: stacja {station}, {distance} stąd. Bliższa stacja {closer}, {closerDistance} stąd, ma zbyt krótką serię dla {from}–{to}.",
+    "placeTooShort": "{place}: żadna stacja w promieniu {reach} km nie ma serii dość długiej dla {from}–{to}. Użyto najbliższej, {station}, {distance} stąd; jej seria jest za krótka na liczby."
   }
 }
