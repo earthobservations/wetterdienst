@@ -93,10 +93,14 @@ const retrievedText = computed(() => {
   const date = new Intl.DateTimeFormat(formatLanguage.value, { dateStyle: 'long', timeZone: 'UTC' }).format(retrieved.value)
   return version.value ? t('getData.citeRetrievedWith', { date, version: version.value }) : date
 })
+/** `interpolate` or `summarize`: the values are calculated for the point, not measured */
+const estimate = computed(() => props.request.operation === 'interpolate' || props.request.operation === 'summarize' ? props.request.operation : null)
 const citationLines = computed(() => {
   const lines: string[] = []
-  if (credit.value)
-    lines.push(credit.value)
+  // the provider's own credit line; the name of the provider where it states none (WSV, the National Weather Service), so that the source is always named
+  const source = credit.value || provider.value?.name_local
+  if (source)
+    lines.push(source)
   const row = (label: string, value: string) => value ? lines.push(`${label}${t('common.colon')} ${value}`) : 0
   row(t('getData.citeDataset'), datasetText.value)
   row(t('getData.citeStations'), stationsText.value)
@@ -105,6 +109,9 @@ const citationLines = computed(() => {
   row(t('getData.citeRetrieved'), retrievedText.value)
   if (terms.value?.license)
     row(t('getData.citeLicence'), `${terms.value.license.name} (${terms.value.license.url})`)
+  // values that wetterdienst calculated are not the provider's measurements, as the downloads of the table say (`processingNote`)
+  if (estimate.value)
+    lines.push(t('processingNote.estimate'))
   return lines
 })
 const citationText = computed(() => citationLines.value.join('\n'))
@@ -121,6 +128,7 @@ const bibtex = computed(() => {
     url: snippets.value.url,
     licence: terms.value?.license ?? null,
     credit: terms.value?.attribution ?? null,
+    estimate: estimate.value,
   })
 })
 

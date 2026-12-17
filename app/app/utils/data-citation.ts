@@ -18,6 +18,8 @@ export interface BibtexInput {
   licence: { name: string, url: string } | null
   /** The credit line the provider asks for, as it states it */
   credit: string | null
+  /** Values calculated for a point from the stations around it, not measured there */
+  estimate?: 'interpolate' | 'summarize' | null
 }
 
 /** A text as BibTeX writes it in a braced field: the characters TeX reads as commands, and a brace of the text, are written plainly */
@@ -63,7 +65,8 @@ export function bibtexKey(author: string | null, title: string, retrieved: strin
 
 /** The BibTeX entry of the data */
 export function bibtexOf(input: BibtexInput): string {
-  const note = [input.credit, input.licence ? `Licence: ${input.licence.name}, ${input.licence.url}` : null].filter(Boolean).join('. ')
+  const estimate = input.estimate ? `Values calculated by wetterdienst for the point from the stations around it (${input.estimate === 'interpolate' ? 'interpolation' : 'summary'}), not measured there` : null
+  const note = [input.credit, input.licence ? `Licence: ${input.licence.name}, ${input.licence.url}` : null, estimate].filter(Boolean).join('. ')
   const fields: [string, string][] = [
     ...(input.author ? [['author', `{${bibtexEscape(input.author)}}`] as [string, string]] : []),
     ['title', bibtexEscape(input.title)],

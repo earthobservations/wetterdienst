@@ -248,6 +248,11 @@ describe('the BibTeX', () => {
     expect(bibtexKey('DWD', 'daily/kl', '2026-12-17', 'https://x.test/?stations=00011')).not.toBe(bibtexKey('DWD', 'daily/kl', '2026-12-17', 'https://x.test/?stations=00044'))
   })
 
+  it('says that the values were calculated, for an estimate', () => {
+    const entry = bibtexOf({ author: 'Deutscher Wetterdienst', title: 'daily/kl', version: '0.160.0', retrieved: '2026-12-17', url: 'https://x.test/api/v1/interpolate', licence: null, credit: 'Source: Deutscher Wetterdienst', estimate: 'interpolate' })
+    expect(entry).toContain('note = {Source: Deutscher Wetterdienst. Values calculated by wetterdienst for the point from the stations around it (interpolation), not measured there}')
+  })
+
   it('has no author and no version where it does not know them', () => {
     const entry = bibtexOf({ author: null, title: 'x', version: null, retrieved: '2026-01-02', url: 'https://x.test/', licence: null, credit: null })
     expect(entry).not.toContain('author')

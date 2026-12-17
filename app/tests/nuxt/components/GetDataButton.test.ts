@@ -140,6 +140,22 @@ describe('the dialog', () => {
     expect(document.body.querySelector('[data-testid="get-data-status"]')!.getAttribute('role')).toBe('status')
   })
 
+  it('says that the values of an estimate were calculated, and names the provider where it states no credit line', async () => {
+    const wrapper = await mountButton({ request: { operation: 'interpolate', query: { provider: 'dwd', network: 'observation', parameters: 'daily/climate_summary/temperature_air_mean_2m', latitude: 50.79, longitude: 13.79 } } })
+    await open(wrapper)
+    await choose('Cite')
+    await vi.waitFor(() => expect(codes()[0]).toContain('Source: Deutscher Wetterdienst'))
+    expect(codes()[0]).toContain('calculated')
+    expect(codes()[1]).toContain('Values calculated by wetterdienst for the point')
+  })
+
+  it('names the provider where it states no credit line', async () => {
+    const wrapper = await mountButton({ request: { operation: 'values', query: { provider: 'aemet', network: 'observation', parameters: 'daily/climate_summary/temperature_air_mean_2m', stations: '1' } } })
+    await open(wrapper)
+    await choose('Cite')
+    await vi.waitFor(() => expect(codes()[0]!.split('\n')[0]).toBe('Agencia Estatal de Meteorología'))
+  })
+
   it('names its box that scrolls and makes it reachable by the keyboard', async () => {
     const wrapper = await mountButton()
     await open(wrapper)
