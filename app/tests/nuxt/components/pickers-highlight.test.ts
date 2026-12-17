@@ -248,6 +248,37 @@ describe('the place field with the DWD stations, while the places arrive after t
     expect(highlighted()[0]).toContain('Ort hamburg')
   })
 
+  it('keeps the row of an arrow key that the places answer right after, before the key has been read, and takes it by Enter', async () => {
+    const release = holdPlaces()
+    const { wrapper } = await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(2))
+    await settle()
+    // no pause between the key and the answer of the places
+    press('ArrowDown')
+    release()
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Altona')
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('pickStation')).toHaveLength(1))
+    expect((wrapper.emitted('pickStation')![0]![0] as { station_id: string }).station_id).toBe('01971')
+  })
+
+  it('takes the station the reader arrowed to by an Enter that follows the key at once, while the places of the text before are listed greyed', async () => {
+    const { wrapper } = await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    const release = holdPlaces()
+    type('dresden')
+    await stationsOf('dresden')
+    press('ArrowDown')
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('pickStation')).toHaveLength(1))
+    expect((wrapper.emitted('pickStation')![0]![0] as { station_id: string }).station_id).toBe('01971')
+    release()
+  })
+
   it('takes the highlighted station by Enter within the pause where the reader moved to it', async () => {
     const { wrapper } = await openField()
     type('hamburg')
@@ -405,11 +436,13 @@ describe('the station picker that also finds places', () => {
     type('seeh')
     await vi.waitFor(() => expect(choices()[0]).toContain('Ort seeh'))
     const release = holdPlaces()
-    type('seehx')
-    await vi.waitFor(() => expect(placeQueries).toContain('seehx'))
+    // a station still matches, the places of `seeh` are greyed and awaited
+    type('seeha')
+    await vi.waitFor(() => expect(placeQueries).toContain('seeha'))
     await settle()
     press('PageDown')
     await settle()
+    expect(highlighted()[0]).toContain('SEEHAUSEN A')
     press('Enter')
     await settle()
     expect(wrapper.emitted('update:selected')).toBeUndefined()

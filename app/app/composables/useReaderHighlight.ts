@@ -37,6 +37,9 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
   let movedTo = ''
   /** The events sent by the composable are not the reader's */
   let sending = false
+  /** The keys of the reader that move the highlight, whose row is still being read, and the last of them */
+  let readingMoves = 0
+  let reading: Promise<void> | null = null
 
   function content(): Element | null {
     const viewport = menu.value?.viewportRef
@@ -63,14 +66,15 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
   }
 
   if (import.meta.client) {
-    useEventListener(document, 'keydown', async (event: KeyboardEvent) => {
+    useEventListener(document, 'keydown', (event: KeyboardEvent) => {
       if (sending || event.isComposing)
         return
       const input = searchInput()
       if (!input || event.target !== input)
         return
       if (event.key === 'Enter') {
-        if (!moved.value && toValue(options.awaiting)) {
+        // a move that is still being read is the reader's (the menu has run its own handler for it: the row it took is a choice or Enter takes nothing)
+        if (!moved.value && !readingMoves && toValue(options.awaiting)) {
           // before the menu's own handler, which would take the highlighted row
           event.preventDefault()
           event.stopPropagation()
@@ -81,14 +85,20 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
         return
       // a key that has nothing to move to (the rows are greyed) moves nothing: the highlight is the reader's only once it is on a row. Asked after the menu's own handler
       // has run (this one is before it, and a micro task would run between the two listeners of a real key) and after the frame in which a long list scrolls to the row
-      // that End or Home asks for (it highlights the row at the edge of what is drawn first): a frame and a task of their own. A text typed meanwhile is another list.
+      // that End or Home asks for (it highlights the row at the edge of what is drawn first): a frame and a task of their own, noted at once (`reading`), so that the
+      // places that answer in the meantime, or Enter, wait for it. A text typed meanwhile is another list.
       const typed = toValue(options.text)
-      await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)))
-      if (typed !== toValue(options.text))
-        return
-      const row = highlightedRow()
-      if (row && isChoice(row))
-        movedToRow(row)
+      readingMoves++
+      reading = (async () => {
+        await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)))
+        if (typed !== toValue(options.text))
+          return
+        const row = highlightedRow()
+        if (row && isChoice(row))
+          movedToRow(row)
+      })().finally(() => {
+        readingMoves--
+      })
     }, { capture: true })
 
     useEventListener(document, 'pointermove', (event: PointerEvent) => {
@@ -116,6 +126,8 @@ export function useReaderHighlight(menu: Ref<HighlightMenu>, options: {
    */
   async function highlightFirst() {
     await nextTick()
+    // a key of the reader that moves the highlight is not read yet: it decides
+    await reading
     const input = searchInput()
     if (!input)
       return

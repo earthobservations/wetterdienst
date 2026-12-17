@@ -692,8 +692,14 @@ watch(flat, (list, old) => {
   const previous = old[Math.min(activeIndex.value, old.length - 1)]
   // not the offer of the search of every network for four letters, which was the only result when it was shown and is below every group that answers once there is one:
   // Enter is never taken for it (the highlight then is the first result)
-  if (!previous || (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao'))
+  if (!previous)
     return
+  if (previous.id === 'station-ids-search' && typedId.value?.kind === 'icao') {
+    // the offer was reached below greyed rows of the text before, by an arrow key or the pointer, and results that answer are above it: the highlight is the first result again (GH-4821)
+    activeIndex.value = 0
+    moved = false
+    return
+  }
   const at = list.findIndex(item => item.id === previous.id)
   if (at !== -1)
     activeIndex.value = at

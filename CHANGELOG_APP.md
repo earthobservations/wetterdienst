@@ -73,7 +73,7 @@ Types of changes:
   typed. Enter pressed while the places of the text before are still listed greyed takes nothing,
   not the first station of the new text; press it again once the places are there.
   (GH-4815, GH-4821)
-- `[Search, Ask the weather]` The offer to search every network for an ICAO code (`eddh`) appears as
+- `[Search]` The offer to search every network for an ICAO code (`eddh`) appears as
   soon as nothing answers the text, no longer waiting for the greyed results of the text before to
   go. (GH-4821)
 - `[Ask the weather]` The search of a place by a station's name gives up after 4 seconds: with a
