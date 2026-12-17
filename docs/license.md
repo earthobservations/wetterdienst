@@ -14,7 +14,7 @@ is public domain, "Made with Natural Earth. Free vector and raster map data at
 
 ## Pictures of the app
 
-The pictures in `app/public/about/` (the About panels of the app) are not covered by the licence above: they are files
+The pictures in `app/public/about/` (the About panels of the app) are not covered by the MIT licence above: they are files
 of Wikimedia Commons under their own free licences (public domain, CC BY-SA), listed with their authors in
 [`app/public/about/README.md`](https://github.com/earthobservations/wetterdienst/blob/main/app/public/about/README.md).
 The repository's `NOTICE.md` says the same.
