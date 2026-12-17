@@ -2100,6 +2100,7 @@
   "tests/provider/noaa/ghcn/test_api_hourly_inventory.py::test_the_window_rule_leaves_out_hourly_stations_before_their_first_month_and_reads_them_after[2025-11-15-2025-11-16-read3]": [["NoaaGhcnRequest", "8b758427", 10, "f9b3801326fe2b0a"]],
   "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_a_file_whose_dates_are_all_in_another_form_is_not_an_empty_answer": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],
   "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_a_file_without_such_a_row_tells_nothing": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],
+  "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_a_format_that_changes_from_some_day_on_is_not_an_answer_without_the_recent_days": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],
   "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_a_row_at_hour_24_does_not_fail_the_request_and_is_not_taken_for_the_next_midnight": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],
   "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_a_row_at_hour_24_is_counted_in_one_warning_for_the_request": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],
   "tests/provider/noaa/ghcn/test_api_hourly_midnight.py::test_text_that_is_no_date_is_left_out_too": [["NoaaGhcnRequest", "8b758427", 1, "24b076a8521a265a"]],

@@ -292,8 +292,8 @@ WARNING_CODES: tuple[WarningCode, ...] = (
         "the files read, whatever the window and the parameters asked for, so the answer may hold every reading it "
         "could. The message gives how many rows and names the first stations. " + _COUNTED,
         "Nothing: the readings of the hours around the row are in the answer, and the row is no reading of any of "
-        "them. A file in which more than half of the rows are no time of day is not read at all (a 502): the "
-        "format has changed.",
+        "them. A file in which more than half of the rows, or of the last thousand, are no time of day is not read "
+        "at all (a 502): the format has changed.",
         "`values`, `statistics`, `interpolate` and `summarize` of the hourly data of `noaa/ghcn`.",
     ),
     WarningCode(

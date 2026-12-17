@@ -238,6 +238,10 @@ def _restore_lost_signs(df: pl.DataFrame) -> pl.DataFrame:
 #: the form of the `DATE` column of a GHCNh file, an ISO 8601 date and time in UTC
 _GHCNH_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S"
 
+#: how many of the last rows of a file are looked at for dates that are no time of day
+#: (`_without_unreadable_timestamps`)
+_RECENT_ROWS = 1000
+
 
 def _without_unreadable_timestamps(df: pl.DataFrame, station_id: str, url: str) -> pl.DataFrame:
     """Leave out the rows whose `DATE` is no time of day, and say so (GH-4859).
@@ -250,10 +254,10 @@ def _without_unreadable_timestamps(df: pl.DataFrame, station_id: str, url: str) 
     a second reading of the instant, which `_one_report_per_hour` could take over the real one, so it is left out. One
     row of a file must not fail every request of the station (`InvalidOperationError`, a 500), whatever its window.
 
-    A file in which more than half of the rows are no time of day is not a file with a stray row but one whose date
-    format has changed, and is a `DownloadError`: an answer of no rows would read as a station without data. The count
-    is of the file, which is read whole whatever the window: the warning says so, and does not claim the answer lacks
-    them.
+    A file in which more than half of the rows, or of the last thousand, are no time of day is not a file with a
+    stray row but one whose date format has changed, and is a `DownloadError`: an answer of no rows would read as a
+    station without data. The count is of the file, which is read whole whatever the window: the warning says so, and
+    does not claim the answer lacks them.
     """
     unreadable = pl.col("timestamp").str.to_datetime(_GHCNH_TIMESTAMP_FORMAT, time_zone="UTC", strict=False).is_null()
     left_out = df.filter(unreadable)
@@ -261,7 +265,9 @@ def _without_unreadable_timestamps(df: pl.DataFrame, station_id: str, url: str) 
         return df
     count = left_out.height
     first = left_out.get_column("timestamp").head(3).to_list()
-    if count * 2 > df.height:
+    # the whole file, and its latest rows: a format that changes from some day on is a file the rest of which is read
+    recent = df.tail(_RECENT_ROWS).select(unreadable.sum()).item()
+    if count * 2 > df.height or recent * 2 > min(df.height, _RECENT_ROWS):
         reason = (
             f"{count} of its {df.height} rows are dated in a form that is no time of day "
             f"({', '.join(repr(text) for text in first)}, ...): NOAA may have changed the format"

@@ -130,7 +130,7 @@ WSFG of 0 below 31 km/h is not reported, and the direction beside it) read the s
 
 A row of an hourly file whose `DATE` is no time of day is not read, and the answer carries one
 `unreadable-timestamp` warning with how many rows of the files read there were, whatever the window
-(GH-4859). A file in which more than half of the rows are such is a 502 (`DownloadError`): its
+(GH-4859). A file in which more than half of the rows, or of the last thousand, are such is a 502 (`DownloadError`): its
 format has changed, and an answer of no rows would read as a station without data.
 
 The file of Tokyo (`JAI0000RJTD`, read 2026-12-17) has nine, `2026-04-03T24:00:00` to

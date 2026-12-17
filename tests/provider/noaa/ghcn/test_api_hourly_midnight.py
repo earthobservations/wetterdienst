@@ -103,3 +103,15 @@ def test_a_file_whose_dates_are_all_in_another_form_is_not_an_empty_answer(monke
     rows = [(f"{date}Z", row) for date, row in _TOKYO]
     with pytest.raises(DownloadError, match="may have changed the format"):
         _read(monkeypatch, rows)
+
+
+def test_a_format_that_changes_from_some_day_on_is_not_an_answer_without_the_recent_days(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Few rows of the whole file, all of the latest: the file's newest readings must not vanish from a 200."""
+    old = [
+        (f"2020-01-{day:02d}T{hour:02d}:00:00", {"temperature": "1.0"}) for day in range(1, 29) for hour in range(24)
+    ]
+    new = [(f"2026-04-03T{hour:02d}:00:00Z", {"temperature": "2.0"}) for hour in range(24)] * 45
+    with pytest.raises(DownloadError, match="may have changed the format"):
+        _read(monkeypatch, old * 3 + new)

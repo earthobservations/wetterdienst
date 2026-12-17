@@ -46,7 +46,7 @@ Types of changes:
   from April to December 2026, which is not the next midnight (the rows of 23:00 and of the next
   00:00 have their own values, and this one reads 0.7 degC beside 15 in April). A row whose date is
   no time of day is now not read, and one `unreadable-timestamp` warning counts them. A file in
-  which more than half of the rows are such is a 502, as a changed format must not read as a
+  which more than half of the rows, or of the last thousand, are such is a 502, as a changed format must not read as a
   station without data (GH-4859)
 - `interpolate` and `summarize` of parameters that the estimate does not cover ranked every
   station in reach and downloaded each of them before they answered empty. The answer, empty with

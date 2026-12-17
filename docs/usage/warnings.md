@@ -27,7 +27,7 @@ let the others pass.
 - **Python**: a log line at level `WARNING` for most (some are `INFO`, and some drop to `DEBUG` after the first time a process logs them), and `recorded_warnings()` of
   `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the REST API, the command
   line and the MCP tools do. The warnings that count something over the request (`missing-value-marker`,
-  `calm-wind-direction`, `rejected-by-plausibility` and the counted ones of `statistics`) are not logged by the library:
+  `calm-wind-direction`, `rejected-by-plausibility`, `unreadable-timestamp` and the counted ones of `statistics`) are not logged by the library:
   they are in `recorded_warnings()` only. The results of `interpolate()` and `summarize()` hold no warnings.
 - **Command line**: the same log lines on stderr, and a line for each counted warning when the values are in;
   `--quiet` keeps the warnings that qualify an answer.
