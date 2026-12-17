@@ -56,9 +56,10 @@ and LMAX, which are as late as RS in 18 of 577 runs (up to 8 minutes, read 2026-
 scan, whose last sweeps are listed up to 485 s after their slot starts (more than 300 s in 3 % of the volumes of the 17 sites, read
 2026-10-20 to 22): a request at a lag of 5 minutes is 5 to 10 minutes after the slot starts, and 0.6 % of them lacked a sweep.
 
-`MOST_RECENT` is read for HDF5 and XML products and for `RADOLAN_CDC` (the hour 50 minutes back), however the parameter is spelled
-(`"radolan_cdc"` is the same product as the enum). Any other product, the binary composites such as `RW_REFLECTIVITY`, has no slot
-to go back to and refuses it with a `ValueError` (GH-4857): ask for a time, or for `CURRENT`.
+`MOST_RECENT` is read for HDF5 and XML products and for `RADOLAN_CDC` (the hour 50 minutes back), however the parameter is
+spelled (`"radolan_cdc"` is the same product as the enum). A RADOLAN composite such as `RW_REFLECTIVITY` has it with
+`fmt=HDF5` (see above); in its binary form, and for any other binary product (`DX_REFLECTIVITY`), there is no slot to go
+back to and it is refused with a `ValueError` (GH-4857): ask for a time, or for `CURRENT`.
 
 The unfiltered reflectivity sweeps (`SWEEP_PCP_REFLECTIVITY_H`, `SWEEP_VOL_REFLECTIVITY_H` with `subset=DwdRadarDataSubset.UNFILTERED`)
 have a file for each polarization, which a request answers both of unless it names one with `polarization`:

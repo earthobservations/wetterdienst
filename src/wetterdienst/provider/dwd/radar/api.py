@@ -305,7 +305,8 @@ class DwdRadarValues:  # noqa: PLW1641
         if start == DwdRadarDate.MOST_RECENT:
             msg = (
                 "start=MOST_RECENT is read for the HDF5 and XML products and for RADOLAN_CDC, not for "
-                f"{self.parameter.name}: ask for a time, or for start=CURRENT"
+                f"{self.parameter.name} in its binary form: ask for a time, for start=CURRENT, or for fmt=HDF5 where "
+                "the composite has it"
             )
             raise ValueError(msg)
 
