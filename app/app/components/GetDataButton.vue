@@ -27,7 +27,11 @@ const Dialog = defineAsyncComponent({
   onError: (_error, _retry, fail) => {
     shown.value = null
     open.value = false
-    toast.add({ title: t('getData.notLoaded'), color: 'error' })
+    toast.add({
+      title: t('getData.notLoaded'),
+      color: 'error',
+      actions: [{ label: t('common.reloadPage'), icon: 'i-ph-arrows-clockwise', onClick: () => reloadNuxtApp({ force: true }) }],
+    })
     fail()
   },
 })

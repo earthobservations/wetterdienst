@@ -1967,7 +1967,7 @@
     "copied": "{name} kopiert",
     "notCopied": "{name} konnte nicht kopiert werden",
     "open": "In neuem Tab öffnen",
-    "notLoaded": "Der Dialog konnte nicht geladen werden. Drücke den Button noch einmal, um es erneut zu versuchen.",
+    "notLoaded": "Der Dialog konnte nicht geladen werden. Lade die Seite neu, um es erneut zu versuchen.",
     "citeAsText": "Text",
     "citeBibtex": "BibTeX",
     "citeDataset": "Datensatz",

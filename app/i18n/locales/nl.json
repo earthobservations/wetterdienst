@@ -1967,7 +1967,7 @@
     "copied": "{name} gekopieerd",
     "notCopied": "{name} kon niet worden gekopieerd",
     "open": "Openen in een nieuw tabblad",
-    "notLoaded": "Het dialoogvenster kon niet worden geladen. Druk nog een keer op de knop om het opnieuw te proberen.",
+    "notLoaded": "Het dialoogvenster kon niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen.",
     "citeAsText": "Tekst",
     "citeBibtex": "BibTeX",
     "citeDataset": "Dataset",

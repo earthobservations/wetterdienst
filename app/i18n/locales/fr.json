@@ -1967,7 +1967,7 @@
     "copied": "{name} copié",
     "notCopied": "{name} n'a pas pu être copié",
     "open": "Ouvrir dans un nouvel onglet",
-    "notLoaded": "La boîte de dialogue n'a pas pu être chargée. Appuie encore sur le bouton pour réessayer.",
+    "notLoaded": "La boîte de dialogue n'a pas pu être chargée. Recharge la page pour réessayer.",
     "citeAsText": "Texte",
     "citeBibtex": "BibTeX",
     "citeDataset": "Jeu de données",

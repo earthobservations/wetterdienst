@@ -1967,7 +1967,7 @@
     "copied": "{name} copiato",
     "notCopied": "Non è stato possibile copiare {name}",
     "open": "Apri in una nuova scheda",
-    "notLoaded": "Non è stato possibile caricare la finestra di dialogo. Premi di nuovo il pulsante per riprovare.",
+    "notLoaded": "Non è stato possibile caricare la finestra di dialogo. Ricarica la pagina per riprovare.",
     "citeAsText": "Testo",
     "citeBibtex": "BibTeX",
     "citeDataset": "Dataset",
