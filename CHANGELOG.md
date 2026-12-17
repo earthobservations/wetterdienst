@@ -96,8 +96,8 @@ Types of changes:
   which has four advisories (CVE-2026-111182, CVE-2026-111186, CVE-2026-111189, CVE-2026-120506:
   memory errors in `dumps()` and `loads()`, and key substitution through hash collisions) and no
   fixed release, 3.13.0 included. An existing installation must upgrade it itself
-  (`pip install -U "crate>=2.5.0"`), which leaves orjson behind; no API of wetterdienst changed
-  (GH-4820)
+  (`pip install -U "crate>=2.5.0"`); pip does not remove orjson, so `pip uninstall orjson` if
+  nothing else needs it. No API of wetterdienst changed (GH-4820)
 
 ## [0.205.0] - 2026-12-09
 
