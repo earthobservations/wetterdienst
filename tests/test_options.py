@@ -362,13 +362,13 @@ def test_options_log_the_ignored_drop_nulls_once(caplog: pytest.LogCaptureFixtur
 
 def test_options_warn_about_a_radius_for_a_parameter_never_interpolated(caplog: pytest.LogCaptureFixture) -> None:
     """A radius for a parameter that is never interpolated is allowed, and said to be ignored."""
-    never = next(name for name, parameter in PARAMETERS.items() if not parameter.interpolation)
+    never = next(name for name, parameter in PARAMETERS.items() if not parameter.correlation)
     with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
         Options(geo_station_distance={never: 10})
     messages = [record.getMessage() for record in caplog.records if record.name == "wetterdienst.options"]
     assert messages == [
         (
-            f"option 'geo_station_distance' sets a radius for ['{never}'], which are never interpolated, "
+            f"option 'geo_station_distance' sets a radius for ['{never}'], which are never interpolated or summarized, "
             "and is thus ignored for them in this request."
         )
     ]
@@ -470,12 +470,23 @@ def test_options_refuse_a_value_nested_too_deeply_to_decode(
     assert _describe_settings_error(error.value, "WD_TS_") == ["WD_TS_UNIT_TARGETS is invalid: not valid JSON"]
 
 
+def test_options_do_not_warn_about_a_radius_for_a_parameter_that_is_summarized(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A category is not interpolated, but a summary takes the nearest value within the radius given for it."""
+    with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
+        options = Options(geo_station_distance={"precipitation_form": 12})
+
+    assert [record for record in caplog.records if record.name == "wetterdienst.options"] == []
+    assert options.geo_station_distance_for("precipitation_form", "daily") == 12
+
+
 def test_check_settings_gives_the_notices_of_an_option_once(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The check logs the notices of the options once, as building them logs them."""
-    never = next(name for name, parameter in PARAMETERS.items() if not parameter.interpolation)
+    never = next(name for name, parameter in PARAMETERS.items() if not parameter.correlation)
     monkeypatch.setenv("WD_TS_SHAPE", "wide")
     monkeypatch.setenv("WD_TS_GEO_STATION_DISTANCE", f'{{"{never}": 3}}')
     with caplog.at_level(logging.INFO):
@@ -486,7 +497,7 @@ def test_check_settings_gives_the_notices_of_an_option_once(
 
 def test_options_replace_does_not_repeat_the_warning_for_a_radius(caplog: pytest.LogCaptureFixture) -> None:
     """A copy does not warn again about a radius for a parameter that is never interpolated."""
-    never = next(name for name, parameter in PARAMETERS.items() if not parameter.interpolation)
+    never = next(name for name, parameter in PARAMETERS.items() if not parameter.correlation)
     with caplog.at_level(logging.WARNING, logger="wetterdienst.options"):
         options = Options(geo_station_distance={never: 10})
         options.replace(shape="wide").replace(shape="long")
