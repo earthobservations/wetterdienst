@@ -897,10 +897,11 @@ def _steps_in_minutes(timestamps: pl.Series) -> list[int]:
     """Give the steps between the distinct timestamps of a station in whole minutes, to the nearest minute.
 
     The gauges stamp a reading with the second it was taken at, and many drift: a step of a fifteen-minute station is
-    14 min 39 s or 15 min 22 s (9121000102 on 2026-12-17), and one that is a second early is 899 s. Truncated to minutes, as the test did, those are 14 and the station was off its grid with every such step:
-    2 of 28 stations sampled on 2026-12-17 failed the 90 % that way, and none did when rounded, so a sample of ten
-    could fall below 80 % on a day more gauges drifted (GH-4835). A step of a few seconds, two series of one gauge
-    side by side, rounds to 0, which is no off-grid step either, as before.
+    14 min 39 s or 15 min 22 s (9121000102 on 2026-12-17), and one that is a second early is 899 s. Truncated to
+    minutes, as the test did, those are 14 and the station was off its grid with every such step: 2 of 28 stations
+    sampled on 2026-12-17 failed the 90 % that way, and none did when rounded, so a sample of ten could fall below
+    80 % on a day more gauges drifted (GH-4835). A step of a few seconds, two series of one gauge side by side,
+    rounds to 0, which is no off-grid step either, as before.
     """
     seconds = timestamps.unique().sort().diff().drop_nulls().dt.total_seconds().to_list()
     return [round(step / 60) for step in seconds]

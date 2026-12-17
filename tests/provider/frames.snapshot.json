@@ -212,6 +212,7 @@
   "tests/provider/dwd/observation/test_api_data.py::test_dwd_observation_data_urban_humidity_of_zero_is_outside_the_range[hard-expected0]": [["DwdObservationValues 10_minutes/urban_temperature_air", "d9b22919", 12, "1776031aa7476f45"]],
   "tests/provider/dwd/observation/test_api_data.py::test_dwd_observation_data_urban_humidity_of_zero_is_outside_the_range[soft-expected1]": [["DwdObservationValues 10_minutes/urban_temperature_air", "d9b22919", 12, "8041cec0764c0b68"]],
   "tests/provider/dwd/observation/test_api_data.py::test_dwd_observation_weather_phenomena_returns_both_code_tables_as_written": [["DwdObservationValues hourly/weather_phenomena", "d9b22919", 5, "8a467319531ad3f7"]],
+  "tests/provider/dwd/observation/test_api_data.py::test_dwd_observations_urban_10_minutes_sunshine_duration_keeps_the_hours_of_the_file": [["DwdObservationValues 10_minutes/urban_solar", "d9b22919", 3, "d081f3c84d687cd9"]],
   "tests/provider/dwd/observation/test_sun_zone.py::test_the_values_of_a_period_in_true_solar_time_carry_zone_woz": [["DwdObservationValues hourly/sun", "d9b22919", 5, "b98582b4b06cedf6"]],
   "tests/provider/dwd/observation/test_temperature_air_local_mean_time.py::test_a_month_inside_a_block_is_flagged_and_the_one_before_and_after_are_not[00722-first_month0-last_month0]": [["DwdObservationValues hourly/temperature_air", "d9b22919", 20, "6d0d6ba0087b9585"]],
   "tests/provider/dwd/observation/test_temperature_air_local_mean_time.py::test_a_month_inside_a_block_is_flagged_and_the_one_before_and_after_are_not[03987-first_month1-last_month1]": [["DwdObservationValues hourly/temperature_air", "d9b22919", 20, "91d8ee86dc4bc84b"]],
@@ -1243,6 +1244,7 @@
   "tests/provider/wsv/pegel/test_api.py::test_wsv_a_timeseries_between_measurements_returns_no_data": [["WsvPegelValues 15_minutes/data", "d9b22919", 0, "e3b0c44298fc1c14"]],
   "tests/provider/wsv/pegel/test_api.py::test_wsv_a_values_download_that_is_missing_returns_no_data": [["WsvPegelValues 15_minutes/data", "d9b22919", 0, "e3b0c44298fc1c14"]],
   "tests/provider/wsv/pegel/test_api.py::test_wsv_characteristic_levels_come_back_in_metres_beside_the_stage": [["WsvPegelValues 15_minutes/data", "d9b22919", 1, "61b501d462a7db07"]],
+  "tests/provider/wsv/pegel/test_api.py::test_wsv_flow_direction_is_read_as_the_degrees_the_source_gives": [["WsvPegelValues 5_minutes/data", "d9b22919", 3, "0493d79efc5afb17"]],
   "tests/provider/wsv/pegel/test_api.py::test_wsv_visibility_and_reservoir_volume_come_back_as_published": [["WsvPegelValues 1_minute/data", "d9b22919", 2, "7fd29725e3165c60"], ["WsvPegelValues 15_minutes/data", "d9b22919", 2, "dc275a665b47d19c"]]
 },
 "stations": {
@@ -2342,6 +2344,7 @@
   "tests/provider/wsv/pegel/test_api.py::test_wsv_a_values_download_that_is_missing_returns_no_data": [["WsvPegelRequest", "da1c8eec", 1, "802201e325437fad"]],
   "tests/provider/wsv/pegel/test_api.py::test_wsv_a_values_download_that_is_offline_raises": [["WsvPegelRequest", "da1c8eec", 1, "802201e325437fad"]],
   "tests/provider/wsv/pegel/test_api.py::test_wsv_characteristic_levels_come_back_in_metres_beside_the_stage": [["WsvPegelRequest", "da1c8eec", 2, "507800b17d6b23be"], ["WsvPegelRequest", "da1c8eec", 2, "507800b17d6b23be"]],
+  "tests/provider/wsv/pegel/test_api.py::test_wsv_flow_direction_is_read_as_the_degrees_the_source_gives": [["WsvPegelRequest", "da1c8eec", 1, "eb4ad4c1d3f8da67"]],
   "tests/provider/wsv/pegel/test_api.py::test_wsv_station_list_names_the_river_and_the_kilometre_on_it": [["WsvPegelRequest", "da1c8eec", 3, "a8ad57a4170e9f59"]],
   "tests/provider/wsv/pegel/test_api.py::test_wsv_station_list_names_the_vertical_datum_of_the_gauge_zero": [["WsvPegelRequest", "da1c8eec", 4, "78d9f20600c3022d"]],
   "tests/provider/wsv/pegel/test_api.py::test_wsv_station_list_pairs_each_resolution_with_the_parameters_asked_for_there": [["WsvPegelRequest", "da1c8eec", 3, "711af5108fbde53b"]],
