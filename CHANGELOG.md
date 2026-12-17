@@ -52,6 +52,15 @@ Types of changes:
 
 ### Fixed
 
+- The download cache no longer fails a server that runs for weeks. A metadata file that is empty
+  or cut short (a crash or a power loss can leave one) failed every download of its TTL, in every
+  process, until it was deleted: it is read as empty now, one warning says so, and the next save
+  replaces it. Expired files were swept once per process, so a name that changes with every run
+  (MOSMIX and DMO runs, alerts, KONRAD3D, KNMI) was kept until a restart: a directory is swept
+  again after its TTL or an hour. A volume that cannot take the body of a download (full, over its
+  quota or a size limit, read-only) failed a request the server had answered with a bare `OSError`:
+  the file is read without the cache, one warning says so, and the directory is tried again after a
+  minute (GH-4855)
 - The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
   `stations`, `values` and `statistics`, where it was a 400 from the place check.
   `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or
