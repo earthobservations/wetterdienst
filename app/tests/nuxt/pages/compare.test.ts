@@ -138,8 +138,8 @@ describe('a place', () => {
     open()
     await shown(wrapper)
     // the closest station that reports within 50 km is München-Stadt (44 km); the place is in the link, beside it
-    expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379'])
-    expect(queryOfRoute().placeName).toEqual(['', 'Bad Tölz'])
+    await vi.waitFor(() => expect(queryOfRoute().side).toEqual(['dwd/observation/01975', 'dwd/observation/03379']))
+    await vi.waitFor(() => expect(queryOfRoute().placeName).toEqual(['', 'Bad Tölz']))
     expect(byId(wrapper, 'compare-honesty').text()).toContain('B: Bad Tölz, represented by the station München-Stadt (03379)')
   })
 
