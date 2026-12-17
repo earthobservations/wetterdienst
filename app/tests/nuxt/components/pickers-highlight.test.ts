@@ -18,6 +18,9 @@ registerEndpoint('/_search/places', async (event) => {
   const q = getQuery(event).q as string
   placeQueries.push(q)
   await placesHeld
+  // a text the places have no answer for
+  if (q === 'seehau')
+    return { query: q, state: 'ok', places: [], attribution: '© OpenStreetMap contributors' }
   return { query: q, state: 'ok', places: [place(`P-${q}`, `Ort ${q}`, 'city', 'Region', 50, 10), place(`Q-${q}`, `Kreis ${q}`, 'county', 'Region', 50.1, 10.1)], attribution: '© OpenStreetMap contributors' }
 })
 const row = (station_id: string, name: string) => ({ station_id, name, region: 'Hamburg', latitude: 53.6, longitude: 9.9, elevation: 40, start_timestamp: '1931-01-01T00:00:00+00:00', end_timestamp: null })
@@ -26,6 +29,23 @@ registerEndpoint('/api/stations', (event) => {
   stationQueries.push(getQuery(event).name as string)
   return { stations: [row('01975', 'Hamburg-Fuhlsbüttel'), row('01971', 'Hamburg-Altona')] }
 })
+
+// this document has no layout, so Reka's virtualised list (the station picker's, until its places make it a short list with headings) draws no row: a test that
+// needs it gives the list a size, as a window would
+const SIZES = { clientHeight: 400, clientWidth: 300, offsetHeight: 32, offsetWidth: 300 }
+/** A window for the test: the sizes are given back when it is over */
+function withLayout() {
+  for (const [name, size] of Object.entries(SIZES)) {
+    const was = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)
+    Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => size })
+    onTestFinished(() => {
+      if (was)
+        Object.defineProperty(HTMLElement.prototype, name, was)
+      else
+        delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name]
+    })
+  }
+}
 
 afterEach(() => {
   placesHeld = Promise.resolve()
@@ -195,6 +215,39 @@ describe('the place field with the DWD stations, while the places arrive after t
     expect((wrapper.emitted('pick')![0]![0] as { id: string }).id).toBe('P-dresden')
   })
 
+  it('does not count PageDown as a move of the highlight, which the menu does not answer (GH-4821)', async () => {
+    const { wrapper } = await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(4))
+    const release = holdPlaces()
+    type('dresden')
+    await stationsOf('dresden')
+    press('PageDown')
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Fuhlsbüttel')
+    press('Enter')
+    await settle()
+    expect(wrapper.emitted('pickStation')).toBeUndefined()
+    release()
+  })
+
+  it('starts over where a space is typed, which the menu answers by its own highlight, and the first place is highlighted when the places come', async () => {
+    const release = holdPlaces()
+    await openField()
+    type('hamburg')
+    await vi.waitFor(() => expect(choices()).toHaveLength(2))
+    await settle()
+    press('ArrowDown')
+    await settle()
+    expect(highlighted()[0]).toContain('Hamburg-Altona')
+    type('hamburg ')
+    await settle()
+    release()
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort hamburg'))
+    await settle()
+    expect(highlighted()[0]).toContain('Ort hamburg')
+  })
+
   it('takes the highlighted station by Enter within the pause where the reader moved to it', async () => {
     const { wrapper } = await openField()
     type('hamburg')
@@ -298,6 +351,69 @@ describe('the station picker that also finds places', () => {
     press('Enter')
     await vi.waitFor(() => expect(wrapper.emitted('update:place')).toHaveLength(1))
     expect((wrapper.emitted('update:place')![0]![0] as { id: string }).id).toBe('P-bad to')
+  })
+
+  it('keeps the station the reader arrowed to where the places arrive and the list is drawn again with headings (GH-4821)', async () => {
+    withLayout()
+    const release = holdPlaces()
+    const { wrapper } = await openPicker()
+    // a text that had no places: a short list of stations only, drawn as a window would
+    type('seeh')
+    await vi.waitFor(() => expect(choices()).toHaveLength(2))
+    await settle()
+    press('ArrowDown')
+    press('ArrowDown')
+    await settle()
+    const mine = highlighted()
+    expect(mine).toHaveLength(1)
+    expect(mine[0]).toContain('SEEHAUSEN B')
+    release()
+    // the places come: the headings make it another list, and the reader's row is the highlight of it
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort seeh'))
+    await settle()
+    expect(highlighted()).toEqual(mine)
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('update:selected')).toHaveLength(1))
+    expect((wrapper.emitted('update:selected')![0]![0] as Array<{ station_id: string }>)[0]!.station_id).toBe('S2')
+  })
+
+  it('highlights the first station where the places of the text before are gone with nothing in their place, so that Enter takes it the second time (GH-4821)', async () => {
+    // the list is the virtualised one of the stations again, which a window draws
+    withLayout()
+    const { wrapper } = await openPicker()
+    type('seeh')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort seeh'))
+    const release = holdPlaces()
+    // `seehau` has no places: the greyed ones of `seeh` are listed until it is known, and Enter takes nothing
+    type('seehau')
+    await vi.waitFor(() => expect(placeQueries).toContain('seehau'))
+    await settle()
+    press('Enter')
+    await settle()
+    expect(wrapper.emitted('update:selected')).toBeUndefined()
+    release()
+    await vi.waitFor(() => expect(options().some(option => said(option).startsWith('Ort'))).toBe(false))
+    await settle()
+    expect(highlighted()).toHaveLength(1)
+    expect(highlighted()[0]).toContain('SEEHAUSEN A')
+    press('Enter')
+    await vi.waitFor(() => expect(wrapper.emitted('update:selected')).toHaveLength(1))
+  })
+
+  it('does not count PageDown as a move of the highlight, which the menu does not answer (GH-4821)', async () => {
+    const { wrapper } = await openPicker()
+    type('seeh')
+    await vi.waitFor(() => expect(choices()[0]).toContain('Ort seeh'))
+    const release = holdPlaces()
+    type('seehx')
+    await vi.waitFor(() => expect(placeQueries).toContain('seehx'))
+    await settle()
+    press('PageDown')
+    await settle()
+    press('Enter')
+    await settle()
+    expect(wrapper.emitted('update:selected')).toBeUndefined()
+    release()
   })
 
   it('leaves Enter to the menu where no place is awaited, as before', async () => {

@@ -86,6 +86,8 @@ const stationsFor = ref('')
 /** The stations of the lists the reader chose that the search finds by name (the search mode): the forecast's points of the backend, the others as the app's server matched them (GH-3790) */
 const stationAnswer = shallowRef<StationSearchAnswer | null>(null)
 const stationsPending = ref(false)
+/** The text the search of the stations has been made for (trimmed): until then what is shown of them is that of the text before, or nothing */
+const stationsSearchedFor = ref('')
 const stationsFailed = ref(false)
 let stationTicket = 0
 // a search typed just before the dialog closed asks for nothing once it is gone
@@ -241,6 +243,7 @@ watchDebounced(query, async (value) => {
   if (text.length < MIN_STATION_QUERY.value) {
     stations.value = []
     stationsFor.value = text
+    stationsSearchedFor.value = text
     stationAnswer.value = null
     stationsPending.value = false
     // a failure was of the text before: the text now is a hint, announced as one
@@ -251,6 +254,8 @@ watchDebounced(query, async (value) => {
   stationsFailed.value = false
   if (!placeMode.value) {
     await searchNames(text, ticket)
+    if (ticket === stationTicket)
+      stationsSearchedFor.value = text
     return
   }
   // the search of the places has its own deadline, as that of the picker's stations has (`STATION_NAME_TIMEOUT_MS`): a backend that hangs is a failure that is said, and not rows of the
@@ -640,7 +645,8 @@ const shown = computed<PaletteGroup[]>(() => {
     }
   }
   const found = [...placeGroup.value, ...osmPlacesGroup.value, ...stationGroups.value, ...matched, ...wordGroups.value]
-  const settled = !stationsPending.value && !site?.loading.value && !stationAnswer.value?.pending.length
+  // (the stations of the text are looked for after a pause: until then nothing has been asked for it, and what is listed of them is the text before's, which no offer may follow)
+  const settled = !stationsPending.value && stationsSearchedFor.value === text.value && !site?.loading.value && !stationAnswer.value?.pending.length
   // the groups of the text before, greyed until its answer is there, are no answer to this text: they do not make four letters a word, nor do they rank the offer (GH-4821:
   // `edd`, then `eddh`, hid the offer for the id until the places of `eddh` had answered)
   const answering = found.filter(group => group.items.some(item => !item.stale))

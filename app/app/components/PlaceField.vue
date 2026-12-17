@@ -175,7 +175,7 @@ const announced = refDebounced(computed(() => {
 // of them, the places that arrive do not take the highlight back). While the greyed places of the text before are listed, Enter takes nothing the reader has not moved to.
 const menu = useTemplateRef<HighlightMenu>('menu')
 const open = ref(false)
-const { highlightFirst } = useReaderHighlight(menu, { text: typed, open, awaiting: () => placeItems.value.some(item => item.disabled) })
+const { highlightFirst } = useReaderHighlight(menu, { text: term, open, awaiting: () => placeItems.value.some(item => item.disabled) })
 const choices = computed(() => items.value.flat().map(item => 'value' in item && !item.disabled ? item.value : '').filter(Boolean).join('\n'))
 watch(choices, (now) => {
   if (now)

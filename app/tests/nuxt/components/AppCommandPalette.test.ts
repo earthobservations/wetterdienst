@@ -652,6 +652,9 @@ describe('the command palette finding the words of the app', () => {
   })
 
   it('still offers the search of all networks for a code in lower case that the documentation mentions', async () => {
+    // no station answers the code (the stand-in's answer, Berlin, is for every text): the offer follows once the stations have answered, which it did before only by showing early (GH-4821)
+    chooseLists({ forecast: false })
+    searchMode = 'none'
     const wrapper = await mountPalette()
     await vi.waitFor(() => expect(docsIndexRequests).toBeGreaterThan(0))
     await wrapper.find('input[role="combobox"]').setValue('eddh')
@@ -863,6 +866,9 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
     wrapper.findAll('[role="option"]').find(option => option.text().includes('Search all networks for'))
 
   it('offers the search of all networks for a WMO number, a WIGOS identifier and an ICAO code, and asks nothing before it is chosen', async () => {
+    // no station answers the code (the stand-in's answer, Berlin, is for every text): the offer follows once the stations have answered, which it did before only by showing early (GH-4821)
+    chooseLists({ forecast: false })
+    searchMode = 'none'
     const wrapper = await mountPalette()
     const input = wrapper.find('input[role="combobox"]')
     for (const [typed, shown] of [['10381', '10381'], ['0-20000-0-10381', '0-20000-0-10381'], ['eddh', 'EDDH']]) {
@@ -914,6 +920,9 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
   })
 
   it('does not take a word of four letters for an id: it is offered only where nothing else answers the word', async () => {
+    // no station answers the code (the stand-in's answer, Berlin, is for every text): the offer follows once the stations have answered, which it did before only by showing early (GH-4821)
+    chooseLists({ forecast: false })
+    searchMode = 'none'
     const wrapper = await mountPalette()
     const input = wrapper.find('input[role="combobox"]')
     await input.setValue('wind')
@@ -952,6 +961,22 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
     release()
   })
 
+  it('does not offer four lower-case letters in the pause before the stations of the text are asked for, where the greyed groups of the text before are no answer (GH-4821)', async () => {
+    chooseLists({ forecast: false })
+    const wrapper = await mountPalette()
+    const input = wrapper.find('input[role="combobox"]')
+    await input.setValue('bad tölz')
+    await vi.waitFor(() => expect(headings(wrapper)).toContain('Stations: NOAA GHCN daily'))
+    searchMode = 'none'
+    await input.setValue('bonn')
+    // nothing has been asked for `bonn` yet: the offer is not made until the stations have answered, and then it is
+    while (!searchQueries.some(query => query.q === 'bonn')) {
+      expect(searchOption(wrapper)).toBeUndefined()
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    await vi.waitFor(() => expect(searchOption(wrapper)?.text()).toContain('Search all networks for BONN'), { timeout: 5000 })
+  })
+
   it('does not offer four lower-case letters while a list of stations is still being read, which would show the offer and take it back', async () => {
     searchMode = 'pending-always'
     const wrapper = await mountPalette()
@@ -977,6 +1002,9 @@ describe('the command palette finding a station by its WMO, WIGOS or ICAO id', (
   })
 
   it('asks for a WIGOS identifier and an ICAO code by the parameter of their own', async () => {
+    // no station answers the code (the stand-in's answer, Berlin, is for every text): the offer follows once the stations have answered, which it did before only by showing early (GH-4821)
+    chooseLists({ forecast: false })
+    searchMode = 'none'
     const wrapper = await mountPalette()
     const input = wrapper.find('input[role="combobox"]')
     await input.setValue('0-20000-0-10381')
