@@ -2194,10 +2194,14 @@ STUBS = [
         "nrcs/snotel daily/snowpack",
         _nrcs_snotel,
         expected={
-            # 6,170 feet, and the begin of the station in its standard time (UTC-8, Alaska UTC-9) as the UTC instant
+            # 6,170 feet, and the begin of the station in its standard time (UTC-8, Alaska UTC-9) as the UTC instant,
+            # less the six years a first value can precede the begin of the list
             "301": {"region": "CA", "elevation": pytest.approx(1880.616, abs=1e-3), "end_timestamp": None},
-            "713": {"start_timestamp": dt.datetime(1979, 10, 1, 8, tzinfo=dt.UTC)},
-            "1267": {"start_timestamp": dt.datetime(2014, 8, 28, 9, tzinfo=dt.UTC), "region": "AK"},
+            "713": {"start_timestamp": dt.datetime(1979, 10, 1, 8, tzinfo=dt.UTC) - dt.timedelta(days=6 * 366)},
+            "1267": {
+                "start_timestamp": dt.datetime(2014, 8, 28, 9, tzinfo=dt.UTC) - dt.timedelta(days=6 * 366),
+                "region": "AK",
+            },
         },
     ),
     Stub("knmi/observation daily/data", _knmi, expected=KNMI_EXPECTED),

@@ -29,8 +29,13 @@ are unique in the network. A request for values asks for it as `713:*:SNTL`.
 | `temperature_air` | observed (`TOBS`), maximum (`TMAX`), minimum (`TMIN`), average (`TAVG`) | all four | observed only |
 | `temperature_soil` | observed at 2, 4, 8, 20 and 40 inches below the surface (`STO`) | yes | yes |
 
-A station's `start_timestamp` is the begin of the station list (the earliest of the 934 is 1937-10-01), and each element
-has a begin of its own: at Red Mountain Pass the snow water equivalent begins on 1979-10-01 and the snow depth on 1996-11-05.
+Each element of a station has a begin of its own: at Red Mountain Pass the snow water equivalent begins on 1979-10-01 and
+the snow depth on 1996-11-05, and the begin of a station in the list (the earliest of the 934 is 1937-10-01) is later
+than the first value of some stations: Spratt Creek (778) is listed from 1983-10-01 and has the water equivalent from
+1979-10-01. The elements of 131 of the 896 stations of twelve states (California answered a 500) begin before their
+station, by up to four years (513 and 778). So the `start_timestamp` of a station is the begin of the list less six years,
+which no first value precedes in what was measured: it bounds the stations a search by place reads for a window, and
+leaves out no station that has values in it. It is no begin of the station.
 
 - **Precipitation** is two things in the NWCC's database. `PREC` is the *accumulation since the start of the water year*
   (1 October), a running total of 17.7 in at Red Mountain Pass on 2026-12-12; `PRCP` is the *increment of the day*, 0.0 in

@@ -124,7 +124,8 @@ _TEMPERATURE_DAILY = (
     "temperature_air_mean_2m",
     "temperature_air_max_2m",
     "temperature_air_min_2m",
-    # the same quantities of a source that states no height of the sensor (NRCS SNOTEL, GH-4806)
+    # the same quantities of a source that states no height of the sensor (NRCS SNOTEL, GH-4806), and its daily reading
+    "temperature_air",
     "temperature_air_mean",
     "temperature_air_max",
     "temperature_air_min",

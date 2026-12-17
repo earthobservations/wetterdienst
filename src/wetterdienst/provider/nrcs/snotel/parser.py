@@ -15,6 +15,12 @@ from wetterdienst.model.quality_flags import join_quality_flags
 _METERS_PER_FOOT = 0.3048
 #: the API gives 2100-01-01 as the end of a station, or of an element, that is still in service
 _STILL_IN_SERVICE = 2100
+#: how much earlier than the begin of its station in the list a station can have values: the begin is when the station
+#: was put into service, and the elements of 131 of the 896 stations of 12 states have an earlier begin (the
+#: snow water equivalent of Spratt Creek, 778, from 1979-10-01 where the station is listed from 1983-10-01), by up to 4
+#: years (513 and 778; California not measured: its list answered a 500, 2026-12-17). The `start_timestamp` is that
+#: begin less six years, so that it bounds the first value of a station and no window with values is left out
+_BEGIN_MARGIN = dt.timedelta(days=6 * 366)
 
 
 def _load(content: bytes) -> list[dict]:
@@ -39,6 +45,11 @@ def _local(value: object, offset: float | None) -> dt.datetime | None:
     return stamp - dt.timedelta(hours=offset or 0.0)
 
 
+def _shifted_back(begin: dt.datetime | None) -> dt.datetime | None:
+    """Give the begin of a station less `_BEGIN_MARGIN`: the instant before which no station has values."""
+    return None if begin is None else begin - _BEGIN_MARGIN
+
+
 def station_offsets(content: bytes) -> dict[str, float]:
     """Map the id of each station to the offset of its standard time from UTC in hours (-8, -9 in Alaska)."""
     return {
@@ -53,8 +64,8 @@ def parse_awdb_stations(content: bytes) -> pl.DataFrame:
 
     The id is the number of the triplet (``713`` of ``713:CO:SNTL``), the region its state, the elevation is turned
     from feet into metres, and the begin and the end are the station's own standard time turned into UTC. A station
-    still in service is written as ending in 2100, which is no end and is null here. An entry without an id or a
-    position is left out.
+    still in service is written as ending in 2100, which is no end and is null here. The start is the begin of the
+    station less six years (`_BEGIN_MARGIN`). An entry without an id or a position is left out.
     """
     rows = []
     for entry in _load(content):
@@ -73,7 +84,7 @@ def parse_awdb_stations(content: bytes) -> pl.DataFrame:
                 "latitude": latitude,
                 "longitude": longitude,
                 "elevation": elevation * _METERS_PER_FOOT if isinstance(elevation, int | float) else None,
-                "start_timestamp": _local(entry.get("beginDate"), offset),
+                "start_timestamp": _shifted_back(_local(entry.get("beginDate"), offset)),
                 "end_timestamp": None if end is None or end.year >= _STILL_IN_SERVICE else end,
             },
         )

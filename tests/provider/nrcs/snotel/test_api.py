@@ -114,11 +114,13 @@ def test_nrcs_stations_are_the_triplets_ids_with_their_state_metres_and_utc_boun
     assert df.get_column("station_id").to_list() == ["713", "1267", "1"]
     assert df.get_column("region").to_list() == ["CO", "AK", "WA"]
     assert df.get_column("elevation").to_list() == pytest.approx([11060 * 0.3048, 150 * 0.3048, None])
-    # 1979-10-01 00:00 in standard time at UTC-8 is 08:00 UTC, and in Alaska at UTC-9 09:00 UTC
+    # 1979-10-01 00:00 in standard time at UTC-8 is 08:00 UTC, and in Alaska at UTC-9 09:00 UTC: less six years, as the
+    # begin of a station in the list is later than its first value for some (Spratt Creek, 778, by 4 years)
+    margin = dt.timedelta(days=6 * 366)
     assert df.get_column("start_timestamp").to_list() == [
-        dt.datetime(1979, 10, 1, 8, tzinfo=UTC),
-        dt.datetime(1990, 10, 1, 9, tzinfo=UTC),
-        dt.datetime(1985, 10, 1, 8, tzinfo=UTC),
+        dt.datetime(1979, 10, 1, 8, tzinfo=UTC) - margin,
+        dt.datetime(1990, 10, 1, 9, tzinfo=UTC) - margin,
+        dt.datetime(1985, 10, 1, 8, tzinfo=UTC) - margin,
     ]
     # a station still in service is written as ending in 2100, which is no end
     assert df.get_column("end_timestamp").to_list() == [None, None, dt.datetime(2010, 9, 30, 8, tzinfo=UTC)]
@@ -410,7 +412,10 @@ def test_nrcs_a_station_without_an_entry_is_no_data_and_no_outage(monkeypatch: p
 
 
 def test_nrcs_a_window_before_the_begin_of_the_list_is_still_read(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The begin of a station in the list is no first value (Spratt Creek, 778: WTEQ from 1979, listed from 1983)."""
+    """The begin of a station in the list is no first value (Spratt Creek, 778: WTEQ from 1979, listed from 1983).
+
+    The list start of the station is its begin less six years, so a window of 1981 reaches it, by name and by id.
+    """
     station = {**STATIONS[0], "stationId": "778", "beginDate": "1983-10-01 00:00"}
     answer = _answer(_element("WTEQ", [{"date": "1981-03-01", "value": 20.0, "qcFlag": "V"}]))
 
@@ -424,6 +429,38 @@ def test_nrcs_a_window_before_the_begin_of_the_list_is_still_read(monkeypatch: p
     df = _values([("daily", "snowpack")], "1981-03-01", "1981-03-04", station="778")
 
     assert df.get_column("timestamp").to_list() == [dt.datetime(1981, 3, 1, tzinfo=UTC)]
+
+
+def test_nrcs_a_404_of_the_values_is_an_outage_and_no_station_without_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The API answers an unknown station and an empty window with a 200 and `[]`, so a 404 is a moved path."""
+    from wetterdienst.exceptions import DownloadError  # noqa: PLC0415
+
+    def _download(**kwargs: object) -> File:
+        url = str(kwargs["url"])
+        if "/stations" in url:
+            return File(url=url, content=BytesIO(json.dumps(STATIONS).encode()), status=200)
+        return File(url=url, content=FileNotFoundError(), status=404)
+
+    monkeypatch.setattr(api, "download_file", _download)
+
+    with pytest.raises(DownloadError):
+        _values([("daily", "snowpack")], "2026-12-12", "2026-12-12")
+
+
+def test_nrcs_a_window_before_every_station_reads_none_of_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The list start less six years bounds what a walk of the stations reads: nothing for a window before them all."""
+    asked = _serve(monkeypatch, lambda _url: b"[]")
+
+    df = (
+        NrcsSnotelRequest(parameters=[("daily", "snowpack")], start="1930-01-01", end="1930-01-05")
+        .all()
+        .values()
+        .all()
+        .df
+    )
+
+    assert df.is_empty()
+    assert asked == []
 
 
 @pytest.mark.remote

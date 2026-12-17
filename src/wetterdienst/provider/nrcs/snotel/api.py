@@ -17,7 +17,7 @@ import datetime as dt
 import json
 import logging
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import TYPE_CHECKING, cast
 from urllib.parse import quote
 
 import polars as pl
@@ -117,10 +117,6 @@ class NrcsSnotelValues(TimeseriesValues):
 
     _station_offsets_cache: dict[str, float] | None = None
 
-    def _begins_after_window(self, df_station_meta: pl.DataFrame) -> bool:  # noqa: ARG002
-        """Say that no station begins after the window: its begin in the list bounds none of its elements."""
-        return False
-
     def _offsets(self, settings: Settings) -> dict[str, float]:
         """Map the id of a station to the offset of its time zone from UTC in hours, from the station list."""
         if self._station_offsets_cache is None:
@@ -207,11 +203,11 @@ class NrcsSnotelValues(TimeseriesValues):
             cache_disable=settings.cache_disable,
             use_certifi=settings.use_certifi,
         )
-        # an answer that is no answer is an outage, which swallowed would read as a station without values
-        if file.status != 404:
-            file.raise_if_exception()
+        # the API answers an unknown station and a window without values with a 200 and `[]`, so a 404 or a failure
+        # is an outage (or a moved path), which swallowed would read as a station without values
+        file.raise_if_exception()
         if isinstance(file.content, Exception):
-            log.debug(f"No NRCS data for {station_id}: {file.content}")
+            # narrows the type; `raise_if_exception` has raised for any failed download
             return None
         return _checked(file.content.read(), url, _expiry(stop), settings)
 
@@ -241,16 +237,6 @@ class NrcsSnotelRequest(TimeseriesRequest):
 
     metadata = NrcsSnotelMetadata
     _values = NrcsSnotelValues
-
-    # the begin of a station in the list is when the station began, not when its first value was: the snow water
-    # equivalent of Spratt Creek (778) begins on 1979-10-01 and the station is listed from 1983-10-01 (read
-    # 2026-12-17), so a window before the list start still has values, and the list cannot say who has data in it.
-    # Every station is counted and read, whatever the window (`NrcsSnotelValues._begins_after_window`)
-    station_list_bounds_hold: ClassVar[bool] = False
-    station_list_bounds_note = (
-        "the begin of a station in the list is after the first value of some stations: the snow water equivalent of "
-        "Spratt Creek begins in 1979 and the station is listed from 1983"
-    )
 
     def _all(self) -> pl.LazyFrame:
         settings = cast("Settings", self.settings)
