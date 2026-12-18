@@ -223,7 +223,10 @@ Frozen:
   [Errors](restapi.md#errors)): the `type` of a problem is what a client branches on and a kind keeps its status;
 - the **shape of the answers**: the members of the JSON, GeoJSON and NDJSON, their types and which of them are always
   there, in particular the [`metadata` block](restapi.md#response-metadata) of every answer and the members of its
-  `provider.license`, `request`, `counts`, `crs` and `warnings`, and the headers the OpenAPI document declares;
+  `provider.license`, `request`, `counts`, `crs` and `warnings`, and the headers the OpenAPI document declares. A GeoJSON
+  answer is one `FeatureCollection` of RFC 7946, its `type` first, the `metadata` block a foreign member next to
+  `features`, on every surface and in `to_geojson()`; `coverage` and `glossary` answer `{"metadata": ..., "resolutions":
+  ...}` and `{"metadata": ..., "parameters": [...]}`, as the other data answers have their rows beside the block;
 - the **timestamp**: ISO 8601 in UTC, to the microsecond, with its offset;
 - the **row options** of `values` (`filter`, `sort`, `first`, `by`, `max_rows`; [Choose the rows](restapi.md#choose-the-rows)):
   their names, the grammar of their text, the columns each takes, what a group, a tie and a missing value are, the

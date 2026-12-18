@@ -43,6 +43,13 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `[Backend]` The app reads `GET /api/coverage` and `GET /api/glossary` as the
+  envelope the backend now answers them in, `{"metadata": ..., "resolutions": ...}` and
+  `{"metadata": ..., "parameters": [...]}` (the Explorer, Map, Provider, History and Query pages,
+  "Ask the weather", the glossary, the search and the checks of the API page), and takes no other
+  answer for them: it needs a backend of that release (GH-4890). Release the app with the backend,
+  as a pair: an older backend answers the bare object and list, which the app reports as an
+  answer that is not the endpoint's
 - `[Glossary]` The label of `error_absolute_pressure_air_sea_level` ("Air pressure (sea level),
   absolute error") replaces that of `error_absolute_pressure_air_site` (DWD MOSMIX `e_ppp`), in all
   eleven languages (GH-4772). Needs the backend that serves the new name: release the backend
