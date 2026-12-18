@@ -368,6 +368,7 @@ def _write_file(
     """
     refuse_unknown_if_exists(if_exists)
     filepath = connspec.path
+    refuse_missing_directory(connspec)
     if writers is not FILE_WRITERS:
         # a file type the result is not written as is refused first, whatever the file is there or `append` is asked:
         # `skip` would else return in silence for a `.parquet` that exists, and `fail` call it "already exists"
@@ -805,7 +806,7 @@ def _write_cratedb(result: ExportMixin, target: str, connspec: ConnectionString,
 
     Install Python driver::
 
-        pip install wetterdienst[cratedb] crash
+        pip install "wetterdienst[cratedb]" crash
 
     Run database::
 
@@ -1020,6 +1021,32 @@ SINKS: dict[str, Sink] = {
 }
 
 
+def refuse_missing_directory(connspec: ConnectionString) -> None:
+    """Refuse a target whose file is to be made in a directory that is not there, in one line (GH-4860).
+
+    A file (`file://`), a DuckDB file and a SQLite file are made in the directory they name, which none of them makes:
+    a `FileNotFoundError` came out of the writer with thirty lines of frames. It depends on the target alone, so the
+    command line asks it before anything is downloaded.
+
+    Raises:
+        ExportRefusedError: The directory of the file is not a directory that exists.
+
+    """
+    protocol = connspec.protocol
+    if protocol == "file":
+        path = connspec.path
+    elif protocol == "duckdb" or protocol.startswith("sqlite"):
+        path = connspec.database
+    else:
+        return
+    if not path or path == ":memory:":
+        return
+    directory = Path(path).parent
+    if not directory.is_dir():
+        msg = f"The directory '{directory}' of the target does not exist: create it first, or name another."
+        raise ExportRefusedError(msg)
+
+
 def refuse_unknown_if_exists(if_exists: str) -> None:
     """Refuse an `if_exists` that is none of the four words, before any sink reads it.
 
@@ -1053,6 +1080,7 @@ def write_to_target(
         return
     if with_metadata:
         refuse_metadata_without_file(target, connspec)
+    refuse_missing_directory(connspec)
     sink(result, target, connspec, if_exists)
 
 

@@ -100,7 +100,7 @@ def _require_supported_duckdb(duckdb: ModuleType) -> None:
     if (release, 0 if pre else 1) < (MINIMUM_DUCKDB, 1):
         msg = (
             f"Filtering with SQL needs DuckDB {wanted} or newer, found {version}. "
-            f"Upgrade it, for instance with `pip install --upgrade 'duckdb>={wanted}'`."
+            f'Upgrade it, for instance with `pip install --upgrade "duckdb>={wanted}"`.'
         )
         raise UnsupportedDependencyError(msg)
 

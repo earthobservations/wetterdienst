@@ -65,6 +65,7 @@ from wetterdienst.model.option_grammar import (
 )
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
 from wetterdienst.model.series_report import latest_complete
+from wetterdienst.util.polars_util import number_without_negative_zero, without_negative_zero
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,  # noqa: F401
     ROWS_CAPPED,
@@ -1286,7 +1287,9 @@ def reduce_series(  # noqa: C901
         elif name in ("mean", "sum"):
             none_matched = pl.when(pl.col("_matched") == 0).then(0.0 if name == "sum" else None).otherwise(pl.col(name))
             # rounded where it is made, so that two sums that differ in the last bit of a float tie
-            exprs.append(pl.when(incomplete).then(None).otherwise(none_matched).round(6).alias(name))
+            exprs.append(
+                without_negative_zero(pl.when(incomplete).then(None).otherwise(none_matched).round(6)).alias(name)
+            )
     base = base.with_columns([*exprs, incomplete.alias("_incomplete"), (~incomplete).cast(pl.Int8).alias("complete")])
 
     # ---- which groups are rows: not the periods before the first value or after the last -----------------------------
@@ -1412,7 +1415,7 @@ def _aggregates(plan: StatisticsPlan, *, flags: bool = False) -> list[pl.Expr]:
 
 def _number(value: Any) -> float | None:  # noqa: ANN401
     """Round a statistic over the groups to the six decimals an answer keeps; None stays none."""
-    return None if value is None else round(float(value), 6)
+    return None if value is None else number_without_negative_zero(round(float(value), 6))
 
 
 def _period(

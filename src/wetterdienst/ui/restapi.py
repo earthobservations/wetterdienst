@@ -574,7 +574,7 @@ async def _unhandled_exception_handler(request: Request, exc: Exception) -> Resp
 def _dependency_missing_on_the_server(e: MissingDependencyError, what: str) -> HTTPException:
     """Report a dependency this deployment does not have as the server's lack, not the caller's error.
 
-    The blanket handlers answered it with a 400 carrying `pip install wetterdienst[bufr]` -- an
+    The blanket handlers answered it with a 400 carrying `pip install "wetterdienst[bufr]"` -- an
     instruction for a machine the caller does not administer, about a request that was perfectly
     well formed. Over HTTP the missing half is a property of the deployment, and 501 is what says
     so: this server does not implement what needs the package, such as the networks published as

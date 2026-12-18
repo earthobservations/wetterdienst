@@ -726,10 +726,10 @@ def test_the_interpolated_and_the_summarized_values_name_the_stations_taken_in_t
 def test_a_missing_package_is_a_missing_dependency_error_naming_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without vl-convert the image is a `MissingDependencyError` that says what to install, and not a traceback."""
     monkeypatch.setitem(sys.modules, "vl_convert", None)
-    with pytest.raises(MissingDependencyError, match=r"vl_convert.*pip install wetterdienst\[plotting\]"):
+    with pytest.raises(MissingDependencyError, match=r"vl_convert.*pip install \"wetterdienst\[plotting\]\""):
         _stations_result().to_image(fmt="png")
     monkeypatch.setitem(sys.modules, "altair", None)
-    with pytest.raises(MissingDependencyError, match=r"altair.*pip install wetterdienst\[plotting\]"):
+    with pytest.raises(MissingDependencyError, match=r"altair.*pip install \"wetterdienst\[plotting\]\""):
         _stations_result().to_plot()
 
 
@@ -814,7 +814,7 @@ def test_without_vl_convert_the_html_with_vega_inline_is_a_missing_dependency(mo
     """Vega is bundled by vl-convert: its absence is a 501, not a `ModuleNotFoundError`; the CDN page needs none."""
     monkeypatch.setitem(sys.modules, "vl_convert", None)
     chart = charts.values_chart(_values(hours=3))
-    with pytest.raises(MissingDependencyError, match=r"vl_convert.*pip install wetterdienst\[plotting\]"):
+    with pytest.raises(MissingDependencyError, match=r"vl_convert.*pip install \"wetterdienst\[plotting\]\""):
         chart_to_html(chart)
     assert re.search(r'src="https://cdn\.jsdelivr\.net/npm/', charts.chart_to_html(chart, inline=False))
 

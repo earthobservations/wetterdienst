@@ -1583,7 +1583,8 @@ def test_a_network_whose_extra_is_missing_is_one_logged_line_on_auth_and_coverag
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
     msg = (
-        "Reading radar HDF5 requires h5netcdf, which is not installed. Install it with: pip install wetterdienst[radar]"
+        "Reading radar HDF5 requires h5netcdf, which is not installed. "
+        'Install it with: pip install "wetterdienst[radar]"'
     )
 
     def resolve(*_args: object) -> None:
@@ -1628,7 +1629,7 @@ def test_cli_fields_without_pypdf_is_one_logged_line(
     """
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Reading a PDF requires pypdf, which is not installed. Install it with: pip install wetterdienst[pdf]"
+    msg = 'Reading a PDF requires pypdf, which is not installed. Install it with: pip install "wetterdienst[pdf]"'
 
     def describe_fields(**_kwargs: object) -> None:
         raise MissingDependencyError(msg)

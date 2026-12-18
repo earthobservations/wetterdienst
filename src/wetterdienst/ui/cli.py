@@ -1596,6 +1596,35 @@ def _refuse_database_metadata(target: str | None, *, with_metadata: bool) -> Non
         sys.exit(1)
 
 
+def _refuse_missing_directory(target: str | None) -> None:
+    """Refuse a `--target` whose directory is not there, before the fetch, in one line and exit 1 (GH-4860).
+
+    A file, a DuckDB file and a SQLite file are made in the directory they name and no writer makes it, so the whole
+    request was downloaded to meet a `FileNotFoundError` with thirty lines of frames. The check depends on the target
+    alone, as the refusal of `--with-metadata` for a database does.
+    """
+    if not target:
+        return
+    from wetterdienst.io.sinks import refuse_missing_directory
+
+    try:
+        refuse_missing_directory(ConnectionString(target))
+    except ValueError:
+        # a target `urlparse` cannot read: the export tells it, as it always did
+        return
+    except ExportRefusedError as e:
+        log.error(str(e))  # noqa: TRY400
+        sys.exit(1)
+
+
+def _refuse_missing_directory_of(path: str) -> None:
+    """Refuse a path (`alerts`, `storm-cells` and `history` write it themselves) whose directory is not there."""
+    directory = Path(path).parent
+    if not directory.is_dir():
+        msg = f"The directory '{directory}' of the --target does not exist: create it first, or name another."
+        raise click.ClickException(msg)
+
+
 def _target_path(target: str) -> str:
     """Give the path a `--target` names, or tell it cannot name one: a NUL (`%00`) is in no file name, exit 1.
 
@@ -1655,6 +1684,7 @@ def _alerts_target(
             f"{formats[extension]}: the extension decides what --target holds"
         )
         raise click.BadParameter(msg, param_hint="--format")
+    _refuse_missing_directory_of(path)
     # a file named without the scheme is read as a path, `%` and all: only the two characters the URI reads are written
     # as it reads them, and the rest, a name that is not UTF-8 included (`quote` raises on its surrogates), as it is
     return target if target.startswith("file://") else "file://" + path.replace("%", "%25").replace("?", "%3F")
@@ -2289,6 +2319,7 @@ def stations(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_missing_directory(target)
 
     api = get_timeseries_api(provider=provider, network=network)
 
@@ -2477,6 +2508,8 @@ def history(
     if path is not None and not path.lower().endswith(suffix):
         msg = f"--target for history endpoint must end with {suffix}"
         raise click.BadParameter(msg)
+    if path is not None:
+        _refuse_missing_directory_of(path)
 
     request = _validate_request(
         HistoryRequest,
@@ -2757,6 +2790,7 @@ def values(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_missing_directory(target)
     if request.format == "ndjson" and (refusal := ndjson_refusal(request)) is not None:
         raise click.UsageError(refusal)
 
@@ -2908,6 +2942,7 @@ def interpolate(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_missing_directory(target)
 
     api = get_timeseries_api(request.provider, request.network)
 
@@ -3057,6 +3092,7 @@ def summarize(
     _apply_log_level(debug=debug)
     begin_response()
     _refuse_database_metadata(target, with_metadata=request.with_metadata)
+    _refuse_missing_directory(target)
 
     api = get_timeseries_api(request.provider, request.network)
 

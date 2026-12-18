@@ -794,7 +794,7 @@ def test_cli_values_without_the_bufr_reader_says_what_to_install(
 
     msg = (
         "DWD road weather data is published as BUFR, which needs eccodes and pdbufr to read: "
-        "`pip install wetterdienst[bufr]` installs both."
+        '`pip install "wetterdienst[bufr]"` installs both.'
     )
 
     def refuse(**_kwargs: object) -> None:
@@ -815,7 +815,7 @@ def test_cli_values_without_the_bufr_reader_says_what_to_install(
             ],
         )
     assert result.exit_code == 1
-    assert "pip install wetterdienst[bufr]" in caplog.text
+    assert 'pip install "wetterdienst[bufr]"' in caplog.text
     # handled rather than propagated: the command chose to exit, and the error did not escape it.
     # `CliRunner` never renders a traceback into `output`, so looking for one there proves nothing
     assert isinstance(result.exception, SystemExit)
@@ -1318,7 +1318,7 @@ def test_cli_values_without_an_optional_package_says_what_to_install(
     """
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Filtering with SQL requires duckdb, which is not installed. Install it with: pip install wetterdienst[sql]"
+    msg = 'Filtering with SQL requires duckdb, which is not installed. Install it with: pip install "wetterdienst[sql]"'
 
     def refuse(**_kwargs: object) -> None:
         raise MissingDependencyError(msg)
@@ -1350,7 +1350,7 @@ def test_cli_stations_without_an_optional_package_says_what_to_install(
     """`stations --sql` without DuckDB is one logged line and exit 1, not a traceback (GH-2637)."""
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Filtering with SQL requires duckdb, which is not installed. Install it with: pip install wetterdienst[sql]"
+    msg = 'Filtering with SQL requires duckdb, which is not installed. Install it with: pip install "wetterdienst[sql]"'
 
     def refuse(**_kwargs: object) -> None:
         raise MissingDependencyError(msg)
@@ -1412,7 +1412,7 @@ def test_cli_a_package_missing_after_the_values_were_collected_is_one_line(
     """
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Plotting requires altair, which is not installed. Install it with: pip install wetterdienst[plotting]"
+    msg = 'Plotting requires altair, which is not installed. Install it with: pip install "wetterdienst[plotting]"'
 
     def render(**_kwargs: object) -> None:
         raise MissingDependencyError(msg)
