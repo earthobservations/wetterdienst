@@ -1750,10 +1750,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} g"
-    },
-    "copyLink": "Copia il link a questo punto",
-    "linkCopied": "Link copiato.",
-    "linkNotCopied": "Non è stato possibile copiare il link."
+    }
   },
   "queryPage": {
     "title": "Query",
@@ -2054,9 +2051,6 @@
       "years": "Anni in comune"
     },
     "download": "Scarica come CSV",
-    "copyLink": "Copia il link",
-    "linkCopied": "Link copiato",
-    "linkNotCopied": "Non è stato possibile copiare il link",
     "openInCompare": "Apri nel Confronto",
     "compareWith": "Confronta con un'altra stazione",
     "creditNote": "I valori mensili sono quelli del DWD; i numeri sono ricavati da wetterdienst.",
@@ -2073,5 +2067,19 @@
     "details": "Dettagli",
     "placeCloser": "{place}: stazione {station}, a {distance}. La stazione più vicina {closer}, a {closerDistance}, ha una serie di temperature troppo corta per {from}–{to}.",
     "placeTooShort": "{place}: nessuna stazione ancora attiva entro {reach} km ha una serie abbastanza lunga per {from}–{to}. Si usa la più vicina, {station}, a {distance}; la sua serie è troppo corta per la maggior parte dei valori."
+  },
+  "share": {
+    "button": "Condividi",
+    "copyLink": "Copia il link",
+    "shareVia": "Condividi…",
+    "copyImage": "Copia l'indirizzo dell'immagine",
+    "linkCopied": "Link copiato",
+    "linkCopiedHint": "Apre questa pagina con le scelte contenute nell'indirizzo.",
+    "linkCopiedPosition": "Apre questa pagina con le scelte contenute nell'indirizzo e il punto della tua posizione.",
+    "sharingPosition": "Il link contiene la tua posizione",
+    "imageCopied": "Indirizzo dell'immagine copiato",
+    "imageCopiedHint": "Usalo come sorgente di un'immagine in un README, un wiki o una pagina.",
+    "linkNotCopied": "Non è stato possibile copiare il link",
+    "imageNotCopied": "Non è stato possibile copiare l'indirizzo dell'immagine"
   }
 }

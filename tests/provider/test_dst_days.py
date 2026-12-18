@@ -77,10 +77,12 @@ def test_wsv_readings_of_a_clock_change_day_are_distinct_utc_instants(
 
     def _download(**kwargs: object) -> File:
         url = str(kwargs["url"])
-        content = measurements if url.endswith("measurements.json") else listing
+        content = measurements if "/measurements.json" in url else listing
         return File(url=url, content=BytesIO(content), status=200)
 
     monkeypatch.setattr(wsv_api, "download_file", _download)
+    # the service holds the last 31 days, and a window that ended before them is not read (GH-4844)
+    monkeypatch.setattr(wsv_api, "_utc_now", lambda: dt.datetime.combine(day, dt.time(12), tzinfo=UTC))
     midnight = dt.datetime.combine(day, dt.time(), tzinfo=BERLIN)
     df = (
         WsvPegelRequest(

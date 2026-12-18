@@ -1750,10 +1750,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} d"
-    },
-    "copyLink": "Zkopírovat odkaz na tento bod",
-    "linkCopied": "Odkaz zkopírován.",
-    "linkNotCopied": "Odkaz se nepodařilo zkopírovat."
+    }
   },
   "queryPage": {
     "title": "Dotaz",
@@ -2054,9 +2051,6 @@
       "years": "Společné roky"
     },
     "download": "Stáhnout jako CSV",
-    "copyLink": "Kopírovat odkaz",
-    "linkCopied": "Odkaz zkopírován",
-    "linkNotCopied": "Odkaz se nepodařilo zkopírovat",
     "openInCompare": "Otevřít v Porovnání",
     "compareWith": "Porovnat s jinou stanicí",
     "creditNote": "Měsíční hodnoty jsou hodnoty DWD; čísla vytváří wetterdienst.",
@@ -2073,5 +2067,19 @@
     "details": "Podrobnosti",
     "placeCloser": "{place}: stanice {station}, {distance} daleko. Bližší stanice {closer}, {closerDistance} daleko, má pro {from}–{to} příliš krátkou řadu teploty.",
     "placeTooShort": "{place}: žádná stále měřící stanice do {reach} km nemá dost dlouhou řadu pro {from}–{to}. Použita je nejbližší, {station}, {distance} daleko; její řada je příliš krátká pro většinu čísel."
+  },
+  "share": {
+    "button": "Sdílet",
+    "copyLink": "Zkopírovat odkaz",
+    "shareVia": "Sdílet…",
+    "copyImage": "Zkopírovat adresu obrázku",
+    "linkCopied": "Odkaz zkopírován",
+    "linkCopiedHint": "Otevře tuto stránku s volbami, které obsahuje adresa.",
+    "linkCopiedPosition": "Otevře tuto stránku s volbami, které obsahuje adresa, a s bodem tvé polohy.",
+    "sharingPosition": "Odkaz obsahuje tvou polohu",
+    "imageCopied": "Adresa obrázku zkopírována",
+    "imageCopiedHint": "Použij ji jako zdroj obrázku v README, na wiki nebo na stránce.",
+    "linkNotCopied": "Odkaz se nepodařilo zkopírovat",
+    "imageNotCopied": "Adresu obrázku se nepodařilo zkopírovat"
   }
 }

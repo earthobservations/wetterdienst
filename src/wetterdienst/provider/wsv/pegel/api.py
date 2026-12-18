@@ -4,10 +4,12 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import logging
+import math
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 import polars as pl
 
@@ -19,6 +21,7 @@ from wetterdienst.util.network import download_file
 from wetterdienst.util.response_warnings import SkipCause, note_skipped_download
 
 if TYPE_CHECKING:
+    from wetterdienst.model.metadata import DatasetModel
     from wetterdienst.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -291,6 +294,51 @@ _WsvPegelMetadataSpec = {
 WsvPegelMetadata = build_metadata_model(_WsvPegelMetadataSpec, "WsvPegelMetadata")
 
 
+#: how far back the measurements of a timeseries reach, which is what the descriptions promise (GH-3136): the service
+#: answers the last 10 days unless it is asked for more with `start=P<n>D`, and serves up to 31 (read on 2026-12-17: `W`
+#: of BERLIN-PLÖTZENSEE OP, 960 values by default, 2,976 with `start=P31D`; a longer period is clipped by the service
+#: to its local midnight 31 days back, and `start=P0D` is a 400). The documentation names the default only:
+#: "Wasserstandsrohdaten des Pegels Bonn der letzten 10 Tage (Standardzeitraum)"
+#: (https://pegelonline.wsv.de/webservice/dokuRestapi)
+_REACH_DAYS = 31
+#: what is added to the days a window reaches back, for the time the request takes and for a service that counts the
+#: days on its local clock, which makes a `P<n>D` 23 or 25 hours at a change of the clock (the first reading of the
+#: window would be cut). Readings before the window are cut after the download, as they have always been
+_REACH_MARGIN = dt.timedelta(hours=2)
+
+
+def _utc_now() -> dt.datetime:
+    """Give the instant the reach of the service is counted from (tests replace it)."""
+    return dt.datetime.now(dt.UTC)
+
+
+def _utc(value: dt.datetime) -> dt.datetime:
+    return value if value.tzinfo else value.replace(tzinfo=dt.UTC)
+
+
+def _is_beyond_reach(end: dt.datetime | None) -> bool:
+    """Say whether a window ended before the 31 days that are read, so that nothing is to be asked for.
+
+    The service holds a little more, back to its local midnight 31 days ago (`start=P32D` reaches it); 31 days is what
+    the descriptions promise and what is asked for (GH-4844), so a window ended before that is not read.
+    """
+    return end is not None and _utc(end) < _utc_now() - dt.timedelta(days=_REACH_DAYS)
+
+
+def _days_to_ask_for(start: dt.datetime | None) -> int:
+    """Give the `n` of `start=P<n>D` that reaches back to the start of a window, at most 31.
+
+    Asked for exactly what the window needs, a request for the last day is 96 values of a 15-minute series, not the
+    2,976 of 31 days. A request without a window (the reader of a test: a request has one) gets the 31 days the
+    descriptions promise. Values are never cached (`CacheExpiry.NO_CACHE`), so each `n` is no entry of its own and
+    nothing is multiplied by there being several: the download is as large as the window.
+    """
+    if start is None:
+        return _REACH_DAYS
+    needed = (_utc_now() - _utc(start) + _REACH_MARGIN) / dt.timedelta(days=1)
+    return min(_REACH_DAYS, max(1, math.ceil(needed)))
+
+
 class WsvPegelValues(TimeseriesValues[ParameterModel]):
     """Values class for WSV Pegelonline."""
 
@@ -353,8 +401,6 @@ class WsvPegelValues(TimeseriesValues[ParameterModel]):
         REST-API at https://pegelonline.wsv.de/webservices/rest-api/v2/stations/.
 
         """
-        from typing import cast  # noqa: PLC0415
-
         settings = cast("Settings", self.sr.request.settings)
         name_original = parameter_or_dataset.name_original
         meta = self._timeseries_meta(settings).get((station_id, name_original))
@@ -373,7 +419,14 @@ class WsvPegelValues(TimeseriesValues[ParameterModel]):
             # the second the interval is unknown, and stamping the series with whatever resolution
             # happened to be asked for is the mislabelling this guard exists to prevent.
             return pl.DataFrame()
-        url = self._endpoint.format(station_id=station_id, parameter=name_original)
+        if _is_beyond_reach(self.sr.end):
+            # the window ended before the 31 days that are read: nothing to download, and the
+            # request says so (`WsvPegelRequest._narrowed_by`, in `parameter-without-rows`)
+            return pl.DataFrame()
+        url = (
+            f"{self._endpoint.format(station_id=station_id, parameter=name_original)}"
+            f"?start=P{_days_to_ask_for(self.sr.start)}D"
+        )
         file = download_file(
             url=url,
             cache_dir=settings.cache_dir,
@@ -442,13 +495,22 @@ class WsvPegelRequest(TimeseriesRequest):
     """Request class for WSV Pegelonline.
 
     Pegelonline is a German river management facility and
-    provider of river-based measurements for last 31 days.
+    provider of river-based measurements for last 31 days. The service answers the last 10 days unless it is asked
+    for more, so the reader asks for the days the request's window reaches back (`start=P<n>D`, 31 at most; a request
+    without a window gets all 31) and reads nothing for a window that ended before them.
     """
 
     metadata = WsvPegelMetadata
     _values = WsvPegelValues
 
     _endpoint = _STATIONS_ENDPOINT
+
+    def _narrowed_by(self, dataset: DatasetModel) -> list[tuple[str, str | None]]:
+        """Add the 31 days that are read to what the request is held to, for a window that ended before them."""
+        narrowed = super()._narrowed_by(dataset)
+        if _is_beyond_reach(cast("dt.datetime | None", self.end)):
+            narrowed.append((f"the last {_REACH_DAYS} days, which is as far back as it is read", None))
+        return narrowed
 
     # Characteristic/statistical values may be provided for stations_result
     characteristic_values: ClassVar = {
@@ -500,8 +562,6 @@ class WsvPegelRequest(TimeseriesRequest):
         It involves reading the REST API, doing some transformations
         and adding characteristic values in extra columns if given for each station.
         """
-        from typing import cast  # noqa: PLC0415
-
         settings = cast("Settings", self.settings)
         file = download_file(
             url=self._endpoint,
