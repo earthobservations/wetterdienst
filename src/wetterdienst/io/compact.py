@@ -1654,8 +1654,8 @@ def _over_groups_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
 def _group_label(key: str, unit: str | None, units: Mapping[str, str]) -> str:
     """Write the column line of a group's field: an aggregate with its unit symbol, `mean(°C)`, any other as is.
 
-    A `count` has no unit; the unit of a `sum` of temperatures is the degree days of `units`. The name is the text
-    before the first bracket, which is where the unit begins.
+    A `count` has no unit; the unit of a `sum` of temperatures is the degree days of `unit_symbols`. The name is the
+    text before the first bracket, which is where the unit begins.
     """
     if key not in AGGREGATE_NAMES or key == "count":
         return cell(key)

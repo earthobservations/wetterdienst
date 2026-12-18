@@ -188,6 +188,17 @@ def test_fourteen_parameters_with_nulls_and_raw_flags_say_the_default_and_the_pe
     assert flags.heading == "flags daily/climate_summary station=01975 (exceptions)"
 
 
+def test_the_column_line_has_the_symbol_of_the_unit_and_the_parameters_table_its_name() -> None:
+    """The heading is `a(°C)` where the answer's `unit` is `degree_celsius` and its `unit_symbol` `°C` (GH-4893)."""
+    rows = [("01975", "daily", "d", "a", day(0), 1.0, "1")]
+    block = copy.deepcopy(BLOCK)
+    block["parameters"] = [{**parameter("a", dataset="d", unit="degree_celsius"), "unit_symbol": "°C"}]
+    text = write(rows, block["parameters"])
+
+    assert "timestamp,a(°C)" in text
+    assert "degree_celsius" not in text
+
+
 def test_columns_with_different_defaults_list_theirs() -> None:
     """Where the columns do not share their flags, the attribute names each column's."""
     rows = [("01975", "daily", "d", "a", day(i), float(i), "1") for i in range(3)]

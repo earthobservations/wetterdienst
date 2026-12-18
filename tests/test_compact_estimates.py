@@ -166,6 +166,17 @@ def test_an_interpolation_is_a_header_with_the_point_the_stations_with_their_dis
     assert read["point"] == {"latitude": 51.1, "longitude": 13.8, "elevation": None}
 
 
+def test_the_column_line_of_an_estimate_has_the_symbol_of_the_unit() -> None:
+    """The unit's name is in the answer's `unit`; the heading is written with its symbol (GH-4893)."""
+    rows = daily("a", 3, ["01048", "04411"])
+    metadata = [{**parameter("a", dataset="d", unit="degree_celsius"), "unit_symbol": "°C"}]
+
+    parsed, _, text = round_trip("interpolate", rows, metadata, stations=[NEAR, FAR])
+
+    assert parsed.table("values").columns == ["timestamp", "a(°C)"]
+    assert "degree_celsius" not in text
+
+
 def test_a_summary_names_the_station_each_reading_was_taken_from() -> None:
     """A summary takes each reading from one station, which may differ from day to day: the default and the periods."""
     rows = [

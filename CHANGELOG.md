@@ -43,9 +43,10 @@ Types of changes:
   `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
   `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series
   of `statistics` (a degree-day sum has `units` and `unit_symbols` by aggregate) and in the radar's
-  `product` and `legend`. The column headings of the compact text keep the symbol
-  (`mean(°C)`). `quantity` of `metadata.parameters` is `unit_type`. Show `unit_symbol` where you showed `unit`, and read `unit_type` for `quantity`;
-  the symbols of a Kelvin or Fahrenheit degree-day sum are `Kd` and `°Fd` (GH-4893)
+  `product` and `legend`. The column headings of the compact text keep the symbol (`mean(°C)`).
+  `quantity` of `metadata.parameters` is `unit_type`. Show `unit_symbol` where you showed `unit`,
+  and read `unit_type` for `quantity`; the symbols of a Kelvin or Fahrenheit degree-day sum are
+  `Kd` and `°Fd` (GH-4893)
 - **Breaking**: every timestamp member of the OpenAPI document has `format: date-time`, and the
   stamps of `statistics` (`first_timestamp`, `last_timestamp`, `min_at`, `max_at`, `earliest_at`,
   `latest_at`) are full stamps (`2026-11-23T00:00:00.000000+00:00`) in JSON, CSV and NDJSON, where

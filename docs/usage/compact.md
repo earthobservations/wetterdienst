@@ -62,7 +62,7 @@ wind_gust_max,2026-10-25,2026-10-27,"1,raw:-999"
 
 The answer says in its first lines whose data it is, under which licence and with which credit line (as the
 `metadata` block of the JSON does, and the headers of the other formats); the table says what each reading is, in the
-unit of its column, which is the unit's symbol (`°C`), as before; the unit's name (`degree_celsius`, which the JSON's `unit` is and
+unit of its column, which is the unit's symbol (`°C`); the unit's name (`degree_celsius`, which the JSON's `unit` is and
 `unit_targets` takes) is the `unit` column of the `parameters` table of `with_metadata`, with the `unit_symbol` beside it, and of `glossary`. A blank line ends a block; the last line says how many readings the answer holds, so that a reader
 that stopped early knows it.
 
