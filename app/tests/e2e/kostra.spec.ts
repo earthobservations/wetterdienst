@@ -128,14 +128,14 @@ test.describe('the heavy rainfall on a wide screen', () => {
     expect(again[0]).toBe('#ffc93c')
   })
 
-  test('takes the position of "Use my location" as the point and keeps it out of the address, which only a press of "Copy link to this point" writes out', async ({ page, context, baseURL }) => {
+  test('takes the position of "Use my location" as the point and keeps it out of the address, which only a press of Share writes out', async ({ page, context, baseURL }) => {
     await context.grantPermissions(['geolocation'])
     await context.setGeolocation({ latitude: 50.7313, longitude: 13.7516 })
     await open(page, baseURL!, '/kostra')
     await page.getByTestId('use-my-location-button').click()
     await expect(page.getByTestId('kostra-table')).toBeVisible()
     await expect(page.getByTestId('kostra-point')).toContainText('Your position')
-    await expect(page.getByTestId('kostra-copy-link')).toBeVisible()
+    await expect(page.getByTestId('share-button')).toBeVisible()
     // the address holds nothing of it
     expect(new URL(page.url()).search).toBe('')
     // a point chosen on the map is in the address, as it was

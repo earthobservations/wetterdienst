@@ -5,7 +5,7 @@ useHead({ title: () => t('compare.title') })
 
 <template>
   <div class="frame">
-    <PageHeader :title="t('compare.title')" :lede="t('compare.subtitle')" />
+    <PageHeader share :title="t('compare.title')" :lede="t('compare.subtitle')" />
     <!-- the tool itself is the browser's alone, as every tool is (GH-4668): the page, its title and its lede are the server's -->
     <ClientOnly>
       <CompareTool />

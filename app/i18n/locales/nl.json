@@ -1758,10 +1758,7 @@
       "minutes": "{n} min",
       "hours": "{n} u",
       "days": "{n} d"
-    },
-    "copyLink": "Link naar dit punt kopiëren",
-    "linkCopied": "Link gekopieerd.",
-    "linkNotCopied": "De link kon niet worden gekopieerd."
+    }
   },
   "queryPage": {
     "title": "Zoekopdracht",
@@ -2062,9 +2059,6 @@
       "years": "Gemeenschappelijke jaren"
     },
     "download": "Downloaden als CSV",
-    "copyLink": "Link kopiëren",
-    "linkCopied": "Link gekopieerd",
-    "linkNotCopied": "De link kon niet worden gekopieerd",
     "openInCompare": "Openen in Vergelijken",
     "compareWith": "Vergelijken met een ander station",
     "creditNote": "De maandwaarden zijn die van de DWD; de cijfers worden gemaakt door wetterdienst.",
@@ -2081,5 +2075,19 @@
     "details": "Toelichting",
     "placeCloser": "{place}: station {station}, op {distance}. Het dichterbijzijnde station {closer}, op {closerDistance}, heeft een te korte temperatuurreeks voor {from}–{to}.",
     "placeTooShort": "{place}: geen station dat nog meet binnen {reach} km heeft een reeks die lang genoeg is voor {from}–{to}. Het dichtstbijzijnde, {station}, op {distance}, wordt gebruikt; de reeks is te kort voor de meeste cijfers."
+  },
+  "share": {
+    "button": "Delen",
+    "copyLink": "Link kopiëren",
+    "shareVia": "Delen…",
+    "copyImage": "Afbeeldingsadres kopiëren",
+    "linkCopied": "Link gekopieerd",
+    "linkCopiedHint": "Hij opent deze pagina met de keuzes die in het adres staan.",
+    "linkCopiedPosition": "Hij opent deze pagina met de keuzes die in het adres staan en het punt van je positie.",
+    "sharingPosition": "De link bevat je positie",
+    "imageCopied": "Afbeeldingsadres gekopieerd",
+    "imageCopiedHint": "Gebruik het als bron van een afbeelding in een README, een wiki of een pagina.",
+    "linkNotCopied": "De link kon niet worden gekopieerd",
+    "imageNotCopied": "Het afbeeldingsadres kon niet worden gekopieerd"
   }
 }
