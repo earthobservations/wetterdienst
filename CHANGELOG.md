@@ -47,7 +47,8 @@ Types of changes:
   latlon, distance, *, unit)`, `filter_by_bbox(*, left, bottom, right, top)`, `interpolate(latlon,
   *, elevation)` (and `summarize`, the `_by_station_id` methods), `to_target(target, *, if_exists)`,
   `describe_fields(..., *, language)`, `discover(*, resolutions, datasets)`; so are the constructors
-  of `DwdWeatherAlertRequest`, `DwdWeatherAlertResult` and `DwdRadarValues` (GH-4896)
+  of `DwdWeatherAlertRequest`, `DwdWeatherAlertResult`, `DwdStormCellsResult` and `DwdRadarValues`
+  (GH-4896)
 - **Breaking**: what was public by accident is private: `df_all=` of the three `filter_by_*` that
   had it, `TimeseriesRequest.convert_timestamps`, the request attributes `stations_have_positions`,
   `datasets_without_positions`, `datasets_without_names`, `station_list_bounds_hold`,

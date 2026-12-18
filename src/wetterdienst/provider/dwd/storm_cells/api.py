@@ -146,6 +146,7 @@ class DwdStormCellsResult:
         self,
         df: pl.DataFrame,
         reference_time: dt.datetime | None,
+        *,
         data_updated_at: dt.datetime | None = None,
     ) -> None:
         """Initialize the result.

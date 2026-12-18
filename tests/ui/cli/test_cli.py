@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from tests.conftest import is_no_such_option
 from wetterdienst import Settings, Wetterdienst
-from wetterdienst.exceptions import InvalidEnumerationError, StationNotFoundError
+from wetterdienst.exceptions import InvalidEnumerationError, RequestError, StationNotFoundError
 from wetterdienst.model.metadata import parse_parameters
 from wetterdienst.options import Options
 from wetterdienst.provider.eumetnet.opera.sites import OPERA_CREDIT_LINE
@@ -217,6 +217,20 @@ def test_cli_fields_applies_debug(monkeypatch: pytest.MonkeyPatch) -> None:
     result = runner.invoke(cli, [*_FIELDS, "--provider=dwd", "--network=observation", "--debug"])
     assert result.exit_code == 0, result.output
     assert levels == [True]
+
+
+def test_cli_fields_tells_a_refused_request_as_a_usage_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A period the dataset lacks is a `RequestError`: one line and exit 2, no traceback (GH-4896)."""
+
+    def refuse(**_kwargs: object) -> dict:
+        msg = "Period Period.RECENT not available for dataset daily"
+        raise RequestError(msg)
+
+    monkeypatch.setattr("wetterdienst.provider.dwd.observation.DwdObservationRequest.describe_fields", refuse)
+    runner = CliRunner()
+    result = runner.invoke(cli, [*_FIELDS, "--provider=dwd", "--network=observation"])
+    assert result.exit_code == 2, result.output
+    assert "Error: Period Period.RECENT not available for dataset daily" in result.output
 
 
 @pytest.fixture
