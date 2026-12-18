@@ -12,8 +12,8 @@ const hamburg = { id: '01975', name: 'Hamburg-Fuhlsbüttel' }
 const munich = { id: '03379', name: 'München-Stadt' }
 
 const parameters = [
-  { resolution: 'daily', dataset: 'climate_summary', name: 'precipitation_amount', unit: 'mm', aggregation: 'sum' as const },
-  { resolution: 'daily', dataset: 'climate_summary', name: 'temperature_air_mean_2m', unit: '°C', aggregation: 'mean' as const },
+  { resolution: 'daily', dataset: 'climate_summary', name: 'precipitation_amount', unit_symbol: 'mm', aggregation: 'sum' as const },
+  { resolution: 'daily', dataset: 'climate_summary', name: 'temperature_air_mean_2m', unit_symbol: '°C', aggregation: 'mean' as const },
 ]
 
 function reading(station_id: string, parameter: string, value: number | null) {
@@ -76,7 +76,7 @@ describe('valueDetails table', () => {
   })
 
   it('says why there is no sum where the windows overlap, and says so below the table', async () => {
-    const six = [{ resolution: 'hourly', dataset: 'data', name: 'precipitation_amount_last_6h', unit: 'mm', aggregation: 'sum' as const }]
+    const six = [{ resolution: 'hourly', dataset: 'data', name: 'precipitation_amount_last_6h', unit_symbol: 'mm', aggregation: 'sum' as const }]
     const rows = [{ station_id: '01975', dataset: 'data', parameter: 'precipitation_amount_last_6h', value: 1 }, { station_id: '01975', dataset: 'data', parameter: 'precipitation_amount_last_6h', value: 2 }]
     const wrapper = await mountDetails(valueDetails(rows, { split: true, stations: [hamburg], parameters: six }))
     const sum = wrapper.get('[data-testid="value-details-sum"]')
@@ -157,8 +157,8 @@ describe('valueDetails table', () => {
 
 // what each locale's glossary says of the ids below, spelled out rather than read from the glossary the page is held to
 const urban = [
-  { resolution: '10_minutes', dataset: 'urban_wind', name: 'wind_direction_mean_last_10min', unit: '°', aggregation: 'mean' as const },
-  { resolution: '10_minutes', dataset: 'urban_wind', name: 'wind_speed_mean_last_10min', unit: 'm/s', aggregation: 'mean' as const },
+  { resolution: '10_minutes', dataset: 'urban_wind', name: 'wind_direction_mean_last_10min', unit_symbol: '°', aggregation: 'mean' as const },
+  { resolution: '10_minutes', dataset: 'urban_wind', name: 'wind_speed_mean_last_10min', unit_symbol: 'm/s', aggregation: 'mean' as const },
 ]
 const urbanRows = ['wind_direction_mean_last_10min', 'wind_speed_mean_last_10min'].map(parameter => ({ station_id: '01048', resolution: '10_minutes', dataset: 'urban_wind', parameter, timestamp: '2020-01-01T00:00:00Z', value: 2.5 }))
 const NAMES = {
@@ -213,7 +213,7 @@ describe('valueDetails table in the language of the page', () => {
     ['pl', { unit: 'Jednostka', overlap: 'brak sumy: okna tego parametru nakładają się' }],
   ])('has the unit column and the reason of overlapping windows in %s', async (locale, words) => {
     await setLocale(locale)
-    const six = [{ resolution: 'hourly', dataset: 'data', name: 'precipitation_amount_last_6h', unit: 'mm', aggregation: 'sum' as const }]
+    const six = [{ resolution: 'hourly', dataset: 'data', name: 'precipitation_amount_last_6h', unit_symbol: 'mm', aggregation: 'sum' as const }]
     const rows = [{ station_id: '01975', dataset: 'data', parameter: 'precipitation_amount_last_6h', value: 1 }]
     const wrapper = await mountDetails(valueDetails(rows, { split: true, stations: [hamburg], parameters: six }))
     expect(wrapper.findAll('thead th').map(th => th.text())).toContain(words.unit)

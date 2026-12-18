@@ -2,7 +2,7 @@
 //
 // The forecast, the widget, the map's panel and the questions of the start page ask the backend for the units the app
 // settings choose, so a number can come back in °F, in km/h or in Pa. What such a number is called is what the answer
-// says (`metadata.parameters[].unit`, the symbol of the unit of its values), never a constant. What a number is
+// says (`metadata.parameters[].unit_symbol`, the symbol of the unit of its values; `unit` is its name), never a constant. What a number is
 // compared with is another matter: a threshold ("rain from a millimetre", "snow below 0.5 °C", "a gale from Beaufort 9")
 // is a fact about the weather and has one value. The code that judges a number converts it to the canonical unit of its
 // quantity first (`toCanonical`) and converts to the unit of the answer only to write it (`fromCanonical`), so that a
@@ -145,6 +145,6 @@ export function digitsOf(quantity: Quantity, unit: string): number {
  * The symbols of the parameters of an answer, by the canonical name of the parameter: what `metadata.parameters` of an
  * answer to a request `with_metadata` says each is in. Empty where the answer carries none.
  */
-export function unitsOfAnswer(answer: { metadata?: { parameters?: ReadonlyArray<{ name: string, unit: string }> | null } | null } | null | undefined): Record<string, string> {
-  return Object.fromEntries((answer?.metadata?.parameters ?? []).map(parameter => [parameter.name, parameter.unit]))
+export function unitsOfAnswer(answer: { metadata?: { parameters?: ReadonlyArray<{ name: string, unit_symbol: string }> | null } | null } | null | undefined): Record<string, string> {
+  return Object.fromEntries((answer?.metadata?.parameters ?? []).map(parameter => [parameter.name, parameter.unit_symbol]))
 }

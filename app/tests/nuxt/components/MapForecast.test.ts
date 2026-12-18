@@ -174,7 +174,7 @@ describe('the forecast of the panel in the unit of the settings', () => {
       await new Promise<void>(resolve => waiting.push(resolve))
       return new Response(JSON.stringify({
         values: values('60001').map(row => ({ ...row, value: fahrenheit ? 50 : 10 })),
-        metadata: { parameters: [{ name: 'temperature_air_2m', quantity: 'temperature', unit: fahrenheit ? '°F' : '°C' }] },
+        metadata: { parameters: [{ name: 'temperature_air_2m', unit_type: 'temperature', unit: fahrenheit ? 'degree_fahrenheit' : 'degree_celsius', unit_symbol: fahrenheit ? '°F' : '°C' }] },
       }), { status: 200 })
     }) as typeof fetch
   })

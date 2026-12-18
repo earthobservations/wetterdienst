@@ -127,7 +127,7 @@ function legendOf(legend: unknown): RadarLegend | null {
   }
   if (!classes.length)
     return null
-  return { unit: typeof legend.unit === 'string' && legend.unit ? legend.unit : 'mm/h', transparentBelow: finite(legend.transparent_below) ?? classes[0]!.lower, classes }
+  return { unit: typeof legend.unit_symbol === 'string' && legend.unit_symbol ? legend.unit_symbol : 'mm/h', transparentBelow: finite(legend.transparent_below) ?? classes[0]!.lower, classes }
 }
 
 /**

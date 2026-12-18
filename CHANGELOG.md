@@ -39,6 +39,28 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
+  `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
+  `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series
+  of `statistics` (a degree-day sum has `units` and `unit_symbols` by aggregate) and in the radar's
+  `product` and `legend`. The column headings of the compact text keep the symbol (`mean(°C)`).
+  `quantity` of `metadata.parameters` is `unit_type`. Show `unit_symbol` where you showed `unit`,
+  and read `unit_type` for `quantity`; the symbols of a Kelvin or Fahrenheit degree-day sum are
+  `Kd` and `°Fd` (GH-4893)
+- **Breaking**: every timestamp member of the OpenAPI document has `format: date-time`, and the
+  stamps of `statistics` (`first_timestamp`, `last_timestamp`, `min_at`, `max_at`, `earliest_at`,
+  `latest_at`) are full stamps (`2026-11-23T00:00:00.000000+00:00`) in JSON, CSV and NDJSON, where
+  they were `2026-11-23` or `2026-11-23T13:00Z` (the compact text keeps the short ones). The
+  series report of `values` (`metadata.search.series`) names its dates `first_timestamp` and
+  `last_timestamp`, as `statistics` does, where it had `first` and `last`; read the new names
+  (GH-4892)
+- The answer schemas of the OpenAPI document and of the MCP tools are open: they no longer say
+  `additionalProperties: false`, so a client generated from them accepts a member that a later
+  release adds. A client must ignore a member it does not know; the server still refuses an
+  unknown member of a request (GH-4889)
+- The `aggregation` enum of a parameter has `quantile`, `median` and `std` as well, so that it is
+  complete when it is closed at 1.0.0. No parameter has one yet; a client that switches over
+  `aggregation` handles them (GH-4894)
 - **Breaking**: `dwd/mosmix` `e_ppp` is `error_absolute_pressure_air_sea_level`, no longer
   `error_absolute_pressure_air_site`: it is the error of `PPPP` (`pressure_air_sea_level`), the only
   pressure MOSMIX has. The values are unchanged; the old name is refused with the new one named,
@@ -52,6 +74,11 @@ Types of changes:
 
 ### Fixed
 
+- `wsv/pegel` read the 10 days Pegelonline serves by default, so a window of days 11 to 31 back
+  and a gauge silent for 10 days had no values although the descriptions promise 31. The reader now
+  asks for the days the window reaches back (`start=P<n>D`, 31 at most; no window: 31), so a
+  request for the last day downloads one day, not 31. A window that ended before the 31 days is
+  not downloaded and `parameter-without-rows` names the limit (GH-4844)
 - **Breaking**: `DwdRadarValues(start=DwdRadarDate.MOST_RECENT)` of a binary product other than
   `RADOLAN_CDC` (`dx_reflectivity`, or `rw_reflectivity` without `fmt=HDF5`) raises a `ValueError`
   instead of reading no file and answering nothing: ask for a time, or for `CURRENT`. A
