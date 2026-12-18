@@ -29,8 +29,10 @@ let the others pass.
   warnings are at the front of those of its values), also in the `metadata.warnings` of `to_dict(with_metadata=True)`.
   `recorded_warnings()` of `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the
   REST API, the command line and the MCP tools do, and a result made in such a response says what the response has told
-  by the time its block is written: after `begin_response()` the `warnings` of every result are the response's, all of
-  its calls so far, until `begin_response()` is called again, as a REST answer's `metadata.warnings` are. The warnings that count something over the request (`missing-value-marker`,
+  by the time its block is written (the block of `to_dict(with_metadata=True)` has the response's record, as a REST
+  answer's `metadata.warnings` do). The `warnings` field of a result stays those of the call that made it, also after
+  `begin_response()`: two results made in one response each carry only their own, and `recorded_warnings()` has them
+  all. The warnings that count something over the request (`missing-value-marker`,
   `calm-wind-direction`, `rejected-by-plausibility` and the counted ones of `statistics`) are not logged by the library:
   they are in `warnings` and `recorded_warnings()` only. The result of a `values().query()` generator carries the
   warnings of its stations and those of the response it runs in, as it has no call of its own to record.

@@ -539,34 +539,83 @@ def fresh_response() -> Iterator[None]:
         _RECORDED.reset(recorded)
 
 
+class _Call:
+    """What one call of the library has told: the warnings of the `seed`, then those recorded while it ran.
+
+    In a record of its own that is the record. In a response that is going on (REST, a command, `begin_response`) the
+    record is the response's, which is longer than this call: this is the slice of it from where the call began, so
+    that the result of a call does not repeat what an earlier result's call told (GH-4895). A count is the part of it
+    this call added.
+    """
+
+    def __init__(self, seed: Sequence[ResponseWarning], *, joined: bool) -> None:
+        self._seed = list(seed)
+        self._joined = joined
+        # the lists of the response itself, empty or not: what is added to them later is what this reads
+        recorded, counted = _RECORDED.get(), _COUNTED.get()
+        self._recorded = recorded if recorded is not None else []
+        self._counted = counted if counted is not None else {}
+        self._start = len(self._recorded)
+        self._before = {
+            code: (entry.count, dict(entry.details), dict(entry.stations)) for code, entry in self._counted.items()
+        }
+
+    def warnings(self) -> list[ResponseWarning]:
+        """Give the warnings of the call, as they stand."""
+        if not self._joined:
+            return recorded_warnings()
+        added = []
+        for code, entry in self._counted.items():
+            count, details, stations = self._before.get(code, (0, {}, {}))
+            if entry.count <= count:
+                continue
+            this = _Counted(
+                entry.message,
+                entry.count - count,
+                {
+                    detail: n - details.get(detail, 0)
+                    for detail, n in entry.details.items()
+                    if n > details.get(detail, 0)
+                },
+                {
+                    station: (name, n - stations.get(station, (None, 0))[1])
+                    for station, (name, n) in entry.stations.items()
+                    if n > stations.get(station, (None, 0))[1]
+                },
+            )
+            added.append(_counted_warning(code, this))
+        return [*self._seed, *self._recorded[self._start :], *added]
+
+
 @contextmanager
-def recording(seed: Sequence[ResponseWarning] = ()) -> Iterator[None]:
+def recording(seed: Sequence[ResponseWarning] = ()) -> Iterator[_Call]:
     """Record the warnings of what is done inside, for the call of a library that is no request.
 
     Where a response is being recorded (a REST request, a command, `begin_response`) this joins it and changes
-    nothing: its warnings are the answer's. Otherwise it begins a record of its own for the length of the block,
-    which starts with the `seed` (what the step before this one said, as the stations a values walk reads) and is
-    forgotten at the end, so that the library keeps no state between two calls. The warnings to keep are read inside,
-    by `recorded_warnings`.
+    nothing: its warnings are the answer's, and the `warnings()` of what it yields are the slice of them that this call
+    added, after the `seed`. Otherwise it begins a record of its own for the length of the block, which starts with the
+    `seed` (what the step before this one said, as the stations a values walk reads) and is forgotten at the end, so
+    that the library keeps no state between two calls. `warnings()` is read inside the block.
     """
     if _RECORDED.get() is not None:
-        yield
+        yield _Call(seed, joined=True)
         return
     recorded = _RECORDED.set([*seed])
     counted = _COUNTED.set({})
     try:
-        yield
+        yield _Call(seed, joined=False)
     finally:
         _COUNTED.reset(counted)
         _RECORDED.reset(recorded)
 
 
 def warnings_of(held: Sequence[ResponseWarning]) -> list[ResponseWarning]:
-    """Give the warnings of a result as they stand: those of the response that is still going on, else `held`.
+    """Give the warnings of a `metadata` block as they stand: those of the response that is still going on, else `held`.
 
-    A result that is read inside the request it was made in (a REST answer, a command) is told with that request's
-    record, which is longer than what the result held when it was made: a count that grew, a warning of the answer
-    itself. One read after the call that made it (the library as a library) has the warnings it was given.
+    The block of an answer read inside the request it was made in (a REST answer, a command) is told with that
+    request's record, which is longer than what the result held when it was made: a count that grew, a warning of the
+    answer itself. It is the response's, as `recorded_warnings()` is; the `warnings` of a result are those of the call
+    that made it. One read after the call (the library as a library) has the warnings it was given.
     """
     return recorded_warnings() if _RECORDED.get() is not None else list(held)
 
@@ -576,17 +625,18 @@ def records_warnings(
 ) -> Callable[[Callable[Concatenate[_S, _P], _R]], Callable[Concatenate[_S, _P], _R]]:
     """Make a method that returns a result record its warnings and give the result what was said (GH-4895).
 
-    The result is replaced by a copy with its `warnings` set to the record of the call (`recording`), the warnings of
-    the `seed` first: `seed(self)` is what the object the method is called on knows of the response it belongs to,
-    a values walk's stations, say. A result without a `warnings` field is returned as it is.
+    The result is replaced by a copy with its `warnings` set to those of this call alone (`recording`), the warnings
+    of the `seed` first, also where a response is going on and has told more before: `seed(self)` is what the object
+    the method is called on knows of the response it belongs to, a values walk's stations, say. A result without a
+    `warnings` field is returned as it is.
     """
 
     def decorate(method: Callable[Concatenate[_S, _P], _R]) -> Callable[Concatenate[_S, _P], _R]:
         @wraps(method)
         def recorded(self: _S, *args: _P.args, **kwargs: _P.kwargs) -> _R:
-            with recording(seed(self) if seed is not None else ()):
+            with recording(seed(self) if seed is not None else ()) as call:
                 result = method(self, *args, **kwargs)
-                warnings = recorded_warnings()
+                warnings = call.warnings()
             if is_dataclass(result) and "warnings" in getattr(result, "__dataclass_fields__", {}):
                 # `replace` takes a dataclass instance, which `is_dataclass` narrows to the type, not the instance
                 return replace(result, warnings=warnings)  # ty: ignore[invalid-argument-type]

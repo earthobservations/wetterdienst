@@ -28,7 +28,7 @@ from tests.ui.test_surface_parity import (  # noqa: F401
 from wetterdienst.exceptions import ExportRefusedError
 from wetterdienst.model.result import HistoryResult, StationsResult, ValuesResult
 from wetterdienst.util import response_warnings
-from wetterdienst.util.response_warnings import begin_response, recorded_warnings
+from wetterdienst.util.response_warnings import begin_response, count_response_warning, recorded_warnings
 
 WINDOW = {"start": "2020-05-01", "end": "2020-05-03"}
 UNKNOWN = "unknown-station"
@@ -107,6 +107,51 @@ def test_a_response_that_has_begun_is_joined_and_not_reset() -> None:
 
     assert _codes(recorded_warnings()) == [UNKNOWN]
     assert _codes(stations.warnings) == [UNKNOWN]
+
+
+def test_two_results_of_one_response_each_carry_only_their_own_warnings() -> None:
+    """After one `begin_response` a later result never repeats an earlier one's warnings; the response has them all."""
+    begin_response()
+    first = _request().filter_by_station_id("99999")
+    second = _request().filter_by_station_id("00001")
+    third = _request().filter_by_station_id("99998")
+
+    assert _codes(first.warnings) == [UNKNOWN]
+    assert second.warnings == []
+    assert _codes(third.warnings) == [UNKNOWN]
+    assert "99998" in third.warnings[0]["message"]
+    assert "99999" not in third.warnings[0]["message"]
+    assert _codes(recorded_warnings()) == [UNKNOWN, UNKNOWN]
+
+
+def test_the_values_of_a_response_carry_the_stations_and_their_own_walk_only() -> None:
+    """The warnings of values are those of the stations they were read for and of their walk, not of an earlier call."""
+    begin_response()
+    _request().filter_by_station_id("99998")
+    values = _request(**WINDOW).filter_by_station_id(["00001", "99999"]).values().all()
+
+    assert _codes(values.warnings) == [UNKNOWN]
+    assert "99999" in values.warnings[0]["message"]
+    assert "99998" not in values.warnings[0]["message"]
+
+
+def test_a_count_of_a_response_is_split_between_the_calls_that_added_to_it() -> None:
+    """A counted warning tells, in a result, the part its call added; the response has the sum."""
+    begin_response()
+    count_response_warning("missing-value-marker", 3, "{count} markers{where}", station="00001")
+    with response_warnings.recording() as call:
+        count_response_warning("missing-value-marker", 2, "{count} markers{where}", station="00002")
+        count_response_warning("calm-wind-direction", 4, "{count} calms{where}", station="00002")
+        told = call.warnings()
+
+    assert [(w["code"], w["message"]) for w in told] == [
+        ("missing-value-marker", "2 markers, at 00002 (2)"),
+        ("calm-wind-direction", "4 calms, at 00002 (4)"),
+    ]
+    assert [w["message"] for w in recorded_warnings()] == [
+        "5 markers, at 00001 (3) and 00002 (2)",
+        "4 calms, at 00002 (4)",
+    ]
 
 
 def test_warnings_are_no_part_of_what_a_result_holds() -> None:
