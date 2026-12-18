@@ -174,7 +174,7 @@ const networkItems = computed(() => {
 })
 
 // provider-network coverage
-const { data: providerNetworkCoverage, pending: networkCoveragePending, refresh: refreshProviderNetworkCoverage } = useFetch<ProviderNetworkCoverageResponse>(
+const { data: providerNetworkCoverage, pending: networkCoveragePending, refresh: refreshProviderNetworkCoverage } = useFetch(
   '/api/coverage',
   {
     query: computed(() => ({
@@ -183,6 +183,8 @@ const { data: providerNetworkCoverage, pending: networkCoveragePending, refresh:
     })),
     immediate: false,
     watch: false,
+    // the resolutions, beside the `metadata` block the answer has
+    transform: (answer: ProviderNetworkCoverageAnswer): ProviderNetworkCoverageResponse => answer.resolutions,
     ...API_ANSWER,
   },
 )

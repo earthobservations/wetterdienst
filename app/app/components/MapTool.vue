@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ProviderNetworkCoverageResponse, Station } from '#shared/types/api'
+import type { ProviderNetworkCoverageAnswer, ProviderNetworkCoverageResponse, Station } from '#shared/types/api'
 import type { GhcnStationColumns } from '#shared/types/ghcn-stations'
 import type { CloserStation, MapLayer, MapState, MeasuredSource, PickedStation, PlacedStation, PlaceOrigin, Point, ReportingRule } from '~/utils/map-tool'
 import { defineAsyncComponent } from 'vue'
@@ -170,9 +170,9 @@ const layerLabel = computed(() => layerItems.value.find(item => item.value === l
 const coverage = shallowRef<ProviderNetworkCoverageResponse | null>(null)
 let coverageRequest: Promise<void> | null = null
 function loadCoverage() {
-  coverageRequest ??= $fetch<ProviderNetworkCoverageResponse>('/api/coverage', { query: MEASURED_NETWORK, ...API_FETCH })
+  coverageRequest ??= $fetch<ProviderNetworkCoverageAnswer>('/api/coverage', { query: MEASURED_NETWORK, ...API_FETCH })
     .then((answer) => {
-      coverage.value = answer
+      coverage.value = answer.resolutions
     })
     .catch(() => {
       // the panel then offers the one source shown, which still works

@@ -33,6 +33,8 @@ const LISTS: Record<string, string> = {
   '/api/interpolate': 'values',
   '/api/summarize': 'values',
   '/api/providers': 'providers',
+  // the envelope of the catalogue answers (GH-4890): the entries and the resolutions under a key, beside `metadata`
+  '/api/glossary': 'parameters',
   '/api/issues': 'issues',
   '/api/history': 'histories',
   '/api/storm-cells': 'cells',
@@ -42,8 +44,9 @@ const LISTS: Record<string, string> = {
   // the app's own server's list of the stations of GHCN daily, as columns (GH-4267)
   '/_ghcn/map-stations': 'station_id',
 }
-const ARRAYS = new Set(['/api/glossary'])
-const OBJECTS = new Set(['/api/coverage', '/api/kostra'])
+const OBJECTS = new Set(['/api/kostra'])
+/** Whose answer is an object of `resolutions` under the key, beside `metadata` (GH-4890) */
+const COVERAGE = '/api/coverage'
 
 /** The failure of an answer that is not the data: a 502, with the problem the backend's own are written as */
 export class UnexpectedAnswerError extends Error {
@@ -120,7 +123,7 @@ export function unexpectedAnswerReason(
     return format === 'html' ? null : describeWrongKind(type)
   if ((asked.responseType && asked.responseType !== 'json') || format !== 'json')
     return null
-  if (!target || !(LISTS[target.path] || ARRAYS.has(target.path) || OBJECTS.has(target.path)))
+  if (!target || !(LISTS[target.path] || COVERAGE === target.path || OBJECTS.has(target.path)))
     return null
   // no body, or a text where the endpoint's JSON was to be: the body was not parsed as JSON, which says what it is
   if (answer.data === undefined)
@@ -131,8 +134,8 @@ export function unexpectedAnswerReason(
   const data = answer.data as Record<string, unknown> | null
   if (key)
     return data && !Array.isArray(data) && typeof data === 'object' && Array.isArray(data[key]) ? null : describeWrongShape(`no list of \`${key}\``)
-  if (ARRAYS.has(target.path))
-    return Array.isArray(data) ? null : describeWrongShape('no list')
+  if (COVERAGE === target.path)
+    return data && typeof data === 'object' && data.resolutions && typeof data.resolutions === 'object' && !Array.isArray(data.resolutions) ? null : describeWrongShape('no object of `resolutions`')
   if (OBJECTS.has(target.path))
     return data && !Array.isArray(data) && typeof data === 'object' ? null : describeWrongShape('no object')
   return null
