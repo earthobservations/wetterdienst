@@ -351,6 +351,19 @@ describe('dataViewer downloads', () => {
     expect(saved).toHaveLength(0)
   })
 
+  it('has a Get this data button for the rows that were fetched, and none for the rows of a query', async () => {
+    registerEndpoint('/api/values', () => ({ values: [row] }))
+    const { wrapper, viewer } = await mountDataViewer()
+    const button = () => wrapper.find('[data-testid="get-data-button"]')
+    // nothing fetched yet: nothing to describe
+    expect(button().attributes('disabled')).toBeDefined()
+    await fetchData(viewer)
+    await vi.waitFor(() => expect(button().attributes('disabled')).toBeUndefined())
+    // the table now shows the rows of a query, which the request does not describe
+    wrapper.findComponent(QueryPanel).vm.$emit('dataTransformed', [{ timestamp: '2020-01-01', parameter: 'temperature_air_mean_2m', avg_value: 1.5 }])
+    await vi.waitFor(() => expect(button().attributes('disabled')).toBeDefined())
+  })
+
   it('saves every column a wide-shaped table carries, not only the columns it shows', async () => {
     // one column per parameter: the table's fixed columns hold none of them
     registerEndpoint('/api/values', () => ({ values: [{ station_id: '01048', dataset: 'climate_summary', timestamp: '2020-01-01T00:00:00Z', temperature_air_mean_2m: 1.5 }] }))

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type StripesChart from '~/components/StripesChart.vue'
+import type { DataRequest } from '~/utils/data-request'
 import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
 import SavePlace from '~/components/SavePlace.vue'
@@ -15,7 +16,7 @@ import { stripesMethodNote, stripesMirrorNote, stripesReferenceShort, stripesRef
 import { isStripesDrawing, STRIPES_VIEW_QUERY, stripesViewFromQuery, stripesYearFromQuery } from '~/utils/stripes-model'
 import { MENU_SCALE } from '~/utils/stripes-option'
 import { MIN_RECORD_YEARS, StripesRefusedError } from '~/utils/stripes-scale'
-import { fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
+import { dwdStripesQuery, fetchStripes, fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { stripesCsv, stripesTableColumns, stripesTableYears } from '~/utils/stripes-table'
 import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
 
@@ -241,6 +242,9 @@ provideShareAddition({
 // the unit changed while a fetch was under way: fetched again once it ends
 let refetchShownAfter = false
 
+// the unit the stripes on screen were fetched in, which "Get this data" (GH-4801) writes its request with: not the one the settings have now
+const lastUnitTargets = ref<Record<string, string> | null>(null)
+
 /** `target`: the stripes shown, fetched again; without it the form's selection, as Show asks for it */
 async function fetchAndPlotStripes(target?: ShownStripes) {
   const asked: ShownStripes | null = target ?? (selectedStation.value
@@ -261,6 +265,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
   fetchRefused.value = false
   fetchMirrorNote.value = ''
   // this fetch reads the unit as it is now
+  const fetchedUnits = stripesUnitTargets(kind.value, settings.value.units)
   refetchShownAfter = false
   // the station of the stripes, as the list has it: the answer is made of its years and names it as the page does
   const askedStation = [selectedStation.value, ...stations.value].find(station => station?.station_id === asked.station) ?? { station_id: asked.station, name: asked.station }
@@ -274,7 +279,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
       endYear: asked.endYear || null,
       // the unit the app settings choose, read at each request (GH-3980): the numbers come back in it, and the
       // colours, which are relative, do not change with it
-      unitTargets: stripesUnitTargets(kind.value, settings.value.units),
+      unitTargets: fetchedUnits,
     })
     // a newer fetch, a Reset or another station chosen came while this one was under way: it shows
     // nothing
@@ -284,6 +289,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
     // the stripes are drawn from the answer by their component, which mounts with it
     hasPlot.value = true
     lastFetchedData.value = response
+    lastUnitTargets.value = fetchedUnits
     shown = asked
     shownState.value = asked
   }
@@ -453,6 +459,15 @@ watch([showTitle, showYears, showDataAvailability, showSource], () => {
   settings.value.stripes.showDataAvailability = showDataAvailability.value
   settings.value.stripes.showSource = showSource.value
 })
+
+// "Get this data" (GH-4801): the request the annual values of the stripes on screen were read with (the unit they were fetched in, not the one the settings have now), for DWD's stations
+const dataRequest = computed<DataRequest | null>(() => {
+  const shownStripes = lastFetchedData.value
+  if (!shownStripes || source.value !== 'dwd')
+    return null
+  return lastUnitTargets.value ? { operation: 'values', query: dwdStripesQuery(kind.value, shownStripes.series.station.station_id, lastUnitTargets.value) } : null
+})
+const dataRequestStations = computed(() => lastFetchedData.value ? [{ id: lastFetchedData.value.series.station.station_id, name: lastFetchedData.value.series.station.name ?? null }] : [])
 
 // Update URL query when relevant options change
 function stripesToQuery(): Record<string, string> {
@@ -691,7 +706,7 @@ watch([
               :to="localePath(comparePath([lastFetchedData.series.station.station_id]))"
               :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="mt-2 px-0" data-testid="stripes-open-compare"
             />
-            <div v-if="hasPlot && !plotFailed" class="mt-4">
+            <div v-if="hasPlot && !plotFailed" class="mt-4 flex flex-col gap-2">
               <!-- not modal: a modal menu hides the page from assistive technology (aria-hidden) while its
              own trigger is still focusable in it -->
               <UDropdownMenu
@@ -709,6 +724,8 @@ watch([
                   icon="i-ph-download-simple" class="w-full justify-center"
                 />
               </UDropdownMenu>
+              <!-- the request of the annual values on screen (GH-4801); the stripes of GHCN daily are worked out by the app's own server from the days, which has no request of the API -->
+              <GetDataButton v-if="dataRequest" :request="dataRequest" :stations="dataRequestStations" :disabled="isLoading" size="sm" block />
             </div>
           </div>
         </UCard>

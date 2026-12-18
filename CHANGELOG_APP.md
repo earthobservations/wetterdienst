@@ -48,6 +48,12 @@ Types of changes:
   site under another network's number) says "Saved", not a second entry; a full list leads to
   "Manage". The app's start place (Kiel-Holtenau) and the station of your own position are never
   offered (GH-4793)
+- `[Explorer, History, Climate stripes, Heavy rainfall]` **Get this data** beside what a tool
+  shows (the Explorer's downloads, the history's results, the stripes of DWD's stations, the
+  point of the Heavy rainfall): a dialog with the request as a link, `curl`, Python, a command of
+  the command line and a citation (the provider's own credit line, the licence, the version of
+  wetterdienst and the day, as text and BibTeX). The dialog is loaded when the button is first
+  pressed and asks for nothing on a page's load. (GH-4801)
 
 ### Changed
 

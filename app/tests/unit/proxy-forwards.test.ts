@@ -136,6 +136,23 @@ describe('the /api proxy and the answer of the backend', () => {
   })
 })
 
+describe('the /api proxy and a backend URL that ends in /v1 (GH-4801)', () => {
+  it('takes the version of the stable address for the one the base has, and leaves the unversioned address as it is', async () => {
+    config.apiBase = `${backendBase}/v1`
+    const versioned = await (await fetch(`${app}/api/v1/values?a=1`)).json() as { url: string }
+    const plain = await (await fetch(`${app}/api/values?a=1`)).json() as { url: string }
+    expect(versioned.url).toBe('/api/v1/values?a=1')
+    expect(plain.url).toBe('/api/v1/values?a=1')
+  })
+
+  it('leaves a path that only starts with the letters alone, and the address of a base with no version as it is', async () => {
+    config.apiBase = `${backendBase}/v1`
+    expect((await (await fetch(`${app}/api/v1x/values`)).json() as { url: string }).url).toBe('/api/v1/v1x/values')
+    config.apiBase = backendBase
+    expect((await (await fetch(`${app}/api/v1/values`)).json() as { url: string }).url).toBe('/api/v1/values')
+  })
+})
+
 describe('the /api proxy and an answer that is a page (GH-3841)', () => {
   it('answers a 200 page of HTML with a 502 problem of its own kind, not as the empty answer it reads as', async () => {
     config.apiBase = backendBase
