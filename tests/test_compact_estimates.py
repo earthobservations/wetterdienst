@@ -397,7 +397,7 @@ def test_the_parameters_of_the_metadata_are_a_table_and_no_legend_is_there_witho
     block["parameters"] = [
         {
             **parameter("a", dataset="d"),
-            "quantity": "temperature",
+            "unit_type": "temperature",
             "aggregation": "mean",
             "timestamp_position": None,
         }
@@ -410,7 +410,7 @@ def test_the_parameters_of_the_metadata_are_a_table_and_no_legend_is_there_witho
 
     parsed = parse(write("interpolate", daily("a", 1, ["01048"]), [parameter("a", dataset="d")], block=block))
 
-    assert parsed.table("parameters").rows == [["daily/d", "a", "A", "temperature", "°C", "mean", None]]
+    assert parsed.table("parameters").rows == [["daily/d", "a", "A", "temperature", "°C", "°C", "mean", None]]
     assert not [t for t in parsed.tables if t.heading.startswith(("quality_flags", "source quality"))]
 
 
@@ -433,7 +433,7 @@ def test_the_tables_come_in_the_order_stations_values_with_their_exceptions_and_
     block["parameters"] = [
         {
             **parameter(name, dataset=dataset),
-            "quantity": "temperature",
+            "unit_type": "temperature",
             "aggregation": "mean",
             "timestamp_position": None,
         }

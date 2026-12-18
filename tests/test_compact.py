@@ -69,7 +69,14 @@ def parameter(
     name: str, resolution: str = "daily", dataset: str = "climate_summary", unit: str = "°C"
 ) -> dict[str, str]:
     """Describe a parameter as the metadata block does."""
-    return {"resolution": resolution, "dataset": dataset, "name": name, "name_original": name.upper(), "unit": unit}
+    return {
+        "resolution": resolution,
+        "dataset": dataset,
+        "name": name,
+        "name_original": name.upper(),
+        "unit": unit,
+        "unit_symbol": unit,
+    }
 
 
 def frame(rows: list[tuple[Any, ...]]) -> pl.DataFrame:
