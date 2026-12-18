@@ -85,6 +85,11 @@ are made in a minor release, each with a **Breaking** entry:
 - **An upstream source that has ended**: a provider, a network or a parameter whose source no longer exists, so that
   nothing is left to serve, is removed in a minor release. It is the one exception to "a removal is only in a major
   release" (see [Deprecation](#deprecation)).
+- **Following an upstream that restructures**: a provider that splits a dataset, moves a parameter, asks for a new
+  credential (as KNMI did) or replaces an endpoint (as NOAA did with `access/` of GHCN-daily) leaves nothing to keep
+  serving as it was, though the source has not ended. The release follows it in a minor, and its **Breaking** entry
+  says what the provider changed, which names a request used to work and what to ask now, and whether the old name
+  is kept as an alias (a rename is, see below) or is gone (a new key is configured in [Settings](settings.md)).
 - **Raising the floor of Python**, announced one minor release before (see
   [Dependencies and platforms](#dependencies-and-platforms)).
 
@@ -105,7 +110,23 @@ These may change in a minor or a patch release, with a changelog entry where a c
 - which parameters a provider offers in a dataset: a provider can gain one, and one whose upstream source has ended is
   removed in a minor release, announced as **Breaking** (see [Which release a break takes](#which-release-a-break-takes));
   any other removal is a break;
-- the values: a reading is what the provider published; a provider that revises its data revises the answer;
+- the values: by default a reading is what the provider published **less what the hard plausibility checks reject**.
+  `range` (the table of `model/plausibility_ranges.py`), `elevation`, `consistency`, `floor` and `limits` are `hard`
+  by default (`stuck`, `source`, `step` and `relations`, and every check of a forecast network but `floor` and
+  `limits`, are `soft`): a value a hard check finds implausible is null, the number the source wrote stays as
+  `rejected:<check>,raw:<number>` in `quality_flags`, and with `drop_nulls=True` (the default, long shape) its row is
+  not returned. `Options(plausibility="soft")` keeps the value, flagged `suspect:<check>` (see
+  [Settings](settings.md#options) and [plausibility checks](../data/plausibility.md)). Widening a range of that table,
+  because a record or a sensor was missed, is a fix; tightening one changes what a caller gets and follows the rule
+  for a correction of data (above). A provider that revises its data revises the answer;
+- the **station ids**: a `station_id` is the provider's own and what it is asked by. A provider may renumber, merge or
+  retire a station and the id follows it, so store the id with its `provider`, `network` and the date you read it, and
+  find a station again by its position or by `wmo_id`, `wigos_id` or `icao_id` (`station_ids`) rather than by an id you
+  kept; a change of a provider's ids is not a break of wetterdienst;
+- the keys of `fsspec_client_kwargs` (`WD_FSSPEC_CLIENT_KWARGS`): they are passed through to the HTTP client, today
+  aiohttp's (`headers`, `timeout`, `trust_env`, ...), and so they are an escape hatch, not a surface. That the setting
+  exists and that a dict given is merged over the defaults is frozen; which keys the client takes is not, so a change
+  of the HTTP client that changes them is not a break;
 - whether a `values` or `statistics` request that runs out of time is a 504 or an [answer in
   part](restapi.md#an-answer-in-part) (a 200 with the stations read and a `timeout-partial` warning): it depends on the
   timing of the stations, and a client must read `metadata.warnings` before it takes an answer for the whole one (the
