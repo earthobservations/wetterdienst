@@ -200,9 +200,16 @@ def test_the_hook_reaches_the_walk_that_is_collecting_and_no_other() -> None:
     told: list[tuple[str, int, dt.datetime | None, bool, str | None]] = []
     other: list[tuple[str, int, dt.datetime | None, bool, str | None]] = []
 
-    with collecting(lambda *_: None, None, None, lambda *args: told.append(args)):
+    with collecting(
+        lambda *_: None, None, None, lambda *args, returned, completed_by: told.append((*args, returned, completed_by))
+    ):
         note_open_window("a", 1, CLOSES, returned=False)
-        with collecting(lambda *_: None, None, None, lambda *args: other.append(args)):
+        with collecting(
+            lambda *_: None,
+            None,
+            None,
+            lambda *args, returned, completed_by: other.append((*args, returned, completed_by)),
+        ):
             note_open_window("b", 2, CLOSES, returned=True)
         note_open_window("c", 3, CLOSES, returned=False)
     note_open_window("d", 4, CLOSES, returned=False)
@@ -215,7 +222,9 @@ def test_the_hook_ignores_a_count_that_is_not_a_value_and_is_silent_outside_a_wa
     """A count of 0 or less is not noted; the library as a library has no walk and does not raise."""
     told: list[tuple[str, int, dt.datetime | None, bool, str | None]] = []
 
-    with collecting(lambda *_: None, None, None, lambda *args: told.append(args)):
+    with collecting(
+        lambda *_: None, None, None, lambda *args, returned, completed_by: told.append((*args, returned, completed_by))
+    ):
         note_open_window("a", 0, CLOSES, returned=False)
         note_open_window("a", -2, CLOSES, returned=False)
     note_open_window("a", 3, CLOSES, returned=False)
@@ -285,5 +294,8 @@ def test_a_window_is_closed_by_a_time_or_completed_by_an_event_and_never_returne
     closes: dt.datetime | None, completed_by: str | None, *, returned: bool
 ) -> None:
     """A call that gives both, neither, or a value to return that an event has yet to complete is the caller's error."""
-    with collecting(lambda *_: None, None, None, lambda *_args: None), pytest.raises(ValueError, match="window"):
+    with (
+        collecting(lambda *_: None, None, None, lambda *_args, **_kwargs: None),
+        pytest.raises(ValueError, match="window"),
+    ):
         note_open_window(NAME, 1, closes, returned=returned, completed_by=completed_by)

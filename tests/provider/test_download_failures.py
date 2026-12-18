@@ -77,10 +77,10 @@ def _fmi(module: Any) -> object:  # noqa: ANN401
         "100971",
         "tday",
         "fmi::observations::weather::daily::timevaluepair",
-        None,
-        start,
-        start + dt.timedelta(days=1),
-        _settings(),
+        timestep=None,
+        start=start,
+        end=start + dt.timedelta(days=1),
+        settings=_settings(),
     )
 
 
