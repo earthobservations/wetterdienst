@@ -150,7 +150,7 @@ _RULES: dict[str, tuple[str, ...]] = {
         "`max_rows`",
     ),
     "coverage": (
-        "keyed by resolution, then `datasets`, then each dataset's `parameters`",
+        "the JSON has `metadata` and `resolutions`, whose `datasets` hold the `parameters`",
         "`unit` of a parameter",
         "`unit_source`",
         "`aggregation`",

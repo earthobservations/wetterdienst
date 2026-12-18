@@ -848,7 +848,7 @@
           "Catalogue"
         ],
         "summary": "Coverage",
-        "description": "List the resolutions, datasets and parameters of one network.\n\n`provider` and `network` are required (e.g. provider=\"dwd\", network=\"observation\"); `providers` lists the\nproviders and their networks, with whether each needs credentials and has them (`configured`). Narrow the\nanswer with resolutions=... or datasets=... (e.g. datasets=\"climate_summary\") to discover parameter names. It\nis keyed by resolution, then `datasets`, then each dataset's `parameters`. Nothing is downloaded, so it answers\nat once. A standalone network (`dwd/radar`, `dwd/alerts`, `dwd/storm_cells`) has none: a 404.\n\nEach dataset has its `extent` (where its stations are: `scope`, `continents`, `bbox`, and `country_codes` for a\nregional one): the dataset's own where it is narrower than its network's, else the network's. Whether the\nnetwork needs credentials and has them is `auth` and `configured` of `providers`, and whether the provider\naccepts them is `auth`'s.\n\n`unit` of a parameter is the unit its `values` come back in when the request gives no `unit_targets` or\n`convert_units`, the one `glossary` gives for its `unit_type` (`degree_celsius`, never Kelvin; `percent`\nfor a percentage). `unit_source` is the unit the provider publishes it in, which the values come in with\n`convert_units=false`; it is there only where it differs from `unit`, and absent means the same. This takes no\noptions: a `unit_targets` of your own changes what `values` return, not this answer.\n\n`aggregation` of a parameter is what its value is relative to its interval: `mean`, `max`, `min`, `sum` and the\nothers of `glossary`, or `instant` for a single reading, which the provider declares for a plain name where its\nsource states it. `timestamp_position` is where its timestamp sits in the row's interval: `instant`\n(the timestamp is when the value was observed), `start`, `end` or `middle` of it. Both are always there, and `null`\nmeans the source does not state it: not a reading, not a mean.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nnetwork, its counts and the extent, and a table for each dataset (`dataset <resolution>/<dataset>`) with a row for\neach parameter, a fraction of the characters of the JSON. A parameter is written `<resolution>/<dataset>/<name>`\nin `parameters`. A tool answers compact when a call gives no `format`.",
+        "description": "List the resolutions, datasets and parameters of one network.\n\n`provider` and `network` are required (e.g. provider=\"dwd\", network=\"observation\"); `providers` lists the\nproviders and their networks, with whether each needs credentials and has them (`configured`). Narrow the\nanswer with resolutions=... or datasets=... (e.g. datasets=\"climate_summary\") to discover parameter names. It\nis `{\"metadata\": ..., \"resolutions\": ...}`: the block, then the resolutions, each with its `datasets`, then each\ndataset's `parameters`. Nothing is downloaded, so it answers at once. A standalone network (`dwd/radar`,\n`dwd/alerts`, `dwd/storm_cells`) has none: a 404.\n\nEach dataset has its `extent` (where its stations are: `scope`, `continents`, `bbox`, and `country_codes` for a\nregional one): the dataset's own where it is narrower than its network's, else the network's. Whether the\nnetwork needs credentials and has them is `auth` and `configured` of `providers`, and whether the provider\naccepts them is `auth`'s.\n\n`unit` of a parameter is the unit its `values` come back in when the request gives no `unit_targets` or\n`convert_units`, the one `glossary` gives for its `unit_type` (`degree_celsius`, never Kelvin; `percent`\nfor a percentage). `unit_source` is the unit the provider publishes it in, which the values come in with\n`convert_units=false`; it is there only where it differs from `unit`, and absent means the same. This takes no\noptions: a `unit_targets` of your own changes what `values` return, not this answer.\n\n`aggregation` of a parameter is what its value is relative to its interval: `mean`, `max`, `min`, `sum` and the\nothers of `glossary`, or `instant` for a single reading, which the provider declares for a plain name where its\nsource states it. `timestamp_position` is where its timestamp sits in the row's interval: `instant`\n(the timestamp is when the value was observed), `start`, `end` or `middle` of it. Both are always there, and `null`\nmeans the source does not state it: not a reading, not a mean.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nnetwork, its counts and the extent, and a table for each dataset (`dataset <resolution>/<dataset>`) with a row for\neach parameter, a fraction of the characters of the JSON. A parameter is written `<resolution>/<dataset>/<name>`\nin `parameters`. A tool answers compact when a call gives no `format`.",
         "operationId": "coverage_api_coverage_get",
         "parameters": [
           {
@@ -954,14 +954,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "$ref": "#/components/schemas/CoverageResolution"
-                  },
-                  "propertyNames": {
-                    "$ref": "#/components/schemas/Resolution"
-                  },
-                  "title": "Response Coverage Api Coverage Get"
+                  "$ref": "#/components/schemas/CoverageAnswer"
                 }
               },
               "text/vnd.wetterdienst.compact": {
@@ -1200,7 +1193,7 @@
           "Catalogue"
         ],
         "summary": "Glossary",
-        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request would actually return,\nincluding any `unit_targets` option override.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nwarnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`\nin every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,\nand a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and\ncuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:\na header line of the text, the start of the first `description` of the JSON); this route is never cut.",
+        "description": "Look up what a parameter measures and which unit it is returned in.\n\nFilter with parameter=\"radiation\" to match names containing that text, or\nunit_type=\"temperature\" for every parameter of one quantity. Both can be combined. Use limit to\ncap the number of entries: the vocabulary runs to several hundred parameters, so an unfiltered call is a\nlarge response and a broad filter can still be a wide one (parameter=\"temperature\" matches\nnearly two hundred).\n\nThese are the parameters the networks offer. The quality marks of the sources (`quality`, `quality_wind`, ...)\nare not parameters and are not listed: they come back in the `quality_flags` column of the values, which the\nquality-flags page of the documentation explains.\n\nThis complements coverage: coverage says which parameters a given provider offers, this says\nwhat any of them means. The unit reported is the one a values request would actually return,\nincluding any `unit_targets` option override.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `min`, `sum`, `count`,\n...), `null` for a plain name that states none. It is the canonical value: `coverage` has the one of each\nprovider and the `timestamp_position`, which the glossary does not know.\n\nWith `format=compact` the same data is a text (see the compact format in the documentation): a header with the\nwarnings, and a table `parameters` with a row for each entry, its `name`, `unit_type`, `unit` and `unit_symbol`\nin every row; a value every row has (`aggregation` of means alone) is a `# column: value` line under the heading,\nand a column that is null in every row is left out. A tool answers compact when a call gives no `format`, and\ncuts its answer to 40,000 characters after whole entries (in either format, with an `answer-truncated` warning:\na header line of the text, a warning of the `metadata` block of the JSON); this route is never cut.\n\nThe JSON is `{\"metadata\": ..., \"parameters\": [...]}`: the block says what was asked, how many entries there are and\nthe warnings of the request, such as `deprecated-parameter` for a name that was renamed.",
         "operationId": "glossary_api_glossary_get",
         "parameters": [
           {
@@ -1311,11 +1304,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/GlossaryEntry"
-                  },
-                  "title": "Response Glossary Api Glossary Get"
+                  "$ref": "#/components/schemas/GlossaryAnswer"
                 }
               },
               "text/vnd.wetterdienst.compact": {
@@ -6913,6 +6902,56 @@
         "title": "Counts",
         "description": "How much the answer holds."
       },
+      "CoverageAnswer": {
+        "properties": {
+          "metadata": {
+            "$ref": "#/components/schemas/CoverageMetadata"
+          },
+          "resolutions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/CoverageResolution"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Resolution"
+            },
+            "type": "object",
+            "title": "Resolutions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metadata",
+          "resolutions"
+        ],
+        "title": "CoverageAnswer",
+        "description": "The answer of `/api/coverage`: the `metadata` block and the resolutions of the network (GH-4890)."
+      },
+      "CoverageCounts": {
+        "properties": {
+          "resolutions": {
+            "type": "integer",
+            "title": "Resolutions",
+            "description": "The resolutions of the answer that have a dataset."
+          },
+          "datasets": {
+            "type": "integer",
+            "title": "Datasets"
+          },
+          "parameters": {
+            "type": "integer",
+            "title": "Parameters"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "resolutions",
+          "datasets",
+          "parameters"
+        ],
+        "title": "CoverageCounts",
+        "description": "How much a `coverage` answer holds."
+      },
       "CoverageDataset": {
         "properties": {
           "description": {
@@ -6946,6 +6985,53 @@
         ],
         "title": "CoverageDataset",
         "description": "A dataset of a resolution."
+      },
+      "CoverageMetadata": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "title": "Retrieved At",
+            "description": "When this answer was made, in UTC."
+          },
+          "producer": {
+            "$ref": "#/components/schemas/_Producer"
+          },
+          "request": {
+            "$ref": "#/components/schemas/CoverageRequestResolved"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CoverageCounts"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ResponseWarning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: the note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "api_version",
+          "schema_version",
+          "retrieved_at",
+          "producer",
+          "request",
+          "counts",
+          "warnings"
+        ],
+        "title": "CoverageMetadata",
+        "description": "The `metadata` block of the answer of `coverage` (`{\"metadata\": ..., \"resolutions\": ...}`, GH-4890).\n\nThe members the block of every answer has that need no provider's data: the versions, the time, the producer, the\nnetwork that was asked about, what the answer counts and the warnings. The terms of the provider are `providers`'."
       },
       "CoverageParameter": {
         "properties": {
@@ -7083,6 +7169,58 @@
         ],
         "title": "CoverageParameter",
         "description": "A parameter of a dataset, with the unit its values come back in and, where it differs, the provider's.\n\n`unit` is the unit of the values for a caller who passes no options: the target of the `unit_type`, the one\n`glossary` gives (`degree_celsius` for a temperature, `percent` for a percentage), under the\nenvironment's `unit_targets` and `convert_units`. A `unit_targets` a caller passes to `values` is not\nfollowed: `coverage` takes no options. `unit_source` is the unit the provider publishes the parameter in\n(`degree_kelvin`, `one_eighth`), which the values come in with `convert_units` off. Absent: the same as `unit`."
+      },
+      "CoverageRequestResolved": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "network": {
+            "type": "string",
+            "title": "Network"
+          },
+          "resolutions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutions",
+            "description": "Only these resolutions were asked for; null for every one."
+          },
+          "datasets": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Datasets",
+            "description": "Only these datasets were asked for; null for every one."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "network",
+          "resolutions",
+          "datasets"
+        ],
+        "title": "CoverageRequestResolved",
+        "description": "What `coverage` was asked: the network, and the filters that narrowed it (null where none was given)."
       },
       "CoverageResolution": {
         "properties": {
@@ -7417,6 +7555,43 @@
         "title": "Extent",
         "description": "Where the stations of a network are, which the country of its provider does not say."
       },
+      "GlossaryAnswer": {
+        "properties": {
+          "metadata": {
+            "$ref": "#/components/schemas/GlossaryMetadata"
+          },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/GlossaryEntry"
+            },
+            "type": "array",
+            "title": "Parameters"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metadata",
+          "parameters"
+        ],
+        "title": "GlossaryAnswer",
+        "description": "The answer of `/api/glossary`: the `metadata` block and the entries (GH-4890)."
+      },
+      "GlossaryCounts": {
+        "properties": {
+          "parameters": {
+            "type": "integer",
+            "title": "Parameters",
+            "description": "The entries of the answer."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "parameters"
+        ],
+        "title": "GlossaryCounts",
+        "description": "How much a `glossary` answer holds."
+      },
       "GlossaryEntry": {
         "properties": {
           "name": {
@@ -7510,6 +7685,102 @@
         ],
         "title": "GlossaryEntry",
         "description": "One canonical parameter: what it measures and which unit it is returned in.\n\n`aggregation` is what the name says the value is relative to its interval (`mean`, `max`, `sum`, ...), null for a\nplain name that states none. It is the canonical value: `coverage` has the one of each provider, which declares\none for a plain name where its source states it (`instant`, a single reading), and the `timestamp_position`, which\nthe glossary does not have, since it knows no dataset."
+      },
+      "GlossaryMetadata": {
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "title": "Api Version"
+          },
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "title": "Retrieved At",
+            "description": "When this answer was made, in UTC."
+          },
+          "producer": {
+            "$ref": "#/components/schemas/_Producer"
+          },
+          "request": {
+            "$ref": "#/components/schemas/GlossaryRequestResolved"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/GlossaryCounts"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ResponseWarning"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: the note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used (`deprecated-parameter`)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "api_version",
+          "schema_version",
+          "retrieved_at",
+          "producer",
+          "request",
+          "counts",
+          "warnings"
+        ],
+        "title": "GlossaryMetadata",
+        "description": "The `metadata` block of the answer of `glossary` (`{\"metadata\": ..., \"parameters\": [...]}`, GH-4890).\n\nThe versions, the time, the producer, what was asked, how many entries there are and the warnings: a renamed\nparameter that was searched by its old name is told here (`deprecated-parameter`), which a bare list had no place\nfor."
+      },
+      "GlossaryRequestResolved": {
+        "properties": {
+          "parameter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parameter",
+            "description": "Only the names that hold this text; null for every one."
+          },
+          "unit_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Type",
+            "description": "Only this quantity; null for every one."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit",
+            "description": "At most this many entries; null for no limit."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "parameter",
+          "unit_type",
+          "limit"
+        ],
+        "title": "GlossaryRequestResolved",
+        "description": "What `glossary` was asked: the filters (null where none was given)."
       },
       "Health": {
         "properties": {
@@ -11352,9 +11623,9 @@
       },
       "_InterpolatedOrSummarizedOgcFeatureProperties": {
         "properties": {
-          "id": {
+          "station_id": {
             "type": "string",
-            "title": "Id"
+            "title": "Station Id"
           },
           "name": {
             "type": "string",
@@ -11363,7 +11634,7 @@
         },
         "type": "object",
         "required": [
-          "id",
+          "station_id",
           "name"
         ],
         "title": "_InterpolatedOrSummarizedOgcFeatureProperties",
@@ -11474,29 +11745,6 @@
         "title": "_InterpolatedValuesOgcFeature",
         "description": "Type definition for OGC feature of interpolated values."
       },
-      "_InterpolatedValuesOgcFeatureCollectionData": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "FeatureCollection",
-            "title": "Type"
-          },
-          "features": {
-            "items": {
-              "$ref": "#/components/schemas/_InterpolatedValuesOgcFeature"
-            },
-            "type": "array",
-            "title": "Features"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "features"
-        ],
-        "title": "_InterpolatedValuesOgcFeatureCollectionData",
-        "description": "Type definition for OGC feature collection data of interpolated values."
-      },
       "_InterpolatedValuesWithSettingsDict": {
         "properties": {
           "stations": {
@@ -11529,8 +11777,17 @@
       },
       "_InterpolatedValuesWithSettingsOgcFeatureCollection": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/_InterpolatedValuesOgcFeatureCollectionData"
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/_InterpolatedValuesOgcFeature"
+            },
+            "type": "array",
+            "title": "Features"
           },
           "metadata": {
             "$ref": "#/components/schemas/EstimateMetadata"
@@ -11541,7 +11798,8 @@
         },
         "type": "object",
         "required": [
-          "data",
+          "type",
+          "features",
           "metadata"
         ],
         "title": "_InterpolatedValuesWithSettingsOgcFeatureCollection"
@@ -11770,9 +12028,9 @@
             ],
             "title": "Dataset"
           },
-          "id": {
+          "station_id": {
             "type": "string",
-            "title": "Id"
+            "title": "Station Id"
           },
           "name": {
             "anyOf": [
@@ -11857,7 +12115,7 @@
         "required": [
           "resolution",
           "dataset",
-          "id",
+          "station_id",
           "name",
           "region",
           "start_timestamp",
@@ -12293,29 +12551,6 @@
         "title": "_StationsOgcFeature",
         "description": "Type definition for OGC feature of stations."
       },
-      "_StationsOgcFeatureCollectionData": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "FeatureCollection",
-            "title": "Type"
-          },
-          "features": {
-            "items": {
-              "$ref": "#/components/schemas/_StationsOgcFeature"
-            },
-            "type": "array",
-            "title": "Features"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "features"
-        ],
-        "title": "_StationsOgcFeatureCollectionData",
-        "description": "Type definition for OGC feature collection data of stations."
-      },
       "_StationsWithMetadataDict": {
         "properties": {
           "stations": {
@@ -12338,8 +12573,17 @@
       },
       "_StationsWithMetadataOgcFeatureCollection": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/_StationsOgcFeatureCollectionData"
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/_StationsOgcFeature"
+            },
+            "type": "array",
+            "title": "Features"
           },
           "metadata": {
             "$ref": "#/components/schemas/ResponseMetadata"
@@ -12347,7 +12591,8 @@
         },
         "type": "object",
         "required": [
-          "data",
+          "type",
+          "features",
           "metadata"
         ],
         "title": "_StationsWithMetadataOgcFeatureCollection"
@@ -12731,29 +12976,6 @@
         "title": "_SummarizedValuesOgcFeature",
         "description": "Format summarized values as OGC feature."
       },
-      "_SummarizedValuesOgcFeatureCollectionData": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "FeatureCollection",
-            "title": "Type"
-          },
-          "features": {
-            "items": {
-              "$ref": "#/components/schemas/_SummarizedValuesOgcFeature"
-            },
-            "type": "array",
-            "title": "Features"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "features"
-        ],
-        "title": "_SummarizedValuesOgcFeatureCollectionData",
-        "description": "Format summarized values as OGC feature collection data."
-      },
       "_SummarizedValuesWithSettingsDict": {
         "properties": {
           "stations": {
@@ -12786,8 +13008,17 @@
       },
       "_SummarizedValuesWithSettingsOgcFeatureCollection": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/_SummarizedValuesOgcFeatureCollectionData"
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/_SummarizedValuesOgcFeature"
+            },
+            "type": "array",
+            "title": "Features"
           },
           "metadata": {
             "$ref": "#/components/schemas/EstimateMetadata"
@@ -12798,7 +13029,8 @@
         },
         "type": "object",
         "required": [
-          "data",
+          "type",
+          "features",
           "metadata"
         ],
         "title": "_SummarizedValuesWithSettingsOgcFeatureCollection"
@@ -12908,29 +13140,6 @@
         ],
         "title": "_ValuesOgcFeature",
         "description": "Type definition for OGC feature of values."
-      },
-      "_ValuesOgcFeatureCollectionData": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "const": "FeatureCollection",
-            "title": "Type"
-          },
-          "features": {
-            "items": {
-              "$ref": "#/components/schemas/_ValuesOgcFeature"
-            },
-            "type": "array",
-            "title": "Features"
-          }
-        },
-        "type": "object",
-        "required": [
-          "type",
-          "features"
-        ],
-        "title": "_ValuesOgcFeatureCollectionData",
-        "description": "Type definition for OGC feature collection data of values."
       },
       "_ValuesOgcItemDict": {
         "properties": {
@@ -13138,8 +13347,17 @@
       },
       "_ValuesWithSettingsOgcFeatureCollection": {
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/_ValuesOgcFeatureCollectionData"
+          "type": {
+            "type": "string",
+            "const": "FeatureCollection",
+            "title": "Type"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/_ValuesOgcFeature"
+            },
+            "type": "array",
+            "title": "Features"
           },
           "metadata": {
             "$ref": "#/components/schemas/ResponseMetadata"
@@ -13150,7 +13368,8 @@
         },
         "type": "object",
         "required": [
-          "data",
+          "type",
+          "features",
           "metadata"
         ],
         "title": "_ValuesWithSettingsOgcFeatureCollection"

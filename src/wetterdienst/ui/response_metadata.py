@@ -290,6 +290,89 @@ class CatalogueMetadata(BaseModel):
     )
 
 
+class CoverageRequestResolved(BaseModel):
+    """What `coverage` was asked: the network, and the filters that narrowed it (null where none was given)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str
+    network: str
+    resolutions: list[str] | None = Field(description="Only these resolutions were asked for; null for every one.")
+    datasets: list[str] | None = Field(description="Only these datasets were asked for; null for every one.")
+
+
+class CoverageCounts(BaseModel):
+    """How much a `coverage` answer holds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    resolutions: int = Field(description="The resolutions of the answer that have a dataset.")
+    datasets: int
+    parameters: int
+
+
+class CoverageMetadata(BaseModel):
+    """The `metadata` block of the answer of `coverage` (`{"metadata": ..., "resolutions": ...}`, GH-4890).
+
+    The members the block of every answer has that need no provider's data: the versions, the time, the producer, the
+    network that was asked about, what the answer counts and the warnings. The terms of the provider are `providers`'.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    api_version: str
+    schema_version: str
+    retrieved_at: str = Field(description="When this answer was made, in UTC.")
+    producer: _Producer
+    request: CoverageRequestResolved
+    counts: CoverageCounts
+    warnings: list[ResponseWarning] = Field(
+        description="What the answer is missing but did not fail on, each with a stable `code` and a `message`: the "
+        "note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used.",
+    )
+
+
+class GlossaryRequestResolved(BaseModel):
+    """What `glossary` was asked: the filters (null where none was given)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    parameter: str | None = Field(description="Only the names that hold this text; null for every one.")
+    unit_type: str | None = Field(description="Only this quantity; null for every one.")
+    limit: int | None = Field(description="At most this many entries; null for no limit.")
+
+
+class GlossaryCounts(BaseModel):
+    """How much a `glossary` answer holds."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    parameters: int = Field(description="The entries of the answer.")
+
+
+class GlossaryMetadata(BaseModel):
+    """The `metadata` block of the answer of `glossary` (`{"metadata": ..., "parameters": [...]}`, GH-4890).
+
+    The versions, the time, the producer, what was asked, how many entries there are and the warnings: a renamed
+    parameter that was searched by its old name is told here (`deprecated-parameter`), which a bare list had no place
+    for.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    api_version: str
+    schema_version: str
+    retrieved_at: str = Field(description="When this answer was made, in UTC.")
+    producer: _Producer
+    request: GlossaryRequestResolved
+    counts: GlossaryCounts
+    warnings: list[ResponseWarning] = Field(
+        description="What the answer is missing but did not fail on, each with a stable `code` and a `message`: the "
+        "note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used "
+        "(`deprecated-parameter`).",
+    )
+
+
 class StationIdsSearched(BaseModel):
     """A network the search for a WMO, WIGOS or ICAO id asked, the list it read and what came of it."""
 
@@ -897,6 +980,71 @@ def catalogue_metadata(*, providers: int, networks: int, parameters: int) -> Cat
     )
 
 
+def coverage_answer(
+    coverage: Mapping[str, Any],
+    *,
+    provider: str,
+    network: str,
+    resolutions: Sequence[str] | None = None,
+    datasets: Sequence[str] | None = None,
+    note: str | None = None,
+) -> dict[str, Any]:
+    """Write the answer of `coverage` as the JSON has it: `{"metadata": {...}, "resolutions": {...}}` (GH-4890).
+
+    `coverage` is what `TimeseriesRequest.discover()` returns, keyed by resolution; the block says which network it is
+    of, what was asked, how much there is and the warnings recorded for the request. `note` is the note of a tool's
+    answer cut to the budget (`fit_coverage`), which is the `answer-truncated` warning of the block: the answer has no
+    other place for text, and no resolution's `description` is bent to carry it any more.
+    """
+    warnings = [*recorded_warnings(), *([ResponseWarning(code=ANSWER_TRUNCATED, message=note)] if note else [])]
+    bodies = list(coverage.values())
+    metadata = CoverageMetadata(
+        api_version=API_VERSION,
+        schema_version=SCHEMA_VERSION,
+        retrieved_at=_retrieved_at(),
+        producer=describe_producer(),
+        request=CoverageRequestResolved(
+            provider=provider.strip().lower(),
+            network=network.strip().lower(),
+            resolutions=list(resolutions) if resolutions else None,
+            datasets=list(datasets) if datasets else None,
+        ),
+        counts=CoverageCounts(
+            resolutions=sum(1 for body in bodies if body["datasets"]),
+            datasets=sum(len(body["datasets"]) for body in bodies),
+            parameters=sum(len(dataset["parameters"]) for body in bodies for dataset in body["datasets"].values()),
+        ),
+        warnings=warnings,
+    )
+    return {"metadata": metadata.model_dump(mode="json"), "resolutions": coverage}
+
+
+def glossary_answer(
+    entries: Sequence[Mapping[str, Any]],
+    *,
+    parameter: str | None = None,
+    unit_type: str | None = None,
+    limit: int | None = None,
+    warnings: Sequence[Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Write the answer of `glossary` as the JSON has it: `{"metadata": {...}, "parameters": [...]}` (GH-4890).
+
+    `warnings` are those of the request (`recorded_warnings()` where none are given), a renamed name that was searched
+    by its old name (`deprecated-parameter`) and the note of a tool's answer cut to the budget (`answer-truncated`,
+    `fit_glossary`), which the bare list this answer was had no place for.
+    """
+    metadata = GlossaryMetadata(
+        api_version=API_VERSION,
+        schema_version=SCHEMA_VERSION,
+        retrieved_at=_retrieved_at(),
+        producer=describe_producer(),
+        request=GlossaryRequestResolved(parameter=parameter, unit_type=unit_type, limit=limit),
+        counts=GlossaryCounts(parameters=len(entries)),
+        warnings=cast("list[ResponseWarning]", list(recorded_warnings() if warnings is None else warnings)),
+    )
+    return {"metadata": metadata.model_dump(mode="json"), "parameters": list(entries)}
+
+
 def _provider_terms(api: object) -> _ProviderTerms:
     """Give what a network says of its provider: its metadata model, or the `terms` of a standalone network.
 
@@ -1242,8 +1390,11 @@ def _note_headers(metadata: ResponseMetadata, *, for_tool: bool, has_block: bool
     return headers
 
 
-def catalogue_headers(metadata: CatalogueMetadata) -> Mapping[str, str]:
-    """Give the headers that say the same as the block of an answer about the library, for a client that reads none."""
+def catalogue_headers(metadata: CatalogueMetadata | CoverageMetadata | GlossaryMetadata) -> Mapping[str, str]:
+    """Give the headers that say the same as the block of an answer about the library, for a client that reads none.
+
+    The listing of the providers, the coverage of a network and the glossary have a block of this kind (GH-4890).
+    """
     headers = {
         "X-Wetterdienst-API-Version": metadata.api_version,
         "X-Wetterdienst-Schema-Version": metadata.schema_version,

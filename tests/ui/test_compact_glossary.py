@@ -47,9 +47,14 @@ def _cli(*args: str) -> Any:  # noqa: ANN401
     return CliRunner().invoke(cli, ["glossary", *args])
 
 
+def _without_time(answer: dict[str, Any]) -> dict[str, Any]:
+    """Give the answer as it is but for the time it was made, which differs between two asks."""
+    return {**answer, "metadata": {**answer["metadata"], "retrieved_at": None}}
+
+
 def _held_to_json(text: str, **params: Any) -> None:  # noqa: ANN401
     """Read the text and hold every entry of it to the JSON answer of the same request."""
-    document = _rest("json", **(params or ONE)).json()
+    document = _rest("json", **(params or ONE)).json()["parameters"]
     read = glossary(parse(text))
     assert read["entries"] == document
     assert read["rows"] == len(document)
@@ -94,8 +99,10 @@ def test_rest_and_the_cli_keep_json_as_the_default() -> None:
     response = _rest(None)
 
     assert response.headers["content-type"].startswith("application/json")
-    assert response.json()[0]["name"] == "temperature_air_mean_2m"
-    assert json.loads(_cli("--parameter=temperature_air_mean_2m", "--limit=3").stdout) == response.json()
+    assert response.json()["parameters"][0]["name"] == "temperature_air_mean_2m"
+    assert _without_time(json.loads(_cli("--parameter=temperature_air_mean_2m", "--limit=3").stdout)) == _without_time(
+        response.json()
+    )
 
 
 def test_a_format_the_route_does_not_render_is_refused() -> None:
@@ -164,6 +171,25 @@ def _tells_the_rename(text: str) -> None:
     assert warning_parts(message)[0].startswith(f"'{OLD_NAME}' was renamed to 'temperature_air_mean_2m' in 1.3.0")
     assert parsed.get("warnings") is None
     assert [e["name"] for e in glossary(parsed)["entries"]] == ["temperature_air_mean_2m"]
+
+
+@pytest.mark.usefixtures("_renamed")
+@pytest.mark.filterwarnings("ignore:.*was renamed to:DeprecationWarning")
+def test_the_rename_is_a_warning_of_the_block_of_the_json_on_every_surface() -> None:
+    """The JSON has a place for it now (GH-4890): `metadata.warnings`, which the bare list had none of."""
+    route = _rest("json", parameter=OLD_NAME, limit=1).json()
+    tool = _call({"parameter": OLD_NAME, "limit": 1, "format": "json"}).structured_content["result"]
+    via_cli = json.loads(_cli(f"--parameter={OLD_NAME}", "--limit=1").stdout)
+
+    for answer in (route, tool, via_cli):
+        [warning] = answer["metadata"]["warnings"]
+        assert warning["code"] == "deprecated-parameter"
+        assert warning["message"].startswith(f"'{OLD_NAME}' was renamed to 'temperature_air_mean_2m' in 1.3.0")
+        assert [entry["name"] for entry in answer["parameters"]] == ["temperature_air_mean_2m"]
+        assert answer["metadata"]["request"]["parameter"] == OLD_NAME
+    # the answer after it has none: what was recorded belongs to the request that recorded it
+    assert _rest("json").json()["metadata"]["warnings"] == []
+    assert route["metadata"]["warnings"] == tool["metadata"]["warnings"] == via_cli["metadata"]["warnings"]
 
 
 @pytest.mark.usefixtures("_renamed")
@@ -281,21 +307,25 @@ def test_a_tool_answers_the_text_without_a_format_and_json_when_asked() -> None:
     assert default.structured_content == {"result": _rest().text}
     assert default.structured_content == text.structured_content
     assert not as_json.is_error, as_json.content
-    assert as_json.structured_content == {"result": _rest("json").json()}
+    assert _without_time(as_json.structured_content["result"]) == _without_time(_rest("json").json())
     _held_to_json(default.structured_content["result"])
 
 
 def test_a_tool_that_asks_for_json_gets_the_answer_it_had_before() -> None:
-    """The JSON of the tool is the list of entries of the route, key by key, as the maintainers' clients read it."""
+    """The JSON of the tool is the answer of the route, `metadata` and `parameters`, key by key (GH-4890)."""
     result = _call({**ONE, "format": "json"})
 
-    entries = result.structured_content["result"]
+    answer = result.structured_content["result"]
+    assert list(answer) == ["metadata", "parameters"]
+    entries = answer["parameters"]
     assert [list(entry) for entry in entries] == [
         ["name", "unit_type", "unit", "unit_symbol", "description", "aggregation"]
     ] * 3
     assert entries == list(get_glossary(**ONE))
-    # a list is wrapped by the tool as `{"result": [...]}` in its content too, as it was
-    assert json.loads(result.content[0].text) == {"result": entries}
+    assert answer["metadata"]["request"] == {"parameter": "temperature_air_mean_2m", "unit_type": None, "limit": 3}
+    assert answer["metadata"]["counts"] == {"parameters": 3}
+    # the structured content is wrapped by the tool as `{"result": ...}` in its content too
+    assert json.loads(result.content[0].text) == {"result": answer}
 
 
 def test_the_tool_refuses_a_format_it_does_not_offer() -> None:

@@ -1277,7 +1277,7 @@ station has the id, not an error. An answer over 40,000 characters is cut (`answ
     ),
     _ToolDescription(
         "coverage",
-        "eb269080b55b",
+        "75a0482e9c69",
         """\
 List the resolutions, datasets and parameters of one network.
 
@@ -1285,8 +1285,8 @@ List the resolutions, datasets and parameters of one network.
 datasets=... (e.g. datasets="climate_summary") to discover parameter names. Nothing is downloaded: it answers at \
 once. A standalone network (see `providers`) has none: a 404.
 
-Compact text (the JSON is keyed by resolution, then `datasets`, then each \
-dataset's `parameters`): a table `dataset <resolution>/<dataset>` per dataset, a row per parameter, written \
+Compact text (the JSON has `metadata` and `resolutions`, whose `datasets` hold the \
+`parameters`): a table `dataset <resolution>/<dataset>` per dataset, a row per parameter, written \
 `<resolution>/<dataset>/<name>` in `parameters`. Under a heading `# about:` is the dataset's description, \
 `# extent:` where its stations are (one header line where all datasets share it) and `# column: value` that \
 column's value in every row. A column that is missing is null in every row.
@@ -1324,7 +1324,7 @@ Compact text: tables of providers, licenses, networks and credentials.""",
     ),
     _ToolDescription(
         "glossary",
-        "815b3b5a7d21",
+        "c284a8e472c3",
         """\
 Look up what a parameter measures and which unit it is returned in.
 

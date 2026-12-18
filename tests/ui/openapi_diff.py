@@ -57,7 +57,29 @@ from typing import Any
 CLOSED_RESPONSE_ENUMS = frozenset({"aggregation", "timestamp_position"})
 
 #: what an approved break says: the finding as `breaking_changes` words it, then why it is no break of a client
-ACCEPTED_BREAKS: dict[str, str] = {}
+_GLOSSARY_ENVELOPE = (
+    "the glossary answers the envelope of every data answer, a `metadata` block and `parameters`, no longer the bare "
+    "list (GH-4890, a **Breaking** entry of the changelog)"
+)
+_GEOJSON_COLLECTION = (
+    "`format=geojson` is one `FeatureCollection` with `type` and `features` at its top, no longer a `data` member "
+    "that holds it, so the schema of the collection is another (GH-4891, a **Breaking** entry of the changelog)"
+)
+_GEOJSON_SCHEMAS = {
+    "interpolate": "_InterpolatedValuesWithSettingsOgcFeatureCollection",
+    "stations": "_StationsWithMetadataOgcFeatureCollection",
+    "summarize": "_SummarizedValuesWithSettingsOgcFeatureCollection",
+    "values": "_ValuesWithSettingsOgcFeatureCollection",
+}
+
+ACCEPTED_BREAKS: dict[str, str] = {
+    "GET /api/v1/glossary 200 application/json: type changed from array to object": _GLOSSARY_ENVELOPE,
+    **{
+        f"GET /api/v1/{route} 200 application/json: {schema} {what}": _GEOJSON_COLLECTION
+        for route, schema in _GEOJSON_SCHEMAS.items()
+        for what in ("is no longer one of the alternatives", "was added to the alternatives of the answer")
+    },
+}
 
 _METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
 
