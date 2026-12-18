@@ -18,7 +18,8 @@ A search by one of them (`TimeseriesRequest.filter_by_wmo_id` and the two others
 ``icao_id`` parameters of the command line, the REST API and MCP) normalises what it is given the same way before it
 compares. It is lenient where the person typing is: ``1001`` and ``1001`` as a number find ``01001``, ``eddh`` finds
 ``EDDH``, ``0-056-101-01002`` finds ``0-56-101-01002``. A text that cannot be an id of the column is refused
-with a `RequestError` (a `ValueError`) that names the notation, as a latitude beyond 90 is, and not answered as no station.
+with a `RequestError` (a `ValueError`) that names the notation, as a latitude beyond 90 is, and not answered as no
+station.
 """
 
 from __future__ import annotations

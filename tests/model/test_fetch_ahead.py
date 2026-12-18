@@ -1336,7 +1336,7 @@ def test_a_summary_and_an_interpolation_fetch_nothing_ahead(
     ) -> StationsResult:
         return StationsResult(request=self, df=stations, _df_all=stations, _stations_filter=StationsFilter.BY_DISTANCE)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", by_distance)
     made: list[object] = []
     original = FetchAhead.__init__
 

@@ -1968,7 +1968,7 @@ def test_an_estimate_carries_no_missing_value_marker_warning(
         return StationsResult(request=self, df=stations, _df_all=stations, _stations_filter=StationsFilter.BY_DISTANCE)
 
     monkeypatch.setattr(DwdObservationRequest, "all", all_)
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", filter_by_distance)
     # a marker in each station, and three valid readings left of the four days
     _stub_marked_readings(monkeypatch, markers_of=dict.fromkeys(offsets, 1), marker=marker)
     begin_response()

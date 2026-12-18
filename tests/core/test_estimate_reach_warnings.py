@@ -1406,7 +1406,7 @@ def test_a_request_of_only_uncovered_parameters_ranks_no_station_and_reads_no_va
         raise AssertionError(msg)
 
     monkeypatch.setattr(DwdObservationRequest, "_all", never)
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", never)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", never)
     monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", never)
     reached: list[int] = []
     begin_response()
@@ -1434,7 +1434,7 @@ def test_a_station_named_by_id_is_still_looked_up_but_no_station_is_ranked_or_re
         msg = "reached the stations"
         raise AssertionError(msg)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", never)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", never)
     monkeypatch.setattr(DwdObservationValues, "_collect_station_parameter_or_dataset", never)
     begin_response()
 
@@ -1551,7 +1551,7 @@ def test_the_warning_is_told_before_the_ranking_can_refuse_the_request(monkeypat
         msg = "too many stations"
         raise RuntimeError(msg)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", refuse)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", refuse)
     begin_response()
     with pytest.raises(RuntimeError, match="too many"):
         _request(FORM, TEMPERATURE).interpolate(INSIDE)

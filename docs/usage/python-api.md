@@ -484,8 +484,7 @@ request, as the command line, the REST API and MCP do with a `timestamp`: a stat
 the window, or began after it, is not the best match for a name while one of that name has the readings. A
 station is left out when it started after the window, or ended before it by more than the buffer; a
 station whose start or end is not published is kept. A request without a window matches among all of
-them. The window is applied to a `df_all` you pass as well, so that the result does not depend on how
-you got the stations. The other filters (`filter_by_station_id`, `filter_by_rank`, `filter_by_distance`,
+them. The other filters (`filter_by_station_id`, `filter_by_rank`, `filter_by_distance`,
 `filter_by_region`, `filter_by_bbox`, `filter_by_sql`) select among the whole list, whatever the window.
 
 Reading the values, `values().all()` and `query()` read the stations the window can have data in: of a selection by

@@ -280,7 +280,7 @@ def test_search_radius_reaches_the_request(
         seen.append(distance)
         raise _StopError
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _record)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _record)
     # the request lists its stations before the search starts, which would otherwise be a request
     monkeypatch.setattr(DwdObservationRequest, "_all", lambda _self: pl.LazyFrame())
     request = DwdObservationRequest(
@@ -770,7 +770,7 @@ def _blank_station_elevations(monkeypatch: pytest.MonkeyPatch, keeps_its_elevati
             ),
         )
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", without_elevations)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", without_elevations)
 
 
 @pytest.mark.remote
@@ -976,7 +976,7 @@ def test_interpolate_and_summarize_keep_the_precision_values_returns(
             )
             yield SimpleNamespace(df=df)
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "snow_depth"), ("daily", "climate_summary", "cloud_cover_total_mean")],
@@ -1090,7 +1090,7 @@ def test_interpolate_and_summarize_keep_a_reading_in_a_small_source_unit_when_un
 
     # the readings are stubbed, so nothing needs the BUFR decoder this network otherwise asks for
     monkeypatch.setattr(road_api, "require_bufr", lambda _what: None)
-    monkeypatch.setattr(DwdRoadRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdRoadRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(road_api.DwdRoadValues, "query", _query)
     request = DwdRoadRequest(
         parameters=[("15_minutes", "data", "precipitation_intensity")],
@@ -1182,7 +1182,7 @@ def test_interpolation_places_stations_across_a_utm_zone_boundary_in_the_point_s
                 ),
             )
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
@@ -1267,7 +1267,7 @@ def test_interpolation_leaves_out_a_station_beyond_what_utm_covers(
                 ),
             )
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")],
@@ -1361,7 +1361,7 @@ def test_interpolate_and_summarize_answer_whatever_shape_and_naming_the_options_
         )
 
     monkeypatch.setattr(DwdObservationRequest, "all", _all)
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationValues, "_collect_station_data", _collect_station_data)
     request = DwdObservationRequest(
         parameters=[
@@ -1474,7 +1474,7 @@ def test_interpolate_and_summarize_take_an_elevation_any_resolution_of_a_station
                 ),
             )
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     request = DwdObservationRequest(
         parameters=[(resolution, dataset, parameter_of[resolution]) for resolution, dataset, _ in datasets],
@@ -1553,7 +1553,7 @@ def _stub_four_stations_one_at(
                 ),
             )
 
-    monkeypatch.setattr(request_class, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(request_class, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(values_class, "query", _query)
     return request, latitude, longitude, timestamp
 
@@ -1754,7 +1754,7 @@ def test_interpolate_and_summarize_collect_the_dates_of_the_stations_that_gave_a
             )
             yield SimpleNamespace(df=df, data_updated_at=dates[station_id])
 
-    monkeypatch.setattr(DwdObservationRequest, "filter_by_distance", _filter_by_distance)
+    monkeypatch.setattr(DwdObservationRequest, "_filter_by_distance", _filter_by_distance)
     monkeypatch.setattr(DwdObservationValues, "query", _query)
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "temperature_air_mean_2m")], start=timestamp, end=timestamp

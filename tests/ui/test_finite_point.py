@@ -62,7 +62,7 @@ def _request() -> DwdObservationRequest:
 def test_python_refuses_a_non_finite_elevation(kind: str, elevation: float) -> None:
     """The library raises a `RequestError` (a `ValueError`) that says what to do instead."""
     with pytest.raises(exceptions.RequestError, match=r"finite number of metres.*leave it out"):
-        getattr(_request(), kind)((50.0, 10.0), elevation)
+        getattr(_request(), kind)((50.0, 10.0), elevation=elevation)
 
 
 @pytest.mark.parametrize("kind", _KINDS)
@@ -70,7 +70,7 @@ def test_python_refuses_a_non_finite_elevation(kind: str, elevation: float) -> N
 def test_python_refuses_a_non_finite_elevation_given_with_a_station(kind: str, elevation: float) -> None:
     """The `_by_station_id` methods take the elevation asked about, and refuse it before the station is looked up."""
     with pytest.raises(exceptions.RequestError, match="finite number of metres"):
-        getattr(_request(), f"{kind}_by_station_id")("00001", elevation)
+        getattr(_request(), f"{kind}_by_station_id")("00001", elevation=elevation)
 
 
 @pytest.mark.parametrize("kind", _KINDS)
