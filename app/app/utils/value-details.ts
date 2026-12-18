@@ -13,7 +13,8 @@ export interface ParameterFact {
   name: string
   /** The name the source gives it, which the rows carry where the answer is not humanized */
   name_original?: string | null
-  unit?: string | null
+  /** The symbol of the unit (`°C`); `unit` is its name */
+  unit_symbol?: string | null
   aggregation?: Aggregation | null
 }
 
@@ -190,7 +191,7 @@ export function valueDetails(
     groups.push({
       dataset,
       parameter,
-      unit: fact?.unit ?? null,
+      unit: fact?.unit_symbol ?? null,
       sums,
       overlap,
       rows: rowsOf,

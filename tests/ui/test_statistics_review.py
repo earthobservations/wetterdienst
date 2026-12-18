@@ -203,7 +203,7 @@ def test_the_groups_header_of_a_json_answer_and_the_name_of_the_one_parameter(mo
 
 
 def test_a_held_result_gives_the_units_of_its_options(monkeypatch: pytest.MonkeyPatch) -> None:
-    """In degrees Fahrenheit a sum of daily temperatures is `°F d`, as the held result's options say."""
+    """In degrees Fahrenheit a sum of daily temperatures is `degree_fahrenheit_day`, as its options say."""
     serve(monkeypatch)
     request = DwdObservationRequest(
         parameters=[TMIN],
@@ -213,8 +213,9 @@ def test_a_held_result_gives_the_units_of_its_options(monkeypatch: pytest.Monkey
     ).all()
     held = request.values().all().statistics("sum,mean", by="year", max_missing=400)
     series = held.series_dicts()[0]
-    assert series["unit"] == "°F"
-    assert series["units"] == {"sum": "°F d"}
+    assert (series["unit"], series["unit_symbol"]) == ("degree_fahrenheit", "°F")
+    assert series["units"] == {"sum": "degree_fahrenheit_day"}
+    assert series["unit_symbols"] == {"sum": "°Fd"}
     streamed = request.values().statistics("sum,mean", by="year", max_missing=400)
     assert streamed.series_dicts() == held.series_dicts()
     assert STATIONS

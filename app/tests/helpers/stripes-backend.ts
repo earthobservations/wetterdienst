@@ -43,7 +43,7 @@ export function valuesAnswer(record: Record_, options: ValuesOptions = {}) {
   return {
     metadata: {
       ...(options.provider === null ? {} : { provider: options.provider ?? PROVIDER_DWD }),
-      parameters: [{ name: parameter, unit: options.unit ?? '°C' }],
+      parameters: [{ name: parameter, unit: 'degree_celsius', unit_symbol: options.unit ?? '°C' }],
       warnings: [],
     },
     values: yearsOf(record).filter(item => item.value !== null).map(item => ({

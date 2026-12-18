@@ -401,7 +401,7 @@ describe('meteogram Page units', () => {
     const fahrenheit = JSON.parse(query.get('unit_targets')!).temperature === 'degree_fahrenheit'
     return {
       values: [row('temperature_air_2m', fahrenheit ? 50 : 10)],
-      metadata: { parameters: [{ name: 'temperature_air_2m', quantity: 'temperature', unit: fahrenheit ? '°F' : '°C' }] },
+      metadata: { parameters: [{ name: 'temperature_air_2m', unit_type: 'temperature', unit: fahrenheit ? 'degree_fahrenheit' : 'degree_celsius', unit_symbol: fahrenheit ? '°F' : '°C' }] },
     }
   }
   const valuesRequests = () => vi.mocked(globalThis.fetch).mock.calls.map(([input]) => new URL(String(input), 'http://localhost')).filter(url => url.pathname === '/api/values' && url.searchParams.get('stations') === '70001')

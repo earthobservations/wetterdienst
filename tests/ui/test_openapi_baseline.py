@@ -468,6 +468,35 @@ def test_an_addition_is_not_a_break(edit: Any) -> None:  # noqa: ANN401
     assert _changed(edit) == []
 
 
+def _with_format(document: dict[str, Any], where: tuple[str, ...], member: str, value: str | None) -> None:
+    node = _at(document, *where)["properties"][member]
+    if value is None:
+        node.pop("format", None)
+    else:
+        node["format"] = value
+
+
+@pytest.mark.parametrize(("where", "label"), [(_THINGS, "200 application/json"), (_FILTER, "request body")])
+def test_a_format_that_is_added_changed_or_taken_away_is_a_finding_of_an_answer_and_of_a_request(
+    where: tuple[str, ...], label: str
+) -> None:
+    """`date-time` makes a generated client read a date, so the `format` of a member is part of its type (GH-4892)."""
+    before = _document()
+    member = next(iter(_at(before, *where)["properties"]))
+    added = copy.deepcopy(before)
+    _with_format(added, where, member, "date-time")
+    found = breaking_changes(before, added)
+    assert len(found) == 1
+    assert label in found[0]
+    assert found[0].endswith(f".{member}: format changed from none to date-time")
+    # taken away, and changed from one to another
+    assert breaking_changes(added, before)[0].endswith(f".{member}: format changed from date-time to none")
+    changed = copy.deepcopy(added)
+    _with_format(changed, where, member, "date")
+    assert breaking_changes(added, changed)[0].endswith(f".{member}: format changed from date-time to date")
+    assert breaking_changes(added, copy.deepcopy(added)) == []
+
+
 def test_a_reference_that_moved_is_not_a_break() -> None:
     """The same response written inline or as a reference to a component compares alike."""
     inline = _document()["paths"]["/api/v1/things"]["get"]["responses"]["404"]

@@ -32,6 +32,7 @@ from wetterdienst.model.group_statistics import (
     refuse_for,
 )
 from wetterdienst.model.option_grammar import RowSelectionError, RowSelectionRefusedError
+from wetterdienst.model.unit import Unit
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
@@ -191,14 +192,17 @@ def test_the_dates_of_the_report_are_first_timestamp_and_last_timestamp(monkeypa
     _serve(monkeypatch, daily(dt.date(2020, 1, 1), [float(n) for n in range(1, 11)]))
     request = _request(at(2020, 1, 1), at(2020, 1, 10, 23))
     series = request.values().statistics("earliest,latest", by="month").series_dicts()[0]
-    assert (series["first_timestamp"], series["last_timestamp"]) == ("2020-01-01", "2020-01-10")
+    assert (series["first_timestamp"], series["last_timestamp"]) == (
+        "2020-01-01T00:00:00.000000+00:00",
+        "2020-01-10T00:00:00.000000+00:00",
+    )
     assert "first" not in series
     (row,) = series["groups"]
     assert (row["earliest"], row["earliest_at"], row["latest"], row["latest_at"]) == (
         1.0,
-        "2020-01-01",
+        "2020-01-01T00:00:00.000000+00:00",
         10.0,
-        "2020-01-10",
+        "2020-01-10T00:00:00.000000+00:00",
     )
 
 
@@ -429,7 +433,7 @@ def test_the_aggregates_a_parameter_allows_by_name_and_resolution(
     name: str, resolution: str, aggregate: str, *, allowed: bool
 ) -> None:
     """A code, a direction and a window of its own overlapping its neighbours have no mean, extreme or sum."""
-    meta = SeriesMeta.of_canonical(name, "u")
+    meta = SeriesMeta.of_canonical(name, Unit("unit", "u"))
     plan = parse_statistics(aggregate)
     if allowed:
         refuse_for(plan, meta, resolution)
@@ -485,7 +489,7 @@ def test_the_walk_yields_no_rows_and_a_station_with_nothing_but_nulls_is_a_serie
         parameters=[DAILY], start=at(2020, 1, 1), end=at(2020, 1, 5, 23), options=Options(drop_nulls=False)
     ).all()
     reader = request.values()
-    run = StatisticsRun.for_stations(request, parse_statistics("count", by="month"), unit_symbol=reader._unit_symbol)  # noqa: SLF001
+    run = StatisticsRun.for_stations(request, parse_statistics("count", by="month"), unit_of=reader._unit_of)  # noqa: SLF001
     heights = [result.df.height for result in reader._walk(None, run)]  # noqa: SLF001
     assert heights == [0]
     result = run.finish(request, stations_read=1)
@@ -521,7 +525,7 @@ def test_a_station_of_a_forecast_network_has_no_expected(monkeypatch: pytest.Mon
 
 
 def test_the_dates_of_sub_daily_values_are_written_to_the_minute(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`max_at` of hourly values is `2020-03-01T05:00Z`, of daily ones `2020-03-01`."""
+    """`max_at` of hourly values is a full timestamp, as of daily ones: every date is written alike (GH-4892)."""
     readings = {at(2020, 3, 1, h): float(h) for h in range(24)}
     _serve(monkeypatch, readings, resolution="hourly", dataset="air_temperature", parameter="temperature_air_2m")
     request = DwdObservationRequest(
@@ -530,9 +534,9 @@ def test_the_dates_of_sub_daily_values_are_written_to_the_minute(monkeypatch: py
     (row,) = _rows(request.values().statistics("min,max,earliest", by="month"))
     assert (row["max"], row["max_at"], row["min_at"], row["earliest_at"]) == (
         23.0,
-        "2020-03-01T23:00Z",
-        "2020-03-01T00:00Z",
-        "2020-03-01T00:00Z",
+        "2020-03-01T23:00:00.000000+00:00",
+        "2020-03-01T00:00:00.000000+00:00",
+        "2020-03-01T00:00:00.000000+00:00",
     )
 
 

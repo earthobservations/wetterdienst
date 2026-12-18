@@ -622,8 +622,9 @@ def test_with_metadata_adds_the_parameters_and_no_legend_of_flags() -> None:
             "dataset": "climate_summary",
             "name": "temperature_air_mean_2m",
             "name_original": "tmk",
-            "quantity": "temperature",
-            "unit": "°C",
+            "unit_type": "temperature",
+            "unit": "degree_celsius",
+            "unit_symbol": "°C",
             "aggregation": "mean",
             "timestamp_position": "end",
         }

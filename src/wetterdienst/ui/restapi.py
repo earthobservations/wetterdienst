@@ -58,6 +58,7 @@ from wetterdienst.model.metadata import CoverageParameter, Extent  # noqa: TC001
 from wetterdienst.model.request import TimeseriesRequest
 from wetterdienst.model.result import (
     StationsFilter,
+    Timestamp,
     ValuesResult,
     _HistoryEntry,
     _InterpolatedValuesDictBody,
@@ -886,11 +887,15 @@ class _StatisticsSeries(TypedDict):
     resolution: str
     dataset: str
     parameter: str
+    # the name of the unit of the values (`degree_celsius`) and its symbol (`°C`), as `glossary` has them
     unit: str
-    # the unit of an aggregate where it is not `unit`: the `sum` of a temperature is in degree days (`°Cd`)
+    unit_symbol: str
+    # the unit of an aggregate where it is not `unit`: the `sum` of a temperature is in degree days
+    # (`degree_celsius_day`, symbol `°Cd`), by aggregate
     units: NotRequired[dict[str, str]]
-    first_timestamp: str | None
-    last_timestamp: str | None
+    unit_symbols: NotRequired[dict[str, str]]
+    first_timestamp: Timestamp | None
+    last_timestamp: Timestamp | None
     searched: int
     expected: int | None
     gaps: int | None
@@ -914,13 +919,13 @@ class _HistoryWithMetadataDict(TypedDict):
 
 class _IssuesWithMetadataDict(TypedDict):
     metadata: ResponseMetadata
-    issues: list[str]
+    issues: list[Timestamp]
 
 
 class _AlertsWithMetadataDict(TypedDict):
     metadata: ResponseMetadata
     # the UTC production time of the snapshot, null for the latest one
-    snapshot: str | None
+    snapshot: Timestamp | None
     # one entry per alert, with the nested `geometry` and `parameters` of DWD's CAP document
     alerts: list[dict[str, Any]]
 
@@ -928,14 +933,14 @@ class _AlertsWithMetadataDict(TypedDict):
 class _AlertsWithMetadataOgcFeatureCollection(TypedDict):
     type: Literal["FeatureCollection"]
     metadata: ResponseMetadata
-    snapshot: str | None
+    snapshot: Timestamp | None
     features: list[dict[str, Any]]
 
 
 class _StormCellsWithMetadataDict(TypedDict):
     metadata: ResponseMetadata
     # the UTC reference time of the scan, which an empty scan has too
-    reference_time: str | None
+    reference_time: Timestamp | None
     # one entry per cell, with the nested `geometry` and `track`
     cells: list[dict[str, Any]]
 
@@ -943,7 +948,7 @@ class _StormCellsWithMetadataDict(TypedDict):
 class _StormCellsWithMetadataOgcFeatureCollection(TypedDict):
     type: Literal["FeatureCollection"]
     metadata: ResponseMetadata
-    reference_time: str | None
+    reference_time: Timestamp | None
     features: list[dict[str, Any]]
 
 
@@ -1481,6 +1486,27 @@ def _head_answer_of(status: int) -> dict[str, Any]:
     return answer
 
 
+def _open_the_answers(node: Any) -> None:  # noqa: ANN401
+    """Take `additionalProperties: false` out of every schema of the document (GH-4889).
+
+    The models that write the answers refuse a member they do not declare (`extra="forbid"`), which holds the code to
+    its own schema: a member added to a dict and not to its model fails in a test and on the server. Pydantic also
+    writes that into the document, where a client generated from it with strict models is told to reject a member it
+    does not know, so every member this API adds in a minor release would break it. The document says what an answer
+    has and not that it has no more: a client ignores a member it does not know (`docs/usage/compatibility.md`). Only
+    the `false` goes; an `additionalProperties` that is a schema describes the values of a map and stays. The request
+    schemas are the query parameters of the routes and have none.
+    """
+    if isinstance(node, dict):
+        if node.get("additionalProperties") is False:
+            del node["additionalProperties"]
+        for member in node.values():
+            _open_the_answers(member)
+    elif isinstance(node, list):
+        for member in node:
+            _open_the_answers(member)
+
+
 def _declare_problem_schema(schema: dict[str, Any]) -> None:
     """Describe the error body in the schema: the problem of `_problem_response`, and the routes that can answer it.
 
@@ -1681,6 +1707,7 @@ def _openapi() -> dict[str, Any]:
     _declare_problem_schema(schema)
     _declare_list_parameters(schema)
     _declare_selections(schema)
+    _open_the_answers(schema)
     try:
         server = Options()
     except Exception:  # noqa: BLE001

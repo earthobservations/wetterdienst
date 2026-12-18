@@ -132,7 +132,7 @@ def test_max_rows_returns_its_rows_from_now_on(monkeypatch: pytest.MonkeyPatch) 
     assert (totals["searched"], totals["matched"], totals["returned"]) == (36, 36, 3)
     assert answer["metadata"]["counts"]["rows"] == 3
     # the report starts where the answer does, not at the first hour of the run
-    assert dt.datetime.fromisoformat(_series(answer)["first"]) == _HOUR
+    assert dt.datetime.fromisoformat(_series(answer)["first_timestamp"]) == _HOUR
 
 
 def test_first_of_a_sort_by_time_is_the_next_hours(monkeypatch: pytest.MonkeyPatch) -> None:

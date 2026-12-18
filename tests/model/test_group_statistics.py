@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from tests.model.statistics_oracle import Case, expected_series, over_groups
+from tests.model.statistics_oracle import Case, expected_series, full_stamp, over_groups
 from tests.model.statistics_stub import at, serve_custom
 from tests.ui.row_options_stub import STATIONS, TMIN, oracle
 from wetterdienst.model import group_statistics
@@ -137,8 +137,8 @@ def _compare(result: StatisticsResult, case: Case) -> None:
             stats = over_groups(want["groups"], name, want["total"])
             for member, value in stats.items():
                 assert _same(series["over_groups"][name][member], value), (station, name, member, case)
-        assert series["first_timestamp"] == (want["first"].isoformat() if want["first"] else None)
-        assert series["last_timestamp"] == (want["last"].isoformat() if want["last"] else None)
+        assert series["first_timestamp"] == (full_stamp(want["first"]) if want["first"] else None)
+        assert series["last_timestamp"] == (full_stamp(want["last"]) if want["last"] else None)
     seen = result.totals()
     assert seen["groups"] == sum(expected_series(readings[s], case)["total"] for s in STATIONS)
     assert seen["groups_not_listed"] == sum(expected_series(readings[s], case)["not_listed"] for s in STATIONS)
