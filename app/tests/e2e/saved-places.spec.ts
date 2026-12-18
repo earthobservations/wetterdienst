@@ -57,24 +57,25 @@ test.describe('the forecast', () => {
     await page.getByRole('listbox').getByRole('option', { name: option }).first().click()
   }
 
-  test('saves two stations and switches between them', async ({ page, baseURL }) => {
+  test('saves two stations with the Save control and switches between them', async ({ page, baseURL }) => {
     await backend(page, baseURL!)
     await page.goto('/meteogram')
-    await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (0)')
+    // nothing is saved: no dropdown of none, and no Save control before a station is shown
+    await expect(page.getByTestId('saved-places-button')).toHaveCount(0)
+    await expect(page.getByTestId('save-place')).toHaveCount(0)
 
-    // the first station: picked in the search, then saved from the dropdown
+    // the first station: picked in the search, then saved by the control beside its name
     await pickStation(page, 'hamburg', /HAMBURG-FUHLSBUETTEL/)
     await expect(page).toHaveURL(/station=10147/)
-    await openMenu(page)
-    await expect(page.getByRole('menuitem', { name: 'No places saved yet' })).toBeVisible()
-    await page.getByRole('menuitem', { name: 'Save HAMBURG-FUHLSBUETTEL' }).click()
-    await expect(page.getByTestId('saved-places-status')).toHaveText('Saved: HAMBURG-FUHLSBUETTEL.')
+    await page.getByTestId('save-place').click()
+    await expect(page.getByRole('button', { name: 'Saved: HAMBURG-FUHLSBUETTEL' })).toBeVisible()
+    await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (1)')
 
     // the second
     await pickStation(page, 'berlin', /BERLIN-TEMPELHOF/)
     await expect(page).toHaveURL(/station=10384/)
-    await openMenu(page)
-    await page.getByRole('menuitem', { name: 'Save BERLIN-TEMPELHOF' }).click()
+    await expect(page.getByTestId('save-place')).toHaveText('Save place')
+    await page.getByTestId('save-place').click()
     await expect(page.getByTestId('saved-places-button')).toHaveText('Saved places (2)')
     expect((await keptPlaces(page)).map(place => place.name)).toEqual(['HAMBURG-FUHLSBUETTEL', 'BERLIN-TEMPELHOF'])
 
@@ -83,6 +84,8 @@ test.describe('the forecast', () => {
     await page.getByRole('menuitem', { name: /^HAMBURG-FUHLSBUETTEL/ }).click()
     await expect(page).toHaveURL(/station=10147/)
     await expect(page.getByTestId('saved-places-result')).toHaveText('Picked HAMBURG-FUHLSBUETTEL.')
+    // and what is shown is saved
+    await expect(page.getByTestId('save-place')).toHaveText('Saved')
     await openMenu(page)
     await page.getByRole('menuitem', { name: /^BERLIN-TEMPELHOF/ }).click()
     await expect(page).toHaveURL(/station=10384/)
