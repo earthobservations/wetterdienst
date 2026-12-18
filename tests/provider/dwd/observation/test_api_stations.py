@@ -136,8 +136,8 @@ def test_dwd_observations_stations_geojson(default_settings: Settings) -> None:
     assert not request.df.is_empty()
     geojson = request.to_ogc_feature_collection()
     assert geojson.keys() == {"data"}
-    properties = geojson["data"]["features"][0]["properties"]
-    geometry = geojson["data"]["features"][0]["geometry"]
+    properties = geojson["features"][0]["properties"]
+    geometry = geojson["features"][0]["geometry"]
     assert properties == {
         "resolution": "daily",
         "dataset": "climate_summary",

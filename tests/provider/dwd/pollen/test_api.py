@@ -200,9 +200,9 @@ def test_a_region_is_no_point_to_interpolate_or_summarize_at() -> None:
 def test_the_stations_are_geojson_features_without_a_geometry() -> None:
     """The OGC answer holds a feature with a null geometry (valid GeoJSON) for a station without a position."""
     collection = _request().filter_by_station_id(["124"]).to_ogc_feature_collection()
-    (feature,) = collection["data"]["features"]
+    (feature,) = collection["features"]
     assert feature["geometry"] is None
-    assert feature["properties"]["id"] == "124"
+    assert feature["properties"]["station_id"] == "124"
     assert feature["properties"]["name"] == "Bayern: Mainfranken"
 
 

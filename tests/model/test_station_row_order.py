@@ -156,12 +156,15 @@ def test_the_values_and_the_stations_they_name_come_in_one_order(monkeypatch: py
             parameters=_OBSERVATION, settings=Settings(cache_disable=True), options=Options(shape=shape)
         )
         result = request.all().values().all()
-        features = result.to_ogc_feature_collection()["data"]["features"]
+        features = result.to_ogc_feature_collection()["features"]
         answers.append(
             (
                 result.df.rows(),
                 result.df_stations.select("station_id", "resolution", "dataset").rows(),
-                [(f["properties"]["id"], f["properties"]["resolution"], f["properties"]["dataset"]) for f in features],
+                [
+                    (f["properties"]["station_id"], f["properties"]["resolution"], f["properties"]["dataset"])
+                    for f in features
+                ],
             )
         )
     assert answers[0][0], "the stub gave no values, so the comparison would compare nothing"

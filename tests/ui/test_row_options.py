@@ -162,9 +162,7 @@ def test_csv_carries_the_totals_in_headers() -> None:
 def test_geojson_and_with_stations_answer_the_chosen_rows() -> None:
     """Geojson and with stations answer the chosen rows."""
     answer = _rest(sort="value", first=1, format="geojson").json()
-    assert answer["metadata"]["search"]["totals"]["matched"] == sum(
-        len(f["values"]) for f in answer["data"]["features"]
-    )
+    assert answer["metadata"]["search"]["totals"]["matched"] == sum(len(f["values"]) for f in answer["features"])
     answer = _rest(sort="value", first=1, with_stations="true").json()
     assert [s["station_id"] for s in answer["stations"]] == list(STATIONS)
     # a station none of whose rows matched is not in the block, as for any other cut of the rows

@@ -322,13 +322,13 @@ def test_stations_to_ogc_feature_collection(df_stations: pl.DataFrame) -> None:
         _stations_filter=StationsFilter.ALL,
         request=None,
     ).to_ogc_feature_collection()
-    assert data.keys() == {"data"}
-    assert data["data"]["features"][0] == {
+    assert data.keys() == {"type", "features"}
+    assert data["features"][0] == {
         "geometry": {"coordinates": [13.5528, 48.8049, 645.0], "type": "Point"},
         "properties": {
             "resolution": "daily",
             "dataset": "climate_summary",
-            "id": "01048",
+            "station_id": "01048",
             "start_timestamp": "1957-05-01T00:00:00.000000+00:00",
             "end_timestamp": "1995-11-30T00:00:00.000000+00:00",
             "name": "Freyung vorm Wald",
@@ -353,7 +353,7 @@ def test_stations_to_ogc_feature_collection_with_metadata(
         _stations_filter=StationsFilter.ALL,
         request=stations_mock,
     ).to_ogc_feature_collection(with_metadata=True)
-    assert data.keys() == {"data", "metadata"}
+    assert data.keys() == {"type", "metadata", "features"}
     assert data["metadata"] == metadata
 
 
@@ -380,8 +380,8 @@ def test_stations_format_geojson(df_stations: pl.DataFrame, stations_mock: Times
         request=stations_mock,
     ).to_geojson()
     response = json.loads(output)
-    assert response.keys() == {"data"}
-    station_names = {station["properties"]["name"] for station in response["data"]["features"]}
+    assert response.keys() == {"type", "features"}
+    station_names = {station["properties"]["name"] for station in response["features"]}
     assert "Freyung vorm Wald" in station_names
 
 
@@ -439,13 +439,13 @@ def test_values_to_dict_with_metadata(
 def test_values_to_ogc_feature_collection(df_values: pl.DataFrame, stations_result_mock: StationsResult) -> None:
     """Test export of DataFrame of values to OGC feature collection."""
     data = ValuesResult(stations=stations_result_mock, df=df_values[0, :]).to_ogc_feature_collection()
-    assert data.keys() == {"data"}
-    assert data["data"]["features"][0] == {
+    assert data.keys() == {"type", "features"}
+    assert data["features"][0] == {
         "geometry": {"coordinates": [13.5528, 48.8049, 645.0], "type": "Point"},
         "properties": {
             "resolution": "daily",
             "dataset": "climate_summary",
-            "id": "01048",
+            "station_id": "01048",
             "name": "Freyung vorm Wald",
             "region": "Bayern",
             "start_timestamp": "1957-05-01T00:00:00.000000+00:00",
@@ -477,7 +477,7 @@ def test_values_to_ogc_feature_collection_with_metadata(
     data = ValuesResult(stations=stations_result_mock, df=df_values[0, :]).to_ogc_feature_collection(
         with_metadata=True,
     )
-    assert data.keys() == {"data", "metadata"}
+    assert data.keys() == {"type", "metadata", "features"}
     assert data["metadata"] == metadata
 
 
@@ -494,8 +494,8 @@ def test_values_format_geojson(df_values: pl.DataFrame, stations_result_mock: St
     """Test export of DataFrame to geojson."""
     output = ValuesResult(df=df_values, stations=stations_result_mock).to_geojson()
     response = json.loads(output)
-    assert response.keys() == {"data"}
-    item = response["data"]["features"][0]["values"][0]
+    assert response.keys() == {"type", "features"}
+    item = response["features"][0]["values"][0]
     assert item == {
         "resolution": "daily",
         "dataset": "climate_summary",
@@ -575,12 +575,12 @@ def test_interpolated_values_to_ogc_feature_collection(
         df=df_interpolated_values,
         latlon=(1.2345, 2.3456),
     ).to_ogc_feature_collection()
-    assert data.keys() == {"data"}
-    assert data["data"]["features"][0] == {
+    assert data.keys() == {"type", "features"}
+    assert data["features"][0] == {
         "geometry": {"coordinates": [2.3456, 1.2345], "type": "Point"},
         # the id is the name hashed, as the interpolation itself builds it -- not read out of the
         # frame, whose station_id is a placeholder here
-        "properties": {"id": "ea536c83", "name": "interpolation(1.2345,2.3456)"},
+        "properties": {"station_id": "ea536c83", "name": "interpolation(1.2345,2.3456)"},
         "stations": [
             {
                 "resolution": "daily",
@@ -622,7 +622,7 @@ def test_interpolated_values_to_ogc_feature_collection_with_metadata(
         df=df_interpolated_values,
         latlon=(1.2345, 2.3456),
     ).to_ogc_feature_collection(with_metadata=True)
-    assert data.keys() == {"data", "metadata"}
+    assert data.keys() == {"type", "metadata", "features"}
     # the values are calculated, which the note says (GH-2567)
     assert data["metadata"] == {**metadata, "processing_note": processing_note(derived=True)}
 
@@ -680,10 +680,10 @@ def test_summarized_values_to_ogc_feature_collection(
         df=df_summarized_values,
         latlon=(1.2345, 2.3456),
     ).to_ogc_feature_collection()
-    assert data.keys() == {"data"}
-    assert data["data"]["features"][0] == {
+    assert data.keys() == {"type", "features"}
+    assert data["features"][0] == {
         "geometry": {"coordinates": [2.3456, 1.2345], "type": "Point"},
-        "properties": {"id": "875cac86", "name": "summary(1.2345,2.3456)"},
+        "properties": {"station_id": "875cac86", "name": "summary(1.2345,2.3456)"},
         "stations": [
             {
                 "resolution": "daily",
@@ -725,7 +725,7 @@ def test_summarized_values_to_ogc_feature_collection_with_metadata(
         df=df_summarized_values,
         latlon=(1.2345, 2.3456),
     ).to_ogc_feature_collection(with_metadata=True)
-    assert data.keys() == {"data", "metadata"}
+    assert data.keys() == {"type", "metadata", "features"}
     # the values are calculated, which the note says (GH-2567)
     assert data["metadata"] == {**metadata, "processing_note": processing_note(derived=True)}
 
@@ -802,8 +802,8 @@ def test_interpolated_or_summarized_ogc_feature_collection_without_values(
     data = result_class(
         stations=stations_result_mock, df=df.clear(), latlon=(1.2345, 2.3456)
     ).to_ogc_feature_collection()
-    feature = data["data"]["features"][0]
-    assert feature["properties"] == {"id": expected_id, "name": name}
+    feature = data["features"][0]
+    assert feature["properties"] == {"station_id": expected_id, "name": name}
     assert feature["values"] == []
 
 
@@ -2836,9 +2836,9 @@ def test_stations_to_ogc_feature_collection_without_elevation_and_with_gauge_zer
 
     RFC 7946 3.1.1 makes a position two or more numbers, so `[lon, lat, null]` is not one.
     """
-    features = _gauge_stations_result().to_ogc_feature_collection()["data"]["features"]
+    features = _gauge_stations_result().to_ogc_feature_collection()["features"]
     assert {
-        feature["properties"]["id"]: (feature["geometry"]["coordinates"], feature["properties"]["gauge_zero"])
+        feature["properties"]["station_id"]: (feature["geometry"]["coordinates"], feature["properties"]["gauge_zero"])
         for feature in features
     } == _GAUGE_FEATURES
     # a column a filter adds is not one the provider declares
@@ -2864,13 +2864,13 @@ def test_values_to_ogc_feature_collection_without_elevation_and_with_gauge_zero(
         orient="row",
     )
     result = ValuesResult(stations=_gauge_stations_result(), df=df_values)
-    features = json.loads(result.to_geojson())["data"]["features"]
+    features = json.loads(result.to_geojson())["features"]
     assert {
-        feature["properties"]["id"]: (feature["geometry"]["coordinates"], feature["properties"]["gauge_zero"])
+        feature["properties"]["station_id"]: (feature["geometry"]["coordinates"], feature["properties"]["gauge_zero"])
         for feature in features
     } == _GAUGE_FEATURES
     # each feature carries its own station's value
-    assert {feature["properties"]["id"]: [v["value"] for v in feature["values"]] for feature in features} == {
+    assert {feature["properties"]["station_id"]: [v["value"] for v in feature["values"]] for feature in features} == {
         "a": [0.0],
         "b": [1.0],
         "c": [2.0],
@@ -3499,7 +3499,7 @@ def test_values_to_ogc_feature_collection_gives_each_dataset_its_own_values() ->
             {**value, "dataset": "precipitation_more", "parameter": "precipitation_height", "value": 2.0},
         ],
     )
-    features = json.loads(result.to_geojson())["data"]["features"]
+    features = json.loads(result.to_geojson())["features"]
     assert [
         (feature["properties"]["dataset"], [(v["dataset"], v["value"]) for v in feature["values"]])
         for feature in features
@@ -3527,7 +3527,7 @@ def test_values_to_ogc_feature_collection_leaves_out_a_dataset_without_values() 
             },
         ],
     )
-    features = json.loads(result.to_geojson())["data"]["features"]
+    features = json.loads(result.to_geojson())["features"]
     assert [(feature["properties"]["dataset"], len(feature["values"])) for feature in features] == [
         ("climate_summary", 1),
     ]
@@ -3553,7 +3553,7 @@ def test_values_to_ogc_feature_collection_wide_rows_spanning_datasets() -> None:
             },
         ],
     )
-    features = json.loads(result.to_geojson())["data"]["features"]
+    features = json.loads(result.to_geojson())["features"]
     row = {
         "resolution": "daily",
         "dataset": None,
@@ -3567,7 +3567,7 @@ def test_values_to_ogc_feature_collection_wide_rows_spanning_datasets() -> None:
     assert features[0]["properties"] == {
         "resolution": "daily",
         "dataset": None,
-        "id": "01048",
+        "station_id": "01048",
         "name": "Dresden-Klotzsche",
         "region": "Sachsen",
         "start_timestamp": None,
@@ -3626,8 +3626,8 @@ def test_stations_to_ogc_feature_collection_without_position() -> None:
     RFC 7946 3.1.1 makes a position two or more numbers, and 3.2 writes an unlocated feature with a
     null geometry.
     """
-    features = json.loads(_unlocated_stations_result().to_geojson())["data"]["features"]
-    assert {feature["properties"]["id"]: feature["geometry"] for feature in features} == _UNLOCATED_GEOMETRIES
+    features = json.loads(_unlocated_stations_result().to_geojson())["features"]
+    assert {feature["properties"]["station_id"]: feature["geometry"] for feature in features} == _UNLOCATED_GEOMETRIES
 
 
 def test_values_to_ogc_feature_collection_without_position() -> None:
@@ -3647,8 +3647,8 @@ def test_values_to_ogc_feature_collection_without_position() -> None:
             for station_id in _UNLOCATED_GEOMETRIES
         ],
     )
-    features = json.loads(result.to_geojson())["data"]["features"]
-    assert {feature["properties"]["id"]: feature["geometry"] for feature in features} == _UNLOCATED_GEOMETRIES
+    features = json.loads(result.to_geojson())["features"]
+    assert {feature["properties"]["station_id"]: feature["geometry"] for feature in features} == _UNLOCATED_GEOMETRIES
 
 
 def test_values_to_ogc_feature_collection_merged_datasets_span_their_dates() -> None:
@@ -3705,12 +3705,12 @@ def test_values_to_ogc_feature_collection_merged_datasets_span_their_dates() -> 
             },
         ],
     )
-    features = json.loads(result.to_geojson())["data"]["features"]
+    features = json.loads(result.to_geojson())["features"]
     assert [
         (
             feature["properties"]["resolution"],
             feature["properties"]["dataset"],
-            feature["properties"]["id"],
+            feature["properties"]["station_id"],
             feature["properties"]["start_timestamp"],
             feature["properties"]["end_timestamp"],
             [value["timestamp"][:4] for value in feature["values"]],
@@ -4774,7 +4774,7 @@ def test_export_ndjson_file_targets_hold_to_ndjson(df_values: pl.DataFrame, tmp_
 
 @pytest.mark.parametrize("name", ["stations", "values", "interpolated", "summarized"])
 def test_export_geojson_file_target_holds_the_feature_collection(name: str, tmp_path: Path) -> None:
-    """A `.geojson` file is the feature collection `to_geojson` wraps in `data`, as readers expect it (GH-3449)."""
+    """A `.geojson` file is the feature collection `to_geojson` writes, as readers expect it (GH-3449, GH-4891)."""
     from tests.model.test_results import _every_result  # noqa: PLC0415
 
     result: Any = _every_result()[name]
@@ -4782,7 +4782,7 @@ def test_export_geojson_file_target_holds_the_feature_collection(name: str, tmp_
     result.to_target(f"file://{filename}")
     written = json.loads(filename.read_text(encoding="utf-8"))
     assert written["type"] == "FeatureCollection"
-    assert written == json.loads(result.to_format("geojson"))["data"]
+    assert written == json.loads(result.to_format("geojson"))
     assert filename.read_bytes() == json.dumps(written, indent=4, ensure_ascii=False).encode("utf-8")
 
 
@@ -4850,7 +4850,7 @@ def test_to_geojson_writes_null_for_what_is_not_a_finite_number(name: str) -> No
     """The feature collection of a result holds no `NaN` or `Infinity` either (GH-3679)."""
     result = _with_non_finite_numbers(name)
     written = _read_strictly(result.to_geojson())
-    assert written["data"]["type"] == "FeatureCollection"
+    assert written["type"] == "FeatureCollection"
     assert "null" in result.to_geojson()
     assert _read_strictly(result.to_format("geojson")) == written
     assert _read_strictly(result.to_geojson(indent=False)) == written
@@ -4859,11 +4859,11 @@ def test_to_geojson_writes_null_for_what_is_not_a_finite_number(name: str) -> No
 def test_a_non_finite_coordinate_is_no_position_in_geojson() -> None:
     """A position is numbers only (RFC 7946 3.1.1): no z for a non-finite elevation, no geometry without a position."""
     result = _with_non_finite_numbers("stations")
-    features = _read_strictly(result.to_geojson())["data"]["features"]
+    features = _read_strictly(result.to_geojson())["features"]
     assert [len(feature["geometry"]["coordinates"]) for feature in features] == [2, 2]
 
     df = result.df.with_columns(pl.Series("latitude", [float("nan"), 51.0]), pl.Series("elevation", [1.0, 2.0]))
-    features = _read_strictly(dataclasses.replace(result, df=df).to_geojson())["data"]["features"]
+    features = _read_strictly(dataclasses.replace(result, df=df).to_geojson())["features"]
     assert features[0]["geometry"] is None
     assert features[1]["geometry"]["coordinates"] == [13.0, 51.0, 2.0]
 
@@ -4875,7 +4875,7 @@ def test_the_geojson_file_target_writes_null_for_what_is_not_a_finite_number(nam
     filename = tmp_path.joinpath("result.geojson")
     result.to_target(f"file://{filename}")
     written = _read_strictly(filename.read_text(encoding="utf-8"))
-    assert written == _read_strictly(result.to_geojson())["data"]
+    assert written == _read_strictly(result.to_geojson())
     assert "null" in filename.read_text(encoding="utf-8")
 
 
