@@ -142,12 +142,11 @@ def test_wsv_flow_direction_is_a_bearing() -> None:
     # a failure, not a silence
     assert not stations.df.is_empty()
     df = stations.values().all().df
-    # one gauge publishes `R` (D1 HANSKALBSAND OBERFLAECHE, 71160198, on 2026-12-17) and the endpoint answers the last
-    # 10 days unless asked for more: a gauge that has been silent for 10 days (it was, since 2026-12-07) answers `[]`,
-    # which says nothing of the unit. `test_wsv_flow_direction_is_read_as_the_values_the_source_gives` holds the
-    # reading offline
+    # one gauge publishes `R` (D1 HANSKALBSAND OBERFLAECHE, 71160198, on 2026-12-17) and the reader asks for the last
+    # 31 days at most: a gauge that has been silent for 31 days answers `[]`, which says nothing of the unit.
+    # `test_wsv_flow_direction_is_read_as_the_values_the_source_gives` holds the reading offline
     if df.is_empty():
-        pytest.skip("the gauge that publishes a flow direction reported nothing in the last 10 days")
+        pytest.skip("the gauge that publishes a flow direction reported nothing in the last 31 days")
     series = df.get_column("value").drop_nulls()
     assert not series.is_empty()
     assert series.min() >= 0
@@ -195,7 +194,7 @@ def test_wsv_flow_direction_is_read_as_the_values_the_source_gives(monkeypatch: 
 
     def _download(**kwargs: object) -> File:
         url = str(kwargs["url"])
-        body = json.dumps(measurements).encode() if url.endswith("measurements.json") else listing
+        body = json.dumps(measurements).encode() if "/measurements.json" in url else listing
         return File(url=url, content=BytesIO(body), status=200)
 
     monkeypatch.setattr(api, "download_file", _download)
