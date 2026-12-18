@@ -3,8 +3,10 @@ import type { Station } from '#shared/types/api'
 import type { PlaceMatch } from '#shared/utils/places'
 import type { PlaceInLink } from '~/utils/place-link'
 import type { NearStation } from '~/utils/place-stations'
+import SavePlace from '~/components/SavePlace.vue'
 import { distanceKm, formatDistance } from '~/utils/map-tool'
 import { PLACE_REACH_KM, stationForPlace, withinReach } from '~/utils/place-stations'
+import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { stationShortLabel } from '~/utils/station'
 
 // One side of the comparison (GH-4826): the station picker (a station by its name or on the map, or a place by its name, which the page turns into the nearest station that
@@ -77,6 +79,9 @@ const summary = computed(() => {
   return t('compare.placeClosest', { place: props.place.name, station: stationShortLabel(closest.value.station), distance: distance(closest.value.distanceKm) })
 })
 
+/** What the Save control keeps (GH-4793): the place where the side has one, else its station */
+const saveDraft = computed(() => props.place ? draftOfTown(props.place) : props.station ? draftOfStation(props.station, { provider: 'dwd', network: 'observation' }) : null)
+
 function onPicked(picked: Station[]) {
   emit('pickStation', picked[0] ?? null)
 }
@@ -103,7 +108,6 @@ function chooseNear(station: Station) {
       :error="failed"
       locate="list"
       :network="{ provider: 'dwd', network: 'observation' }"
-      :place="place"
       places
       @update:selected="onPicked"
       @update:place="emit('pickPlace', $event)"
@@ -118,6 +122,7 @@ function chooseNear(station: Station) {
         <UIcon name="i-ph-map-pin" class="size-4 shrink-0 self-center text-primary-600 dark:text-primary-500" aria-hidden="true" />
         <span class="font-bold">{{ place.name }}</span>
         <span v-if="place.region" class="text-sm text-muted">{{ place.region }}</span>
+        <SavePlace :draft="saveDraft" class="ms-auto self-center" />
       </p>
       <p class="text-sm" :class="closest ? 'text-muted' : 'text-toned'" role="status">
         {{ summary }}
@@ -152,10 +157,13 @@ function chooseNear(station: Station) {
       </ul>
     </div>
 
-    <p v-else-if="station" class="text-sm text-muted" :data-testid="`compare-station-${letter.toLowerCase()}`">
-      {{ stationShortLabel(station) }}<template v-if="station.region">
-        {{ ', ' }}{{ station.region }}
-      </template>{{ ', ' }}{{ height(station) }}
-    </p>
+    <div v-else-if="station" class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p class="min-w-0 text-sm text-muted" :data-testid="`compare-station-${letter.toLowerCase()}`">
+        {{ stationShortLabel(station) }}<template v-if="station.region">
+          {{ ', ' }}{{ station.region }}
+        </template>{{ ', ' }}{{ height(station) }}
+      </p>
+      <SavePlace :draft="saveDraft" />
+    </div>
   </section>
 </template>

@@ -7,6 +7,7 @@ import MapForecast from '~/components/MapForecast.vue'
 import MapLayers from '~/components/MapLayers.vue'
 import MapStationsNotLoaded from '~/components/MapStationsNotLoaded.vue'
 import MapStripes from '~/components/MapStripes.vue'
+import SavePlace from '~/components/SavePlace.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
 import { describeFetchError } from '~/utils/api-error'
 import { comparePath } from '~/utils/compare-link'
@@ -48,6 +49,7 @@ import {
   wmoNumber,
   yearOf,
 } from '~/utils/map-tool'
+import { draftOfStation, draftOfTown } from '~/utils/saved-places'
 import { fetchStripesStations, stripesFetch } from '~/utils/stripes-source'
 import { drawn, drawnOf, inWarningBox, withoutOutline } from '~/utils/warnings'
 
@@ -308,6 +310,21 @@ const selected = computed<PlacedStation | null>(() => {
   if (!station || layer.value !== 'ghcn' || details?.station_id !== station.station_id)
     return station
   return { ...station, region: details.region, elevation: details.elevation }
+})
+/**
+ * What the Save control keeps (GH-4793): the station of the panel, as a station of the layer's network. Not the station that the reader's own position found:
+ * the position is no entry (it is told by "Use my location", which has its own consent)
+ */
+const saveDraft = computed(() => {
+  const station = selected.value
+  if (!station || origin.value.kind === 'position')
+    return null
+  // a station of another dataset than the daily climate summary (10 minutes, solar, ...) need not have the record that Ask the weather reads at a DWD station, so it is
+  // kept as a place by its position, not as a station of the network
+  if (layer.value === 'measured' && (source.value.resolution !== DEFAULT_MEASURED.resolution || source.value.dataset !== DEFAULT_MEASURED.dataset))
+    return draftOfTown({ name: stationName(station), region: station.region, latitude: station.latitude, longitude: station.longitude })
+  const network = layer.value === 'forecast' ? { provider: FORECAST_STATIONS_QUERY.provider, network: FORECAST_STATIONS_QUERY.network } : layer.value === 'ghcn' ? GHCN_NETWORK : MEASURED_NETWORK
+  return draftOfStation(station, network)
 })
 /** The place picked on the map, where it is not the station itself (more than half a kilometre from it) */
 const place = computed(() => anchor.value && selected.value && distanceKm(anchor.value, selected.value) > SAME_PLACE_KM ? anchor.value : null)
@@ -1013,6 +1030,7 @@ function takeAddress(query: Record<string, unknown>) {
               <p class="text-sm text-muted tabular-nums">
                 {{ formatPosition(selected) }}
               </p>
+              <SavePlace :draft="saveDraft" class="mt-3 block" />
               <p v-if="place" class="mt-2 inline-flex items-center gap-1.5 text-sm text-toned" data-testid="map-place">
                 <UIcon name="i-ph-map-pin" class="size-4 shrink-0" />
                 {{ placeText }}
