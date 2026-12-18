@@ -14,6 +14,7 @@ import json
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
+import freezegun
 import polars as pl
 import pytest
 
@@ -92,10 +93,19 @@ def test_every_result_answers_the_protocol_the_same_way(name: str) -> None:
 
 @pytest.mark.parametrize("name", _NAMES)
 def test_every_result_puts_the_metadata_block_first_for_with_metadata(name: str) -> None:
-    """`with_metadata=True` adds the block of the provider, the producer and the date, ahead of the data."""
+    """`with_metadata=True` adds the block of the REST API, with its provider and producer, ahead of the data.
+
+    The alerts result keeps the small block of the provider, the producer, the date and the note (GH-4895).
+    """
     data = _results()[name].to_dict(with_metadata=True)
     assert next(iter(data)) == "metadata"
-    assert list(data["metadata"]) == ["provider", "producer", "data_updated_at", "processing_note"]
+    if name == "alerts":
+        assert list(data["metadata"]) == ["provider", "producer", "data_updated_at", "processing_note"]
+    else:
+        assert list(data["metadata"])[:3] == ["api_version", "schema_version", "retrieved_at"]
+        assert {"provider", "producer", "data_updated_at", "processing_note", "request", "counts", "warnings"} <= set(
+            data["metadata"]
+        )
     assert data["metadata"]["provider"]["name_english"] == "German Weather Service"
     assert "metadata" not in _results()[name].to_dict()
 
@@ -110,6 +120,7 @@ def test_a_history_has_json_by_name_in_any_case(fmt: str) -> None:
     assert result.to_format(fmt) == result.to_json()
 
 
+@freezegun.freeze_time("2026-12-18T12:00:00Z")
 def test_a_history_is_given_the_arguments_of_to_json_it_takes() -> None:
     """The one set of arguments of a caller is cut down to `to_json`'s, and `sections` is among them."""
     result = _results()["history"]

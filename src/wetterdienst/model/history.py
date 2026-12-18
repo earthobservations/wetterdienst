@@ -19,6 +19,7 @@ from wetterdienst.model.result import (
     history_to_dict,
     history_to_json,
 )
+from wetterdienst.util.response_warnings import warnings_of
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -172,7 +173,7 @@ class TimeseriesHistory(ABC):
             available_datasets = self._get_available_datasets(df_station_meta)
             # Collect data for this station
             for history in self._collect_station_history(station_id, available_datasets):  # , available_datasets
-                yield HistoryResult(stations=self.sr, history=history)
+                yield HistoryResult(stations=self.sr, history=history, warnings=warnings_of(self.sr.warnings))
 
     def to_dict(
         self,

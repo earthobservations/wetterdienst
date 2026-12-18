@@ -1,0 +1,226 @@
+# Copyright (C) 2018-2025, earthobservations developers.
+# Distributed under the MIT License. See LICENSE for more info.
+"""A result carries its warnings, and `to_dict(with_metadata=True)` has the `metadata` block of the REST API (GH-4895).
+
+A caller of the library could not tell that `values().all()` had left rows out, and the `metadata` of `to_dict` was a
+smaller thing than the block of the same name that REST writes. Held here: the warnings a request says are the
+`warnings` of its result, the library records for the length of a call and keeps no state between two, and the block a
+result writes is the one the REST API writes for the same request.
+
+Served as `test_surface_parity.py` serves it: a small DWD network whose index and files are stubs.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from typing import Any
+
+import pytest
+
+from tests.ui.test_surface_parity import (  # noqa: F401
+    PARAMETER,
+    _no_ambient_settings,
+    _request,
+    _rest,
+    _serve_dwd,
+)
+from wetterdienst.exceptions import ExportRefusedError
+from wetterdienst.model.result import HistoryResult, StationsResult, ValuesResult
+from wetterdienst.util import response_warnings
+from wetterdienst.util.response_warnings import begin_response, recorded_warnings
+
+WINDOW = {"start": "2020-05-01", "end": "2020-05-03"}
+UNKNOWN = "unknown-station"
+
+
+@pytest.fixture(autouse=True)
+def _no_response_begun() -> None:
+    """Start each test outside a response, as the library is used: an earlier test's `begin_response` is forgotten."""
+    response_warnings._RECORDED.set(None)  # noqa: SLF001
+    response_warnings._COUNTED.set(None)  # noqa: SLF001
+
+
+class _Block(dict):
+    """A block without the time it was made at, which no two requests share, that tells which member differs."""
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, dict):
+            return NotImplemented
+        differing = sorted(key for key in {*self, *other} if self.get(key) != other.get(key))
+        assert not differing, f"the members {differing} of the blocks differ"
+        return True
+
+    __hash__ = None  # ty: ignore[invalid-assignment]
+
+
+def _without_time(block: dict[str, Any]) -> _Block:
+    return _Block({**block, "retrieved_at": ""})
+
+
+def _codes(warnings: list[dict[str, Any]]) -> list[str]:
+    return [warning["code"] for warning in warnings]
+
+
+# --- the warnings ------------------------------------------------------------------------------------------------
+
+
+def test_the_stations_of_an_unknown_id_say_so_in_their_warnings() -> None:
+    """`unknown-station` is what a REST answer says of an id no station has: the result says it too."""
+    stations = _request().filter_by_station_id(["00001", "99999"])
+
+    assert [warning["code"] for warning in stations.warnings] == [UNKNOWN]
+    assert "99999" in stations.warnings[0]["message"]
+
+
+def test_the_values_of_a_result_say_what_their_stations_said() -> None:
+    """The warnings of a walk begin with those of the stations it reads, as a response's record does."""
+    values = _request(**WINDOW).filter_by_station_id(["00001", "99999"]).values().all()
+
+    assert isinstance(values, ValuesResult)
+    assert _codes(values.warnings) == [UNKNOWN]
+
+
+def test_a_request_that_says_nothing_has_no_warnings() -> None:
+    """An empty list, not an absence: the field is there for every result."""
+    stations = _request().filter_by_station_id("00001")
+
+    assert stations.warnings == []
+    assert _request(**WINDOW).filter_by_station_id("00001").values().all().warnings == []
+
+
+def test_the_library_keeps_no_record_between_two_calls() -> None:
+    """The record is for the length of a call: nothing is kept outside one, and a result leaves none to the next."""
+    first = _request().filter_by_station_id("99999")
+    assert recorded_warnings() == []
+    second = _request().filter_by_station_id("00001")
+
+    assert _codes(first.warnings) == [UNKNOWN]
+    assert second.warnings == []
+    assert recorded_warnings() == []
+
+
+def test_a_response_that_has_begun_is_joined_and_not_reset() -> None:
+    """Inside a REST request or a command (`begin_response`) a call adds to the record of the response."""
+    begin_response()
+    stations = _request().filter_by_station_id("99999")
+
+    assert _codes(recorded_warnings()) == [UNKNOWN]
+    assert _codes(stations.warnings) == [UNKNOWN]
+
+
+def test_warnings_are_no_part_of_what_a_result_holds() -> None:
+    """Two results of the same stations are equal whatever was said while they were made."""
+    said = _request().filter_by_station_id("00001")
+    quiet = dataclasses.replace(said, warnings=[])
+    loud = dataclasses.replace(said, warnings=[{"code": "file-skipped", "message": "x"}])
+
+    assert quiet == loud == said
+
+
+# --- the block ---------------------------------------------------------------------------------------------------
+
+
+def test_the_stations_block_is_the_block_of_the_rest_answer() -> None:
+    """The members, the values and the warnings of `metadata` are those a REST client reads for the same request."""
+    ids = "00001,99999"
+    rest = _rest("/api/stations", stations=ids, with_metadata="true").json()["metadata"]
+    python = _request().filter_by_station_id(ids.split(",")).to_dict(with_metadata=True)["metadata"]
+
+    assert _without_time(python) == _without_time(rest)
+    assert _codes(python["warnings"]) == [UNKNOWN]
+
+
+def test_the_values_block_is_the_block_of_the_rest_answer() -> None:
+    """The block of `values` with its `request`, `counts`, `parameters` and `quality`, as REST writes it."""
+    rest = _rest("/api/values", stations="00001,99999", timestamp="2020-05-01/2020-05-03", with_metadata="true").json()
+    values = _request(**WINDOW).filter_by_station_id(["00001", "99999"]).values().all()
+    data = values.to_dict(with_metadata=True)
+
+    assert list(data) == ["metadata", "values"]
+    assert _without_time(data["metadata"]) == _without_time(rest["metadata"])
+    assert {"parameters", "quality"} <= set(data["metadata"])
+    assert data["values"] == rest["values"]
+
+
+def test_the_block_of_a_geojson_is_the_block_of_the_rest_answer() -> None:
+    """`to_ogc_feature_collection(with_metadata=True)` carries the same block, ahead of its data."""
+    rest = _rest("/api/stations", stations="00001", format="geojson", with_metadata="true").json()["metadata"]
+    python = _request().filter_by_station_id("00001").to_ogc_feature_collection(with_metadata=True)
+
+    assert next(iter(python)) == "metadata"
+    assert _without_time(python["metadata"]) == _without_time(rest)
+
+
+def test_the_block_of_an_estimate_is_the_block_of_the_rest_answer() -> None:
+    """`summarize` and `interpolate` have the `request.elevation` and the derived `processing_note` of their block."""
+    rest = _rest("/api/summarize", station="00001", timestamp="2020-05-01/2020-05-03", with_metadata="true").json()
+    summary = _request(**WINDOW).summarize_by_station_id("00001")
+    block = summary.to_dict(with_metadata=True)["metadata"]
+
+    assert _without_time(block) == _without_time(rest["metadata"])
+    assert "calculated" in block["processing_note"]
+
+
+def test_the_block_of_a_statistics_result_is_the_block_of_the_rest_answer() -> None:
+    """`statistics` is asked for a count of the readings of May, and its block has `search` and the warnings."""
+    rest = _rest(
+        "/api/statistics", stations="00001,99999", timestamp="2020-05-01/2020-05-03", aggregate="count", by="month"
+    ).json()
+    result = _request(**WINDOW).filter_by_station_id(["00001", "99999"]).values().statistics("count", by="month")
+    data = result.to_dict(with_metadata=True)
+
+    assert list(data) == ["metadata", "series"]
+    assert _without_time(data["metadata"]) == _without_time(rest["metadata"])
+    assert data["series"] == rest["series"]
+    assert _codes(result.warnings) == _codes(rest["metadata"]["warnings"])
+
+
+def test_the_block_of_a_history_is_that_of_its_stations_with_the_histories_as_rows() -> None:
+    """A history has the block of REST: that of its stations, with the histories counted as its rows."""
+    from wetterdienst.model.history import History  # noqa: PLC0415
+
+    history = History.model_validate(
+        {
+            "station_id": "00001",
+            "resolution": "daily",
+            "dataset": "climate_summary",
+            "name": {"station": [], "operator": []},
+        }
+    )
+    stations = _request().filter_by_station_id("00001")
+    result = HistoryResult(stations=stations, history=history)
+    block = result.to_dict(with_metadata=True)["metadata"]
+
+    assert block["counts"] == {"stations": 1, "rows": 1}
+    assert block["request"]["provider"] == "dwd"
+    assert "parameters" in block
+
+
+def test_a_result_of_an_unnamed_request_has_no_block_to_write() -> None:
+    """A request the registry does not name has no provider and network to put in the block: that is refused."""
+    stations = _request().filter_by_station_id("00001")
+
+    class Mine:
+        metadata = stations.request.metadata
+
+    mine = StationsResult(
+        request=Mine(),  # ty: ignore[invalid-argument-type]
+        df=stations.df,
+        _df_all=stations.df,
+        _stations_filter=stations._stations_filter,  # noqa: SLF001
+    )
+    assert mine.to_dict() == stations.to_dict()
+    with pytest.raises(ExportRefusedError, match="has no provider to describe"):
+        mine.to_dict(with_metadata=True)
+
+
+def test_the_block_says_the_warnings_of_the_response_when_one_is_going_on() -> None:
+    """Inside a response the block has its whole record, which is longer than what the result held when it was made."""
+    begin_response()
+    stations = _request().filter_by_station_id("00001")
+    response_warnings.record_response_warning("file-skipped", "a file was let go")
+
+    block = stations.to_dict(with_metadata=True)["metadata"]
+
+    assert stations.warnings == []
+    assert _codes(block["warnings"]) == ["file-skipped"]

@@ -9,8 +9,9 @@ built for a caller (`begin_response`), also records it, so that the `warnings` o
 by a stable `code`.
 
 The record is per request: a context variable, which the thread of a REST handler (FastAPI copies the context
-into it) and a command of the command line each start empty. Outside a request, which is every use of the
-library as a library, nothing is recorded and the call is a log line.
+into it) and a command of the command line each start empty. A call of the library as a library has no request to
+record for, so the calls that make a result (`records_warnings`) record for their own length and give the result what
+was said, as its `warnings` (GH-4895): the answer of a REST request and the result of a Python call tell the same.
 """
 
 from __future__ import annotations
@@ -18,8 +19,9 @@ from __future__ import annotations
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, is_dataclass, replace
 from enum import Enum
+from functools import wraps
 from typing import TYPE_CHECKING, NotRequired
 
 from typing_extensions import TypedDict
@@ -29,6 +31,11 @@ from wetterdienst.util.ui import shown_text
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator, Sequence
     from datetime import datetime
+    from typing import Concatenate, ParamSpec, TypeVar
+
+    _P = ParamSpec("_P")
+    _R = TypeVar("_R")
+    _S = TypeVar("_S")
 
 
 class ResponseWarning(TypedDict):
@@ -512,6 +519,63 @@ def begin_response() -> None:
     """
     _RECORDED.set([])
     _COUNTED.set({})
+
+
+@contextmanager
+def recording(seed: Sequence[ResponseWarning] = ()) -> Iterator[None]:
+    """Record the warnings of what is done inside, for the call of a library that is no request.
+
+    Where a response is being recorded (a REST request, a command, `begin_response`) this joins it and changes
+    nothing: its warnings are the answer's. Otherwise it begins a record of its own for the length of the block,
+    which starts with the `seed` (what the step before this one said, as the stations a values walk reads) and is
+    forgotten at the end, so that the library keeps no state between two calls. The warnings to keep are read inside,
+    by `recorded_warnings`.
+    """
+    if _RECORDED.get() is not None:
+        yield
+        return
+    recorded = _RECORDED.set([*seed])
+    counted = _COUNTED.set({})
+    try:
+        yield
+    finally:
+        _COUNTED.reset(counted)
+        _RECORDED.reset(recorded)
+
+
+def warnings_of(held: Sequence[ResponseWarning]) -> list[ResponseWarning]:
+    """Give the warnings of a result as they stand: those of the response that is still going on, else `held`.
+
+    A result that is read inside the request it was made in (a REST answer, a command) is told with that request's
+    record, which is longer than what the result held when it was made: a count that grew, a warning of the answer
+    itself. One read after the call that made it (the library as a library) has the warnings it was given.
+    """
+    return recorded_warnings() if _RECORDED.get() is not None else list(held)
+
+
+def records_warnings(
+    seed: Callable[[_S], Sequence[ResponseWarning]] | None = None,
+) -> Callable[[Callable[Concatenate[_S, _P], _R]], Callable[Concatenate[_S, _P], _R]]:
+    """Make a method that returns a result record its warnings and give the result what was said (GH-4895).
+
+    The result is replaced by a copy with its `warnings` set to the record of the call (`recording`), the warnings of
+    the `seed` first: `seed(self)` is what the object the method is called on knows of the response it belongs to,
+    a values walk's stations, say. A result without a `warnings` field is returned as it is.
+    """
+
+    def decorate(method: Callable[Concatenate[_S, _P], _R]) -> Callable[Concatenate[_S, _P], _R]:
+        @wraps(method)
+        def recorded(self: _S, *args: _P.args, **kwargs: _P.kwargs) -> _R:
+            with recording(seed(self) if seed is not None else ()):
+                result = method(self, *args, **kwargs)
+                warnings = recorded_warnings()
+            if is_dataclass(result) and "warnings" in getattr(result, "__dataclass_fields__", {}):
+                return replace(result, warnings=warnings)  # ty: ignore[invalid-argument-type]
+            return result
+
+        return recorded
+
+    return decorate
 
 
 def count_response_warning(

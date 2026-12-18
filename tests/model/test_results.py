@@ -7,6 +7,7 @@ import datetime as dt
 import inspect
 import re
 
+import freezegun
 import polars as pl
 import pytest
 
@@ -112,6 +113,7 @@ def test_the_values_of_a_result_do_not_hold_the_reader_that_produced_them() -> N
         "df",
         "stations",
         "data_updated_at",
+        "warnings",
         "search",
     ]
     stations = _stations()
@@ -268,11 +270,11 @@ def test_the_fields_of_the_results_are_the_ones_the_library_promises() -> None:
     """What each of the five results holds, in the order it is declared (a constructor takes them by keyword)."""
     fields = {cls.__name__: [field.name for field in dataclasses.fields(cls)] for cls in _RESULTS}
     assert fields == {
-        "StationsResult": ["df", "request", "_df_all", "_stations_filter", "_rank", "_matched"],
-        "ValuesResult": ["df", "stations", "data_updated_at", "search"],
-        "InterpolatedValuesResult": ["df", "stations", "data_updated_at", "latlon", "elevation"],
-        "SummarizedValuesResult": ["df", "stations", "data_updated_at", "latlon", "elevation"],
-        "HistoryResult": ["stations", "history"],
+        "StationsResult": ["df", "request", "_df_all", "_stations_filter", "_rank", "_matched", "warnings"],
+        "ValuesResult": ["df", "stations", "data_updated_at", "warnings", "search"],
+        "InterpolatedValuesResult": ["df", "stations", "data_updated_at", "warnings", "latlon", "elevation"],
+        "SummarizedValuesResult": ["df", "stations", "data_updated_at", "warnings", "latlon", "elevation"],
+        "HistoryResult": ["stations", "history", "warnings"],
     }
 
 
@@ -395,6 +397,7 @@ def test_to_image_refuses_a_keyword_the_image_does_not_take() -> None:
         _stations().to_image(fmt="html", wdith=3)  # ty: ignore[unknown-argument]
 
 
+@freezegun.freeze_time("2026-12-18T12:00:00Z")
 @pytest.mark.parametrize("name", ["stations", "values", "interpolated", "summarized"])
 def test_to_format_gives_a_formatter_the_arguments_it_takes(name: str) -> None:
     """The one set of arguments the command line, the REST API and MCP build is cut down to each format (GH-3043)."""
@@ -445,7 +448,8 @@ def test_the_dictionaries_of_the_results_are_importable_by_a_public_name() -> No
     public names are the same classes, so the components are the ones `/api/v1` freezes.
     """
     names = {
-        "ResultMetadata": "_Metadata",
+        "ResultMetadata": "_ResultMetadata",
+        "ProviderMetadata": "_Metadata",
         "StationsDict": "_StationsDict",
         "StationsOgcFeatureCollection": "_StationsOgcFeatureCollection",
         "ValuesDict": "_ValuesDict",
