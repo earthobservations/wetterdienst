@@ -546,12 +546,12 @@ def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, 
                 # columns are a subset, filling the rest with nulls
                 connection.execute(f"INSERT INTO {table} BY NAME {select};")
         elif if_exists == "fail":
-            # Will fail if table exists
-            try:
-                connection.execute(f"CREATE TABLE {table} AS {select};")
-            except duckdb.CatalogException as e:
+            # Will fail if table exists. Asked, and not read off a `CatalogException` of the `CREATE`: `skip` of
+            # `TimeseriesValues.to_target` takes this for "the table is there", which no other catalog error is
+            if _duckdb_table_exists(connection, tablename):
                 msg = f"Table '{tablename}' already exists in the database, aborting write due to if_exists='fail'."
-                raise TargetExistsError(msg) from e
+                raise TargetExistsError(msg)
+            connection.execute(f"CREATE TABLE {table} AS {select};")
         elif if_exists == "skip":
             # Only create if not exists, skip if exists
             if not _duckdb_table_exists(connection, tablename):

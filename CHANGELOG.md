@@ -57,10 +57,13 @@ Types of changes:
   `duckdb://dir/obs.duckdb` dropped `dir`; they write `weather.duckdb` and `dir/obs.duckdb` now. A
   file named `dwd` that a two-slash target made is not read any more: use `duckdb:///dwd`
   (GH-4856)
-- The DuckDB export writes the table name as an identifier: `?table=my-table`, `select`,
-  `we ather` and `1abc` failed with a parser error where SQLite takes them, and the text after a
-  `;` ran as a statement of its own. The table is found by the name DuckDB finds it by, without
-  regard to case, and only in its own schema (GH-4856)
+- **Breaking**: the DuckDB export writes the table name as an identifier: `?table=my-table`,
+  `select`, `we ather` and `1abc` failed with a parser error where SQLite takes them, and the text
+  after a `;` ran as a statement of its own. A dot is part of the name now, as in SQLite:
+  `?table=archive.weather` is the table `"archive.weather"` of the current schema and no longer
+  `weather` of the schema `archive`, which the export then silently stops updating. The table is
+  found by the name DuckDB finds it by, without regard to case, and only in the current schema
+  (GH-4856)
 - `TimeseriesValues.to_target(..., if_exists="skip")` appended every station after the first to
   the table it was to leave alone (OLD, b, c where OLD was to stay). The first station is written
   as `fail` would write it, and the walk ends where the table is there; a table that is not there

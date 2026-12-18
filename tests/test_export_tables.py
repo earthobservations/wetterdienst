@@ -241,3 +241,22 @@ def test_skip_of_a_file_that_is_there_reads_one_station(tmp_path: Path) -> None:
 
     assert filename.read_text() == "kept"
     assert walk.read == ["b"]
+
+
+def test_a_dot_in_the_table_name_is_part_of_the_name_and_no_schema(tmp_path: Path) -> None:
+    """`?table=archive.weather` was `weather` of the schema `archive`: it is one table name, as it is in SQLite."""
+    duckdb = pytest.importorskip("duckdb")
+    database = tmp_path / "t.duckdb"
+    connection = duckdb.connect(str(database))
+    connection.execute("CREATE SCHEMA archive")
+    connection.execute("CREATE TABLE archive.weather (station_id VARCHAR)")
+    connection.close()
+
+    _station("00001").to_target(f"duckdb:///{database}?table=archive.weather", if_exists="replace")
+
+    connection = duckdb.connect(str(database), read_only=True)
+    try:
+        assert connection.execute("SELECT COUNT(*) FROM archive.weather").fetchone() == (0,)
+        assert connection.execute('SELECT station_id FROM main."archive.weather"').fetchall() == [("00001",)]
+    finally:
+        connection.close()

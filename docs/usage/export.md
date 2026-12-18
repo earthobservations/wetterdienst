@@ -130,7 +130,8 @@ file `obs.duckdb` and `duckdb:////var/lib/obs.duckdb` an absolute one; without t
 `duckdb://` is the (relative) file, as it is after `file://`: `duckdb://obs.duckdb` and `duckdb://dir/obs.duckdb` name
 `obs.duckdb` and `dir/obs.duckdb` (they wrote to a file named `dwd` and to `obs.duckdb` before GH-4856). The table is
 `?table=`, any name: it is written as an identifier, so `my-table`, `select` and `we ather` are tables as they are in
-SQLite.
+SQLite, and a dot is part of the name (`?table=archive.weather` is the table `"archive.weather"` of the current schema,
+as in SQLite, and no longer `weather` of the schema `archive`).
 
 A `duckdb://` file that does not exist yet is created in the storage format of DuckDB 1.0 to 1.5, also by DuckDB 2.0,
 so DuckDB 1.5 can read it and append to it. A file that exists keeps the format it has: a database that DuckDB 2.0
