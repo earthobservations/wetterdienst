@@ -7,6 +7,7 @@ import { clearNuxtData, useNuxtApp } from '#imports'
 import { forgetQueryCaches } from '~/composables/useQueryCatalog'
 import QueryPage from '~/pages/query.vue'
 import { QueryEngine } from '~/utils/query-engine'
+import { coverageAnswer, glossaryAnswer } from '../fixtures/coverage'
 import { providersAnswer } from '../fixtures/providers'
 
 // The Query page (GH-4554), with its DuckDB answered by DuckDB-wasm's Node build (the engine of the browser, in its Node build)
@@ -121,9 +122,9 @@ for (const path of ['coverage', 'glossary', 'stations', 'values', 'version', 'pr
       return answer
     }
     if (path === 'coverage')
-      return COVERAGE
+      return coverageAnswer(COVERAGE)
     if (path === 'glossary')
-      return [{ name: 'temperature_air_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Mean air temperature at 2 m height.', aggregation: 'mean' }]
+      return glossaryAnswer([{ name: 'temperature_air_mean_2m', unit_type: 'temperature', unit: 'degree_celsius', unit_symbol: '°C', description: 'Mean air temperature at 2 m height.', aggregation: 'mean' }])
     if (path === 'stations') {
       await stationsGate
       return { stations: STATIONS }
