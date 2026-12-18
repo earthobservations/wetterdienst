@@ -13,6 +13,7 @@ Served as `test_surface_parity.py` serves it: a small DWD network whose index an
 from __future__ import annotations
 
 import dataclasses
+import logging
 from typing import Any
 
 import pytest
@@ -240,11 +241,12 @@ def test_a_statistics_of_a_result_you_hold_tells_its_warnings_too() -> None:
 
 
 def test_the_rows_a_held_result_selects_carry_the_warnings_of_the_selection() -> None:
-    """`selected_rows` records what the choice says (`rows-capped`, `extreme-flagged`) and keeps what was said."""
+    """`selected_rows` records what the choice says (`rows-capped`) and keeps what was said before."""
     held = _request(**WINDOW).filter_by_station_id(["00001", "99999"]).values().all()
-    chosen = held.selected_rows(sort="value", first=1)
+    chosen = held.selected_rows(max_rows=1)
 
-    assert UNKNOWN in _codes(chosen.warnings)
+    assert _codes(chosen.warnings) == [UNKNOWN, "rows-capped"]
+    assert _codes(held.warnings) == [UNKNOWN]
     assert recorded_warnings() == []
 
 
@@ -270,3 +272,21 @@ def test_a_failure_in_a_stream_has_the_code_of_its_problem() -> None:
 
     assert body["code"] == "station-not-found"
     assert body["status"] == 404
+
+
+def test_a_history_collected_in_a_call_tells_what_the_walk_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A warning raised while the histories are read is in the block of `TimeseriesHistory.to_dict`, as in REST."""
+    from wetterdienst.util.response_warnings import warn_response  # noqa: PLC0415
+
+    def collect(self: object, station_id: str, datasets: object) -> Any:  # noqa: ANN401, ARG001
+        warn_response(logging.getLogger(__name__), "file-skipped", "a file was let go")
+        return iter(())
+
+    stations = _request().filter_by_station_id("00001")
+    history = stations.history()
+    monkeypatch.setattr(type(history), "_collect_station_history", collect)
+
+    block = history.to_dict(with_metadata=True)["metadata"]
+
+    assert _codes(block["warnings"]) == ["file-skipped"]
+    assert recorded_warnings() == []

@@ -113,9 +113,9 @@ These may change in a minor or a patch release, with a changelog entry where a c
 - the values: by default a reading is what the provider published **less what the hard plausibility checks reject**.
   `range` (the table of `model/plausibility_ranges.py`), `elevation`, `consistency`, `floor` and `limits` are `hard`
   by default (`stuck`, `source`, `step` and `relations`, and every check of a forecast network but `floor` and
-  `limits`, are `soft`): a value a hard check finds implausible is null, the number the source wrote stays as
-  `rejected:<check>,raw:<number>` in `quality_flags`, and with `drop_nulls=True` (the default, long shape) its row is
-  not returned. `Options(plausibility="soft")` keeps the value, flagged `suspect:<check>` (see
+  `limits`, are `soft`): a value a hard check finds implausible is null (`floor`: set to 0.0), the number the source wrote stays as
+  `rejected:<check>,raw:<number>` in `quality_flags`, and with `drop_nulls=True` (the default, long shape) the row of
+  a null is not returned (that of a `floor` is). `Options(plausibility="soft")` keeps the value, flagged `suspect:<check>` (see
   [Settings](settings.md#options) and [plausibility checks](../data/plausibility.md)). Widening a range of that table,
   because a record or a sensor was missed, is a fix; tightening one changes what a caller gets and follows the rule
   for a correction of data (above). A provider that revises its data revises the answer;
@@ -156,7 +156,7 @@ The frozen surface is the one a script is written against:
   itself (`_df_all`, `_stations_filter`, `_rank`) is private. Its `warnings` (the list of `{"code", "message"}` the
   request told, [Warning codes](warnings.md)) is a field and is not compared; the `metadata` block that
   `with_metadata=True` adds to `to_dict`, `to_json` and `to_ogc_feature_collection` is the block of the REST API,
-  with the frozen members of [the `metadata` block](restapi.md#response-metadata); The `FormattableResult` protocol is frozen with them:
+  with the frozen members of [the `metadata` block](restapi.md#response-metadata). The `FormattableResult` protocol is frozen with them:
   `to_dict`, `to_json` and `to_format`, which each of the five satisfies. The alerts result of `dwd/alerts`
   (`DwdWeatherAlertResult`) satisfies the protocol today but, like the radar result (which does not), is outside the
   frozen results: its methods, its fields and what it writes may change in a minor release, announced in the changelog;

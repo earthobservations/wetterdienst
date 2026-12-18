@@ -73,7 +73,6 @@ from wetterdienst.util.response_warnings import (
     count_response_warning,
     records_warnings,
     warn_response,
-    warnings_of,
 )
 from wetterdienst.util.url import redact_password
 
@@ -789,7 +788,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                 df=df,
                 data_updated_at=newest(self._data_updated),
                 search=search,
-                warnings=warnings_of(self.sr.warnings),
+                warnings=list(self.sr.warnings),
             )
         # the answer of the request may have been given up while the last station was read: what is made of the stations
         # (the rows, the picture) is not made for nobody (GH-4429)

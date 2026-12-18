@@ -22,6 +22,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, is_dataclass, replace
 from enum import Enum
 from functools import wraps
+from itertools import islice
 from typing import TYPE_CHECKING, NotRequired
 
 from typing_extensions import TypedDict
@@ -312,7 +313,7 @@ class _Counted:
 
     def listed(self) -> list[str]:
         """Give the ids of the stations the message names."""
-        return list(self.stations)[:COUNTED_STATIONS_LISTED]
+        return list(islice(self.stations, COUNTED_STATIONS_LISTED))
 
     def _where(self) -> str:
         """Give `, at 01975 Hamburg-Fuhlsbüttel (18), 01048 (3) and 95 more stations`, or nothing without a station.
@@ -324,7 +325,7 @@ class _Counted:
             return ""
         named = [
             f"{station} {name} ({number})" if name and name != station else f"{station} ({number})"
-            for station, (name, number) in list(self.stations.items())[:COUNTED_STATIONS_LISTED]
+            for station, (name, number) in islice(self.stations.items(), COUNTED_STATIONS_LISTED)
         ]
         rest = len(self.stations) - len(named)
         if rest:

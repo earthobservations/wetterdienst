@@ -2498,7 +2498,7 @@ the Python caller (`except WetterdienstError as e: e.code`).
 | `date-out-of-range` | `request-refused` | a date at the edge of what a datetime holds, once converted to the provider's zone |
 | `network-required` | `request-refused` | `coverage` without both `provider` and `network` |
 | `invalid-option` | `request-refused` | a value of an option of the request (`unit_targets`, `limits`, `plausibility`, ...) that is refused |
-| `ndjson-refused` | `request-refused` | `format=ndjson` together with `with_stations` or `sql_values` |
+| `ndjson-refused` | `request-refused` | `format=ndjson` together with `with_stations` |
 | `invalid-row-selection` | `invalid-parameters` | a `filter`, `sort`, `first` or `by` that the request's parameters refuse (a name that is none of them, or is several); `errors` locates it |
 | `no-station-positions` | `invalid-parameters` | a map (`html`, `png`, `jpg`, `svg`, `pdf`) of stations none of which has a position |
 | `not-found` | `not-found` | what the request names does not exist, no finer kind named |

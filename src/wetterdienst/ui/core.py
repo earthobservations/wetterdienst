@@ -3089,9 +3089,9 @@ def get_glossary_compact(
 ) -> str:
     """Look up the canonical parameters as the compact text of the `glossary` tool, as the route writes it (GH-4622).
 
-    It takes the arguments of `get_glossary` and begins a response of its own (`begin_response`, which forgets the
-    warnings recorded for an earlier one), so that the text tells what this call did: an old name of a renamed
-    parameter is the warning `deprecated-parameter` of its header.
+    It takes the arguments of `get_glossary` and begins a response of its own (`fresh_response`, which forgets the
+    warnings recorded for an earlier one and puts them back after), so that the text tells what this call did: an
+    old name of a renamed parameter is the warning `deprecated-parameter` of its header.
     """
     from wetterdienst.util.response_warnings import fresh_response, recorded_warnings  # noqa: PLC0415
 
@@ -3169,7 +3169,7 @@ def get_issues_compact(api: type, request: IssuesRequest, settings: Settings) ->
     The same text as `GET /api/issues?format=compact` and `wetterdienst issues --format=compact`: a header (the terms of
     the provider, the station, the counts, what wetterdienst did and the warnings that came up while the runs were
     listed) and the table `issues`. A warning recorded for an earlier answer of the process is not in it, as the
-    response is begun here (`begin_response`), as `find_stations_by_id` does. The grammar is in
+    response is begun here (`fresh_response`, put back at the end) and not the process's. The grammar is in
     `docs/usage/compact.md`.
 
     Raises:
