@@ -24,11 +24,15 @@ let the others pass.
   too.
 - **An MCP tool's CSV or NDJSON**: no HTTP header either: the codes are in the sentence of the result (`Warnings:`),
   and the notes of a few have a sentence of their own (`Truncated:`, `Forecast:`, `Partial:`).
-- **Python**: a log line at level `WARNING` for most (some are `INFO`, and some drop to `DEBUG` after the first time a process logs them), and `recorded_warnings()` of
-  `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the REST API, the command
-  line and the MCP tools do. The warnings that count something over the request (`missing-value-marker`,
+- **Python**: a log line at level `WARNING` for most (some are `INFO`, and some drop to `DEBUG` after the first time a process logs them), and the
+  `warnings` of the result: a list of `{"code", "message"}`, what the call that made the result told (the stations'
+  warnings are at the front of those of its values), also in the `metadata.warnings` of `to_dict(with_metadata=True)`.
+  `recorded_warnings()` of `wetterdienst.util.response_warnings` gives what was recorded after `begin_response()`, as the
+  REST API, the command line and the MCP tools do, and a result made in such a response says what the response has told
+  by the time its block is written. The warnings that count something over the request (`missing-value-marker`,
   `calm-wind-direction`, `rejected-by-plausibility` and the counted ones of `statistics`) are not logged by the library:
-  they are in `recorded_warnings()` only. The results of `interpolate()` and `summarize()` hold no warnings.
+  they are in `warnings` and `recorded_warnings()` only. The result of a `values().query()` generator carries the
+  warnings of its stations and those of the response it runs in, as it has no call of its own to record.
 - **Command line**: the same log lines on stderr, and a line for each counted warning when the values are in;
   `--quiet` keeps the warnings that qualify an answer.
 

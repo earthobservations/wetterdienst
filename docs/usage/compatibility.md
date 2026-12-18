@@ -153,7 +153,10 @@ The frozen surface is the one a script is written against:
 - **the results**, `StationsResult`, `ValuesResult`, `InterpolatedValuesResult`, `SummarizedValuesResult` and
   `HistoryResult`: their fields, their public methods and the signatures the [guide](python-api.md#results) shows.
   A result is frozen, built by keyword only, compares by what it holds and is unhashable; what the library keeps for
-  itself (`_df_all`, `_stations_filter`, `_rank`) is private. The `FormattableResult` protocol is frozen with them:
+  itself (`_df_all`, `_stations_filter`, `_rank`) is private. Its `warnings` (the list of `{"code", "message"}` the
+  request told, [Warning codes](warnings.md)) is a field and is not compared; the `metadata` block that
+  `with_metadata=True` adds to `to_dict`, `to_json` and `to_ogc_feature_collection` is the block of the REST API,
+  with the frozen members of [the `metadata` block](restapi.md#response-metadata); The `FormattableResult` protocol is frozen with them:
   `to_dict`, `to_json` and `to_format`, which each of the five satisfies. The alerts result of `dwd/alerts`
   (`DwdWeatherAlertResult`) satisfies the protocol today but, like the radar result (which does not), is outside the
   frozen results: its methods, its fields and what it writes may change in a minor release, announced in the changelog;
@@ -241,7 +244,9 @@ Frozen:
 - the **query parameters**: their names, their type, the members of an enum, whether a list is `form` and not
   exploded, which are required, and their defaults and bounds (below);
 - the **statuses** a route answers and the **kind of problem** each is (the table of
-  [Errors](restapi.md#errors)): the `type` of a problem is what a client branches on and a kind keeps its status;
+  [Errors](restapi.md#errors)): the `type` of a problem is what a client branches on and a kind keeps its status. Its
+  `code`, where it has one ([the `code` of a problem](restapi.md#the-code-of-a-problem)), names the kind of the
+  failure within the type and is not renamed or reused; a new `code` is an addition;
 - the **shape of the answers**: the members of the JSON, GeoJSON and NDJSON, their types and which of them are always
   there, in particular the [`metadata` block](restapi.md#response-metadata) of every answer and the members of its
   `provider.license`, `request`, `counts`, `crs` and `warnings`, and the headers the OpenAPI document declares;
