@@ -16,7 +16,7 @@ const TOLERANCE = 3
 async function open(page: import('@playwright/test').Page, baseURL: string, path: string) {
   await mockBackend(page, baseURL)
   await page.goto(path)
-  const button = page.locator('.page-header button[aria-expanded]').first()
+  const button = page.locator('.page-header button[aria-expanded]:not([aria-haspopup])').first()
   await expect(button).toBeVisible({ timeout: 20_000 })
   return { button, panel: page.locator('.page-about') }
 }

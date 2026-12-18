@@ -1750,10 +1750,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} d"
-    },
-    "copyLink": "Link zu dësem Punkt kopéieren",
-    "linkCopied": "Link kopéiert.",
-    "linkNotCopied": "De Link konnt net kopéiert ginn."
+    }
   },
   "queryPage": {
     "title": "Ufro",
@@ -2054,9 +2051,6 @@
       "years": "Gemeinsam Joren"
     },
     "download": "Als CSV eroflueden",
-    "copyLink": "Link kopéieren",
-    "linkCopied": "Link kopéiert",
-    "linkNotCopied": "De Link konnt net kopéiert ginn",
     "openInCompare": "Am Verglach opmaachen",
     "compareWith": "Mat enger anerer Statioun vergläichen",
     "creditNote": "D'Monatswäerter sinn déi vum DWD; d'Zuele gi vu wetterdienst gemaach.",
@@ -2073,5 +2067,19 @@
     "details": "Detailer",
     "placeCloser": "{place}: Statioun {station}, {distance} ewech. Déi méi no Statioun {closer}, {closerDistance} ewech, huet eng ze kuerz Temperaturreih fir {from}–{to}.",
     "placeTooShort": "{place}: Keng Statioun bannent {reach} km, déi nach Wäerter liwwert, huet eng Reih, déi laang genuch ass fir {from}–{to}. Déi nootst, {station}, {distance} ewech, gëtt benotzt; hir Reih ass ze kuerz fir déi meescht Zuelen."
+  },
+  "share": {
+    "button": "Deelen",
+    "copyLink": "Link kopéieren",
+    "shareVia": "Deelen…",
+    "copyImage": "Bildadress kopéieren",
+    "linkCopied": "Link kopéiert",
+    "linkCopiedHint": "Et mécht dës Säit op mat där Auswiel, déi an der Adress steet.",
+    "linkCopiedPosition": "Et mécht dës Säit op mat där Auswiel, déi an der Adress steet, an dem Punkt vun denger Positioun.",
+    "sharingPosition": "De Link huet deng Positioun dran",
+    "imageCopied": "Bildadress kopéiert",
+    "imageCopiedHint": "Benotz se als Quell vun engem Bild, zum Beispill an engem README oder op enger Säit.",
+    "linkNotCopied": "De Link konnt net kopéiert ginn",
+    "imageNotCopied": "D'Bildadress konnt net kopéiert ginn"
   }
 }

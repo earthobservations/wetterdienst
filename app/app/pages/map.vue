@@ -12,7 +12,7 @@ useHead({ title: () => t('mapTool.title') })
 
 <template>
   <div class="frame" :style="phone ? { '--map-head': `${headHeight}px` } : undefined">
-    <PageHeader ref="pageHeader" :title="t('mapTool.title')" :lede="t('mapTool.subtitle')" :about-label="t('mapTool.aboutButton')" compact>
+    <PageHeader ref="pageHeader" share :title="t('mapTool.title')" :lede="t('mapTool.subtitle')" :about-label="t('mapTool.aboutButton')" compact>
       <template #about>
         <ToolAbout tool="map" />
       </template>
