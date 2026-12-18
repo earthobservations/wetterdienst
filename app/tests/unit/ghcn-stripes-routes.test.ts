@@ -51,7 +51,7 @@ function valuesAnswer(query: URLSearchParams) {
     }))
   const unit = (name: string) => name.startsWith('temperature') ? (fahrenheit ? '°F' : '°C') : 'mm'
   return {
-    metadata: { provider: PROVIDER, parameters: names.map(name => ({ name, unit: unit(name) })), warnings: [] },
+    metadata: { provider: PROVIDER, parameters: names.map(name => ({ name, unit: 'unit', unit_symbol: unit(name) })), warnings: [] },
     values: rows,
   }
 }

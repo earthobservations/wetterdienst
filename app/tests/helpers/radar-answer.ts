@@ -64,10 +64,10 @@ export function radarAnswer(options: RadarOptions = {}) {
       warnings: options.warnings ?? [],
       processing_note: 'Processed by wetterdienst.',
     },
-    product: { id: 'rv', name: 'RV composite', step_minutes: 5, unit: 'mm/h' },
+    product: { id: 'rv', name: 'RV composite', step_minutes: 5, unit: 'millimeter_per_hour', unit_symbol: 'mm/h' },
     run,
     image: { crs: 'EPSG:3857', bounds: RADAR_BOUNDS, width: 1200, height: 1169, media_type: 'image/png' },
-    legend: { unit: 'mm/h', transparent_below: 0.1, classes: RADAR_CLASSES },
+    legend: { unit: 'millimeter_per_hour', unit_symbol: 'mm/h', transparent_below: 0.1, classes: RADAR_CLASSES },
     frames,
   }
 }

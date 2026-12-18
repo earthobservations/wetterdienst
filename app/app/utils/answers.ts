@@ -10,7 +10,7 @@ import { CANONICAL_UNITS, differenceIn, fromCanonical, toCanonical } from './uni
 // carry an answer, the function says so (null) rather than make one up.
 //
 // The numbers come in the units the app settings choose and are written in them (GH-3980): each function takes the unit
-// the answer reports its readings in (`metadata.parameters[].unit`) and says it in the answer's `unit`. What a number is
+// the answer reports its readings in (`metadata.parameters[].unit_symbol`) and says it in the answer's `unit`. What a number is
 // compared with (a millimetre of rain, half a degree, Beaufort 9) is judged in the canonical unit of its quantity, so
 // that the verdict is the same in every unit.
 

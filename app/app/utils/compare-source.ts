@@ -70,7 +70,7 @@ export function recordsOfAnswer(answer: StatisticsResponse, asked: readonly stri
     side[measure.id] = monthValuesOfGroups(series.groups ?? [])
     months.set(series.station_id, side)
     names.set(series.station_id, series.name ?? null)
-    units[measure.id] = series.unit
+    units[measure.id] = series.unit_symbol
   }
   const warnings = answer.metadata?.warnings ?? []
   const partial = warnings.some(warning => warning.code === TIMEOUT_PARTIAL)
