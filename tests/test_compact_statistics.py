@@ -131,7 +131,7 @@ def test_a_series_with_a_null_mean_and_the_unit_in_the_column_line_comes_back() 
     assert read["rows"] == 4
     assert read["selection"] == {"filter": "by_station_id", "count": 2}
     assert read["parameters"] == ["daily/climate_summary/temperature_air_mean_2m"]
-    assert "station_id,year,mean(degree_celsius),max(degree_celsius),max_at,count,searched,expected,complete" in text
+    assert "station_id,year,mean(°C),max(°C),max_at,count,searched,expected,complete" in text
     # a null is an empty cell, and `complete` is not lifted where it differs
     assert "00001,2025,,33,2025-08-13,300,334,365,false\n" in text
 
@@ -149,7 +149,7 @@ def test_the_text_has_what_the_grammar_says_of_it() -> None:
 
 
 def test_a_unit_that_differs_for_an_aggregate_is_in_its_column_line_and_in_the_series() -> None:
-    """The `units` of the JSON (a sum of temperatures in degree days): the column line's label, the series' cell."""
+    """The `units` of the JSON (a sum in degree days): the column line has the symbol, the series' cell the name."""
     series = [
         _series(
             units={"sum": "degree_celsius_day"},
@@ -161,7 +161,7 @@ def test_a_unit_that_differs_for_an_aggregate_is_in_its_column_line_and_in_the_s
 
     text, read = _round_trip(series, aggregate=["sum", "count"])
 
-    assert "year,sum(degree_celsius_day),count" in text
+    assert "year,sum(°Cd),count" in text
     assert read["series"] == series
     assert read["series"][0]["units"] == {"sum": "degree_celsius_day"}
     assert read["series"][0]["unit_symbols"] == {"sum": "°Cd"}
@@ -250,7 +250,7 @@ def test_groups_of_two_parameters_are_two_tables_and_every_name_is_whole() -> No
         "groups daily/climate_summary/temperature_air_mean_2m",
         "groups daily/climate_summary/wind_gust_max",
     ]
-    assert "max(meter_per_second)" in text
+    assert "max(m/s)" in text
     assert read["series"] == series
 
 
@@ -300,7 +300,7 @@ def test_a_value_every_row_shares_is_said_once_but_an_aggregate_never_is() -> No
 
     table = parse(text).table("groups ")
     assert dict(table.attributes) == {"station_id": "00001", "expected": "3", "complete": "true"}
-    assert {"mean(degree_celsius)", "max(degree_celsius)", "count", "searched", "year"} <= set(table.columns)
+    assert {"mean(°C)", "max(°C)", "count", "searched", "year"} <= set(table.columns)
     assert read["series"] == series
 
 

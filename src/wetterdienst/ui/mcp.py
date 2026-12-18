@@ -1387,7 +1387,7 @@ Count, average, add up or find the extremes of each station's values per year, m
 
 Compact text (in the JSON the groups are `series[].groups`): a table \
 `groups <resolution>/<dataset>/<parameter>`, a row per group with its `station_id`; then `series` (name, unit, \
-span searched) and `over_groups`. A column `mean(unit)` is the aggregate `mean` (`sort=-mean`). A \
+span searched) and `over_groups`. A column `mean(°C)` is the aggregate `mean` in its unit (`sort=-mean`). A \
 `# column: value` line is what every row has, not a filter.
 
 Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0. A group says \

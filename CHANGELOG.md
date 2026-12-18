@@ -40,11 +40,11 @@ Types of changes:
 ### Changed
 
 - **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
-  `glossary` gives it) in every answer and format, with `unit_symbol` (`°C`) beside it: in
-  `metadata.parameters` of `with_metadata`, in the series of `statistics` (a degree-day sum has
-  `units` and `unit_symbols` by aggregate), in the radar's `product` and `legend`, and in the
-  column lines of the compact text (`mean(degree_celsius)`). `quantity` of `metadata.parameters`
-  is `unit_type`. Show `unit_symbol` where you showed `unit`, and read `unit_type` for `quantity`;
+  `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
+  `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series
+  of `statistics` (a degree-day sum has `units` and `unit_symbols` by aggregate) and in the radar's
+  `product` and `legend`. The column headings of the compact text keep the symbol
+  (`mean(°C)`). `quantity` of `metadata.parameters` is `unit_type`. Show `unit_symbol` where you showed `unit`, and read `unit_type` for `quantity`;
   the symbols of a Kelvin or Fahrenheit degree-day sum are `Kd` and `°Fd` (GH-4893)
 - **Breaking**: every timestamp member of the OpenAPI document has `format: date-time`, and the
   stamps of `statistics` (`first_timestamp`, `last_timestamp`, `min_at`, `max_at`, `earliest_at`,

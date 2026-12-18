@@ -202,14 +202,14 @@ def test_the_text_says_what_the_json_does_in_its_header() -> None:
 
 
 def test_the_units_are_in_the_column_lines_and_a_sum_of_temperatures_is_in_degree_days() -> None:
-    """`mean(degree_celsius)`, `sum(degree_celsius_day)`; a count has none (GH-4893).
+    """`mean(°C)`, `sum(°Cd)`; a count has none (GH-4893).
 
-    The series table says them too, for a table that has no row, with their symbols.
+    The series table says them too, for a table that has no row, by name and with their symbols.
     """
     text = _rest(aggregate="mean,sum,count", by="year", max_missing=30).text
     table = parse(text).table("groups ")
 
-    assert table.columns[:5] == ["station_id", "year", "mean(degree_celsius)", "sum(degree_celsius_day)", "count"]
+    assert table.columns[:5] == ["station_id", "year", "mean(°C)", "sum(°Cd)", "count"]
     series = statistics(parse(text))["series"]
     assert {(s["unit"], s["unit_symbol"]) for s in series} == {("degree_celsius", "°C")}
     assert {json.dumps(s["units"]) for s in series} == {'{"sum": "degree_celsius_day"}'}
@@ -224,7 +224,7 @@ def test_a_group_that_is_not_complete_has_an_empty_mean_and_says_it_is_not() -> 
 
     rows = [dict(zip(table.columns, row, strict=True)) for row in table.rows]
     assert rows
-    assert {row["mean(degree_celsius)"] for row in rows} == {None}
+    assert {row["mean(°C)"] for row in rows} == {None}
     assert {dict(table.attributes).get("complete") or row.get("complete") for row in rows} == {"false"}
     assert any(key.startswith("warning incomplete-groups") for key, _ in parsed.header)
     _same(_rest("json", aggregate="mean,count", by="year").json(), text)

@@ -800,20 +800,20 @@ def _sort_hints(aggregates: Sequence[str]) -> dict[str, str]:
 class SeriesMeta:
     """What a statistic needs to know of a parameter: the unit it comes back in, its quantity and its statistic.
 
-    `unit` is the symbol of the unit (`°C`, which a message to a person writes) and `unit_name` its name
-    (`degree_celsius`, which the answer's `unit` is, GH-4893).
+    `unit` is the name of the unit (`degree_celsius`) and `unit_symbol` its symbol (`°C`, which a message to a person
+    writes), as the answer has them (GH-4893).
     """
 
     name: str
     unit: str
+    unit_symbol: str
     unit_type: str
     aggregation: str | None
-    unit_name: str
 
     @classmethod
     def of(cls, parameter: ParameterModel, unit: Unit) -> SeriesMeta:
         """Read the quantity and the aggregation of a parameter from its own metadata."""
-        return cls(parameter.name, unit.symbol, parameter.unit_type, parameter.effective_aggregation, unit.name)
+        return cls(parameter.name, unit.name, unit.symbol, parameter.unit_type, parameter.effective_aggregation)
 
     @classmethod
     def of_canonical(cls, name: str, unit: Unit) -> SeriesMeta:
@@ -821,12 +821,12 @@ class SeriesMeta:
         from wetterdienst.metadata.parameter_table import PARAMETERS  # noqa: PLC0415
 
         canonical = PARAMETERS[name]
-        return cls(name, unit.symbol, canonical.unit_type, canonical.aggregation, unit.name)
+        return cls(name, unit.name, unit.symbol, canonical.unit_type, canonical.aggregation)
 
     @property
     def unit_of(self) -> Unit:
         """Give the unit the values come back in, with its name and its symbol."""
-        return Unit(self.unit_name, self.unit)
+        return Unit(self.unit, self.unit_symbol)
 
 
 def _refusal_of(aggregate: str, meta: SeriesMeta, resolution: str) -> tuple[str | None, Unit | None]:
@@ -1592,7 +1592,7 @@ class StatisticsRun:
             key = (parameter.dataset.resolution.name, parameter.dataset.name.lower(), name)
             meta = SeriesMeta.of(parameter, unit_of(parameter))
             parameters.setdefault(key, meta)
-            units.setdefault(meta.unit, parameter.name)
+            units.setdefault(meta.unit_symbol, parameter.name)
             # what a parameter cannot do with the options is told before any download, not at a station with rows
             refuse_for(plan, meta, parameter.dataset.resolution.name)
         if plan.value_conditions and len(units) > 1:

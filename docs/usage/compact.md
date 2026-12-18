@@ -40,7 +40,7 @@ station_id,name,latitude,longitude,elevation_m,region,wmo_id
 
 ## values daily/climate_summary station=01975
 # flags: 1 (periods that differ are listed after the table)
-timestamp,cloud_cover_total_mean(percent),humidity_relative_mean(percent),precipitation_amount(millimeter),precipitation_form(dimensionless),pressure_air_site_mean(hectopascal),pressure_vapor_mean(hectopascal),snow_depth(centimeter),sunshine_duration(hour),temperature_air_max_2m(degree_celsius),temperature_air_mean_2m(degree_celsius),temperature_air_min_0_05m(degree_celsius),temperature_air_min_2m(degree_celsius),wind_gust_max(meter_per_second),wind_speed_mean(meter_per_second)
+timestamp,cloud_cover_total_mean(%),humidity_relative_mean(%),precipitation_amount(mm),precipitation_form(-),pressure_air_site_mean(hPa),pressure_vapor_mean(hPa),snow_depth(cm),sunshine_duration(h),temperature_air_max_2m(°C),temperature_air_mean_2m(°C),temperature_air_min_0_05m(°C),temperature_air_min_2m(°C),wind_gust_max(m/s),wind_speed_mean(m/s)
 2026-10-22,60,83,0,6,1009.1,10.2,0,5.667,13.1,10,4.5,6.8,12.5,5.3
 2026-10-23,83.75,91.5,3.6,6,1004.71,10.6,0,0,11.8,9,2.6,5.5,12.7,5.1
 2026-10-24,95,84.83,11.8,6,1001.43,10.4,0,0,11.5,9.8,7.2,8.3,16.6,7.6
@@ -62,8 +62,8 @@ wind_gust_max,2026-10-25,2026-10-27,"1,raw:-999"
 
 The answer says in its first lines whose data it is, under which licence and with which credit line (as the
 `metadata` block of the JSON does, and the headers of the other formats); the table says what each reading is, in the
-unit of its column, which is the unit's name (`degree_celsius`), as the JSON's `unit` is and as `unit_targets` takes it; the symbol
-(`°C`) is the `unit_symbol` column of the `parameters` table of `with_metadata` and of `glossary`. A blank line ends a block; the last line says how many readings the answer holds, so that a reader
+unit of its column, which is the unit's symbol (`°C`), as before; the unit's name (`degree_celsius`, which the JSON's `unit` is and
+`unit_targets` takes) is the `unit` column of the `parameters` table of `with_metadata`, with the `unit_symbol` beside it, and of `glossary`. A blank line ends a block; the last line says how many readings the answer holds, so that a reader
 that stopped early knows it.
 
 ## The grammar
@@ -219,7 +219,7 @@ station_id,name,latitude,longitude,elevation_m,region,distance_km
 
 ## values daily/climate_summary point=edf27153
 # basis: 3.1@01048 (periods that differ are listed after the table)
-timestamp,temperature_air_mean_2m(degree_celsius)
+timestamp,temperature_air_mean_2m(°C)
 2026-10-01,8.4
 2026-10-02,8.3
 ...
@@ -233,7 +233,7 @@ all,2026-10-24,2026-10-24,14.6@01050
 
 ## values daily/precipitation_more point=edf27153
 # basis: 3.1@01048 (periods that differ are listed after the table)
-timestamp,precipitation_amount(millimeter)
+timestamp,precipitation_amount(mm)
 2026-10-01,0
 ...
 
@@ -595,7 +595,7 @@ own.
 ## groups daily/climate_summary/temperature_air_min_2m
 # expected: 365
 # complete: true
-station_id,year,max(degree_celsius),max_at,mean(degree_celsius),searched
+station_id,year,max(°C),max_at,mean(°C),searched
 00001,2018,20,2018-04-09,4.976261,337
 00001,2019,20,2019-02-08,5.02819,337
 00002,2018,20,2018-02-10,5.133531,337
@@ -641,8 +641,8 @@ answer: the series in the order of the stations, each series' groups in the orde
 The heading is the parameter as `parameters` takes it. The columns are those of a group of the JSON: `station_id` in
 front, `rank` (`per=none`) and the columns of `by` (`year`, `month`, `day`, `hour`), each aggregate in the order asked
 for (a `min`, `max`, `earliest` or `latest` followed by its date, `min_at`), then `searched`, `expected` and `complete`
-(`true` or `false`). **The unit of an aggregate is in its column line**: `mean(degree_celsius)`, `max(meter_per_second)`, a sum of temperatures in
-degree days (`sum(degree_celsius_day)`, the JSON's `units`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
+(`true` or `false`). **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in
+degree days (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
 of a group that is not `complete` are empty (the completeness rules are those of [Statistics](restapi.md#statistics): a
 gap, a year the window cuts or that is not over, `max_missing`), whereas its `min`, `max` and `count` are there. `station_id`, the
 columns of `by`, `expected` and `complete` that are the same in every row of a table of two or more are said once as an

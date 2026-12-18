@@ -351,7 +351,7 @@ def test_rule_5_a_series_whose_completeness_is_not_known_is_computed_and_told() 
         {"timestamp": [at(2020, 1, day) for day in range(1, 11)], "value": [float(day) for day in range(1, 11)]},
         schema_overrides={"timestamp": pl.Datetime("us", "UTC")},
     )
-    meta = SeriesMeta("temperature_air_2m", "°C", "temperature", None, "degree_celsius")
+    meta = SeriesMeta("temperature_air_2m", "degree_celsius", "°C", "temperature", None)
     series = group_statistics._SeriesIn("A", "hourly", "x", "temperature_air_2m", meta, frame, forecast=True)  # noqa: SLF001
     report = {
         "name": None,
@@ -424,7 +424,7 @@ def test_every_canonical_parameter_is_judged_and_the_judgement_follows_its_own_m
     """All of them are judged (none raises other than a refusal); count, earliest and latest are allowed for each."""
     refused = {"mean": 0, "sum": 0, "min": 0}
     for name, parameter in PARAMETERS.items():
-        meta = SeriesMeta(name, "u", parameter.unit_type, parameter.aggregation, "unit")
+        meta = SeriesMeta(name, "unit", "u", parameter.unit_type, parameter.aggregation)
         for resolution in ("daily", "monthly"):
             for aggregate in ("count", "earliest", "latest", "min", "max", "mean", "sum"):
                 try:

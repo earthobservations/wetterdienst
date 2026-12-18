@@ -12,7 +12,7 @@ ignores a key of the header and a column of a table it does not know. A renamed 
                                                     a blank line ends a block
     ## values hourly/temperature_air station=01975  a table: its heading,
     # flags: 1 (all rows)                           its attributes (`# key: value`),
-    timestamp,temperature_air_2m(degree_celsius)    its column line,
+    timestamp,temperature_air_2m(°C)                its column line,
     2026-11-10T00:00Z,4.7                           and a line for each row
                                                     ...
     # end rows=24                                   the last line: how many rows the answer holds
@@ -293,12 +293,12 @@ def stations_table(stations: Iterable[Mapping[str, Any]], *, distance: bool = Fa
 
 
 def _units_of(parameters: Iterable[Mapping[str, Any]]) -> dict[tuple[str, str, str], str]:
-    """Map (resolution, dataset, parameter) to the unit of its values, by the name and by the name the source gives."""
+    """Map (resolution, dataset, parameter) to the unit symbol of its values, by the name and by the source's own."""
     units: dict[tuple[str, str, str], str] = {}
     for parameter in parameters:
         for name in (parameter["name"], parameter.get("name_original")):
             if name:
-                units[(parameter["resolution"], parameter["dataset"], name)] = parameter["unit"]
+                units[(parameter["resolution"], parameter["dataset"], name)] = parameter["unit_symbol"]
     return units
 
 
@@ -864,7 +864,7 @@ def values_document(
             `quality_flags`), in the order of the answer.
         stations: The stations the values come from, a row each (as the `stations` of the JSON answer has them).
         parameters: The parameters of the answer with their unit (`name`, `name_original`, `resolution`, `dataset`,
-            `unit`), which the column lines carry.
+            `unit_symbol`), which the column lines carry.
         settings: What the values were read with, written as header lines (`with_metadata`).
         tool: The tool the answer is of, in the first line.
 
@@ -1652,7 +1652,7 @@ def _over_groups_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
 
 
 def _group_label(key: str, unit: str | None, units: Mapping[str, str]) -> str:
-    """Write the column line of a group's field: an aggregate with the unit, `mean(degree_celsius)`, any other as is.
+    """Write the column line of a group's field: an aggregate with its unit symbol, `mean(°C)`, any other as is.
 
     A `count` has no unit; the unit of a `sum` of temperatures is the degree days of `units`. The name is the text
     before the first bracket, which is where the unit begins.
@@ -1686,7 +1686,7 @@ def _groups_table(members: Sequence[Mapping[str, Any]]) -> Table | None:
         if key.endswith("_at"):
             cells[key] = [_search_stamp(group.get(key), resolution) for _, group in rows]
     shown, attributes = _lifted(["station_id", *keys], cells, len(rows), _GROUPS_LIFTED)
-    unit, units = members[0].get("unit"), members[0].get("units") or {}
+    unit, units = members[0].get("unit_symbol"), members[0].get("unit_symbols") or {}
     heading = f"groups {_parameter_path(members[0])}"
     columns = [key if key == "station_id" else _group_label(key, unit, units) for key in shown]
     return Table(heading, columns, [[cells[key][i] for key in shown] for i in range(len(rows))], attributes)

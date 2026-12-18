@@ -124,8 +124,8 @@ def test_the_text_holds_the_readings_and_flags_of_the_json_and_the_stations() ->
     table = parsed.table("values daily/climate_summary station=00001")
     assert table.columns == [
         "timestamp",
-        "temperature_air_max_2m(degree_celsius)",
-        "temperature_air_min_2m(degree_celsius)",
+        "temperature_air_max_2m(°C)",
+        "temperature_air_min_2m(°C)",
     ]
     # the stub has gaps: 19 of the 20 days have a reading of the maximum, and so a row
     assert len(table.rows) == 19
@@ -615,5 +615,5 @@ def test_the_gust_column_has_nulls_where_the_source_has_none() -> None:
 
     parsed = _held_to_json(text, **params)
     table = parsed.table("values daily/climate_summary station=00001")
-    gust = table.columns.index("wind_gust_max(meter_per_second)")
+    gust = table.columns.index("wind_gust_max(m/s)")
     assert any(row[gust] is None for row in table.rows)

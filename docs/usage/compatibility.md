@@ -230,7 +230,7 @@ Frozen:
   to the resolution of its table, which is why it is not frozen. The frames of `radar` are an exception to the
   microseconds: the second, with `Z`, which is a valid `date-time` as well;
 - the **unit** of a parameter: its `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it) and
-  `unit_symbol` its symbol (`°C`) in every answer and format that names one, as `glossary` has them; `unit_type` is
+  `unit_symbol` its symbol (`°C`) in every answer that names one, as `glossary` has them (the column headings of the compact text keep the symbol); `unit_type` is
   the quantity (`temperature`). A degree-day sum of `statistics` has its own `units` and `unit_symbols`, by aggregate;
 - the **unknown member**: a client must ignore the members of an answer it does not know. The answer schemas of the
   OpenAPI document and of the MCP tools are open (no `additionalProperties: false`), because a member is added in a
