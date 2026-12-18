@@ -1750,10 +1750,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} j"
-    },
-    "copyLink": "Copier le lien vers ce point",
-    "linkCopied": "Lien copié.",
-    "linkNotCopied": "Le lien n'a pas pu être copié."
+    }
   },
   "queryPage": {
     "title": "Requête",
@@ -2054,9 +2051,6 @@
       "years": "Années communes"
     },
     "download": "Télécharger en CSV",
-    "copyLink": "Copier le lien",
-    "linkCopied": "Lien copié",
-    "linkNotCopied": "Le lien n'a pas pu être copié",
     "openInCompare": "Ouvrir dans la comparaison",
     "compareWith": "Comparer avec une autre station",
     "creditNote": "Les valeurs mensuelles sont celles du DWD ; les chiffres sont établis par wetterdienst.",
@@ -2104,5 +2098,19 @@
     "citeRetrievedWith": "{date}, avec wetterdienst {version}",
     "citeLicence": "Licence",
     "citeKostra": "KOSTRA-DWD {version} : précipitations de dimensionnement en un point"
+  },
+  "share": {
+    "button": "Partager",
+    "copyLink": "Copier le lien",
+    "shareVia": "Partager…",
+    "copyImage": "Copier l'adresse de l'image",
+    "linkCopied": "Lien copié",
+    "linkCopiedHint": "Il ouvre cette page avec les choix que contient l'adresse.",
+    "linkCopiedPosition": "Il ouvre cette page avec les choix que contient l'adresse et le point de ta position.",
+    "sharingPosition": "Le lien contient ta position",
+    "imageCopied": "Adresse de l'image copiée",
+    "imageCopiedHint": "Utilise-la comme source d'une image dans un README, un wiki ou une page.",
+    "linkNotCopied": "Le lien n'a pas pu être copié",
+    "imageNotCopied": "L'adresse de l'image n'a pas pu être copiée"
   }
 }

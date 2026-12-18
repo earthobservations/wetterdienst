@@ -210,6 +210,18 @@ const fetchMirrorNote = ref('')
 // (GH-3980). A unit changed in the settings fetches this again, so that no selection the user has not confirmed is drawn
 interface ShownStripes { station: string, startYear: number | null, endYear: number | null }
 let shown: ShownStripes | null = null
+// the same, as a state the Share control reads: the stripes on the screen are the form's only while the station and the years are those they were fetched for
+const shownState = ref<ShownStripes | null>(null)
+// the Share control offers the address of the stripes' picture (`/stripes.svg`, GH-4786) once there are stripes on the screen: for a station that is chosen and not drawn (or has no record
+// the stripes can be made of) it would answer an error picture
+provideShareAddition({
+  imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) && shownState.value !== null
+    && selectedStation.value?.station_id === shownState.value.station
+    // and the address says the same (the tool reads it once: a step back in the history, or a link to the page itself, changes the address and not the stripes)
+    && route.query.station?.toString() === shownState.value.station && (route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature') === kind.value
+    && stripesYearFromQuery(route.query.start_year) === shownState.value.startYear && stripesYearFromQuery(route.query.end_year) === shownState.value.endYear
+    && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null),
+})
 // the unit changed while a fetch was under way: fetched again once it ends
 let refetchShownAfter = false
 
@@ -262,6 +274,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
     lastFetchedData.value = response
     lastUnitTargets.value = fetchedUnits
     shown = asked
+    shownState.value = asked
   }
   catch (error) {
     if (started !== fetchesStarted)
@@ -341,6 +354,7 @@ function clearStripes() {
   hasPlot.value = false
   lastFetchedData.value = null
   shown = null
+  shownState.value = null
   refetchShownAfter = false
   // a fetch still under way shows nothing, and its failure is not told
   fetchesStarted++

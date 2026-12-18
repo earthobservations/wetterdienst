@@ -1750,10 +1750,7 @@
       "minutes": "{n} min",
       "hours": "{n} h",
       "days": "{n} d"
-    },
-    "copyLink": "Copy link to this point",
-    "linkCopied": "Link copied.",
-    "linkNotCopied": "The link could not be copied."
+    }
   },
   "queryPage": {
     "title": "Query",
@@ -2047,9 +2044,6 @@
       "years": "Shared years"
     },
     "download": "Download as CSV",
-    "copyLink": "Copy link",
-    "linkCopied": "Link copied",
-    "linkNotCopied": "The link could not be copied",
     "openInCompare": "Open in Compare",
     "compareWith": "Compare with another station",
     "creditNote": "The monthly values are DWD's own; the figures are made by wetterdienst.",
@@ -2104,5 +2098,19 @@
     "citeRetrievedWith": "{date}, with wetterdienst {version}",
     "citeLicence": "Licence",
     "citeKostra": "KOSTRA-DWD {version}: design rainfall at a point"
+  },
+  "share": {
+    "button": "Share",
+    "copyLink": "Copy link",
+    "shareVia": "Share…",
+    "copyImage": "Copy image address",
+    "linkCopied": "Link copied",
+    "linkCopiedHint": "It opens this page with the choices the address holds.",
+    "linkCopiedPosition": "It opens this page with the choices the address holds and the point of your position.",
+    "sharingPosition": "The link holds your position",
+    "imageCopied": "Image address copied",
+    "imageCopiedHint": "Use it as the source of an image in a README, a wiki or a page.",
+    "linkNotCopied": "The link could not be copied",
+    "imageNotCopied": "The image address could not be copied"
   }
 }
