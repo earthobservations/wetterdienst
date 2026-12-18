@@ -338,6 +338,16 @@ const COGNATE = 'the ordinary word in that language is spelled the same'
 interface Same { en?: string[], de?: string[], why: string }
 
 const UI_SAME: Record<string, Same> = {
+  'getData.citeAsText': { en: ['cs', 'de', 'de-hh', 'lb'], why: 'the plain word Text, the same in these languages' },
+  'getData.citeBibtex': { en: ['cs', 'da', 'de', 'de-hh', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: NAME },
+  'getData.citeDataset': { en: ['it', 'nl'], why: COGNATE },
+  'getData.citeLicence': { en: ['cs', 'fr'], why: COGNATE },
+  'getData.citePoint': { en: ['fr'], de: ['da', 'pl'], why: COGNATE },
+  'getData.citeStations': { en: ['fr', 'nl'], why: COGNATE },
+  'getData.tabCli': { en: ['cs', 'da', 'de', 'de-hh', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: NAME },
+  'getData.tabCurl': { en: ['cs', 'da', 'de', 'de-hh', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: NAME },
+  'getData.tabLink': { en: ['da', 'de', 'de-hh', 'it', 'lb', 'nl', 'pl'], why: COGNATE },
+  'getData.tabPython': { en: ['cs', 'da', 'de', 'de-hh', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: NAME },
   'toolAbout.commons': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: `the name of a site, Wikimedia Commons (${NAME})` },
   'queryPage.longLabel': { en: ['cs', 'da', 'de-hh', 'de', 'es', 'fr', 'it', 'lb', 'nl', 'pl'], why: 'the suffix `.long` of a table\'s name, which is SQL and no word' },
   'queryPage.chart.types.scatter': { en: ['fr'], why: COGNATE },

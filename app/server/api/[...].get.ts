@@ -46,7 +46,10 @@ function htmlForData(response: Response, query: QueryObject): boolean {
 export default defineEventHandler(async (event): Promise<unknown> => {
   const apiBase = useApiBase()
   const fullPath = event.path.replace(/^\/api/, '') || '/'
-  const path = fullPath.split('?')[0]
+  // a base that ends in `/v1` (`NUXT_API_BASE=https://backend/api/v1`) has the version in it: the stable address `/api/v1/values` that the app writes into a link
+  // (GH-4801) is its `/values`, not `/v1/values` below it
+  const versioned = new URL(apiBase).pathname.replace(/\/$/, '').endsWith('/v1')
+  const path = (versioned ? fullPath.replace(/^\/v1(?=[/?]|$)/, '') || '/' : fullPath).split('?')[0]
   const query = getQuery(event) as QueryObject
 
   const params = buildSearchParams(query)
