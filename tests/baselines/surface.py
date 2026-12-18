@@ -53,8 +53,8 @@ def _requests_by_keyword() -> dict[str, str]:
         for name, kind, _ in _parameters(signature):
             if kind == "POSITIONAL_OR_KEYWORD":
                 approved[f"{where}: parameter {name} {_KEYWORD_ONLY}"] = (
-                    f"{_GH_4896}`kw_only=True` on every request: a provider adds fields after the shared ones, which a "
-                    "positional order could not grow past 1.0; no call in the docs, the examples or the tests passed one"
+                    f"{_GH_4896}`kw_only=True` on every request: a provider adds fields after the shared ones, which "
+                    "a positional order could not grow past 1.0; no call in the docs, examples or tests passed one"
                 )
     return approved
 
