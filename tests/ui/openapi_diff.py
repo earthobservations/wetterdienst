@@ -126,8 +126,6 @@ ACCEPTED_BREAKS: dict[str, str] = {
     "GET /api/v1/statistics 200 application/json.metadata.search.window.start: format changed from none to date-time": _DATE_TIME,
     "GET /api/v1/statistics 200 application/json.series[].first_timestamp: format changed from none to date-time": _DATE_TIME,
     "GET /api/v1/statistics 200 application/json.series[].last_timestamp: format changed from none to date-time": _DATE_TIME,
-    'GET /api/v1/coverage 200 application/json{}.datasets{}.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
-    'GET /api/v1/glossary 200 application/json[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
     'GET /api/v1/history 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
     'GET /api/v1/issues 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
     'GET /api/v1/kostra 200 application/json.metadata.parameters[].aggregation: the closed enum gained the members "median", "quantile", "std"': _AGGREGATION_MEMBERS,
