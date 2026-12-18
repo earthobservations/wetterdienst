@@ -1845,8 +1845,7 @@ class StatisticsResult:
     capped: tuple[int, int] | None = None
     data_updated_at: dt.datetime | None = None
     warnings_made: bool = field(default=False, repr=False)
-    #: what the response this result was made in said of it, those of its stations first: the same as the `warnings` of
-    #: a REST answer's `metadata` block for the same request (GH-4895)
+    #: what the call that made this result said, those of its stations first, as `ValuesResult.warnings` (GH-4895)
     warnings: list[ResponseWarning] = field(default_factory=list, repr=False)
 
     def head(self, groups: int, *, drop_empty: bool = False) -> StatisticsResult:

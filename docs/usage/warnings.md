@@ -31,11 +31,13 @@ let the others pass.
   REST API, the command line and the MCP tools do, and a result made in such a response says what the response has told
   by the time its block is written (the block of `to_dict(with_metadata=True)` has the response's record, as a REST
   answer's `metadata.warnings` do). The `warnings` field of a result stays those of the call that made it, also after
-  `begin_response()`: two results made in one response each carry only their own, and `recorded_warnings()` has them
-  all. The warnings that count something over the request (`missing-value-marker`,
+  `begin_response()`: two results made in one response each carry only their own, also where the second tells what
+  the first told, and `recorded_warnings()` has them all. What is told while a request object is built
+  (`period-not-published`, `deprecated-parameter`) is in `recorded_warnings()` and the block, not in a result's
+  `warnings`. The warnings that count something over the request (`missing-value-marker`,
   `calm-wind-direction`, `rejected-by-plausibility` and the counted ones of `statistics`) are not logged by the library:
   they are in `warnings` and `recorded_warnings()` only. The result of a `values().query()` generator carries the
-  warnings of its stations and those of the response it runs in, as it has no call of its own to record.
+  warnings of its stations (the walk's own are in the `all()` result and, in a response, in the block).
 - **Command line**: the same log lines on stderr, and a line for each counted warning when the values are in;
   `--quiet` keeps the warnings that qualify an answer.
 

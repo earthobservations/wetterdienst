@@ -124,6 +124,26 @@ def test_two_results_of_one_response_each_carry_only_their_own_warnings() -> Non
     assert _codes(recorded_warnings()) == [UNKNOWN, UNKNOWN]
 
 
+def test_a_warning_the_response_has_told_before_is_told_again_by_the_call_that_tells_it() -> None:
+    """The response has each warning once; a result carries what its own call told, repeated or not."""
+    begin_response()
+    first = _request().filter_by_station_id("99999")
+    again = _request().filter_by_station_id("99999")
+
+    assert _codes(first.warnings) == _codes(again.warnings) == [UNKNOWN]
+    assert _codes(recorded_warnings()) == [UNKNOWN]
+
+
+def test_a_seed_is_not_told_twice_by_a_call_that_tells_it_again() -> None:
+    """The warnings of the stations come first in the values, and a call that says one of them again adds none."""
+    stations = _request(**WINDOW).filter_by_station_id(["00001", "99999"])
+    begin_response()
+    values = stations.values().all()
+
+    assert _codes(values.warnings) == [UNKNOWN]
+    assert _codes(stations.values().all().warnings) == [UNKNOWN]
+
+
 def test_the_values_of_a_response_carry_the_stations_and_their_own_walk_only() -> None:
     """The warnings of values are those of the stations they were read for and of their walk, not of an earlier call."""
     begin_response()
@@ -133,6 +153,19 @@ def test_the_values_of_a_response_carry_the_stations_and_their_own_walk_only() -
     assert _codes(values.warnings) == [UNKNOWN]
     assert "99999" in values.warnings[0]["message"]
     assert "99998" not in values.warnings[0]["message"]
+
+
+def test_a_count_is_told_in_the_message_of_the_call_that_made_it() -> None:
+    """A counted warning's message is built for one call (`gaps-allowed`): a later call does not get the first's."""
+    begin_response()
+    with response_warnings.recording() as first:
+        count_response_warning("gaps-allowed", 3, "{count} groups, max_missing 1")
+    with response_warnings.recording() as second:
+        count_response_warning("gaps-allowed", 2, "{count} groups, max_missing 5")
+
+    assert [w["message"] for w in first.warnings()] == ["3 groups, max_missing 1"]
+    assert [w["message"] for w in second.warnings()] == ["2 groups, max_missing 5"]
+    assert [w["message"] for w in recorded_warnings()] == ["5 groups, max_missing 1"]
 
 
 def test_a_count_of_a_response_is_split_between_the_calls_that_added_to_it() -> None:

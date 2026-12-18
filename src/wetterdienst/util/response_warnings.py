@@ -540,73 +540,56 @@ def fresh_response() -> Iterator[None]:
 
 
 class _Call:
-    """What one call of the library has told: the warnings of the `seed`, then those recorded while it ran.
+    """What one call of the library has told: the warnings of its `seed`, then those told while it ran.
 
-    In a record of its own that is the record. In a response that is going on (REST, a command, `begin_response`) the
-    record is the response's, which is longer than this call: this is the slice of it from where the call began, so
-    that the result of a call does not repeat what an earlier result's call told (GH-4895). A count is the part of it
-    this call added.
+    The call keeps a record of its own, fed beside the response's (`record_response_warning`,
+    `count_response_warning`), so that where a response is going on (REST, a command, `begin_response`) the result of a
+    call carries what that call told and not what an earlier call of the same response did, whether or not the
+    response's own record already had it (GH-4895). A counted warning is the count the call added, in the call's own
+    first message.
     """
 
-    def __init__(self, seed: Sequence[ResponseWarning], *, joined: bool) -> None:
-        self._seed = list(seed)
-        self._joined = joined
-        # the lists of the response itself, empty or not: what is added to them later is what this reads
-        recorded, counted = _RECORDED.get(), _COUNTED.get()
-        self._recorded = recorded if recorded is not None else []
-        self._counted = counted if counted is not None else {}
-        self._start = len(self._recorded)
-        self._before = {
-            code: (entry.count, dict(entry.details), dict(entry.stations)) for code, entry in self._counted.items()
-        }
+    def __init__(self, seed: Sequence[ResponseWarning]) -> None:
+        self.recorded: list[ResponseWarning] = []
+        for warning in seed:
+            if warning not in self.recorded:
+                self.recorded.append(warning)
+        self.counted: dict[str, _Counted] = {}
 
     def warnings(self) -> list[ResponseWarning]:
         """Give the warnings of the call, as they stand."""
-        if not self._joined:
-            return recorded_warnings()
-        added = []
-        for code, entry in self._counted.items():
-            count, details, stations = self._before.get(code, (0, {}, {}))
-            if entry.count <= count:
-                continue
-            this = _Counted(
-                entry.message,
-                entry.count - count,
-                {
-                    detail: n - details.get(detail, 0)
-                    for detail, n in entry.details.items()
-                    if n > details.get(detail, 0)
-                },
-                {
-                    station: (name, n - stations.get(station, (None, 0))[1])
-                    for station, (name, n) in entry.stations.items()
-                    if n > stations.get(station, (None, 0))[1]
-                },
-            )
-            added.append(_counted_warning(code, this))
-        return [*self._seed, *self._recorded[self._start :], *added]
+        return [*self.recorded, *(_counted_warning(code, entry) for code, entry in self.counted.items())]
+
+
+#: the calls of the library that are running in this context, outermost first: each is told what is recorded
+_CALLS: ContextVar[tuple[_Call, ...]] = ContextVar("wetterdienst_calls", default=())
 
 
 @contextmanager
 def recording(seed: Sequence[ResponseWarning] = ()) -> Iterator[_Call]:
     """Record the warnings of what is done inside, for the call of a library that is no request.
 
-    Where a response is being recorded (a REST request, a command, `begin_response`) this joins it and changes
-    nothing: its warnings are the answer's, and the `warnings()` of what it yields are the slice of them that this call
-    added, after the `seed`. Otherwise it begins a record of its own for the length of the block, which starts with the
-    `seed` (what the step before this one said, as the stations a values walk reads) and is forgotten at the end, so
-    that the library keeps no state between two calls. `warnings()` is read inside the block.
+    The call yielded has the warnings told inside the block (`warnings()`, read inside), after those of the `seed`
+    (what the step before this one said, as the stations a values walk reads). Where a response is being recorded (a
+    REST request, a command, `begin_response`) the response's record is left as it is and also has them. Otherwise the
+    block has a record of its own, forgotten at the end, so that the library keeps no state between two calls.
     """
+    call = _Call(seed)
+    calls = _CALLS.set((*_CALLS.get(), call))
     if _RECORDED.get() is not None:
-        yield _Call(seed, joined=True)
+        try:
+            yield call
+        finally:
+            _CALLS.reset(calls)
         return
-    recorded = _RECORDED.set([*seed])
+    recorded = _RECORDED.set([*call.recorded])
     counted = _COUNTED.set({})
     try:
-        yield _Call(seed, joined=False)
+        yield call
     finally:
         _COUNTED.reset(counted)
         _RECORDED.reset(recorded)
+        _CALLS.reset(calls)
 
 
 def warnings_of(held: Sequence[ResponseWarning]) -> list[ResponseWarning]:
@@ -668,13 +651,14 @@ def count_response_warning(
     counted = _COUNTED.get()
     if counted is None or count <= 0:
         return
-    entry = counted.setdefault(code, _Counted(message))
-    entry.count += count
-    for detail, number in (details or {}).items():
-        entry.details[detail] = entry.details.get(detail, 0) + number
-    if station is not None:
-        known_name, known = entry.stations.get(station, (None, 0))
-        entry.stations[station] = (shown_text(station_name) if station_name else known_name, known + count)
+    for into in (counted, *(call.counted for call in _CALLS.get())):
+        entry = into.setdefault(code, _Counted(message))
+        entry.count += count
+        for detail, number in (details or {}).items():
+            entry.details[detail] = entry.details.get(detail, 0) + number
+        if station is not None:
+            known_name, known = entry.stations.get(station, (None, 0))
+            entry.stations[station] = (shown_text(station_name) if station_name else known_name, known + count)
 
 
 def warn_response(
@@ -721,6 +705,9 @@ def record_response_warning(
         warning["stations"] = list(stations)
     if recorded is not None and warning not in recorded:
         recorded.append(warning)
+    for call in _CALLS.get():
+        if warning not in call.recorded:
+            call.recorded.append(warning)
 
 
 def log_counted_warnings(log: logging.Logger) -> None:

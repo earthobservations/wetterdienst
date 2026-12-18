@@ -584,9 +584,11 @@ class StationsResult(_EqualByFields, ExportMixin):
     #: how many stations the selection found before a `rank` (or a cut of the answer) left `df` with fewer: what a
     #: stations answer reports as `counts.stations_matched`. None where nothing was cut, so that `df` is the count
     _matched: int | None = None
-    #: what the response this result was made in said of it: the stations a request left out, a file the provider let
-    #: go, a window it did not close. Each with a stable `code` and a `message`, as the `warnings` of the REST API's
-    #: `metadata` block, and the same for the same request (GH-4895). Empty for a result built by hand
+    #: what the call that made this result said: the stations a request left out, a file the provider let go, a window
+    #: it did not close. Each with a stable `code` and a `message`, as in the `warnings` of the REST API's `metadata`
+    #: block, but only those of this call, also where a response had told more before; what is told while the request
+    #: is built (`period-not-published`, `deprecated-parameter`) is in the response's record and block only (GH-4895).
+    #: Empty for a result built by hand
     warnings: list[ResponseWarning] = field(default_factory=list, compare=False, repr=False)
 
     #: renders every format, the compact one included (GH-4513)
@@ -959,8 +961,8 @@ class _ValuesResult(_EqualByFields, ExportMixin, Generic[_RowsT, _DictT]):
     #: what was read, UTC. Null where the source states none; never the time the answer was made, which is
     #: `retrieved_at` of the answer's `metadata` block, and null for a result with no rows left (GH-2567)
     data_updated_at: datetime | None = None
-    #: what the response this result was made in said of it, those of its stations first: the same as the `warnings` of
-    #: a REST answer's `metadata` block for the same request (GH-4895). Empty for a result built by hand
+    #: what the call that made this result said, those of its stations first, as `StationsResult.warnings` (GH-4895).
+    #: Empty for a result built by hand
     warnings: list[ResponseWarning] = field(default_factory=list, compare=False, repr=False)
     #: whether the values are calculated by wetterdienst from readings (interpolation, summary) and not read: the
     #: `processing_note` of the answer's `metadata` block then says so (GH-2567)
@@ -1785,7 +1787,7 @@ class HistoryResult(_EqualByFields):
 
     stations: StationsResult
     history: History
-    #: what the response this result was made in said of it, as `StationsResult.warnings` does (GH-4895)
+    #: what the call that made this result said, as `StationsResult.warnings` does (GH-4895)
     warnings: list[ResponseWarning] = field(default_factory=list, compare=False, repr=False)
 
     def to_dict(
