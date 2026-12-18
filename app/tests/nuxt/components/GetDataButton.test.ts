@@ -77,6 +77,12 @@ describe('the button', () => {
     expect(requested).toEqual([])
   })
 
+  it('puts the class a page gives it on the button, which is no wrapper of its own (Kostra places it with self-start)', async () => {
+    const wrapper = await mountSuspended(GetDataButton, { props: { request: REQUEST, stations: STATIONS }, attrs: { class: 'self-start' }, attachTo: document.body })
+    mounted.push(wrapper)
+    expect(wrapper.get('[data-testid="get-data-button"]').classes()).toContain('self-start')
+  })
+
   it('is disabled where there is no request to describe', async () => {
     const wrapper = await mountButton({ request: null })
     expect(wrapper.get('[data-testid="get-data-button"]').attributes('disabled')).toBeDefined()

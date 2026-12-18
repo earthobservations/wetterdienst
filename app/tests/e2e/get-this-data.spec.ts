@@ -155,5 +155,25 @@ for (const [language, width] of [['en', 390], ['de', 320], ['lb', 320]] as const
           expect(Math.min(at.width, at.height), (await control.textContent()) ?? '').toBeGreaterThanOrEqual(24)
       }
     })
+
+    // the Heavy rainfall has both: Share in the row of the title (GH-4786), this button under the table's point; neither makes the page scroll sideways
+    test('the Heavy rainfall has Share in the title and Get this data under the point, and does not scroll sideways', async ({ page, baseURL }) => {
+      const messages = locale(language)
+      await page.context().addCookies([{ name: 'wd_lang_pick', value: language, url: baseURL! }])
+      await mockBackend(page, baseURL!)
+      await page.goto('/kostra?lat=51.9847&lon=6.5259')
+      await expect(page.getByTestId('kostra-table')).toBeVisible()
+      const share = page.getByTestId('share-button')
+      const get = page.getByTestId('get-data-button')
+      await expect(share).toHaveAccessibleName(messages.share.button)
+      await expect(get).toHaveText(messages.getData.button)
+      await get.scrollIntoViewIfNeeded()
+      const box = await get.boundingBox()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      // the button is placed by the page's class: it keeps its own width, it is not stretched over the section
+      expect(box!.width).toBeLessThan(width - 40)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+    })
   })
 }

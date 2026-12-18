@@ -4,6 +4,8 @@ import type { DataRequest } from '~/utils/data-request'
 // The button "Get this data" (GH-4801) beside what a tool shows of the data. It is the whole of the feature that a tool loads: the dialog, the snippets and the
 // citation are one chunk (`GetThisData.vue`, a lazy component) that the first press asks for, so that no tool's first load has more than this button, and no
 // request is made on the page's load. The request is kept as it was at the press: the dialog describes what the reader asked, not what is chosen while it is open.
+defineOptions({ inheritAttrs: false })
+
 const props = defineProps<{
   /** The request behind what is shown, or null where there is none (the button is then disabled) */
   request: DataRequest | null
@@ -46,6 +48,7 @@ function show() {
 
 <template>
   <UButton
+    v-bind="$attrs"
     type="button"
     :size="size ?? 'xs'"
     variant="ghost"
