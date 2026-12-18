@@ -224,7 +224,17 @@ Frozen:
 - the **shape of the answers**: the members of the JSON, GeoJSON and NDJSON, their types and which of them are always
   there, in particular the [`metadata` block](restapi.md#response-metadata) of every answer and the members of its
   `provider.license`, `request`, `counts`, `crs` and `warnings`, and the headers the OpenAPI document declares;
-- the **timestamp**: ISO 8601 in UTC, to the microsecond, with its offset;
+- the **timestamp**: ISO 8601 in UTC, to the microsecond, with its offset, and `format: date-time` on every timestamp
+  member of the document (so that a generated client reads a date), in `statistics` as in `values`: its
+  `first_timestamp`, `last_timestamp` and `<aggregate>_at` are full stamps. The compact text may write a stamp shorter,
+  to the resolution of its table, which is why it is not frozen. The frames of `radar` are an exception to the
+  microseconds: the second, with `Z`, which is a valid `date-time` as well;
+- the **unit** of a parameter: its `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it) and
+  `unit_symbol` its symbol (`°C`) in every answer and format that names one, as `glossary` has them; `unit_type` is
+  the quantity (`temperature`). A degree-day sum of `statistics` has its own `units` and `unit_symbols`, by aggregate;
+- the **unknown member**: a client must ignore the members of an answer it does not know. The answer schemas of the
+  OpenAPI document and of the MCP tools are open (no `additionalProperties: false`), because a member is added in a
+  minor release; the server still refuses an unknown member of a request;
 - the **row options** of `values` (`filter`, `sort`, `first`, `by`, `max_rows`; [Choose the rows](restapi.md#choose-the-rows)):
   their names, the grammar of their text, the columns each takes, what a group, a tie and a missing value are, the
   order of the answer, and `metadata.search` with its members. A column or an operator may be added in a minor release
@@ -284,8 +294,9 @@ and examples of the
 document, and its `x-wetterdienst-selection` (the groups of exclusive parameters of an operation, informative: the
 refusal of a request is what is promised, see [The OpenAPI document](restapi.md#the-openapi-document)); and the defaults of the server's limits, which `GET /api/version` reports.
 
-Not yet held by a test: the check against the last release does not compare the formats, descriptions and examples
-of the document, nor the defaults and bounds of an answer; a change of what an answer means (a unit, a statistic)
+The `format` of a member (`date-time`) is part of its type, so one that is added, changed or taken away is held like
+a changed type, of a request and of a response. Not yet held by a test: the check against the last release does not
+compare the descriptions and examples of the document, nor the defaults and bounds of an answer; a change of what an answer means (a unit, a statistic)
 is for the changelog; that a break raises `api_version` is not checked; and that `/api/v1` keeps serving for two minor
 releases after a `/api/v2` exists is written down and not held by a test.
 

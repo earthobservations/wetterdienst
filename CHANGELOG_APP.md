@@ -36,6 +36,11 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: the app reads the unit of a parameter from `unit_symbol` of the backend's
+  `metadata.parameters` (`unit` is now the unit's name, `unit_type` replaces `quantity`) and the
+  radar legend's unit from `unit_symbol`, so it needs the backend of this release; the backend
+  before it answers `unit` as the symbol and the app would show a name, or nothing, for it. Release
+  the two together (GH-4893)
 - `[Glossary]` The label of `error_absolute_pressure_air_sea_level` ("Air pressure (sea level),
   absolute error") replaces that of `error_absolute_pressure_air_site` (DWD MOSMIX `e_ppp`), in all
   eleven languages (GH-4772). Needs the backend that serves the new name: release the backend

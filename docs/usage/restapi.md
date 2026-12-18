@@ -733,8 +733,9 @@ the terms are those of each provider it lists.
 `with_metadata=true` adds two more members to the block:
 
 - **`parameters`**: for each parameter read its `resolution`, `dataset`, canonical `name`,
-  `name_original` (the source's), `description`, `quantity` and the `unit` of its values: the target of the
-  quantity, which `unit_targets` sets, where `convert_units` is on, else the unit the source publishes, its
+  `name_original` (the source's), `description`, `unit_type` (the quantity) and the `unit` of its values, by name
+  (`degree_celsius`) with its `unit_symbol` (`°C`) beside it, as `glossary` has them: the target of the
+  `unit_type`, which `unit_targets` sets, where `convert_units` is on, else the unit the source publishes, its
   `aggregation` and its `timestamp_position` (what they mean: [Aggregation and timestamp
   position](../data/parameters.md#aggregation-and-timestamp-position-in-the-answers); `null` is not stated).
 - **`quality`**: what the `quality_flags` of a reading holds (its `format`), the `source_flags`, the
@@ -984,7 +985,7 @@ Each dataset has its [extent](#extent), and each parameter of a dataset a `unit`
 | --- | --- |
 | `unit` | the unit the `values` of the parameter come back in when the request gives no `unit_targets` or `convert_units`, which is the unit `glossary` gives for its `unit_type`: `degree_celsius` for a temperature, `percent` for a percentage, `hour` for a duration |
 | `unit_source` | the unit the provider publishes the parameter in (`degree_kelvin`, `one_eighth`, `minute`), which the values come in with `convert_units=false`. It is there only where it differs from `unit` (189 of 2132 parameters); absent means the same as `unit` |
-| `aggregation` | what the value is relative to its interval: `instant`, `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code` or `at_max`; the name's where it states a statistic, else the provider's declaration. Always there; `null` means the source does not state it |
+| `aggregation` | what the value is relative to its interval: `instant`, `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code`, `at_max`, `quantile`, `median` or `std`; the name's where it states a statistic, else the provider's declaration. Always there; `null` means the source does not state it |
 | `timestamp_position` | where the timestamp sits in the row's interval: `instant` (when the value was observed), `start`, `end` or `middle`; the parameter's own, else its dataset's (see [Time reference](../data/time_reference.md)). Always there; `null` means the source does not state it |
 
 `coverage` takes no options, so a `unit_targets` or `convert_units` a request to `values` gives changes what
@@ -1463,7 +1464,7 @@ Did you mean temperature_air_min_2m? Example: filter=value<=-20,month=12|1|2 or 
 
 An answer to a request with one of the options has `metadata.search`, so that a reader knows from when to when the
 search went and whether it was complete, and says when it was not. It is there when nothing matched too. The `series`
-come before the `totals`, and in each series the dates (`first`, `last`) before the counts: **read the dates first**. A
+come before the `totals`, and in each series the dates (`first_timestamp`, `last_timestamp`) before the counts: **read the dates first**. A
 series is searched from its own first value to its last, which is not the period of the station, nor the window: a
 station whose catalogue says 1883 may have values from 1999, and the lowest of those is the lowest of those.
 
@@ -1477,7 +1478,8 @@ missing, which the answer says:
   "window": {"start": "1951-01-01T00:00:00.000000+00:00", "end": "2006-12-31T23:59:59.999999+00:00"},
   "series": [{"station_id": "01979", "name": "Hamburg-Kirchwerder", "resolution": "daily",
               "dataset": "climate_summary", "parameter": "temperature_air_min_2m",
-              "first": "1951-01-01T00:00:00.000000+00:00", "last": "2006-12-31T00:00:00.000000+00:00",
+              "first_timestamp": "1951-01-01T00:00:00.000000+00:00",
+              "last_timestamp": "2006-12-31T00:00:00.000000+00:00",
               "searched": 16285, "expected": 20454, "gaps": 4169, "matched": 1, "returned": 1}],
   "series_omitted": 0,
   "totals": {"stations_read": 1, "stations_with_values": 1, "series": 1, "searched": 16285, "expected": 20454,
@@ -1490,10 +1492,10 @@ missing, which the answer says:
 | `options` | the options as they were read (`first` and `by` as given, null for one not given) |
 | `window` | the window the request read; where it is null, everything the provider holds for the stations. A provider that needs a window (NOAA GHCN, EA) shows the one that was asked for |
 | `series[].name` | the name of the station, null where the provider has none |
-| `series[].first`, `last` | the timestamps of the first and the last value searched: the period the series was searched over |
+| `series[].first_timestamp`, `last_timestamp` | the timestamps of the first and the last value searched: the period the series was searched over |
 | `series[].searched` | the values searched: readings with a value, after the plausibility checks and the conversion of units, within the window |
-| `series[].expected` | the values the request covers, by the step of its resolution (calendar months and years for monthly and annual data). With a `timestamp` window, from its start to its end or to the last complete reading (yesterday for daily data, the previous hour, month or year), whichever is earlier, and never narrower than the values found; without one, from `first` to `last`. `expected` minus `searched` is what is missing from the request. Null where the resolution has no fixed step, for a forecast, and where the series is coarser than its resolution: almost none of its steps is as short as the resolution's (a maximum of the last 12 hours in an hourly dataset has a value every 12 hours: no gap; a series that misses half its hours is not coarser, its gaps count) |
-| `series[].gaps` | the values the series lacks between its `first` and its `last`, whatever the window says: the holes inside it. Null for a forecast, for a resolution with no fixed step, where the series is coarser than its resolution, and for a series with no value (its `expected` is then the window, all of it missing) |
+| `series[].expected` | the values the request covers, by the step of its resolution (calendar months and years for monthly and annual data). With a `timestamp` window, from its start to its end or to the last complete reading (yesterday for daily data, the previous hour, month or year), whichever is earlier, and never narrower than the values found; without one, from `first_timestamp` to `last_timestamp`. `expected` minus `searched` is what is missing from the request. Null where the resolution has no fixed step, for a forecast, and where the series is coarser than its resolution: almost none of its steps is as short as the resolution's (a maximum of the last 12 hours in an hourly dataset has a value every 12 hours: no gap; a series that misses half its hours is not coarser, its gaps count) |
+| `series[].gaps` | the values the series lacks between its `first_timestamp` and its `last_timestamp`, whatever the window says: the holes inside it. Null for a forecast, for a resolution with no fixed step, where the series is coarser than its resolution, and for a series with no value (its `expected` is then the window, all of it missing) |
 | `series[].matched` | the rows the options chose from that station and parameter, before `max_rows` |
 | `series[].returned` | the rows of the answer from that station and parameter: `matched`, or fewer where `max_rows` cut the answer or, for an MCP tool, its size budget did (`answer-truncated`) |
 | `totals` | the same summed over all series (`series` is their number); `expected` and `gaps` are null when one series has none. `matched` and `returned` are the rows of the answer as its frame counts them (in the wide shape a row counts once, not once for each parameter). `stations_read` is how many stations the walk read, those with no value in the window included, and `stations_with_values` how many of them have a value searched: a station whose values are all missing is read and has none (with the nulls kept its series is listed, with 0 searched) |
@@ -1707,8 +1709,9 @@ A column finer than the resolution is refused too (`by=hour` of daily values, a 
 `year_start` of annual values, which have no seasons. The mean over monthly or yearly values is unweighted: the mean of
 twelve monthly means is not the mean of the days. The `min_at`, `max_at` of an extreme is the timestamp of the row that
 holds it, the earliest on a tie; `earliest_at` and `latest_at` are the timestamps of the first and the last value that
-meets the conditions. A date is written in the shortest ISO form of the series: `2007-03-24` for daily and coarser
-values, `2026-11-23T13:00Z` for finer ones. A `value` condition is in the unit of the values and, over parameters of
+meets the conditions. A date is a full stamp like every timestamp of the answer
+(`2007-03-24T00:00:00.000000+00:00`); only the [compact text](compact.md#statistics) writes it in the shortest ISO form
+of the series: `2007-03-24` for daily and coarser values, `2026-11-23T13:00Z` for finer ones. A `value` condition is in the unit of the values and, over parameters of
 two units, refused with the hint to name one parameter. The name of the request's one parameter is `value` too
 (`filter=temperature_air_min_2m<0` with that parameter alone); with several, a name is no column. `sum` and `mean` are
 rounded to 6 decimals where they are made, so that two sums that differ in the last bit of a float tie; `min`, `max`,
@@ -1732,8 +1735,9 @@ One object per series; everything that is true of a series is in it.
 {"metadata": {"...": "the block of every answer, with search.options, search.window and search.totals",
               "warnings": []},
  "series": [{"station_id": "03987", "name": "Potsdam", "resolution": "daily", "dataset": "climate_summary",
-             "parameter": "temperature_air_min_2m", "unit": "°C",
-             "first_timestamp": "1961-01-01", "last_timestamp": "1990-12-31", "searched": 10957, "expected": 10957,
+             "parameter": "temperature_air_min_2m", "unit": "degree_celsius", "unit_symbol": "°C",
+             "first_timestamp": "1961-01-01T00:00:00.000000+00:00",
+             "last_timestamp": "1990-12-31T00:00:00.000000+00:00", "searched": 10957, "expected": 10957,
              "gaps": 0,
              "over_groups": {"count": {"groups": 30, "usable": 30, "min": 52.0, "max": 123.0, "mean": 89.4}},
              "groups": [{"year": 1961, "count": 70, "searched": 365, "expected": 365, "complete": true},
@@ -1746,7 +1750,8 @@ the normal period, equal to DWD's own `count_days_frost`.) The members of `serie
 `expected`, `gaps`), then the statistics over its groups, then its groups, which are in `series[].groups`: the `rank`
 (`per=none`), the columns of `by`, each aggregate (with `min_at`, `max_at`, `earliest_at`, `latest_at` for the four that
 have a date), `searched`, `expected` and `complete`; with `year_start` a group's `year` is the year its season ends in. A
-`sum` of temperatures says `°Cd` or `°Ch` in the series' `units`. `metadata.search` has the options as read (with their
+`sum` of temperatures says `degree_celsius_day` or `degree_celsius_hour` in the series' `units` and `°Cd` or `°Ch` in its
+`unit_symbols`, by aggregate. `metadata.search` has the options as read (with their
 defaults), the `window` and the `totals`: `stations_read`, `stations_with_values`, `series`, `searched`, `expected`,
 `gaps`, and the groups: `groups`, `groups_not_listed`, `groups_incomplete`, `groups_matched` (after `having`) and
 `groups_returned`; `stations_read` counts the stations the walk read, those with no value included.
