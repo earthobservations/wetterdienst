@@ -5,7 +5,7 @@ useHead({ title: () => t('kostra.title') })
 
 <template>
   <div class="frame">
-    <PageHeader :title="t('kostra.title')" :lede="t('kostra.subtitle')" :about-label="t('kostra.aboutButton')">
+    <PageHeader share :title="t('kostra.title')" :lede="t('kostra.subtitle')" :about-label="t('kostra.aboutButton')">
       <template #about>
         <ToolAbout tool="kostra">
           <p class="text-sm" data-testid="kostra-sources">

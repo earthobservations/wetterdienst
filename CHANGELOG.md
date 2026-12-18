@@ -61,6 +61,11 @@ Types of changes:
   quota or a size limit, read-only) failed a request the server had answered with a bare `OSError`:
   the file is read without the cache, one warning says so, and the directory is tried again after a
   minute (GH-4855)
+- **Breaking**: `DwdRadarValues(start=DwdRadarDate.MOST_RECENT)` of a binary product other than
+  `RADOLAN_CDC` (`dx_reflectivity`, or `rw_reflectivity` without `fmt=HDF5`) raises a `ValueError`
+  instead of reading no file and answering nothing: ask for a time, or for `CURRENT`. A
+  `parameter="radolan_cdc"` given as text is the product too: `MOST_RECENT` found no file for it,
+  and `CURRENT` before minute 20 asked for an hour DWD had not published (GH-4857)
 - The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
   `stations`, `values` and `statistics`, where it was a 400 from the place check.
   `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or

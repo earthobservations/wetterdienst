@@ -18,6 +18,13 @@ Types of changes:
 
 ### Added
 
+- `[Share]` Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare have a
+  **Share** button in the head of the page, beside About where there is one (an icon in the row
+  of the title on a phone): it copies the link of the view as the address holds it, opens the
+  device's share sheet where there is one, and where the tool has a picture of the view
+  (`/meteogram.svg`, `/stripes.svg`, `/warnings.svg`) copies its address once the picture is on
+  the screen. It replaces "Copy link to this point" of the Heavy rainfall and "Copy link" of the
+  Compare, and says when the link holds your own position. (GH-4786)
 - `[Compare]` A page of its own, `/compare` (no header tab; found in the search, linked from the
   Explorer's "Open in Compare", the map's station panel and the stripes): two DWD stations, or two
   places that stand for the closest station within 50 km with 20 years of the chosen years. A
