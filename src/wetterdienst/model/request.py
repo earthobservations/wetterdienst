@@ -1248,7 +1248,7 @@ class TimeseriesRequest:
             StationsResult: The stations that have a number, in catalogue order.
 
         Raises:
-            ValueError: a number is no WMO number (not digits, or more than five).
+            RequestError: a number is no WMO number (not digits, or more than five).
             TypeError: a number is neither a text nor a number.
 
         """
@@ -1268,7 +1268,7 @@ class TimeseriesRequest:
             StationsResult: The stations that have an identifier, in catalogue order.
 
         Raises:
-            ValueError: an identifier is no WIGOS station identifier.
+            RequestError: an identifier is no WIGOS station identifier.
             TypeError: an identifier is not a text.
 
         """
@@ -1287,7 +1287,7 @@ class TimeseriesRequest:
             StationsResult: The stations that have a code, in catalogue order.
 
         Raises:
-            ValueError: a code is not four letters.
+            RequestError: a code is not four letters.
             TypeError: a code is not a text.
 
         """
@@ -1353,7 +1353,7 @@ class TimeseriesRequest:
                 and the lookup of the stations went without a listing that may hold it (`dwd/observation`,
                 `dwd/derived`; a directory whose files name stations that are all in the list cannot), so it is not
                 known to be unknown: an `UpstreamError`, as for a station asked for by its id.
-            ValueError: no region is named, or one is blank.
+            RequestError: no region is named, or one is blank.
             TypeError: a region is not a text.
 
         """

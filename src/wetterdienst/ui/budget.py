@@ -1584,7 +1584,7 @@ def fit_storm_cells(
                 "warnings": [*metadata.warnings, ResponseWarning(code=ANSWER_TRUNCATED, message=note)],
             }
         )
-        cut = type(result)(df[kept], result.reference_time, result.data_updated_at)
+        cut = type(result)(df[kept], result.reference_time, data_updated_at=result.data_updated_at)
         body = render(cut, block)
         tried[count] = (body, block, _size_in(body, fmt, block))
         return tried[count][2] <= ANSWER_BUDGET
