@@ -121,8 +121,9 @@ Interpolation = Literal["homogeneous", "heterogeneous"]
 # words of a name. A closed set, a ``Literal`` like ``UnitType`` and ``Interpolation``: a typo is a type error, and
 # the members are a JSON-Schema enum wherever a model that holds one is described (REST, MCP). ``None`` is not a
 # member: it says "not stated", and is the answer wherever no member fits. A response enum that gains a member after
-# v1 is a break (GH-3888), so the set is complete here, ``change``, ``uncertainty``, ``occurrence`` and ``at_max``
-# included, though only a handful of names carry them.
+# v1 is a break (GH-3888), so the set is complete here, ``change``, ``uncertainty``, ``occurrence``, ``at_max``,
+# ``quantile``, ``median`` and ``std`` included, though only a handful of names carry them (GH-4894: the last three
+# are for the forecast quantiles of MeteoSwiss and the CF ``cell_methods``, and no parameter has them yet).
 #
 # The canonical value is declared where the *name* decides it (``tests/metadata/test_aggregation.py`` derives it from
 # the name and holds the table to it). A plain name (``temperature_air_2m``) states no statistic -- "a reading at
@@ -144,6 +145,9 @@ Aggregation = Literal[
     "uncertainty",
     "code",
     "at_max",
+    "quantile",
+    "median",
+    "std",
 ]
 
 # one line per member, written once: the docs build renders them into the table of ``docs/data/parameters.md``
@@ -173,6 +177,12 @@ AGGREGATION_DEFINITIONS: dict[Aggregation, str] = {
     "at_max": (
         "The value of a quantity at the time another quantity reached its maximum, as the direction of the top gust."
     ),
+    "quantile": (
+        "A quantile of the distribution of the quantity over the interval or window, or of a forecast ensemble; the "
+        "parameter's name or description says which."
+    ),
+    "median": "The median over the interval or over the window the name states, or of a forecast ensemble.",
+    "std": "The standard deviation over the interval or over the window the name states, or of a forecast ensemble.",
 }
 
 
@@ -762,9 +772,9 @@ PARAMETER_TABLE: tuple[CanonicalParameter, ...] = (
         "Electrical conductivity of the water, a proxy for its dissolved salt content.",
     ),
     CanonicalParameter(
-        "error_absolute_pressure_air_site",
+        "error_absolute_pressure_air_sea_level",
         "pressure",
-        "Absolute error attached to the reported air pressure.",
+        "Absolute error attached to the reported air pressure reduced to sea level (`pressure_air_sea_level`).",
         aggregation="uncertainty",
     ),
     CanonicalParameter(

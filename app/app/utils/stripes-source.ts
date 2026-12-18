@@ -128,7 +128,7 @@ async function dwdStripes(fetch: StripesFetch, request: StripesRequest): Promise
       resolution,
       dataset,
       parameter: name,
-      unit: unitOf(request, metadata?.parameters?.find(item => item.name === name)?.unit),
+      unit: unitOf(request, metadata?.parameters?.find(item => item.name === name)?.unit_symbol),
       method: null,
     },
     values,

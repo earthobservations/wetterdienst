@@ -283,7 +283,7 @@ export const parameters: Record<string, string> = {
   count_weather_type_storm_stormier_wind: 'Dni z silną wichurą',
   count_weather_type_storm_strong_wind: 'Dni z wichurą',
   count_weather_type_thunder: 'Dni z burzą',
-  error_absolute_pressure_air_site: 'Ciśnienie powietrza, błąd bezwzględny',
+  error_absolute_pressure_air_sea_level: 'Ciśnienie (poziom morza), błąd bezwzględny',
   error_absolute_temperature_air_2m: 'Temperatura powietrza, błąd bezwzględny',
   error_absolute_temperature_dew_point_2m: 'Punkt rosy, błąd bezwzględny',
   error_absolute_wind_direction: 'Kierunek wiatru, błąd bezwzględny',

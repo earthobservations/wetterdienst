@@ -62,7 +62,8 @@ wind_gust_max,2026-10-25,2026-10-27,"1,raw:-999"
 
 The answer says in its first lines whose data it is, under which licence and with which credit line (as the
 `metadata` block of the JSON does, and the headers of the other formats); the table says what each reading is, in the
-unit of its column. A blank line ends a block; the last line says how many readings the answer holds, so that a reader
+unit of its column, which is the unit's symbol (`°C`); the unit's name (`degree_celsius`, which the JSON's `unit` is and
+`unit_targets` takes) is the `unit` column of the `parameters` table of `with_metadata`, with the `unit_symbol` beside it, and of `glossary`. A blank line ends a block; the last line says how many readings the answer holds, so that a reader
 that stopped early knows it.
 
 ## The grammar
@@ -445,9 +446,9 @@ etalab-2.0,Etalab Open License 2.0,https://www.data.gouv.fr/pages/legal/licences
 ...
 
 ## networks
-provider,network,kind,scope,continents,bbox,date_required,parameters,url,copyright
-chmi,observation,observation,national,europe,12 48.5 18.9 51.1,true,26,https://opendata.chmi.cz/,© Czech Hydrometeorological Institute (CHMI)
-dmi,observation,observation,national,europe|north_america,-75 54 16 84,true,127,https://www.dmi.dk/friedata/,"© DMI (Danish Meteorological Institute), CC BY 4.0"
+provider,network,kind,scope,continents,country_codes,bbox,date_required,parameters,url,copyright
+chmi,observation,observation,national,europe,,12 48.5 18.9 51.1,true,26,https://opendata.chmi.cz/,© Czech Hydrometeorological Institute (CHMI)
+dmi,observation,observation,national,europe|north_america,,-75 54 16 84,true,127,https://www.dmi.dk/friedata/,"© DMI (Danish Meteorological Institute), CC BY 4.0"
 ...
 
 ## credentials
@@ -602,7 +603,8 @@ station_id,year,max(°C),max_at,mean(°C),searched
 
 ## series
 # parameter: daily/climate_summary/temperature_air_min_2m
-# unit: °C
+# unit: degree_celsius
+# unit_symbol: °C
 station_id,name,first,last,searched,expected,gaps
 00001,Alpha,2018-01-01,2020-12-31,1012,1096,84
 ...
@@ -640,7 +642,7 @@ The heading is the parameter as `parameters` takes it. The columns are those of 
 front, `rank` (`per=none`) and the columns of `by` (`year`, `month`, `day`, `hour`), each aggregate in the order asked
 for (a `min`, `max`, `earliest` or `latest` followed by its date, `min_at`), then `searched`, `expected` and `complete`
 (`true` or `false`). **The unit of an aggregate is in its column line**: `mean(°C)`, `max(m/s)`, a sum of temperatures in
-degree days (`sum(°Cd)`, the JSON's `units`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
+degree days (`sum(°Cd)`, the JSON's `unit_symbols`), and a `count` has none. **A null is an empty cell**: the `mean` and the `sum`
 of a group that is not `complete` are empty (the completeness rules are those of [Statistics](restapi.md#statistics): a
 gap, a year the window cuts or that is not over, `max_missing`), whereas its `min`, `max` and `count` are there. `station_id`, the
 columns of `by`, `expected` and `complete` that are the same in every row of a table of two or more are said once as an
@@ -650,10 +652,10 @@ and `rank` is a column; the series are in the order of their best group, as in t
 group has no table.
 
 **`series`** has a row for each series (the same station can be in it for several parameters): `station_id`, `name`,
-`parameter` (`<resolution>/<dataset>/<name>`), `unit`, `units` (an aggregate whose unit is not the series', `sum=°Cd`;
-`; ` between several, a unit with a `;` or a quote a JSON string), `first` and `last` (the span of the values searched, as the JSON says them: a date from daily
-data on, else the minute), `searched`, `expected` and `gaps`. A column that is null in every row is left out, and
-`parameter`, `unit` and `units` the same in every row of two or more are attributes, as in `stations`. A series that
+`parameter` (`<resolution>/<dataset>/<name>`), `unit` (the unit's name), `unit_symbol`, `units` and `unit_symbols` (an aggregate whose unit is not the series', `sum=degree_celsius_day` and `sum=°Cd`;
+`; ` between several, a unit with a `;` or a quote a JSON string), `first` and `last` (the span of the values searched: a date from daily
+data on, else the minute, where the JSON, since GH-4892, has the full stamp as `first_timestamp` and `last_timestamp`), `searched`, `expected` and `gaps`. A column that is null in every row is left out, and
+`parameter`, `unit`, `unit_symbol`, `units` and `unit_symbols` the same in every row of two or more are attributes, as in `stations`. A series that
 kept no group (a `having` nothing meets, a station without a reading) is a row here and has none in `groups`.
 
 **`over_groups`** has a row for each series and each aggregate that has statistics over its groups (not `earliest` and

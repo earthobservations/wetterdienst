@@ -18,6 +18,12 @@ Types of changes:
 
 ### Added
 
+- `nws/observation` now lists the stations of the Marshall Islands (`PKMJ`, `PKMR`, `PKWA`),
+  Micronesia (`PTKK`, `PTPN`, `PTSA`, `PTYA`, `PTTP`, `TT02`) and Palau (`PTRO`, `PTKR`), which the
+  NWS serves and MADIS files under `MH`, `KA`, `FM` and `PW`: asking for them by id was
+  `unknown-station`. Its extent is regional and names `US`, `MH`, `FM` and `PW`. MADIS writes
+  `PKMJ` and `PKWA` with a minus too many in the longitude (-171.38, -167.73): they are listed at
+  171.38 and 167.73 east. `PTKR` and `TT02` return no observations (GH-4816)
 - `summarize` has a list of parameters of its own, wider than `interpolate`'s: it takes the
   nearest station's value and blends nothing, so it now answers a category (`precipitation_form`,
   the forecast weather codes), a count (`count_days_*`) and a phenology date, which it used to
@@ -33,6 +39,33 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `unit` is the unit's name (`degree_celsius`, as `unit_targets` takes it and
+  `glossary` gives it) in every answer, with `unit_symbol` (`°C`) beside it: in
+  `metadata.parameters` of `with_metadata` (JSON and the compact `parameters` table), in the series
+  of `statistics` (a degree-day sum has `units` and `unit_symbols` by aggregate) and in the radar's
+  `product` and `legend`. The column headings of the compact text keep the symbol (`mean(°C)`).
+  `quantity` of `metadata.parameters` is `unit_type`. Show `unit_symbol` where you showed `unit`,
+  and read `unit_type` for `quantity`; the symbols of a Kelvin or Fahrenheit degree-day sum are
+  `Kd` and `°Fd` (GH-4893)
+- **Breaking**: every timestamp member of the OpenAPI document has `format: date-time`, and the
+  stamps of `statistics` (`first_timestamp`, `last_timestamp`, `min_at`, `max_at`, `earliest_at`,
+  `latest_at`) are full stamps (`2026-11-23T00:00:00.000000+00:00`) in JSON, CSV and NDJSON, where
+  they were `2026-11-23` or `2026-11-23T13:00Z` (the compact text keeps the short ones). The
+  series report of `values` (`metadata.search.series`) names its dates `first_timestamp` and
+  `last_timestamp`, as `statistics` does, where it had `first` and `last`; read the new names
+  (GH-4892)
+- The answer schemas of the OpenAPI document and of the MCP tools are open: they no longer say
+  `additionalProperties: false`, so a client generated from them accepts a member that a later
+  release adds. A client must ignore a member it does not know; the server still refuses an
+  unknown member of a request (GH-4889)
+- The `aggregation` enum of a parameter has `quantile`, `median` and `std` as well, so that it is
+  complete when it is closed at 1.0.0. No parameter has one yet; a client that switches over
+  `aggregation` handles them (GH-4894)
+- **Breaking**: `dwd/mosmix` `e_ppp` is `error_absolute_pressure_air_sea_level`, no longer
+  `error_absolute_pressure_air_site`: it is the error of `PPPP` (`pressure_air_sea_level`), the only
+  pressure MOSMIX has. The values are unchanged; the old name is refused with the new one named,
+  and the results carry the new name. Use the new name to request, filter and key the result
+  (GH-4772)
 - **Breaking**: `imgw/meteorology` lists Międzybrodzie Żywieckie (249191050) at its place, 49.77
   north and 19.22 east, where it was 19.22 north and 49.77 east, a point in Saudi Arabia: IMGW's
   `kody_stacji.csv` gives its latitude and longitude the wrong way round, so a search by place
@@ -48,6 +81,24 @@ Types of changes:
   no time of day is now not read, and one `unreadable-timestamp` warning counts them. A file in
   which more than half of the rows, or of the last thousand, are such is a 502, as a changed format must not read as a
   station without data (GH-4859)
+- `wsv/pegel` read the 10 days Pegelonline serves by default, so a window of days 11 to 31 back
+  and a gauge silent for 10 days had no values although the descriptions promise 31. The reader now
+  asks for the days the window reaches back (`start=P<n>D`, 31 at most; no window: 31), so a
+  request for the last day downloads one day, not 31. A window that ended before the 31 days is
+  not downloaded and `parameter-without-rows` names the limit (GH-4844)
+- **Breaking**: `DwdRadarValues(start=DwdRadarDate.MOST_RECENT)` of a binary product other than
+  `RADOLAN_CDC` (`dx_reflectivity`, or `rw_reflectivity` without `fmt=HDF5`) raises a `ValueError`
+  instead of reading no file and answering nothing: ask for a time, or for `CURRENT`. A
+  `parameter="radolan_cdc"` given as text is the product too: `MOST_RECENT` found no file for it,
+  and `CURRENT` before minute 20 asked for an hour DWD had not published (GH-4857)
+- The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
+  `stations`, `values` and `statistics`, where it was a 400 from the place check.
+  `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or
+  infinite one does, in place of a plain `ValueError`: it is a `ValueError` still, so a caller
+  that catches that is unaffected, one that tests the exact type is not. A heterogeneous radius of
+  infinity at a resolution whose factor is 0 (or an option of 0 and a factor of infinity) is 0
+  and no longer `NaN`, which was read as unbounded: the answer is empty with
+  `no-station-within-distance`, where it was made from stations at any distance (GH-4809)
 - `interpolate` and `summarize` of parameters that the estimate does not cover ranked every
   station in reach and downloaded each of them before they answered empty. The answer, empty with
   its `parameter-not-estimated` warning, is now given before any station is listed, ranked or read

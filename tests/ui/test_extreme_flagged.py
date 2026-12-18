@@ -223,7 +223,7 @@ def test_a_group_whose_minimum_is_a_flagged_reading_is_named_with_its_date_value
     """The year 1999 has its minimum at the -135 of the 17th: the warning names the group, the date and the flag."""
     answer = _statistics(aggregate="min,max", by="year")
     (group,) = answer["series"][0]["groups"]
-    assert (group["min"], group["min_at"], group["max"]) == (-135.0, LOW_DAY, 1.2)
+    assert (group["min"], group["min_at"], group["max"]) == (-135.0, f"{LOW_DAY}T00:00:00.000000+00:00", 1.2)
     (warning,) = _told(answer["metadata"]["warnings"])
     message = warning["message"]
     assert message.startswith("1 of the extremes of the groups is flagged")
@@ -450,12 +450,18 @@ def test_the_flags_of_a_tied_extreme_are_those_of_the_reading_its_date_names(mon
     serve(monkeypatch, _tied("Good", "Estimated", "Good", "Estimated"))
     answer = _statistics(aggregate="min,max", by="year")
     (group,) = answer["series"][0]["groups"]
-    assert (group["min_at"], group["max_at"]) == ("1999-05-10", "1999-05-12")
+    assert (group["min_at"], group["max_at"]) == (
+        "1999-05-10T00:00:00.000000+00:00",
+        "1999-05-12T00:00:00.000000+00:00",
+    )
     assert not _told(answer["metadata"]["warnings"])
     serve(monkeypatch, _tied("Estimated", "Good", "Estimated", "Good"))
     answer = _statistics(aggregate="min,max", by="year")
     (group,) = answer["series"][0]["groups"]
-    assert (group["min_at"], group["max_at"]) == ("1999-05-10", "1999-05-12")
+    assert (group["min_at"], group["max_at"]) == (
+        "1999-05-10T00:00:00.000000+00:00",
+        "1999-05-12T00:00:00.000000+00:00",
+    )
     (warning,) = _told(answer["metadata"]["warnings"])
     assert warning["message"].startswith("2 of the extremes of the groups are flagged")
     assert "min 0.5 at 1999-05-10" in warning["message"]

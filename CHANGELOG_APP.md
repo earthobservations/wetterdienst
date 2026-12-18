@@ -18,6 +18,21 @@ Types of changes:
 
 ### Added
 
+- `[Share]` Forecast, Explorer, Climate stripes, History, Map, Heavy rainfall and Compare have a
+  **Share** button in the head of the page, beside About where there is one (an icon in the row
+  of the title on a phone): it copies the link of the view as the address holds it, opens the
+  device's share sheet where there is one, and where the tool has a picture of the view
+  (`/meteogram.svg`, `/stripes.svg`, `/warnings.svg`) copies its address once the picture is on
+  the screen. It replaces "Copy link to this point" of the Heavy rainfall and "Copy link" of the
+  Compare, and says when the link holds your own position. (GH-4786)
+- `[Compare]` A page of its own, `/compare` (no header tab; found in the search, linked from the
+  Explorer's "Open in Compare", the map's station panel and the stripes): two DWD stations, or two
+  places that stand for the closest station within 50 km with 20 years of the chosen years. A
+  table of A, B and A − B for temperature, precipitation, sunshine, frost and summer days over the
+  years both have all twelve months (20 at least, else a dash and the count), a chart of the months
+  for each with a legend of the stations, a table view, a CSV and a link that keeps the order. Two
+  lines above the table say which stations and how many shared years; the rest opens with
+  "Details" and is in the CSV; the method is on `/methods`. (GH-4826)
 - `[Query]` The editor also offers the WMO, WIGOS and ICAO ids of the stations inside
   `wmo_id = '…'`, `wigos_id = '…'` and `icao_id = '…'` (and `<>`, `!=`, `LIKE`, `IN (…`, with a
   table alias), from the same station lists as the names, each with the station's name on the
@@ -28,6 +43,15 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: the app reads the unit of a parameter from `unit_symbol` of the backend's
+  `metadata.parameters` (`unit` is now the unit's name, `unit_type` replaces `quantity`) and the
+  radar legend's unit from `unit_symbol`, so it needs the backend of this release; the backend
+  before it answers `unit` as the symbol and the app would show a name, or nothing, for it. Release
+  the two together (GH-4893)
+- `[Glossary]` The label of `error_absolute_pressure_air_sea_level` ("Air pressure (sea level),
+  absolute error") replaces that of `error_absolute_pressure_air_site` (DWD MOSMIX `e_ppp`), in all
+  eleven languages (GH-4772). Needs the backend that serves the new name: release the backend
+  first. The Low German and Luxembourgish labels are not reviewed by a native speaker
 - `[Language]` Every language has its own address: English has none (`/about`), the other ten are
   prefixed (`/de/about`, `/fr/about`, `/de-hh/about`). Every page names its versions in the other
   languages (`hreflang`, English as `x-default`) and is its own canonical, and the sitemap lists

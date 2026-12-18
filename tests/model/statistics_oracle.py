@@ -44,6 +44,11 @@ class Case:
         return f"{first.isoformat()}/{last.isoformat()}" if first and last else (first or last).isoformat()
 
 
+def full_stamp(day: dt.date) -> str:
+    """Write a day of daily data as the answer writes its timestamps: midnight UTC, to the microsecond (GH-4892)."""
+    return f"{day.isoformat()}T00:00:00.000000+00:00"
+
+
 def season_year(day: dt.date, year_start: int) -> int:
     """Name a day's year by the year its season ends in."""
     return day.year + (1 if year_start > 1 and day.month >= year_start else 0)
@@ -148,13 +153,13 @@ def expected_series(readings: Mapping[dt.date, float], case: Case) -> dict[str, 
             elif name in ("min", "max"):
                 row[name] = low if name == "min" else high
                 at = next((d for d in counted if readings[d] == row[name]), None) if values else None
-                row[f"{name}_at"] = at.isoformat() if at else None
+                row[f"{name}_at"] = full_stamp(at) if at else None
             elif name == "earliest":
                 row["earliest"] = values[0] if values else None
-                row["earliest_at"] = counted[0].isoformat() if counted else None
+                row["earliest_at"] = full_stamp(counted[0]) if counted else None
             elif name == "latest":
                 row["latest"] = values[-1] if values else None
-                row["latest_at"] = counted[-1].isoformat() if counted else None
+                row["latest_at"] = full_stamp(counted[-1]) if counted else None
         row["searched"] = searched
         row["expected"] = expected
         row["complete"] = not incomplete

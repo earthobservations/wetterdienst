@@ -4,6 +4,7 @@ import type { StripesView } from '~/utils/stripes-model'
 import type { StripesDisplay } from '~/utils/stripes-option'
 import { describeFetchError } from '~/utils/api-error'
 import { downloadBlob } from '~/utils/chart-image'
+import { comparePath } from '~/utils/compare-link'
 import { formatNumber, formatSigned } from '~/utils/format'
 import { ghcnCountryName } from '~/utils/ghcn-country'
 import { GHCN_NETWORK } from '~/utils/map-tool'
@@ -18,6 +19,7 @@ import { stripesUnitTargets, unitSymbol } from '~/utils/unit-targets'
 
 const { t, locale } = useI18n()
 const creditLine = useCreditLine()
+const localePath = useAppLocalePath()
 
 const toast = useToast()
 
@@ -207,6 +209,18 @@ const fetchMirrorNote = ref('')
 // (GH-3980). A unit changed in the settings fetches this again, so that no selection the user has not confirmed is drawn
 interface ShownStripes { station: string, startYear: number | null, endYear: number | null }
 let shown: ShownStripes | null = null
+// the same, as a state the Share control reads: the stripes on the screen are the form's only while the station and the years are those they were fetched for
+const shownState = ref<ShownStripes | null>(null)
+// the Share control offers the address of the stripes' picture (`/stripes.svg`, GH-4786) once there are stripes on the screen: for a station that is chosen and not drawn (or has no record
+// the stripes can be made of) it would answer an error picture
+provideShareAddition({
+  imageShown: () => hasPlot.value && !plotFailed.value && Boolean(lastFetchedData.value) && shownState.value !== null
+    && selectedStation.value?.station_id === shownState.value.station
+    // and the address says the same (the tool reads it once: a step back in the history, or a link to the page itself, changes the address and not the stripes)
+    && route.query.station?.toString() === shownState.value.station && (route.query.kind?.toString() === 'precipitation' ? 'precipitation' : 'temperature') === kind.value
+    && stripesYearFromQuery(route.query.start_year) === shownState.value.startYear && stripesYearFromQuery(route.query.end_year) === shownState.value.endYear
+    && (startYear.value || null) === (shownState.value.startYear || null) && (endYear.value || null) === (shownState.value.endYear || null),
+})
 // the unit changed while a fetch was under way: fetched again once it ends
 let refetchShownAfter = false
 
@@ -254,6 +268,7 @@ async function fetchAndPlotStripes(target?: ShownStripes) {
     hasPlot.value = true
     lastFetchedData.value = response
     shown = asked
+    shownState.value = asked
   }
   catch (error) {
     if (started !== fetchesStarted)
@@ -333,6 +348,7 @@ function clearStripes() {
   hasPlot.value = false
   lastFetchedData.value = null
   shown = null
+  shownState.value = null
   refetchShownAfter = false
   // a fetch still under way shows nothing, and its failure is not told
   fetchesStarted++
@@ -646,6 +662,12 @@ watch([
               :terms="lastFetchedData.metadata?.provider"
               :fallback="source === 'ghcn' ? t('stripes.plotSourceGhcn') : t('stripes.plotSource')"
               class="mt-3" data-testid="stripes-table-credit"
+            />
+            <!-- the stations of the temperature stripes are those of the climate summary, most of which have monthly values to compare (GH-4826): the page says where one has none -->
+            <UButton
+              v-if="hasPlot && !plotFailed && source === 'dwd' && kind === 'temperature' && lastFetchedData"
+              :to="localePath(comparePath([lastFetchedData.series.station.station_id]))"
+              :label="t('compare.compareWith')" trailing-icon="i-ph-arrow-right" variant="link" class="mt-2 px-0" data-testid="stripes-open-compare"
             />
             <div v-if="hasPlot && !plotFailed" class="mt-4">
               <!-- not modal: a modal menu hides the page from assistive technology (aria-hidden) while its

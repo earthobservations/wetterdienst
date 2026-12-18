@@ -1977,8 +1977,8 @@ describe('dataViewer parameter statistics of many values', () => {
 describe('dataViewer value details by station', () => {
   const metadata = {
     parameters: [
-      { resolution: 'daily', dataset: 'climate_summary', name: 'temperature_air_mean_2m', name_original: 'tmk', unit: '\u00B0C', aggregation: 'mean' },
-      { resolution: 'daily', dataset: 'climate_summary', name: 'precipitation_amount', name_original: 'rsk', unit: 'mm', aggregation: 'sum' },
+      { resolution: 'daily', dataset: 'climate_summary', name: 'temperature_air_mean_2m', name_original: 'tmk', unit_symbol: '\u00B0C', aggregation: 'mean' },
+      { resolution: 'daily', dataset: 'climate_summary', name: 'precipitation_amount', name_original: 'rsk', unit_symbol: 'mm', aggregation: 'sum' },
     ],
   }
   const at = (station_id: string, parameter: string, value: number | null, day = 1) => ({ ...row, station_id, parameter, value, timestamp: `2020-01-0${day}T00:00:00Z` })
@@ -2046,7 +2046,7 @@ describe('dataViewer value details by station', () => {
   })
 
   it('shows no sum of a window longer than the rows, by the resolution the answer states', async () => {
-    const hourly = { resolution: 'hourly', dataset: 'climate_summary', unit: 'mm', aggregation: 'sum' }
+    const hourly = { resolution: 'hourly', dataset: 'climate_summary', unit_symbol: 'mm', aggregation: 'sum' }
     registerEndpoint('/api/values', () => ({
       values: [at('01048', 'precipitation_amount_last_6h', 1), at('01048', 'precipitation_amount_last_1h', 2)],
       metadata: { parameters: [{ ...hourly, name: 'precipitation_amount_last_6h' }, { ...hourly, name: 'precipitation_amount_last_1h' }] },

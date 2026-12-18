@@ -5,7 +5,7 @@ useHead({ title: () => t('stripes.title') })
 
 <template>
   <div class="frame">
-    <PageHeader :title="t('stripes.title')" :lede="t('stripes.subtitle')" :about-label="t('stripes.aboutButton')">
+    <PageHeader share :title="t('stripes.title')" :lede="t('stripes.subtitle')" :about-label="t('stripes.aboutButton')">
       <template #about>
         <ToolAbout tool="stripes" />
       </template>

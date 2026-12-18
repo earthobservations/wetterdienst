@@ -137,6 +137,9 @@ RENAMED_PARAMETERS: dict[str, str] = {
     # GH-2659: MOSMIX's error of ttt and td follows them to the spot names
     "error_absolute_temperature_air_mean_2m": "error_absolute_temperature_air_2m",
     "error_absolute_temperature_dew_point_mean_2m": "error_absolute_temperature_dew_point_2m",
+    # GH-4772: MOSMIX's E_PPP, "Absolute error surface pressure", is the error of PPPP, "Surface pressure, reduced": the
+    # network has no other pressure, and every E_ element pairs with its namesake
+    "error_absolute_pressure_air_site": "error_absolute_pressure_air_sea_level",
     # GH-4330: KNMI's 10-minute `tg` is "Past 1 minute mean air temperature at 10 centimeters", a reading, as `ta`
     "temperature_air_mean_0_1m": "temperature_air_0_1m",
     # GH-2843: MOSMIX's RRad1 is a relative global irradiance, no probability

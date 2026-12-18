@@ -158,7 +158,7 @@ def test_the_other_humidities_keep_the_bounds_of_their_own(name: str, expected: 
         # forecast errors: signed, and in kelvin for the temperatures, which must stay out of every temperature rule
         "error_absolute_temperature_air_2m",
         "error_absolute_temperature_dew_point_2m",
-        "error_absolute_pressure_air_site",
+        "error_absolute_pressure_air_sea_level",
         "error_absolute_wind_speed",
         "error_absolute_wind_direction",
         # codes

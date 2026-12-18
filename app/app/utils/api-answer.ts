@@ -27,6 +27,8 @@ const LISTS: Record<string, string> = {
   // the app's own server's routes, which the stripes of GHCN daily read (GH-4258)
   '/_ghcn/stations': 'stations',
   '/api/values': 'values',
+  // the groups of the comparison (GH-4826)
+  '/api/statistics': 'series',
   '/_ghcn/annual': 'values',
   '/api/interpolate': 'values',
   '/api/summarize': 'values',

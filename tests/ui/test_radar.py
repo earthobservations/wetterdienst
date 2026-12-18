@@ -69,7 +69,13 @@ def test_the_list_is_the_loop_the_image_and_the_legend_under_both_prefixes(clien
 
     assert response.status_code == 200
     body = response.json()
-    assert body["product"] == {"id": "rv", "name": "RV composite", "step_minutes": 5, "unit": "mm/h"}
+    assert body["product"] == {
+        "id": "rv",
+        "name": "RV composite",
+        "step_minutes": 5,
+        "unit": "millimeter_per_hour",
+        "unit_symbol": "mm/h",
+    }
     assert body["run"] == _time(NEWEST)
     frames = body["frames"]
     assert [f["kind"] for f in frames] == ["observation"] * 4 + ["forecast"] * 24
@@ -90,7 +96,7 @@ def test_the_list_is_the_loop_the_image_and_the_legend_under_both_prefixes(clien
     assert bounds["south"] < bounds["north"]
     assert (round(bounds["west"], 4), round(bounds["east"], 4)) == (1.4633, 18.7316)
     legend = body["legend"]
-    assert legend["unit"] == "mm/h"
+    assert (legend["unit"], legend["unit_symbol"]) == ("millimeter_per_hour", "mm/h")
     assert legend["transparent_below"] == 0.1
     assert [c["lower"] for c in legend["classes"]] == [0.1, 0.5, 1.0, 2.5, 5.0, 10.0, 25.0]
     assert legend["classes"][-1]["upper"] is None
