@@ -44,10 +44,10 @@ Types of changes:
   {...}, "resolutions": {...}}` for `coverage` (`GET /api/coverage`, `wetterdienst coverage`, the
   MCP tool with `format=json`) and `{"metadata": {...}, "parameters": [...]}` for `glossary`, where
   they were the object keyed by resolution and the bare list. Read the resolutions from
-  `resolutions` and the entries from `parameters`; a tool's `answer-truncated` note and the
-  `deprecated-parameter` of a renamed name are in `metadata.warnings`, no longer in the first
-  `description` and a header. `TimeseriesRequest.discover()` and `get_glossary()` are unchanged
-  (GH-4890)
+  `resolutions` and the entries from `parameters`; a tool's `answer-truncated` note (the start of
+  the first `description` before) and the `deprecated-parameter` of a renamed name (a header only
+  before) are in `metadata.warnings`. `TimeseriesRequest.discover()` and `get_glossary()` are
+  unchanged (GH-4890)
 - **Breaking**: `format=geojson` is one `FeatureCollection` everywhere, as `alerts` and
   `storm_cells` already had it: `{"type": "FeatureCollection", "metadata": {...}, "features":
   [...]}`. `stations`, `values`, `interpolate` and `summarize` (REST, MCP, `--format=geojson`)

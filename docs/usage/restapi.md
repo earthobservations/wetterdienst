@@ -180,8 +180,8 @@ for an endpoint, `mark_deprecated(...)` in the handler that reads a parameter.
 ## Response metadata
 
 The JSON answer of `stations`, `values`, `interpolate`, `summarize`, `history`, `issues` and `alerts` has a `metadata` member (`station-ids` has one too, with a `providers` list in place of the
-one `provider`, as its answer holds several providers' stations, see [Find a station by id](station_ids.md)), and so does the GeoJSON of the first four (next to its
-`data`) and of `alerts` (a foreign member of the collection, next to its `snapshot`). It is always there, and
+one `provider`, as its answer holds several providers' stations, see [Find a station by id](station_ids.md)), and so does the GeoJSON of the first four (a foreign member of the collection, next to its
+`features`) and of `alerts` (a foreign member of the collection, next to its `snapshot`). It is always there, and
 it says where the data comes from and may be used, what was asked for as the library resolved it, and
 what the answer is missing:
 
@@ -1042,7 +1042,7 @@ the glossary does not know. The JSON is `{"metadata": {...}, "parameters": [...]
 (`parameter`, `unit_type`, `limit`), how many entries there are and the warnings of the request, among them the
 `deprecated-parameter` of a name that was renamed and searched by its old name (up to 0.205.0 the answer was the bare
 list, which had no place for either, GH-4890). `format=compact` answers [a text](compact.md#glossary) of a header (the warnings) and one table of
-the parameters, a row for each, a fifth to two fifths smaller than the JSON for a dozen entries or more (larger for one),
+the parameters, a row for each, a quarter to three fifths smaller than the JSON,
 with the cache headers of the JSON and an `ETag` of its own; the MCP tool answers it where a call gives no `format` and
 cuts its answer to the budget after whole entries in both formats, a route is never cut.
 

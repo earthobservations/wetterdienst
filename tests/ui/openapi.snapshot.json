@@ -1291,11 +1291,11 @@
                 "compact"
               ],
               "type": "string",
-              "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one.",
+              "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a quarter to three fifths smaller than the JSON.",
               "default": "json",
               "title": "Format"
             },
-            "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one."
+            "description": "Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): a quarter to three fifths smaller than the JSON."
           }
         ],
         "responses": {

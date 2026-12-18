@@ -121,8 +121,7 @@ ALERTS_TOOL_FORMAT = "compact"
 KOSTRA_TOOL_FORMAT = "compact"
 
 #: the same for the `glossary` tool (GH-4622): a table of parameters, a row each, which the compact text holds in a
-#: fifth to two fifths fewer characters than the JSON for a dozen entries or more (a single entry in more: 11 to 36 %
-#: more), every name and unit a call copies included
+#: quarter to three fifths fewer characters than the JSON, every name and unit a call copies included
 GLOSSARY_TOOL_FORMAT = "compact"
 
 #: the same for the `storm_cells` tool (GH-4622): a table of the cells and one of their tracks, which the compact text
@@ -649,7 +648,7 @@ _SHORT_DESCRIPTIONS: tuple[_ShortDescription, ...] = (
     _short(
         "format",
         "glossary",
-        "7a656dabcfab",
+        "a60a7a0d34ab",
         "`compact` is a table of the parameters.",
     ),
     _short(

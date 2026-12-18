@@ -1872,7 +1872,7 @@ def fit_glossary(
 
     The entries are the table in its own order, and the answer is unchanged where it fits. Otherwise the first entries
     that fit with the note are kept, the most there are: the answer is whole where it fits, with no room kept for the
-    note of a cut of it (a longer list is a larger request, which a longer cut answer; nothing is promised between
+    note of a cut of it (a longer list is a larger request, which a longer cut answers; nothing is promised between
     the two). The note is the `answer-truncated` warning, a line of the compact text's header and a warning of the
     `metadata` block of the JSON (`{"metadata": ..., "parameters": [...]}`, GH-4890). It says how many of how many
     entries are returned and how to get the rest: for a JSON answer whose request is whole as the compact text,

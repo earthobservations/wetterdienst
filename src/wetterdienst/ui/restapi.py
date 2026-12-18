@@ -1782,11 +1782,6 @@ def _revalidatable(*, last_modified: bool) -> dict[int | str, dict[str, Any]]:
     }
 
 
-def _catalogue_answer(request: Request, content: str) -> Response:
-    """Answer with a catalogue document, to be kept and asked about again, or with the 304 where it is held."""
-    return cached_json(request, content, cache_control=CATALOGUE_CACHE_CONTROL, last_modified=settings_changed_at())
-
-
 def _resolve_listed_network(provider: str, network: str, what: str) -> type[TimeseriesRequest] | StandaloneRequest:
     """Resolve the network `/api/auth` and `/api/coverage` are asked about, telling why one does not resolve.
 

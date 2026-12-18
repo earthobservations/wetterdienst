@@ -1038,10 +1038,11 @@ reads as a number or a bool (`1`, `true`, `1e3`) is a JSON string, as in the pro
 one that holds a comma, a quote, a backslash or a line break, or starts with `#`.
 
 **The header** is the warnings only, one `warning <code>: <message>` line each or `warnings: none`, as for `values`. The
-JSON has no `metadata` block and nothing but the entries, so the text has no `counts`, `retrieved` or terms: the entries
-are counted by the end line, and what a glossary entry is (the library's own vocabulary) has no provider and no licence.
-A name that was renamed finds the entries of its new name, which the JSON tells in a `Deprecation` header that a tool's
-answer does not carry: the text has it as the warning `deprecated-parameter`. An answer with no entry (nothing matches)
+JSON has a `metadata` block (versions, time, the request, `counts`, `warnings`, GH-4890) and the text has the warnings
+only, no `counts`, `retrieved` or terms: the entries are counted by the end line, and what a glossary entry is (the
+library's own vocabulary) has no provider and no licence. A name that was renamed finds the entries of its new name,
+which the JSON tells as the `deprecated-parameter` warning of its `metadata` block: the text has it as the same warning
+of its header. An answer with no entry (nothing matches)
 is the header and the end line `# end rows=0`, no table; `/api/glossary` answers 200 for it too.
 
 **Not carried the way the JSON has it:** nothing is left out. A key the JSON has is a column or an attribute of the table,
@@ -1063,9 +1064,8 @@ line, a number or a bool) come back as they went in.
 
 (characters, as a tool's structured content has them: the compact text as `{"result": <text>}`, the JSON as FastMCP hands it
 on, without the spaces the REST API writes. Measured over the table of canonical parameters of this version, which needs
-no network and no stub.) Over every run of a dozen entries of the table the text is 19 to 42 % smaller; one entry alone
-is 11 to 36 % larger (the header and the column line, about 90 characters, are more than the keys of one entry), two are
-1 to 11 % smaller.
+no network and no stub.) The text is 28 to 59 % smaller than the JSON in every row above, one entry included, since the
+`metadata` block of the JSON (about 440 characters) is more than the header and the column line of the text.
 
 A tool's `glossary` answer is cut to [the budget](mcp.md#the-size-of-an-answer) in both formats, after whole entries (the
 first of the table, in its order), and is whole where it fits, with no room kept for the note of a cut of it. The whole

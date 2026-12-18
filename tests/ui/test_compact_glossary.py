@@ -311,7 +311,7 @@ def test_a_tool_answers_the_text_without_a_format_and_json_when_asked() -> None:
     _held_to_json(default.structured_content["result"])
 
 
-def test_a_tool_that_asks_for_json_gets_the_answer_it_had_before() -> None:
+def test_a_tool_that_asks_for_json_gets_the_envelope_of_the_rest_route() -> None:
     """The JSON of the tool is the answer of the route, `metadata` and `parameters`, key by key (GH-4890)."""
     result = _call({**ONE, "format": "json"})
 

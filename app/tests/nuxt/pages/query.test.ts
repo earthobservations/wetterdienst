@@ -1,4 +1,4 @@
-import type { Station, Value } from '#shared/types/api'
+import type { ProviderNetworkCoverageResponse, Station, Value } from '#shared/types/api'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { getQuery, setResponseStatus } from 'h3'
@@ -64,7 +64,7 @@ const STATIONS: Station[] = [
   { station_id: '05792', name: 'Zugspitze', region: 'Bayern', latitude: 47.42, longitude: 10.98, elevation: 2964, start_timestamp: '1900-01-01T00:00:00+00:00', end_timestamp: null },
 ]
 
-const COVERAGE = {
+const COVERAGE: ProviderNetworkCoverageResponse = {
   daily: {
     description: null,
     datasets: {

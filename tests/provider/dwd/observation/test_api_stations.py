@@ -135,13 +135,13 @@ def test_dwd_observations_stations_geojson(default_settings: Settings) -> None:
     ).filter_by_station_id(station_id=("00001",))
     assert not request.df.is_empty()
     geojson = request.to_ogc_feature_collection()
-    assert geojson.keys() == {"data"}
+    assert geojson.keys() == {"type", "features"}
     properties = geojson["features"][0]["properties"]
     geometry = geojson["features"][0]["geometry"]
     assert properties == {
         "resolution": "daily",
         "dataset": "climate_summary",
-        "id": "00001",
+        "station_id": "00001",
         "start_timestamp": "1937-01-01T00:00:00.000000+00:00",
         "end_timestamp": "1986-06-30T00:00:00.000000+00:00",
         "name": "Aach",
