@@ -170,8 +170,9 @@ def test_the_heavy_parts_are_with_metadata_alone(client: TestClient, monkeypatch
     assert "settings" not in light
     assert "settings" in heavy
     temperature = next(p for p in heavy["metadata"]["parameters"] if p["name"] == "temperature_air_mean_2m")
-    assert temperature["quantity"] == "temperature"
-    assert temperature["unit"] == "°C"
+    assert temperature["unit_type"] == "temperature"
+    assert (temperature["unit"], temperature["unit_symbol"]) == ("degree_celsius", "°C")
+    assert "quantity" not in temperature
     assert temperature["name_original"] == "tmk"
     assert heavy["metadata"]["quality"]["column"] == "quality_flags"
     assert {flag["name_original"] for flag in heavy["metadata"]["quality"]["source_flags"]} >= {"qn_3", "qn_4"}
@@ -201,8 +202,8 @@ def test_the_source_flags_are_those_of_the_parameters_read_with_the_codes_of_eac
     assert all(flag["codes"] == gust[0]["codes"] for flag in whole)
 
 
-@pytest.mark.parametrize(("convert_units", "unit"), [(True, "s"), (False, "h")])
-def test_the_unit_is_the_sources_where_nothing_is_converted(*, convert_units: bool, unit: str) -> None:
+@pytest.mark.parametrize(("convert_units", "unit", "symbol"), [(True, "second", "s"), (False, "hour", "h")])
+def test_the_unit_is_the_sources_where_nothing_is_converted(*, convert_units: bool, unit: str, symbol: str) -> None:
     """The unit named is the target of the quantity, or, with `convert_units` off, the one the source publishes."""
     request = DwdObservationRequest(
         parameters=[("daily", "climate_summary", "sunshine_duration")],
@@ -212,7 +213,7 @@ def test_the_unit_is_the_sources_where_nothing_is_converted(*, convert_units: bo
 
     metadata = response_metadata(stations, SimpleNamespace(provider="dwd", network="observation", with_metadata=True))
 
-    assert [(p.name, p.unit) for p in metadata.parameters or []] == [("sunshine_duration", unit)]
+    assert [(p.name, p.unit, p.unit_symbol) for p in metadata.parameters or []] == [("sunshine_duration", unit, symbol)]
 
 
 def test_a_stations_answer_has_the_block(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

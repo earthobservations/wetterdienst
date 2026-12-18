@@ -2979,8 +2979,9 @@ class GlossaryEntry(TypedDict):
         Field(
             description="What the name says the value is relative to its interval: `mean`, `max`, `min`, `sum`, "
             "`count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, "
-            "`code` or `at_max`. Null for a plain name, which states none. The canonical value: `coverage` has the "
-            "one of each provider, which declares one for a plain name where its source states it (`instant`).",
+            "`code`, `at_max`, `quantile`, `median` or `std`. Null for a plain name, which states none. The canonical "
+            "value: `coverage` has the one of each provider, which declares one for a plain name where its source "
+            "states it (`instant`).",
         ),
     ]
 

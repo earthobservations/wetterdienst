@@ -42,7 +42,7 @@ function valuesAnswer(record: Array<{ year: number, value: number | null, flags?
   return {
     metadata: {
       provider: { name_local: 'Deutscher Wetterdienst', attribution: 'Source: Deutscher Wetterdienst', license: { spdx_id: 'CC-BY-4.0', name: 'Creative Commons Attribution 4.0 International', url: 'https://creativecommons.org/licenses/by/4.0/' } },
-      parameters: [{ name: options.name ?? 'temperature_air_mean_2m', unit: options.unit ?? '°C' }],
+      parameters: [{ name: options.name ?? 'temperature_air_mean_2m', unit: 'degree_celsius', unit_symbol: options.unit ?? '°C' }],
       warnings: options.warnings ?? [],
     },
     values: record.filter(item => item.value !== null).map(item => ({

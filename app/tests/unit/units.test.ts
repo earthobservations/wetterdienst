@@ -86,7 +86,7 @@ describe('the units of an answer', () => {
   })
 
   it('reads the unit of each parameter from the metadata of an answer, and nothing from one without', () => {
-    expect(unitsOfAnswer({ metadata: { parameters: [{ name: 'temperature_air_2m', unit: '°F' }, { name: 'wind_speed', unit: 'bft' }] } }))
+    expect(unitsOfAnswer({ metadata: { parameters: [{ name: 'temperature_air_2m', unit_symbol: '°F' }, { name: 'wind_speed', unit_symbol: 'bft' }] } }))
       .toEqual({ temperature_air_2m: '°F', wind_speed: 'bft' })
     expect(unitsOfAnswer({ metadata: {} })).toEqual({})
     expect(unitsOfAnswer({})).toEqual({})

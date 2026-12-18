@@ -70,8 +70,8 @@ def test_the_lowest_of_every_station_with_what_was_searched() -> None:
         assert entry["searched"] == len(readings)
         assert entry["expected"] == DAYS
         assert entry["gaps"] == DAYS - len(readings)
-        assert entry["first"] == format_timestamp(readings[0][0])
-        assert entry["last"] == format_timestamp(readings[-1][0])
+        assert entry["first_timestamp"] == format_timestamp(readings[0][0])
+        assert entry["last_timestamp"] == format_timestamp(readings[-1][0])
         assert entry["matched"] == len(_lowest(entry["station_id"]))
     assert search["totals"]["matched"] == answer["metadata"]["counts"]["rows"] == len(expected)
     assert search["totals"]["searched"] < search["totals"]["expected"]  # the gaps are told, not hidden
@@ -87,8 +87,8 @@ def test_the_dates_of_a_series_come_before_its_counts_and_the_series_before_the_
         "resolution",
         "dataset",
         "parameter",
-        "first",
-        "last",
+        "first_timestamp",
+        "last_timestamp",
         "searched",
         "expected",
         "gaps",
@@ -103,7 +103,7 @@ def test_a_window_that_begins_before_the_data_is_incomplete_in_the_report() -> N
     entry = search["series"][0]
     assert entry["expected"] == DAYS + 365
     assert entry["gaps"] == DAYS - entry["searched"]
-    assert entry["first"].startswith("2018-01-0")
+    assert entry["first_timestamp"].startswith("2018-01-0")
 
 
 def test_no_option_adds_no_member_to_the_block() -> None:
@@ -565,7 +565,12 @@ def test_a_station_whose_values_are_all_missing_is_read_and_told(monkeypatch: py
     assert (totals["stations_read"], totals["stations_with_values"], totals["series"]) == (3, 2, 2)
     kept = _rest(sort="value", first=1, drop_nulls="false").json()["metadata"]["search"]
     entry = next(e for e in kept["series"] if e["station_id"] == "00002")
-    assert (entry["searched"], entry["first"], entry["last"], entry["matched"]) == (0, None, None, 0)
+    assert (entry["searched"], entry["first_timestamp"], entry["last_timestamp"], entry["matched"]) == (
+        0,
+        None,
+        None,
+        0,
+    )
     assert entry["expected"] == DAYS  # the window of the request, all of it missing
     # with the nulls kept the station has a series, with nothing searched: it has no value, so it is not counted
     assert kept["totals"]["stations_with_values"] == 2

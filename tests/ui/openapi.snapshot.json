@@ -6815,7 +6815,6 @@
             "description": "How many different parameters (canonical names) the networks listed declare, counted once however many networks, resolutions and datasets carry one."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "providers",
@@ -6837,6 +6836,7 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
@@ -6855,7 +6855,6 @@
             "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: a network that cannot be imported on this server is left out and told here."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -6893,7 +6892,6 @@
             "description": "The rows of `values` (one per timestamp in the wide shape, one per value in the long one), the stations listed, the histories, the issues, the alerts or the storm cells."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stations",
@@ -6942,7 +6940,6 @@
             "title": "Parameters"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "resolutions",
@@ -6976,7 +6973,6 @@
             "$ref": "#/components/schemas/Extent"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "description",
@@ -6998,6 +6994,7 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
@@ -7019,7 +7016,6 @@
             "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: the note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -7116,7 +7112,10 @@
                   "change",
                   "uncertainty",
                   "code",
-                  "at_max"
+                  "at_max",
+                  "quantile",
+                  "median",
+                  "std"
                 ]
               },
               {
@@ -7156,7 +7155,6 @@
             "title": "Lead Times"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -7211,7 +7209,6 @@
             "description": "Only these datasets were asked for; null for every one."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -7243,7 +7240,6 @@
             "title": "Datasets"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "description",
@@ -7280,7 +7276,6 @@
             "default": "metres above mean sea level"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "title": "Crs",
         "description": "The reference system of the positions in the answer."
@@ -7297,13 +7292,15 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
           "data_updated_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7379,7 +7376,6 @@
             "description": "With `with_metadata` only."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -7426,7 +7422,8 @@
           "start": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7438,7 +7435,8 @@
           "end": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -7479,7 +7477,6 @@
             "description": "The parameters (`resolution/dataset/parameter`) whose readings were brought from each station's elevation to `elevation` before they were used: the quantities that fall with height (air temperature at 2 m and the dew point), and only where `elevation` is not null. Empty where there are none, which says that the values are the stations' readings as they came. The other parameters are not corrected whatever `elevation` says."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -7545,7 +7542,6 @@
             "description": "`[west, south, east, north]` in degrees, around every station of the network (the Earth for `global`). It does not cross the antimeridian: a network with stations on both sides of it has the wide box."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "scope",
@@ -7584,7 +7580,6 @@
             "description": "The entries of the answer."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "parameters"
@@ -7663,7 +7658,10 @@
                   "change",
                   "uncertainty",
                   "code",
-                  "at_max"
+                  "at_max",
+                  "quantile",
+                  "median",
+                  "std"
                 ]
               },
               {
@@ -7671,7 +7669,7 @@
               }
             ],
             "title": "Aggregation",
-            "description": "What the name says the value is relative to its interval: `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code` or `at_max`. Null for a plain name, which states none. The canonical value: `coverage` has the one of each provider, which declares one for a plain name where its source states it (`instant`)."
+            "description": "What the name says the value is relative to its interval: `mean`, `max`, `min`, `sum`, `count`, `mean_of_max`, `mean_of_min`, `probability`, `occurrence`, `date`, `change`, `uncertainty`, `code`, `at_max`, `quantile`, `median` or `std`. Null for a plain name, which states none. The canonical value: `coverage` has the one of each provider, which declares one for a plain name where its source states it (`instant`)."
           }
         },
         "type": "object",
@@ -7698,6 +7696,7 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
@@ -7719,7 +7718,6 @@
             "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: the note of a tool's answer cut to the budget (`answer-truncated`), a renamed name that was used (`deprecated-parameter`)."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -7772,7 +7770,6 @@
             "description": "At most this many entries; null for no limit."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "parameter",
@@ -7791,7 +7788,6 @@
             "description": "Always `OK`: the server is up and answers. It reads no setting."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "status"
@@ -7953,7 +7949,6 @@
             "description": "The radius (km) of a parameter that decorrelates fast, at hourly resolution: at another resolution it is multiplied by that resolution's factor."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "humanize",
@@ -7986,13 +7981,15 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
           "data_updated_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -8068,7 +8065,6 @@
             "description": "With `with_metadata` only."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -8115,7 +8111,8 @@
           "start": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -8127,7 +8124,8 @@
           "end": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -8158,7 +8156,6 @@
             "description": "The version as DWD names it: `KOSTRA-DWD-2020`, `KOSTRA-DWD-2010R`."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -8196,7 +8193,6 @@
             "title": "Url"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "spdx_id",
@@ -8239,7 +8235,6 @@
             "description": "The most requests under `/api` the server works on at once, else a 503 with `Retry-After`; 0 for none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "max_stations",
@@ -8283,15 +8278,20 @@
             ],
             "title": "Description"
           },
-          "quantity": {
+          "unit_type": {
             "type": "string",
-            "title": "Quantity",
+            "title": "Unit Type",
             "description": "What is measured, which `unit_targets` chooses a unit for."
           },
           "unit": {
             "type": "string",
             "title": "Unit",
-            "description": "The symbol of the unit of the values: the target of the quantity where `convert_units` is on, else the unit the source publishes."
+            "description": "The name of the unit of the values (`degree_celsius`), as `unit_targets` takes it: the target of the `unit_type` where `convert_units` is on, else the unit the source publishes."
+          },
+          "unit_symbol": {
+            "type": "string",
+            "title": "Unit Symbol",
+            "description": "The symbol of that unit (`°C`)."
           },
           "aggregation": {
             "anyOf": [
@@ -8312,7 +8312,10 @@
                   "change",
                   "uncertainty",
                   "code",
-                  "at_max"
+                  "at_max",
+                  "quantile",
+                  "median",
+                  "std"
                 ]
               },
               {
@@ -8341,7 +8344,6 @@
             "description": "Where the timestamp sits in the row's interval: `instant` (when the value was observed), `start`, `end` or `middle` of it. Null: not stated."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "resolution",
@@ -8349,8 +8351,9 @@
           "name",
           "name_original",
           "description",
-          "quantity",
+          "unit_type",
           "unit",
+          "unit_symbol",
           "aggregation",
           "timestamp_position"
         ],
@@ -8425,7 +8428,6 @@
             "title": "Networks"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -8495,7 +8497,6 @@
             "description": "How many parameters the network has in all of its datasets, which `/api/coverage` lists for one network, with its resolutions and datasets."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "network",
@@ -8524,7 +8525,6 @@
             "title": "Providers"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "metadata",
@@ -8575,7 +8575,6 @@
             "description": "Said where this library carries no quality flag of the source, so that `quality_flags` holds only its own tokens (a source may still publish one that is not read yet, which the note says); null where it carries one."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "source_flags",
@@ -8595,7 +8594,6 @@
             "title": "Meaning"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "code",
@@ -8655,7 +8653,6 @@
             "description": "Where the source documents the flag, if it does."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "kind",
@@ -8698,10 +8695,12 @@
         "properties": {
           "time": {
             "type": "string",
+            "format": "date-time",
             "title": "Time"
           },
           "run": {
             "type": "string",
+            "format": "date-time",
             "title": "Run"
           },
           "lead_minutes": {
@@ -8737,6 +8736,7 @@
           },
           "run": {
             "type": "string",
+            "format": "date-time",
             "title": "Run"
           },
           "image": {
@@ -8806,6 +8806,10 @@
             "type": "string",
             "title": "Unit"
           },
+          "unit_symbol": {
+            "type": "string",
+            "title": "Unit Symbol"
+          },
           "transparent_below": {
             "type": "number",
             "title": "Transparent Below"
@@ -8821,6 +8825,7 @@
         "type": "object",
         "required": [
           "unit",
+          "unit_symbol",
           "transparent_below",
           "classes"
         ],
@@ -8880,6 +8885,10 @@
           "unit": {
             "type": "string",
             "title": "Unit"
+          },
+          "unit_symbol": {
+            "type": "string",
+            "title": "Unit Symbol"
           }
         },
         "type": "object",
@@ -8887,7 +8896,8 @@
           "id",
           "name",
           "step_minutes",
-          "unit"
+          "unit",
+          "unit_symbol"
         ],
         "title": "RadarProduct",
         "description": "The product the frames are of."
@@ -8901,7 +8911,6 @@
             "description": "Always `ready`: the server can serve a data request. Where it cannot the answer is a 503 problem of the kind `not-ready`, with the `checks` that failed."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "status"
@@ -8961,7 +8970,8 @@
           "start": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -8973,7 +8983,8 @@
           "end": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -8994,7 +9005,6 @@
             "description": "The stations the answer is about; null for one that is not about stations, the warnings of `dwd/alerts` and the cells of `dwd/storm_cells`."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -9020,13 +9030,15 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
           "data_updated_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -9102,7 +9114,6 @@
             "description": "With `with_metadata` only."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -9142,7 +9153,6 @@
             "title": "Stations"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "code",
@@ -9177,7 +9187,6 @@
             "$ref": "#/components/schemas/SearchTotals"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "options",
@@ -9252,7 +9261,6 @@
             "description": "The most rows the answer was cut to, as the last step; null for no cap."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "filter",
@@ -9328,7 +9336,6 @@
             "description": "The rows of the answer, as `counts.rows` has them: `matched`, or fewer where `max_rows` cut the answer."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stations_read",
@@ -9348,7 +9355,8 @@
           "start": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -9360,7 +9368,8 @@
           "end": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -9370,7 +9379,6 @@
             "description": "End of the window; null where the request has none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "start",
@@ -9410,28 +9418,30 @@
             "title": "Parameter",
             "description": "The name the answer's rows have."
           },
-          "first": {
+          "first_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "First",
+            "title": "First Timestamp",
             "description": "The timestamp of the first value searched, in UTC; null where none. The series is searched from here, whatever the station's record or the window say."
           },
-          "last": {
+          "last_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Last",
+            "title": "Last Timestamp",
             "description": "The timestamp of the last value searched, in UTC; null where none."
           },
           "searched": {
@@ -9474,7 +9484,6 @@
             "description": "The rows of the answer from this station and parameter: `matched`, or fewer where `max_rows` cut the answer, which keeps its first rows over all stations and parameters."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -9482,8 +9491,8 @@
           "resolution",
           "dataset",
           "parameter",
-          "first",
-          "last",
+          "first_timestamp",
+          "last_timestamp",
           "searched",
           "expected",
           "gaps",
@@ -9505,7 +9514,6 @@
             "$ref": "#/components/schemas/SummarySettings"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "values",
@@ -9556,7 +9564,6 @@
             "description": "The codes this flag takes, as its dataset's documentation lists them (for DWD's observation network the quality levels of that product, with DWD's words, where DWD publishes a description of it). Null where the source lists none for this dataset. The `legend`'s codes of the source's own flag are the union of these over the datasets read."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "resolution",
@@ -9587,7 +9594,6 @@
             "description": "WIGOS identifiers of WMO's issuer (`0-20000-0-<number>`) of every WMO number searched."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "wmo_id",
@@ -9624,7 +9630,6 @@
             "description": "How many of them read their list."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stations",
@@ -9648,6 +9653,7 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
@@ -9690,7 +9696,6 @@
             "description": "What the answer is missing but did not fail on, each with a stable `code` and a `message`: a network whose list could not be read (`network-failed`), that needs credentials the server does not hold (`network-not-configured`) or whose provider answered 429 (`network-rate-limited`) is left out of the search and told here."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -9758,7 +9763,6 @@
             "description": "The credit line to cite; null where the provider states none."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -9824,7 +9828,6 @@
             "$ref": "#/components/schemas/StationIdsAlsoSearched"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "wmo_id",
@@ -9915,7 +9918,6 @@
             "description": "Why a list that was not read was not; null for one that was."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "provider",
@@ -9975,7 +9977,6 @@
             "description": "The `station_id` of every station in the answer, in its order, for an answer of 100 stations or fewer; null for one of more, which `count` gives."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "filter",
@@ -9997,13 +9998,15 @@
           },
           "retrieved_at": {
             "type": "string",
+            "format": "date-time",
             "title": "Retrieved At",
             "description": "When this answer was made, in UTC."
           },
           "data_updated_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10079,7 +10082,6 @@
             "description": "With `with_metadata` only."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "api_version",
@@ -10191,7 +10193,6 @@
             "description": "The most groups the answer was cut to, as the last step."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "aggregate",
@@ -10221,7 +10222,6 @@
             "$ref": "#/components/schemas/StatisticsTotals"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "options",
@@ -10310,7 +10310,6 @@
             "description": "The groups of the answer, as `counts.rows` has them."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "stations_read",
@@ -10459,7 +10458,6 @@
             "description": "The radius (km) of a parameter that decorrelates fast, at hourly resolution: at another resolution it is multiplied by that resolution's factor."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "humanize",
@@ -10697,7 +10695,6 @@
             "description": "The bounds set per parameter for the check `limits`, in the unit the values of the request come back in: `{name: [low, high]}`, a bound null for none. The server's, with the ones the request gave laid over them. Empty where none are set."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "humanize",
@@ -10774,7 +10771,6 @@
             "description": "The limits and the timeout this instance holds requests to."
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "version",
@@ -10814,7 +10810,8 @@
           "snapshot": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10852,7 +10849,8 @@
           "snapshot": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10895,7 +10893,8 @@
           "start_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -10906,7 +10905,8 @@
           "end_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11114,10 +11114,12 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid To"
           },
           "method": {
@@ -11132,7 +11134,6 @@
             "title": "Method"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "device_type",
@@ -11205,7 +11206,6 @@
             "$ref": "#/components/schemas/_HistoryMissingData"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11256,12 +11256,14 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11281,7 +11283,6 @@
             "title": "Station Name"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11318,10 +11319,12 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid To"
           },
           "missing_count": {
@@ -11347,7 +11350,6 @@
             "title": "Description"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11378,7 +11380,6 @@
             "title": "Periods"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "summary",
@@ -11404,7 +11405,6 @@
             "title": "Operator"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station",
@@ -11425,12 +11425,14 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11439,7 +11441,6 @@
             "title": "Valid To"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11458,10 +11459,12 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid To"
           },
           "station_name": {
@@ -11539,7 +11542,6 @@
             "title": "Literature"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11569,12 +11571,14 @@
           },
           "valid_from": {
             "type": "string",
+            "format": "date-time",
             "title": "Valid From"
           },
           "valid_to": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -11583,7 +11587,6 @@
             "title": "Valid To"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "station_id",
@@ -11660,6 +11663,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           },
           "value": {
@@ -11811,7 +11815,8 @@
           },
           "issues": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "format": "date-time"
             },
             "type": "array",
             "title": "Issues"
@@ -11978,7 +11983,6 @@
             "title": "Url"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "spdx_id",
@@ -12057,7 +12061,8 @@
           "start_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12068,7 +12073,8 @@
           "end_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12150,7 +12156,6 @@
             "title": "Doi"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -12206,7 +12211,6 @@
             "title": "Attribution"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name_local",
@@ -12237,7 +12241,8 @@
           "start_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12248,7 +12253,8 @@
           "end_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12685,6 +12691,10 @@
             "type": "string",
             "title": "Unit"
           },
+          "unit_symbol": {
+            "type": "string",
+            "title": "Unit Symbol"
+          },
           "units": {
             "additionalProperties": {
               "type": "string"
@@ -12692,10 +12702,18 @@
             "type": "object",
             "title": "Units"
           },
+          "unit_symbols": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Unit Symbols"
+          },
           "first_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12706,7 +12724,8 @@
           "last_timestamp": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12764,6 +12783,7 @@
           "dataset",
           "parameter",
           "unit",
+          "unit_symbol",
           "first_timestamp",
           "last_timestamp",
           "searched",
@@ -12803,7 +12823,8 @@
           "reference_time": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12841,7 +12862,8 @@
           "reference_time": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "format": "date-time"
               },
               {
                 "type": "null"
@@ -12887,6 +12909,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           },
           "value": {
@@ -13055,6 +13078,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           },
           "value": {
@@ -13157,6 +13181,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           },
           "value": {
@@ -13217,6 +13242,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           }
         },
@@ -13271,6 +13297,7 @@
           },
           "timestamp": {
             "type": "string",
+            "format": "date-time",
             "title": "Timestamp"
           }
         },
