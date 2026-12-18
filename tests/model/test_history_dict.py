@@ -84,6 +84,9 @@ def _base_type(annotation: object) -> object:
         (annotation,) = typing.get_args(annotation)
     if typing.get_origin(annotation) in {typing.Union, types.UnionType}:
         (annotation,) = (arg for arg in typing.get_args(annotation) if arg is not type(None))
+    if typing.get_origin(annotation) is typing.Annotated:
+        # a `Timestamp` is a `str` the document declares a `date-time` (GH-4892)
+        annotation = typing.get_args(annotation)[0]
     if typing.get_origin(annotation) is list:
         (item,) = typing.get_args(annotation)
         return (list, _base_type(item))

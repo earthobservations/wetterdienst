@@ -63,11 +63,40 @@ def _stamp(text: str) -> dt.datetime:
     return dt.datetime.fromisoformat(text.removesuffix("Z")).replace(tzinfo=dt.UTC)
 
 
+_WHOLE_DAYS = {"daily", "monthly", "annual", "multi_annual"}
+
+
+def _shortened(series: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Give the series as the text writes its stamps: the JSON has full ones, the text short ones (GH-4892)."""
+
+    def short(text: str | None, resolution: str) -> str | None:
+        if text is None:
+            return None
+        moment = dt.datetime.fromisoformat(text).astimezone(dt.UTC)
+        if resolution in _WHOLE_DAYS and moment.time() == dt.time(0):
+            return moment.strftime("%Y-%m-%d")
+        return moment.strftime("%Y-%m-%dT%H:%MZ")
+
+    shortened = []
+    for entry in series:
+        entry = {
+            **entry,
+            "first_timestamp": short(entry["first_timestamp"], entry["resolution"]),
+            "last_timestamp": short(entry["last_timestamp"], entry["resolution"]),
+        }
+        entry["groups"] = [
+            {key: short(value, entry["resolution"]) if key.endswith("_at") else value for key, value in group.items()}
+            for group in entry["groups"]
+        ]
+        shortened.append(entry)
+    return shortened
+
+
 def _same(document: dict[str, Any], text: str) -> dict[str, Any]:
     """Read the text and hold all of it to the JSON answer: series, groups, units, options, totals, warnings."""
     read = statistics(parse(text))
     metadata = document["metadata"]
-    assert read["series"] == document["series"]
+    assert read["series"] == _shortened(document["series"])
     assert read["search"]["options"] == metadata["search"]["options"]
     assert read["search"]["totals"] == metadata["search"]["totals"]
     # the window is written to the second, the JSON to the microsecond
@@ -173,14 +202,18 @@ def test_the_text_says_what_the_json_does_in_its_header() -> None:
 
 
 def test_the_units_are_in_the_column_lines_and_a_sum_of_temperatures_is_in_degree_days() -> None:
-    """`mean(°C)`, `sum(°Cd)`; a count has none. The series table says them too, for a table that has no row."""
+    """`mean(degree_celsius)`, `sum(degree_celsius_day)`; a count has none (GH-4893).
+
+    The series table says them too, for a table that has no row, with their symbols.
+    """
     text = _rest(aggregate="mean,sum,count", by="year", max_missing=30).text
     table = parse(text).table("groups ")
 
-    assert table.columns[:5] == ["station_id", "year", "mean(°C)", "sum(°Cd)", "count"]
+    assert table.columns[:5] == ["station_id", "year", "mean(degree_celsius)", "sum(degree_celsius_day)", "count"]
     series = statistics(parse(text))["series"]
-    assert {s["unit"] for s in series} == {"°C"}
-    assert {json.dumps(s["units"], ensure_ascii=False) for s in series} == {'{"sum": "°Cd"}'}
+    assert {(s["unit"], s["unit_symbol"]) for s in series} == {("degree_celsius", "°C")}
+    assert {json.dumps(s["units"]) for s in series} == {'{"sum": "degree_celsius_day"}'}
+    assert {json.dumps(s["unit_symbols"], ensure_ascii=False) for s in series} == {'{"sum": "°Cd"}'}
 
 
 def test_a_group_that_is_not_complete_has_an_empty_mean_and_says_it_is_not() -> None:
@@ -191,7 +224,7 @@ def test_a_group_that_is_not_complete_has_an_empty_mean_and_says_it_is_not() -> 
 
     rows = [dict(zip(table.columns, row, strict=True)) for row in table.rows]
     assert rows
-    assert {row["mean(°C)"] for row in rows} == {None}
+    assert {row["mean(degree_celsius)"] for row in rows} == {None}
     assert {dict(table.attributes).get("complete") or row.get("complete") for row in rows} == {"false"}
     assert any(key.startswith("warning incomplete-groups") for key, _ in parsed.header)
     _same(_rest("json", aggregate="mean,count", by="year").json(), text)
@@ -358,7 +391,7 @@ def test_python_has_the_text_too() -> None:
     rest = _rest(aggregate="mean,max", by="year", max_missing=30).text
     drop = lambda t: [line for line in t.split("\n") if not line.startswith("# retrieved")]  # noqa: E731
     assert drop(text) == drop(rest)
-    assert statistics(parse(text))["series"] == json.loads(json.dumps(result.to_dict()["series"]))
+    assert statistics(parse(text))["series"] == _shortened(json.loads(json.dumps(result.to_dict()["series"])))
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -395,7 +428,7 @@ def test_the_tool_answers_the_text_where_a_call_gives_no_format() -> None:
     assert text.startswith("# wetterdienst-compact/1 statistics\n")
     assert result.content[0].text == text
     document = _rest("json", **options, all=None, stations="00001,00002,00003").json()
-    assert statistics(parse(text))["series"] == document["series"]
+    assert statistics(parse(text))["series"] == _shortened(document["series"])
     as_json = _tool({**options, "format": "json"})
     answer = as_json.structured_content
     assert (answer.get("result", answer))["series"] == document["series"]

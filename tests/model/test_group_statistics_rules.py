@@ -18,6 +18,7 @@ from wetterdienst.metadata.parameter_table import PARAMETERS
 from wetterdienst.model import group_statistics
 from wetterdienst.model.group_statistics import SeriesMeta, StatisticsPlan, parse_statistics, refuse_for
 from wetterdienst.model.row_selection import RowSelectionRefusedError
+from wetterdienst.model.unit import Unit
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 from wetterdienst.util.response_warnings import begin_response, recorded_warnings
 
@@ -88,15 +89,15 @@ def test_rule_6_an_incomplete_group_keeps_what_the_values_there_are_say(monkeypa
     assert (row["count"], row["min"], row["min_at"], row["max"], row["max_at"]) == (
         28,
         1.0,
-        "2020-01-01",
+        "2020-01-01T00:00:00.000000+00:00",
         31.0,
-        "2020-01-31",
+        "2020-01-31T00:00:00.000000+00:00",
     )
     assert (row["earliest"], row["earliest_at"], row["latest"], row["latest_at"]) == (
         1.0,
-        "2020-01-01",
+        "2020-01-01T00:00:00.000000+00:00",
         31.0,
-        "2020-01-31",
+        "2020-01-31T00:00:00.000000+00:00",
     )
     assert result.totals()["groups_incomplete"] == 1
     sums = _stats(monkeypatch, _january_with_gaps(), "mean,sum", window=_jan_2020(), by="month")
@@ -350,7 +351,7 @@ def test_rule_5_a_series_whose_completeness_is_not_known_is_computed_and_told() 
         {"timestamp": [at(2020, 1, day) for day in range(1, 11)], "value": [float(day) for day in range(1, 11)]},
         schema_overrides={"timestamp": pl.Datetime("us", "UTC")},
     )
-    meta = SeriesMeta("temperature_air_2m", "°C", "temperature", None)
+    meta = SeriesMeta("temperature_air_2m", "°C", "temperature", None, "degree_celsius")
     series = group_statistics._SeriesIn("A", "hourly", "x", "temperature_air_2m", meta, frame, forecast=True)  # noqa: SLF001
     report = {
         "name": None,
@@ -371,8 +372,12 @@ def test_rule_5_a_series_whose_completeness_is_not_known_is_computed_and_told() 
 # ----------------------------------------------------------------------------------------------------------------
 
 
+#: the names of the units the tests write by their symbol
+_UNIT_NAMES = {"°C": "degree_celsius", "mm": "millimeter", "hPa": "hectopascal", "%": "percent", "°": "degree"}
+
+
 def _meta(name: str, unit: str = "-") -> SeriesMeta:
-    return SeriesMeta.of_canonical(name, unit)
+    return SeriesMeta.of_canonical(name, Unit(_UNIT_NAMES.get(unit, "dimensionless"), unit))
 
 
 def _plan(aggregate: str, **options: Any) -> StatisticsPlan:  # noqa: ANN401
@@ -405,7 +410,9 @@ def test_what_a_parameter_allows_comes_from_its_own_metadata(
     if allowed:
         units = refuse_for(plan, _meta(parameter, unit), resolution)
         if aggregate == "sum":
-            assert units["sum"] == (sum_unit or unit)
+            assert units["sum"].symbol == (sum_unit or unit)
+            if sum_unit:
+                assert units["sum"].name == f"degree_celsius_{'day' if resolution == 'daily' else 'hour'}"
         elif aggregate == "count":
             assert units["count"] is None
     else:
@@ -417,7 +424,7 @@ def test_every_canonical_parameter_is_judged_and_the_judgement_follows_its_own_m
     """All of them are judged (none raises other than a refusal); count, earliest and latest are allowed for each."""
     refused = {"mean": 0, "sum": 0, "min": 0}
     for name, parameter in PARAMETERS.items():
-        meta = SeriesMeta(name, "u", parameter.unit_type, parameter.aggregation)
+        meta = SeriesMeta(name, "u", parameter.unit_type, parameter.aggregation, "unit")
         for resolution in ("daily", "monthly"):
             for aggregate in ("count", "earliest", "latest", "min", "max", "mean", "sum"):
                 try:

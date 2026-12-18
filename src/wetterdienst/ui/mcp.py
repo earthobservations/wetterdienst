@@ -469,7 +469,7 @@ _CHART_CLAUSE = re.compile(r" or a rendered chart \([^)]*\)| Charts are drawn on
 #: what the `values` tool says of `with_metadata` (GH-4499): one clause, true of both formats. The unit is in each
 #: column line already, and the models that were told what it adds in a paragraph passed it in 135 of 205 calls
 _VALUES_WITH_METADATA = (
-    "Adds each parameter's quantity, unit, aggregation and timestamp position, the settings, and what the quality "
+    "Adds each parameter's unit type, unit, aggregation and timestamp position, the settings and what the quality "
     "flags mean (in compact, only those in the answer)."
 )
 
@@ -1387,7 +1387,7 @@ Count, average, add up or find the extremes of each station's values per year, m
 
 Compact text (in the JSON the groups are `series[].groups`): a table \
 `groups <resolution>/<dataset>/<parameter>`, a row per group with its `station_id`; then `series` (name, unit, \
-span searched) and `over_groups`. A column `mean(°C)` is the aggregate `mean` in its unit (`sort=-mean`). A \
+span searched) and `over_groups`. A column `mean(unit)` is the aggregate `mean` (`sort=-mean`). A \
 `# column: value` line is what every row has, not a filter.
 
 Stations and `timestamp` as in `values`, plus `aggregate`. `filter=value<0` counts values below 0. A group says \

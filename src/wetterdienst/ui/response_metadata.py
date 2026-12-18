@@ -39,6 +39,7 @@ from wetterdienst.model.result import (
     StationsFilter,
     StationsResult,
     SummarizedValuesResult,
+    Timestamp,
     _License,
     _metadata_of,
     _Producer,
@@ -46,7 +47,7 @@ from wetterdienst.model.result import (
     describe_producer,
     describe_provider,
 )
-from wetterdienst.model.unit import UnitConverter
+from wetterdienst.model.unit import Unit, UnitConverter
 from wetterdienst.util.datetime import format_timestamp
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,
@@ -120,8 +121,8 @@ class ResolvedRequest(BaseModel):
         description="Every parameter read, as `resolution/dataset/parameter`: `daily/kl` is the list it means.",
     )
     periods: list[str] = Field(description="The periods read, oldest first.")
-    start: str | None = Field(description="Start of the window applied, in UTC; null for no window.")
-    end: str | None = Field(description="End of the window applied, in UTC; null for no window.")
+    start: Timestamp | None = Field(description="Start of the window applied, in UTC; null for no window.")
+    end: Timestamp | None = Field(description="End of the window applied, in UTC; null for no window.")
     stations: StationsSelected | None = Field(
         description="The stations the answer is about; null for one that is not about stations, the warnings of "
         "`dwd/alerts` and the cells of `dwd/storm_cells`.",
@@ -198,11 +199,12 @@ class ParameterInfo(BaseModel):
     name: str = Field(description="The canonical name.")
     name_original: str = Field(description="The name the source gives it.")
     description: str | None
-    quantity: str = Field(description="What is measured, which `unit_targets` chooses a unit for.")
+    unit_type: str = Field(description="What is measured, which `unit_targets` chooses a unit for.")
     unit: str = Field(
-        description="The symbol of the unit of the values: the target of the quantity where `convert_units` is "
-        "on, else the unit the source publishes.",
+        description="The name of the unit of the values (`degree_celsius`), as `unit_targets` takes it: the target of "
+        "the `unit_type` where `convert_units` is on, else the unit the source publishes.",
     )
+    unit_symbol: str = Field(description="The symbol of that unit (`°C`).")
     aggregation: Aggregation | None = Field(
         description="What the value is relative to its interval: the name's, else the provider's declaration "
         "where the source states it (`mean`, `max`, `sum`, ...; `instant` is a single reading). Null: not "
@@ -281,7 +283,7 @@ class CatalogueMetadata(BaseModel):
 
     api_version: str
     schema_version: str
-    retrieved_at: str = Field(description="When this answer was made, in UTC.")
+    retrieved_at: Timestamp = Field(description="When this answer was made, in UTC.")
     producer: _Producer
     counts: CatalogueCounts
     warnings: list[ResponseWarning] = Field(
@@ -394,7 +396,7 @@ class StationIdsMetadata(BaseModel):
 
     api_version: str
     schema_version: str
-    retrieved_at: str = Field(description="When this answer was made, in UTC.")
+    retrieved_at: Timestamp = Field(description="When this answer was made, in UTC.")
     producer: _Producer
     processing_note: str = Field(
         description="What wetterdienst did to the data: the stations were taken from each provider's station list, "
@@ -436,8 +438,8 @@ class SearchWindow(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    start: str | None = Field(description="Start of the window; null where the request has none.")
-    end: str | None = Field(description="End of the window; null where the request has none.")
+    start: Timestamp | None = Field(description="Start of the window; null where the request has none.")
+    end: Timestamp | None = Field(description="End of the window; null where the request has none.")
 
 
 class SearchTotals(BaseModel):
@@ -479,11 +481,13 @@ class SearchedSeries(BaseModel):
     resolution: str
     dataset: str
     parameter: str = Field(description="The name the answer's rows have.")
-    first: str | None = Field(
+    first_timestamp: Timestamp | None = Field(
         description="The timestamp of the first value searched, in UTC; null where none. The series is searched from "
         "here, whatever the station's record or the window say.",
     )
-    last: str | None = Field(description="The timestamp of the last value searched, in UTC; null where none.")
+    last_timestamp: Timestamp | None = Field(
+        description="The timestamp of the last value searched, in UTC; null where none."
+    )
     searched: int = Field(
         description="The values searched: readings with a value, after the plausibility rules and the conversion of "
         "units, within the window.",
@@ -607,8 +611,8 @@ class ResponseMetadata(BaseModel):
 
     api_version: str
     schema_version: str
-    retrieved_at: str = Field(description="When this answer was made, in UTC.")
-    data_updated_at: str | None = Field(
+    retrieved_at: Timestamp = Field(description="When this answer was made, in UTC.")
+    data_updated_at: Timestamp | None = Field(
         description="When the source says the data of this answer was last updated, in UTC: the newest such date "
         "over what the answer was read from (a file without a date adds none), as the source states it, and "
         "not the time the answer was made (`retrieved_at`). Null where the source states none or the library does not "
@@ -677,11 +681,11 @@ class StatisticsMetadata(ResponseMetadata):
 _HEAVY = {"parameters", "quality"}
 
 
-def _unit_symbol(parameter: ParameterModel, options: Options, converter: UnitConverter) -> str:
-    """Give the symbol the values of a parameter are in: the target unit, or the source's where nothing is converted."""
+def _unit_of(parameter: ParameterModel, options: Options, converter: UnitConverter) -> Unit:
+    """Give the unit the values of a parameter are in: the target unit, or the source's where nothing is converted."""
     if options.convert_units:
-        return converter.targets[parameter.unit_type].symbol
-    return converter.get_unit(parameter.unit, parameter.unit_type).symbol
+        return converter.targets[parameter.unit_type]
+    return converter.get_unit(parameter.unit, parameter.unit_type)
 
 
 def _retrieved_at() -> str:
@@ -835,20 +839,24 @@ def parameter_infos(stations: StationsResult) -> list[ParameterInfo]:
     options = stations.options
     converter = UnitConverter()
     converter.update_targets(options.unit_targets)
-    return [
-        ParameterInfo(
-            resolution=p.dataset.resolution.name,
-            dataset=p.dataset.name,
-            name=p.name,
-            name_original=p.name_original,
-            description=p.description,
-            quantity=p.unit_type,
-            unit=_unit_symbol(p, options, converter),
-            aggregation=p.effective_aggregation,
-            timestamp_position=p.effective_timestamp_position,
+    infos = []
+    for p in stations.parameters:
+        unit = _unit_of(p, options, converter)
+        infos.append(
+            ParameterInfo(
+                resolution=p.dataset.resolution.name,
+                dataset=p.dataset.name,
+                name=p.name,
+                name_original=p.name_original,
+                description=p.description,
+                unit_type=p.unit_type,
+                unit=unit.name,
+                unit_symbol=unit.symbol,
+                aggregation=p.effective_aggregation,
+                timestamp_position=p.effective_timestamp_position,
+            )
         )
-        for p in stations.parameters
-    ]
+    return infos
 
 
 def statistics_metadata(result: StatisticsResult, *, provider: str, network: str) -> StatisticsMetadata:

@@ -18,7 +18,7 @@ import pytest
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
-from tests.model.statistics_oracle import Case, expected_series
+from tests.model.statistics_oracle import Case, expected_series, full_stamp
 from tests.model.statistics_stub import at, serve_custom
 from tests.ui.row_options_stub import STATIONS, TMIN, oracle, serve
 from wetterdienst.model.group_statistics import StatisticsRun
@@ -153,8 +153,8 @@ def test_rest_agrees_with_the_oracle_and_reports_what_was_searched() -> None:
         assert series["searched"] == len(readings)
         assert series["expected"] == 1096
         assert series["gaps"] == 1096 - len(readings)
-        assert series["first_timestamp"] == min(readings).isoformat()
-        assert series["last_timestamp"] == max(readings).isoformat()
+        assert series["first_timestamp"] == full_stamp(min(readings))
+        assert series["last_timestamp"] == full_stamp(max(readings))
     search = answer["metadata"]["search"]
     assert search["totals"]["series"] == 3
     assert search["totals"]["groups"] == 9
@@ -171,6 +171,7 @@ def test_rest_agrees_with_the_oracle_and_reports_what_was_searched() -> None:
         "dataset",
         "parameter",
         "unit",
+        "unit_symbol",
         "first_timestamp",
         "last_timestamp",
         "searched",
@@ -305,10 +306,11 @@ def test_a_sum_of_a_pressure_is_refused_with_the_allowed_aggregates(monkeypatch:
 
 
 def test_a_sum_of_temperatures_is_in_degree_days() -> None:
-    """The Hellmann number and the heating degree days: a sum of a daily temperature, `°Cd`."""
+    """The Hellmann number and the heating degree days: a sum of a daily temperature, `degree_celsius_day` (`°Cd`)."""
     series = _rest(aggregate="sum,mean", by="year").json()["series"][0]
-    assert series["unit"] == "°C"
-    assert series["units"] == {"sum": "°Cd"}
+    assert (series["unit"], series["unit_symbol"]) == ("degree_celsius", "°C")
+    assert series["units"] == {"sum": "degree_celsius_day"}
+    assert series["unit_symbols"] == {"sum": "°Cd"}
 
 
 @pytest.mark.parametrize(

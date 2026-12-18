@@ -42,8 +42,9 @@ from wetterdienst.util.extras import import_optional
 if TYPE_CHECKING:
     import numpy as np
 
-#: the unit of the rates a frame is drawn in
-RATE_UNIT = "mm/h"
+#: the unit of the rates a frame is drawn in, as the unit table names it (`millimeter_per_hour`), and its symbol
+RATE_UNIT = "millimeter_per_hour"
+RATE_UNIT_SYMBOL = "mm/h"
 
 #: how wide the image is, in pixels. The grid of DWD is 1100 cells wide at about 1 km; the image is as wide as it is
 #: across Germany's width at 51 N (about 1210 km), so a pixel is about a cell
@@ -66,8 +67,8 @@ class RainClass:
     def label(self) -> str:
         """Say the class in words, in English."""
         if self.upper is None:
-            return f"{self.lower:g} {RATE_UNIT} and more"
-        return f"{self.lower:g} to under {self.upper:g} {RATE_UNIT}"
+            return f"{self.lower:g} {RATE_UNIT_SYMBOL} and more"
+        return f"{self.lower:g} to under {self.upper:g} {RATE_UNIT_SYMBOL}"
 
 
 #: the classes of the legend. Light to dark, as the rate rises: ColorBrewer's YlGnBu from its third step on, which is a

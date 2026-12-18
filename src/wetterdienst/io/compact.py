@@ -12,7 +12,7 @@ ignores a key of the header and a column of a table it does not know. A renamed 
                                                     a blank line ends a block
     ## values hourly/temperature_air station=01975  a table: its heading,
     # flags: 1 (all rows)                           its attributes (`# key: value`),
-    timestamp,temperature_air_2m(°C)                its column line,
+    timestamp,temperature_air_2m(degree_celsius)    its column line,
     2026-11-10T00:00Z,4.7                           and a line for each row
                                                     ...
     # end rows=24                                   the last line: how many rows the answer holds
@@ -644,7 +644,7 @@ def _search_header(search: Mapping[str, Any] | None) -> tuple[list[tuple[str, st
     columns = ["station_id", "parameter", "first", "last", "searched", "expected", "gaps", "matched", "returned"]
     rows = []
     for series in search["series"]:
-        first, last = series.get("first"), series.get("last")
+        first, last = series.get("first_timestamp"), series.get("last_timestamp")
         rows.append(
             [
                 cell(series["station_id"]),
@@ -816,14 +816,24 @@ def _metadata_tables(block: Mapping[str, Any], frame: pl.DataFrame) -> list[Tabl
         tables.append(
             Table(
                 "parameters",
-                ["dataset", "parameter", "name_original", "quantity", "unit", "aggregation", "timestamp_position"],
+                [
+                    "dataset",
+                    "parameter",
+                    "name_original",
+                    "unit_type",
+                    "unit",
+                    "unit_symbol",
+                    "aggregation",
+                    "timestamp_position",
+                ],
                 [
                     [
                         cell(f"{p['resolution']}/{p['dataset']}"),
                         cell(p["name"]),
                         cell(p["name_original"]),
-                        cell(p["quantity"]),
+                        cell(p["unit_type"]),
                         cell(p["unit"]),
+                        cell(p["unit_symbol"]),
                         cell(p["aggregation"]),
                         cell(p["timestamp_position"]),
                     ]
@@ -1535,9 +1545,22 @@ def coverage_text(coverage: Mapping[str, Any], *, network: str, note: str | None
 
 #: the columns of the table of series, in this order: who a series is (`parameter` is `<resolution>/<dataset>/<name>`,
 #: the form `parameters` takes), what it was searched over. A column null in every row is left out, as in `stations`
-_SERIES_COLUMNS = ("station_id", "name", "parameter", "unit", "units", "first", "last", "searched", "expected", "gaps")
+_SERIES_COLUMNS = (
+    "station_id",
+    "name",
+    "parameter",
+    "unit",
+    "unit_symbol",
+    "units",
+    "unit_symbols",
+    "first",
+    "last",
+    "searched",
+    "expected",
+    "gaps",
+)
 #: the columns of the table of series that are an attribute of the table where every row of two or more has the same
-_SERIES_LIFTED = frozenset({"parameter", "unit", "units"})
+_SERIES_LIFTED = frozenset({"parameter", "unit", "unit_symbol", "units", "unit_symbols"})
 #: the columns of the table of the statistics over the groups of each series (`over_groups`), one row for each aggregate
 _OVER_COLUMNS = ("station_id", "parameter", "aggregate", "groups", "usable", "min", "max", "mean")
 _OVER_LIFTED = frozenset({"parameter", "aggregate"})
@@ -1557,7 +1580,7 @@ def _stat_cell(value: object) -> str:
 
 
 def _units_text(units: Mapping[str, str] | None) -> str:
-    """Write the units of the aggregates that differ from the series' (`sum=°Cd; mean=K`), `; ` between them.
+    """Write the units of the aggregates that differ from the series' (`sum=degree_celsius_day`), `; ` between them.
 
     A unit that holds a `;`, a quote, a backslash or more than a bare text can hold is a JSON string, so that the pairs
     are told apart whatever a unit says.
@@ -1599,9 +1622,11 @@ def _series_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
         "name": [_stat_cell(s.get("name")) for s in series],
         "parameter": [cell(_parameter_path(s)) for s in series],
         "unit": [_stat_cell(s.get("unit")) for s in series],
+        "unit_symbol": [_stat_cell(s.get("unit_symbol")) for s in series],
         "units": [cell(_units_text(s.get("units"))) if s.get("units") else "" for s in series],
-        "first": [_stat_cell(s.get("first_timestamp")) for s in series],
-        "last": [_stat_cell(s.get("last_timestamp")) for s in series],
+        "unit_symbols": [cell(_units_text(s.get("unit_symbols"))) if s.get("unit_symbols") else "" for s in series],
+        "first": [_search_stamp(s.get("first_timestamp"), s["resolution"]) for s in series],
+        "last": [_search_stamp(s.get("last_timestamp"), s["resolution"]) for s in series],
         "searched": [_stat_cell(s.get("searched")) for s in series],
         "expected": [_stat_cell(s.get("expected")) for s in series],
         "gaps": [_stat_cell(s.get("gaps")) for s in series],
@@ -1627,7 +1652,7 @@ def _over_groups_table(series: Sequence[Mapping[str, Any]]) -> Table | None:
 
 
 def _group_label(key: str, unit: str | None, units: Mapping[str, str]) -> str:
-    """Write the column line of a group's field: an aggregate with the unit of its values, `mean(°C)`, any other as is.
+    """Write the column line of a group's field: an aggregate with the unit, `mean(degree_celsius)`, any other as is.
 
     A `count` has no unit; the unit of a `sum` of temperatures is the degree days of `units`. The name is the text
     before the first bracket, which is where the unit begins.
@@ -1654,6 +1679,12 @@ def _groups_table(members: Sequence[Mapping[str, Any]]) -> Table | None:
     keys = list(dict.fromkeys(key for _, group in rows for key in group))
     cells = {"station_id": [cell(station) for station, _ in rows]}
     cells.update({key: [_stat_cell(group.get(key)) for _, group in rows] for key in keys})
+    # the JSON writes the date of a `min`, a `max`, an `earliest` or a `latest` as every timestamp, to the microsecond
+    # with its offset; the text writes it short, as `values` does: a day for whole days, else the minute (GH-4892)
+    resolution = members[0]["resolution"]
+    for key in keys:
+        if key.endswith("_at"):
+            cells[key] = [_search_stamp(group.get(key), resolution) for _, group in rows]
     shown, attributes = _lifted(["station_id", *keys], cells, len(rows), _GROUPS_LIFTED)
     unit, units = members[0].get("unit"), members[0].get("units") or {}
     heading = f"groups {_parameter_path(members[0])}"

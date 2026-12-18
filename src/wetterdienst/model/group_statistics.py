@@ -65,6 +65,7 @@ from wetterdienst.model.option_grammar import (
 )
 from wetterdienst.model.row_selection import RESERVED_WORDS, ParameterNames, _name_like
 from wetterdienst.model.series_report import latest_complete
+from wetterdienst.model.unit import Unit
 from wetterdienst.util.response_warnings import (
     ANSWER_TRUNCATED,  # noqa: F401
     ROWS_CAPPED,
@@ -797,42 +798,52 @@ def _sort_hints(aggregates: Sequence[str]) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class SeriesMeta:
-    """What a statistic needs to know of a parameter: the unit it comes back in, its quantity and its statistic."""
+    """What a statistic needs to know of a parameter: the unit it comes back in, its quantity and its statistic.
+
+    `unit` is the symbol of the unit (`°C`, which a message to a person writes) and `unit_name` its name
+    (`degree_celsius`, which the answer's `unit` is, GH-4893).
+    """
 
     name: str
     unit: str
     unit_type: str
     aggregation: str | None
+    unit_name: str
 
     @classmethod
-    def of(cls, parameter: ParameterModel, unit: str) -> SeriesMeta:
+    def of(cls, parameter: ParameterModel, unit: Unit) -> SeriesMeta:
         """Read the quantity and the aggregation of a parameter from its own metadata."""
-        return cls(parameter.name, unit, parameter.unit_type, parameter.effective_aggregation)
+        return cls(parameter.name, unit.symbol, parameter.unit_type, parameter.effective_aggregation, unit.name)
 
     @classmethod
-    def of_canonical(cls, name: str, unit: str) -> SeriesMeta:
+    def of_canonical(cls, name: str, unit: Unit) -> SeriesMeta:
         """Read the quantity and the aggregation of a canonical parameter by its name."""
         from wetterdienst.metadata.parameter_table import PARAMETERS  # noqa: PLC0415
 
         canonical = PARAMETERS[name]
-        return cls(name, unit, canonical.unit_type, canonical.aggregation)
+        return cls(name, unit.symbol, canonical.unit_type, canonical.aggregation, unit.name)
+
+    @property
+    def unit_of(self) -> Unit:
+        """Give the unit the values come back in, with its name and its symbol."""
+        return Unit(self.unit_name, self.unit)
 
 
-def _refusal_of(aggregate: str, meta: SeriesMeta, resolution: str) -> tuple[str | None, str | None]:
+def _refusal_of(aggregate: str, meta: SeriesMeta, resolution: str) -> tuple[str | None, Unit | None]:
     """Judge an aggregate of a parameter: the reason it is refused (None where allowed) and the unit of the result."""
     if aggregate in ("count", "earliest", "latest"):
-        return None, None if aggregate == "count" else meta.unit
+        return None, None if aggregate == "count" else meta.unit_of
     # a direction has no mean, and a zenith angle has: the angles of a direction are named so
     direction = meta.unit_type == "angle" and "direction" in meta.name
     if direction or meta.unit_type == "significant_weather" or meta.aggregation == "code":
         kind = "a direction" if direction else "a code"
         return f"`{meta.name}` is {kind}: it has no {aggregate}; use count, earliest or latest", None
     if aggregate in ("min", "max"):
-        return None, meta.unit
+        return None, meta.unit_of
     if aggregate == "mean":
         if meta.aggregation == "uncertainty":
             return f"`{meta.name}` is an estimate of an error, no quantity: it has no mean", None
-        return None, meta.unit
+        return None, meta.unit_of
     # a sum
     if meta.aggregation in _SUMMABLE:
         if _overlaps(meta.name, resolution):
@@ -841,10 +852,10 @@ def _refusal_of(aggregate: str, meta: SeriesMeta, resolution: str) -> tuple[str 
                 "several times"
             )
             return reason, None
-        return None, meta.unit
+        return None, meta.unit_of
     if meta.unit_type == "temperature" and resolution in ("daily", "hourly"):
         # degree days (the Hellmann number, heating degree days) and degree hours
-        return None, _degree_unit(meta.unit, resolution)
+        return None, _degree_unit(meta.unit_of, resolution)
     kind = meta.aggregation or "a reading"
     reason = (
         f"a sum of `{meta.name}` ({kind} of {meta.unit_type}) is no quantity: sums are for amounts (precipitation, "
@@ -868,19 +879,19 @@ def _overlaps(name: str, resolution: str) -> bool:
     return step is None or int(found.group(2)) > step
 
 
-def _degree_unit(unit: str, resolution: str) -> str:
-    """Write the unit of a sum of temperatures: `°Cd` for daily and `°Ch` for hourly values."""
-    suffix = "d" if resolution == "daily" else "h"
-    return f"{unit}{suffix}" if unit == "°C" else f"{unit} {suffix}"
+def _degree_unit(unit: Unit, resolution: str) -> Unit:
+    """Give the unit of a sum of temperatures: `degree_celsius_day` (`°Cd`) for daily and `_hour` (`°Ch`) for hourly."""
+    day = resolution == "daily"
+    return Unit(f"{unit.name}_{'day' if day else 'hour'}", f"{unit.symbol}{'d' if day else 'h'}")
 
 
-def refuse_for(plan: StatisticsPlan, meta: SeriesMeta, resolution: str) -> dict[str, str | None]:
+def refuse_for(plan: StatisticsPlan, meta: SeriesMeta, resolution: str) -> dict[str, Unit | None]:
     """Refuse what a series cannot do with the options, and give the unit of each aggregate where it differs.
 
     A sum of a pressure, a mean of a direction, `by=hour` of daily values, a `month` condition of annual ones: each is
     well written and cannot be applied to this series, so it is a `RowSelectionRefusedError`, the request's to change.
     """
-    units: dict[str, str | None] = {}
+    units: dict[str, Unit | None] = {}
     for name in plan.aggregate:
         reason, unit = _refusal_of(name, meta, resolution)
         if reason is not None:
@@ -1124,8 +1135,8 @@ class SeriesStatistics:
     resolution: str
     dataset: str
     parameter: str
-    unit: str
-    units: dict[str, str]
+    unit: Unit
+    units: dict[str, Unit]
     first: dt.datetime | None
     last: dt.datetime | None
     searched: int
@@ -1325,8 +1336,8 @@ def reduce_series(  # noqa: C901
         resolution=series.resolution,
         dataset=series.dataset,
         parameter=series.parameter,
-        unit=series.meta.unit,
-        units={a: u for a, u in units.items() if u is not None and u != series.meta.unit},
+        unit=series.meta.unit_of,
+        units={a: u for a, u in units.items() if u is not None and u != series.meta.unit_of},
         first=first_ts,
         last=last_ts,
         searched=int(row["searched"]),
@@ -1561,7 +1572,7 @@ class StatisticsRun:
         stations: StationsResult,
         plan: StatisticsPlan,
         *,
-        unit_symbol: Callable[[ParameterModel], str],
+        unit_of: Callable[[ParameterModel], Unit],
         held_groups_limit: int | None = None,
     ) -> StatisticsRun:
         """Build the run of a request from its stations result: the parameters by name as the answer writes it."""
@@ -1579,7 +1590,7 @@ class StatisticsRun:
         for parameter in stations.parameters:
             name = parameter.name if options.humanize else parameter.name_original
             key = (parameter.dataset.resolution.name, parameter.dataset.name.lower(), name)
-            meta = SeriesMeta.of(parameter, unit_symbol(parameter))
+            meta = SeriesMeta.of(parameter, unit_of(parameter))
             parameters.setdefault(key, meta)
             units.setdefault(meta.unit, parameter.name)
             # what a parameter cannot do with the options is told before any download, not at a station with rows
@@ -1893,20 +1904,21 @@ class StatisticsResult:
         return frame.select(*(pl.lit(value).alias(key) for key, value in identity.items()), pl.all())
 
     def _written(self, s: SeriesStatistics) -> pl.DataFrame:
-        """Give the groups of a series as the answer writes them: dates as text, `complete` as a boolean."""
+        """Give the groups of a series as the answer writes them: dates as full stamps, `complete` as a boolean.
+
+        A date is written as every timestamp of an answer is, ISO 8601 in UTC to the microsecond with its offset
+        (`format_timestamp`), whatever the resolution is: the JSON, the NDJSON and the CSV have one format for it
+        (GH-4892). The compact text writes them short again (`io.compact`).
+        """
         import polars as pl  # noqa: PLC0415
 
-        pattern = "%Y-%m-%d" if s.resolution in ("daily", "monthly", "annual") else "%Y-%m-%dT%H:%MZ"
+        from wetterdienst.util.datetime import timestamps_to_string  # noqa: PLC0415
+
         dated = {f"{name}_at" for name in DATED}
         columns = [
-            pl.col(c).dt.strftime(pattern).alias(c)
-            if c in dated
-            else pl.col(c).cast(pl.Boolean).alias(c)
-            if c == "complete"
-            else pl.col(c)
-            for c in _group_fields(self.plan)
+            pl.col(c).cast(pl.Boolean).alias(c) if c == "complete" else pl.col(c) for c in _group_fields(self.plan)
         ]
-        return s.frame.select(columns)
+        return timestamps_to_string(s.frame.select(columns), [c for c in _group_fields(self.plan) if c in dated])
 
     def warn(self) -> None:
         """Tell what the answer leaves open as the warnings of the request being served (once per answer)."""
@@ -2048,6 +2060,8 @@ class StatisticsResult:
 
     def series_dicts(self, *, groups: bool = True) -> list[dict[str, Any]]:
         """Write the series: who each is, how much of it was searched, the statistics over its groups, its groups."""
+        from wetterdienst.util.datetime import format_timestamp  # noqa: PLC0415
+
         out = []
         for s in self.series:
             entry: dict[str, Any] = {
@@ -2056,14 +2070,16 @@ class StatisticsResult:
                 "resolution": s.resolution,
                 "dataset": s.dataset,
                 "parameter": s.parameter,
-                "unit": s.unit,
+                "unit": s.unit.name,
+                "unit_symbol": s.unit.symbol,
             }
             if s.units:
-                entry["units"] = s.units
+                entry["units"] = {aggregate: unit.name for aggregate, unit in s.units.items()}
+                entry["unit_symbols"] = {aggregate: unit.symbol for aggregate, unit in s.units.items()}
             entry.update(
                 {
-                    "first_timestamp": _short_stamp(s.first, s.resolution) if s.first else None,
-                    "last_timestamp": _short_stamp(s.last, s.resolution) if s.last else None,
+                    "first_timestamp": format_timestamp(s.first) if s.first else None,
+                    "last_timestamp": format_timestamp(s.last) if s.last else None,
                     "searched": s.searched,
                     "expected": s.expected,
                     "gaps": s.gaps,
@@ -2169,25 +2185,18 @@ def _schema(plan: StatisticsPlan) -> dict[str, Any]:
     return schema
 
 
-def _short_stamp(value: dt.datetime, resolution: str) -> str:
-    """Write a date in the shortest ISO form of the series: the day for daily and coarser, the minute for finer."""
-    if resolution in ("daily", "monthly", "annual"):
-        return value.strftime("%Y-%m-%d")
-    return value.strftime("%Y-%m-%dT%H:%MZ")
-
-
 def statistics_of_frame(
     stations: StationsResult,
     df: pl.DataFrame,
     plan: StatisticsPlan,
     *,
-    unit_symbol: Callable[[ParameterModel], str],
+    unit_of: Callable[[ParameterModel], Unit],
     held_groups_limit: int | None = None,
 ) -> StatisticsResult:
     """Make the statistics of a frame of values that is held whole, station by station, as the walk makes them."""
     from wetterdienst.model.series_report import searched_of, station_names  # noqa: PLC0415
 
-    run = StatisticsRun.for_stations(stations, plan, unit_symbol=unit_symbol, held_groups_limit=held_groups_limit)
+    run = StatisticsRun.for_stations(stations, plan, unit_of=unit_of, held_groups_limit=held_groups_limit)
     names = station_names(stations.df)
     read = 0
     if not df.is_empty():

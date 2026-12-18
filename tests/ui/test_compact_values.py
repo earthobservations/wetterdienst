@@ -122,7 +122,11 @@ def test_the_text_holds_the_readings_and_flags_of_the_json_and_the_stations() ->
     ]
     assert [row[:2] for row in parsed.table("stations").rows] == [["00001", "Alpha"], ["00002", "Beta"]]
     table = parsed.table("values daily/climate_summary station=00001")
-    assert table.columns == ["timestamp", "temperature_air_max_2m(°C)", "temperature_air_min_2m(°C)"]
+    assert table.columns == [
+        "timestamp",
+        "temperature_air_max_2m(degree_celsius)",
+        "temperature_air_min_2m(degree_celsius)",
+    ]
     # the stub has gaps: 19 of the 20 days have a reading of the maximum, and so a row
     assert len(table.rows) == 19
 
@@ -153,9 +157,10 @@ def test_with_metadata_adds_the_settings_and_the_tables_and_every_surface_agrees
     parsed = parse(rich)
     assert parsed.get("settings", "").startswith("humanize=true convert_units=true")
     assert "temperature=degree_celsius" in parsed.get("unit_targets", "")
-    assert {row[1]: row[4] for row in parsed.table("parameters").rows} == {
-        "temperature_air_max_2m": "°C",
-        "temperature_air_min_2m": "°C",
+    # the unit is the unit's name and its symbol is beside it (GH-4893), as in the JSON
+    assert {row[1]: (row[4], row[5]) for row in parsed.table("parameters").rows} == {
+        "temperature_air_max_2m": ("degree_celsius", "°C"),
+        "temperature_air_min_2m": ("degree_celsius", "°C"),
     }
     # the stub's readings have QN 1 and a `suspect:relations` check: the legend tells those and no other kind
     assert [row[0] for row in parsed.table("quality_flags legend").rows] == [None, "suspect"]
@@ -610,5 +615,5 @@ def test_the_gust_column_has_nulls_where_the_source_has_none() -> None:
 
     parsed = _held_to_json(text, **params)
     table = parsed.table("values daily/climate_summary station=00001")
-    gust = table.columns.index("wind_gust_max(m/s)")
+    gust = table.columns.index("wind_gust_max(meter_per_second)")
     assert any(row[gust] is None for row in table.rows)

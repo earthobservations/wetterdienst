@@ -287,9 +287,9 @@ def test_with_metadata_adds_the_distances_it_was_made_with_and_the_parameters(
     assert f"{distance}_station_distance_heterogeneous=20" in settings
     assert "num_additional_stations=3" in settings
     assert "temperature=degree_celsius" in (parsed.get("unit_targets") or "")
-    assert {row[1]: row[4] for row in parsed.table("parameters").rows} == {
-        "temperature_air_mean_2m": "°C",
-        "precipitation_amount": "mm",
+    assert {row[1]: (row[4], row[5]) for row in parsed.table("parameters").rows} == {
+        "temperature_air_mean_2m": ("degree_celsius", "°C"),
+        "precipitation_amount": ("millimeter", "mm"),
     }
     assert "description" not in parsed.table("parameters").columns
     _held_to_json(tool, rich, with_metadata="true")

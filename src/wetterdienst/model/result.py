@@ -12,6 +12,7 @@ from enum import Enum
 from functools import update_wrapper
 from typing import (
     TYPE_CHECKING,
+    Annotated,
     Any,
     ClassVar,
     Generic,
@@ -25,7 +26,7 @@ from typing import (
 )
 
 import polars as pl
-from pydantic import ConfigDict, with_config
+from pydantic import ConfigDict, Field, with_config
 
 # not `typing.TypedDict`: pydantic refuses that as a response model on Python below 3.12
 from typing_extensions import TypedDict
@@ -62,6 +63,7 @@ if TYPE_CHECKING:
     from wetterdienst.model.metadata import LicenseModel, ParameterModel, ProviderTerms
     from wetterdienst.model.request import TimeseriesRequest
     from wetterdienst.model.row_selection import Searched
+    from wetterdienst.model.unit import Unit
     from wetterdienst.model.values import TimeseriesValues
     from wetterdienst.options import Options
 
@@ -83,6 +85,12 @@ class StationsFilter(Enum):
     BY_DISTANCE = "by_distance"
     BY_BBOX = "by_bbox"
     BY_SQL = "by_sql"
+
+
+#: a timestamp as an answer writes it: ISO 8601 in UTC, to the microsecond, with its offset (`format_timestamp`:
+#: `2026-07-01T00:00:00.000000+00:00`). A string, which the document declares a `date-time` so that a client generated
+#: from it can read it as a date and no more: the JSON has no date type (GH-4892)
+Timestamp = Annotated[str, Field(json_schema_extra={"format": "date-time"})]
 
 
 # return types of StationsResult output formats
@@ -124,7 +132,7 @@ class _Metadata(TypedDict):
     producer: _Producer
     #: when the source says the data was last updated, in UTC, in the library's timestamp format; null where it
     #: states none, for a list of stations and for a history (GH-2567)
-    data_updated_at: str | None
+    data_updated_at: Timestamp | None
     #: what wetterdienst did to the data: reshaped, units converted, and for an interpolation and a summary, that the
     #: values were selected or calculated from the readings (GH-2567)
     processing_note: str
@@ -139,8 +147,8 @@ class _Station(TypedDict):
     resolution: str
     dataset: str
     station_id: str
-    start_timestamp: str | None
-    end_timestamp: str | None
+    start_timestamp: Timestamp | None
+    end_timestamp: Timestamp | None
     # null where the provider gives a station no position, elevation or name
     latitude: float | None
     longitude: float | None
@@ -185,8 +193,8 @@ class _OgcFeatureProperties(TypedDict):
     id: str
     name: str | None
     region: str | None
-    start_timestamp: str | None
-    end_timestamp: str | None
+    start_timestamp: Timestamp | None
+    end_timestamp: Timestamp | None
     # the identifiers the station may have besides its id: null where the provider publishes none, each in one
     # notation (`wetterdienst.model.station_ids`)
     wmo_id: str | None
@@ -794,7 +802,7 @@ class _ValuesItemDict(TypedDict):
     resolution: str
     dataset: str
     parameter: str
-    timestamp: str
+    timestamp: Timestamp
     value: float | None
     quality_flags: str | None
 
@@ -805,7 +813,7 @@ class _ValuesOgcItemDict(TypedDict):
     resolution: str
     dataset: str
     parameter: str
-    timestamp: str
+    timestamp: Timestamp
     value: float | None
     quality_flags: str | None
 
@@ -830,7 +838,7 @@ class _ValuesWideItemDict(TypedDict, extra_items=float | str | None):
     station_id: str
     resolution: str
     dataset: str | None
-    timestamp: str
+    timestamp: Timestamp
 
 
 @with_config(ConfigDict(json_schema_extra=_wide_row_schema))
@@ -839,7 +847,7 @@ class _ValuesWideOgcItemDict(TypedDict, extra_items=float | str | None):
 
     resolution: str
     dataset: str | None
-    timestamp: str
+    timestamp: Timestamp
 
 
 class _ValuesDictBody(TypedDict):
@@ -1228,12 +1236,12 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         converter = UnitConverter()
         converter.update_targets(options.unit_targets)
 
-        def symbol(parameter: ParameterModel) -> str:
+        def unit_of(parameter: ParameterModel) -> Unit:
             if options.convert_units:
-                return converter.targets[parameter.unit_type].symbol
-            return converter.get_unit(parameter.unit, parameter.unit_type).symbol
+                return converter.targets[parameter.unit_type]
+            return converter.get_unit(parameter.unit, parameter.unit_type)
 
-        return statistics_of_frame(self.stations, self.df, plan, unit_symbol=symbol)
+        return statistics_of_frame(self.stations, self.df, plan, unit_of=unit_of)
 
     def filtered_by_date(self, date: str) -> Self:
         """Filter values by date or date interval as `_ValuesResult.filtered_by_date` does, without the report.
@@ -1459,8 +1467,8 @@ class _HistoryStationName(TypedDict):
 
     station_id: str
     station_name: str
-    valid_from: str
-    valid_to: str | None
+    valid_from: Timestamp
+    valid_to: Timestamp | None
 
 
 @with_config(ConfigDict(extra="forbid"))
@@ -1469,8 +1477,8 @@ class _HistoryOperatorName(TypedDict):
 
     station_id: str
     operator_name: str
-    valid_from: str
-    valid_to: str | None
+    valid_from: Timestamp
+    valid_to: Timestamp | None
 
 
 @with_config(ConfigDict(extra="forbid"))
@@ -1486,8 +1494,8 @@ class _HistoryParameter(TypedDict):
     """How a parameter was measured at a station, for a period."""
 
     station_id: str
-    valid_from: str
-    valid_to: str
+    valid_from: Timestamp
+    valid_to: Timestamp
     station_name: str
     parameter: str
     description: str | None
@@ -1509,8 +1517,8 @@ class _HistoryDevice(TypedDict):
     latitude: float | None
     station_elevation: float | None
     device_height: float | None
-    valid_from: str
-    valid_to: str
+    valid_from: Timestamp
+    valid_to: Timestamp
     method: str | None
 
 
@@ -1522,8 +1530,8 @@ class _HistoryGeography(TypedDict):
     station_elevation: float | None
     latitude: float | None
     longitude: float | None
-    valid_from: str
-    valid_to: str | None
+    valid_from: Timestamp
+    valid_to: Timestamp | None
     station_name: str | None
 
 
@@ -1534,8 +1542,8 @@ class _HistoryMissing(TypedDict):
     station_id: str
     station_name: str | None
     parameter: str
-    valid_from: str
-    valid_to: str
+    valid_from: Timestamp
+    valid_to: Timestamp
     missing_count: int | None
     description: str | None
 
@@ -1820,7 +1828,7 @@ class _InterpolatedValuesItemDict(TypedDict):
     resolution: str
     dataset: str
     parameter: str
-    timestamp: str
+    timestamp: Timestamp
     value: float | None
     distance_mean: float | None
     taken_station_ids: list[str]
@@ -1985,7 +1993,7 @@ class _SummarizedValuesItemDict(TypedDict):
     resolution: str
     dataset: str
     parameter: str
-    timestamp: str
+    timestamp: Timestamp
     value: float | None
     distance: float | None
     taken_station_id: str | None
