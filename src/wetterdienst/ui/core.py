@@ -42,6 +42,7 @@ from wetterdienst.exceptions import (
     RequestError,
     StartDateEndDateError,
     UpstreamError,
+    WetterdienstError,
 )
 from wetterdienst.metadata.aliases import PARAMETER_ALIASES, use_alias
 from wetterdienst.metadata.parameter_table import Aggregation  # noqa: TC001, needed at runtime by FastAPI
@@ -2807,6 +2808,23 @@ def failure_status(e: BaseException) -> int:
     if isinstance(e, UpstreamError):
         return 504 if timed_out(e) else 502
     return 500
+
+
+def failure_code(e: BaseException) -> str | None:
+    """Tell the `code` a failure is answered with, the finer kind of the problem it is (GH-4897), else None.
+
+    The `code` of the exception's class where it is one of the library's (`wetterdienst.exceptions`), and the codes of
+    the two Python errors that are refusals (`failure_status`): `date-out-of-range` for an `OverflowError` and
+    `not-implemented` for a `NotImplementedError`. A 500 has none: what is not classified is a defect, and its text is
+    a fixed sentence.
+    """
+    if isinstance(e, OverflowError):
+        return "date-out-of-range"
+    if isinstance(e, NotImplementedError):
+        return "not-implemented"
+    if isinstance(e, WetterdienstError) and failure_status(e) != 500:
+        return e.code
+    return None
 
 
 def timed_out(e: BaseException) -> bool:

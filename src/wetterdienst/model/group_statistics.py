@@ -295,6 +295,8 @@ class GroupsOverLimitError(RequestError):
     limit.
     """
 
+    code = "groups-over-limit"
+
     def __init__(self, groups: int, maximum: int) -> None:
         """Name the groups held so far and the limit."""
         self.groups = groups
