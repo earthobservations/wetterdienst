@@ -349,3 +349,26 @@ def test_connectionstring_duckdb_path_round_trips_path_as_uri(tmp_path: Path) ->
     filepath = tmp_path.joinpath("my data", "100% #1.duckdb")
     target = "duckdb:///" + quote(filepath.as_posix())
     assert Path(ConnectionString(target).database) == filepath
+
+
+@pytest.mark.parametrize(
+    ("target", "database", "path"),
+    [
+        pytest.param("duckdb://weather.duckdb?table=w", "weather.duckdb", "weather.duckdb", id="host-form-file"),
+        pytest.param("duckdb://dir/obs.duckdb?table=w", "dir/obs.duckdb", "dir/obs.duckdb", id="host-form-directory"),
+        pytest.param("duckdb://my%20dir/my%20obs.duckdb", "my dir/my obs.duckdb", "my dir/my obs.duckdb", id="decoded"),
+        pytest.param("duckdb://C:/data/obs.duckdb", "C:/data/obs.duckdb", "C:/data/obs.duckdb", id="drive-letter"),
+    ],
+)
+def test_connectionstring_reads_what_follows_two_slashes_of_a_duckdb_target_as_the_file(
+    target: str, database: str, path: str
+) -> None:
+    """`duckdb://weather.duckdb` wrote to a file named `dwd`, and `duckdb://dir/obs.duckdb` dropped `dir` (GH-4856)."""
+    cs = ConnectionString(target)
+    assert cs.database == database
+    assert cs.path == path
+
+
+def test_connectionstring_duckdb_target_without_a_file_is_still_the_default_database() -> None:
+    """No path at all is what it was: the database named `dwd`."""
+    assert ConnectionString("duckdb://?table=w").database == "dwd"

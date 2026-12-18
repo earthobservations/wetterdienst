@@ -96,6 +96,10 @@ The argument `if_exists` supports the following modes:
 every station after the first with `append`, because there it is one table being filled station by
 station rather than one frame being written.
 
+In the batch form `skip` leaves a table that exists as it is, whatever the number of stations: the first station is
+written as `fail` would write it, and where the table is there the walk ends, so that no station after the first is
+appended to it (GH-4856). A target that is not there is written with every station, as `fail` and `replace` write it.
+
 InfluxDB takes `replace` and `append`, which do the same thing there: every write is points, and a
 point carrying the timestamp and tags another already has replaces that one, so `replace` does not
 clear what is already in the measurement. `fail` and `skip` are refused, because both turn on
@@ -120,6 +124,13 @@ wetterdienst values --provider=dwd --network=observation \
     --parameters=daily/kl/temperature_air_mean_2m --periods=recent --stations=01048 \
     --target="duckdb:////var/lib/wetterdienst/obs.duckdb?table=weather" --if-exists=append
 ```
+
+A `duckdb://` target is a path. The slash after `duckdb://` ends the host, so `duckdb:///obs.duckdb` is the relative
+file `obs.duckdb` and `duckdb:////var/lib/obs.duckdb` an absolute one; without that slash everything after
+`duckdb://` is the (relative) file, as it is after `file://`: `duckdb://obs.duckdb` and `duckdb://dir/obs.duckdb` name
+`obs.duckdb` and `dir/obs.duckdb` (they wrote to a file named `dwd` and to `obs.duckdb` before GH-4856). The table is
+`?table=`, any name: it is written as an identifier, so `my-table`, `select` and `we ather` are tables as they are in
+SQLite.
 
 A `duckdb://` file that does not exist yet is created in the storage format of DuckDB 1.0 to 1.5, also by DuckDB 2.0,
 so DuckDB 1.5 can read it and append to it. A file that exists keeps the format it has: a database that DuckDB 2.0

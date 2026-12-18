@@ -52,6 +52,19 @@ Types of changes:
 
 ### Fixed
 
+- **Breaking**: a `duckdb://` target with two slashes names the file after them:
+  `duckdb://weather.duckdb?table=w` wrote to a file named `dwd` (exit 0, nothing said) and
+  `duckdb://dir/obs.duckdb` dropped `dir`; they write `weather.duckdb` and `dir/obs.duckdb` now. A
+  file named `dwd` that a two-slash target made is not read any more: use `duckdb:///dwd`
+  (GH-4856)
+- The DuckDB export writes the table name as an identifier: `?table=my-table`, `select`,
+  `we ather` and `1abc` failed with a parser error where SQLite takes them, and the text after a
+  `;` ran as a statement of its own. The table is found by the name DuckDB finds it by, without
+  regard to case, and only in its own schema (GH-4856)
+- `TimeseriesValues.to_target(..., if_exists="skip")` appended every station after the first to
+  the table it was to leave alone (OLD, b, c where OLD was to stay). The first station is written
+  as `fail` would write it, and the walk ends where the table is there; a table that is not there
+  is written with every station, as with the other words (GH-4856)
 - The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
   `stations`, `values` and `statistics`, where it was a 400 from the place check.
   `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or

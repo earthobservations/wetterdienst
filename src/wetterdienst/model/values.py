@@ -1850,18 +1850,33 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         'replace': this is one table being filled station by station rather than one frame being written, so the
         first station must not overwrite a table that already holds data. Every station after it is appended.
 
+        - 'fail': the first station is not written where the target exists, and nothing else is read.
+        - 'skip': nothing is written where the target exists, as `docs/usage/export.md` says: the first station is
+          written as 'fail' would, and the walk ends where it meets the target (GH-4856). The stations after it used to
+          be appended to the table that was to be skipped.
+        - 'replace': the first station replaces the target, the rest are appended to it.
+
         Raises:
-            ExportRefusedError: `if_exists` is none of the four words, told before any station is downloaded.
+            ExportRefusedError: `if_exists` is none of the four words, told before any station is downloaded; or
+                `if_exists='fail'` and the target exists, told once the first station is read.
 
         """
         # the sinks import the results, which import this module
-        from wetterdienst.io.sinks import refuse_unknown_if_exists  # noqa: PLC0415
+        from wetterdienst.io.sinks import TargetExistsError, refuse_unknown_if_exists  # noqa: PLC0415
 
         refuse_unknown_if_exists(if_exists)
         tqdm_out = TqdmToLogger(log, level=logging.INFO)
         redacted = redact_password(target)
+        # a target that is there is learnt by writing as `fail`, which every sink that can skip also does
+        first = "fail" if if_exists == "skip" else if_exists
         for i, result in tqdm(enumerate(self.query()), total=len(self.sr.station_id), file=tqdm_out):
-            result.to_target(target, if_exists=if_exists if i == 0 else "append")
+            try:
+                result.to_target(target, if_exists=first if i == 0 else "append")
+            except TargetExistsError:
+                if if_exists != "skip":
+                    raise
+                log.info(f"{redacted} exists, skipping the export due to if_exists='skip'.")
+                return
             log.info(f"Exported data for station {result.df.get_column('station_id').unique()[0]} to {redacted}.")
 
     @staticmethod
