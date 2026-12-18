@@ -1608,21 +1608,15 @@ def _refuse_missing_directory(target: str | None) -> None:
     from wetterdienst.io.sinks import refuse_missing_directory
 
     try:
-        refuse_missing_directory(ConnectionString(target))
-    except ValueError:
-        # a target `urlparse` cannot read: the export tells it, as it always did
+        connspec = ConnectionString(target)
+    except (ValueError, ExportRefusedError):
+        # a target `urlparse` cannot read, or that is no URL: the export tells it, as it always did
         return
+    try:
+        refuse_missing_directory(connspec)
     except ExportRefusedError as e:
         log.error(str(e))  # noqa: TRY400
         sys.exit(1)
-
-
-def _refuse_missing_directory_of(path: str) -> None:
-    """Refuse a path (`alerts`, `storm-cells` and `history` write it themselves) whose directory is not there."""
-    directory = Path(path).parent
-    if not directory.is_dir():
-        msg = f"The directory '{directory}' of the --target does not exist: create it first, or name another."
-        raise click.ClickException(msg)
 
 
 def _target_path(target: str) -> str:
@@ -1684,7 +1678,6 @@ def _alerts_target(
             f"{formats[extension]}: the extension decides what --target holds"
         )
         raise click.BadParameter(msg, param_hint="--format")
-    _refuse_missing_directory_of(path)
     # a file named without the scheme is read as a path, `%` and all: only the two characters the URI reads are written
     # as it reads them, and the rest, a name that is not UTF-8 included (`quote` raises on its surrogates), as it is
     return target if target.startswith("file://") else "file://" + path.replace("%", "%25").replace("?", "%3F")
@@ -2508,8 +2501,6 @@ def history(
     if path is not None and not path.lower().endswith(suffix):
         msg = f"--target for history endpoint must end with {suffix}"
         raise click.BadParameter(msg)
-    if path is not None:
-        _refuse_missing_directory_of(path)
 
     request = _validate_request(
         HistoryRequest,

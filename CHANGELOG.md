@@ -60,10 +60,11 @@ Types of changes:
   where zsh, the default shell of macOS, answered `no matches found` to the unquoted form; the
   hint of a DuckDB too old (`pip install --upgrade "duckdb>=1.5.3"`) is quoted with double quotes
   as well (GH-4860)
-- A `--target` in a directory that does not exist (`file://nodir/kl.csv`, a DuckDB or SQLite file
-  too) is one line that names the directory and exit 1, told before the request is downloaded, where
-  it was thirty lines of frames and a `FileNotFoundError` after it. `to_target` of the library
-  raises an `ExportRefusedError` with the same sentence (GH-4860)
+- A `--target` of `stations`, `values`, `interpolate` or `summarize` in a directory that does not
+  exist (`file://nodir/kl.csv`, a DuckDB or SQLite file too) is one line that names the directory
+  and exit 1, told before the request is downloaded, where it was thirty lines of frames and a
+  `FileNotFoundError` after it. `to_target` of the library raises an `ExportRefusedError` with the
+  same sentence (a Zarr store makes its own directories and is not refused) (GH-4860)
 - The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
   `stations`, `values` and `statistics`, where it was a 400 from the place check.
   `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or

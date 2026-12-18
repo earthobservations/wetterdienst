@@ -74,42 +74,6 @@ def test_a_target_in_a_missing_directory_is_refused_before_the_fetch(
     assert not missing.exists()
 
 
-@pytest.mark.parametrize("command", ["alerts", "storm-cells"])
-def test_alerts_and_storm_cells_name_the_missing_directory_before_the_fetch(
-    command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The two write their files themselves; the message is the one of the command line's own errors, exit 1."""
-    monkeypatch.setattr("wetterdienst.ui.cli.get_alerts", _must_not_fetch, raising=False)
-    result = CliRunner().invoke(
-        cli, [command, "--latitude=51", "--longitude=13", f"--target=file://{tmp_path / 'nodir' / 'out.json'}"]
-    )
-    assert result.exit_code == 1, result.output
-    assert "does not exist: create it first" in result.output
-
-
-def _must_not_fetch(**_kwargs: object) -> None:
-    msg = "the request was fetched"
-    raise AssertionError(msg)
-
-
-def test_history_names_the_missing_directory_before_the_fetch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """`history --target` writes its file itself: the directory is asked first."""
-    monkeypatch.setattr("wetterdienst.ui.cli.get_stations", _must_not_fetch)
-    result = CliRunner().invoke(
-        cli,
-        [
-            "history",
-            "--provider=dwd",
-            "--network=observation",
-            "--parameters=daily/climate_summary",
-            "--stations=02564",
-            f"--target={tmp_path / 'nodir' / 'history.json'}",
-        ],
-    )
-    assert result.exit_code == 1, result.output
-    assert "does not exist: create it first" in result.output
-
-
 def test_a_target_in_a_directory_that_is_there_or_in_the_working_directory_is_not_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -127,9 +91,38 @@ def test_a_target_in_a_directory_that_is_there_or_in_the_working_directory_is_no
         "duckdb:///out.duckdb?table=w",
         "duckdb:///there/out.duckdb?table=w",
         "sqlite:///there/out.sqlite?table=w",
+        "file://out/new/obs.zarr",
+        "file://~/kl.csv",
+        "duckdb:///~/obs.duckdb?table=w",
         "sqlite://",
         "sqlite:///:memory:",
         "postgresql://u:p@localhost/dwd?table=w",
         "influxdb://localhost/?database=dwd&table=weather",
     ):
         refuse_missing_directory(ConnectionString(target))
+
+
+def test_a_directory_that_cannot_be_looked_at_is_left_to_the_writer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No right to look, or a name too long: `is_dir` raises, and the writer says what it met."""
+    from pathlib import Path  # noqa: PLC0415
+
+    from wetterdienst.io.sinks import refuse_missing_directory  # noqa: PLC0415
+    from wetterdienst.util.url import ConnectionString  # noqa: PLC0415
+
+    def is_dir(_self: Path) -> bool:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    refuse_missing_directory(ConnectionString("file://there/out.csv"))
+
+
+def test_a_target_that_is_no_url_is_told_by_the_export_as_it_always_was(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A plain name has no scheme: the check does not answer for it."""
+    from wetterdienst.ui.cli import _refuse_missing_directory  # noqa: PLC0415
+
+    monkeypatch.chdir(tmp_path)
+    _refuse_missing_directory("values.csv")
+    _refuse_missing_directory("duckdb://[x/obs.duckdb")
+    _refuse_missing_directory(None)

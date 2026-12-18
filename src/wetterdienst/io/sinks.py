@@ -368,7 +368,9 @@ def _write_file(
     """
     refuse_unknown_if_exists(if_exists)
     filepath = connspec.path
-    refuse_missing_directory(connspec)
+    if writers is FILE_WRITERS:
+        # the alerts and the storm cells say a directory that is not there themselves (`Could not write --target`)
+        refuse_missing_directory(connspec)
     if writers is not FILE_WRITERS:
         # a file type the result is not written as is refused first, whatever the file is there or `append` is asked:
         # `skip` would else return in silence for a `.parquet` that exists, and `fail` call it "already exists"
@@ -1026,7 +1028,9 @@ def refuse_missing_directory(connspec: ConnectionString) -> None:
 
     A file (`file://`), a DuckDB file and a SQLite file are made in the directory they name, which none of them makes:
     a `FileNotFoundError` came out of the writer with thirty lines of frames. It depends on the target alone, so the
-    command line asks it before anything is downloaded.
+    command line asks it before anything is downloaded. A Zarr store makes its own parents, and a `~` is the home
+    directory to the writers, as it is here. A directory that cannot be looked at (no right to, a name too long) is
+    left to the writer, which says what it met.
 
     Raises:
         ExportRefusedError: The directory of the file is not a directory that exists.
@@ -1039,10 +1043,14 @@ def refuse_missing_directory(connspec: ConnectionString) -> None:
         path = connspec.database
     else:
         return
-    if not path or path == ":memory:":
+    if not path or path == ":memory:" or path.lower().rstrip("/").endswith(".zarr"):
         return
-    directory = Path(path).parent
-    if not directory.is_dir():
+    directory = Path(path).expanduser().parent
+    try:
+        found = directory.is_dir()
+    except OSError:
+        return
+    if not found:
         msg = f"The directory '{directory}' of the target does not exist: create it first, or name another."
         raise ExportRefusedError(msg)
 
