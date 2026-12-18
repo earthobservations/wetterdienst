@@ -224,3 +224,49 @@ def test_the_block_says_the_warnings_of_the_response_when_one_is_going_on() -> N
 
     assert stations.warnings == []
     assert _codes(block["warnings"]) == ["file-skipped"]
+
+
+# --- the paths a review found (GH-4895) ---------------------------------------------------------------------------
+
+
+def test_a_statistics_of_a_result_you_hold_tells_its_warnings_too() -> None:
+    """`ValuesResult.statistics` records as `values().statistics` does: the stations' warnings are in the answer."""
+    held = _request(**WINDOW).filter_by_station_id(["00001", "99999"]).values().all()
+    from_result = held.statistics("count", by="month")
+    from_reader = _request(**WINDOW).filter_by_station_id(["00001", "99999"]).values().statistics("count", by="month")
+
+    assert _codes(from_result.warnings) == _codes(from_reader.warnings)
+    assert UNKNOWN in _codes(from_result.warnings)
+
+
+def test_the_rows_a_held_result_selects_carry_the_warnings_of_the_selection() -> None:
+    """`selected_rows` records what the choice says (`rows-capped`, `extreme-flagged`) and keeps what was said."""
+    held = _request(**WINDOW).filter_by_station_id(["00001", "99999"]).values().all()
+    chosen = held.selected_rows(sort="value", first=1)
+
+    assert UNKNOWN in _codes(chosen.warnings)
+    assert recorded_warnings() == []
+
+
+def test_a_text_of_its_own_leaves_no_record_for_the_next_call() -> None:
+    """`get_issues_compact` and `get_glossary_compact` begin a response of their own, which ends with the call."""
+    from wetterdienst.ui.core import get_glossary_compact  # noqa: PLC0415
+
+    get_glossary_compact(parameter="temperature_air_mean_2m", limit=1)
+    first = _request().filter_by_station_id("99999")
+    second = _request().filter_by_station_id("00001")
+
+    assert _codes(first.warnings) == [UNKNOWN]
+    assert second.warnings == []
+
+
+def test_a_failure_in_a_stream_has_the_code_of_its_problem() -> None:
+    """The line that ends a stream is the problem the same error would have been before it began, `code` included."""
+    from wetterdienst.exceptions import StationNotFoundError  # noqa: PLC0415
+    from wetterdienst.ui import restapi  # noqa: PLC0415
+
+    fail = restapi._stream_failure(object(), "stream values")  # noqa: SLF001
+    body = fail(StationNotFoundError("Station 99999 does not exist"))
+
+    assert body["code"] == "station-not-found"
+    assert body["status"] == 404

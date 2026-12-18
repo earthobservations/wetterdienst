@@ -522,6 +522,23 @@ def begin_response() -> None:
 
 
 @contextmanager
+def fresh_response() -> Iterator[None]:
+    """Begin a response of its own for the length of the block, and put back what was there after it.
+
+    For a call of the library that tells its warnings in a text of its own (`get_glossary_compact`,
+    `get_issues_compact`): it forgets those of an earlier response as `begin_response` does, and leaves none behind
+    for the next call, which would otherwise join this record and carry its warnings (GH-4895).
+    """
+    recorded = _RECORDED.set([])
+    counted = _COUNTED.set({})
+    try:
+        yield
+    finally:
+        _COUNTED.reset(counted)
+        _RECORDED.reset(recorded)
+
+
+@contextmanager
 def recording(seed: Sequence[ResponseWarning] = ()) -> Iterator[None]:
     """Record the warnings of what is done inside, for the call of a library that is no request.
 

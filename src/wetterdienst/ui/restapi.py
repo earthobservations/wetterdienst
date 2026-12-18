@@ -2311,7 +2311,12 @@ def _stream_failure(request: BaseModel, what: str) -> Callable[[Exception], dict
     def fail(e: Exception) -> dict[str, Any]:
         error = _failure(e, request, what)
         return problem_body(
-            error.status_code, str(error.detail), kind_of(error), request_id, extra=getattr(error, "extra", None)
+            error.status_code,
+            str(error.detail),
+            kind_of(error),
+            request_id,
+            extra=getattr(error, "extra", None),
+            code=code_of(error),
         )
 
     return fail

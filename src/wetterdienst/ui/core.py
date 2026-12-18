@@ -3093,11 +3093,11 @@ def get_glossary_compact(
     warnings recorded for an earlier one), so that the text tells what this call did: an old name of a renamed
     parameter is the warning `deprecated-parameter` of its header.
     """
-    from wetterdienst.util.response_warnings import begin_response, recorded_warnings  # noqa: PLC0415
+    from wetterdienst.util.response_warnings import fresh_response, recorded_warnings  # noqa: PLC0415
 
-    begin_response()
-    entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit, options=options)
-    return compact_glossary(entries, recorded_warnings())
+    with fresh_response():
+        entries = get_glossary(parameter=parameter, unit_type=unit_type, limit=limit, options=options)
+        return compact_glossary(entries, recorded_warnings())
 
 
 #: The products `issues` lists for DWD MOSMIX, the datasets of the network; the other values of `IssuesRequest.dataset`
@@ -3179,11 +3179,11 @@ def get_issues_compact(api: type, request: IssuesRequest, settings: Settings) ->
     """
     from wetterdienst.ui.render import render_issues  # noqa: PLC0415
     from wetterdienst.ui.response_metadata import issues_metadata  # noqa: PLC0415
-    from wetterdienst.util.response_warnings import begin_response  # noqa: PLC0415
+    from wetterdienst.util.response_warnings import fresh_response  # noqa: PLC0415
 
-    begin_response()
-    issues = get_issues(api=api, request=request, settings=settings)
-    return render_issues(issues, issues_metadata(api, request, issues), fmt="compact")
+    with fresh_response():
+        issues = get_issues(api=api, request=request, settings=settings)
+        return render_issues(issues, issues_metadata(api, request, issues), fmt="compact")
 
 
 def resolve_network(provider: str, network: str) -> type[TimeseriesRequest] | StandaloneRequest:

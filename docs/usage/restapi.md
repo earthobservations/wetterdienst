@@ -2502,7 +2502,7 @@ the Python caller (`except WetterdienstError as e: e.code`).
 | `invalid-row-selection` | `invalid-parameters` | a `filter`, `sort`, `first` or `by` that the request's parameters refuse (a name that is none of them, or is several); `errors` locates it |
 | `no-station-positions` | `invalid-parameters` | a map (`html`, `png`, `jpg`, `svg`, `pdf`) of stations none of which has a position |
 | `not-found` | `not-found` | what the request names does not exist, no finer kind named |
-| `provider-not-found` | `not-found` | a provider that is not in the list |
+| `provider-not-found` | `not-found` | a provider that is not in the list (no route raises it today: an unknown provider is `network-not-found`) |
 | `network-not-found` | `unknown-network` or `not-found` | a provider and network that are not served |
 | `station-not-found` | `not-found` | a station that is not in the station list |
 | `metadata-not-found` | `not-found` | a resolution or dataset the provider does not have |

@@ -49,7 +49,7 @@ from wetterdienst.model.unit import UnitConverter
 from wetterdienst.model.util import create_station_id_from_string, filter_by_date
 from wetterdienst.util.datetime import format_timestamp, timestamps_to_string
 from wetterdienst.util.json_util import dumps_json, json_indent
-from wetterdienst.util.response_warnings import ResponseWarning, warnings_of
+from wetterdienst.util.response_warnings import ResponseWarning, records_warnings, warnings_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -1167,6 +1167,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
     #: renders every format, the compact one included (GH-4445)
     _FORMATS_NOT_RENDERED: ClassVar[frozenset[str]] = frozenset()
 
+    @records_warnings(lambda result: result.warnings)
     def selected_rows(
         self,
         *,
@@ -1239,6 +1240,7 @@ class ValuesResult(_ValuesResult[list[_ValuesItemDict] | list[_ValuesWideItemDic
         warn_flagged_rows(df, selection, Wetterdienst._network_of(type(self.stations.request)))  # noqa: SLF001
         return replace(self, df=df, search=report)
 
+    @records_warnings(lambda result: result.warnings)
     def statistics(
         self,
         aggregate: str | Sequence[str],
