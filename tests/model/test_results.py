@@ -127,7 +127,7 @@ def test_values_and_history_of_stations_are_methods_that_build_a_reader() -> Non
     assert isinstance(stations.values(), TimeseriesValues)
     assert stations.values() is not stations.values()
     assert isinstance(stations.history(), TimeseriesHistory)
-    assert stations.values().sr is stations
+    assert stations.values()._sr is stations  # noqa: SLF001
 
 
 @pytest.mark.parametrize(

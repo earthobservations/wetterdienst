@@ -77,8 +77,8 @@ def test_a_box_with_a_window_holds_the_stations_with_a_record_in_it(monkeypatch:
     """Test that a box around Blindern for October 2026 has SN18700 and not SN18702, which closed in 1996."""
     Upstream(monkeypatch)
 
-    in_2026 = _ids(_request(**OCTOBER_2026).filter_by_bbox(10.0, 59.0, 11.0, 60.5))
-    in_1990 = _ids(_request(**IN_1990).filter_by_bbox(10.0, 59.0, 11.0, 60.5))
+    in_2026 = _ids(_request(**OCTOBER_2026).filter_by_bbox(left=10.0, bottom=59.0, right=11.0, top=60.5))
+    in_1990 = _ids(_request(**IN_1990).filter_by_bbox(left=10.0, bottom=59.0, right=11.0, top=60.5))
 
     assert "SN18700" in in_2026
     assert "SN18702" not in in_2026
@@ -133,7 +133,7 @@ def test_a_search_without_a_window_looks_among_the_whole_list(monkeypatch: pytes
 
     assert sorted(_ids(request.filter_by_distance(BLINDERN, 5))) == ["SN18700", "SN18702"]
     assert {"SN18700", "SN18702"} <= set(_ids(request.filter_by_rank(BLINDERN, rank=2)))
-    assert {"SN18700", "SN18702"} <= set(_ids(request.filter_by_bbox(10.0, 59.0, 11.0, 60.5)))
+    assert {"SN18700", "SN18702"} <= set(_ids(request.filter_by_bbox(left=10.0, bottom=59.0, right=11.0, top=60.5)))
 
 
 @pytest.mark.sql

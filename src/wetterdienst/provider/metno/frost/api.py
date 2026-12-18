@@ -1267,15 +1267,15 @@ class MetnoFrostValues(TimeseriesValues):
             dataset = parameter_or_dataset.dataset
             parameters = [parameter_or_dataset]
 
-        start_date = self.sr.start
-        end_date = self.sr.end
+        start_date = self._sr.start
+        end_date = self._sr.end
         if not start_date or not end_date:
             # nothing is asked of Frost without a window. The library refuses such a request (every Frost dataset is
             # `date_required`), so this is reached only without its check, as a test does: no file is let go that
             # `file-skipped` could name, and `parameter-without-rows` says nothing of a dataset that needs a window
             return pl.DataFrame()
 
-        settings = self.sr.settings
+        settings = self._sr.settings
         client_kwargs = {**settings.fsspec_client_kwargs}
         if settings.auth.metno_frost:
             client_id, secret = settings.auth.metno_frost
@@ -1349,7 +1349,7 @@ class MetnoFrostValues(TimeseriesValues):
         # the batch holds the whole dataset: what is told is of the parameters asked for
         asked = {
             parameter.name_original: _full_name(parameter)
-            for parameter in self.sr.parameters
+            for parameter in self._sr.parameters
             if (parameter.dataset.resolution.name, parameter.dataset.name) == (dataset.resolution.name, dataset.name)
         }
         _tell_not_returned(

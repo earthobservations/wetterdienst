@@ -249,8 +249,8 @@ def request_stations(  # noqa: C901
         zone = cast("tuple[int, str]", utm.from_latlon(latitude, longitude)[2:])
     options = cast("Options", request.options)
     max_interp_distance = widest_station_distance(request, request.interpolatable_parameters)
-    stations_ranked = request.filter_by_distance(
-        latlon=(latitude, longitude), distance=max_interp_distance, df_all=df_all
+    stations_ranked = request._filter_by_distance(  # noqa: SLF001
+        (latitude, longitude), max_interp_distance, df_all=df_all
     )
     stations_ranked = hold_stations_in_reach(request, stations_ranked)
     df_stations_ranked = stations_ranked.df
@@ -431,7 +431,7 @@ def apply_station_values_per_parameter(
     options = stations_ranked.options
     # once, not once per parameter per station: `values()` builds a `TimeseriesValues` and with it a
     # `UnitConverter`, whose tables run to a couple of hundred entries
-    unit_converter = stations_ranked.values().unit_converter
+    unit_converter = stations_ranked.values()._unit_converter  # noqa: SLF001
     for parameter in stations_ranked.request.parameters:
         if not isinstance(parameter, ParameterModel):
             continue

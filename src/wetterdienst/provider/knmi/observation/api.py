@@ -174,26 +174,26 @@ class KnmiObservationValues(TimeseriesValues):
             RequestError: the query takes more than `edr.MAX_REQUESTS` requests that are not cached.
 
         """
-        settings = cast("Settings", self.sr.request.settings)
-        start_date, end_date = self.sr.start, self.sr.end
-        if not self._fetch_ahead_allowed or not start_date or not end_date or "wigos_id" not in self.sr.df.columns:
+        settings = cast("Settings", self._sr.request.settings)
+        start_date, end_date = self._sr.start, self._sr.end
+        if not self._fetch_ahead_allowed or not start_date or not end_date or "wigos_id" not in self._sr.df.columns:
             return
         total = 0
-        for resolution_name, dataset_name in self.sr.df.select("resolution", "dataset").unique().rows():
-            dataset = self.sr.request.metadata[resolution_name][dataset_name]
+        for resolution_name, dataset_name in self._sr.df.select("resolution", "dataset").unique().rows():
+            dataset = self._sr.request.metadata[resolution_name][dataset_name]
             resolution = dataset.resolution.value
             bounds = edr.stamp_bounds(start_date, end_date, resolution, _now())
             if bounds is None:
                 continue
             rows = (
-                self.sr.df.filter((pl.col("resolution") == resolution_name) & (pl.col("dataset") == dataset_name))
+                self._sr.df.filter((pl.col("resolution") == resolution_name) & (pl.col("dataset") == dataset_name))
                 .select("station_id", "wigos_id")
                 .unique(subset="station_id", maintain_order=True)
                 .rows()
             )
             rows = [row for row in rows if edr.is_wsi(row[1])]
-            if self.sr._rank:  # noqa: SLF001
-                rows = rows[: self.sr._rank]  # noqa: SLF001
+            if self._sr._rank:  # noqa: SLF001
+                rows = rows[: self._sr._rank]  # noqa: SLF001
             total += self._count_requests(settings, dataset, resolution, bounds, rows)
         if total > edr.MAX_REQUESTS:
             msg = (
@@ -254,9 +254,9 @@ class KnmiObservationValues(TimeseriesValues):
             dataset = parameter_or_dataset.dataset
         else:
             return pl.DataFrame()
-        settings = cast("Settings", self.sr.request.settings)
-        start_date = self.sr.start
-        end_date = self.sr.end
+        settings = cast("Settings", self._sr.request.settings)
+        start_date = self._sr.start
+        end_date = self._sr.end
         if not start_date or not end_date or not settings.auth.knmi_edr:
             return pl.DataFrame()
         # the parameters asked of the API are all of the dataset, whichever were requested: the core judges a parameter
@@ -321,16 +321,16 @@ class KnmiObservationValues(TimeseriesValues):
         no more than `edr.STATIONS_AT_MOST`; only the station in hand where the walk stops where the data says
         (interpolation, summary), and no more than the rank asked for.
         """
-        if "wigos_id" not in self.sr.df.columns:
+        if "wigos_id" not in self._sr.df.columns:
             return []
-        df = self.sr.df.filter((pl.col("resolution") == dataset.resolution.name) & (pl.col("dataset") == dataset.name))
+        df = self._sr.df.filter((pl.col("resolution") == dataset.resolution.name) & (pl.col("dataset") == dataset.name))
         rows = df.select("station_id", "wigos_id").unique(subset="station_id", maintain_order=True).rows()
         position = next((index for index, (identifier, _) in enumerate(rows) if identifier == station_id), None)
         if position is None or not edr.is_wsi(rows[position][1]):
             return []
         room = edr.room(stamps, parameters) if self._fetch_ahead_allowed else 1
-        if self.sr._rank:  # noqa: SLF001
-            room = min(room, self.sr._rank)  # noqa: SLF001
+        if self._sr._rank:  # noqa: SLF001
+            room = min(room, self._sr._rank)  # noqa: SLF001
         batch = [rows[position]]
         for identifier, wsi in rows[position + 1 :]:
             if len(batch) >= room:
@@ -361,7 +361,7 @@ def _stations_of(df: pl.DataFrame, resolution: Resolution) -> pl.DataFrame:
     return df.drop("type")
 
 
-@dataclass
+@dataclass(kw_only=True)
 class KnmiObservationRequest(TimeseriesRequest):
     """Request class for KNMI observation data."""
 

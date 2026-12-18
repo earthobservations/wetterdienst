@@ -354,12 +354,12 @@ class NwsObservationValues(TimeseriesValues[DatasetModel]):
         can be taken for the last one (GH-2994).
         """
         url = self._endpoint.format(station_id=station_id)
-        if not self.sr.start or not self.sr.end:
+        if not self._sr.start or not self._sr.end:
             return f"{url}?{urlencode({'limit': _PAGE_SIZE})}"
         query = urlencode(
             {
                 "start": self._window_start().strftime(self._date_format),
-                "end": (self.sr.end + _HALF_HOUR).strftime(self._date_format),
+                "end": (self._sr.end + _HALF_HOUR).strftime(self._date_format),
                 "limit": _PAGE_SIZE,
             },
         )
@@ -367,7 +367,7 @@ class NwsObservationValues(TimeseriesValues[DatasetModel]):
 
     def _window_start(self) -> dt.datetime:
         """Give the first instant the endpoint is asked for, half an hour before the request's own."""
-        return cast("dt.datetime", self.sr.start) - _HALF_HOUR
+        return cast("dt.datetime", self._sr.start) - _HALF_HOUR
 
     def _next_page(self, next_url: str | None, oldest: dt.datetime | None) -> str | None:
         """Give the address of the page that follows, None if the window has been read to its start.
@@ -379,7 +379,7 @@ class NwsObservationValues(TimeseriesValues[DatasetModel]):
             return None
         # the cursor is the answer's to name, and is followed only at the endpoint's own host (GH-3339)
         next_url = fetchable_link(next_url, self._endpoint)
-        if not self.sr.start or not self.sr.end:
+        if not self._sr.start or not self._sr.end:
             return next_url
         if oldest is not None and oldest <= self._window_start():
             return None
@@ -440,7 +440,7 @@ class NwsObservationValues(TimeseriesValues[DatasetModel]):
         station_id: str,
         parameter_or_dataset: DatasetModel,  # noqa: ARG002
     ) -> pl.DataFrame:
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         pages = []
         url: str | None = self._build_url(station_id)
         read: set[str] = set()
@@ -482,7 +482,7 @@ class NwsObservationValues(TimeseriesValues[DatasetModel]):
         )
 
 
-@dataclass
+@dataclass(kw_only=True)
 class NwsObservationRequest(TimeseriesRequest):
     """Request class for NWS observation."""
 

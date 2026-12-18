@@ -344,7 +344,7 @@ def test_aemet_observation_date_chunks_split_and_cover_full_range() -> None:
 def test_aemet_observation_daily_normalizes_non_utc_start_end_date_to_utc(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tz-aware non-UTC start/end date is normalized to UTC before being sent to AEMET.
 
-    TimeseriesRequest.convert_timestamps() only tags naive datetimes as UTC; it never
+    TimeseriesRequest._convert_timestamps() only tags naive datetimes as UTC; it never
     converts an already-tz-aware non-UTC datetime. Madrid is UTC+1 in January, so
     2020-01-01 00:30 Madrid time is 2019-12-31 23:30 UTC -- if _collect_daily formatted
     the raw (non-UTC) wall-clock values with a hardcoded "UTC" suffix, AEMET would

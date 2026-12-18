@@ -2948,7 +2948,7 @@ def test_timeseries_values_to_target_logs_the_target_without_its_password(caplog
     result.df = pl.DataFrame({"station_id": ["01048"]})
     values = mock.MagicMock()
     values.query.return_value = iter([result])
-    values.sr.station_id = ["01048"]
+    values._sr.station_id = ["01048"]  # noqa: SLF001
 
     with caplog.at_level(logging.INFO, logger="wetterdienst"):
         TimeseriesValues.to_target(values, target)

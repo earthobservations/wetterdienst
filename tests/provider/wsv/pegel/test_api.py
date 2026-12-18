@@ -259,7 +259,7 @@ def test_wsv_timeseries_meta_is_not_cached_when_the_listing_is_unreachable(monke
     # make this a network test in all but the marker
     request = WsvPegelRequest(parameters=[("1_minute", "data", "stage")], **WINDOW)
     values = WsvPegelValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),
@@ -455,7 +455,7 @@ def test_wsv_unmapped_equidistance_is_not_served_under_a_neighbouring_resolution
 
     request = WsvPegelRequest(parameters=[("15_minutes", "data", "stage")], **WINDOW)
     values = WsvPegelValues(
-        sr=StationsResult(
+        _sr=StationsResult(
             request=request,
             df=pl.DataFrame(),
             _df_all=pl.DataFrame(),

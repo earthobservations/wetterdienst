@@ -176,7 +176,7 @@ def _sweep_folder(parameter: DwdRadarParameter, subset: DwdRadarDataSubset | Non
     if subset is None:
         candidates = list(RADAR_DATA_SUBSETS[parameter])
         msg = f"Argument 'subset' is missing, use one of {candidates}"
-        raise ValueError(msg)
+        raise RequestError(msg)
     if subset == DwdRadarDataSubset.UNFILTERED:
         return "unfiltered"
     return f"hdf5/filter_{subset.value}"
@@ -224,7 +224,7 @@ def build_path_to_parameter(
     if parameter == DwdRadarParameter.RADOLAN_CDC:
         if resolution is None or period is None:
             msg = "resolution and period must be provided for RADOLAN_CDC"
-            raise ValueError(msg)
+            raise RequestError(msg)
         if resolution == Resolution.MINUTE_5:
             # See also page 4 on
             # https://opendata.dwd.de/climate_environment/CDC/help/RADOLAN/Unterstuetzungsdokumente/
@@ -245,7 +245,7 @@ def build_path_to_parameter(
         # Sanity checks.
         if site is None:
             msg = "Argument 'site' is missing"
-            raise ValueError(msg)
+            raise RequestError(msg)
 
         # refuse a format the product is not served in, as the file index does
         radar_data_format(parameter, fmt)

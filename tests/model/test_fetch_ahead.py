@@ -268,7 +268,7 @@ def _values_class(
             station_id: str,
             parameter_or_dataset: object,  # noqa: ARG002
         ) -> pl.DataFrame:
-            settings = self.sr.settings
+            settings = self._sr.settings
             rows = []
             urls = urls_of(station_id)
             arguments = {
@@ -555,7 +555,7 @@ def test_a_station_named_by_id_that_closed_is_fetched_ahead_and_one_that_began_l
 ) -> None:
     """The end of a list is no reason to leave out a station that was asked for; its start after the window is."""
     reader = _reader(monkeypatch, tmp_path, stations=4, urls_of=_files(upstream, 1), depth=2, closed=[1], late=[2])
-    named = reader.sr.request.filter_by_station_id([f"{index:05d}" for index in range(4)]).values()
+    named = reader._sr.request.filter_by_station_id([f"{index:05d}" for index in range(4)]).values()  # noqa: SLF001
 
     results = named.query()
     next(results)
@@ -570,7 +570,7 @@ def test_a_ranked_walk_fetches_no_station_beyond_its_rank(
 ) -> None:
     """A read of the nearest two stations does not fetch the files of the stations after them."""
     reader = _reader(monkeypatch, tmp_path, stations=8, urls_of=_files(upstream, 1), depth=4)
-    ranked = reader.sr.request.filter_by_rank(latlon=(50.0, 8.0), rank=2).values()
+    ranked = reader._sr.request.filter_by_rank(latlon=(50.0, 8.0), rank=2).values()  # noqa: SLF001
 
     assert len(list(ranked.query())) == 2
     upstream.settle({0, 1})
@@ -1066,7 +1066,7 @@ def test_it_is_off_where_nothing_is_cached_or_it_is_switched_off(
 
     upstream.requests.clear()
     uncached = _reader(monkeypatch, tmp_path, stations=5, urls_of=_files(upstream, 1), depth=4, cache="uncached")
-    uncached.sr.request.settings.cache_disable = True
+    uncached._sr.request.settings.cache_disable = True  # noqa: SLF001
     stage = uncached.query()
     next(stage)
     upstream.settle({0})
@@ -1326,7 +1326,7 @@ def test_a_summary_and_an_interpolation_fetch_nothing_ahead(
         ],
     )
     reader = _reader(monkeypatch, tmp_path, stations=len(offsets), urls_of=_files(upstream, 1), depth=4)
-    request = reader.sr.request
+    request = reader._sr.request  # noqa: SLF001
 
     def by_distance(
         self: DwdObservationRequest,

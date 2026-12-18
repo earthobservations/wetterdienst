@@ -3550,7 +3550,7 @@ def _values_result_of_shape(shape: str) -> "ValuesResult":
     if shape == "wide":
         # widened by the method the values pipeline widens with, so the row is the one it writes
         values = SimpleNamespace(
-            sr=SimpleNamespace(parameters=request.parameters, settings=request.settings, options=request.options)
+            _sr=SimpleNamespace(parameters=request.parameters, settings=request.settings, options=request.options)
         )
         df_values = TimeseriesValues._widen_df(values, df_values)  # noqa: SLF001
     return ValuesResult(stations=stations, df=df_values)
@@ -3775,7 +3775,7 @@ class _HistoryFails:
         if self.step == "history":
             self.fail()
         # what of the real class the endpoint calls, which reads its results from the `query` that fails
-        history = SimpleNamespace(sr=None, query=self.fail)
+        history = SimpleNamespace(_sr=None, query=self.fail)
         history.to_dict = lambda **kwargs: TimeseriesHistory.to_dict(history, **kwargs)
         return history
 

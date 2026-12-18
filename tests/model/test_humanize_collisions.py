@@ -74,7 +74,7 @@ def _values(provider: str, network: str, entries: list[Entry]) -> TimeseriesValu
         settings=Settings(cache_disable=True, auth=_AUTH),
     )
     sr = StationsResult(request=request, df=pl.DataFrame(), _df_all=pl.DataFrame(), _stations_filter=StationsFilter.ALL)
-    return request._values(sr=sr)  # noqa: SLF001
+    return request._values(sr)  # noqa: SLF001
 
 
 def test_the_scan_finds_the_shared_names_the_issue_found_by_hand() -> None:

@@ -102,7 +102,7 @@ def test_what_was_fetched_ahead_is_whole_in_the_cache_when_the_walk_ends(
     asked = list(dict.fromkeys(upstream.requests))
     assert asked
 
-    settings = reader.sr.settings
+    settings = reader._sr.settings  # noqa: SLF001
     for path in asked:
         file = download_file(
             url=f"{upstream.url}{path}",

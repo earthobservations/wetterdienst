@@ -93,11 +93,11 @@ def _readings(self: DwdObservationValues, station_id: str, parameter_or_dataset:
     dataset = parameter_or_dataset if isinstance(parameter_or_dataset, DatasetModel) else parameter_or_dataset.dataset
     names = [
         parameter.name_original
-        for parameter in self.sr.request.parameters  # ty: ignore[unresolved-attribute]
+        for parameter in self._sr.request.parameters  # ty: ignore[unresolved-attribute]
         if (parameter.dataset.resolution.name, parameter.dataset.name) == (dataset.resolution.name, dataset.name)
     ]
-    start = max(self.sr.start, TEN_MINUTES_START) if dataset.resolution.name == "10_minutes" else self.sr.start
-    timestamps = pl.datetime_range(start, self.sr.end, STEP[dataset.resolution.name], time_zone="UTC", eager=True)
+    start = max(self._sr.start, TEN_MINUTES_START) if dataset.resolution.name == "10_minutes" else self._sr.start
+    timestamps = pl.datetime_range(start, self._sr.end, STEP[dataset.resolution.name], time_zone="UTC", eager=True)
     return pl.concat(
         pl.DataFrame(
             {

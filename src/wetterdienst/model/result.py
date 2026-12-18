@@ -561,7 +561,7 @@ class StationsResult(_EqualByFields, ExportMixin):
 
         A new one on every call, so that two readers never share the state of a walk over the stations.
         """
-        return self.request._values.from_stations(self)  # noqa: SLF001
+        return self.request._values._from_stations(self)  # noqa: SLF001
 
     @_factory_method
     def history(self) -> TimeseriesHistory:
@@ -580,7 +580,7 @@ class StationsResult(_EqualByFields, ExportMixin):
             cls_name = self.request.__class__.__name__
             msg = "History not implemented for " + cls_name
             raise NotImplementedError(msg)
-        return history.from_stations(self)
+        return history._from_stations(self)  # noqa: SLF001
 
     @property
     def start(self) -> datetime | None:

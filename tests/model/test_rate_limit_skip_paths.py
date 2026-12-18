@@ -319,7 +319,7 @@ def _collect_road_group(settings: Settings) -> list[SkipCause]:
     from tests.provider.dwd.road.test_api import _stub_stations  # noqa: PLC0415
 
     values = _stub_stations().values()
-    values.sr.request.settings = settings
+    values._sr.request.settings = settings  # noqa: SLF001
     noted: list[SkipCause] = []
     with collecting(lambda _whole_request, cause: noted.append(cause)):
         values._collect_station_parameter_or_dataset("A006", DwdRoadRequest.metadata["15_minutes"]["data"])  # noqa: SLF001

@@ -924,7 +924,7 @@ def test_a_parameter_that_no_station_within_its_radius_holds_does_not_keep_the_w
 
 
 #: ECCC lists a station from the day of its first value of the whole list, not of the parameter: 27174 lists 2013 and
-#: holds precipitation from 2007, so its list says nothing of the window (`station_list_bounds_hold = False`)
+#: holds precipitation from 2007, so its list says nothing of the window (`_station_list_bounds_hold = False`)
 ECCC = "hourly/data/precipitation_amount"
 ECCC_WINDOW = (dt.datetime(2010, 6, 1, tzinfo=UTC), dt.datetime(2010, 6, 2, tzinfo=UTC))
 
@@ -966,7 +966,7 @@ def test_a_network_whose_list_bounds_state_nothing_is_not_cut_to_the_window(monk
     _eccc_list(monkeypatch, dt.datetime(2013, 12, 10, tzinfo=UTC), dt.datetime(1950, 1, 1, tzinfo=UTC))
     request = _eccc_request()
     ranked = request.filter_by_distance(latlon=(49.0, -123.0), distance=40)
-    assert request.station_list_bounds_hold is False
+    assert request._station_list_bounds_hold is False  # noqa: SLF001
 
     library = hold_stations_in_reach(request, ranked)
     counted: list[int] = []

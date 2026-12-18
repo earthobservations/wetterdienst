@@ -40,8 +40,7 @@ def stations_filter_by_examples() -> None:
     print(request.filter_by_rank(latlon=frankfurt, rank=3).df)
 
     print("Filter by bbox (Frankfurt)")
-    bbox = (8.52, 50.03, 8.80, 50.22)
-    print(request.filter_by_bbox(*bbox).df)
+    print(request.filter_by_bbox(left=8.52, bottom=50.03, right=8.80, top=50.22).df)
 
     print("Filter by sql (starting with Dre)")
     sql = "name LIKE 'Dre%'"

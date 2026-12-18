@@ -358,7 +358,7 @@ def a_wide_merged_result(rows: dict[str, list[dt.datetime]]) -> ValuesResult:
     """
     stations = stations_of(["00001", "00002", "00003"])
     reader = SimpleNamespace(
-        sr=SimpleNamespace(
+        _sr=SimpleNamespace(
             parameters=stations.request.parameters, settings=stations.request.settings, options=stations.request.options
         )
     )

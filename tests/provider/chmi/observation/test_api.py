@@ -776,7 +776,7 @@ def test_chmi_observation_month_files_follow_the_utc_month_of_the_bounds(
 
     monkeypatch.setattr(ChmiObservationValues, "_download", download)
     request = ChmiObservationRequest(parameters=[("10_minutes", "data", "temperature_air_2m")], start=start, end=end)
-    values = ChmiObservationValues(sr=stations_result(request, "10_minutes", "data", CHEB))
+    values = ChmiObservationValues(stations_result(request, "10_minutes", "data", CHEB))
 
     df = values.all().df
     assert df.schema == pl.Schema(LONG_SCHEMA)

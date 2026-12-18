@@ -632,13 +632,13 @@ mystnb:
 import datetime as dt
 from wetterdienst.provider.dwd.observation import DwdObservationRequest
 
-bbox = (8.9, 50.0, 8.91, 50.01)
+bbox = {"left": 8.9, "bottom": 50.0, "right": 8.91, "top": 50.01}
 request = DwdObservationRequest(
     parameters=("hourly", "temperature_air"),
     start=dt.datetime(2020, 1, 1),
     end=dt.datetime(2020, 1, 20)
 )
-stations = request.filter_by_bbox(*bbox)
+stations = request.filter_by_bbox(**bbox)
 df = stations.df
 df
 ```

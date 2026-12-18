@@ -76,7 +76,7 @@ class MeteoswissObservationValues(TimeseriesValues):
 
     def _asset_overlaps_request(self, asset_name: str) -> bool:
         """Check whether a decade-chunked historical asset overlaps the requested date range."""
-        start_date, end_date = self.sr.start, self.sr.end
+        start_date, end_date = self._sr.start, self._sr.end
         if not start_date or not end_date:
             return True
         decade_match = self._decade_pattern.search(asset_name)
@@ -95,7 +95,7 @@ class MeteoswissObservationValues(TimeseriesValues):
         dataset = cast("DatasetModel", parameter_or_dataset)
         granularity = dataset.resolution.name_original
         station_id_lower = station_id.lower()
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         item_url = self._item_endpoint.format(station_id=station_id_lower)
         file = download_file(
             url=item_url,
@@ -167,7 +167,7 @@ class MeteoswissObservationValues(TimeseriesValues):
         return self._note_files_with_rows(df, dataset)
 
 
-@dataclass
+@dataclass(kw_only=True)
 class MeteoswissObservationRequest(TimeseriesRequest):
     """Request class for MeteoSwiss observation data."""
 

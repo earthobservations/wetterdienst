@@ -82,12 +82,12 @@ class LhmtObservationValues(TimeseriesValues):
         parameter_or_dataset: ParameterModel | DatasetModel,  # noqa: ARG002
     ) -> pl.DataFrame:
         # the per-day endpoint requires a date range to address the days to fetch
-        if not self.sr.start or not self.sr.end:
+        if not self._sr.start or not self._sr.end:
             return pl.DataFrame()
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         frames = []
-        for day in _days(self.sr.start, self.sr.end):
+        for day in _days(self._sr.start, self._sr.end):
             content = self._download_day(station_id, day, settings)
             if content is None:
                 continue
@@ -126,7 +126,7 @@ class LhmtObservationValues(TimeseriesValues):
         return file.content.read()
 
 
-@dataclass
+@dataclass(kw_only=True)
 class LhmtObservationRequest(TimeseriesRequest):
     """Request class for LHMT (Lietuvos hidrometeorologijos tarnyba) observation data."""
 

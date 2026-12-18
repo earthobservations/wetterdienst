@@ -340,8 +340,8 @@ class DwdWeatherAlertResult:
     def to_target(
         self,
         target: str,
-        if_exists: Literal["replace", "append", "fail", "skip"] = "replace",
         *,
+        if_exists: Literal["replace", "append", "fail", "skip"] = "replace",
         with_metadata: bool = False,
         pretty: bool = False,
     ) -> None:
@@ -416,6 +416,7 @@ class DwdWeatherAlertRequest:
 
     def __init__(
         self,
+        *,
         granularity: str | DwdWeatherAlertGranularity = DwdWeatherAlertGranularity.COMMUNITY,
         language: str | DwdWeatherAlertLanguage = DwdWeatherAlertLanguage.ENGLISH,
         timestamp: str | dt.datetime | None = None,

@@ -156,7 +156,7 @@ class _CollectedHistory(TimeseriesHistory):
 def test_the_history_of_a_request_is_one_document_of_all_its_stations() -> None:
     """Test that `TimeseriesHistory.to_json`, which REST and the CLI return, holds every station's history."""
     stations = _stations()
-    collector = _CollectedHistory(sr=stations)
+    collector = _CollectedHistory(stations)
     data = json.loads(collector.to_json(with_metadata=True, with_stations=True, indent=False))
     assert list(data) == ["metadata", "stations", "histories"]
     assert [history["station_id"] for history in data["histories"]] == [KLOTZSCHE]

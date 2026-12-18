@@ -646,7 +646,7 @@ class ImgwMeteorologyValues(TimeseriesValues[DatasetModel]):
         """Collect data for the given station and dataset."""
         from typing import cast  # noqa: PLC0415
 
-        settings = cast("Settings", self.sr.request.settings)
+        settings = cast("Settings", self._sr.request.settings)
         # an archive of a period that has ended is kept 12 hours, that of the period under way 5 minutes (GH-3931)
         folders_gone: list[str] = []
         files = download_archives(self._get_archives(parameter_or_dataset, station_id, folders_gone), settings)
@@ -822,8 +822,8 @@ class ImgwMeteorologyValues(TimeseriesValues[DatasetModel]):
         `_file_period`, the expressions that select the archives of the request's window.
         """
         url = self._endpoint.format(resolution=dataset.resolution.name_original, dataset=dataset.name_original)
-        interval = portion.closed(self.sr.start, self.sr.end) if self.sr.start else None
-        files = list_files_for_interval(url, self.sr.settings, interval, skipped=skipped)
+        interval = portion.closed(self._sr.start, self._sr.end) if self._sr.start else None
+        files = list_files_for_interval(url, self._sr.settings, interval, skipped=skipped)
         df_files = pl.DataFrame({"url": files}, schema={"url": pl.String})
         df_files = df_files.with_columns(pl.col("url").str.split("/").list.last().alias("file"))
         df_files = df_files.filter(pl.col("file").str.ends_with(".zip"))
@@ -903,7 +903,7 @@ def _file_period(dataset: DatasetModel) -> tuple[pl.Expr, pl.Expr]:
     return start, end
 
 
-@dataclass
+@dataclass(kw_only=True)
 class ImgwMeteorologyRequest(TimeseriesRequest):
     """Request for meteorological data from the Institute of Meteorology and Water Management."""
 

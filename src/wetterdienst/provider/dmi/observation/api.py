@@ -360,8 +360,8 @@ class DmiObservationValues(TimeseriesValues):
         does not hold, or gives none, has none of the country ones.
         """
         countries = (
-            self.sr.df.filter(pl.col("station_id") == station_id).get_column("country")
-            if "country" in self.sr.df.columns
+            self._sr.df.filter(pl.col("station_id") == station_id).get_column("country")
+            if "country" in self._sr.df.columns
             else pl.Series(dtype=pl.String)
         )
         country = countries[0] if len(countries) else None
@@ -383,9 +383,9 @@ class DmiObservationValues(TimeseriesValues):
         else:
             return pl.DataFrame()
 
-        settings = cast("Settings", self.sr.request.settings)
-        start_date = self.sr.start
-        end_date = self.sr.end
+        settings = cast("Settings", self._sr.request.settings)
+        start_date = self._sr.start
+        end_date = self._sr.end
         if not start_date or not end_date:
             return pl.DataFrame()
         resolution = dataset.resolution.value
@@ -491,7 +491,7 @@ class DmiObservationValues(TimeseriesValues):
         if not running.is_empty():
             names = {
                 parameter.name_original: f"{dataset.resolution.name}/{dataset.name}/{parameter.name}"
-                for parameter in self.sr.parameters
+                for parameter in self._sr.parameters
                 if (parameter.dataset.resolution.name, parameter.dataset.name)
                 == (dataset.resolution.name, dataset.name)
             }
@@ -535,7 +535,7 @@ def _quality_flags(raw: pl.Expr, running: pl.Expr | None = None) -> pl.Expr:
     )
 
 
-@dataclass
+@dataclass(kw_only=True)
 class DmiObservationRequest(TimeseriesRequest):
     """Request class for DMI (Danish Meteorological Institute) climate data observations.
 

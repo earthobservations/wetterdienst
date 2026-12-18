@@ -125,9 +125,9 @@ class FmiObservationValues(TimeseriesValues):
         else:
             return pl.DataFrame()
 
-        settings = cast("Settings", self.sr.request.settings)
-        start_date = self.sr.start
-        end_date = self.sr.end
+        settings = cast("Settings", self._sr.request.settings)
+        start_date = self._sr.start
+        end_date = self._sr.end
         if not start_date or not end_date:
             return pl.DataFrame()
 
@@ -220,7 +220,7 @@ class FmiObservationValues(TimeseriesValues):
         return df
 
 
-@dataclass
+@dataclass(kw_only=True)
 class FmiObservationRequest(TimeseriesRequest):
     """Request class for FMI (Finnish Meteorological Institute) observation data."""
 

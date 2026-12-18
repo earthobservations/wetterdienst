@@ -298,8 +298,8 @@ class DwdStormCellsResult:
     def to_target(
         self,
         target: str,
-        if_exists: Literal["replace", "append", "fail", "skip"] = "replace",
         *,
+        if_exists: Literal["replace", "append", "fail", "skip"] = "replace",
         with_metadata: bool = False,
         pretty: bool = False,
     ) -> None:

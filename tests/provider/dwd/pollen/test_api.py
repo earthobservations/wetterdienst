@@ -188,7 +188,7 @@ def test_a_search_by_place_finds_none_of_the_stations_and_is_no_error() -> None:
     request = _request()
     assert request.filter_by_rank((50.0, 10.0), 5).df.is_empty()
     assert request.filter_by_distance((50.0, 10.0), 500).df.is_empty()
-    assert request.filter_by_bbox(5.8, 47.2, 15.1, 55.1).df.is_empty()
+    assert request.filter_by_bbox(left=5.8, bottom=47.2, right=15.1, top=55.1).df.is_empty()
 
 
 def test_a_region_is_no_point_to_interpolate_or_summarize_at() -> None:

@@ -112,7 +112,7 @@ def _stub_provider(url: str, stations: int, rows: int) -> list[str]:
 
     class Values(DwdObservationValues):
         def _collect_station_parameter_or_dataset(self, station_id: str, parameter_or_dataset: object) -> pl.DataFrame:  # noqa: ARG002
-            settings = self.sr.settings
+            settings = self._sr.settings
             file = download_file(
                 url=f"{url}/{station_id}",
                 cache_dir=settings.cache_dir,

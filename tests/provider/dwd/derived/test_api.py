@@ -67,7 +67,7 @@ def _values_of(request: DwdDerivedRequest, station_id: str = "00044") -> DwdDeri
         _df_all=df_stations,
         _stations_filter=StationsFilter.BY_STATION_ID,
     )
-    return DwdDerivedValues.from_stations(sr)
+    return DwdDerivedValues._from_stations(sr)  # noqa: SLF001
 
 
 @pytest.mark.remote

@@ -512,11 +512,11 @@ def test_a_network_that_opts_out_names_why() -> None:
             if Wetterdienst.is_standalone(provider, network):
                 continue
             api = Wetterdienst.resolve(provider, network)
-            if not api.station_list_bounds_hold:
+            if not api._station_list_bounds_hold:  # noqa: SLF001
                 opted_out.append(f"{provider}/{network}")
-                assert api.station_list_bounds_note
+                assert api._station_list_bounds_note  # noqa: SLF001
             else:
-                assert api.station_list_bounds_note is None
+                assert api._station_list_bounds_note is None  # noqa: SLF001
     assert opted_out == ["eccc/observation"]
 
 

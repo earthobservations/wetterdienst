@@ -557,7 +557,7 @@ def test_stations_result_has_the_options_of_its_request() -> None:
     )
 
     assert stations.options is request.options
-    assert stations.values().sr.options.humanize is False
+    assert stations.values()._sr.options.humanize is False  # noqa: SLF001
 
 
 def test_the_settings_of_a_request_are_the_hosts_alone_for_options() -> None:

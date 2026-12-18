@@ -869,7 +869,7 @@ def test_the_key_goes_in_a_header_and_is_in_no_url_no_log_no_repr_and_no_file_of
         values = reader.values([("hourly", "data")], _at(2020, 1, 1, 1), _at(2020, 2, 10))
         values.all()
         shown = " ".join(
-            [repr(settings), str(settings), repr(values), repr(values.sr.request), settings.model_dump_json()]
+            [repr(settings), str(settings), repr(values), repr(values._sr.request), settings.model_dump_json()]  # noqa: SLF001
         )
 
     assert edr_server.requests
