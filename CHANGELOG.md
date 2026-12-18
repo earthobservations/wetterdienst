@@ -68,6 +68,11 @@ Types of changes:
 
 ### Fixed
 
+- `wsv/pegel` read the 10 days Pegelonline serves by default, so a window of days 11 to 31 back
+  and a gauge silent for 10 days had no values although the descriptions promise 31. The reader now
+  asks for the days the window reaches back (`start=P<n>D`, 31 at most; no window: 31), so a
+  request for the last day downloads one day, not 31. A window that ended before the 31 days is
+  not downloaded and `parameter-without-rows` names the limit (GH-4844)
 - **Breaking**: `DwdRadarValues(start=DwdRadarDate.MOST_RECENT)` of a binary product other than
   `RADOLAN_CDC` (`dx_reflectivity`, or `rw_reflectivity` without `fmt=HDF5`) raises a `ValueError`
   instead of reading no file and answering nothing: ask for a time, or for `CURRENT`. A
