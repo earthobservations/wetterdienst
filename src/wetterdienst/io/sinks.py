@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 import re
 import threading
 from collections.abc import Callable, Iterator, Mapping
@@ -1045,7 +1046,13 @@ def refuse_missing_directory(connspec: ConnectionString) -> None:
         return
     if not path or path == ":memory:" or path.lower().rstrip("/").endswith(".zarr"):
         return
-    directory = Path(path).expanduser().parent
+    # a SQLite database that is a URI (`file:out/obs.sqlite?uri=true`) is not a path
+    if protocol.startswith("sqlite") and (
+        path.startswith("file:") or (connspec.get_query_param("uri") or "").lower() == "true"
+    ):
+        return
+    # `os.path.expanduser`, as the writers read it: `Path.expanduser` raises for a `~name` that is no user
+    directory = Path(os.path.expanduser(path)).parent  # noqa: PTH111
     try:
         found = directory.is_dir()
     except OSError:

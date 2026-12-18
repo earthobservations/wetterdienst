@@ -93,6 +93,8 @@ def test_a_target_in_a_directory_that_is_there_or_in_the_working_directory_is_no
         "sqlite:///there/out.sqlite?table=w",
         "file://out/new/obs.zarr",
         "file://~/kl.csv",
+        "file://~kl.csv",
+        "sqlite:///file:out/obs.sqlite?uri=true&table=w",
         "duckdb:///~/obs.duckdb?table=w",
         "sqlite://",
         "sqlite:///:memory:",
