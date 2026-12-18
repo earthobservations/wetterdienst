@@ -111,6 +111,7 @@ def test_the_arguments_are_what_the_formats_take() -> None:
     } == ARGUMENTS
 
 
+@pytest.mark.usefixtures("_fixed_retrieval_time")
 @pytest.mark.parametrize("name", _WITH_FORMATS)
 @pytest.mark.parametrize("format_name", list(names_of("data")))
 def test_to_format_takes_every_argument_for_every_data_format(name: str, format_name: str) -> None:

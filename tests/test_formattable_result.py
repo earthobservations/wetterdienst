@@ -14,7 +14,6 @@ import json
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-import freezegun
 import polars as pl
 import pytest
 
@@ -120,7 +119,7 @@ def test_a_history_has_json_by_name_in_any_case(fmt: str) -> None:
     assert result.to_format(fmt) == result.to_json()
 
 
-@freezegun.freeze_time("2026-12-18T12:00:00Z")
+@pytest.mark.usefixtures("_fixed_retrieval_time")
 def test_a_history_is_given_the_arguments_of_to_json_it_takes() -> None:
     """The one set of arguments of a caller is cut down to `to_json`'s, and `sections` is among them."""
     result = _results()["history"]

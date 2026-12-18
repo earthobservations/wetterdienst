@@ -7,7 +7,6 @@ import datetime as dt
 import inspect
 import re
 
-import freezegun
 import polars as pl
 import pytest
 
@@ -397,7 +396,7 @@ def test_to_image_refuses_a_keyword_the_image_does_not_take() -> None:
         _stations().to_image(fmt="html", wdith=3)  # ty: ignore[unknown-argument]
 
 
-@freezegun.freeze_time("2026-12-18T12:00:00Z")
+@pytest.mark.usefixtures("_fixed_retrieval_time")
 @pytest.mark.parametrize("name", ["stations", "values", "interpolated", "summarized"])
 def test_to_format_gives_a_formatter_the_arguments_it_takes(name: str) -> None:
     """The one set of arguments the command line, the REST API and MCP build is cut down to each format (GH-3043)."""

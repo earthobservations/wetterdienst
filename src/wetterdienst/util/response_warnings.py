@@ -588,6 +588,7 @@ def records_warnings(
                 result = method(self, *args, **kwargs)
                 warnings = recorded_warnings()
             if is_dataclass(result) and "warnings" in getattr(result, "__dataclass_fields__", {}):
+                # `replace` takes a dataclass instance, which `is_dataclass` narrows to the type, not the instance
                 return replace(result, warnings=warnings)  # ty: ignore[invalid-argument-type]
             return result
 
