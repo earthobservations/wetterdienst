@@ -113,7 +113,7 @@ describe('privacy policy texts', () => {
     expect(sending).toMatch(de ? /Ihre Position wird nicht in die Adresse der Seite geschrieben\. Ein gesuchter oder auf der Karte angeklickter Ort steht dagegen als lat und lon in der Adresse, damit der Link geteilt werden kann/ : /Your position is not written to the address of the page\. A place you searched for or clicked on the map is, as lat and lon in the address, so that the link can be shared/)
     expect(sending).toMatch(de ? /an den Webserver dieses Dienstes \(siehe „Protokolldaten“\) und mit der Anfrage der Niederschlagstabelle an das Backend/ : /the web server of this service with the request for the page \(see "Log data"\) and the backend with the request for the rainfall table/)
     // the clipboard: only on a press
-    expect(sending).toMatch(de ? /Die Schaltfläche „Link zu diesem Punkt kopieren“ legt einen Link mit dem Punkt nur dann in Ihre Zwischenablage, wenn Sie sie drücken/ : /The button "Copy link to this point" puts a link with the point on your clipboard only when you press it/)
+    expect(sending).toMatch(de ? /Die Schaltfläche „Teilen“ im Kopf der Seite legt einen Link mit dem Punkt nur dann in Ihre Zwischenablage oder reicht ihn an das Teilen-Menü Ihres Geräts weiter, wenn Sie sie drücken/ : /The "Share" button in the head of the page puts a link with the point on your clipboard, or hands it to your device's share sheet, only when you press it/)
     // nothing says that the position is in the address, or that it is copied unasked
     expect(sending).not.toMatch(de ? /Ihre Position (?:steht|wird in die Adresse)/ : /Your position is (?:written to|in) the address/)
     // and the position stays in the memory of the page, which is the third paragraph's claim, for this page as for the others
@@ -145,8 +145,8 @@ describe('privacy policy texts', () => {
     expect(text).toMatch(code === 'de' ? /Art\. 6 Abs\. 1 lit\. f DSGVO/ : /Art\. 6\(1\)\(f\) GDPR/)
     // what is typed in the three more fields goes the same way (GH-3791, approved wording): the scope names them
     expect(text).toContain(code === 'de'
-      ? 'in die Suche (Strg/⌘ K), in die Stationssuche der Vorhersage, in die Ortssuche von „Frag das Wetter“ und in das Feld „Ort suchen“ des Explorers (Interpolation und Zusammenfassung) eingeben'
-      : 'what you type in the search (Ctrl/⌘ K), in the station search of the forecast, in the place search of "Ask the weather" and in the field "Find a place" of the explorer (interpolation and summary) is sent')
+      ? 'in die Suche (Strg/⌘ K), in die Stationssuche der Vorhersage und des Vergleichs, in die Ortssuche von „Frag das Wetter“ und in das Feld „Ort suchen“ des Explorers (Interpolation und Zusammenfassung) eingeben'
+      : 'what you type in the search (Ctrl/⌘ K), in the station search of the forecast and of the comparison, in the place search of "Ask the weather" and in the field "Find a place" of the explorer (interpolation and summary) is sent')
     // a place chosen is not sent to Photon again: its position goes to the backend and is in the address of the page
     expect(text).toContain(code === 'de'
       ? 'Ein Ort, den Sie wählen, wird nicht erneut an Photon gesendet: Seine Position (auf vier Nachkommastellen) wird als Koordinaten der Stationsanfrage, die die nächstgelegenen Stationen findet, an das Backend dieses Dienstes gesendet (siehe „Protokolldaten“), und in der Vorhersage, in „Frag das Wetter“ und im Explorer steht sie in der Adresse der Seite (lat, lon, placeName, placeRegion), damit ein Link, den Sie weitergeben, den Ort ohne neue Suche zeigt.'

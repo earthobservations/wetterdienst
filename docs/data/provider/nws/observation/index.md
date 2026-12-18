@@ -2,7 +2,7 @@
 
 ## Overview
 
-NOAA NWS Observation is a collection of **hourly** weather data from US weather stations: one report
+NOAA NWS Observation is a collection of **hourly** weather data from US weather stations, and from those of the Marshall Islands, Micronesia and Palau, which the NWS also serves: one report
 for each hour (see [One report an hour](#one-report-an-hour)). Resolution is fixed on hourly and data is
 provided for the last week.
 
@@ -12,7 +12,7 @@ rather than an error. The window a request asks for is passed to the endpoint, w
 answers with its whole week however little of it was wanted.
 
 The station list comes from somewhere else: the MADIS METAR table, narrowed to the stations MADIS
-files under the United States. `api.weather.gov` publishes a listing of its own, but it runs to
+files under the United States and the three Pacific states in free association with it. `api.weather.gov` publishes a listing of its own, but it runs to
 some fifty thousand stations across four hundred cursor-paged requests — mostly mesonet sites this
 provider does not read — which is not something to walk through to answer "which stations are
 there".
@@ -37,6 +37,21 @@ Islands are `MY` (six: `PGUM`, `PGUA`, `PGAC`, `PGRO`, `PGSN`, `PGWT`) and Wake 
 which the reader leaves out, as it leaves out Johnston Atoll (`PJON`, `PN`), whose one row returned
 no observation. Of the thirteen, ten returned observations over the endpoint's rolling week on
 2026-12-14; `TJMZ`, `TSJU` and `PGAC` are stations `api.weather.gov` does not know.
+
+The Marshall Islands, Micronesia and Palau are not United States territory, but the NWS serves them
+(`api.weather.gov` answers for their stations) and the reader lists them too (GH-4816). MADIS gives
+them four codes: `MH` for the Marshall Islands (`PKMJ`, `PKMR`, `PKWA`), `KA` for the Caroline
+Islands, which is Micronesia (`PTKK` Chuuk, `PTPN` Pohnpei, `PTSA` Kosrae, `PTYA` Yap) and also
+`PTRO`, the airport of Palau, `FM` for Micronesia (`PTTP`, `TT02`) and `PW` for Palau (`PTKR`). The
+code is therefore not the country, and no other country's row carries one of them (11 rows, the table
+of 2026-12-17). Nine of the eleven returned observations over the endpoint's rolling week that day
+(`PKWA` has no station record, `/stations/PKWA` is a 404, and serves observations all the same);
+`PTKR` and `TT02` returned none and are listed all the same. MADIS writes two of them with a
+minus too many in the longitude, `PKMJ` at -171.38 and `PKWA` at -167.73, which is in the open Pacific
+south of Johnston Atoll: all three states lie in the eastern hemisphere (131 to 173 degrees east), so
+the reader drops the minus of a longitude west of the prime meridian (`PKMJ` at 171.38 east, `PKWA` at 167.73
+east).
+Johnston Atoll (`PJON`) is still left out.
 
 MADIS files three further genuinely American stations under a state code rather than a country
 code — Barking Sands on Kauai (`PHBK`) and the two US Virgin Islands airports (`TIST`, `TISX`) — so

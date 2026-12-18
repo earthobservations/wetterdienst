@@ -18,6 +18,12 @@ Types of changes:
 
 ### Added
 
+- `nws/observation` now lists the stations of the Marshall Islands (`PKMJ`, `PKMR`, `PKWA`),
+  Micronesia (`PTKK`, `PTPN`, `PTSA`, `PTYA`, `PTTP`, `TT02`) and Palau (`PTRO`, `PTKR`), which the
+  NWS serves and MADIS files under `MH`, `KA`, `FM` and `PW`: asking for them by id was
+  `unknown-station`. Its extent is regional and names `US`, `MH`, `FM` and `PW`. MADIS writes
+  `PKMJ` and `PKWA` with a minus too many in the longitude (-171.38, -167.73): they are listed at
+  171.38 and 167.73 east. `PTKR` and `TT02` return no observations (GH-4816)
 - `summarize` has a list of parameters of its own, wider than `interpolate`'s: it takes the
   nearest station's value and blends nothing, so it now answers a category (`precipitation_form`,
   the forecast weather codes), a count (`count_days_*`) and a phenology date, which it used to
@@ -51,6 +57,11 @@ Types of changes:
   asks for the days the window reaches back (`start=P<n>D`, 31 at most; no window: 31), so a
   request for the last day downloads one day, not 31. A window that ended before the 31 days is
   not downloaded and `parameter-without-rows` names the limit (GH-4844)
+- **Breaking**: `DwdRadarValues(start=DwdRadarDate.MOST_RECENT)` of a binary product other than
+  `RADOLAN_CDC` (`dx_reflectivity`, or `rw_reflectivity` without `fmt=HDF5`) raises a `ValueError`
+  instead of reading no file and answering nothing: ask for a time, or for `CURRENT`. A
+  `parameter="radolan_cdc"` given as text is the product too: `MOST_RECENT` found no file for it,
+  and `CURRENT` before minute 20 asked for an hour DWD had not published (GH-4857)
 - The `distance` of `storm_cells` over REST is refused when infinite with a 422, as it is for
   `stations`, `values` and `statistics`, where it was a 400 from the place check.
   `filter_by_distance` with a negative distance now raises `LocationOutOfRangeError`, as a NaN or
