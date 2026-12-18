@@ -16,6 +16,7 @@ from __future__ import annotations
 import functools
 import logging
 import re
+import string
 import threading
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -473,21 +474,26 @@ def _quote_identifier(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
+def _ascii_lower(text: str) -> str:
+    """Lowercase A to Z only, as the catalog of DuckDB does: `Ä` and `ä` are two tables, `Weather` and `weather` one."""
+    return text.translate(str.maketrans(string.ascii_uppercase, string.ascii_lowercase))
+
+
 def _duckdb_table_exists(connection: DuckDBPyConnection, name: str) -> bool:
     """Say whether the database of the connection holds a table (or a view) of this name in its current schema.
 
-    The name is a parameter of the query, and compared the way DuckDB finds a table, without regard to case (a table
-    created as `Weather` is found by `weather`, and `CREATE TABLE weather` then fails). The schema is the current one:
+    The name is compared here and is no part of the query, and in the way DuckDB finds a table: without regard to the
+    case of A to Z (a table created as `Weather` is found by `weather`, and `CREATE TABLE weather` then fails; SQL's
+    `lower()` would say `Ä` is `ä`, which the catalog does not). The schema is the current one:
     `information_schema.tables` holds the system's own `tables` and `columns` as well, which `table=tables` is not.
     Read to its end (`fetchall`): DuckDB 2 runs no other query on the connection before.
     """
     rows = connection.execute(
-        "SELECT COUNT(*) FROM information_schema.tables "
-        "WHERE lower(table_name) = lower(?) AND table_schema = current_schema() "
-        "AND table_catalog = current_database();",
-        [name],
+        "SELECT table_name FROM information_schema.tables "
+        "WHERE table_schema = current_schema() AND table_catalog = current_database();"
     ).fetchall()
-    return bool(rows) and rows[0][0] > 0
+    wanted = _ascii_lower(name)
+    return any(_ascii_lower(row[0]) == wanted for row in rows)
 
 
 def _write_duckdb(result: ExportMixin, target: str, connspec: ConnectionString, if_exists: IfExists) -> None:  # noqa: ARG001

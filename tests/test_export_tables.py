@@ -226,7 +226,7 @@ def test_if_exists_of_several_stations_where_the_table_is_not_there(tmp_path: Pa
 def test_skip_is_not_taken_for_every_refusal() -> None:
     """Only a target that is there is skipped: a word the sink does not take is refused with `skip` as with `fail`."""
     walk = _Walk(["b", "c"])
-    with pytest.raises(ExportRefusedError, match="not supported for InfluxDB"):
+    with pytest.raises(ExportRefusedError, match="if_exists='skip' is not supported for InfluxDB"):
         walk.to_target("influxdb://localhost/?database=dwd&table=weather", "skip")
     assert walk.read == ["b"]
 
@@ -259,4 +259,17 @@ def test_a_dot_in_the_table_name_is_part_of_the_name_and_no_schema(tmp_path: Pat
         assert connection.execute("SELECT COUNT(*) FROM archive.weather").fetchone() == (0,)
         assert connection.execute('SELECT station_id FROM main."archive.weather"').fetchall() == [("00001",)]
     finally:
+        connection.close()
+
+
+def test_tables_that_differ_in_a_letter_beyond_ascii_are_two_tables_as_duckdb_has_them(tmp_path: Path) -> None:
+    """SQL's `lower()` says `Ä` is `ä`, the catalog does not: `ä` is not there and is written, not skipped."""
+    duckdb = pytest.importorskip("duckdb")
+    database = tmp_path / "t.duckdb"
+    _station("00001").to_target(f"duckdb:///{database}?table=%C3%84")
+
+    for if_exists in ("append", "fail", "skip"):
+        _station("00002").to_target(f"duckdb:///{database}?table=%C3%A4", if_exists=if_exists)  # ty: ignore[invalid-argument-type]
+        connection = duckdb.connect(str(database))
+        connection.execute('DROP TABLE "ä"')
         connection.close()

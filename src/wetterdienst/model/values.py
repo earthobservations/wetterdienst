@@ -1862,6 +1862,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
 
         """
         # the sinks import the results, which import this module
+        from wetterdienst.exceptions import ExportRefusedError  # noqa: PLC0415
         from wetterdienst.io.sinks import TargetExistsError, refuse_unknown_if_exists  # noqa: PLC0415
 
         refuse_unknown_if_exists(if_exists)
@@ -1877,6 +1878,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
                     raise
                 log.info(f"{redacted} exists, skipping the export due to if_exists='skip'.")
                 return
+            except ExportRefusedError as error:
+                # the sink was handed `fail` for a `skip` and names it in its refusal: the caller's word is `skip`
+                if i == 0 and if_exists == "skip" and "if_exists='fail'" in str(error):
+                    message = str(error).replace("if_exists='fail'", "if_exists='skip'")
+                    raise ExportRefusedError(message) from error
+                raise
             log.info(f"Exported data for station {result.df.get_column('station_id').unique()[0]} to {redacted}.")
 
     @staticmethod
