@@ -93,10 +93,10 @@ def _the_running_year_ends_today(patch: pytest.MonkeyPatch) -> None:
     """Cut a year by today, as the `expected` of `values` is: the running year is then complete."""
     original = group_statistics._period  # noqa: SLF001
 
-    def cut(plan: Any, resolution: Any, window: Any, first: Any, last: Any, now: Any) -> Any:  # noqa: ANN401
-        period = original(plan, resolution, window, first, last, now)
+    def cut(plan: Any, resolution: Any, window: Any, *, first_ts: Any, last_ts: Any, now: Any) -> Any:  # noqa: ANN401
+        period = original(plan, resolution, window, first_ts=first_ts, last_ts=last_ts, now=now)
         if period is not None and "year" in plan.by:
-            return period[0], min(period[1], max(now, last or now)), period[2]
+            return period[0], min(period[1], max(now, last_ts or now)), period[2]
         return period
 
     patch.setattr(group_statistics, "_period", cut)
@@ -119,8 +119,8 @@ def _the_window_cuts_the_year(patch: pytest.MonkeyPatch) -> None:
     """Cut a year or a season by the window, as it was: a group the window cuts is then complete."""
     original = group_statistics._period  # noqa: SLF001
 
-    def cut(plan: Any, resolution: Any, window: Any, first: Any, last: Any, now: Any) -> Any:  # noqa: ANN401
-        period = original(plan, resolution, window, first, last, now)
+    def cut(plan: Any, resolution: Any, window: Any, *, first_ts: Any, last_ts: Any, now: Any) -> Any:  # noqa: ANN401
+        period = original(plan, resolution, window, first_ts=first_ts, last_ts=last_ts, now=now)
         if period is None or "year" not in plan.by:
             return period
         low, high, own = period

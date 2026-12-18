@@ -117,6 +117,7 @@ def parse_values(
     time_column: str,
     columns: list[str],
     granularity: str,
+    *,
     scale: dict[str, float] | None = None,
     period_count_column: str | None = None,
 ) -> pl.DataFrame:

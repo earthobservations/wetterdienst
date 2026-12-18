@@ -275,7 +275,8 @@ class ParameterRows:
         parameter: str,
         count: int,
         closes: dt.datetime | None,
-        returned: bool,  # noqa: FBT001
+        *,
+        returned: bool,
         completed_by: str | None,
     ) -> None:
         """Note that the station has values of a window that had not closed (`note_open_window`)."""

@@ -168,6 +168,7 @@ class FmiObservationValues(TimeseriesValues):
         station_id: str,
         parameter_codes: str,
         stored_query_id: str,
+        *,
         timestep: str | None,
         start: dt.datetime,
         end: dt.datetime,

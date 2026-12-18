@@ -458,7 +458,15 @@ def test_the_readings_are_taken_in_the_order_of_the_group() -> None:
     groups.put(("c", "a", "d", "b"))
 
     result = apply_interpolation(
-        row, stations, groups, "daily", "climate_summary", "temperature_air_mean_2m", 0.0, 0.0, []
+        row,
+        stations,
+        groups,
+        resolution="daily",
+        dataset="climate_summary",
+        parameter="temperature_air_mean_2m",
+        utm_x=0.0,
+        utm_y=0.0,
+        nearby_stations=[],
     )
 
     assert result[3] == pytest.approx(100.0)

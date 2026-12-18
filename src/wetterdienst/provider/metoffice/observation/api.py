@@ -128,6 +128,7 @@ def _station_path_url(
     county: str,
     station_id: str,
     slug: str,
+    *,
     qc_version: int,
     year: int,
 ) -> str:
@@ -223,6 +224,7 @@ class MetOfficeObservationValues(TimeseriesValues):
         county: str,
         station_id: str,
         slug: str,
+        *,
         year: int,
         config: dict,
         columns: list[str],
@@ -232,7 +234,7 @@ class MetOfficeObservationValues(TimeseriesValues):
     ) -> pl.DataFrame | None:
         content = None
         for qc_version in (1, 0):  # prefer the QC'd version, fall back to the raw one
-            url = _station_path_url(midas_dataset, version, county, station_id, slug, qc_version, year)
+            url = _station_path_url(midas_dataset, version, county, station_id, slug, qc_version=qc_version, year=year)
             # the file of a station and a year of a dataset version and a QC version is addressed by all three: it is
             # final by name, so a week (GH-3929). The station metadata of the version stays at twelve hours
             content = self._download(url, settings, token, ttl=_STATION_YEAR_EXPIRY)
@@ -309,12 +311,12 @@ class MetOfficeObservationValues(TimeseriesValues):
                     county,
                     station_id,
                     slug,
-                    year,
-                    config,
-                    columns,
-                    granularity,
-                    settings,
-                    token,
+                    year=year,
+                    config=config,
+                    columns=columns,
+                    granularity=granularity,
+                    settings=settings,
+                    token=token,
                 )
             )
             is not None

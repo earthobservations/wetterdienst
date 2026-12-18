@@ -288,6 +288,7 @@ class ExportMixin(RefusesRenamedMembers):
     def _to_image(
         self,
         fmt: Literal["html", "png", "jpg", "svg", "pdf"],
+        *,
         width: int | None = None,
         height: int | None = None,
         scale: float | None = None,

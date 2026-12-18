@@ -1899,12 +1899,13 @@ def restapi(
 @coverage_format_opt
 @debug_opt
 def coverage(
+    *,
     provider: str,
     network: str,
     resolutions: str,
     datasets: str,
     fmt: str,
-    debug: bool,  # noqa: FBT001
+    debug: bool,
 ) -> None:
     """Get the resolutions, datasets and parameters of one network.
 
@@ -2127,13 +2128,14 @@ def glossary(
 )
 @debug_opt
 def fields(
+    *,
     provider: str,
     network: str,
     dataset: str,
     resolution: str,
     period: str,
     language: Literal["en", "de"],
-    debug: bool,  # noqa: FBT001
+    debug: bool,
 ) -> None:
     """Describe the fields of a dataset's files, from the provider's own documentation.
 
@@ -2203,6 +2205,7 @@ def fields(
 @with_metadata_target_opt
 @debug_opt
 def stations(
+    *,
     provider: str,
     network: str,
     parameters: list[str],
@@ -2210,7 +2213,7 @@ def stations(
     timestamp: str,
     start: str,
     end: str,
-    all_: bool,  # noqa: FBT001
+    all_: bool,
     stations: list[str],
     wmo_id: str,
     wigos_id: str,
@@ -2234,9 +2237,9 @@ def stations(
     scale: float | None,
     target: str,
     if_exists: Literal["replace", "append", "fail", "skip"],
-    pretty: bool,  # noqa: FBT001
-    with_metadata: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    pretty: bool,
+    with_metadata: bool,
+    debug: bool,
 ) -> None:
     """Acquire stations.
 
@@ -2357,13 +2360,14 @@ def stations(
 )
 @debug_opt
 def issues_cmd(
+    *,
     provider: str,
     network: str,
     station: str,
     dataset: str | None,
     lead_time: str | None,
     fmt: str,
-    debug: bool,  # noqa: FBT001
+    debug: bool,
 ) -> None:
     """List available issue (model-run) datetimes for a station.
 
@@ -2448,15 +2452,15 @@ def issues_cmd(
 @with_stations_opt
 @debug_opt
 def history(
+    *,
     provider: str,
     network: str,
     parameters: list[str],
-    all_: bool,  # noqa: FBT001
+    all_: bool,
     stations: str,
     sections: str | None,
     fmt: str,
     target: str,
-    *,
     with_metadata: bool,
     with_stations: bool,
     pretty: bool,
@@ -2619,6 +2623,7 @@ def history(
 @with_stations_opt
 @debug_opt
 def values(
+    *,
     provider: str,
     network: str,
     parameters: list[str],
@@ -2628,7 +2633,7 @@ def values(
     start: str,
     end: str,
     issue: str,
-    all_: bool,  # noqa: FBT001
+    all_: bool,
     stations: list[str],
     wmo_id: str,
     wigos_id: str,
@@ -2653,13 +2658,13 @@ def values(
     target: str,
     if_exists: Literal["replace", "append", "fail", "skip"],
     shape: Literal["long", "wide"],
-    convert_units: bool,  # noqa: FBT001
+    convert_units: bool,
     unit_targets: str,
-    humanize: bool,  # noqa: FBT001
-    skip_empty: bool,  # noqa: FBT001
+    humanize: bool,
+    skip_empty: bool,
     skip_criteria: Literal["min", "mean", "max"],
     skip_threshold: float,
-    drop_nulls: bool,  # noqa: FBT001
+    drop_nulls: bool,
     station_window_end_buffer: int | None,
     plausibility: Mode | None,
     plausibility_range: Mode,
@@ -2677,10 +2682,10 @@ def values(
     first: int | None,
     by: str | None,
     max_rows: int | None,
-    pretty: bool,  # noqa: FBT001
-    with_metadata: bool,  # noqa: FBT001
-    with_stations: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    pretty: bool,
+    with_metadata: bool,
+    with_stations: bool,
+    debug: bool,
 ) -> None:
     """Acquire data.
 
@@ -2825,6 +2830,7 @@ def values(
 @with_estimate_stations_opt
 @debug_opt
 def interpolate(
+    *,
     provider: str,
     network: str,
     parameters: list[str],
@@ -2851,13 +2857,13 @@ def interpolate(
     scale: float | None,
     target: str,
     if_exists: Literal["replace", "append", "fail", "skip"],
-    convert_units: bool,  # noqa: FBT001
+    convert_units: bool,
     unit_targets: str,
-    humanize: bool,  # noqa: FBT001
-    pretty: bool,  # noqa: FBT001
-    with_metadata: bool,  # noqa: FBT001
-    with_stations: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    humanize: bool,
+    pretty: bool,
+    with_metadata: bool,
+    with_stations: bool,
+    debug: bool,
 ) -> None:
     """Interpolate data for a point from the stations around it.
 
@@ -2977,6 +2983,7 @@ def interpolate(
 @with_estimate_stations_opt
 @debug_opt
 def summarize(
+    *,
     provider: str,
     network: str,
     parameters: list[str],
@@ -3002,13 +3009,13 @@ def summarize(
     scale: float | None,
     target: str,
     if_exists: Literal["replace", "append", "fail", "skip"],
-    convert_units: bool,  # noqa: FBT001
+    convert_units: bool,
     unit_targets: str,
-    humanize: bool,  # noqa: FBT001
-    pretty: bool,  # noqa: FBT001
-    with_metadata: bool,  # noqa: FBT001
-    with_stations: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    humanize: bool,
+    pretty: bool,
+    with_metadata: bool,
+    with_stations: bool,
+    debug: bool,
 ) -> None:
     """Summarize data for a point: the nearest station's value.
 
@@ -3124,8 +3131,9 @@ def _radar_sites(
 @click.option("--country-name", type=click.STRING, help="Select the sites in this country. Example: france")
 @click.option("--indent", type=click.INT, default=4, help="JSON indentation. Default: 4")
 def radar(
-    dwd: bool,  # noqa: FBT001
-    all_: bool,  # noqa: FBT001
+    *,
+    dwd: bool,
+    all_: bool,
     odim_code: str | None,
     wmo_code: int | None,
     country_name: str | None,
@@ -3276,6 +3284,7 @@ def _check_alerts_place(latitude: float | None, longitude: float | None, name: s
 )
 @debug_opt
 def alerts(
+    *,
     granularity: str,
     language: str,
     timestamp: str,
@@ -3285,9 +3294,9 @@ def alerts(
     fmt: str,
     target: str,
     if_exists: Literal["replace", "append", "fail", "skip"],
-    pretty: bool,  # noqa: FBT001
-    with_metadata: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    pretty: bool,
+    with_metadata: bool,
+    debug: bool,
 ) -> None:
     """Acquire DWD weather alerts (CAP warnings).
 
@@ -3452,6 +3461,7 @@ def alerts(
 )
 @debug_opt
 def storm_cells(
+    *,
     timestamp: str | None,
     latitude: float | None,
     longitude: float | None,
@@ -3461,14 +3471,14 @@ def storm_cells(
     right: float | None,
     top: float | None,
     min_severity: int | None,
-    track: bool,  # noqa: FBT001
+    track: bool,
     geometry: str,
     fmt: str,
     target: str,
     if_exists: Literal["replace", "append", "fail", "skip"],
-    pretty: bool,  # noqa: FBT001
-    with_metadata: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    pretty: bool,
+    with_metadata: bool,
+    debug: bool,
 ) -> None:
     """Acquire DWD's thunderstorm cells (KONRAD3D).
 
@@ -3619,14 +3629,15 @@ def storm_cells(
 @pretty_opt
 @debug_opt
 def station_ids(
+    *,
     wmo_id: str | None,
     wigos_id: str | None,
     icao_id: str | None,
     provider: str | None,
     network: str | None,
     fmt: str,
-    pretty: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    pretty: bool,
+    debug: bool,
 ) -> None:
     """Find one WMO number, WIGOS identifier or ICAO code at every provider that has it.
 
@@ -3737,14 +3748,15 @@ def station_ids(
 @pretty_opt
 @debug_opt
 def kostra(
+    *,
     latitude: float,
     longitude: float,
     duration: int | None,
     return_period: int | None,
     kostra_version: str,
     fmt: str,
-    pretty: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    pretty: bool,
+    debug: bool,
 ) -> None:
     """Acquire DWD's design rainfall (KOSTRA: return periods of heavy rain) at a point.
 
@@ -3923,12 +3935,13 @@ def kostra(
 @pretty_opt
 @debug_opt
 def statistics(
+    *,
     provider: str,
     network: str,
     parameters: str,
     periods: str | None,
     timestamp: str | None,
-    all_: bool,  # noqa: FBT001
+    all_: bool,
     stations: str | None,
     region: str | None,
     name: str | None,
@@ -3947,8 +3960,8 @@ def statistics(
     per: str,
     max_rows: int | None,
     fmt: str,
-    pretty: bool,  # noqa: FBT001
-    debug: bool,  # noqa: FBT001
+    pretty: bool,
+    debug: bool,
 ) -> None:
     """Count, average, add up or take the extremes of each station's values per year, month, day or hour.
 

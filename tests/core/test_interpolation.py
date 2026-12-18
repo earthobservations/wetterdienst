@@ -67,12 +67,12 @@ def test_occurrence_threshold_zeroes_sparse_precipitation() -> None:
         row,
         _STATIONS_DICT,
         valid_groups,
-        "daily",
-        "climate_summary",
-        "precipitation_amount",
-        _UTM_X,
-        _UTM_Y,
-        [],
+        resolution="daily",
+        dataset="climate_summary",
+        parameter="precipitation_amount",
+        utm_x=_UTM_X,
+        utm_y=_UTM_Y,
+        nearby_stations=[],
     )
     assert value == 0.0, "Expected zero when fewer than half of stations have precipitation"
 
@@ -89,12 +89,12 @@ def test_occurrence_threshold_preserves_majority_precipitation() -> None:
         row,
         _STATIONS_DICT,
         valid_groups,
-        "daily",
-        "climate_summary",
-        "precipitation_amount",
-        _UTM_X,
-        _UTM_Y,
-        [],
+        resolution="daily",
+        dataset="climate_summary",
+        parameter="precipitation_amount",
+        utm_x=_UTM_X,
+        utm_y=_UTM_Y,
+        nearby_stations=[],
     )
     assert value is not None
     assert value > 0.0, "Expected positive value when majority of stations have precipitation"
@@ -111,12 +111,12 @@ def test_occurrence_threshold_not_applied_to_temperature() -> None:
         row,
         _STATIONS_DICT,
         valid_groups,
-        "daily",
-        "climate_summary",
-        "temperature_air_mean_2m",
-        _UTM_X,
-        _UTM_Y,
-        [],
+        resolution="daily",
+        dataset="climate_summary",
+        parameter="temperature_air_mean_2m",
+        utm_x=_UTM_X,
+        utm_y=_UTM_Y,
+        nearby_stations=[],
     )
     assert value is not None
     assert value > 0.0, "Temperature must not be zeroed by occurrence threshold"
@@ -133,12 +133,12 @@ def test_occurrence_threshold_applies_to_snow_depth_new() -> None:
         row,
         _STATIONS_DICT,
         valid_groups,
-        "daily",
-        "climate_summary",
-        "snow_depth_new",
-        _UTM_X,
-        _UTM_Y,
-        [],
+        resolution="daily",
+        dataset="climate_summary",
+        parameter="snow_depth_new",
+        utm_x=_UTM_X,
+        utm_y=_UTM_Y,
+        nearby_stations=[],
     )
     assert value == 0.0, "Expected zero for snow_depth_new when fewer than half of stations have new snow"
 
@@ -390,7 +390,15 @@ def test_valid_station_groups_ignore_the_order_the_stations_are_held_in() -> Non
     groups.put(("a", "b", "c", "d"))
     row = {"a": 1.0, "b": 3.0, "c": 4.0, "d": 2.0}
     _, _, _, value, _, taken = apply_interpolation(
-        row, stations, groups, "daily", "kl", "temperature_air_mean_2m", 0.0, 0.0, []
+        row,
+        stations,
+        groups,
+        resolution="daily",
+        dataset="kl",
+        parameter="temperature_air_mean_2m",
+        utm_x=0.0,
+        utm_y=0.0,
+        nearby_stations=[],
     )
     assert value is not None
     assert sorted(taken) == ["a", "b", "c", "d"]
@@ -594,7 +602,17 @@ def test_apply_interpolation_with_collinear_stations_gives_no_value() -> None:
     groups = Queue()
     groups.put(("a", "b", "c", "d"))
     row = {"a": 1.0, "b": 2.0, "c": 3.0, "d": 4.0}
-    result = apply_interpolation(row, stations, groups, "daily", "kl", "temperature_air_mean_2m", 1.5, 0.0, [])
+    result = apply_interpolation(
+        row,
+        stations,
+        groups,
+        resolution="daily",
+        dataset="kl",
+        parameter="temperature_air_mean_2m",
+        utm_x=1.5,
+        utm_y=0.0,
+        nearby_stations=[],
+    )
     assert result[3] is None
     assert result[5] == []
 
@@ -620,7 +638,17 @@ def test_apply_interpolation_without_an_answer_gives_no_value() -> None:
     groups.put(("a", "b", "c", "d"))
     row = {"a": 1.0, "b": 2.0, "c": 3.0, "d": 4.0}
     # the point lies well outside the four, so the interpolation has nothing to say
-    result = apply_interpolation(row, stations, groups, "daily", "kl", "precipitation_amount", -50.0, -50.0, [])
+    result = apply_interpolation(
+        row,
+        stations,
+        groups,
+        resolution="daily",
+        dataset="kl",
+        parameter="precipitation_amount",
+        utm_x=-50.0,
+        utm_y=-50.0,
+        nearby_stations=[],
+    )
     assert PARAMETERS["precipitation_amount"].zero_inflated
     assert result[3] is None
     assert result[5] == []
@@ -1198,8 +1226,11 @@ def test_interpolation_places_stations_across_a_utm_zone_boundary_in_the_point_s
     assert sorted(row["taken_station_ids"]) == list(corners)
     # a caller of `request_stations` that does not pass the zone gets the point's zone all the same
     utm_x, utm_y, zone_number, zone_letter = utm.from_latlon(latitude, longitude)
-    placed = request_stations(request, latitude, longitude, utm_x, utm_y)[0]
-    assert placed == request_stations(request, latitude, longitude, utm_x, utm_y, zone=(zone_number, zone_letter))[0]
+    placed = request_stations(request, latitude, longitude, utm_x=utm_x, utm_y=utm_y)[0]
+    assert (
+        placed
+        == request_stations(request, latitude, longitude, utm_x=utm_x, utm_y=utm_y, zone=(zone_number, zone_letter))[0]
+    )
 
 
 def test_interpolation_leaves_out_a_station_beyond_what_utm_covers(

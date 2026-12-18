@@ -698,6 +698,7 @@ def _log_dropped_sensors(
     df: pl.DataFrame,
     ranked: dict[str, dict[int, str]],
     replicated: dict[str, dict[int, str]],
+    *,
     ranks: list[int],
     chosen: pl.Expr,
     source: str,
@@ -1067,7 +1068,7 @@ class DwdRoadValues(TimeseriesValues[DatasetModel]):
             df = df.with_columns(_chosen=chosen)
             chosen = pl.col("_chosen")
         if replicated and log.isEnabledFor(logging.DEBUG):
-            _log_dropped_sensors(df, ranked, replicated, ranks, chosen, file.url)
+            _log_dropped_sensors(df, ranked, replicated, ranks=ranks, chosen=chosen, source=file.url)
         rows = (
             df.select(
                 # stripped, as the station list has it: `FN` pads an id of four characters to the left (`' V164'`)

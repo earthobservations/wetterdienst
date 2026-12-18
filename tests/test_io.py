@@ -4986,7 +4986,9 @@ def test_the_alerts_json_writes_null_for_what_is_not_a_finite_number() -> None:
     alerts = DwdWeatherAlertRequest._parse_archive(_make_zip(CAP_XML), _URL)  # noqa: SLF001
     df = DwdWeatherAlertRequest._build_dataframe(alerts)  # noqa: SLF001
     df = df.with_columns(pl.lit('{"type": "Point", "coordinates": [NaN, Infinity]}').alias("geometry"))
-    result = DwdWeatherAlertResult(df, DwdWeatherAlertGranularity.COMMUNITY, DwdWeatherAlertLanguage.ENGLISH, None)
+    result = DwdWeatherAlertResult(
+        df, granularity=DwdWeatherAlertGranularity.COMMUNITY, language=DwdWeatherAlertLanguage.ENGLISH, snapshot=None
+    )
     assert _read_strictly(result.to_json())["alerts"][0]["geometry"]["coordinates"] == [None, None]
     feature = _read_strictly(result.to_geojson())["features"][0]
     assert feature["geometry"]["coordinates"] == [None, None]

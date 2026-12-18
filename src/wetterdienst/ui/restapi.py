@@ -3295,6 +3295,7 @@ def _values(
     settings: Settings,
     options: Options,
     limits: Limits,
+    *,
     cut_rows: Callable[[pl.DataFrame], pl.DataFrame] | None = None,
 ) -> ValuesResult:
     """Collect values, telling the caller which failures are theirs to fix.
@@ -3345,6 +3346,7 @@ def _geo_values(
     request: InterpolationRequest | SummaryRequest,
     settings: Settings,
     options: Options,
+    *,
     what: str,
     limits: Limits,
 ) -> InterpolatedValuesResult | SummarizedValuesResult:
@@ -3431,7 +3433,9 @@ def interpolate(
     settings = Settings()
     options = _geo_options(request, http_request.query_params.keys(), "interpolation")
 
-    values_ = _geo_values(get_interpolate, api, request, settings, options, "interpolate", limits_of(settings))
+    values_ = _geo_values(
+        get_interpolate, api, request, settings, options, what="interpolate", limits=limits_of(settings)
+    )
 
     metadata = response_metadata(values_, request)
     content = render(values_, request, InterpolationSettings, options, max_side=_MAX_IMAGE_SIDE, metadata=metadata)
@@ -3488,7 +3492,7 @@ def summarize(
     settings = Settings()
     options = _geo_options(request, http_request.query_params.keys(), "summary")
 
-    values_ = _geo_values(get_summarize, api, request, settings, options, "summarize", limits_of(settings))
+    values_ = _geo_values(get_summarize, api, request, settings, options, what="summarize", limits=limits_of(settings))
 
     metadata = response_metadata(values_, request)
     content = render(values_, request, SummarySettings, options, max_side=_MAX_IMAGE_SIDE, metadata=metadata)
@@ -3780,7 +3784,7 @@ def storm_cells(
             content,
             metadata,
             lambda cut, block: render_storm_cells(cut, request.format, pretty=request.pretty, metadata=block)[0],
-            StormCellsAsked(
+            asked=StormCellsAsked(
                 track=request.track,
                 geometry=request.geometry,
                 min_severity=request.min_severity,

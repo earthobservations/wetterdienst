@@ -956,7 +956,7 @@ def test_every_misspelling_of_a_soil_moisture_is_renamed_in_the_monthly_dataset_
     misspellings = [old for old, new in RENAMED_PARAMETERS.items() if new in in_dataset]
     assert misspellings
     for old in misspellings:
-        message = _not_found("parameters", old, dataset.parameters, dataset)
+        message = _not_found("parameters", old, dataset.parameters, dataset=dataset)
         assert f"It was renamed to '{in_dataset[RENAMED_PARAMETERS[old]]}'." in message, old
         assert "Did you mean" not in message
 
@@ -973,7 +973,7 @@ def test_the_hint_never_names_a_parameter_the_dataset_lacks() -> None:
     assert RENAMED_PARAMETERS["visibility_range"] == "visibility"
     assert _find(dataset.parameters, "visibility") is None
     for item in ("temperature_dew_point_mean_2m", "visibility_range"):
-        message = _not_found("parameters", item, dataset.parameters, dataset)
+        message = _not_found("parameters", item, dataset.parameters, dataset=dataset)
         assert "It is named" not in message
         assert "renamed" not in message
 
@@ -987,11 +987,11 @@ def test_the_spot_name_is_offered_for_a_sub_daily_dataset_only(monkeypatch: pyte
     daily = DwdObservationMetadata["daily"]["kl"]
     hourly = DwdObservationMetadata["hourly"]["temperature_air"]
     assert _find(hourly.parameters, "temperature_air_2m") is not None
-    message = _not_found("parameters", "temperature_air_mean_2m", hourly.parameters, hourly)
+    message = _not_found("parameters", "temperature_air_mean_2m", hourly.parameters, dataset=hourly)
     assert "It is named 'temperature_air_2m' here" in message
     # the same dataset taken for a daily one has its spot name, which is not answered for a mean
     monkeypatch.setattr(hourly, "resolution", daily.resolution)
-    assert "It is named" not in _not_found("parameters", "temperature_air_mean_2m", hourly.parameters, hourly)
+    assert "It is named" not in _not_found("parameters", "temperature_air_mean_2m", hourly.parameters, dataset=hourly)
 
 
 @pytest.mark.parametrize("metadata", ALL_METADATA, ids=lambda metadata: metadata.name)

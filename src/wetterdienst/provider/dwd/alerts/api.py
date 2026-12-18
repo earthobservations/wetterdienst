@@ -143,11 +143,12 @@ class DwdWeatherAlertResult:
     def __init__(
         self,
         df: pl.DataFrame,
+        *,
         granularity: DwdWeatherAlertGranularity,
         language: DwdWeatherAlertLanguage,
         snapshot: dt.datetime | None = None,
         snapshot_updated_at: dt.datetime | None = None,
-        name_matched: bool | None = None,  # noqa: FBT001
+        name_matched: bool | None = None,
         latitude: float | None = None,
         longitude: float | None = None,
         name: str | None = None,

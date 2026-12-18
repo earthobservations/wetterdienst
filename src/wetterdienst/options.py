@@ -316,6 +316,7 @@ def _station_distance_for(
     homogeneous: float,
     heterogeneous: float,
     factors: dict[str, float],
+    *,
     parameter_name: str,
     resolution: str,
 ) -> float:
@@ -570,8 +571,8 @@ class Options(BaseSettings):
             self.geo_station_distance_homogeneous,
             self.geo_station_distance_heterogeneous,
             self.geo_station_distance_resolution_factors,
-            parameter_name,
-            resolution,
+            parameter_name=parameter_name,
+            resolution=resolution,
         )
 
     @property

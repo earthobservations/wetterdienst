@@ -528,6 +528,7 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         station_id: str,
         dataset: DatasetModel,
         plan: Plan,
+        *,
         rules: Sequence[Rule],
         limits: Mapping[str, tuple[float, float]],
     ) -> pl.DataFrame:
@@ -545,9 +546,15 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
             self._station_elevation(station_id, dataset) if needs_elevation and hasattr(self._sr, "df") else None
         )
         position = self._station_position(station_id, dataset) if plan.daylight and hasattr(self._sr, "df") else None
-        return judge(df, plan, self._sr.options.plausibility, rules, elevation, limits, position).drop(
-            SOURCE_TEXT, strict=False
-        )
+        return judge(
+            df,
+            plan,
+            self._sr.options.plausibility,
+            rules=rules,
+            elevation=elevation,
+            limits=limits,
+            position=position,
+        ).drop(SOURCE_TEXT, strict=False)
 
     def _to_requested_units(
         self, df: pl.DataFrame, dataset: DatasetModel, plan: Plan, *, canonical: bool
@@ -1386,7 +1393,12 @@ class TimeseriesValues(ABC, Generic[_UnitT]):
         # the historical archive before the recent one), before any check looks at it
         if judged:
             df = self._judge_in_canonical_units(
-                merge_duplicate_readings(df, ["parameter", "timestamp"]), station_id, dataset, plan, rules, limits
+                merge_duplicate_readings(df, ["parameter", "timestamp"]),
+                station_id,
+                dataset,
+                plan,
+                rules=rules,
+                limits=limits,
             )
         if dataset.grouped:
             df = df.filter(pl.col("parameter").is_in(parameter_names))

@@ -228,6 +228,7 @@ class ChmiObservationValues(TimeseriesValues):
         element: str,
         element_config: tuple,
         config: dict,
+        *,
         settings: Settings,
         last_year: int | None = None,
     ) -> list[pl.DataFrame]:
@@ -360,7 +361,9 @@ class ChmiObservationValues(TimeseriesValues):
                 last_year, hint = ended
                 self._warn_if_ended(parameter, last_year, hint)
             frames.extend(
-                self._collect_element(station_id, parameter.name_original, element_config, config, settings, last_year)
+                self._collect_element(
+                    station_id, parameter.name_original, element_config, config, settings=settings, last_year=last_year
+                )
             )
         if not frames:
             return pl.DataFrame()

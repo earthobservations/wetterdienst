@@ -397,7 +397,7 @@ def test_the_elevation_the_stuck_and_the_consistency_checks_are_soft_on_a_foreca
     )
     df = _frame([(air, 5.0), (dew, 9.0)]).with_columns(pl.lit(dt.datetime(2024, 1, 1, tzinfo=UTC)).alias("timestamp"))
     df = df.with_columns(pl.col("value").alias(SOURCE))
-    out = judge(df, plan, Plausibility.model_validate("hard"), rules)
+    out = judge(df, plan, Plausibility.model_validate("hard"), rules=rules)
     assert out.get_column("value").to_list() == [5.0, 9.0]
     assert out.get_column("quality_flags").to_list() == ["suspect:stuck", "suspect:consistency"]
 

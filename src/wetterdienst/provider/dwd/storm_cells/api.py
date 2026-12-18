@@ -417,7 +417,9 @@ class DwdStormCellsRequest:
 
         """
         self.timestamp = self._parse_timestamp(timestamp)
-        check_place(latitude, longitude, distance, left, bottom, right, top)
+        check_place(
+            latitude=latitude, longitude=longitude, distance=distance, left=left, bottom=bottom, right=right, top=top
+        )
         if min_severity is not None and not (0 <= min_severity <= _MAX_SEVERITY):
             msg = f"min_severity is a severity from 0 ({SEVERITY_LABELS[0]}) to {_MAX_SEVERITY} ({SEVERITY_LABELS[-1]})"
             raise RequestError(msg)

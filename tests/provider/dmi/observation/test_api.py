@@ -128,7 +128,9 @@ def _station_value_file(count: int, start: int = 0) -> File:
 
 def _iter_pages(values: dmi_api.DmiObservationValues) -> list[pl.DataFrame]:
     return list(
-        values._iter_station_value_pages("06180", "hour", "start", "end", Settings(cache_disable=True)),  # noqa: SLF001
+        values._iter_station_value_pages(  # noqa: SLF001
+            "06180", "hour", start="start", end="end", settings=Settings(cache_disable=True)
+        ),
     )
 
 
@@ -459,7 +461,12 @@ def test_fetch_station_value_pages_gives_up_where_a_second_holds_too_many(monkey
     start = dt.datetime(2023, 1, 1, tzinfo=UTC)
     with pytest.raises(DownloadError, match="more records than the pages"):
         values._fetch_station_value_pages(  # noqa: SLF001
-            "06180", "hour", start, start + dt.timedelta(seconds=3), Settings(cache_disable=True), []
+            "06180",
+            "hour",
+            start=start,
+            end=start + dt.timedelta(seconds=3),
+            settings=Settings(cache_disable=True),
+            records=[],
         )
 
 
@@ -473,7 +480,12 @@ def test_fetch_station_value_pages_drops_the_pages_of_a_halved_window(monkeypatc
     values = object.__new__(dmi_api.DmiObservationValues)
     records: list[pl.DataFrame] = []
     values._fetch_station_value_pages(  # noqa: SLF001
-        "06180", "hour", first, first + dt.timedelta(days=30), Settings(cache_disable=True), records
+        "06180",
+        "hour",
+        start=first,
+        end=first + dt.timedelta(days=30),
+        settings=Settings(cache_disable=True),
+        records=records,
     )
     df = pl.concat(records)
     # each halving shares one instant at most; keeping the discarded pages would repeat hundreds of rows

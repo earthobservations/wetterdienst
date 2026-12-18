@@ -1115,6 +1115,7 @@ def _statistics_have_room(
     fmt: str,
     metadata: StatisticsMetadata,
     render: Callable[[StatisticsResult, StatisticsMetadata], tuple[str | bytes, StatisticsMetadata]],
+    *,
     series: int,
     size: int,
 ) -> bool:
@@ -1170,7 +1171,11 @@ def fit_statistics(
     size = _size_in(content, fmt, metadata)
     held = [series for series in result.series if series.frame.height]
     many = len(held) > MAX_TOOL_SERIES
-    if size <= ANSWER_BUDGET and not many and _statistics_have_room(result, fmt, metadata, render, len(held), size):
+    if (
+        size <= ANSWER_BUDGET
+        and not many
+        and _statistics_have_room(result, fmt, metadata, render, series=len(held), size=size)
+    ):
         return content, metadata
     if many:
         chosen = _first_series(result, MAX_TOOL_SERIES)
@@ -1546,6 +1551,7 @@ def fit_storm_cells(
     content: str | bytes,
     metadata: ResponseMetadata,
     render: Callable[[DwdStormCellsResult, ResponseMetadata], str],
+    *,
     asked: StormCellsAsked = StormCellsAsked(),  # noqa: B008
 ) -> tuple[str | bytes, ResponseMetadata]:
     """Cut a `storm_cells` tool answer to the budget by whole cells, the most severe first, in any format (GH-4622).

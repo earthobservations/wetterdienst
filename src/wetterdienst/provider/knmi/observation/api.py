@@ -215,7 +215,9 @@ class KnmiObservationValues(TimeseriesValues):
         first, last = bounds
         names = [parameter.name_original for parameter in dataset.parameters]
         batch = edr.room(edr.count_stamps(first, last, resolution), len(names))
-        planned = edr.estimate_requests(len(rows), first, last, resolution, _now(), len(names), batch=batch)
+        planned = edr.estimate_requests(
+            len(rows), first, last, resolution=resolution, now=_now(), parameters=len(names), batch=batch
+        )
         if planned <= edr.MAX_REQUESTS:
             # what the cache holds can only make it fewer
             return planned
@@ -223,7 +225,9 @@ class KnmiObservationValues(TimeseriesValues):
         kwargs = edr.client_kwargs(settings)
         for start in range(0, len(rows), batch):
             group = rows[start : start + batch]
-            for chunk, size in edr.plan_requests(len(group), first, last, resolution, _now(), len(names)):
+            for chunk, size in edr.plan_requests(
+                len(group), first, last, resolution=resolution, now=_now(), parameters=len(names)
+            ):
                 for i in range(0, len(group), size):
                     url = edr.request_url(
                         edr.COLLECTION_BY_RESOLUTION[resolution],
@@ -263,7 +267,9 @@ class KnmiObservationValues(TimeseriesValues):
         # against its neighbours in the dataset (the maximum of a day against its mean and its minimum), so the frame
         # must hold them, and the same request is the same cached chunk for every parameter
         parameter_names = [parameter.name_original for parameter in dataset.parameters]
-        read = self._edr_read(station_id, dataset, parameter_names, start_date, end_date, settings)
+        read = self._edr_read(
+            station_id, dataset, parameter_names, start_date=start_date, end_date=end_date, settings=settings
+        )
         return pl.DataFrame() if read.frame is None else read.frame
 
     def _edr_read(
@@ -271,6 +277,7 @@ class KnmiObservationValues(TimeseriesValues):
         station_id: str,
         dataset: DatasetModel,
         parameter_names: list[str],
+        *,
         start_date: dt.datetime,
         end_date: dt.datetime,
         settings: Settings,
@@ -295,7 +302,9 @@ class KnmiObservationValues(TimeseriesValues):
             )
             if not batch:
                 return _EdrRead(None)
-            plan = edr.plan_requests(len(batch), first, last, resolution, _now(), len(parameter_names))
+            plan = edr.plan_requests(
+                len(batch), first, last, resolution=resolution, now=_now(), parameters=len(parameter_names)
+            )
             reads.update(reader.read(batch, resolution, parameter_names, plan))
         reading = reads.pop(station_id, None)
         if station_id in reader.skipped:

@@ -965,6 +965,7 @@ def _tell_left_out(
     left_out: pl.DataFrame,
     kept: pl.DataFrame,
     names: dict[str, str],
+    *,
     start: datetime,
     end: datetime,
     resolution: str,
@@ -1010,10 +1011,10 @@ def _tell_not_returned(
     read: _Read,
     kept: pl.DataFrame,
     names: dict[str, str],
+    *,
     start: datetime,
     end: datetime,
     resolution: str,
-    *,
     estimate: bool,
 ) -> None:
     """Tell what a read of the observations left out of the answer or marked (`_tell_left_out`, `tell_open_window`).
@@ -1023,7 +1024,15 @@ def _tell_not_returned(
     """
     leaves_out = _leaves_open_out(resolution, estimate=estimate)
     # a value of a window not closed that is left out is no date left out for another series (GH-3856)
-    _tell_left_out(read.left_out, kept, names, start, end, resolution, read.open_window if leaves_out else None)
+    _tell_left_out(
+        read.left_out,
+        kept,
+        names,
+        start=start,
+        end=end,
+        resolution=resolution,
+        open_window=read.open_window if leaves_out else None,
+    )
     tell_open_window(read.open_window, names, start, end, returned=not leaves_out)
 
 
@@ -1356,9 +1365,9 @@ class MetnoFrostValues(TimeseriesValues):
             read,
             read.frame,
             asked,
-            start_date,
-            end_date,
-            dataset.resolution.name,
+            start=start_date,
+            end=end_date,
+            resolution=dataset.resolution.name,
             estimate=self._left_out_of_estimate is not None,
         )
         return read.frame

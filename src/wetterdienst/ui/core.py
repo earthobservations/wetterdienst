@@ -3465,6 +3465,7 @@ def get_values(
     request: ValuesRequest,
     settings: Settings,
     options: Options | None = None,
+    *,
     check: Callable[[StationsResult], None] | None = None,
     held_rows_limit: int | None = None,
     cut_rows: Callable[[pl.DataFrame], pl.DataFrame] | None = None,
@@ -3530,6 +3531,7 @@ def get_statistics(
     request: StatisticsRequest,
     settings: Settings,
     options: Options | None = None,
+    *,
     check: Callable[[StationsResult], None] | None = None,
     held_groups_limit: int | None = None,
 ) -> StatisticsResult:
@@ -3558,6 +3560,7 @@ def get_interpolate(
     request: InterpolationRequest,
     settings: Settings,
     options: Options | None = None,
+    *,
     check: Callable[[TimeseriesRequest], None] | None = None,
     check_reach: Callable[[int], None] | None = None,
 ) -> InterpolatedValuesResult:
@@ -3592,6 +3595,7 @@ def get_summarize(
     request: SummaryRequest,
     settings: Settings,
     options: Options | None = None,
+    *,
     check: Callable[[TimeseriesRequest], None] | None = None,
     check_reach: Callable[[int], None] | None = None,
 ) -> SummarizedValuesResult:

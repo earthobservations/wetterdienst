@@ -63,12 +63,12 @@ def use_cache() -> int:  # pragma: no cover
 def create_fileindex_radar(
     parameter: DwdRadarParameter,
     settings: Settings,
+    *,
     site: DwdRadarSite | None = None,
     fmt: DwdRadarDataFormat | None = None,
     subset: DwdRadarDataSubset | None = None,
     resolution: Resolution | None = None,
     period: Period | None = None,
-    *,
     parse_datetime: bool = False,
 ) -> pl.DataFrame:
     """Create a file index of the DWD radar data, which is shipped as binary, ODIM HDF5 or XML files.
@@ -185,6 +185,7 @@ def _sweep_folder(parameter: DwdRadarParameter, subset: DwdRadarDataSubset | Non
 
 def build_path_to_parameter(
     parameter: DwdRadarParameter,
+    *,
     site: DwdRadarSite | None = None,
     fmt: DwdRadarDataFormat | None = None,
     subset: DwdRadarDataSubset | None = None,

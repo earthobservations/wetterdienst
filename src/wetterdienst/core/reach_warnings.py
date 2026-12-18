@@ -229,7 +229,7 @@ def warn_no_station_within_distance(
         warn_response(
             log,
             NO_STATION_WITHIN_DISTANCE,
-            _no_station_text(resolution, dataset, names, radius, option, nearest, kind),
+            _no_station_text(resolution, dataset, names, radius=radius, option=option, nearest=nearest, kind=kind),
             parameter=_parameter_of(resolution, dataset, names),
         )
 
@@ -238,6 +238,7 @@ def _no_station_text(
     resolution: str,
     dataset: str,
     names: list[str],
+    *,
     radius: float,
     option: DistanceOption,
     nearest: _Station | str,

@@ -673,7 +673,7 @@ def test_the_stations_worked_through_for_one_parameter_are_not_taken_for_another
     def walk(*parameters: str) -> tuple[set[str], dict[Any, Any]]:
         read.clear()
         request = _request(*parameters)
-        _, param_dict, _, _ = request_stations(request, *INSIDE, *_utm(INSIDE))
+        _, param_dict, _, _ = request_stations(request, *INSIDE, **_utm(INSIDE))
         return set(read), {key[2]: set(data.values.columns) - {"timestamp"} for key, data in param_dict.items()}
 
     read_for_humidity, taken_for_humidity_alone = walk(HUMIDITY)
@@ -879,7 +879,7 @@ def test_the_walk_that_finished_every_parameter_on_the_same_stations_stops_where
     downloaded = _downloaded(monkeypatch)
 
     request = _request(TEMPERATURE, HUMIDITY, PRECIPITATION)
-    request_stations(request, *INSIDE, *_utm(INSIDE))
+    request_stations(request, *INSIDE, **_utm(INSIDE))
 
     assert set(read) == set(eight)
     # the station the walk stopped at is downloaded, as the one that tells it is done
@@ -1047,7 +1047,7 @@ def test_a_parameter_the_walk_finished_whose_own_stations_surround_the_point_is_
     request = _request(TEMPERATURE, end=NEXT_DAY)
     begin_response()
 
-    _, param_dict, _, _ = request_stations(request, *INSIDE, *_utm(INSIDE))
+    _, param_dict, _, _ = request_stations(request, *INSIDE, **_utm(INSIDE))
     result = request.interpolate(INSIDE)
 
     # the walk did finish the parameter, which is what the warning used to skip
@@ -1057,10 +1057,11 @@ def test_a_parameter_the_walk_finished_whose_own_stations_surround_the_point_is_
     assert recorded_warnings() == []
 
 
-def _utm(point: tuple[float, float]) -> tuple[float, float]:
+def _utm(point: tuple[float, float]) -> dict[str, float]:
     import utm  # noqa: PLC0415
 
-    return utm.from_latlon(*point)[:2]
+    utm_x, utm_y = utm.from_latlon(*point)[:2]
+    return {"utm_x": utm_x, "utm_y": utm_y}
 
 
 @pytest.mark.parametrize("estimate", ESTIMATES)
