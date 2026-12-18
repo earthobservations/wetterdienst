@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { PlaceMatch } from '#shared/utils/places'
 import type { NamedStation } from '~/composables/useStationNameSearch'
+import type { DataRequest } from '~/utils/data-request'
 import type { KostraQuantity, KostraVersion } from '~/utils/kostra'
 import type { Point } from '~/utils/map-tool'
 import { defineAsyncComponent } from 'vue'
@@ -12,7 +13,7 @@ import ProviderCredit from '~/components/ProviderCredit.vue'
 import SegmentedControl from '~/components/SegmentedControl.vue'
 import ToolPlaceholder from '~/components/ToolPlaceholder.vue'
 import UseMyLocation from '~/components/UseMyLocation.vue'
-import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
+import { KOSTRA_CURRENT_VERSION, KOSTRA_UNITS, KOSTRA_VERSIONS, kostraQuery, linkPoint, linkVersion, pointText, queryOfPoint, queryOfVersion } from '~/utils/kostra'
 
 // The Heavy-rainfall tool (GH-4500): DWD's design rainfall (KOSTRA-DWD) of a point in Germany, the rain of a duration that comes
 // back every N years, which drains and retention basins are sized with. The point is chosen by a place's name or the name of a DWD precipitation
@@ -169,6 +170,8 @@ provideShareAddition({
   query: () => point.value ? queryOfPoint(point.value) : {},
   ownPosition: () => linked.value === null && ownPoint.value !== null,
 })
+// "Get this data" (GH-4801): where there is a table, the request it is the answer to
+const dataRequest = computed<DataRequest | null>(() => point.value && kostra.status.value === 'success' ? { operation: 'kostra', query: kostraQuery(point.value, version.value) } : null)
 const table = computed(() => kostra.table.value)
 const corners = computed(() => table.value?.cell.corners ?? null)
 const status = computed(() => kostra.status.value)
@@ -224,6 +227,8 @@ const pointSummary = computed(() => {
         <p v-if="point" class="kostra-point" role="status" data-testid="kostra-point">
           <span class="font-semibold">{{ t('kostra.pointLabel') }}{{ t('common.colon') }}</span> {{ pointSummary }}
         </p>
+        <!-- the request of the table on screen (GH-4801): its point and version, which the table is the answer to -->
+        <GetDataButton v-if="dataRequest" :request="dataRequest" size="sm" class="self-start" />
       </section>
 
       <div class="kostra-map-stage" data-testid="kostra-stage-map">

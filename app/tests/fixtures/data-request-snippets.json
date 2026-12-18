@@ -1,0 +1,317 @@
+{
+  "explorer-values": {
+    "operation": "values",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount",
+      "humanize": true,
+      "convert_units": true,
+      "unit_targets": "{\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}",
+      "timestamp": "2020-01-01/2020-01-31",
+      "stations": "00011,05779",
+      "shape": "long",
+      "skip_empty": false,
+      "skip_threshold": 0.95,
+      "skip_criteria": "min",
+      "drop_nulls": true
+    },
+    "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount&humanize=true&convert_units=true&unit_targets=%7B%22temperature%22:%22degree_celsius%22,%22precipitation%22:%22millimeter%22,%22precipitation_intensity%22:%22millimeter_per_hour%22,%22pressure%22:%22hectopascal%22,%22speed%22:%22meter_per_second%22,%22angle%22:%22degree%22,%22fraction%22:%22percent%22,%22length_short%22:%22centimeter%22,%22length_medium%22:%22meter%22,%22length_long%22:%22kilometer%22,%22energy_per_area%22:%22megajoule_per_square_meter%22,%22power_per_area%22:%22watt_per_square_meter%22,%22time%22:%22second%22,%22duration%22:%22hour%22,%22degree_day%22:%22degree_celsius_day%22,%22concentration%22:%22milligram_per_liter%22,%22conductivity%22:%22microsiemens_per_centimeter%22,%22volume_per_time%22:%22cubic_meter_per_second%22%7D&timestamp=2020-01-01/2020-01-31&stations=00011,05779&shape=long&skip_empty=false&skip_threshold=0.95&skip_criteria=min&drop_nulls=true",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --data-urlencode humanize=true \\\n  --data-urlencode convert_units=true \\\n  --data-urlencode 'unit_targets={\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}' \\\n  --data-urlencode timestamp=2020-01-01/2020-01-31 \\\n  --data-urlencode stations=00011,05779 \\\n  --data-urlencode shape=long \\\n  --data-urlencode skip_empty=false \\\n  --data-urlencode skip_threshold=0.95 \\\n  --data-urlencode skip_criteria=min \\\n  --data-urlencode drop_nulls=true",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"climate_summary\", \"temperature_air_mean_2m\"), (\"daily\", \"climate_summary\", \"precipitation_amount\")],\n    start=\"2020-01-01\",\n    end=\"2020-01-31\",\n)\nstations = request.filter_by_station_id(station_id=(\"00011\", \"05779\"))\nresult = stations.values().all()\nprint(result.df)",
+    "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --timestamp=2020-01-01/2020-01-31 \\\n  --stations=00011,05779"
+  },
+  "explorer-values-a-day-and-no-names": {
+    "operation": "values",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m",
+      "humanize": false,
+      "convert_units": false,
+      "unit_targets": "{\"temperature\":\"degree_fahrenheit\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"knots\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}",
+      "timestamp": "2020-05",
+      "stations": "00011",
+      "shape": "wide",
+      "skip_empty": true,
+      "skip_threshold": 0.5,
+      "skip_criteria": "mean",
+      "drop_nulls": false
+    },
+    "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m&humanize=false&convert_units=false&unit_targets=%7B%22temperature%22:%22degree_fahrenheit%22,%22precipitation%22:%22millimeter%22,%22precipitation_intensity%22:%22millimeter_per_hour%22,%22pressure%22:%22hectopascal%22,%22speed%22:%22knots%22,%22angle%22:%22degree%22,%22fraction%22:%22percent%22,%22length_short%22:%22centimeter%22,%22length_medium%22:%22meter%22,%22length_long%22:%22kilometer%22,%22energy_per_area%22:%22megajoule_per_square_meter%22,%22power_per_area%22:%22watt_per_square_meter%22,%22time%22:%22second%22,%22duration%22:%22hour%22,%22degree_day%22:%22degree_celsius_day%22,%22concentration%22:%22milligram_per_liter%22,%22conductivity%22:%22microsiemens_per_centimeter%22,%22volume_per_time%22:%22cubic_meter_per_second%22%7D&timestamp=2020-05&stations=00011&shape=wide&skip_empty=true&skip_threshold=0.5&skip_criteria=mean&drop_nulls=false",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m \\\n  --data-urlencode humanize=false \\\n  --data-urlencode convert_units=false \\\n  --data-urlencode 'unit_targets={\"temperature\":\"degree_fahrenheit\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"knots\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}' \\\n  --data-urlencode timestamp=2020-05 \\\n  --data-urlencode stations=00011 \\\n  --data-urlencode shape=wide \\\n  --data-urlencode skip_empty=true \\\n  --data-urlencode skip_threshold=0.5 \\\n  --data-urlencode skip_criteria=mean \\\n  --data-urlencode drop_nulls=false",
+    "python": "from wetterdienst import Options\nfrom wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"climate_summary\", \"temperature_air_mean_2m\")],\n    start=\"2020-05\",\n    end=\"2020-05\",\n    options=Options(\n        humanize=False,\n        convert_units=False,\n        unit_targets={\"temperature\": \"degree_fahrenheit\", \"speed\": \"knots\"},\n        shape=\"wide\",\n        skip_empty=True,\n        skip_threshold=0.5,\n        skip_criteria=\"mean\",\n        drop_nulls=False,\n    ),\n)\nstations = request.filter_by_station_id(station_id=(\"00011\",))\nresult = stations.values().all()\nprint(result.df)",
+    "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m \\\n  --humanize=false \\\n  --convert-units=false \\\n  --unit-targets='{\"temperature\":\"degree_fahrenheit\",\"speed\":\"knots\"}' \\\n  --timestamp=2020-05 \\\n  --stations=00011 \\\n  --shape=wide \\\n  --skip-empty=true \\\n  --skip-threshold=0.5 \\\n  --skip-criteria=mean \\\n  --drop-nulls=false"
+  },
+  "explorer-values-forecast-lead-time": {
+    "operation": "values",
+    "query": {
+      "provider": "dwd",
+      "network": "dmo",
+      "parameters": "hourly/icon/temperature_air_2m",
+      "humanize": true,
+      "convert_units": true,
+      "lead_time": "long",
+      "unit_targets": "{\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}",
+      "stations": "10382",
+      "shape": "long",
+      "skip_empty": false,
+      "skip_threshold": 0.95,
+      "skip_criteria": "min",
+      "drop_nulls": true
+    },
+    "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=dmo&parameters=hourly/icon/temperature_air_2m&humanize=true&convert_units=true&lead_time=long&unit_targets=%7B%22temperature%22:%22degree_celsius%22,%22precipitation%22:%22millimeter%22,%22precipitation_intensity%22:%22millimeter_per_hour%22,%22pressure%22:%22hectopascal%22,%22speed%22:%22meter_per_second%22,%22angle%22:%22degree%22,%22fraction%22:%22percent%22,%22length_short%22:%22centimeter%22,%22length_medium%22:%22meter%22,%22length_long%22:%22kilometer%22,%22energy_per_area%22:%22megajoule_per_square_meter%22,%22power_per_area%22:%22watt_per_square_meter%22,%22time%22:%22second%22,%22duration%22:%22hour%22,%22degree_day%22:%22degree_celsius_day%22,%22concentration%22:%22milligram_per_liter%22,%22conductivity%22:%22microsiemens_per_centimeter%22,%22volume_per_time%22:%22cubic_meter_per_second%22%7D&stations=10382&shape=long&skip_empty=false&skip_threshold=0.95&skip_criteria=min&drop_nulls=true",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=dmo \\\n  --data-urlencode parameters=hourly/icon/temperature_air_2m \\\n  --data-urlencode humanize=true \\\n  --data-urlencode convert_units=true \\\n  --data-urlencode lead_time=long \\\n  --data-urlencode 'unit_targets={\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}' \\\n  --data-urlencode stations=10382 \\\n  --data-urlencode shape=long \\\n  --data-urlencode skip_empty=false \\\n  --data-urlencode skip_threshold=0.95 \\\n  --data-urlencode skip_criteria=min \\\n  --data-urlencode drop_nulls=true",
+    "python": "from wetterdienst.provider.dwd.dmo import DwdDmoRequest\n\nrequest = DwdDmoRequest(\n    parameters=[(\"hourly\", \"icon\", \"temperature_air_2m\")],\n    lead_time=\"long\",\n)\nstations = request.filter_by_station_id(station_id=(\"10382\",))\nresult = stations.values().all()\nprint(result.df)",
+    "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=dmo \\\n  --parameters=hourly/icon/temperature_air_2m \\\n  --lead-time=long \\\n  --stations=10382"
+  },
+  "explorer-interpolate": {
+    "operation": "interpolate",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount",
+      "humanize": true,
+      "convert_units": true,
+      "unit_targets": "{\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}",
+      "timestamp": "2020-01-01/2020-01-31",
+      "latitude": 50.79,
+      "longitude": 13.79,
+      "elevation": 700,
+      "use_nearby_station_distance": 1,
+      "interpolation_station_distance": "{\"precipitation_amount\":10}",
+      "interpolation_station_distance_homogeneous": 60,
+      "interpolation_station_distance_heterogeneous": 20,
+      "min_gain_of_value_pairs": 0.1,
+      "num_additional_stations": 3
+    },
+    "url": "https://wetterdienst.example.org/api/v1/interpolate?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount&humanize=true&convert_units=true&unit_targets=%7B%22temperature%22:%22degree_celsius%22,%22precipitation%22:%22millimeter%22,%22precipitation_intensity%22:%22millimeter_per_hour%22,%22pressure%22:%22hectopascal%22,%22speed%22:%22meter_per_second%22,%22angle%22:%22degree%22,%22fraction%22:%22percent%22,%22length_short%22:%22centimeter%22,%22length_medium%22:%22meter%22,%22length_long%22:%22kilometer%22,%22energy_per_area%22:%22megajoule_per_square_meter%22,%22power_per_area%22:%22watt_per_square_meter%22,%22time%22:%22second%22,%22duration%22:%22hour%22,%22degree_day%22:%22degree_celsius_day%22,%22concentration%22:%22milligram_per_liter%22,%22conductivity%22:%22microsiemens_per_centimeter%22,%22volume_per_time%22:%22cubic_meter_per_second%22%7D&timestamp=2020-01-01/2020-01-31&latitude=50.79&longitude=13.79&elevation=700&use_nearby_station_distance=1&interpolation_station_distance=%7B%22precipitation_amount%22:10%7D&interpolation_station_distance_homogeneous=60&interpolation_station_distance_heterogeneous=20&min_gain_of_value_pairs=0.1&num_additional_stations=3",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/interpolate \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --data-urlencode humanize=true \\\n  --data-urlencode convert_units=true \\\n  --data-urlencode 'unit_targets={\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}' \\\n  --data-urlencode timestamp=2020-01-01/2020-01-31 \\\n  --data-urlencode latitude=50.79 \\\n  --data-urlencode longitude=13.79 \\\n  --data-urlencode elevation=700 \\\n  --data-urlencode use_nearby_station_distance=1 \\\n  --data-urlencode 'interpolation_station_distance={\"precipitation_amount\":10}' \\\n  --data-urlencode interpolation_station_distance_homogeneous=60 \\\n  --data-urlencode interpolation_station_distance_heterogeneous=20 \\\n  --data-urlencode min_gain_of_value_pairs=0.1 \\\n  --data-urlencode num_additional_stations=3",
+    "python": "from wetterdienst import Options\nfrom wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"climate_summary\", \"temperature_air_mean_2m\"), (\"daily\", \"climate_summary\", \"precipitation_amount\")],\n    start=\"2020-01-01\",\n    end=\"2020-01-31\",\n    options=Options(geo_station_distance={\"precipitation_amount\": 10}, geo_station_distance_homogeneous=60),\n)\ninterpolated = request.interpolate(latlon=(50.79, 13.79), elevation=700)\nprint(interpolated.df)",
+    "cli": "wetterdienst interpolate \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --timestamp=2020-01-01/2020-01-31 \\\n  --latitude=50.79 \\\n  --longitude=13.79 \\\n  --elevation=700 \\\n  --interpolation-station-distance='{\"precipitation_amount\":10}' \\\n  --interpolation-station-distance-homogeneous=60"
+  },
+  "explorer-interpolate-all-changed": {
+    "operation": "interpolate",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount",
+      "humanize": true,
+      "convert_units": true,
+      "unit_targets": "{\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}",
+      "timestamp": "2020-01-01/2020-01-31",
+      "latitude": 50.79,
+      "longitude": 13.79,
+      "elevation": 700,
+      "use_nearby_station_distance": 2,
+      "interpolation_station_distance": "{\"precipitation_amount\":12}",
+      "interpolation_station_distance_homogeneous": 55,
+      "interpolation_station_distance_heterogeneous": 25,
+      "min_gain_of_value_pairs": 0.2,
+      "num_additional_stations": 5
+    },
+    "url": "https://wetterdienst.example.org/api/v1/interpolate?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount&humanize=true&convert_units=true&unit_targets=%7B%22temperature%22:%22degree_celsius%22,%22precipitation%22:%22millimeter%22,%22precipitation_intensity%22:%22millimeter_per_hour%22,%22pressure%22:%22hectopascal%22,%22speed%22:%22meter_per_second%22,%22angle%22:%22degree%22,%22fraction%22:%22percent%22,%22length_short%22:%22centimeter%22,%22length_medium%22:%22meter%22,%22length_long%22:%22kilometer%22,%22energy_per_area%22:%22megajoule_per_square_meter%22,%22power_per_area%22:%22watt_per_square_meter%22,%22time%22:%22second%22,%22duration%22:%22hour%22,%22degree_day%22:%22degree_celsius_day%22,%22concentration%22:%22milligram_per_liter%22,%22conductivity%22:%22microsiemens_per_centimeter%22,%22volume_per_time%22:%22cubic_meter_per_second%22%7D&timestamp=2020-01-01/2020-01-31&latitude=50.79&longitude=13.79&elevation=700&use_nearby_station_distance=2&interpolation_station_distance=%7B%22precipitation_amount%22:12%7D&interpolation_station_distance_homogeneous=55&interpolation_station_distance_heterogeneous=25&min_gain_of_value_pairs=0.2&num_additional_stations=5",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/interpolate \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --data-urlencode humanize=true \\\n  --data-urlencode convert_units=true \\\n  --data-urlencode 'unit_targets={\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}' \\\n  --data-urlencode timestamp=2020-01-01/2020-01-31 \\\n  --data-urlencode latitude=50.79 \\\n  --data-urlencode longitude=13.79 \\\n  --data-urlencode elevation=700 \\\n  --data-urlencode use_nearby_station_distance=2 \\\n  --data-urlencode 'interpolation_station_distance={\"precipitation_amount\":12}' \\\n  --data-urlencode interpolation_station_distance_homogeneous=55 \\\n  --data-urlencode interpolation_station_distance_heterogeneous=25 \\\n  --data-urlencode min_gain_of_value_pairs=0.2 \\\n  --data-urlencode num_additional_stations=5",
+    "python": "from wetterdienst import Options\nfrom wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"climate_summary\", \"temperature_air_mean_2m\"), (\"daily\", \"climate_summary\", \"precipitation_amount\")],\n    start=\"2020-01-01\",\n    end=\"2020-01-31\",\n    options=Options(\n        geo_use_nearby_station_distance=2,\n        geo_station_distance={\"precipitation_amount\": 12},\n        geo_station_distance_homogeneous=55,\n        geo_station_distance_heterogeneous=25,\n        geo_min_gain_of_value_pairs=0.2,\n        geo_num_additional_stations=5,\n    ),\n)\ninterpolated = request.interpolate(latlon=(50.79, 13.79), elevation=700)\nprint(interpolated.df)",
+    "cli": "wetterdienst interpolate \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --timestamp=2020-01-01/2020-01-31 \\\n  --latitude=50.79 \\\n  --longitude=13.79 \\\n  --elevation=700 \\\n  --use-nearby-station-distance=2 \\\n  --interpolation-station-distance='{\"precipitation_amount\":12}' \\\n  --interpolation-station-distance-homogeneous=55 \\\n  --interpolation-station-distance-heterogeneous=25 \\\n  --min-gain-of-value-pairs=0.2 \\\n  --num-additional-stations=5"
+  },
+  "explorer-summarize-all-changed": {
+    "operation": "summarize",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount",
+      "humanize": true,
+      "convert_units": true,
+      "unit_targets": "{\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}",
+      "timestamp": "2020-01-01/2020-01-31",
+      "latitude": 53.55,
+      "longitude": 9.99,
+      "summary_station_distance": "{\"precipitation_amount\":12}",
+      "summary_station_distance_homogeneous": 55,
+      "summary_station_distance_heterogeneous": 25,
+      "min_gain_of_value_pairs": 0.2,
+      "num_additional_stations": 5
+    },
+    "url": "https://wetterdienst.example.org/api/v1/summarize?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount&humanize=true&convert_units=true&unit_targets=%7B%22temperature%22:%22degree_celsius%22,%22precipitation%22:%22millimeter%22,%22precipitation_intensity%22:%22millimeter_per_hour%22,%22pressure%22:%22hectopascal%22,%22speed%22:%22meter_per_second%22,%22angle%22:%22degree%22,%22fraction%22:%22percent%22,%22length_short%22:%22centimeter%22,%22length_medium%22:%22meter%22,%22length_long%22:%22kilometer%22,%22energy_per_area%22:%22megajoule_per_square_meter%22,%22power_per_area%22:%22watt_per_square_meter%22,%22time%22:%22second%22,%22duration%22:%22hour%22,%22degree_day%22:%22degree_celsius_day%22,%22concentration%22:%22milligram_per_liter%22,%22conductivity%22:%22microsiemens_per_centimeter%22,%22volume_per_time%22:%22cubic_meter_per_second%22%7D&timestamp=2020-01-01/2020-01-31&latitude=53.55&longitude=9.99&summary_station_distance=%7B%22precipitation_amount%22:12%7D&summary_station_distance_homogeneous=55&summary_station_distance_heterogeneous=25&min_gain_of_value_pairs=0.2&num_additional_stations=5",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/summarize \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --data-urlencode humanize=true \\\n  --data-urlencode convert_units=true \\\n  --data-urlencode 'unit_targets={\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}' \\\n  --data-urlencode timestamp=2020-01-01/2020-01-31 \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode 'summary_station_distance={\"precipitation_amount\":12}' \\\n  --data-urlencode summary_station_distance_homogeneous=55 \\\n  --data-urlencode summary_station_distance_heterogeneous=25 \\\n  --data-urlencode min_gain_of_value_pairs=0.2 \\\n  --data-urlencode num_additional_stations=5",
+    "python": "from wetterdienst import Options\nfrom wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"climate_summary\", \"temperature_air_mean_2m\"), (\"daily\", \"climate_summary\", \"precipitation_amount\")],\n    start=\"2020-01-01\",\n    end=\"2020-01-31\",\n    options=Options(\n        geo_station_distance={\"precipitation_amount\": 12},\n        geo_station_distance_homogeneous=55,\n        geo_station_distance_heterogeneous=25,\n        geo_min_gain_of_value_pairs=0.2,\n        geo_num_additional_stations=5,\n    ),\n)\nsummarized = request.summarize(latlon=(53.55, 9.99))\nprint(summarized.df)",
+    "cli": "wetterdienst summarize \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --timestamp=2020-01-01/2020-01-31 \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --summary-station-distance='{\"precipitation_amount\":12}' \\\n  --summary-station-distance-homogeneous=55 \\\n  --summary-station-distance-heterogeneous=25 \\\n  --min-gain-of-value-pairs=0.2 \\\n  --num-additional-stations=5"
+  },
+  "explorer-summarize": {
+    "operation": "summarize",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount",
+      "humanize": true,
+      "convert_units": true,
+      "unit_targets": "{\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}",
+      "timestamp": "2020-01-01/2020-01-31",
+      "latitude": 53.55,
+      "longitude": 9.99,
+      "summary_station_distance_homogeneous": 40,
+      "summary_station_distance_heterogeneous": 20,
+      "min_gain_of_value_pairs": 0.1,
+      "num_additional_stations": 3
+    },
+    "url": "https://wetterdienst.example.org/api/v1/summarize?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount&humanize=true&convert_units=true&unit_targets=%7B%22temperature%22:%22degree_celsius%22,%22precipitation%22:%22millimeter%22,%22precipitation_intensity%22:%22millimeter_per_hour%22,%22pressure%22:%22hectopascal%22,%22speed%22:%22meter_per_second%22,%22angle%22:%22degree%22,%22fraction%22:%22percent%22,%22length_short%22:%22centimeter%22,%22length_medium%22:%22meter%22,%22length_long%22:%22kilometer%22,%22energy_per_area%22:%22megajoule_per_square_meter%22,%22power_per_area%22:%22watt_per_square_meter%22,%22time%22:%22second%22,%22duration%22:%22hour%22,%22degree_day%22:%22degree_celsius_day%22,%22concentration%22:%22milligram_per_liter%22,%22conductivity%22:%22microsiemens_per_centimeter%22,%22volume_per_time%22:%22cubic_meter_per_second%22%7D&timestamp=2020-01-01/2020-01-31&latitude=53.55&longitude=9.99&summary_station_distance_homogeneous=40&summary_station_distance_heterogeneous=20&min_gain_of_value_pairs=0.1&num_additional_stations=3",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/summarize \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --data-urlencode humanize=true \\\n  --data-urlencode convert_units=true \\\n  --data-urlencode 'unit_targets={\"temperature\":\"degree_celsius\",\"precipitation\":\"millimeter\",\"precipitation_intensity\":\"millimeter_per_hour\",\"pressure\":\"hectopascal\",\"speed\":\"meter_per_second\",\"angle\":\"degree\",\"fraction\":\"percent\",\"length_short\":\"centimeter\",\"length_medium\":\"meter\",\"length_long\":\"kilometer\",\"energy_per_area\":\"megajoule_per_square_meter\",\"power_per_area\":\"watt_per_square_meter\",\"time\":\"second\",\"duration\":\"hour\",\"degree_day\":\"degree_celsius_day\",\"concentration\":\"milligram_per_liter\",\"conductivity\":\"microsiemens_per_centimeter\",\"volume_per_time\":\"cubic_meter_per_second\"}' \\\n  --data-urlencode timestamp=2020-01-01/2020-01-31 \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode summary_station_distance_homogeneous=40 \\\n  --data-urlencode summary_station_distance_heterogeneous=20 \\\n  --data-urlencode min_gain_of_value_pairs=0.1 \\\n  --data-urlencode num_additional_stations=3",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"climate_summary\", \"temperature_air_mean_2m\"), (\"daily\", \"climate_summary\", \"precipitation_amount\")],\n    start=\"2020-01-01\",\n    end=\"2020-01-31\",\n)\nsummarized = request.summarize(latlon=(53.55, 9.99))\nprint(summarized.df)",
+    "cli": "wetterdienst summarize \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m,daily/climate_summary/precipitation_amount \\\n  --timestamp=2020-01-01/2020-01-31 \\\n  --latitude=53.55 \\\n  --longitude=9.99"
+  },
+  "stripes-dwd": {
+    "operation": "values",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "annual/climate_summary/temperature_air_mean_2m",
+      "periods": "historical",
+      "stations": "00433",
+      "shape": "long",
+      "humanize": "true",
+      "skip_empty": "false",
+      "unit_targets": "{\"temperature\":\"degree_celsius\"}"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation&parameters=annual/climate_summary/temperature_air_mean_2m&periods=historical&stations=00433&shape=long&humanize=true&skip_empty=false&unit_targets=%7B%22temperature%22:%22degree_celsius%22%7D",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=annual/climate_summary/temperature_air_mean_2m \\\n  --data-urlencode periods=historical \\\n  --data-urlencode stations=00433 \\\n  --data-urlencode shape=long \\\n  --data-urlencode humanize=true \\\n  --data-urlencode skip_empty=false \\\n  --data-urlencode 'unit_targets={\"temperature\":\"degree_celsius\"}'",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"annual\", \"climate_summary\", \"temperature_air_mean_2m\")],\n    periods=[\"historical\"],\n)\nstations = request.filter_by_station_id(station_id=(\"00433\",))\nresult = stations.values().all()\nprint(result.df)",
+    "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=annual/climate_summary/temperature_air_mean_2m \\\n  --periods=historical \\\n  --stations=00433"
+  },
+  "stripes-precipitation": {
+    "operation": "values",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "annual/precipitation_more/precipitation_amount",
+      "periods": "historical",
+      "stations": "02290",
+      "shape": "long",
+      "humanize": "true",
+      "skip_empty": "false",
+      "unit_targets": "{\"precipitation\":\"millimeter\"}"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation&parameters=annual/precipitation_more/precipitation_amount&periods=historical&stations=02290&shape=long&humanize=true&skip_empty=false&unit_targets=%7B%22precipitation%22:%22millimeter%22%7D",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=annual/precipitation_more/precipitation_amount \\\n  --data-urlencode periods=historical \\\n  --data-urlencode stations=02290 \\\n  --data-urlencode shape=long \\\n  --data-urlencode humanize=true \\\n  --data-urlencode skip_empty=false \\\n  --data-urlencode 'unit_targets={\"precipitation\":\"millimeter\"}'",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"annual\", \"precipitation_more\", \"precipitation_amount\")],\n    periods=[\"historical\"],\n)\nstations = request.filter_by_station_id(station_id=(\"02290\",))\nresult = stations.values().all()\nprint(result.df)",
+    "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=annual/precipitation_more/precipitation_amount \\\n  --periods=historical \\\n  --stations=02290"
+  },
+  "history": {
+    "operation": "history",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/kl",
+      "stations": "01048,04411",
+      "sections": [
+        "geography",
+        "name"
+      ]
+    },
+    "url": "https://wetterdienst.example.org/api/v1/history?provider=dwd&network=observation&parameters=daily/kl&stations=01048,04411&sections=geography,name",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/history \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/kl \\\n  --data-urlencode stations=01048,04411 \\\n  --data-urlencode sections=geography,name",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"kl\")],\n)\nstations = request.filter_by_station_id(station_id=(\"01048\", \"04411\"))\nfor history in stations.history().query():\n    print(history.to_json(sections={\"geography\", \"name\"}))",
+    "cli": "wetterdienst history \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/kl \\\n  --stations=01048,04411 \\\n  --sections=geography,name"
+  },
+  "history-all-sections": {
+    "operation": "history",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary",
+      "stations": "01048"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/history?provider=dwd&network=observation&parameters=daily/climate_summary&stations=01048",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/history \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary \\\n  --data-urlencode stations=01048",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"climate_summary\")],\n)\nstations = request.filter_by_station_id(station_id=(\"01048\",))\nfor history in stations.history().query():\n    print(history.to_json())",
+    "cli": "wetterdienst history \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary \\\n  --stations=01048"
+  },
+  "kostra": {
+    "operation": "kostra",
+    "query": {
+      "latitude": 50.7313,
+      "longitude": 13.7516
+    },
+    "url": "https://wetterdienst.example.org/api/v1/kostra?latitude=50.7313&longitude=13.7516",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/kostra \\\n  --data-urlencode latitude=50.7313 \\\n  --data-urlencode longitude=13.7516",
+    "python": "from wetterdienst.provider.dwd.kostra import DwdKostraRequest\n\nrequest = DwdKostraRequest(latitude=50.7313, longitude=13.7516)\nprint(request.query().to_dict())",
+    "cli": "wetterdienst kostra \\\n  --latitude=50.7313 \\\n  --longitude=13.7516"
+  },
+  "kostra-2010r": {
+    "operation": "kostra",
+    "query": {
+      "latitude": 53.55,
+      "longitude": 9.99,
+      "version": "2010R"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/kostra?latitude=53.55&longitude=9.99&version=2010R",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/kostra \\\n  --data-urlencode latitude=53.55 \\\n  --data-urlencode longitude=9.99 \\\n  --data-urlencode version=2010R",
+    "python": "from wetterdienst.provider.dwd.kostra import DwdKostraRequest\n\nrequest = DwdKostraRequest(latitude=53.55, longitude=9.99, version=\"2010R\")\nprint(request.query().to_dict())",
+    "cli": "wetterdienst kostra \\\n  --latitude=53.55 \\\n  --longitude=9.99 \\\n  --version=2010R"
+  },
+  "hostile-text": {
+    "operation": "values",
+    "query": {
+      "provider": "dwd",
+      "network": "observation",
+      "parameters": "daily/climate_summary/temperature_air_mean_2m",
+      "stations": "a'b\"c$(echo x)`y`\\z\nü ö,USW 00094728",
+      "timestamp": "2020-01-01/2020-01-02"
+    },
+    "url": "https://wetterdienst.example.org/api/v1/values?provider=dwd&network=observation&parameters=daily/climate_summary/temperature_air_mean_2m&stations=a'b%22c%24(echo%20x)%60y%60%5Cz%0A%C3%BC%20%C3%B6,USW%2000094728&timestamp=2020-01-01/2020-01-02",
+    "curl": "curl --get https://wetterdienst.example.org/api/v1/values \\\n  --data-urlencode provider=dwd \\\n  --data-urlencode network=observation \\\n  --data-urlencode parameters=daily/climate_summary/temperature_air_mean_2m \\\n  --data-urlencode 'stations=a'\\''b\"c$(echo x)`y`\\z\nü ö,USW 00094728' \\\n  --data-urlencode timestamp=2020-01-01/2020-01-02",
+    "python": "from wetterdienst.provider.dwd.observation import DwdObservationRequest\n\nrequest = DwdObservationRequest(\n    parameters=[(\"daily\", \"climate_summary\", \"temperature_air_mean_2m\")],\n    start=\"2020-01-01\",\n    end=\"2020-01-02\",\n)\nstations = request.filter_by_station_id(station_id=(\"a'b\\\"c$(echo x)`y`\\\\z\\nü ö\", \"USW 00094728\"))\nresult = stations.values().all()\nprint(result.df)",
+    "cli": "wetterdienst values \\\n  --provider=dwd \\\n  --network=observation \\\n  --parameters=daily/climate_summary/temperature_air_mean_2m \\\n  --stations='a'\\''b\"c$(echo x)`y`\\z\nü ö,USW 00094728' \\\n  --timestamp=2020-01-01/2020-01-02"
+  },
+  "_library": {
+    "option_defaults": {
+      "humanize": true,
+      "convert_units": true,
+      "shape": "long",
+      "skip_empty": false,
+      "skip_threshold": 0.95,
+      "skip_criteria": "min",
+      "drop_nulls": true,
+      "geo_station_distance_homogeneous": 40,
+      "geo_station_distance_heterogeneous": 20,
+      "geo_use_nearby_station_distance": 1,
+      "geo_min_gain_of_value_pairs": 0.1,
+      "geo_num_additional_stations": 3
+    },
+    "request_classes": {
+      "aemet/observation": "wetterdienst.provider.aemet.observation.AemetObservationRequest",
+      "chmi/observation": "wetterdienst.provider.chmi.observation.ChmiObservationRequest",
+      "dmi/observation": "wetterdienst.provider.dmi.observation.DmiObservationRequest",
+      "dwd/observation": "wetterdienst.provider.dwd.observation.DwdObservationRequest",
+      "dwd/mosmix": "wetterdienst.provider.dwd.mosmix.DwdMosmixRequest",
+      "dwd/dmo": "wetterdienst.provider.dwd.dmo.DwdDmoRequest",
+      "dwd/road": "wetterdienst.provider.dwd.road.DwdRoadRequest",
+      "dwd/swsmos": "wetterdienst.provider.dwd.swsmos.DwdSwsmosRequest",
+      "dwd/poi": "wetterdienst.provider.dwd.poi.DwdPoiRequest",
+      "dwd/uvi": "wetterdienst.provider.dwd.uvi.DwdUviRequest",
+      "dwd/phenology": "wetterdienst.provider.dwd.phenology.DwdPhenologyRequest",
+      "dwd/pollen": "wetterdienst.provider.dwd.pollen.DwdPollenRequest",
+      "dwd/derived": "wetterdienst.provider.dwd.derived.DwdDerivedRequest",
+      "eccc/observation": "wetterdienst.provider.eccc.observation.EcccObservationRequest",
+      "fmi/observation": "wetterdienst.provider.fmi.observation.FmiObservationRequest",
+      "imgw/hydrology": "wetterdienst.provider.imgw.hydrology.ImgwHydrologyRequest",
+      "imgw/meteorology": "wetterdienst.provider.imgw.meteorology.ImgwMeteorologyRequest",
+      "ipma/observation": "wetterdienst.provider.ipma.observation.IpmaObservationRequest",
+      "knmi/observation": "wetterdienst.provider.knmi.observation.KnmiObservationRequest",
+      "lhmt/observation": "wetterdienst.provider.lhmt.observation.LhmtObservationRequest",
+      "noaa/ghcn": "wetterdienst.provider.noaa.ghcn.NoaaGhcnRequest",
+      "rmi/observation": "wetterdienst.provider.rmi.observation.RmiObservationRequest",
+      "wsv/pegel": "wetterdienst.provider.wsv.pegel.WsvPegelRequest",
+      "ea/hydrology": "wetterdienst.provider.ea.hydrology.EAHydrologyRequest",
+      "nws/observation": "wetterdienst.provider.nws.observation.NwsObservationRequest",
+      "eaufrance/hubeau": "wetterdienst.provider.eaufrance.hubeau.HubeauRequest",
+      "geosphere/observation": "wetterdienst.provider.geosphere.observation.GeosphereObservationRequest",
+      "meteofrance/synop": "wetterdienst.provider.meteofrance.synop.MeteoFranceSynopRequest",
+      "meteofrance/observation": "wetterdienst.provider.meteofrance.observation.MeteoFranceObservationRequest",
+      "meteoswiss/observation": "wetterdienst.provider.meteoswiss.observation.MeteoswissObservationRequest",
+      "metno/frost": "wetterdienst.provider.metno.frost.MetnoFrostRequest",
+      "metoffice/observation": "wetterdienst.provider.metoffice.observation.MetOfficeObservationRequest",
+      "smhi/observation": "wetterdienst.provider.smhi.observation.SmhiObservationRequest"
+    }
+  }
+}
