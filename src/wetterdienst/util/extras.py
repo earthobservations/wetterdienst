@@ -86,7 +86,7 @@ def missing_dependency_message(what: str, module_name: str | None, *, extra: str
         return message
     if extra in extras:
         extras = [extra]
-    options = " or ".join(f"pip install wetterdienst[{name}]" for name in extras)
+    options = " or ".join(f'pip install "wetterdienst[{name}]"' for name in extras)
     return f"{message} Install it with: {options}"
 
 

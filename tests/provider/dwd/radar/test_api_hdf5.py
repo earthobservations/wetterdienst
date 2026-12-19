@@ -69,5 +69,5 @@ def test_radar_hdf5_without_h5py_says_so_once(
     assert len(records) == 1
     assert records[0].levelno == logging.WARNING
     assert records[0].exc_info is None
-    assert "pip install wetterdienst[radar]" in records[0].getMessage()
+    assert 'pip install "wetterdienst[radar]"' in records[0].getMessage()
     assert "Unable to read HDF5 file" not in caplog.text

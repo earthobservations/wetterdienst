@@ -78,7 +78,7 @@ def test_radar_verify_hdf5_without_h5py_names_the_extra(monkeypatch: pytest.Monk
         verify_hdf5(BytesIO())
 
     assert str(excinfo.value) == (
-        "Verifying radar HDF5 requires h5py, which is not installed. Install it with: pip install wetterdienst[radar]"
+        'Verifying radar HDF5 requires h5py, which is not installed. Install it with: pip install "wetterdienst[radar]"'
     )
 
 
@@ -133,7 +133,7 @@ def test_the_scan_time_of_an_hdf5_file_needs_h5py(monkeypatch: pytest.MonkeyPatc
     """Test that an HDF5 file is not read without h5py, which says what to install, as verifying it does."""
     monkeypatch.setitem(sys.modules, "h5py", None)
 
-    with pytest.raises(MissingDependencyError, match=r"pip install wetterdienst\[radar\]"):
+    with pytest.raises(MissingDependencyError, match=r"pip install \"wetterdienst\[radar\]\""):
         read_scan_time(BytesIO(b"\x89HDF\r\n\x1a\n" + bytes(64)))
 
 

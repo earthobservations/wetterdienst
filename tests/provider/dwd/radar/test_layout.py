@@ -619,7 +619,7 @@ def test_the_latest_hdf5_is_undated_without_h5py_and_says_so_once(
     assert all(result.data.getvalue() == content for result in results)
     records = [record for record in caplog.records if "h5py" in record.getMessage()]
     assert len(records) == 1
-    assert "pip install wetterdienst[radar]" in records[0].getMessage()
+    assert 'pip install "wetterdienst[radar]"' in records[0].getMessage()
     assert "without a timestamp" in records[0].getMessage()
 
 

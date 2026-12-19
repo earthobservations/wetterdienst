@@ -2545,7 +2545,7 @@ def test_a_reader_missing_on_the_server_is_a_501(
 
     msg = (
         "DWD road weather data is published as BUFR, which needs eccodes and pdbufr to read: "
-        "`pip install wetterdienst[bufr]` installs both."
+        '`pip install "wetterdienst[bufr]"` installs both.'
     )
 
     def refuse(**_kwargs: object) -> None:
@@ -2560,7 +2560,7 @@ def test_a_reader_missing_on_the_server_is_a_501(
     assert "eccodes and pdbufr" in detail
     # the install line is for whoever runs the instance, and reaches them through the log
     assert "pip install" not in detail
-    assert "pip install wetterdienst[bufr]" in caplog.text
+    assert 'pip install "wetterdienst[bufr]"' in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -7714,7 +7714,7 @@ def test_mcp_auth_tool_refuses_an_unknown_network_as_the_route_does() -> None:
 
 
 _MISSING_EXTRA = (
-    "Reading radar HDF5 requires h5netcdf, which is not installed. Install it with: pip install wetterdienst[radar]"
+    'Reading radar HDF5 requires h5netcdf, which is not installed. Install it with: pip install "wetterdienst[radar]"'
 )
 
 
@@ -7757,7 +7757,7 @@ def test_a_network_whose_extra_is_missing_is_a_501_on_auth_and_coverage(
     assert "optional dependency" in detail
     assert "pip install" not in detail
     assert "Choose provider and network" not in detail
-    assert "pip install wetterdienst[radar]" in caplog.text
+    assert 'pip install "wetterdienst[radar]"' in caplog.text
 
 
 @pytest.mark.parametrize(("route", "params"), _LISTED_NETWORK_ROUTES)
@@ -8055,7 +8055,7 @@ def test_an_optional_dependency_missing_on_the_server_is_a_501(
     """
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Plotting requires altair, which is not installed. Install it with: pip install wetterdienst[plotting]"
+    msg = 'Plotting requires altair, which is not installed. Install it with: pip install "wetterdienst[plotting]"'
 
     def refuse(**_kwargs: object) -> None:
         raise MissingDependencyError(msg)
@@ -8068,7 +8068,7 @@ def test_an_optional_dependency_missing_on_the_server_is_a_501(
     detail = response.json()["detail"]
     assert "optional dependency" in detail
     assert "pip install" not in detail
-    assert "pip install wetterdienst[plotting]" in caplog.text
+    assert 'pip install "wetterdienst[plotting]"' in caplog.text
 
 
 def test_an_optional_dependency_missing_outside_the_endpoint_handlers_is_a_501_too(
@@ -8082,7 +8082,7 @@ def test_an_optional_dependency_missing_outside_the_endpoint_handlers_is_a_501_t
     """
     from wetterdienst.exceptions import MissingDependencyError  # noqa: PLC0415
 
-    msg = "Plotting requires altair, which is not installed. Install it with: pip install wetterdienst[plotting]"
+    msg = 'Plotting requires altair, which is not installed. Install it with: pip install "wetterdienst[plotting]"'
 
     def render() -> None:
         raise MissingDependencyError(msg)
@@ -8154,7 +8154,7 @@ def test_a_provider_import_of_a_missing_extra_is_a_501(
     assert "optional dependency" in detail
     assert "pip install" not in detail
     assert "Reading radar HDF5 requires h5netcdf, which is not installed. Install it with: " in caplog.text
-    assert "pip install wetterdienst[radar]" in caplog.text
+    assert 'pip install "wetterdienst[radar]"' in caplog.text
     assert not [record for record in caplog.records if record.exc_info]
 
 
