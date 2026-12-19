@@ -56,6 +56,22 @@ Types of changes:
   read them by name and not by position. `ResultMetadata` is the new block, `ProviderMetadata`
   the small one that the alerts, storm cells and KOSTRA results keep. A result of a request that
   the registry does not name raises `ExportRefusedError` for `with_metadata` (GH-4895)
+- **Breaking**: `coverage` and `glossary` answer in the envelope of every other data answer, with a
+  `metadata` block (versions, time, producer, what was asked, counts, `warnings`): `{"metadata":
+  {...}, "resolutions": {...}}` for `coverage` (`GET /api/coverage`, `wetterdienst coverage`, the
+  MCP tool with `format=json`) and `{"metadata": {...}, "parameters": [...]}` for `glossary`, where
+  they were the object keyed by resolution and the bare list. Read the resolutions from
+  `resolutions` and the entries from `parameters`; a tool's `answer-truncated` note (the start of
+  the first `description` before) and the `deprecated-parameter` of a renamed name (a header only
+  before) are in `metadata.warnings`. `TimeseriesRequest.discover()` and `get_glossary()` are
+  unchanged (GH-4890)
+- **Breaking**: `format=geojson` is one `FeatureCollection` everywhere, as `alerts` and
+  `storm_cells` already had it: `{"type": "FeatureCollection", "metadata": {...}, "features":
+  [...]}`. `stations`, `values`, `interpolate` and `summarize` (REST, MCP, `--format=geojson`)
+  answered `{"metadata": ..., "data": {"type": ..., "features": ...}}` with no `type` at the top, so
+  QGIS, geopandas and Leaflet refused the output; `to_ogc_feature_collection()` and
+  `to_geojson()` returned `{"data": {...}}`. Read `features` from the top level (no `data`); a
+  feature's `properties.id` is `properties.station_id` as in JSON and CSV (GH-4891)
 - **Breaking**: every argument of a request is keyword-only (`parameters`, `start`, `end`,
   `settings`, `periods`, `issue`, `station_group`, `lead_time`, ...), so a provider can add a field
   without moving another; a positional call is a `TypeError`: write `DwdObservationRequest(

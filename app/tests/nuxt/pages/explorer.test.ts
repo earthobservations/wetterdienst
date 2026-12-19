@@ -13,7 +13,7 @@ import ParameterSelection from '~/components/ParameterSelection.vue'
 import StationPicker from '~/components/StationPicker.vue'
 import { SETTINGS_DEFAULTS } from '~/composables/useSettings'
 import { chromeWithoutLuxembourgish } from '../../helpers/chrome-without-luxembourgish'
-import { dailyClimateSummaryCoverage } from '../fixtures/coverage'
+import { coverageAnswer, dailyClimateSummaryCoverage } from '../fixtures/coverage'
 import { networksAnswer } from '../fixtures/providers'
 
 // DataViewer's copy-to-clipboard buttons use UTooltip, which needs a
@@ -348,7 +348,7 @@ describe('explorer Page DWD DMO lead time', () => {
   // `icon`, and `icon_eu`, which publishes only the short run
   function dmoCoverage() {
     const parameter = (name: string) => ({ name, name_original: name, unit_type: 'precipitation' as const, unit: 'millimeter', description: null })
-    return {
+    return coverageAnswer({
       hourly: {
         description: null,
         datasets: {
@@ -356,7 +356,7 @@ describe('explorer Page DWD DMO lead time', () => {
           icon_eu: { description: null, parameters: [parameter('precipitation_amount_last_1h')] },
         },
       },
-    } satisfies ProviderNetworkCoverageResponse
+    } satisfies ProviderNetworkCoverageResponse)
   }
 
   // the query of every /api/values request, in order
@@ -495,7 +495,7 @@ describe('explorer Page DWD DMO parameters per run', () => {
   // one only the long run carries and two both carry, with the runs the backend names for each
   function dmoCoverage() {
     const parameter = (name: string, lead_times: Array<'short' | 'long'>) => ({ name, name_original: name, unit_type: 'precipitation' as const, unit: 'millimeter', description: null, lead_times })
-    return {
+    return coverageAnswer({
       hourly: {
         description: null,
         datasets: {
@@ -510,7 +510,7 @@ describe('explorer Page DWD DMO parameters per run', () => {
           },
         },
       },
-    } satisfies ProviderNetworkCoverageResponse
+    } satisfies ProviderNetworkCoverageResponse)
   }
 
   // the parameters of every /api/values request, in order, with the run they were asked of

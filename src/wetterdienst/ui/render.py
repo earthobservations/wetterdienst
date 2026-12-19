@@ -291,12 +291,17 @@ def _json_answer(
 ) -> str:
     """Write the JSON of an answer: its `metadata` block, the `settings` they were got with, then the rest.
 
-    The block is always there; the heavy parts of it, and the settings, are what `with_metadata` adds.
+    The block is always there; the heavy parts of it, and the settings, are what `with_metadata` adds. A GeoJSON
+    answer is a `FeatureCollection` whose first member is its `type` (RFC 7946 3.3), the block and the settings foreign
+    members (RFC 7946 6.1) and the `features` the rest (GH-4891).
     """
-    answer: dict[str, Any] = {"metadata": metadata_to_dict(metadata)}
+    answer: dict[str, Any] = {}
+    if "type" in data:
+        answer["type"] = data["type"]
+    answer["metadata"] = metadata_to_dict(metadata)
     if settings is not None:
         answer["settings"] = json.loads(settings.model_dump_json())
-    answer.update(data)
+    answer.update({key: value for key, value in data.items() if key != "type"})
     fmt = getattr(request, "format", "json")
     return dumps_json(answer, indent=4 if request.pretty else None, ensure_ascii=fmt == "json")
 

@@ -1979,7 +1979,7 @@ def test_dmo_coverage_names_the_lead_times_whose_run_carries_each_parameter() ->
 
     by_run = {"078": "short", "168": "long"}
     published = {"icon": ("078", "168"), "icon_eu": ("078",)}
-    datasets = response.json()["hourly"]["datasets"]
+    datasets = response.json()["resolutions"]["hourly"]["datasets"]
     assert set(datasets) == set(published)
     for dataset, described in datasets.items():
         for parameter in described["parameters"]:

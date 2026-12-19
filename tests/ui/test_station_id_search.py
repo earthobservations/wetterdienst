@@ -214,7 +214,7 @@ def test_the_geojson_of_the_stations_carries_the_ids_in_the_properties() -> None
     response = TestClient(app).get("/api/stations", params={**_SELECTION, "icao_id": "ENJA", "format": "geojson"})
     assert response.status_code == 200, response.text
 
-    (feature,) = response.json()["data"]["features"]
+    (feature,) = response.json()["features"]
     assert (feature["properties"]["wmo_id"], feature["properties"]["icao_id"]) == ("01001", "ENJA")
 
 

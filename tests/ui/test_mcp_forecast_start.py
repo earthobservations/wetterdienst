@@ -548,7 +548,7 @@ def test_geojson_is_cut_too(monkeypatch: pytest.MonkeyPatch, fmt: str) -> None:
 
     assert _note_of(body).startswith("The answer starts at the current hour")
     if fmt == "geojson":
-        stamps = {value["timestamp"] for feature in body["data"]["features"] for value in feature["values"]}
+        stamps = {value["timestamp"] for feature in body["features"] for value in feature["values"]}
         assert min(dt.datetime.fromisoformat(stamp) for stamp in stamps) == _HOUR
 
 

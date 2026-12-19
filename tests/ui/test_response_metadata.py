@@ -553,6 +553,16 @@ def _read_providers(monkeypatch: pytest.MonkeyPatch) -> None:
     _warn_first(monkeypatch, restapi, "get_providers")
 
 
+def _read_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
+    from wetterdienst.provider.dwd.observation import DwdObservationRequest  # noqa: PLC0415
+
+    _warn_first(monkeypatch, DwdObservationRequest, "discover")
+
+
+def _read_glossary(monkeypatch: pytest.MonkeyPatch) -> None:
+    _warn_first(monkeypatch, restapi, "get_glossary")
+
+
 def _read_values_of(endpoint: str) -> Callable[[pytest.MonkeyPatch], None]:
     def read(monkeypatch: pytest.MonkeyPatch) -> None:
         _stub_result(monkeypatch, endpoint)
@@ -571,6 +581,13 @@ def _read_statistics(monkeypatch: pytest.MonkeyPatch) -> None:
 #: and how to have its read raise a warning
 _ROUTES_WITH_WARNINGS = [
     pytest.param("/api/providers", {}, _read_providers, id="providers"),
+    pytest.param(
+        "/api/coverage",
+        {"provider": "dwd", "network": "observation", "resolutions": "daily", "datasets": "climate_summary"},
+        _read_coverage,
+        id="coverage",
+    ),
+    pytest.param("/api/glossary", {"limit": "2"}, _read_glossary, id="glossary"),
     pytest.param("/api/stations", {**_OBSERVATION, "stations": "01048"}, _read_stations, id="stations"),
     pytest.param(
         "/api/issues",
@@ -600,7 +617,7 @@ _ROUTES_WITH_WARNINGS = [
     pytest.param("/api/radar/frame", {"time": "2026-11-19T21:10:00Z"}, _read_radar_frame, id="radar-frame"),
 ]
 #: the routes that answer without a block: a catalogue of the library, the server's own state
-_ROUTES_WITHOUT_WARNINGS = {"/version", "/settings", "/auth", "/coverage", "/glossary"}
+_ROUTES_WITHOUT_WARNINGS = {"/version", "/settings", "/auth"}
 
 
 @pytest.mark.parametrize(("path", "params", "arrange"), _ROUTES_WITH_WARNINGS)

@@ -563,7 +563,12 @@ def test_the_command_line_renders_what_the_rest_api_does(
     assert rest_response.status_code == 200, rest_response.text
     assert cli_result.exit_code == 0, cli_result.output
     payload = json.loads(cli_result.stdout)
-    assert list(payload)[:2] == ["metadata", "settings"]
+    # a GeoJSON text is a FeatureCollection, which says so first (RFC 7946 3.3)
+    assert list(payload)[: 3 if fmt == "geojson" else 2] == [
+        *(["type"] if fmt == "geojson" else []),
+        "metadata",
+        "settings",
+    ]
     assert payload["settings"]["humanize"] is False
     assert _json(cli_result.stdout) == _json(rest_response.text)
 

@@ -95,8 +95,11 @@ const FREIBURG_FORECAST = station('10401', 'FREIBURG', 48.02, 7.84)
 // a stripes station that stopped, nearer to the clicks the tests make than the one that runs
 const HAMBURG_OLD_STRIPES = { station_id: '99002', name: 'Hamburg-Alt', region: 'Hamburg', latitude: 53.61, longitude: 9.99, start_timestamp: null, end_timestamp: '2009-12-31T00:00:00+00:00' }
 const COVERAGE = {
-  daily: { description: null, datasets: { climate_summary: { description: null, parameters: [] }, more_precip: { description: null, parameters: [] }, solar: { description: null, parameters: [] } } },
-  hourly: { description: null, datasets: { temperature_air: { description: null, parameters: [] } } },
+  metadata: { api_version: '1', schema_version: '1', warnings: [] },
+  resolutions: {
+    daily: { description: null, datasets: { climate_summary: { description: null, parameters: [] }, more_precip: { description: null, parameters: [] }, solar: { description: null, parameters: [] } } },
+    hourly: { description: null, datasets: { temperature_air: { description: null, parameters: [] } } },
+  },
 }
 
 /** What each endpoint is asked for, and what a test makes it answer instead */

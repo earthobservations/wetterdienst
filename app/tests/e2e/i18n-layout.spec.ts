@@ -205,8 +205,8 @@ function withDmo(): Handlers {
     },
     coverage: async (url, route) => {
       const answer = await defaults.coverage!(url, route) as Record<string, any>
-      const hourly = answer.hourly
-      return { ...answer, hourly: { ...hourly, datasets: { ...hourly.datasets, icon: hourly.datasets.temperature_air } } }
+      const hourly = answer.resolutions.hourly
+      return { ...answer, resolutions: { ...answer.resolutions, hourly: { ...hourly, datasets: { ...hourly.datasets, icon: hourly.datasets.temperature_air } } } }
     },
   }
 }

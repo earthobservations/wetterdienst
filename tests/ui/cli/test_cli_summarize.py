@@ -78,14 +78,14 @@ def test_cli_summarize_geojson(metadata: dict) -> None:
     if result.exit_code != 0:
         raise ChildProcessError(result.stderr)
     response = json.loads(result.stdout)
-    assert response.keys() == {"metadata", "settings", "data"}
+    assert response.keys() == {"type", "metadata", "settings", "features"}
     assert_response_metadata(response["metadata"], metadata, with_metadata=True)
-    assert response["data"] == {
+    assert {key: response[key] for key in ("type", "features")} == {
         "type": "FeatureCollection",
         "features": [
             {
                 "type": "Feature",
-                "properties": {"id": "96a83f47", "name": "summary(48.2156,8.9784,759.0m)"},
+                "properties": {"station_id": "96a83f47", "name": "summary(48.2156,8.9784,759.0m)"},
                 "geometry": {"type": "Point", "coordinates": [8.9784, 48.2156, 759.0]},
                 "stations": [
                     {

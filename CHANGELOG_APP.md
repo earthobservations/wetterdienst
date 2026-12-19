@@ -57,6 +57,13 @@ Types of changes:
 
 ### Changed
 
+- **Breaking**: `[Backend]` The app reads `GET /api/coverage` and `GET /api/glossary` as the
+  envelope the backend now answers them in, `{"metadata": ..., "resolutions": ...}` and
+  `{"metadata": ..., "parameters": [...]}` (the Explorer, Map, Provider, History and Query pages,
+  "Ask the weather", the glossary, the search and the checks of the API page), and takes no other
+  answer for them: it needs a backend of that release. Release the app with the backend, as a
+  pair: an older backend answers the bare object and list, which the app reports as an answer
+  that is not the endpoint's (GH-4890)
 - **Breaking**: the app reads the unit of a parameter from `unit_symbol` of the backend's
   `metadata.parameters` (`unit` is now the unit's name, `unit_type` replaces `quantity`) and the
   radar legend's unit from `unit_symbol`, so it needs the backend of this release; the backend

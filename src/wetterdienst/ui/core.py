@@ -366,7 +366,7 @@ _GlossaryFormatField = Annotated[
     Literal["json", "compact"],
     Field(
         description="Output format: `json`, or `compact`, a text with a table of the parameters (a row for each): "
-        "a fifth to two fifths smaller than the JSON for a dozen entries or more, larger for a single one."
+        "a quarter to three fifths smaller than the JSON."
     ),
 ]
 # of the history request, whose answer has two formats: the JSON and the compact text (GH-4622)
@@ -3073,8 +3073,8 @@ def compact_glossary(entries: Sequence[GlossaryEntry], warnings: Sequence[Mappin
 
     The warnings are an argument, never taken from the ambient record of whatever was served last: a name that was
     renamed, searched by its new name, is told as `deprecated-parameter`, which a tool's answer has nowhere else (the
-    JSON has it in a header). The REST route and the command line pass `recorded_warnings()` of their own response;
-    `get_glossary_compact` is the call of a Python caller that wants the text of a request.
+    JSON has it in `metadata.warnings`). The REST route and the command line pass `recorded_warnings()` of their own
+    response; `get_glossary_compact` is the call of a Python caller that wants the text of a request.
     """
     from wetterdienst.io.compact import glossary_text  # noqa: PLC0415
 
