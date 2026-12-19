@@ -414,6 +414,8 @@ what the answer is missing:
   answer leaves out because the source has values of them only in another series, or only one half of the window
   they are built from, see below),
   `window-not-closed` (values of a window that had not closed when the request was served, see below),
+  `unreadable-timestamp` (rows of a file left out because their date is no time of day, as `T24:00:00` in the hourly
+  file of `noaa/ghcn` for Tokyo),
   `source-data-left-out` (what an estimate by `interpolate` or `summarize` left out at the stations it read, see
   below), `station-without-rows` (ids of `stations` that returned no rows while others did, or, where another named station was
   read, were not read for their list beginning after the window, see below),

@@ -36,7 +36,14 @@ from wetterdienst.provider.noaa.ghcn.metadata import (
 from wetterdienst.util.geo import EARTH_RADIUS_IN_KM
 from wetterdienst.util.network import download_file, drop_cached_file, silence_timeout
 from wetterdienst.util.polars_util import read_fwf_from_df
-from wetterdienst.util.response_warnings import SkipCause, note_skipped_download, note_source_fallback
+from wetterdienst.util.response_warnings import (
+    UNREADABLE_TIMESTAMP,
+    UNREADABLE_TIMESTAMP_MESSAGE,
+    SkipCause,
+    count_response_warning,
+    note_skipped_download,
+    note_source_fallback,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -228,6 +235,54 @@ def _restore_lost_signs(df: pl.DataFrame) -> pl.DataFrame:
     return _turn_sign(df, LOST_LATITUDE_SIGN_STATIONS, "latitude")
 
 
+#: the form of the `DATE` column of a GHCNh file, an ISO 8601 date and time in UTC
+_GHCNH_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S"
+
+#: how many of the last rows of a file are looked at for dates that are no time of day
+#: (`_without_unreadable_timestamps`)
+_RECENT_ROWS = 1000
+
+
+def _without_unreadable_timestamps(df: pl.DataFrame, station_id: str, url: str) -> pl.DataFrame:
+    """Leave out the rows whose `DATE` is no time of day, and say so (GH-4859).
+
+    The file of Tokyo (`JAI0000RJTD`, JMA's BUFR, read 2026-12-17) holds a row dated `2026-04-03T24:00:00` on the third
+    of each month from April to December 2026 (9 of its 514,766 rows). `24` is no hour of a day that `%H` reads, and the
+    row is not the midnight that ends the day either: the rows of `2026-04-03T23:00:00` and of `2026-04-04T00:00:00`
+    stand on both sides of it with their own values (14.75, 15.35 degC), and the row between them reads 0.7 degC (the
+    other months' 8.7, 9.6, 10.8, 26.7, 22.6, 16.4 and 1.9 degC beside 15 to 25). Read as the next midnight it would be
+    a second reading of the instant, which `_one_report_per_hour` could take over the real one, so it is left out. One
+    row of a file must not fail every request of the station (`InvalidOperationError`, a 500), whatever its window.
+
+    A file in which more than half of the rows, or of the last thousand, are no time of day is not a file with a
+    stray row but one whose date format has changed, and is a `DownloadError`: an answer of no rows would read as a
+    station without data. The count is of the file, which is read whole whatever the window: the warning says so, and
+    does not claim the answer lacks them.
+    """
+    unreadable = pl.col("timestamp").str.to_datetime(_GHCNH_TIMESTAMP_FORMAT, time_zone="UTC", strict=False).is_null()
+    left_out = df.filter(unreadable)
+    if left_out.is_empty():
+        return df
+    count = left_out.height
+    first = left_out.get_column("timestamp").head(3).to_list()
+    # the whole file, and its latest rows: a format that changes from some day on is a file the rest of which is read
+    recent = df.tail(_RECENT_ROWS).select(unreadable.sum()).item()
+    if count * 2 > df.height or recent * 2 > min(df.height, _RECENT_ROWS):
+        reason = (
+            f"{count} of its {df.height} rows are dated in a form that is no time of day "
+            f"({', '.join(repr(text) for text in first)}, ...): NOAA may have changed the format"
+        )
+        raise DownloadError(url, reason)
+    log.debug(f"The file of station {station_id} has rows whose date is no time of day: {first}")
+    count_response_warning(
+        UNREADABLE_TIMESTAMP,
+        count,
+        UNREADABLE_TIMESTAMP_MESSAGE,
+        station=station_id,
+    )
+    return df.filter(~unreadable)
+
+
 def _closes_its_hour(df: pl.DataFrame) -> pl.Series:
     """Say for each row of a GHCNh file whether its `precipitation` is the one that closes its hour (GH-2841).
 
@@ -250,7 +305,7 @@ def _closes_its_hour(df: pl.DataFrame) -> pl.Series:
     """
     # in steps, each a column of its own: a window over a predicate that is a window itself answered the wrong rows
     reports = df.select(
-        pl.col("timestamp").str.to_datetime("%Y-%m-%dT%H:%M:%S", time_zone="UTC").alias("stamp"),
+        pl.col("timestamp").str.to_datetime(_GHCNH_TIMESTAMP_FORMAT, time_zone="UTC").alias("stamp"),
         pl.col("precipitation").is_not_null().alias("reported"),
         ~pl.col("precipitation_Report_Type").is_in(GHCNH_SPECIAL_REPORT_TYPES).fill_null(value=False).alias("plain"),
     ).with_columns(
@@ -514,6 +569,7 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
                 "DATE": "timestamp",
             },
         )
+        df = _without_unreadable_timestamps(df, station_id, url)
         parameters = [parameter.name_original for parameter in dataset]
         # `<element>_Quality_Code` is what the source's own quality control made of the value, a code that Table 3 of
         # the documentation lists per source, and `<element>_Source_Code` is that source (ghcnh-source-list.pdf), which
@@ -561,7 +617,7 @@ class NoaaGhcnValues(TimeseriesValues[DatasetModel]):
         )
         # GHCNh provides a ready-made ISO-8601 timestamp column; parse it directly rather than
         # reconstructing from the separate year/month/day/hour/minute fields
-        df = df.with_columns(pl.col("timestamp").str.to_datetime("%Y-%m-%dT%H:%M:%S", time_zone="UTC"))
+        df = df.with_columns(pl.col("timestamp").str.to_datetime(_GHCNH_TIMESTAMP_FORMAT, time_zone="UTC"))
         # the file holds every report of the station, which `hourly` is not: one reading for each parameter and full
         # hour, stamped with the hour (GH-3000)
         df = _one_report_per_hour(df)

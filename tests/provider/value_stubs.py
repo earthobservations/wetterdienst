@@ -1021,11 +1021,10 @@ def _ghcn_hourly(monkeypatch: pytest.MonkeyPatch, drop_nulls: bool = True) -> pl
         # the one 0 of USW00023174 and ASN00086282 beside a wind that blows (1.5 m/s, 1985) stays (GH-3222)
         {"temperature": "24.5", "wind_direction": "0", "wind_speed": "1.5", "precipitation": "0.0"},
     ]
-    body = ghcnh_psv(
-        "ACM00078861",
-        columns,
-        [(f"1942-01-17T{hour:02d}:00:00", row) for hour, row in zip((2, 3, 14, 15, 16, 17), rows, strict=True)],
-    )
+    # JAI0000RJTD (Tokyo) writes a row dated `2026-04-03T24:00:00` on the third of nine months of 2026 (GH-4859), which
+    # is no time of day and no reading of the midnights around it: it is left out, the answer keeps the other rows
+    dated = [(f"1942-01-17T{hour:02d}:00:00", row) for hour, row in zip((2, 3, 14, 15, 16, 17), rows, strict=True)]
+    body = ghcnh_psv("ACM00078861", columns, [*dated, ("1942-01-17T24:00:00", {"temperature": "0.7"})])
     serve(
         monkeypatch,
         ghcn_api,
